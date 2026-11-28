@@ -52,8 +52,9 @@ BEGIN
         NEW.branch_id := COALESCE(u_branch_id, def_branch_id);
         -- never a branch of another company: then that company's main branch
         IF NEW.company_id IS NOT NULL AND NEW.branch_id IS NOT NULL
-           AND NOT EXISTS (SELECT 1 FROM branches WHERE id = NEW.branch_id AND (company_id IS NULL OR company_id = NEW.company_id)) THEN
-            NEW.branch_id := (SELECT id FROM branches WHERE company_id = NEW.company_id
+           AND NOT EXISTS (SELECT 1 FROM branches WHERE id::text = NEW.branch_id::text
+                           AND (company_id IS NULL OR company_id::text = NEW.company_id::text)) THEN
+            NEW.branch_id := (SELECT id FROM branches WHERE company_id::text = NEW.company_id::text
                               ORDER BY is_default DESC NULLS LAST, created_at LIMIT 1);
         END IF;
     END IF;
@@ -83,8 +84,8 @@ BEGIN
             'UPDATE %I x SET company_id = u.company_id, branch_id = u.branch_id
                FROM users u
               WHERE u.id::text = x.%I::text AND u.company_id IS NOT NULL
-                AND x.company_id IS NOT DISTINCT FROM $1 AND x.branch_id IS NOT DISTINCT FROM $2
-                AND (x.company_id IS DISTINCT FROM u.company_id OR x.branch_id IS DISTINCT FROM u.branch_id)',
+                AND x.company_id::text IS NOT DISTINCT FROM $1::text AND x.branch_id::text IS NOT DISTINCT FROM $2::text
+                AND (x.company_id::text IS DISTINCT FROM u.company_id::text OR x.branch_id::text IS DISTINCT FROM u.branch_id::text)',
             spec[1], spec[2]) USING def_comp, def_branch;
     END LOOP;
 
@@ -96,8 +97,8 @@ BEGIN
             'UPDATE %I x SET company_id = p.company_id, branch_id = p.branch_id
                FROM pms_projects p
               WHERE p.id::text = x.%I::text
-                AND x.company_id IS NOT DISTINCT FROM $1 AND x.branch_id IS NOT DISTINCT FROM $2
-                AND (x.company_id IS DISTINCT FROM p.company_id OR x.branch_id IS DISTINCT FROM p.branch_id)',
+                AND x.company_id::text IS NOT DISTINCT FROM $1::text AND x.branch_id::text IS NOT DISTINCT FROM $2::text
+                AND (x.company_id::text IS DISTINCT FROM p.company_id::text OR x.branch_id::text IS DISTINCT FROM p.branch_id::text)',
             spec[1], spec[2]) USING def_comp, def_branch;
         -- The project's company and branch on insert (before the person trigger), and on a move.
         EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', 'trg_comp_branch_' || spec[1], spec[1]);
@@ -126,8 +127,8 @@ BEGIN
                 'UPDATE pms_tasks x SET company_id = u.company_id, branch_id = u.branch_id
                    FROM users u
                   WHERE x.project_id IS NULL AND u.id::text = x.%I::text AND u.company_id IS NOT NULL
-                    AND x.company_id IS NOT DISTINCT FROM $1 AND x.branch_id IS NOT DISTINCT FROM $2
-                    AND (x.company_id IS DISTINCT FROM u.company_id OR x.branch_id IS DISTINCT FROM u.branch_id)',
+                    AND x.company_id::text IS NOT DISTINCT FROM $1::text AND x.branch_id::text IS NOT DISTINCT FROM $2::text
+                    AND (x.company_id::text IS DISTINCT FROM u.company_id::text OR x.branch_id::text IS DISTINCT FROM u.branch_id::text)',
                 spec[2]) USING def_comp, def_branch;
         END LOOP;
     END IF;

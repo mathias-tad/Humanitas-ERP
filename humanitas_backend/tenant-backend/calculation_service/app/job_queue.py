@@ -5,6 +5,32 @@ from datetime import datetime
 from typing import Optional
 from app.config import get_settings
 
+def pg_connect_kwargs(url: str) -> dict:
+    """psycopg2 connection settings from a postgresql:// URL whose password may hold '@', ':' or '/'.
+
+    libpq splits a URL at the first '@', so a raw '@' in the password became part of the host.
+    The credentials end at the LAST '@' before the host; percent-escapes are decoded.
+    """
+    from urllib.parse import parse_qsl, unquote
+    if not url:
+        raise ValueError("No database URL configured (ADMIN_DATABASE_URL)")
+    _scheme, _sep, rest = url.partition("://")
+    rest, _q, query = rest.partition("?")
+    creds, at, hostpart = rest.rpartition("@")
+    if not at:
+        creds, hostpart = "", rest
+    user, _c, password = creds.partition(":")
+    hostport, _s, dbname = hostpart.partition("/")
+    host, _p, port = hostport.rpartition(":") if ":" in hostport and not hostport.endswith("]") else (hostport, "", "")
+    kwargs = {"host": host or None, "dbname": unquote(dbname) or None, "user": unquote(user) or None, "password": unquote(password) or None}
+    if port:
+        kwargs["port"] = int(port)
+    for k, v in parse_qsl(query):
+        if k in ("sslmode", "connect_timeout", "application_name", "options", "sslrootcert"):
+            kwargs[k] = v
+    return {k: v for k, v in kwargs.items() if v is not None}
+
+
 class PostgresJobQueue:
     """
     Simple PostgreSQL-based job queue with:
@@ -22,7 +48,7 @@ class PostgresJobQueue:
     
     def _get_connection(self):
         if not self._conn or self._conn.closed:
-            self._conn = psycopg2.connect(self.db_url)
+            self._conn = psycopg2.connect(**pg_connect_kwargs(self.db_url))
             self._conn.autocommit = True
         return self._conn
     

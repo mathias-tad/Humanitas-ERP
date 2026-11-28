@@ -12,8 +12,8 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | Module | Total | ✅ Done | ⏳ Remaining | % Complete |
 |--------|-------|---------|-------------|-----------|
 | 0. System Architecture & Core | 75 | 75 | 0 | 100% |
-| 1. Products & Catalog Management | 38 | 20 | 18 | 53% |
-| 2. Inventory & Warehouse Management | 42 | 11 | 31 | 26% |
+| 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
+| 2. Inventory & Warehouse Management | 46 | 23 | 23 | 50% |
 | 3. Purchasing & Vendor Management | 39 | 0 | 39 | 0% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 44 | 0 | 44 | 0% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
@@ -48,11 +48,11 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
 | 36. Fleet Management & GPS Telematics | 10 | 0 | 10 | 0% |
-| 37. Quality Guardrails & Regression Prevention | 19 | 1 | 18 | 5% |
+| 37. Quality Guardrails & Regression Prevention | 20 | 2 | 18 | 10% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 50 | 5 | 45 | 10% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
-| **TOTAL** | **1251** | **600** | **651** | **48%** |
+| **TOTAL** | **1256** | **614** | **642** | **49%** |
 
 ---
 
@@ -1540,6 +1540,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **Network exposure**: databases and admin tools are never published on `0.0.0.0` in new compose files; a compose lint check enforces it.
 - [ ] **Tests are never deleted without a replacement**: CI fails if the test count drops.
 - [ ] **Granular permissions**: one permission per action per resource (`view_`, `create_`, `edit_`, `delete_`, plus `export_`, `import_`, `approve_`, `assign_` … where the feature exists); no bundled `manage_*` permissions in new modules; existing `manage_*` permissions are split with a migration that keeps everyone's current access. *(Lesson: `manage_assets` mixed create, edit and delete.)*
+- [x] **Scope SQL works on VARCHAR scope columns**: migrations and triggers compare company/branch as text and cast to the column's type; a spec rejects mixed-type COALESCE and uncast comparisons. *(Lesson: on 28 Nov 2026 a branch-scope migration failed on a VARCHAR company_id and every sign-in returned 500.)*
 - [ ] **Shared code stays mirrored**: CI diffs shared modules between `Humanitas` and `Humanitas-ERP`.
 - [ ] **Per-module Definition of Done**: manifest, migrations, granular permissions (one per action), subscription gate, timeline events, quick-create form, AI/MCP tools, reports, mobile screens, unit + end-to-end tests, Knowledge Base entries.
 - [x] **No blank screens**: app and page error boundaries in both web apps; a build test fails when a page uses a hook whose provider is not mounted where pages render.
