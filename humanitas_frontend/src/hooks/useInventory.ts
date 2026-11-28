@@ -225,6 +225,10 @@ export interface TransferMoveInput {
 
 export interface TransferMoveRow {
   id: string;
+  product_id?: string;
+  lot_id?: string | null;
+  /** The product's tracking: lot and serial lines need their numbers before the transfer is done. */
+  tracking?: 'none' | 'lot' | 'serial' | null;
   product_name: string;
   sku?: string | null;
   lot_name: string | null;

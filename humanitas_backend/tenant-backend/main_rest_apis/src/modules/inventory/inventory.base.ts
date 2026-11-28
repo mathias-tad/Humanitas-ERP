@@ -14,6 +14,7 @@ import {
   type CompanyScope,
   type Queryable,
 } from '../../common/records/record-scope';
+import { INBOUND_TYPES, isoDay, moveLotProblem } from './lots.rules';
 
 /** The company and branch scope of an inventory request. Stock is always read through it. */
 export type InventoryScope = CompanyScope;
@@ -283,6 +284,43 @@ export abstract class InventoryBase {
       default_costing_method: 'fifo', default_removal_strategy: 'fefo', allow_negative_stock: false,
       auto_reserve: true, receipt_steps: 1, delivery_steps: 1, expiry_warn_days: 30, low_stock_alert: true,
     };
+  }
+
+  /**
+   * What stops a transfer's lines from posting for lot reasons (featureslist §2): a tracked product
+   * without its lot or serial, a serial line of more than one, the same serial twice, a serial that
+   * is already in stock being received again, and a quarantined, recalled, rejected or expired lot
+   * going out. Empty when the lines may post.
+   */
+  protected async lotProblems(conn: Queryable, transferType: string, moves: Record<string, unknown>[]): Promise<string[]> {
+    const today = isoDay(new Date()) as string;
+    const problems: string[] = [];
+    const tracking = new Map<string, string>();
+    const serials = new Set<string>();
+    for (const m of moves) {
+      const productId = String(m.product_id);
+      if (!tracking.has(productId)) {
+        const [c] = await conn.query(`SELECT tracking FROM inventory_product_config WHERE product_id = $1`, [productId]);
+        tracking.set(productId, String(c?.tracking ?? 'none'));
+      }
+      const kind = tracking.get(productId) as string;
+      const lotId = (m.lot_id as string | null) ?? null;
+      const [lot] = lotId ? await conn.query(`SELECT name, quality_state, expiry_date FROM inventory_lots WHERE id = $1`, [lotId]) : [];
+      const problem = moveLotProblem({ product_name: m.product_name as string, quantity: m.quantity as string, lot_id: lotId }, kind, transferType, lot ?? null, today);
+      if (problem) { problems.push(problem); continue; }
+      if (kind !== 'serial' || !lotId) continue;
+      if (serials.has(lotId)) problems.push(`Serial ${lot?.name ?? lotId} is on this transfer twice`);
+      serials.add(lotId);
+      if (INBOUND_TYPES.includes(transferType)) {
+        const [held] = await conn.query(
+          `SELECT COALESCE(sum(q.quantity), 0) AS qty FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
+            WHERE q.lot_id = $1 AND loc.usage = 'internal'`,
+          [lotId],
+        );
+        if (Number(held?.qty ?? 0) > 0) problems.push(`Serial ${lot?.name ?? lotId} is already in stock; a serial number is one item`);
+      }
+    }
+    return problems;
   }
 
   /** Postgres unique-constraint errors as readable conflicts. */

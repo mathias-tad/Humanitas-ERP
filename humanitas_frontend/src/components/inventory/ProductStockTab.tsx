@@ -8,6 +8,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useStockForProduct } from '@/hooks/useInventory';
 import type { SlotProps } from '@/lib/moduleSlots';
 import { AdjustStockForm } from './AdjustStockForm';
+import { TrackingSettings } from './TrackingSettings';
 
 const qty = (v: string | number | undefined) => Number(v ?? 0).toLocaleString(undefined, { maximumFractionDigits: 4 });
 
@@ -38,6 +39,7 @@ export function ProductStockTab({ productId, isActive }: SlotProps['product.tabs
           </div>
         ))}
       </div>
+      <TrackingSettings productId={productId} />
       <div className="flex items-center justify-between">
         <Link className="text-xs text-primary underline" to={`/inventory/movements?product_id=${productId}`}>Movement history</Link>
         {isActive && hasPermission('adjust_stock') && (

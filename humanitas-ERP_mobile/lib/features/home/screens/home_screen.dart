@@ -32,6 +32,7 @@ import '../../contacts/screens/contacts_screen.dart';
 import '../../inventory/screens/stock_screen.dart';
 import '../../crm/screens/crm_screen.dart';
 import '../../inventory/screens/stocktakes_screen.dart';
+import '../../inventory/screens/lots_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -49,6 +50,7 @@ class HomeScreen extends ConsumerWidget {
     final hasCrm = authState.isModuleSubscribed('crm') &&
         authState.hasAnyPermission(const [CrmPerm.viewLeads, CrmPerm.viewDeals, CrmPerm.viewActivities]);
     final hasCount = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_stocktakes');
+    final hasLots = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_inventory_lots');
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
@@ -294,6 +296,10 @@ class HomeScreen extends ConsumerWidget {
                 if (hasCount)
                   _QuickActionItem(icon: Icons.fact_check_outlined, color: AppColors.primaryDark, label: 'Count', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StocktakesScreen()));
+                  }),
+                if (hasLots)
+                  _QuickActionItem(icon: Icons.qr_code_2_outlined, color: AppColors.tealDark, label: 'Lots', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LotsScreen()));
                   }),
                 if (hasCrm)
                   _QuickActionItem(icon: Icons.handshake_outlined, color: AppColors.teal, label: 'CRM', onTap: () {

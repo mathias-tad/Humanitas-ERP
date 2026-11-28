@@ -49,6 +49,23 @@ export const STOCKTAKE_PERMISSIONS = {
   export: 'export_stocktakes',
 } as const;
 
+/** Lots and serial numbers: look up, number, correct, quarantine and recall. */
+export const LOT_PERMISSIONS = {
+  view: 'view_inventory_lots',
+  create: 'create_inventory_lots',
+  edit: 'edit_inventory_lots',
+  /** Quarantine, release or reject a lot (quality hold). */
+  quarantine: 'quarantine_inventory_lots',
+  /** Recall a lot from customers and stock, and end a recall. */
+  recall: 'recall_inventory_lots',
+  export: 'export_inventory_lots',
+} as const;
+
+/** A product's tracking (none, lot, serial) and its shelf-life and expiry rules. */
+export const TRACKING_PERMISSIONS = {
+  edit: 'edit_inventory_tracking',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 /** Every Inventory permission. */
@@ -58,6 +75,8 @@ export const ALL_INVENTORY_PERMISSIONS: string[] = [
   ...values(STOCK_PERMISSIONS),
   ...values(TRANSFER_PERMISSIONS),
   ...values(STOCKTAKE_PERMISSIONS),
+  ...values(LOT_PERMISSIONS),
+  ...values(TRACKING_PERMISSIONS),
 ];
 
 /** Destructive or stock-moving actions kept for Administrators by default. */
@@ -67,6 +86,7 @@ export const INVENTORY_ADMIN_ONLY_PERMISSIONS: string[] = [
   STOCK_PERMISSIONS.adjust,
   TRANSFER_PERMISSIONS.delete,
   STOCKTAKE_PERMISSIONS.approve,
+  LOT_PERMISSIONS.recall,
 ];
 
 /** Managers: everything except the admin-only list. They run the warehouse day to day. */
@@ -85,4 +105,6 @@ export const INVENTORY_EMPLOYEE_PERMISSIONS: string[] = [
   TRANSFER_PERMISSIONS.validate,
   STOCKTAKE_PERMISSIONS.view,
   STOCKTAKE_PERMISSIONS.count,
+  LOT_PERMISSIONS.view,
+  LOT_PERMISSIONS.create,
 ];

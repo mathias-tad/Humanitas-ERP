@@ -401,6 +401,14 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "approve_stocktakes", label: "Approve & Post Stocktake Differences", group: "Stocktakes", module: "inventory" },
   { id: "cancel_stocktakes", label: "Cancel Stocktakes", group: "Stocktakes", module: "inventory" },
   { id: "export_stocktakes", label: "Export Count Sheets", group: "Stocktakes", module: "inventory" },
+  // Lots & serial numbers (Inventory)
+  { id: "view_inventory_lots", label: "View Lots & Serial Numbers", group: "Lots & Serials", module: "inventory" },
+  { id: "create_inventory_lots", label: "Create Lots & Serial Numbers", group: "Lots & Serials", module: "inventory" },
+  { id: "edit_inventory_lots", label: "Edit Lot Details & Dates", group: "Lots & Serials", module: "inventory" },
+  { id: "quarantine_inventory_lots", label: "Quarantine, Release & Reject Lots", group: "Lots & Serials", module: "inventory" },
+  { id: "recall_inventory_lots", label: "Recall Lots", group: "Lots & Serials", module: "inventory" },
+  { id: "export_inventory_lots", label: "Export Lots", group: "Lots & Serials", module: "inventory" },
+  { id: "edit_inventory_tracking", label: "Set Product Tracking & Shelf Life", group: "Lots & Serials", module: "inventory" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));

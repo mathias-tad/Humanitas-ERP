@@ -114,10 +114,12 @@ export class TransfersService extends InventoryBase {
     const { conn, scope } = await this.open(ctx);
     const t = await this.findVisible<TransferRow>(conn, scope, 'inventory_transfers', id, 'transfer');
     const moves = await conn.query(
-      `SELECT m.*, p.name AS product_name, p.sku, l.name AS lot_name,
+      `SELECT m.*, p.name AS product_name, p.sku, l.name AS lot_name, l.expiry_date AS lot_expiry_date,
+              COALESCE(pc.tracking, 'none') AS tracking,
               fl.code AS from_location_code, tl.code AS to_location_code
          FROM inventory_moves m
          JOIN products p ON p.id = m.product_id
+         LEFT JOIN inventory_product_config pc ON pc.product_id = m.product_id
          LEFT JOIN inventory_lots l ON l.id = m.lot_id
          LEFT JOIN inventory_locations fl ON fl.id = m.from_location_id
          LEFT JOIN inventory_locations tl ON tl.id = m.to_location_id
@@ -273,12 +275,17 @@ export class TransfersService extends InventoryBase {
     if (['draft', 'waiting', 'ready'].includes(String(t.state))) t.state = 'in_progress';
     await this.transition(t.state, 'done');
     const moves = await conn.query(
-      `SELECT m.*, p.cost_price FROM inventory_moves m
+      `SELECT m.*, p.cost_price, p.name AS product_name FROM inventory_moves m
          JOIN products p ON p.id = m.product_id
         WHERE m.transfer_id = $1 AND m.state IN ('draft', 'confirmed', 'assigned') ORDER BY m.created_at, m.id`,
       [id],
     );
     if (!moves.length) throw new BadRequestException('This transfer has no moves to post');
+    // Lots and serials (featureslist §2): every tracked line has its number, and nothing on hold goes out.
+    const lotIssues = await this.lotProblems(conn, String(t.transfer_type), moves as Record<string, unknown>[]);
+    if (lotIssues.length) {
+      throw new BadRequestException(lotIssues.slice(0, 5).join('; ') + (lotIssues.length > 5 ? ` (and ${lotIssues.length - 5} more)` : ''));
+    }
 
     const ledger: LedgerMove[] = (moves as Record<string, unknown>[]).map((m) => ({
       id: m.id as string,

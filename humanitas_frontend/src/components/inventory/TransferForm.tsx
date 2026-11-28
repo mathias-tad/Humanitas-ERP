@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CheckCircle2, Loader2, Play, Plus, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, ListChecks, Loader2, Play, Plus, Tag, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +25,8 @@ import {
   useValidateTransfer, TRANSFER_STATE_LABELS, TRANSFER_TYPES, TRANSFER_TYPE_LABELS,
   type TransferMoveInput, type TransferRow, type TransferType,
 } from '@/hooks/useInventory';
+import { lineNeedsLots, useAssignLots } from '@/hooks/useLots';
+import { MoveLotsDialog, type LotLine } from './MoveLotsDialog';
 import '@/components/products/registerProductEntities';
 import '@/components/inventory/registerInventoryEntities';
 
@@ -122,6 +124,21 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
   const cancelTransfer = useCancelTransfer();
   const acting = start.isPending || validate.isPending || cancelTransfer.isPending;
   const [confirmCancel, setConfirmCancel] = useState(false);
+  // Lots and serials (featureslist §2): give a tracked line its numbers, or pick them first expiry first out.
+  const [lotLine, setLotLine] = useState<LotLine | null>(null);
+  const assignLots = useAssignLots();
+  const outbound = transferType !== 'receipt' && transferType !== 'return_in';
+  const runAssign = async () => {
+    if (!id) return;
+    try {
+      const r = await assignLots.mutateAsync(id);
+      if (r.missing > 0) toast.warning(`Picked ${r.assigned} (${r.strategy.toUpperCase()}); ${r.missing} could not be found in stock`);
+      else toast.success(`Lots picked first expiry first out (${r.assigned})`);
+      void detailQ.refetch();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
   const act = async (what: 'start' | 'validate' | 'cancel') => {
     if (!id) return;
     try {
@@ -331,6 +348,14 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
                 {TRANSFER_STATE_LABELS[detail.state]}
               </Badge>
             </div>
+            {!finished && outbound && hasPermission('edit_transfers') && detail.moves.some(lineNeedsLots) && (
+              <div className="flex items-center justify-between rounded-md border border-dashed p-2 text-xs">
+                <span>Some tracked lines have no lot or serial number yet.</span>
+                <Button type="button" size="sm" variant="outline" disabled={assignLots.isPending} onClick={() => void runAssign()}>
+                  <ListChecks className="mr-1 h-3.5 w-3.5" /> Assign lots
+                </Button>
+              </div>
+            )}
             <div className="rounded-md border">
               <Table>
                 <TableHeader>
@@ -339,6 +364,7 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
                     <TableHead>From</TableHead>
                     <TableHead>To</TableHead>
                     <TableHead className="text-right">Quantity</TableHead>
+                    <TableHead />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -348,10 +374,18 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
                       <TableCell className="text-xs">{m.from_location_code ?? (detail.from_warehouse_id ? 'Warehouse stock' : 'Outside')}</TableCell>
                       <TableCell className="text-xs">{m.to_location_code ?? (detail.to_warehouse_id ? 'Warehouse stock' : 'Outside')}</TableCell>
                       <TableCell className="text-right tabular-nums">{Number(m.quantity).toLocaleString()}</TableCell>
+                      <TableCell className="w-px whitespace-nowrap text-right">
+                        {!finished && lineNeedsLots(m) && hasPermission('edit_transfers') && (
+                          <Button type="button" size="sm" variant="ghost" className="text-amber-700"
+                            onClick={() => setLotLine({ id: m.id, product_name: m.product_name, quantity: m.quantity, tracking: m.tracking ?? 'lot' })}>
+                            <Tag className="mr-1 h-3.5 w-3.5" /> {m.tracking === 'serial' ? 'Serials' : 'Lots'}
+                          </Button>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                   {!detail.moves.length && (
-                    <TableRow><TableCell colSpan={4} className="py-4 text-center text-xs text-muted-foreground">No lines.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={5} className="py-4 text-center text-xs text-muted-foreground">No lines.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
@@ -383,6 +417,10 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
               </Button>
             )}
           </div>
+        )}
+        {id && (
+          <MoveLotsDialog transferId={id} inbound={!outbound} line={lotLine}
+            onClose={() => { setLotLine(null); void detailQ.refetch(); }} />
         )}
         <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
           <AlertDialogContent>

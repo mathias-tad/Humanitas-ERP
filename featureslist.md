@@ -237,7 +237,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Attribute values created on the fly; per-variant price extras; archive unused variants.
   - [ ] Vendor price list per product (vendor, price, MOQ, lead time) used by Purchasing replenishment.
   - [ ] Variant grid entry on sales/purchase lines (enter quantities per size × color in one matrix).
-  - [ ] Default shelf life and expiry rules feeding Inventory lots.
+  - [x] Default shelf life and expiry rules feeding Inventory lots (shelf life; best-before, removal and alert days before expiry; lot numbering prefix).
   - [ ] AI helpers: description and SEO text generation, auto-categorization, image background cleanup.
   - [x] Product timeline (§30): price changes, cost changes and who made them.
 
@@ -257,13 +257,13 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] **FIFO (First-In, First-Out)** costing queue layer calculation.
   - [x] **AVCO (Weighted Average Cost)** real-time recalculation upon Goods Receipt Notes (GRN).
   - [ ] Standard Costing with variance reporting against actual purchase prices.
-- [ ] **Batch, Lot & Expiration Date Management**:
-  - [ ] Batch/Lot number assignment during receiving.
-  - [ ] Expiration date tracking with automated FEFO (First-Expired-First-Out) picking logic.
-  - [ ] Quarantine & recall management for expired or compromised lots.
-- [ ] **Serial Number Tracking**:
-  - [ ] Unique serial number logging on receipt and dispatch for high-value/warranty items.
-  - [ ] Full cradle-to-grave serial history lookup.
+- [x] **Batch, Lot & Expiration Date Management**:
+  - [x] Batch/Lot number assignment during receiving (type, paste or scan the numbers per line; new numbers created with their dates; automatic numbering per product or LOT/00001).
+  - [x] Expiration date tracking with automated FEFO (First-Expired-First-Out) picking logic (expiry, best before, removal and alert dates; Assign lots on deliveries splits lines into the lots and bins to pick, by FEFO, FIFO or LIFO).
+  - [x] Quarantine & recall management for expired or compromised lots (quarantine, release, reject and recall with reasons and who/when; held, recalled, rejected and expired lots can never be delivered; a recall lists the customers who got the lot and where the rest is).
+- [x] **Serial Number Tracking**:
+  - [x] Unique serial number logging on receipt and dispatch for high-value/warranty items (one item per serial; a serial already in stock cannot be received again; serials generated in bulk from a first number or a pasted list).
+  - [x] Full cradle-to-grave serial history lookup (traceability: came from, went to, every move, where it is now; web and mobile).
 - [ ] **Stocktaking & Physical Inventory Audits**:
   - [x] Cycle counting and annual physical stocktake sessions.
   - [x] Blind counts vs. system expected counts.
