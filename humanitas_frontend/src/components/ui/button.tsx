@@ -47,12 +47,17 @@ function Button({
     asChild?: boolean
   }) {
   const Comp = asChild ? Slot : "button"
+  // An icon-only button shows what it does on hover (AGENTS.md rule 24.28): its aria-label, unless it has a title.
+  const iconOnly = size === "icon" || size === "icon-sm" || size === "icon-lg"
+  const label = props["aria-label"]
+  const title = props.title ?? (iconOnly && typeof label === "string" ? label : undefined)
 
   return (
     <Comp
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
+      title={title}
     />
   )
 }
