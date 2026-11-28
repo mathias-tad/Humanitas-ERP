@@ -177,7 +177,8 @@ export abstract class InventoryBase {
   protected async nextNumber(conn: Queryable, kind: string, companyId: string | null): Promise<string> {
     const [row] = await conn.query(
       `INSERT INTO inventory_sequences (kind, prefix, next_number, company_id)
-       VALUES ($1, '', 2, $2)
+       -- A company's first counter takes the shared prefix (WH/IN/…), never an empty one.
+       VALUES ($1, COALESCE((SELECT s.prefix FROM inventory_sequences s WHERE s.kind = $1 AND s.company_id IS NULL LIMIT 1), ''), 2, $2)
        ON CONFLICT (kind, COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid))
        DO UPDATE SET next_number = inventory_sequences.next_number + 1, updated_at = now()
        RETURNING prefix, next_number - 1 AS n`,
@@ -265,7 +266,16 @@ export abstract class InventoryBase {
     const [existing] = await conn.query(`SELECT * FROM inventory_product_config WHERE product_id = $1`, [productId]);
     if (existing) return existing;
     const [created] = await conn.query(
-      `INSERT INTO inventory_product_config (product_id) VALUES ($1)
+      // A new product starts with its company's default costing method and expiry alert (Inventory Settings).
+      `INSERT INTO inventory_product_config (product_id, costing_method, expiry_warn_days)
+       SELECT $1::uuid, COALESCE(s.default_costing_method, 'fifo'), COALESCE(s.expiry_warn_days, 30)
+         FROM (SELECT 1) AS one
+         LEFT JOIN products p ON p.id = $1::uuid
+         LEFT JOIN LATERAL (
+           SELECT st.default_costing_method, st.expiry_warn_days FROM inventory_settings st
+            WHERE st.company_id = p.company_id OR st.company_id IS NULL
+            ORDER BY (st.company_id IS NULL) LIMIT 1
+         ) s ON true
        ON CONFLICT (product_id) DO UPDATE SET updated_at = now() RETURNING *`,
       [productId],
     );

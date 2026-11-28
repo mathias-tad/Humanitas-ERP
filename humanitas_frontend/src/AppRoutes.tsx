@@ -168,6 +168,8 @@ const InventoryStocktakesPage = lazy(() => import("./pages/inventory/StocktakesP
 const InventoryLotsPage = lazy(() => import("./pages/inventory/LotsPage"));
 const InventoryReplenishmentPage = lazy(() => import("./pages/inventory/ReplenishmentPage"));
 const InventoryScrapPage = lazy(() => import("./pages/inventory/ScrapPage"));
+const InventoryOverviewPage = lazy(() => import("./pages/inventory/OverviewPage"));
+const InventorySettingsPage = lazy(() => import("./pages/inventory/SettingsPage"));
 const CrmOpportunitiesPage = lazy(() => import("./pages/crm/OpportunitiesPage"));
 const CrmActivitiesPage = lazy(() => import("./pages/crm/ActivitiesPage"));
 const CrmForecastPage = lazy(() => import("./pages/crm/ForecastPage"));
@@ -667,6 +669,8 @@ function AppRoutes() {
         <Route path="/inventory/batches" element={<PermissionRoute module="inventory" permission="view_inventory_lots"><InventoryLotsPage /></PermissionRoute>} />
         <Route path="/inventory/replenishment" element={<PermissionRoute module="inventory" permission="view_reorder_rules"><InventoryReplenishmentPage /></PermissionRoute>} />
         <Route path="/inventory/scrap" element={<PermissionRoute module="inventory" permission="view_scrap"><InventoryScrapPage /></PermissionRoute>} />
+        <Route path="/inventory/overview" element={<PermissionRoute module="inventory" permission="view_stock"><InventoryOverviewPage /></PermissionRoute>} />
+        <Route path="/inventory/settings" element={<PermissionRoute module="inventory" permission="view_inventory_settings"><InventorySettingsPage /></PermissionRoute>} />
         <Route path="/inventory/*" element={<ComingSoonModulePage moduleKey="inventory" />} />
 
         <Route path="/purchasing" element={<ComingSoonModulePage moduleKey="purchasing" />} />

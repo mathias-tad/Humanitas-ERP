@@ -200,6 +200,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
     {
       title: "Warehouse Operations",
       items: [
+        { title: "Dashboard", url: "/inventory/overview", icon: PieChart },
         { title: "Stock Overview", url: "/inventory", icon: Boxes },
         { title: "Transfers", url: "/inventory/transfers", icon: Truck },
         { title: "Warehouses", url: "/inventory/warehouses", icon: Warehouse },

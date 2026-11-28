@@ -87,6 +87,12 @@ export const SCRAP_PERMISSIONS = {
   export: 'export_scrap',
 } as const;
 
+/** Inventory settings and numbering of the company (the overview needs only view_stock). */
+export const INVENTORY_SETTINGS_PERMISSIONS = {
+  view: 'view_inventory_settings',
+  edit: 'edit_inventory_settings',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 /** Every Inventory permission. */
@@ -100,6 +106,7 @@ export const ALL_INVENTORY_PERMISSIONS: string[] = [
   ...values(TRACKING_PERMISSIONS),
   ...values(REPLENISHMENT_PERMISSIONS),
   ...values(SCRAP_PERMISSIONS),
+  ...values(INVENTORY_SETTINGS_PERMISSIONS),
 ];
 
 /** Destructive or stock-moving actions kept for Administrators by default. */
@@ -112,6 +119,7 @@ export const INVENTORY_ADMIN_ONLY_PERMISSIONS: string[] = [
   LOT_PERMISSIONS.recall,
   REPLENISHMENT_PERMISSIONS.delete,
   SCRAP_PERMISSIONS.reverse,
+  INVENTORY_SETTINGS_PERMISSIONS.edit,
 ];
 
 /** Managers: everything except the admin-only list. They run the warehouse day to day. */

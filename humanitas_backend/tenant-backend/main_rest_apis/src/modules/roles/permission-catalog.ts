@@ -421,6 +421,9 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "create_scrap", label: "Scrap Stock", group: "Scrap", module: "inventory" },
   { id: "reverse_scrap", label: "Undo a Scrap", group: "Scrap", module: "inventory" },
   { id: "export_scrap", label: "Export Scrap", group: "Scrap", module: "inventory" },
+  // Inventory settings
+  { id: "view_inventory_settings", label: "View Inventory Settings & Numbering", group: "Inventory Settings", module: "inventory" },
+  { id: "edit_inventory_settings", label: "Change Inventory Settings & Numbering", group: "Inventory Settings", module: "inventory" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));

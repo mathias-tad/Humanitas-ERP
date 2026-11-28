@@ -35,6 +35,7 @@ import '../../inventory/screens/stocktakes_screen.dart';
 import '../../inventory/screens/lots_screen.dart';
 import '../../inventory/screens/replenishment_screen.dart';
 import '../../inventory/screens/scrap_screen.dart';
+import '../../inventory/screens/inventory_overview_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -292,6 +293,10 @@ class HomeScreen extends ConsumerWidget {
                 if (hasProducts)
                   _QuickActionItem(icon: Icons.inventory_2_outlined, color: AppColors.success, label: 'Products', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProductsScreen()));
+                  }),
+                if (hasStock)
+                  _QuickActionItem(icon: Icons.dashboard_outlined, color: AppColors.primary, label: 'Warehouse', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InventoryOverviewScreen()));
                   }),
                 if (hasStock)
                   _QuickActionItem(icon: Icons.all_inbox_outlined, color: AppColors.warning, label: 'Stock', onTap: () {

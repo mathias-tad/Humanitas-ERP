@@ -39,8 +39,15 @@ export default function TransfersPage() {
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
-  const [state, setState] = useState<StateTab>('all');
-  const [type, setType] = useState<TransferType | ''>('');
+  // The overview's cards open this page already filtered (?type=receipt&state=draft).
+  const [state, setState] = useState<StateTab>(() => {
+    const s = params.get('state') as StateTab | null;
+    return s && TABS.includes(s) ? s : 'all';
+  });
+  const [type, setType] = useState<TransferType | ''>(() => {
+    const t = params.get('type') as TransferType | null;
+    return t && TRANSFER_TYPES.includes(t) ? t : '';
+  });
   const [scanOpen, setScanOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 

@@ -252,6 +252,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **Real-Time Stock Tracking & Movements**:
   - [x] Real-time Stock Quant tracking per SKU, Warehouse, and Bin.
   - [x] Movement ledger recording Inbound, Outbound, Internal Transfer, and Scrapped quantities with timestamp & operator ID.
+  - [x] Inventory dashboard (Odoo Overview): per operation what is to process, late, waiting and done today, late transfers, stock, reordering, expiring/expired/held lots, open stocktakes, scrap of 30 days and 14 days of moves; web and mobile.
+  - [x] Inventory settings per company (default costing, removal strategy, negative stock, expiry alert days, low-stock alerts) and document numbering (Odoo operation types: prefix and next number, never reusing a number).
   - [x] Scrap with reasons (damaged, expired, defective, contaminated, obsolete, lost, sample, other), valued at the stock's cost into a per-warehouse scrap location; scrap every expired lot at once; undo a scrap; scrap value report by reason, product and month; web and mobile.
   - [x] Low-stock threshold alerts and automated Reorder Point (ROP) suggestions (reordering rules with min/max/multiple, forecast = on hand + incoming − outgoing, suggested min/max from the last 30 days of demand and the lead time, days of cover, products promised beyond stock suggested; automatic rules order as soon as stock goes out; web and mobile).
 - [ ] **Advanced Valuation & Costing (via Python Engine)**:
