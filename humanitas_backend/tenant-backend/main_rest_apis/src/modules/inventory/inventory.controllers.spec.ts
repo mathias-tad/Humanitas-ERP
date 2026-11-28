@@ -10,6 +10,7 @@ import {
 import { InventoryStocktakesController } from './stocktakes.controller';
 import { InventoryLotsController, InventoryTrackingController, InventoryTransferLotsController } from './lots.controller';
 import { InventoryReplenishmentController } from './replenishment.controller';
+import { InventoryScrapController } from './scrap.controller';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ALL_INVENTORY_PERMISSIONS } from './inventory.permissions';
@@ -22,6 +23,7 @@ import { ALL_INVENTORY_PERMISSIONS } from './inventory.permissions';
 const controllers = [
   InventoryWarehousesController, InventoryLocationsController, InventoryStockController, InventoryTransfersController, InventoryStocktakesController,
   InventoryLotsController, InventoryTrackingController, InventoryTransferLotsController, InventoryReplenishmentController,
+  InventoryScrapController,
 ];
 
 function handlers(cls: new (...args: never[]) => object) {
@@ -42,7 +44,7 @@ describe('Inventory controllers', () => {
     const perms: string[] = Reflect.getMetadata(PERMISSIONS_KEY, fn);
     expect(perms).toHaveLength(1);
     expect(ALL_INVENTORY_PERMISSIONS).toContain(perms[0]);
-    expect(perms[0]).toMatch(/^(view|create|edit|delete|restore|export|adjust|validate|cancel|count|approve|quarantine|recall|order)_/);
+    expect(perms[0]).toMatch(/^(view|create|edit|delete|restore|export|adjust|validate|cancel|count|approve|quarantine|recall|order|reverse)_/);
   });
 
   it('no endpoint uses a bundled manage_* permission (rule 27)', () => {
@@ -57,7 +59,8 @@ describe('Inventory AI knowledge (rules 20, 24.27)', () => {
   // Each Inventory feature adds its own knowledge migration; together they cover every permission.
   const dir = join(__dirname, '../../migrations/tenant');
   const base = readFileSync(join(dir, '20261127000002_ai_knowledge_inventory.sql'), 'utf8');
-  const sql = [base, ...['20261128000004_ai_knowledge_stocktakes.sql', '20261128000006_ai_knowledge_lots.sql', '20261128000008_ai_knowledge_replenishment.sql']
+  const sql = [base, ...['20261128000004_ai_knowledge_stocktakes.sql', '20261128000006_ai_knowledge_lots.sql', '20261128000008_ai_knowledge_replenishment.sql',
+    '20261128000010_ai_knowledge_scrap.sql']
     .map((f) => readFileSync(join(dir, f), 'utf8'))].join('\n');
   it.each(ALL_INVENTORY_PERMISSIONS)('mentions the %s permission', (p) => expect(sql).toContain(`"${p}"`));
   it('describes every Inventory page with web and mobile steps', () => {
@@ -67,8 +70,9 @@ describe('Inventory AI knowledge (rules 20, 24.27)', () => {
     expect(sql).toContain("'/inventory/stocktakes'");
     expect(sql).toContain("'/inventory/batches'");
     expect(sql).toContain("'/inventory/replenishment'");
+    expect(sql).toContain("'/inventory/scrap'");
     expect(base.match(/"mobile": \[/g)).toHaveLength(6);
-    expect(sql.match(/"mobile": \[/g)).toHaveLength(9);
+    expect(sql.match(/"mobile": \[/g)).toHaveLength(10);
   });
 
   it('uses every permission it grants on some endpoint', () => {

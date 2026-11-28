@@ -208,6 +208,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Lots & Serial Numbers", url: "/inventory/batches", icon: Clock },
         { title: "Stocktake Audits", url: "/inventory/stocktakes", icon: CheckSquare },
         { title: "Replenishment", url: "/inventory/replenishment", icon: Truck },
+        { title: "Scrap", url: "/inventory/scrap", icon: Boxes },
       ],
     },
     {

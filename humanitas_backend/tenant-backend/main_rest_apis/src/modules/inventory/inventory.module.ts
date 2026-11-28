@@ -17,6 +17,8 @@ import { InventoryStocktakesController } from './stocktakes.controller';
 import { LotsService } from './lots.service';
 import { ReplenishmentService } from './replenishment.service';
 import { InventoryReplenishmentController } from './replenishment.controller';
+import { ScrapService } from './scrap.service';
+import { InventoryScrapController } from './scrap.controller';
 import { InventoryLotsController, InventoryTrackingController, InventoryTransferLotsController } from './lots.controller';
 import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import { registerInventoryHooks } from './inventory.hooks';
@@ -32,10 +34,10 @@ import { registerInventoryHooks } from './inventory.hooks';
   controllers: [
     InventoryWarehousesController, InventoryLocationsController, InventoryStockController, InventoryTransfersController,
     InventoryStocktakesController, InventoryLotsController, InventoryTrackingController, InventoryTransferLotsController,
-    InventoryReplenishmentController,
+    InventoryReplenishmentController, InventoryScrapController,
   ],
-  providers: [WarehousesService, StockService, TransfersService, StocktakesService, LotsService, ReplenishmentService, ValuationClient],
-  exports: [WarehousesService, StockService, TransfersService, StocktakesService, LotsService, ReplenishmentService],
+  providers: [WarehousesService, StockService, TransfersService, StocktakesService, LotsService, ReplenishmentService, ScrapService, ValuationClient],
+  exports: [WarehousesService, StockService, TransfersService, StocktakesService, LotsService, ReplenishmentService, ScrapService],
 })
 export class InventoryModule implements OnModuleInit {
   constructor(private readonly hooks: ModuleHooksService) {}

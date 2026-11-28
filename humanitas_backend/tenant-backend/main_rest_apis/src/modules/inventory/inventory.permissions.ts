@@ -78,6 +78,15 @@ export const REPLENISHMENT_PERMISSIONS = {
   export: 'export_reorder_rules',
 } as const;
 
+/** Scrap: take damaged, expired or lost stock out, and undo a scrap. */
+export const SCRAP_PERMISSIONS = {
+  view: 'view_scrap',
+  create: 'create_scrap',
+  /** Undo a scrap: the stock goes back where it came from. */
+  reverse: 'reverse_scrap',
+  export: 'export_scrap',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 /** Every Inventory permission. */
@@ -90,6 +99,7 @@ export const ALL_INVENTORY_PERMISSIONS: string[] = [
   ...values(LOT_PERMISSIONS),
   ...values(TRACKING_PERMISSIONS),
   ...values(REPLENISHMENT_PERMISSIONS),
+  ...values(SCRAP_PERMISSIONS),
 ];
 
 /** Destructive or stock-moving actions kept for Administrators by default. */
@@ -101,6 +111,7 @@ export const INVENTORY_ADMIN_ONLY_PERMISSIONS: string[] = [
   STOCKTAKE_PERMISSIONS.approve,
   LOT_PERMISSIONS.recall,
   REPLENISHMENT_PERMISSIONS.delete,
+  SCRAP_PERMISSIONS.reverse,
 ];
 
 /** Managers: everything except the admin-only list. They run the warehouse day to day. */
@@ -122,4 +133,6 @@ export const INVENTORY_EMPLOYEE_PERMISSIONS: string[] = [
   LOT_PERMISSIONS.view,
   LOT_PERMISSIONS.create,
   REPLENISHMENT_PERMISSIONS.view,
+  SCRAP_PERMISSIONS.view,
+  SCRAP_PERMISSIONS.create,
 ];

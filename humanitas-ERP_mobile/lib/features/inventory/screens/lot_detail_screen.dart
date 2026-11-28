@@ -6,6 +6,7 @@ import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/lot_models.dart';
 import '../providers/lot_providers.dart';
+import 'scrap_screen.dart';
 
 /// One lot or serial number: its dates, where it is, where it came from and which customers got
 /// it; quarantine, release, reject and recall for people allowed to.
@@ -88,7 +89,11 @@ class _LotDetailScreenState extends ConsumerState<LotDetailScreen> {
         child: detail.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => ListView(children: [ProductsErrorView(error: e, onRetry: () => ref.invalidate(lotTraceProvider(widget.lotId)))]),
-          data: (loaded) => _LotBody(detail: loaded),
+          data: (loaded) => _LotBody(
+            detail: loaded,
+            canScrap: auth.hasPermission('create_scrap'),
+            onScrapped: () => ref.invalidate(lotTraceProvider(widget.lotId)),
+          ),
         ),
       ),
     );
@@ -97,8 +102,28 @@ class _LotDetailScreenState extends ConsumerState<LotDetailScreen> {
 
 class _LotBody extends StatelessWidget {
   final LotDetail detail;
+  final bool canScrap;
+  final VoidCallback onScrapped;
 
-  const _LotBody({required this.detail});
+  const _LotBody({required this.detail, required this.canScrap, required this.onScrapped});
+
+  Future<void> _scrap(BuildContext context, LotStock s) async {
+    final done = await showDialog<bool>(
+      context: context,
+      builder: (_) => ScrapStockDialog(
+        productId: detail.lot.productId,
+        locationId: s.locationId,
+        lotId: detail.lot.id,
+        title: s.locationCode,
+        available: s.quantity,
+        serial: detail.lot.isSerial,
+      ),
+    );
+    if (done == true) {
+      onScrapped();
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Scrapped')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -149,7 +174,13 @@ class _LotBody extends StatelessWidget {
           const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('Nothing of it is in stock.'))
         else
           for (final s in detail.stock)
-            ListTile(dense: true, title: Text(s.locationCode), subtitle: Text(s.warehouseName ?? ''), trailing: Text(s.quantityLabel)),
+            ListTile(
+              dense: true,
+              title: Text(s.locationCode),
+              subtitle: Text(s.warehouseName ?? ''),
+              trailing: Text(s.quantityLabel),
+              onTap: canScrap && s.quantity > 0 ? () => _scrap(context, s) : null,
+            ),
         header('Came from'),
         if (detail.suppliers.isEmpty)
           const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('No receipt recorded.'))

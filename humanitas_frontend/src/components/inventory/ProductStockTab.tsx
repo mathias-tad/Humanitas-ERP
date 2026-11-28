@@ -9,6 +9,7 @@ import { useStockForProduct } from '@/hooks/useInventory';
 import type { SlotProps } from '@/lib/moduleSlots';
 import { AdjustStockForm } from './AdjustStockForm';
 import { TrackingSettings } from './TrackingSettings';
+import { ScrapDialog } from './ScrapDialog';
 
 const qty = (v: string | number | undefined) => Number(v ?? 0).toLocaleString(undefined, { maximumFractionDigits: 4 });
 
@@ -20,6 +21,7 @@ export function ProductStockTab({ productId, isActive }: SlotProps['product.tabs
   const { hasPermission } = useAuth();
   const stock = useStockForProduct(productId);
   const [adjusting, setAdjusting] = useState<{ locationId?: string; lotId?: string } | null>(null);
+  const [scrapping, setScrapping] = useState<{ locationId: string; lotId: string | null } | null>(null);
   const money = hasPermission('view_stock_valuation');
   const rows = stock.data?.data ?? [];
   const totals = stock.data?.totals;
@@ -74,6 +76,9 @@ export function ProductStockTab({ productId, isActive }: SlotProps['product.tabs
                   {isActive && hasPermission('adjust_stock') && (
                     <Button size="sm" variant="ghost" onClick={() => setAdjusting({ locationId: r.location_id, lotId: r.lot_id ?? undefined })}>Adjust</Button>
                   )}
+                  {r.usage === 'internal' && Number(r.quantity) > 0 && hasPermission('create_scrap') && (
+                    <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setScrapping({ locationId: r.location_id, lotId: r.lot_id })}>Scrap</Button>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
@@ -87,6 +92,8 @@ export function ProductStockTab({ productId, isActive }: SlotProps['product.tabs
           </TableBody>
         </Table>
       </div>
+      <ScrapDialog open={!!scrapping} onClose={() => setScrapping(null)} productId={productId}
+        locationId={scrapping?.locationId} lotId={scrapping?.lotId} />
       <Dialog open={!!adjusting} onOpenChange={(o) => !o && setAdjusting(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>

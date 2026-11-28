@@ -416,6 +416,11 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "delete_reorder_rules", label: "Delete Reordering Rules", group: "Replenishment", module: "inventory" },
   { id: "order_replenishment", label: "Order Replenishment (Create Receipts & Transfers)", group: "Replenishment", module: "inventory" },
   { id: "export_reorder_rules", label: "Export Replenishment", group: "Replenishment", module: "inventory" },
+  // Scrap (Inventory)
+  { id: "view_scrap", label: "View Scrap & Scrap Value Report", group: "Scrap", module: "inventory" },
+  { id: "create_scrap", label: "Scrap Stock", group: "Scrap", module: "inventory" },
+  { id: "reverse_scrap", label: "Undo a Scrap", group: "Scrap", module: "inventory" },
+  { id: "export_scrap", label: "Export Scrap", group: "Scrap", module: "inventory" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));
