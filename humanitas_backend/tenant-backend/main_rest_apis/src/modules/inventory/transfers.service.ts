@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import type { CatalogContext } from '../../common/records/record-context';
@@ -6,6 +6,7 @@ import { csvCell } from '../../common/records/csv';
 import { InventoryBase, ENTITY, blankToNull, type LedgerMove } from './inventory.base';
 import type { Queryable } from '../../common/records/record-scope';
 import { ValuationClient } from './valuation-client';
+import { ReplenishmentService } from './replenishment.service';
 import type {
   AddMoveDto, CreateTransferDto, ListTransfersQueryDto, TRANSFER_STATES, UpdateTransferDto,
 } from './dto/inventory.dto';
@@ -68,6 +69,8 @@ export class TransfersService extends InventoryBase {
     protected readonly databaseService: DatabaseService,
     protected readonly timeline: ActivityTimelineService,
     private readonly valuation: ValuationClient,
+    /** Automatic reordering rules order as soon as stock goes out; optional so the specs can leave it out. */
+    @Optional() private readonly replenishment?: ReplenishmentService,
   ) {
     super();
   }
@@ -325,6 +328,10 @@ export class TransfersService extends InventoryBase {
         to_location_id: lm.to_location_id, quantity: lm.quantity, unit_cost: lm.inbound_cost ?? 0,
         company_id: lm.company_id, branch_id: lm.branch_id,
       })));
+    // Stock went out of a warehouse: automatic reordering rules order what they now need (featureslist §2).
+    if (t.from_warehouse_id && this.replenishment) {
+      await this.replenishment.afterStockOut(ctx, [...new Set(ledger.filter((lm) => lm.from_location_id).map((lm) => lm.product_id))]);
+    }
     return this.get(ctx, id);
   }
 

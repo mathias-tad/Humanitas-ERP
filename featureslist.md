@@ -252,7 +252,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **Real-Time Stock Tracking & Movements**:
   - [x] Real-time Stock Quant tracking per SKU, Warehouse, and Bin.
   - [x] Movement ledger recording Inbound, Outbound, Internal Transfer, and Scrapped quantities with timestamp & operator ID.
-  - [ ] Low-stock threshold alerts and automated Reorder Point (ROP) suggestions.
+  - [x] Low-stock threshold alerts and automated Reorder Point (ROP) suggestions (reordering rules with min/max/multiple, forecast = on hand + incoming − outgoing, suggested min/max from the last 30 days of demand and the lead time, days of cover, products promised beyond stock suggested; automatic rules order as soon as stock goes out; web and mobile).
 - [ ] **Advanced Valuation & Costing (via Python Engine)**:
   - [x] **FIFO (First-In, First-Out)** costing queue layer calculation.
   - [x] **AVCO (Weighted Average Cost)** real-time recalculation upon Goods Receipt Notes (GRN).
@@ -286,6 +286,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] In-context stock popover on Sales/POS/Online Store lines (per warehouse, forecast, alternatives).
   - [x] Quick stock adjustment from the product drawer, permission-gated and logged on the timeline.
   - [ ] Replenishment report with one-click RFQ creation.
+    - [x] Replenishment report with one-click draft receipts (buy) and internal transfers (resupply from another warehouse), grouped per supplier; RFQs come with Purchasing.
   - [ ] Scales and RFID readers through a local device bridge (IoT).
 
 ---

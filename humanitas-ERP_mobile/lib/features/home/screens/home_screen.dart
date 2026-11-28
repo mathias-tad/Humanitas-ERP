@@ -33,6 +33,7 @@ import '../../inventory/screens/stock_screen.dart';
 import '../../crm/screens/crm_screen.dart';
 import '../../inventory/screens/stocktakes_screen.dart';
 import '../../inventory/screens/lots_screen.dart';
+import '../../inventory/screens/replenishment_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -51,6 +52,7 @@ class HomeScreen extends ConsumerWidget {
         authState.hasAnyPermission(const [CrmPerm.viewLeads, CrmPerm.viewDeals, CrmPerm.viewActivities]);
     final hasCount = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_stocktakes');
     final hasLots = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_inventory_lots');
+    final hasReorder = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_reorder_rules');
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
@@ -300,6 +302,10 @@ class HomeScreen extends ConsumerWidget {
                 if (hasLots)
                   _QuickActionItem(icon: Icons.qr_code_2_outlined, color: AppColors.tealDark, label: 'Lots', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LotsScreen()));
+                  }),
+                if (hasReorder)
+                  _QuickActionItem(icon: Icons.autorenew, color: AppColors.success, label: 'Reorder', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReplenishmentScreen()));
                   }),
                 if (hasCrm)
                   _QuickActionItem(icon: Icons.handshake_outlined, color: AppColors.teal, label: 'CRM', onTap: () {

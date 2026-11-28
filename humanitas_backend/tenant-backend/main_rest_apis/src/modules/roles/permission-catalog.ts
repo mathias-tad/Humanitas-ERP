@@ -409,6 +409,13 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "recall_inventory_lots", label: "Recall Lots", group: "Lots & Serials", module: "inventory" },
   { id: "export_inventory_lots", label: "Export Lots", group: "Lots & Serials", module: "inventory" },
   { id: "edit_inventory_tracking", label: "Set Product Tracking & Shelf Life", group: "Lots & Serials", module: "inventory" },
+  // Replenishment (Inventory)
+  { id: "view_reorder_rules", label: "View Replenishment & Reordering Rules", group: "Replenishment", module: "inventory" },
+  { id: "create_reorder_rules", label: "Create Reordering Rules", group: "Replenishment", module: "inventory" },
+  { id: "edit_reorder_rules", label: "Edit & Snooze Reordering Rules", group: "Replenishment", module: "inventory" },
+  { id: "delete_reorder_rules", label: "Delete Reordering Rules", group: "Replenishment", module: "inventory" },
+  { id: "order_replenishment", label: "Order Replenishment (Create Receipts & Transfers)", group: "Replenishment", module: "inventory" },
+  { id: "export_reorder_rules", label: "Export Replenishment", group: "Replenishment", module: "inventory" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));

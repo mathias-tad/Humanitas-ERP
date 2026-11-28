@@ -106,6 +106,7 @@ export default function FeaturesPage() {
                 "Stock tab on every product and a product with stock cannot be archived; mobile stock look-up and adjustment",
                 "Stocktakes: cycle, full, blind and spot counts by scanning on web and mobile, accuracy and the value found and missing, approval before the differences post",
                 "Lots and serial numbers: tracking per product with shelf life, expiry, best-before, removal and alert dates, FEFO picking, quarantine and recall, and full traceability on web and mobile",
+                "Replenishment: min/max reordering rules with forecast, demand-based suggestions and days of cover, one-click or automatic ordering into draft receipts and inter-warehouse transfers",
                 "Multi-warehouse, multi-aisle, and bin-level location inventory tracking",
                 "Python-delegated real-time inventory costing: AVCO (Weighted Average) and FIFO queues",
                 "Serial number and batch/lot expiration tracking with quarantine capabilities",

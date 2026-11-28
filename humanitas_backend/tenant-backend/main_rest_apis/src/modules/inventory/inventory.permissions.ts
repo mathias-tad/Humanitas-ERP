@@ -66,6 +66,18 @@ export const TRACKING_PERMISSIONS = {
   edit: 'edit_inventory_tracking',
 } as const;
 
+/** Replenishment: reordering rules and ordering (Order creates receipts and transfers). */
+export const REPLENISHMENT_PERMISSIONS = {
+  view: 'view_reorder_rules',
+  create: 'create_reorder_rules',
+  /** Change a rule, or snooze it. */
+  edit: 'edit_reorder_rules',
+  delete: 'delete_reorder_rules',
+  /** Order now: create the draft receipts and internal transfers. */
+  order: 'order_replenishment',
+  export: 'export_reorder_rules',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 /** Every Inventory permission. */
@@ -77,6 +89,7 @@ export const ALL_INVENTORY_PERMISSIONS: string[] = [
   ...values(STOCKTAKE_PERMISSIONS),
   ...values(LOT_PERMISSIONS),
   ...values(TRACKING_PERMISSIONS),
+  ...values(REPLENISHMENT_PERMISSIONS),
 ];
 
 /** Destructive or stock-moving actions kept for Administrators by default. */
@@ -87,6 +100,7 @@ export const INVENTORY_ADMIN_ONLY_PERMISSIONS: string[] = [
   TRANSFER_PERMISSIONS.delete,
   STOCKTAKE_PERMISSIONS.approve,
   LOT_PERMISSIONS.recall,
+  REPLENISHMENT_PERMISSIONS.delete,
 ];
 
 /** Managers: everything except the admin-only list. They run the warehouse day to day. */
@@ -107,4 +121,5 @@ export const INVENTORY_EMPLOYEE_PERMISSIONS: string[] = [
   STOCKTAKE_PERMISSIONS.count,
   LOT_PERMISSIONS.view,
   LOT_PERMISSIONS.create,
+  REPLENISHMENT_PERMISSIONS.view,
 ];
