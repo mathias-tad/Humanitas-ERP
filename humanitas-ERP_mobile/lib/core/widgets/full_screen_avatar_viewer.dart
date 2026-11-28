@@ -103,6 +103,7 @@ class FullScreenAvatarViewer extends StatelessWidget {
         backgroundColor: Colors.black.withValues(alpha: 0.6),
         elevation: 0,
         leading: IconButton(
+          tooltip: 'Close',
           icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
           onPressed: () => Navigator.of(context).pop(),
         ),

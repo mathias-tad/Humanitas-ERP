@@ -364,8 +364,8 @@ class _CompanyTabState extends State<_CompanyTab> {
           title: Text(d['name']?.toString() ?? '', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
           subtitle: (d['description']?.toString() ?? '').isNotEmpty ? Text(d['description']!.toString()) : null,
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _showDeptModal(dept: d)),
-            IconButton(icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red), onPressed: () => _deleteDept(d['id']?.toString() ?? '')),
+            IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _showDeptModal(dept: d)),
+            IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red), onPressed: () => _deleteDept(d['id']?.toString() ?? '')),
           ])))),
       const SizedBox(height: 8),
       OutlinedButton.icon(icon: const Icon(Icons.add), label: const Text('Add Department'), onPressed: () => _showDeptModal()),
@@ -670,7 +670,7 @@ class _IntegrationsTabState extends State<_IntegrationsTab> {
         Text('Generate this key from the Krinai dashboard under Webhooks & API', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
         const SizedBox(height: 12),
         TextField(controller: _apiKeyCtrl, obscureText: _obscureKey, decoration: _inputDec('API Key').copyWith(
-          suffixIcon: IconButton(icon: Icon(_obscureKey ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _obscureKey = !_obscureKey)))),
+          suffixIcon: IconButton(tooltip: 'Show or hide the password', icon: Icon(_obscureKey ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _obscureKey = !_obscureKey)))),
       ]))),
       const SizedBox(height: 20),
       OutlinedButton.icon(
@@ -774,8 +774,8 @@ class _HolidaysTabState extends State<_HolidaysTab> {
               child: Text(h['type']?.toString() ?? '', style: TextStyle(fontSize: 10, color: _typeColor(h['type']?.toString() ?? 'public')))),
           ]),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _showHolidayModal(holiday: h)),
-            IconButton(icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red), onPressed: () => _deleteHoliday(h['id']?.toString() ?? '')),
+            IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _showHolidayModal(holiday: h)),
+            IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red), onPressed: () => _deleteHoliday(h['id']?.toString() ?? '')),
           ]),
         ))),
       const SizedBox(height: 8),

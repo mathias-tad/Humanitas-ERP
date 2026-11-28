@@ -932,6 +932,7 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Close',
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(context),
                     ),

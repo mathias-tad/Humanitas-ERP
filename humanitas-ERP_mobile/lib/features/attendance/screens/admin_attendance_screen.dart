@@ -159,7 +159,7 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
                 hintText: 'Search by employee name…',
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(icon: const Icon(Icons.clear_rounded, size: 18), onPressed: () { _searchCtrl.clear(); setState(() => _searchQuery = ''); })
+                    ? IconButton(tooltip: 'Clear', icon: const Icon(Icons.clear_rounded, size: 18), onPressed: () { _searchCtrl.clear(); setState(() => _searchQuery = ''); })
                     : null,
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),

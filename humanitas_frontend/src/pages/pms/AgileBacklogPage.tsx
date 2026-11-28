@@ -452,7 +452,7 @@ export default function AgileBacklogPage() {
                 >
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <div className="flex flex-col items-center">
-                      <Button
+                      <Button aria-label="Move up"
                         size="icon"
                         variant="ghost"
                         className="h-6 w-6 text-muted-foreground hover:text-foreground"
@@ -464,7 +464,7 @@ export default function AgileBacklogPage() {
                       <span className="text-[10px] font-mono text-muted-foreground">
                         #{index + 1}
                       </span>
-                      <Button
+                      <Button aria-label="Move down"
                         size="icon"
                         variant="ghost"
                         className="h-6 w-6 text-muted-foreground hover:text-foreground"

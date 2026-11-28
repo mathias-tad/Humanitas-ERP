@@ -407,6 +407,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                     style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                   IconButton(
+                    tooltip: 'Close',
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.of(ctx).pop(),
                   ),
@@ -559,10 +560,12 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                     Row(
                       children: [
                         IconButton(
+                          tooltip: 'Previous',
                           icon: const Icon(Icons.chevron_left, size: 28),
                           onPressed: () => _changeMonth(-1),
                         ),
                         IconButton(
+                          tooltip: 'Next',
                           icon: const Icon(Icons.chevron_right, size: 28),
                           onPressed: () => _changeMonth(1),
                         ),
@@ -1044,6 +1047,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
               style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
             ),
             IconButton(
+              tooltip: 'Edit',
               icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF1D70B8)),
               onPressed: () => _openMissedPunchDialog(context, _selectedDate),
             ),
@@ -1077,6 +1081,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
               style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
             ),
             IconButton(
+              tooltip: 'Edit',
               icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF1D70B8)),
               onPressed: () => _openMissedPunchDialog(context, _selectedDate),
             ),

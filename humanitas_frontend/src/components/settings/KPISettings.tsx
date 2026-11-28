@@ -185,10 +185,10 @@ export function KPISettings({ disabled: _disabled = false }: KPISettingsProps) {
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      <Button variant="ghost" size="icon" onClick={() => handleOpenMetricModal(metric)}>
+                      <Button aria-label="Edit" variant="ghost" size="icon" onClick={() => handleOpenMetricModal(metric)}>
                         <Edit2 className="h-4 w-4 text-muted-foreground" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleDeleteMetric(metric.id)}>
+                      <Button aria-label="Delete" variant="ghost" size="icon" onClick={() => handleDeleteMetric(metric.id)}>
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>

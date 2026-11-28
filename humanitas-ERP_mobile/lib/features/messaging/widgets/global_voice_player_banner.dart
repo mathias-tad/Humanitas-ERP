@@ -90,6 +90,7 @@ class GlobalVoicePlayerBanner extends ConsumerWidget {
 
                 // Close button
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close_rounded, size: 18),
                   color: isDark ? Colors.white70 : Colors.black54,
                   onPressed: () => notifier.stop(),

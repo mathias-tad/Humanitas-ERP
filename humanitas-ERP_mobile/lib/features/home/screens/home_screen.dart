@@ -88,6 +88,7 @@ class HomeScreen extends ConsumerWidget {
             child: Center(child: CompanyBranchSwitcher()),
           ),
           IconButton(
+            tooltip: 'Notifications',
             icon: Icon(
               Icons.notifications_outlined,
               color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,

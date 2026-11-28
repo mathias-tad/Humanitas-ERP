@@ -806,7 +806,7 @@ Our human support team has received your ticket and conversation context. A spec
                     disabled={isSending}
                     className="text-xs h-9"
                   />
-                  <Button
+                  <Button aria-label="Send"
                     type="submit"
                     size="icon"
                     disabled={isSending || !inputMessage.trim()}

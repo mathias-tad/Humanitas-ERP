@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
-import 'package:humanitas_erp_mobile/features/surveys/models/survey_model.dart';
 import 'package:humanitas_erp_mobile/features/surveys/providers/survey_provider.dart';
 
 class SurveysScreen extends ConsumerStatefulWidget {
@@ -30,7 +29,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
 
   bool _hasPermission() {
     final auth = ref.read(authProvider);
-    final role = auth.user?.role?.toLowerCase() ?? '';
+    final role = auth.user?.role.toLowerCase() ?? '';
     if (role == 'owner' || role == 'admin' || role == 'administrator') return true;
     return auth.hasAnyPermission(['view_surveys', 'participate_survey']);
   }
@@ -142,6 +141,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
         title: Text('Pulse Surveys', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () {
               ref.invalidate(activeSurveysProvider);

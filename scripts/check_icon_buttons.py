@@ -71,7 +71,8 @@ def web_missing(folder: Path):
         src = f.read_text(encoding='utf-8', errors='replace')
         for m in re.finditer(r'<Button\b', src):
             tag = src[m.start():tag_end(src, m.start())]
-            if not ICON_SIZE.search(tag) or LABEL.search(tag):
+            # A spread ({...props}) may carry the label from the caller (e.g. the calendar's day buttons).
+            if not ICON_SIZE.search(tag) or LABEL.search(tag) or '{...' in tag:
                 continue
             before = src[max(0, m.start() - 160):m.start()]
             if re.search(r'<TooltipTrigger[^>]*>\s*$', before):
@@ -85,7 +86,7 @@ def mobile_missing(folder: Path):
     for f in sorted(folder.rglob('*.dart')):
         src = f.read_text(encoding='utf-8', errors='replace')
         for m in re.finditer(r'\b(IconButton|FloatingActionButton)(\.\w+)?\(', src):
-            if m.group(2) == '.extended':
+            if m.group(2) in ('.extended', '.styleFrom'):
                 continue
             call = src[m.start():call_end(src, m.end() - 1)]
             if 'tooltip:' in call:

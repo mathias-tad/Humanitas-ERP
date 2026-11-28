@@ -416,8 +416,8 @@ export default function OrganizationSettings() {
                   </div>
                   {canManageCompanies && (
                     <div className="flex gap-1 shrink-0">
-                      <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => openEditCompany(c)}><Pencil className="h-3.5 w-3.5" /></Button>
-                      {!c.is_default && <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteConfirm({ type: 'company', id: c.id, name: c.name })}><Trash2 className="h-3.5 w-3.5" /></Button>}
+                      <Button aria-label="Edit" size="icon" variant="ghost" className="h-7 w-7" onClick={() => openEditCompany(c)}><Pencil className="h-3.5 w-3.5" /></Button>
+                      {!c.is_default && <Button aria-label="Delete" size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteConfirm({ type: 'company', id: c.id, name: c.name })}><Trash2 className="h-3.5 w-3.5" /></Button>}
                     </div>
                   )}
                 </div>
@@ -489,8 +489,8 @@ export default function OrganizationSettings() {
                   </div>
                   {canManageBranches && (
                     <div className="flex gap-1 shrink-0">
-                      <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => openEditBranch(b)}><Pencil className="h-3.5 w-3.5" /></Button>
-                      {!b.is_default && <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteConfirm({ type: 'branch', id: b.id, name: b.name })}><Trash2 className="h-3.5 w-3.5" /></Button>}
+                      <Button aria-label="Edit" size="icon" variant="ghost" className="h-7 w-7" onClick={() => openEditBranch(b)}><Pencil className="h-3.5 w-3.5" /></Button>
+                      {!b.is_default && <Button aria-label="Delete" size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteConfirm({ type: 'branch', id: b.id, name: b.name })}><Trash2 className="h-3.5 w-3.5" /></Button>}
                     </div>
                   )}
                 </div>

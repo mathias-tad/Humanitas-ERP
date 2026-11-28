@@ -76,6 +76,7 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen> {
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
+                        tooltip: 'Clear',
                         icon: const Icon(Icons.clear_rounded),
                         onPressed: () {
                           _searchController.clear();

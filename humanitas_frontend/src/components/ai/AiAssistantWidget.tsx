@@ -450,7 +450,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                 >
                   <MessageSquarePlus className="h-4 w-4" />
                 </Button>
-                <Button
+                <Button aria-label="Close"
                   variant="ghost"
                   size="icon"
                   onClick={() => setOpen(false)}
@@ -992,7 +992,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                   className="hidden"
                   accept=".pdf,.docx,.doc,.txt,.png,.jpg,.jpeg"
                 />
-                <Button
+                <Button aria-label="Attach a file"
                   variant="ghost"
                   size="icon"
                   className="h-10 w-10 shrink-0 rounded-full bg-muted/50 hover:bg-muted"
@@ -1015,7 +1015,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                   disabled={loading}
                   className="py-6 rounded-full bg-muted/50 border-border focus-visible:ring-amber-500/50 text-xs sm:text-sm"
                 />
-                <Button
+                <Button aria-label="Send"
                   size="icon"
                   disabled={(!input.trim() && !selectedFile) || loading}
                   onClick={handleSend}

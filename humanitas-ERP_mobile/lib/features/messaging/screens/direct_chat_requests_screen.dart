@@ -602,6 +602,7 @@ class _GrantEmployeeModalState extends ConsumerState<_GrantEmployeeModal> {
               ),
               const Spacer(),
               IconButton(
+                tooltip: 'Close',
                 icon: const Icon(Icons.close_rounded),
                 onPressed: () => Navigator.of(context).pop(),
               ),

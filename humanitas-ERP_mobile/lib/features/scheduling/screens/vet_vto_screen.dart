@@ -378,6 +378,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                           style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700),
                         ),
                         IconButton(
+                          tooltip: 'Close',
                           icon: const Icon(Icons.close),
                           onPressed: () => Navigator.of(context).pop(),
                         ),
@@ -1354,6 +1355,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                 ),
                                 if (c.status != 'cancelled' && c.status != 'rejected')
                                   IconButton(
+                                    tooltip: 'Close',
                                     icon: const Icon(Icons.cancel_outlined, size: 20, color: Colors.red),
                                     onPressed: () => _handleCancelClaim(c.id),
                                   ),

@@ -238,7 +238,7 @@ export function ChatWidget() {
                         {viewMode === 'detail' && activeConversation ? (
                             <div className="flex items-center justify-between w-full">
                                 <span className="font-bold text-sm">Info & Details</span>
-                                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setViewMode('chat')}>
+                                <Button aria-label="Close" variant="ghost" size="icon" className="h-8 w-8" onClick={() => setViewMode('chat')}>
                                     <X className="w-4 h-4" />
                                 </Button>
                             </div>
@@ -247,14 +247,14 @@ export function ChatWidget() {
                                 <span className="font-bold text-sm">
                                     {viewMode === 'create_group' ? 'New Group' : 'New Channel'}
                                 </span>
-                                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setViewMode('chat')}>
+                                <Button aria-label="Close" variant="ghost" size="icon" className="h-8 w-8" onClick={() => setViewMode('chat')}>
                                     <X className="w-4 h-4" />
                                 </Button>
                             </div>
                         ) : (!isExpanded && activeConversation) ? (
                             /* Compact mode with active chat selected: Clicking header opens Detail Info View! */
                             <div className="flex items-center gap-3 w-full">
-                                <Button
+                                <Button aria-label="Back"
                                     variant="ghost"
                                     size="icon"
                                     className="h-8 w-8 -ml-1 text-muted-foreground hover:text-foreground"
@@ -323,7 +323,7 @@ export function ChatWidget() {
                                     >
                                         <Maximize2 className="w-4 h-4" />
                                     </Button>
-                                    <Button
+                                    <Button aria-label="Close"
                                         variant="ghost"
                                         size="icon"
                                         className="h-8 w-8 text-muted-foreground hover:text-foreground"
@@ -387,7 +387,7 @@ export function ChatWidget() {
                                     >
                                         {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                                     </Button>
-                                    <Button
+                                    <Button aria-label="Close"
                                         variant="ghost"
                                         size="icon"
                                         className="h-8 w-8 text-muted-foreground hover:text-foreground"

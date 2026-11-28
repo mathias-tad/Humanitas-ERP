@@ -168,6 +168,7 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
         title: Text('Leave Management', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.invalidate(adminLeaveRequestsProvider(_statusFilter)),
           ),
@@ -213,6 +214,7 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
+                        tooltip: 'Clear',
                         icon: const Icon(Icons.clear, size: 18),
                         onPressed: () {
                           _searchCtrl.clear();

@@ -95,6 +95,7 @@ class _RecruitmentScreenState extends ConsumerState<RecruitmentScreen> with Sing
         ),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () {
               ref.invalidate(recruitmentJobsProvider);

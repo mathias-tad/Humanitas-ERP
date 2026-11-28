@@ -25,6 +25,7 @@ class LoansScreen extends ConsumerWidget {
         title: const Text('My Loans'),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.read(loansProvider.notifier).fetch(),
           ),

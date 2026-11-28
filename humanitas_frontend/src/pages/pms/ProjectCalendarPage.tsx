@@ -135,10 +135,10 @@ export default function ProjectCalendarPage() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <Button size="icon" variant="outline" className="h-8 w-8" onClick={handlePrevMonth}>
+            <Button aria-label="Previous" size="icon" variant="outline" className="h-8 w-8" onClick={handlePrevMonth}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Button size="icon" variant="outline" className="h-8 w-8" onClick={handleNextMonth}>
+            <Button aria-label="Next" size="icon" variant="outline" className="h-8 w-8" onClick={handleNextMonth}>
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>

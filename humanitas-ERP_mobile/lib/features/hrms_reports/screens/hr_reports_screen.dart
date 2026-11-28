@@ -87,6 +87,7 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () {
               ref.invalidate(hrmsSummaryProvider);

@@ -29,6 +29,7 @@ class OvertimeScreen extends ConsumerWidget {
         title: const Text('My Overtime'),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () {
               ref.read(overtimeRecordsProvider.notifier).fetch();

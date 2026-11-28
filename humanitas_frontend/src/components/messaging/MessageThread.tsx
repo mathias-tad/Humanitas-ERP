@@ -933,7 +933,7 @@ export function MessageThread({
                                 <div className="truncate text-muted-foreground text-xs">{pendingAttachment.file.name}</div>
                             </div>
                         </div>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={clearPendingAttachment}>
+                        <Button aria-label="Remove" variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={clearPendingAttachment}>
                             <X className="w-3.5 h-3.5" />
                         </Button>
                     </div>
@@ -946,7 +946,7 @@ export function MessageThread({
                             <div className="font-semibold text-primary">Replying to message</div>
                             <div className="truncate text-muted-foreground">{replyingTo.content}</div>
                         </div>
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={handleCancelCompose}>
+                        <Button aria-label="Close" variant="ghost" size="icon" className="h-6 w-6" onClick={handleCancelCompose}>
                             <X className="w-3.5 h-3.5" />
                         </Button>
                     </div>
@@ -959,7 +959,7 @@ export function MessageThread({
                             <div className="font-semibold text-amber-600">Editing message</div>
                             <div className="truncate text-muted-foreground">{editingMessage.content}</div>
                         </div>
-                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={handleCancelCompose}>
+                        <Button aria-label="Close" variant="ghost" size="icon" className="h-6 w-6" onClick={handleCancelCompose}>
                             <X className="w-3.5 h-3.5" />
                         </Button>
                     </div>
@@ -1065,7 +1065,7 @@ export function MessageThread({
 
                         {/* Send or Mic button */}
                         {(newMessage.trim() || pendingAttachment) ? (
-                            <Button
+                            <Button aria-label="Send"
                                 type="submit"
                                 size="icon"
                                 className="h-10 w-10 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md shadow-xs transition-transform active:scale-95"

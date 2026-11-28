@@ -72,6 +72,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
         title: Text('New Group', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
+            tooltip: 'Confirm',
             icon: _isLoading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check_rounded),
             onPressed: _isLoading ? null : _createGroup,
           ),
@@ -160,6 +161,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                     ),
                     title: Text(name),
                     trailing: IconButton(
+                      tooltip: 'Remove',
                       icon: const Icon(Icons.remove_circle_outline, color: AppColors.error),
                       onPressed: () {
                         setState(() => _selectedMembers.removeAt(i));

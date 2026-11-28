@@ -166,6 +166,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
+            tooltip: 'Previous',
             icon: const Icon(Icons.chevron_left, color: AppColors.textSecondaryDark),
             onPressed: () => notifier.prevMonth(),
           ),
@@ -178,6 +179,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             ),
           ),
           IconButton(
+            tooltip: 'Next',
             icon: const Icon(Icons.chevron_right, color: AppColors.textSecondaryDark),
             onPressed: () => notifier.nextMonth(),
           ),

@@ -89,6 +89,7 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
         actions: [
           if (_conv.isAdmin)
             IconButton(
+              tooltip: 'Edit',
               icon: const Icon(Icons.edit_rounded),
               onPressed: _showEditDialog,
             ),

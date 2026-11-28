@@ -135,7 +135,7 @@ export function GroupChannelCreateView({ type, onBack, onSuccess }: GroupChannel
             {/* Header Bar */}
             <div className="px-4 py-3 border-b bg-card flex items-center justify-between shrink-0 h-14">
                 <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 -ml-1" onClick={onBack}>
+                    <Button aria-label="Back" variant="ghost" size="icon" className="h-8 w-8 -ml-1" onClick={onBack}>
                         <ArrowLeft className="w-4 h-4" />
                     </Button>
                     <div className="flex items-center gap-2 font-bold text-sm">

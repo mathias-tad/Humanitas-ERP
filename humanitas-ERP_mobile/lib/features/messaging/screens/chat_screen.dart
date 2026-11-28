@@ -681,7 +681,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               children: [
                 Text('Select Emoji', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16)),
                 const Spacer(),
-                IconButton(icon: const Icon(Icons.close_rounded, size: 20), onPressed: () => Navigator.pop(context)),
+                IconButton(tooltip: 'Close', icon: const Icon(Icons.close_rounded, size: 20), onPressed: () => Navigator.pop(context)),
               ],
             ),
             const SizedBox(height: 8),
@@ -754,14 +754,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       return AppBar(
         backgroundColor: AppColors.primary,
         leading: IconButton(
+          tooltip: 'Remove',
           icon: const Icon(Icons.close, color: Colors.black),
           onPressed: _clearSelection,
         ),
         title: Text('${_selectedIds.length} selected',
             style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Colors.black)),
         actions: [
-          IconButton(icon: const Icon(Icons.forward_rounded, color: Colors.black), onPressed: _forwardSelected),
+          IconButton(tooltip: 'Forward', icon: const Icon(Icons.forward_rounded, color: Colors.black), onPressed: _forwardSelected),
           IconButton(
+            tooltip: 'Delete',
             icon: const Icon(Icons.delete_rounded, color: Colors.black),
             onPressed: () => _confirmDeleteIds(List<String>.from(_selectedIds)),
           ),
@@ -774,6 +776,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       elevation: 0,
       titleSpacing: 0,
       leading: IconButton(
+        tooltip: 'Back',
         icon: const Icon(Icons.arrow_back_rounded),
         onPressed: () => Navigator.of(context).pop(),
       ),
@@ -819,9 +822,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       ),
       actions: [
-        IconButton(icon: const Icon(Icons.call_rounded), onPressed: () => _showSnack('Voice call coming soon')),
-        IconButton(icon: const Icon(Icons.videocam_rounded), onPressed: () => _showSnack('Video call coming soon')),
+        IconButton(tooltip: 'Call', icon: const Icon(Icons.call_rounded), onPressed: () => _showSnack('Voice call coming soon')),
+        IconButton(tooltip: 'Video call', icon: const Icon(Icons.videocam_rounded), onPressed: () => _showSnack('Video call coming soon')),
         IconButton(
+          tooltip: 'More actions',
           icon: const Icon(Icons.more_vert_rounded),
           onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => ChatSettingsScreen(conversation: conv))),
@@ -990,6 +994,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   IconButton(
+                                    tooltip: 'Insert an emoji',
                                     icon: Icon(
                                       Icons.sentiment_satisfied_alt_rounded,
                                       color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
@@ -1017,6 +1022,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                     ),
                                   ),
                                   IconButton(
+                                    tooltip: 'Attach a file',
                                     icon: Icon(
                                       Icons.attach_file_rounded,
                                       color: _pendingAttachmentFile != null
@@ -1042,6 +1048,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                   shape: BoxShape.circle,
                                 ),
                                 child: IconButton(
+                                  tooltip: 'Send or record a voice message',
                                   icon: Icon(
                                     canSendNow ? (_editingMessage != null ? Icons.check_rounded : Icons.send_rounded) : Icons.mic_rounded,
                                     color: canSendNow ? Colors.black : (isDark ? Colors.white54 : Colors.grey),
@@ -1072,6 +1079,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       child: Row(
         children: [
           IconButton(
+            tooltip: 'Delete',
             icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
             onPressed: _cancelRecording,
           ),
@@ -1089,6 +1097,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           Container(
             decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
             child: IconButton(
+              tooltip: 'Send',
               icon: const Icon(Icons.send_rounded, color: Colors.black87, size: 18),
               onPressed: _stopAndSendRecording,
             ),
@@ -1716,7 +1725,7 @@ class _ReplyBanner extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(icon: const Icon(Icons.close, size: 18), onPressed: onCancel),
+          IconButton(tooltip: 'Close', icon: const Icon(Icons.close, size: 18), onPressed: onCancel),
         ],
       ),
     );
@@ -1756,7 +1765,7 @@ class _EditBanner extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(icon: const Icon(Icons.close, size: 18), onPressed: onCancel),
+          IconButton(tooltip: 'Close', icon: const Icon(Icons.close, size: 18), onPressed: onCancel),
         ],
       ),
     );
@@ -1886,6 +1895,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
                 ),
                 const Spacer(),
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -2110,6 +2120,7 @@ class _AttachmentPreviewBar extends StatelessWidget {
             ),
           ),
           IconButton(
+            tooltip: 'Remove',
             icon: Icon(Icons.close_rounded,
                 size: 20,
                 color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),

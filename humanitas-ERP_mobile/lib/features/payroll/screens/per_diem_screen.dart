@@ -21,6 +21,7 @@ class PerDiemScreen extends ConsumerWidget {
         title: const Text('Per Diem Claims'),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.read(perDiemProvider.notifier).fetch(),
           ),

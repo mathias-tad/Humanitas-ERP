@@ -97,6 +97,7 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: _loadOrgChart,
           ),

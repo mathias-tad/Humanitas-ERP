@@ -246,8 +246,8 @@ class _HRTabState extends State<_HRTab> {
           title: Text(lt['name']?.toString() ?? '', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
           subtitle: Text('${lt['days_per_year']} days/year • ${(lt['is_paid'] as bool? ?? true) ? 'Paid' : 'Unpaid'}'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _showLeaveModal(leave: lt)),
-            IconButton(icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red), onPressed: () => setState(() => _leaveTypes.removeWhere((l) => l['id'] == lt['id']))),
+            IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _showLeaveModal(leave: lt)),
+            IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red), onPressed: () => setState(() => _leaveTypes.removeWhere((l) => l['id'] == lt['id']))),
           ]),
         ))),
       OutlinedButton.icon(icon: const Icon(Icons.add), label: const Text('Add Leave Type'), onPressed: () => _showLeaveModal()),

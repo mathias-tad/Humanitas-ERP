@@ -509,7 +509,7 @@ export default function MySchedule() {
               {formatMonthTitle(currentDate)}
             </h2>
             <div className="flex items-center gap-1">
-              <Button
+              <Button aria-label="Previous"
                 variant="ghost"
                 size="icon"
                 onClick={() => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1))}
@@ -517,7 +517,7 @@ export default function MySchedule() {
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <Button
+              <Button aria-label="Next"
                 variant="ghost"
                 size="icon"
                 onClick={() => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1))}
@@ -727,7 +727,7 @@ export default function MySchedule() {
                           <span className="text-sm font-mono font-bold text-foreground">
                             {formatTimeOnly(selectedDayRecord?.actual_in)}
                           </span>
-                          <Button
+                          <Button aria-label="Edit"
                             variant="ghost"
                             size="icon"
                             onClick={() => {
@@ -760,7 +760,7 @@ export default function MySchedule() {
                               ? formatTimeOnly(selectedDayRecord.actual_out)
                               : "No Out Punch"}
                           </span>
-                          <Button
+                          <Button aria-label="Edit"
                             variant="ghost"
                             size="icon"
                             onClick={() => {

@@ -142,6 +142,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Copy',
                     icon: const Icon(Icons.copy, size: 18),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: key.rawToken ?? ''));
@@ -346,6 +347,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
         title: Text('Developer API', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () {
               ref.invalidate(apiKeysProvider);

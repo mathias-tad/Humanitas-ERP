@@ -116,6 +116,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> with SingleTickerPr
         title: Text('Asset Tracking', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () {
               ref.invalidate(allAssetsProvider);

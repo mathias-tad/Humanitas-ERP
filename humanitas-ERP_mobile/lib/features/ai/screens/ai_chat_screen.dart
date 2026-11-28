@@ -189,6 +189,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Send',
                     icon: const Icon(Icons.send_rounded, color: AppColors.primary),
                     onPressed: state.isThinking ? null : () => _send(_textController.text),
                   ),

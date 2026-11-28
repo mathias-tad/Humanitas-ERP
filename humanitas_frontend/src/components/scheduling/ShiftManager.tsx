@@ -234,7 +234,7 @@ function ShiftList({ canManage }: { canManage: boolean }) {
                                 <TableCell className="text-right">
                                     {canManage && (
                                         <div className="flex justify-end gap-2">
-                                            <Button
+                                            <Button aria-label="Edit"
                                                 variant="ghost"
                                                 size="icon"
                                                 onClick={() => handleEdit(shift)}
@@ -242,7 +242,7 @@ function ShiftList({ canManage }: { canManage: boolean }) {
                                             >
                                                 <div className="h-4 w-4">✎</div>
                                             </Button>
-                                            <Button
+                                            <Button aria-label="Delete"
                                                 variant="ghost"
                                                 size="icon"
                                                 onClick={() => handleDelete(shift.id)}
@@ -505,10 +505,10 @@ function PatternList({ canManage }: { canManage: boolean }) {
                                 <TableCell className="text-right">
                                     {canManage && (
                                         <div className="flex justify-end gap-2">
-                                            <Button variant="ghost" size="icon" onClick={() => handleEdit(p)} className="text-blue-500 hover:text-blue-700 hover:bg-blue-50">
+                                            <Button aria-label="Edit" variant="ghost" size="icon" onClick={() => handleEdit(p)} className="text-blue-500 hover:text-blue-700 hover:bg-blue-50">
                                                 <div className="h-4 w-4">✎</div>
                                             </Button>
-                                            <Button variant="ghost" size="icon" onClick={() => handleDelete(p.id)} className="text-red-500">
+                                            <Button aria-label="Delete" variant="ghost" size="icon" onClick={() => handleDelete(p.id)} className="text-red-500">
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </div>
@@ -583,7 +583,7 @@ function PatternList({ canManage }: { canManage: boolean }) {
                                 <div key={index} className="space-y-3 mb-4 last:mb-0 p-3 bg-background rounded border relative">
                                     <div className="absolute top-2 right-2">
                                         {newPattern.rotation_weeks.length > 1 && (
-                                            <Button
+                                            <Button aria-label="Delete"
                                                 variant="ghost"
                                                 size="icon"
                                                 className="h-6 w-6 text-muted-foreground hover:text-red-500"

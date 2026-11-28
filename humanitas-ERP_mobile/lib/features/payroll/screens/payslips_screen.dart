@@ -20,6 +20,7 @@ class PayslipsScreen extends ConsumerWidget {
         title: const Text('My Payslips'),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.read(payslipsProvider.notifier).fetch(),
           ),

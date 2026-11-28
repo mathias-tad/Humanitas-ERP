@@ -205,7 +205,7 @@ export function TaskSettings({ disabled: _disabled = false }: TaskSettingsProps)
                   placeholder="Status name"
                   className="flex-1"
                 />
-                <Button variant="ghost" size="icon" onClick={() => deleteStatus(status.id!)}>
+                <Button aria-label="Delete" variant="ghost" size="icon" onClick={() => deleteStatus(status.id!)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
@@ -246,7 +246,7 @@ export function TaskSettings({ disabled: _disabled = false }: TaskSettingsProps)
                   placeholder="Priority name"
                   className="flex-1"
                 />
-                <Button variant="ghost" size="icon" onClick={() => deletePriority(priority.id!)}>
+                <Button aria-label="Delete" variant="ghost" size="icon" onClick={() => deletePriority(priority.id!)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>

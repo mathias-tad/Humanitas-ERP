@@ -398,13 +398,13 @@ export function SchedulerView() {
                         </Select>
                     </div>
                     <div className="flex items-center border rounded-md">
-                        <Button variant="ghost" size="icon" onClick={handlePreviousWeek}>
+                        <Button aria-label="Previous" variant="ghost" size="icon" onClick={handlePreviousWeek}>
                             <ChevronLeft className="h-4 w-4" />
                         </Button>
                         <div className="px-4 font-medium min-w-[140px] text-center">
                             {format(weekDays[0], 'MMM d')} - {format(weekDays[6], 'MMM d, yyyy')}
                         </div>
-                        <Button variant="ghost" size="icon" onClick={handleNextWeek}>
+                        <Button aria-label="Next" variant="ghost" size="icon" onClick={handleNextWeek}>
                             <ChevronRight className="h-4 w-4" />
                         </Button>
                     </div>

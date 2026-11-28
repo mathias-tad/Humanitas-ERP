@@ -373,6 +373,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
 
   Widget _buildFAB() {
     return FloatingActionButton(
+      tooltip: 'Edit',
       backgroundColor: AppColors.primary,
       onPressed: _showNewConversationMenu,
       child: const Icon(Icons.edit_rounded, color: Colors.black),

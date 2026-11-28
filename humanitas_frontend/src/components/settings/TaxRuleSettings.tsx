@@ -173,10 +173,10 @@ export function TaxRuleSettings({ disabled }: { disabled?: boolean }) {
                                             <TableCell>{formatCurrency(rule.deductible)}</TableCell>
                                             <TableCell className="text-right">
                                                 <div className="flex justify-end gap-2">
-                                                    <Button variant="ghost" size="icon" onClick={() => handleEdit(rule)}>
+                                                    <Button aria-label="Edit" variant="ghost" size="icon" onClick={() => handleEdit(rule)}>
                                                         <Pencil className="h-4 w-4" />
                                                     </Button>
-                                                    <Button variant="ghost" size="icon" onClick={() => handleDelete(rule.id)}>
+                                                    <Button aria-label="Delete" variant="ghost" size="icon" onClick={() => handleDelete(rule.id)}>
                                                         <Trash2 className="h-4 w-4 text-red-500" />
                                                     </Button>
                                                 </div>

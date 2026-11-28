@@ -271,7 +271,7 @@ export function ChatDetailView({ conversation, currentUserId, onBack }: ChatDeta
             {/* Header */}
             <div className="px-4 py-3 border-b bg-card flex items-center justify-between shrink-0 h-14">
                 <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 -ml-1" onClick={onBack}>
+                    <Button aria-label="Back" variant="ghost" size="icon" className="h-8 w-8 -ml-1" onClick={onBack}>
                         <ArrowLeft className="w-4 h-4" />
                     </Button>
                     <span className="font-bold text-sm">
@@ -431,7 +431,7 @@ export function ChatDetailView({ conversation, currentUserId, onBack }: ChatDeta
                                 <div className="p-3 border rounded-xl bg-card space-y-3">
                                     <div className="flex items-center justify-between text-xs font-semibold">
                                         <span>Select colleagues to add</span>
-                                        <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => setIsAddingMembers(false)}>
+                                        <Button aria-label="Close" variant="ghost" size="icon" className="h-5 w-5" onClick={() => setIsAddingMembers(false)}>
                                             <X className="w-3.5 h-3.5" />
                                         </Button>
                                     </div>

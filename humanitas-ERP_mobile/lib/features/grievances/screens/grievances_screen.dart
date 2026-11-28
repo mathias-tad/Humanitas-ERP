@@ -94,6 +94,7 @@ class _GrievancesScreenState extends ConsumerState<GrievancesScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () {
               ref.invalidate(grievancesListProvider);

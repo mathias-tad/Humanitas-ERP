@@ -45,6 +45,7 @@ class _MyTasksScreenState extends ConsumerState<MyTasksScreen> with SingleTicker
         title: const Text('My Tasks'),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.read(pmsTasksProvider.notifier).fetch(),
           ),
@@ -69,6 +70,7 @@ class _MyTasksScreenState extends ConsumerState<MyTasksScreen> with SingleTicker
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
+                        tooltip: 'Clear',
                         icon: const Icon(Icons.clear_rounded),
                         onPressed: () {
                           _searchController.clear();

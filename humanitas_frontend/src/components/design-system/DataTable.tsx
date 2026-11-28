@@ -1171,7 +1171,7 @@ export function DataTable<T extends Record<string, any>>({
           </div>
 
           <div className="flex items-center gap-1">
-            <Button
+            <Button aria-label="First page"
               variant="outline"
               size="icon"
               className="h-7 w-7"
@@ -1180,7 +1180,7 @@ export function DataTable<T extends Record<string, any>>({
             >
               <ChevronsLeft className="h-3.5 w-3.5" />
             </Button>
-            <Button
+            <Button aria-label="Previous"
               variant="outline"
               size="icon"
               className="h-7 w-7"
@@ -1194,7 +1194,7 @@ export function DataTable<T extends Record<string, any>>({
               Page {currentPage} of {totalPages}
             </span>
 
-            <Button
+            <Button aria-label="Next"
               variant="outline"
               size="icon"
               className="h-7 w-7"
@@ -1203,7 +1203,7 @@ export function DataTable<T extends Record<string, any>>({
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </Button>
-            <Button
+            <Button aria-label="Last page"
               variant="outline"
               size="icon"
               className="h-7 w-7"

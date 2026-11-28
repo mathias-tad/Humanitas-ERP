@@ -332,8 +332,8 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
           title: Text(name, style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
           subtitle: Text(desc.isNotEmpty ? '$desc • $permsCount perms' : '$permsCount permissions', style: GoogleFonts.inter(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () { Navigator.pop(context); _showRoleModal(role: role); }),
-            IconButton(icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red), onPressed: () { Navigator.pop(context); _deleteRole(role); }),
+            IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () { Navigator.pop(context); _showRoleModal(role: role); }),
+            IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red), onPressed: () { Navigator.pop(context); _deleteRole(role); }),
           ]),
           onTap: () => _selectRole(role['id']?.toString() ?? ''),
         );

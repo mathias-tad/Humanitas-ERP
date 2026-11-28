@@ -72,6 +72,7 @@ class _CreateChannelScreenState extends ConsumerState<CreateChannelScreen> {
         title: Text('New Channel', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
+            tooltip: 'Confirm',
             icon: _isLoading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check_rounded),
             onPressed: _isLoading ? null : _createChannel,
           ),

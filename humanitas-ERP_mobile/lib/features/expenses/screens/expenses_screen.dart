@@ -129,6 +129,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           ],
         ),
         floatingActionButton: FloatingActionButton(
+          tooltip: 'Add',
           onPressed: () => _showCreateDialog(context),
           backgroundColor: AppColors.primary,
           child: const Icon(Icons.add, color: Colors.white),
