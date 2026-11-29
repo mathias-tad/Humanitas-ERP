@@ -28,6 +28,7 @@ import {
 import { lineNeedsLots, useAssignLots } from '@/hooks/useLots';
 import { MoveLotsDialog, type LotLine } from './MoveLotsDialog';
 import { TransferChain } from './TransferChain';
+import { TransferPackages } from './TransferPackages';
 import { routeMessage, STEP_LABELS } from '@/hooks/useInventoryRoutes';
 import '@/components/products/registerProductEntities';
 import '@/components/inventory/registerInventoryEntities';
@@ -365,6 +366,10 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
                 </Button>
               </div>
             )}
+            {!finished && hasPermission('edit_transfers') && !(detail.state === 'waiting' && detail.previous_transfer_id) && (
+              <TransferPackages transferId={detail.id} transferType={detail.transfer_type} step={detail.step} fromWarehouseId={detail.from_warehouse_id}
+                hasUnpacked={detail.moves.some((m) => !m.result_package_id)} onChanged={() => void detailQ.refetch()} />
+            )}
             <div className="rounded-md border">
               <Table>
                 <TableHeader>
@@ -379,7 +384,14 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
                 <TableBody>
                   {detail.moves.map((m) => (
                     <TableRow key={m.id}>
-                      <TableCell>{m.product_name}{m.lot_name ? <span className="text-xs text-muted-foreground"> · {m.lot_name}</span> : null}</TableCell>
+                      <TableCell>
+                        {m.product_name}{m.lot_name ? <span className="text-xs text-muted-foreground"> · {m.lot_name}</span> : null}
+                        {(m.package_name || m.result_package_name) && (
+                          <div className="text-xs text-muted-foreground">
+                            {m.package_name ? `from ${m.package_name}` : ''}{m.package_name && m.result_package_name ? ' · ' : ''}{m.result_package_name ? `into ${m.result_package_name}` : ''}
+                          </div>
+                        )}
+                      </TableCell>
                       <TableCell className="text-xs">{m.from_location_code ?? (detail.from_warehouse_id ? 'Warehouse stock' : 'Outside')}</TableCell>
                       <TableCell className="text-xs">{m.to_location_code ?? (detail.to_warehouse_id ? 'Warehouse stock' : 'Outside')}</TableCell>
                       <TableCell className="text-right tabular-nums">{Number(m.quantity).toLocaleString()}</TableCell>

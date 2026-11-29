@@ -107,6 +107,13 @@ export const PUTAWAY_PERMISSIONS = {
   delete: 'delete_putaway_rules',
 } as const;
 
+/** Packages and pallets: see them, make them, and pack, unpack or move them. */
+export const PACKAGE_PERMISSIONS = {
+  view: 'view_packages',
+  create: 'create_packages',
+  edit: 'edit_packages',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 /** Every Inventory permission. */
@@ -123,6 +130,7 @@ export const ALL_INVENTORY_PERMISSIONS: string[] = [
   ...values(INVENTORY_SETTINGS_PERMISSIONS),
   ...values(INVENTORY_REPORT_PERMISSIONS),
   ...values(PUTAWAY_PERMISSIONS),
+  ...values(PACKAGE_PERMISSIONS),
 ];
 
 /** Destructive or stock-moving actions kept for Administrators by default. */

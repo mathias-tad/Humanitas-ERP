@@ -50,6 +50,10 @@ export interface LedgerMove {
    * cost_price here when no explicit cost was given, so a cost basis always reaches the engine.
    */
   inbound_cost?: number | null;
+  /** Packages (featureslist §2): the package the stock is taken out of; none = loose stock first, then packed. */
+  package_id?: string | null;
+  /** The package the stock is put into on the receiving side; none = loose. */
+  result_package_id?: string | null;
   company_id: string | null;
   branch_id: string | null;
 }
@@ -227,13 +231,34 @@ export abstract class InventoryBase {
     opts: { allowNegative: boolean; actorId?: string | null },
   ): Promise<void> {
     const locationId = delta < 0 ? move.from_location_id : move.to_location_id;
+    // A quant is one product, lot and package in one location; loose stock has no package.
+    const packageId = (delta < 0 ? move.package_id : move.result_package_id) ?? null;
     const [existing] = await conn.query(
       `SELECT id, quantity FROM inventory_quants
-        WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3
+        WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3 AND package_id IS NOT DISTINCT FROM $4
         FOR UPDATE`,
-      [move.product_id, locationId, move.lot_id],
+      [move.product_id, locationId, move.lot_id, packageId],
     );
-    const next = Number(existing?.quantity ?? 0) + delta;
+    let next = Number(existing?.quantity ?? 0) + delta;
+    if (next < 0 && delta < 0 && !move.package_id) {
+      // Not enough loose stock and no package named: take the rest out of the packages there
+      // (oldest first), so packed stock is never stuck. Those packages simply hold less.
+      let short = -next;
+      const packed = await conn.query(
+        `SELECT id, quantity, package_id FROM inventory_quants
+          WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3 AND package_id IS NOT NULL AND quantity > 0
+          ORDER BY created_at, id FOR UPDATE`,
+        [move.product_id, locationId, move.lot_id],
+      );
+      for (const q of packed as { id: string; quantity: string | number }[]) {
+        if (short <= 0) break;
+        const take = Math.min(short, Number(q.quantity));
+        await conn.query(`UPDATE inventory_quants SET quantity = $1, updated_at = now() WHERE id = $2`, [Number(q.quantity) - take, q.id]);
+        short = Math.round((short - take) * 10_000) / 10_000;
+      }
+      next = short > 0 ? -short : 0;
+      if (next === 0 && !existing) return;
+    }
     if (next < 0 && !opts.allowNegative) {
       throw new BadRequestException(
         'There is not enough stock in that location; turn on negative stock in Inventory Settings, or receive stock first',
@@ -255,9 +280,9 @@ export abstract class InventoryBase {
     // engine owns the authoritative layers).
     const unitCost = delta > 0 && cost != null ? cost : 0;
     await conn.query(
-      `INSERT INTO inventory_quants (product_id, location_id, lot_id, quantity, unit_cost, company_id, branch_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [move.product_id, locationId, move.lot_id, next, unitCost, move.company_id, move.branch_id],
+      `INSERT INTO inventory_quants (product_id, location_id, lot_id, quantity, unit_cost, company_id, branch_id, package_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [move.product_id, locationId, move.lot_id, next, unitCost, move.company_id, move.branch_id, packageId],
     );
   }
 

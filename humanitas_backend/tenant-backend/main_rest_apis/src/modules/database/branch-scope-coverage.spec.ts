@@ -19,6 +19,7 @@ const LISTS = [
   '20261123000002_inventory_branch_scope.sql',
   '20261127000001_branch_scope_late_tables.sql',
   '20261127000003_branch_scope_runtime_tables.sql',
+  '20261129000004_inventory_packages_scope.sql',
 ];
 
 const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();

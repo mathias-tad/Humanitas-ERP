@@ -186,7 +186,12 @@ export class InventoryRoutesService extends InventoryBase {
       const to = next.step === 'pack' ? l?.output ?? null : next.step === 'store' ? l?.stock ?? null : next.step === 'quality' ? l?.quality ?? null : null;
       await conn.query(`UPDATE inventory_moves SET state = 'cancelled', updated_at = now() WHERE transfer_id = $1 AND state IN ('draft', 'confirmed', 'assigned')`, [next.id]);
       for (const lm of done) {
-        await this.insertStepMove(conn, next, { product_id: lm.product_id, lot_id: lm.lot_id, quantity: lm.quantity, from_location_id: lm.to_location_id, to_location_id: to }, actorId);
+        // What was packed travels as its package: the next step takes the package and keeps it whole.
+        const pkg = lm.result_package_id ?? null;
+        await this.insertStepMove(conn, next, {
+          product_id: lm.product_id, lot_id: lm.lot_id, quantity: lm.quantity, from_location_id: lm.to_location_id, to_location_id: to,
+          package_id: pkg, result_package_id: to ? pkg : null,
+        }, actorId);
       }
       await conn.query(`UPDATE inventory_transfers SET state = 'ready', updated_at = now() WHERE id = $1`, [next.id]);
       return { id: String(next.id), name: String(next.name), step: next.step as Step };
@@ -206,7 +211,10 @@ export class InventoryRoutesService extends InventoryBase {
     const chainId = (t.chain_id as string | null) ?? (t.id as string);
     if (!t.step) await conn.query(`UPDATE inventory_transfers SET step = 'receive', chain_id = $1 WHERE id = $1`, [t.id]);
     const created = await this.createStep(conn, { ...t, chain_id: chainId }, wh, next.step, 'ready', t.id as string, actorId,
-      lines.map((lm) => ({ product_id: lm.product_id, lot_id: lm.lot_id, quantity: lm.quantity, from_location_id: lm.to_location_id, to_location_id: next.to })));
+      lines.map((lm) => ({
+        product_id: lm.product_id, lot_id: lm.lot_id, quantity: lm.quantity, from_location_id: lm.to_location_id, to_location_id: next.to,
+        package_id: lm.result_package_id ?? null, result_package_id: lm.result_package_id ?? null,
+      })));
     await conn.query(`UPDATE inventory_transfers SET next_transfer_id = $1 WHERE id = $2`, [created.id, t.id]);
     return { id: created.id, name: created.name, step: next.step };
   }
@@ -291,11 +299,12 @@ export class InventoryRoutesService extends InventoryBase {
     await conn.query(
       `INSERT INTO inventory_moves
          (transfer_id, move_type, product_id, lot_id, from_location_id, to_location_id, quantity, unit_cost,
-          state, source, operator_user_id, company_id, branch_id, created_by, updated_by)
-       VALUES ($1, 'internal', $2, $3, $4, $5, $6, $7, 'draft', 'transfer', $8, $9, $10, $8, $8)`,
+          state, source, operator_user_id, company_id, branch_id, created_by, updated_by, package_id, result_package_id)
+       VALUES ($1, 'internal', $2, $3, $4, $5, $6, $7, 'draft', 'transfer', $8, $9, $10, $8, $8, $11, $12)`,
       [t.id, line.product_id, (line.lot_id as string | null) ?? null, (line.from_location_id as string | null) ?? null,
         (line.to_location_id as string | null) ?? null, line.quantity, Number(line.unit_cost ?? 0), actorId ?? null,
-        (t.company_id as string | null) ?? null, (t.branch_id as string | null) ?? null],
+        (t.company_id as string | null) ?? null, (t.branch_id as string | null) ?? null,
+        (line.package_id as string | null) ?? null, (line.result_package_id as string | null) ?? null],
     );
   }
 

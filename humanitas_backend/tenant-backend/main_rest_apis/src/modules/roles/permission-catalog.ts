@@ -432,6 +432,10 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "create_putaway_rules", label: "Create Putaway Rules", group: "Putaway Rules", module: "inventory" },
   { id: "edit_putaway_rules", label: "Edit Putaway Rules", group: "Putaway Rules", module: "inventory" },
   { id: "delete_putaway_rules", label: "Delete Putaway Rules", group: "Putaway Rules", module: "inventory" },
+  // Packages and pallets
+  { id: "view_packages", label: "View Packages & Pallets", group: "Packages", module: "inventory" },
+  { id: "create_packages", label: "Create Packages & Pallets", group: "Packages", module: "inventory" },
+  { id: "edit_packages", label: "Pack, Unpack & Move Packages", group: "Packages", module: "inventory" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));

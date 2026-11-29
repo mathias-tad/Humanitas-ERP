@@ -380,8 +380,10 @@ export class StocktakesService extends InventoryBase {
     await conn.transaction(async (m: Queryable) => {
       for (const l of lines) {
         const [q] = await m.query(
-          `SELECT quantity, unit_cost FROM inventory_quants
-            WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3 FOR UPDATE`,
+          // What is there, loose and in packages: a count counts everything in the location.
+          `SELECT COALESCE(sum(quantity), 0) AS quantity, max(unit_cost) AS unit_cost
+             FROM (SELECT quantity, unit_cost FROM inventory_quants
+                    WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3 FOR UPDATE) q`,
           [l.product_id, l.location_id, l.lot_id ?? null],
         );
         const onHand = Number(q?.quantity ?? 0);
@@ -542,7 +544,8 @@ export class StocktakesService extends InventoryBase {
         return existing as Row;
       }
       const [q] = await m.query(
-        `SELECT quantity, unit_cost FROM inventory_quants WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3`,
+        `SELECT COALESCE(sum(quantity), 0) AS quantity, max(unit_cost) AS unit_cost
+           FROM (SELECT quantity, unit_cost FROM inventory_quants WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3) q`,
         [l.product_id, l.location_id, l.lot_id],
       );
       const [row] = await m.query(

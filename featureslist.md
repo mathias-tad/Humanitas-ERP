@@ -287,7 +287,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Routes: 1/2/3-step receipts (Input, Quality check, Store) and deliveries (Pick, Pack, Ship), each step created when the one before is done with the lots carried on, a delivery that waits for its pick, a steps bar, cancelling a chain as a whole; min/max replenishment (reordering rules); a mobile To do list for pickers.
   - [ ] Make-to-order, dropship and consignment stock routes.
   - [x] Putaway rules (by product, category or anything; the most specific first; a limit per location so a full bin hands over to the next rule; a tester) and removal strategies (FIFO, FEFO, LIFO per location).
-  - [ ] Packages and pallets; batch and wave picking.
+  - [x] Packages and pallets: boxes, pallets, crates, bags and containers numbered PACK00001; pack loose stock, move a whole package, unpack; Put in pack and Add package on transfers, route steps keep a package whole; stock taken out without a package uses loose stock first, then packed; the stock view shows each quant's package; scan a package label on web and mobile.
+  - [ ] Batch and wave picking.
   - [ ] Forecast view per product: on hand, reserved, incoming, outgoing, forecast date.
   - [ ] Mobile barcode app for receiving, picking, packing, counting and transfers (camera or rugged scanner).
   - [ ] In-context stock popover on Sales/POS/Online Store lines (per warehouse, forecast, alternatives).

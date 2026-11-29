@@ -128,6 +128,9 @@ export interface StockRow {
   stock_value?: string;
   company_id: string | null;
   branch_id: string | null;
+  /** Packages: the package this stock is in (none: loose). */
+  package_id?: string | null;
+  package_name?: string | null;
 }
 
 export interface StockFilters {
@@ -238,6 +241,11 @@ export interface TransferMoveRow {
   /** Absent without view_stock_valuation. */
   unit_cost?: string;
   state: string;
+  /** Packages: the package the line takes, and the one it puts the goods in. */
+  package_id?: string | null;
+  package_name?: string | null;
+  result_package_id?: string | null;
+  result_package_name?: string | null;
 }
 
 export interface TransferRow {

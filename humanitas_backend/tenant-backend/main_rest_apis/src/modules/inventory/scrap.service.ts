@@ -113,7 +113,9 @@ export class ScrapService extends InventoryBase {
     if (dto.lot_id) await this.visibleLot(conn, scope, dto.lot_id, dto.product_id);
     const config = await this.config(conn, dto.product_id);
     const [quant] = await conn.query(
-      `SELECT quantity, unit_cost FROM inventory_quants WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3`,
+      // Loose and packed stock alike: a scrap takes loose stock first, then packed (featureslist §2).
+      `SELECT COALESCE(sum(quantity), 0) AS quantity, max(unit_cost) AS unit_cost
+         FROM (SELECT quantity, unit_cost FROM inventory_quants WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3) q`,
       [dto.product_id, dto.location_id, dto.lot_id ?? null],
     );
     const problem = scrapProblem({

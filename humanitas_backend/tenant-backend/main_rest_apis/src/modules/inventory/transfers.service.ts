@@ -123,13 +123,16 @@ export class TransfersService extends InventoryBase {
     const moves = await conn.query(
       `SELECT m.*, p.name AS product_name, p.sku, l.name AS lot_name, l.expiry_date AS lot_expiry_date,
               COALESCE(pc.tracking, 'none') AS tracking,
-              fl.code AS from_location_code, tl.code AS to_location_code
+              fl.code AS from_location_code, tl.code AS to_location_code,
+              pk.name AS package_name, rpk.name AS result_package_name
          FROM inventory_moves m
          JOIN products p ON p.id = m.product_id
          LEFT JOIN inventory_product_config pc ON pc.product_id = m.product_id
          LEFT JOIN inventory_lots l ON l.id = m.lot_id
          LEFT JOIN inventory_locations fl ON fl.id = m.from_location_id
          LEFT JOIN inventory_locations tl ON tl.id = m.to_location_id
+         LEFT JOIN inventory_packages pk ON pk.id = m.package_id
+         LEFT JOIN inventory_packages rpk ON rpk.id = m.result_package_id
         WHERE m.transfer_id = $1 AND m.state <> 'cancelled' ORDER BY m.created_at, m.id`,
       [id],
     );
@@ -311,6 +314,9 @@ export class TransfersService extends InventoryBase {
       quantity: m.quantity as string | number,
       // Outbound never changes a quant's cost; inbound carries the given cost or the product's cost_price.
       inbound_cost: Number(m.unit_cost ?? 0) > 0 ? Number(m.unit_cost ?? 0) : Number(m.cost_price ?? 0),
+      // Packages: a line may take a whole package and may put what it moves into one.
+      package_id: (m.package_id as string | null) ?? null,
+      result_package_id: (m.result_package_id as string | null) ?? null,
       company_id: (t.company_id as string | null) ?? null,
       branch_id: (t.branch_id as string | null) ?? null,
     }));
