@@ -260,3 +260,25 @@ describe('Transfers with routes', () => {
     await expect(transfers.addMove(ctx, 'd1', { product_id: 'p1', quantity: 1 } as never)).rejects.toThrow(/waits for an earlier step/);
   });
 });
+
+describe('Inventory migrations', () => {
+  // 20261129000002 once re-declared inventory_putaway_rules with CREATE TABLE IF NOT EXISTS: the
+  // table already existed, so nothing was created and its new index failed the deploy. A table is
+  // created once; later migrations ALTER it.
+  it('never re-creates an inventory table an earlier migration created', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const fs = require('fs') as typeof import('fs');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const path = require('path') as typeof import('path');
+    const dir = path.join(__dirname, '../../migrations/tenant');
+    const seen = new Map<string, string>();
+    const twice: string[] = [];
+    for (const f of fs.readdirSync(dir).filter((x: string) => x.endsWith('.sql')).sort()) {
+      for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+"?(inventory_[a-z0-9_]+)"?\s*\(/gi)) {
+        if (seen.has(m[1])) twice.push(`${m[1]} (${seen.get(m[1])} and ${f})`);
+        else seen.set(m[1], f);
+      }
+    }
+    expect(twice).toEqual([]);
+  });
+});

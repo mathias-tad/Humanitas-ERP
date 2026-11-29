@@ -33,29 +33,32 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 CREATE INDEX IF NOT EXISTS idx_inventory_transfers_chain ON inventory_transfers (chain_id) WHERE chain_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_inventory_transfers_step  ON inventory_transfers (step) WHERE step IS NOT NULL;
 
-CREATE TABLE IF NOT EXISTS inventory_putaway_rules (
-    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    warehouse_id     UUID          REFERENCES inventory_warehouses(id) ON DELETE CASCADE,
-    location_in_id   UUID          NOT NULL REFERENCES inventory_locations(id) ON DELETE CASCADE,
-    location_out_id  UUID          NOT NULL REFERENCES inventory_locations(id) ON DELETE CASCADE,
-    product_id       UUID          REFERENCES products(id) ON DELETE CASCADE,
-    category_id      UUID,
-    sequence         INTEGER       NOT NULL DEFAULT 10,
-    max_quantity     NUMERIC(18,4) CHECK (max_quantity IS NULL OR max_quantity > 0),
-    notes            TEXT,
-    is_active        BOOLEAN       NOT NULL DEFAULT true,
-    company_id       UUID,
-    branch_id        UUID,
-    created_by       UUID,
-    updated_by       UUID,
-    created_at       TIMESTAMPTZ   NOT NULL DEFAULT now(),
-    updated_at       TIMESTAMPTZ   NOT NULL DEFAULT now(),
-    CHECK (location_in_id <> location_out_id),
-    CHECK (product_id IS NULL OR category_id IS NULL)
-);
-CREATE INDEX IF NOT EXISTS idx_inventory_putaway_in       ON inventory_putaway_rules (location_in_id) WHERE is_active;
-CREATE INDEX IF NOT EXISTS idx_inventory_putaway_company  ON inventory_putaway_rules (company_id);
-CREATE INDEX IF NOT EXISTS idx_inventory_putaway_branch   ON inventory_putaway_rules (branch_id);
+-- inventory_putaway_rules already exists (20261123000001_inventory_core.sql: product/category ->
+-- location_id). Putaway now says where goods ARRIVE (location_in_id) and where they are STORED
+-- (location_out_id, the old location_id), with an optional limit; old rules arrive in their
+-- warehouse's stock location.
+ALTER TABLE inventory_putaway_rules ADD COLUMN IF NOT EXISTS location_in_id UUID REFERENCES inventory_locations(id) ON DELETE CASCADE;
+ALTER TABLE inventory_putaway_rules ADD COLUMN IF NOT EXISTS location_out_id UUID REFERENCES inventory_locations(id) ON DELETE CASCADE;
+ALTER TABLE inventory_putaway_rules ADD COLUMN IF NOT EXISTS max_quantity NUMERIC(18,4);
+ALTER TABLE inventory_putaway_rules ADD COLUMN IF NOT EXISTS notes TEXT;
+ALTER TABLE inventory_putaway_rules ALTER COLUMN location_id DROP NOT NULL;
+UPDATE inventory_putaway_rules SET location_out_id = location_id WHERE location_out_id IS NULL AND location_id IS NOT NULL;
+UPDATE inventory_putaway_rules r SET location_in_id = w.stock_location_id
+  FROM inventory_warehouses w
+ WHERE r.location_in_id IS NULL AND w.id = r.warehouse_id AND w.stock_location_id IS NOT NULL
+   AND w.stock_location_id <> r.location_out_id;
+-- A rule still without both ends cannot work: switch it off rather than guess.
+UPDATE inventory_putaway_rules SET is_active = false WHERE location_in_id IS NULL OR location_out_id IS NULL;
+DO $$ BEGIN
+  ALTER TABLE inventory_putaway_rules ADD CONSTRAINT chk_inventory_putaway_max CHECK (max_quantity IS NULL OR max_quantity > 0);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  ALTER TABLE inventory_putaway_rules ADD CONSTRAINT chk_inventory_putaway_ends CHECK (location_in_id IS NULL OR location_in_id <> location_out_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  ALTER TABLE inventory_putaway_rules ADD CONSTRAINT chk_inventory_putaway_one_scope CHECK (product_id IS NULL OR category_id IS NULL);
+EXCEPTION WHEN duplicate_object OR check_violation THEN NULL; END $$;
+CREATE INDEX IF NOT EXISTS idx_inventory_putaway_in ON inventory_putaway_rules (location_in_id) WHERE is_active;
 
 INSERT INTO ai_knowledge_entries (
   module_key, feature_name, route_path, mobile_screen_name, mobile_nav_path, platform, page_purpose, available_actions, button_locations, required_permissions, step_by_step_instructions
