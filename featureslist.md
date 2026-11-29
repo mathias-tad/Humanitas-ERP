@@ -284,8 +284,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Slow-moving and dead-stock analysis: dead (nothing out in the window), slow (more days of cover than the limit) and moving, with days of cover, turnover and the value tied up; web and mobile.
   - [x] Stocktake variance and adjustment audit report: every posted count with its accuracy and value gained and lost, products off (repeat offenders) and the accuracy of each person who counted; web and mobile.
 - [ ] **Odoo-Parity & In-Context Additions**:
-  - [ ] Routes and rules: 1/2/3-step receipts and deliveries, make-to-order, min/max replenishment, dropship, consignment stock.
-  - [ ] Putaway rules and removal strategies (FIFO, FEFO, LIFO, closest location); packages and pallets; batch and wave picking.
+  - [x] Routes: 1/2/3-step receipts (Input, Quality check, Store) and deliveries (Pick, Pack, Ship), each step created when the one before is done with the lots carried on, a delivery that waits for its pick, a steps bar, cancelling a chain as a whole; min/max replenishment (reordering rules); a mobile To do list for pickers.
+  - [ ] Make-to-order, dropship and consignment stock routes.
+  - [x] Putaway rules (by product, category or anything; the most specific first; a limit per location so a full bin hands over to the next rule; a tester) and removal strategies (FIFO, FEFO, LIFO per location).
+  - [ ] Packages and pallets; batch and wave picking.
   - [ ] Forecast view per product: on hand, reserved, incoming, outgoing, forecast date.
   - [ ] Mobile barcode app for receiving, picking, packing, counting and transfers (camera or rugged scanner).
   - [ ] In-context stock popover on Sales/POS/Online Store lines (per warehouse, forecast, alternatives).

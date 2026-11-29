@@ -37,6 +37,7 @@ import '../../inventory/screens/replenishment_screen.dart';
 import '../../inventory/screens/scrap_screen.dart';
 import '../../inventory/screens/inventory_overview_screen.dart';
 import '../../inventory/screens/inventory_reports_screen.dart';
+import '../../inventory/screens/operations_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -55,6 +56,7 @@ class HomeScreen extends ConsumerWidget {
         authState.hasAnyPermission(const [CrmPerm.viewLeads, CrmPerm.viewDeals, CrmPerm.viewActivities]);
     final hasCount = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_stocktakes');
     final hasStockReports = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_inventory_reports');
+    final hasToDo = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_transfers');
     final hasLots = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_inventory_lots');
     final hasReorder = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_reorder_rules');
     final hasScrap = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_scrap');
@@ -304,6 +306,10 @@ class HomeScreen extends ConsumerWidget {
                 if (hasStockReports)
                   _QuickActionItem(icon: Icons.insights_outlined, color: AppColors.primary, label: 'Stock reports', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InventoryReportsScreen()));
+                  }),
+                if (hasToDo)
+                  _QuickActionItem(icon: Icons.checklist_rtl, color: AppColors.primary, label: 'To do', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OperationsScreen()));
                   }),
                 if (hasStock)
                   _QuickActionItem(icon: Icons.all_inbox_outlined, color: AppColors.warning, label: 'Stock', onTap: () {

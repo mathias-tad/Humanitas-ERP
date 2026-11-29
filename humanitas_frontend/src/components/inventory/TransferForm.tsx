@@ -27,6 +27,8 @@ import {
 } from '@/hooks/useInventory';
 import { lineNeedsLots, useAssignLots } from '@/hooks/useLots';
 import { MoveLotsDialog, type LotLine } from './MoveLotsDialog';
+import { TransferChain } from './TransferChain';
+import { routeMessage, STEP_LABELS } from '@/hooks/useInventoryRoutes';
 import '@/components/products/registerProductEntities';
 import '@/components/inventory/registerInventoryEntities';
 
@@ -142,10 +144,11 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
   const act = async (what: 'start' | 'validate' | 'cancel') => {
     if (!id) return;
     try {
-      if (what === 'start') await start.mutateAsync(id);
-      if (what === 'validate') await validate.mutateAsync(id);
+      const r = what === 'start' ? await start.mutateAsync(id) : what === 'validate' ? await validate.mutateAsync(id) : undefined;
       if (what === 'cancel') await cancelTransfer.mutateAsync(id);
-      toast.success(what === 'validate' ? 'Done: the stock has moved' : what === 'start' ? 'Transfer started' : 'Transfer cancelled');
+      // Routes: a delivery that picks first gets its Pick; a done step hands over to the next one.
+      const routed = what === 'cancel' ? null : routeMessage(r, what);
+      toast.success(routed ?? (what === 'validate' ? 'Done: the stock has moved' : what === 'start' ? 'Transfer started' : 'Transfer cancelled'));
       void detailQ.refetch();
     } catch (err) {
       toast.error(errorMessage(err));
@@ -345,9 +348,15 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium">Lines</p>
               <Badge variant={detail.state === 'done' ? 'default' : detail.state === 'cancelled' ? 'destructive' : 'secondary'}>
-                {TRANSFER_STATE_LABELS[detail.state]}
+                {detail.step ? `${STEP_LABELS[detail.step]} · ` : ''}{TRANSFER_STATE_LABELS[detail.state]}
               </Badge>
             </div>
+            <TransferChain chain={detail.chain} currentId={detail.id} />
+            {detail.state === 'waiting' && detail.previous_transfer_id && (
+              <p className="rounded-md border border-dashed p-2 text-xs text-muted-foreground">
+                This step waits for the one before it; when that one is done its lines come here, lots included.
+              </p>
+            )}
             {!finished && outbound && hasPermission('edit_transfers') && detail.moves.some(lineNeedsLots) && (
               <div className="flex items-center justify-between rounded-md border border-dashed p-2 text-xs">
                 <span>Some tracked lines have no lot or serial number yet.</span>
@@ -403,11 +412,11 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
       <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
         {mode === 'edit' && detail && !finished && (
           <div className="mr-auto flex flex-wrap gap-2">
-            {hasPermission('edit_transfers') && ['draft', 'waiting', 'ready'].includes(detail.state) && (
+            {hasPermission('edit_transfers') && ['draft', 'waiting', 'ready'].includes(detail.state) && !(detail.state === 'waiting' && detail.previous_transfer_id) && (
               <Button type="button" variant="outline" disabled={acting} onClick={() => void act('start')}><Play className="mr-1 h-4 w-4" /> Start</Button>
             )}
             {hasPermission('validate_transfers') && (
-              <Button type="button" disabled={acting || !detail.moves.length} onClick={() => void act('validate')}>
+              <Button type="button" disabled={acting || !detail.moves.length || (detail.state === 'waiting' && !!detail.previous_transfer_id)} onClick={() => void act('validate')}>
                 <CheckCircle2 className="mr-1 h-4 w-4" /> Mark done
               </Button>
             )}

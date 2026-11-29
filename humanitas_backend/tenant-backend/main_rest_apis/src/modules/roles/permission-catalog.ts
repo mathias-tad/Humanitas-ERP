@@ -427,6 +427,11 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   // Inventory reports
   { id: "view_inventory_reports", label: "View Inventory Reports (valuation, moves, aging, slow movers, expiry, stocktake variance)", group: "Inventory Reports", module: "inventory" },
   { id: "export_inventory_reports", label: "Export Inventory Reports", group: "Inventory Reports", module: "inventory" },
+  // Putaway rules
+  { id: "view_putaway_rules", label: "View Putaway Rules", group: "Putaway Rules", module: "inventory" },
+  { id: "create_putaway_rules", label: "Create Putaway Rules", group: "Putaway Rules", module: "inventory" },
+  { id: "edit_putaway_rules", label: "Edit Putaway Rules", group: "Putaway Rules", module: "inventory" },
+  { id: "delete_putaway_rules", label: "Delete Putaway Rules", group: "Putaway Rules", module: "inventory" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));

@@ -110,6 +110,8 @@ export default function FeaturesPage() {
                 "Scrap: reasons, notes, who and when, valued at the stock's cost, scrap every expired lot at once, undo a scrap, and the scrap value report by reason, product and month",
                 "Inventory dashboard: what each operation has to process and what is late, stock, reordering, expiring lots, stocktakes, scrap and 14 days of moves, on web and mobile",
                 "Inventory settings per company: default costing, removal strategy, negative stock, expiry alerts, and document numbering that never reuses a number",
+                "Warehouse routes: receive in 1, 2 or 3 steps (Input, Quality check, Store) and deliver in 1, 2 or 3 steps (Pick, Pack, Ship); each step is created when the one before is done, carrying the lots, a delivery waits for its pick, and a steps bar shows the whole chain; a mobile To do list for pickers",
+                "Putaway rules: store arriving goods by product, category or anything, with a limit per location so a full bin hands over to the next rule, and a tester that shows where a product would go",
                 "Inventory reports: stock valuation by FIFO layers, AVCO average or standard cost (today or any past day) with a check that the layers hold the stock, a moves pivot, stock aging, slow movers and dead stock, expiring lots, and a stocktake variance audit by count, product and counter; CSV export, on web and mobile",
                 "Multi-warehouse, multi-aisle, and bin-level location inventory tracking",
                 "Python-delegated real-time inventory costing: AVCO (Weighted Average) and FIFO queues",

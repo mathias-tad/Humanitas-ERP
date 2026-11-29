@@ -13,6 +13,7 @@ import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
+import { STEP_LABELS } from '@/hooks/useInventoryRoutes';
 import { LoadMore } from '@/components/platform/InfiniteList';
 import { BarcodeScanDialog } from '@/components/platform/BarcodeScanDialog';
 import { useBarcodeScanner } from '@/hooks/useBarcodeScanner';
@@ -147,7 +148,7 @@ export default function TransfersPage() {
               <TableRow key={t.id} className="cursor-pointer" tabIndex={0} onClick={() => open(t.id, t.name)}
                 onKeyDown={(e) => e.key === 'Enter' && open(t.id, t.name)}>
                 <TableCell className="font-medium">{t.name}</TableCell>
-                <TableCell>{TRANSFER_TYPE_LABELS[t.transfer_type]}</TableCell>
+                <TableCell>{TRANSFER_TYPE_LABELS[t.transfer_type]}{t.step ? <span className="text-xs text-muted-foreground"> · {STEP_LABELS[t.step]}</span> : null}</TableCell>
                 <TableCell>{t.partner_name ?? '—'}</TableCell>
                 <TableCell className="text-xs">{t.origin ?? '—'}</TableCell>
                 <TableCell className="text-xs">{t.scheduled_date ? t.scheduled_date.slice(0, 10) : '—'}</TableCell>

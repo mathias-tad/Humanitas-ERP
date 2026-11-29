@@ -15,6 +15,7 @@ import {
   useArchiveWarehouse, useCreateWarehouse, useRestoreWarehouse, useUpdateWarehouse, useWarehouse,
   type Warehouse, type WarehouseInput,
 } from '@/hooks/useInventory';
+import { WarehouseRoutes } from './WarehouseRoutes';
 
 /** The code may contain letters, digits, dot, dash, underscore and slash only (the backend re-checks). */
 export const WAREHOUSE_CODE_RE = /^[A-Za-z0-9._\-/]+$/;
@@ -188,6 +189,7 @@ export function WarehouseForm({ mode, id, initial, onSaved, onCancel }: EntityFo
           idPrefix="warehouse"
         />
       </fieldset>
+      {mode === 'edit' && id && current && <WarehouseRoutes warehouseId={id} />}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
         <div className="flex gap-2">
           {mode === 'edit' && id && active && hasPermission('delete_warehouses') && (

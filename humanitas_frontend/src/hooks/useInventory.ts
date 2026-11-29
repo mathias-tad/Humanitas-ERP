@@ -253,6 +253,9 @@ export interface TransferRow {
   to_warehouse_id: string | null;
   scheduled_date: string | null;
   move_count: number;
+  /** Routes: the step of a multi-step receipt or delivery (receive, quality, store, pick, pack, ship). */
+  step?: 'receive' | 'quality' | 'store' | 'pick' | 'pack' | 'ship' | null;
+  previous_transfer_id?: string | null;
   company_id: string | null;
   branch_id: string | null;
   created_at: string;
@@ -261,6 +264,12 @@ export interface TransferRow {
 
 export interface TransferDetail extends TransferRow {
   moves: TransferMoveRow[];
+  /** Every transfer of a multi-step chain, in step order (empty for a one-step transfer). */
+  chain?: { id: string; name: string; step: TransferRow['step']; state: string; transfer_type: string }[];
+  /** Start / Mark done of a delivery that picks first: the Pick created, the delivery now waits. */
+  planned?: { id: string; name: string; step: NonNullable<TransferRow['step']> } | null;
+  /** Mark done: the next step, now ready. */
+  next?: { id: string; name: string; step: NonNullable<TransferRow['step']> } | null;
 }
 
 export interface TransferInput {

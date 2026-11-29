@@ -7,6 +7,8 @@ import { InventoryBase, ENTITY, blankToNull, type LedgerMove } from './inventory
 import type { Queryable } from '../../common/records/record-scope';
 import { ValuationClient } from './valuation-client';
 import { ReplenishmentService } from './replenishment.service';
+import { InventoryRoutesService, locationsOf } from './routes.service';
+import { deliverySource, receiptLanding } from './routes.rules';
 import type {
   AddMoveDto, CreateTransferDto, ListTransfersQueryDto, TRANSFER_STATES, UpdateTransferDto,
 } from './dto/inventory.dto';
@@ -71,6 +73,8 @@ export class TransfersService extends InventoryBase {
     private readonly valuation: ValuationClient,
     /** Automatic reordering rules order as soon as stock goes out; optional so the specs can leave it out. */
     @Optional() private readonly replenishment?: ReplenishmentService,
+    /** Multi-step routes and putaway (featureslist §2); optional so the specs can leave it out. */
+    @Optional() private readonly routes?: InventoryRoutesService,
   ) {
     super();
   }
@@ -129,7 +133,9 @@ export class TransfersService extends InventoryBase {
         WHERE m.transfer_id = $1 AND m.state <> 'cancelled' ORDER BY m.created_at, m.id`,
       [id],
     );
-    return { ...t, moves };
+    // The whole chain (Receive -> Store, Pick -> Pack -> Ship) for the steps bar.
+    const chain = this.routes ? await this.routes.chain(conn, t as Record<string, unknown>) : [];
+    return { ...t, moves, chain };
   }
 
   async create(ctx: CatalogContext, dto: CreateTransferDto) {
@@ -214,6 +220,7 @@ export class TransfersService extends InventoryBase {
   async addMove(ctx: CatalogContext, transferId: string, dto: AddMoveDto) {
     const { conn, scope } = await this.open(ctx);
     const t = await this.editable(ctx, conn, scope, transferId);
+    this.notWaiting(t);
     await this.checkLine(conn, scope, dto);
     const place = { company_id: (t.company_id as string | null) ?? null, branch_id: t.branch_id as string | null };
     let move;
@@ -226,7 +233,7 @@ export class TransfersService extends InventoryBase {
 
   async updateMove(ctx: CatalogContext, transferId: string, moveId: string, dto: AddMoveDto) {
     const { conn, scope } = await this.open(ctx);
-    await this.editable(ctx, conn, scope, transferId);
+    this.notWaiting(await this.editable(ctx, conn, scope, transferId));
     const [move] = await conn.query(`SELECT * FROM inventory_moves WHERE id = $1 AND transfer_id = $2`, [moveId, transferId]);
     if (!move) throw new BadRequestException('That move is not part of this transfer');
     if (move.state !== 'draft') throw new BadRequestException('Only draft moves can be changed; the rest is in the ledger');
@@ -257,6 +264,8 @@ export class TransfersService extends InventoryBase {
   async start(ctx: CatalogContext, id: string) {
     const { conn, scope } = await this.open(ctx);
     const t = await this.editable(ctx, conn, scope, id);
+    const planned = await this.waitOrPlan(ctx, conn, t, (fn) => conn.transaction(fn));
+    if (planned) return { ...(await this.get(ctx, id)), planned };
     await this.transition(t.state, 'in_progress');
     await conn.transaction(async (m: Queryable) => {
       await m.query(`UPDATE inventory_transfers SET state = 'in_progress', updated_by = $1, updated_at = now() WHERE id = $2`,
@@ -275,6 +284,9 @@ export class TransfersService extends InventoryBase {
   async validate(ctx: CatalogContext, id: string) {
     const { conn, scope } = await this.open(ctx);
     const t = await this.editable(ctx, conn, scope, id);
+    // A delivery at a warehouse that picks first gets its Pick (and Pack) now and waits for them.
+    const planned = await this.waitOrPlan(ctx, conn, t, (fn) => conn.transaction(fn));
+    if (planned) return { ...(await this.get(ctx, id)), planned };
     if (['draft', 'waiting', 'ready'].includes(String(t.state))) t.state = 'in_progress';
     await this.transition(t.state, 'done');
     const moves = await conn.query(
@@ -307,11 +319,20 @@ export class TransfersService extends InventoryBase {
     for (const lm of ledger) {
       if (!negative.has(lm.product_id)) negative.set(lm.product_id, await this.allowsNegative(conn, lm.product_id, lm.company_id));
     }
+    let next = null as { id: string; name: string; step: string } | null;
     await conn.transaction(async (m: Queryable) => {
       for (const lm of ledger) {
         await this.placeMove(m, t as Record<string, unknown>, lm);
         if (!lm.from_location_id && !lm.to_location_id) {
           throw new BadRequestException('A move has neither a source nor a destination; set the warehouses on the transfer');
+        }
+        // Putaway rules: what arrives in a location may belong in a better one (featureslist §2).
+        if (this.routes && lm.to_location_id) {
+          const put = await this.routes.putaway(m, lm);
+          if (put && put.location_id !== lm.from_location_id) {
+            lm.to_location_id = put.location_id;
+            await m.query(`UPDATE inventory_moves SET to_location_id = $1, updated_at = now() WHERE id = $2`, [put.location_id, lm.id]);
+          }
         }
         await this.applyMove(m, lm, { allowNegative: negative.get(lm.product_id) ?? false, actorId: ctx.user?.sub });
       }
@@ -319,9 +340,11 @@ export class TransfersService extends InventoryBase {
         `UPDATE inventory_transfers SET state = 'done', done_date = now(), updated_by = $1, updated_at = now() WHERE id = $2`,
         [ctx.user?.sub ?? null, id],
       );
+      // Routes: the next step (Store, Quality check, Pack, Ship) gets what was really moved.
+      if (this.routes) next = await this.routes.afterDone(m, t as Record<string, unknown>, ledger, ctx.user?.sub);
     });
 
-    await this.record(ctx, ENTITY.transfer, id, 'updated', `Transfer ${t.name} done; stock moved`);
+    await this.record(ctx, ENTITY.transfer, id, 'updated', `Transfer ${t.name} done; stock moved${next ? `; ${next.name} is ready` : ''}`);
     await this.valuation.notify(ctx.tenantId, ledger
       .map((lm) => ({
         move_id: lm.id, product_id: lm.product_id, lot_id: lm.lot_id, from_location_id: lm.from_location_id,
@@ -332,7 +355,7 @@ export class TransfersService extends InventoryBase {
     if (t.from_warehouse_id && this.replenishment) {
       await this.replenishment.afterStockOut(ctx, [...new Set(ledger.filter((lm) => lm.from_location_id).map((lm) => lm.product_id))]);
     }
-    return this.get(ctx, id);
+    return { ...(await this.get(ctx, id)), next };
   }
 
   /** Open transfers only: undo the document and its draft moves. */
@@ -340,12 +363,15 @@ export class TransfersService extends InventoryBase {
     const { conn, scope } = await this.open(ctx);
     const t = await this.editable(ctx, conn, scope, id);
     await this.transition(String(t.state), 'cancelled');
+    let alsoCancelled: string[] = [];
     await conn.transaction(async (m: Queryable) => {
       await m.query(`UPDATE inventory_transfers SET state = 'cancelled', updated_by = $1, updated_at = now() WHERE id = $2`,
         [ctx.user?.sub ?? null, id]);
       await m.query(`UPDATE inventory_moves SET state = 'cancelled', updated_at = now() WHERE transfer_id = $1 AND state <> 'done'`, [id]);
+      // A chain is cancelled as a whole: nothing is left waiting for a step that will never come.
+      if (this.routes) alsoCancelled = await this.routes.cancelChain(m, t as Record<string, unknown>, ctx.user?.sub);
     });
-    await this.record(ctx, ENTITY.transfer, id, 'note', `Transfer ${t.name} cancelled`);
+    await this.record(ctx, ENTITY.transfer, id, 'note', `Transfer ${t.name} cancelled${alsoCancelled.length ? ` with ${alsoCancelled.join(', ')}` : ''}`);
     return this.get(ctx, id);
   }
 
@@ -387,8 +413,11 @@ export class TransfersService extends InventoryBase {
       }
       const [wh] = await client.query(`SELECT * FROM inventory_warehouses WHERE id = $1`, [warehouseId]);
       if (!wh) throw new NotFoundException('That warehouse no longer exists');
-      const locationId = wh.stock_location_id as string | null;
-      if (!locationId) throw new BadRequestException(`Warehouse ${wh.name} has no stock location; set it up first`);
+      // Routes: a receipt lands in Input when the warehouse receives in 2 or 3 steps; a planned delivery ships from Output.
+      const l = locationsOf(wh);
+      const locationId = side === 'to' && t.transfer_type === 'receipt' && !t.step ? receiptLanding(wh.reception_steps as string, l)
+        : side === 'from' && t.step === 'ship' ? deliverySource(wh.delivery_steps as string, l) : l.stock;
+      if (!locationId) throw new BadRequestException(`Warehouse ${wh.name} is missing a location its routes need; save its routes again`);
       if (side === 'to') m.to_location_id = locationId;
       else m.from_location_id = locationId;
       await client.query(
@@ -430,6 +459,30 @@ export class TransfersService extends InventoryBase {
     if (m.lot_id) await this.visibleLot(conn, scope, m.lot_id, m.product_id);
     if (m.from_location_id) await this.usableLocation(conn, scope, m.from_location_id);
     if (m.to_location_id) await this.usableLocation(conn, scope, m.to_location_id);
+  }
+
+  /** A step that waits for an earlier one cannot be done or changed yet. */
+  private notWaiting(t: TransferRow) {
+    if (t.state === 'waiting' && t.previous_transfer_id) {
+      throw new BadRequestException(`${t.name} waits for an earlier step; change that step instead`);
+    }
+  }
+
+  /**
+   * Before a transfer is started or validated: refuse a step still waiting for the one before it,
+   * and plan a delivery's Pick (and Pack) when its warehouse picks first. Returns the planned step.
+   */
+  private async waitOrPlan(
+    ctx: CatalogContext, conn: Queryable, t: TransferRow,
+    inTransaction: <R>(fn: (m: Queryable) => Promise<R>) => Promise<R>,
+  ) {
+    if (t.state === 'waiting' && t.previous_transfer_id) {
+      throw new BadRequestException(this.routes ? await this.routes.waitingMessage(conn, t) : `${t.name} is waiting for another operation`);
+    }
+    const routes = this.routes;
+    const planned = routes ? await inTransaction((m) => routes.planDelivery(m, t, ctx.user?.sub)) : null;
+    if (planned) await this.record(ctx, ENTITY.transfer, t.id, 'updated', `Transfer ${t.name} waits for ${planned.name} (${planned.step})`);
+    return planned;
   }
 
   private transition(from: string, to: string) {

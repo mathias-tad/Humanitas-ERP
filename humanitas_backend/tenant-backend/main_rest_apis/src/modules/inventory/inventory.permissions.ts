@@ -99,6 +99,14 @@ export const INVENTORY_REPORT_PERMISSIONS = {
   export: 'export_inventory_reports',
 } as const;
 
+/** Putaway rules: where arriving goods are stored. */
+export const PUTAWAY_PERMISSIONS = {
+  view: 'view_putaway_rules',
+  create: 'create_putaway_rules',
+  edit: 'edit_putaway_rules',
+  delete: 'delete_putaway_rules',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 /** Every Inventory permission. */
@@ -114,6 +122,7 @@ export const ALL_INVENTORY_PERMISSIONS: string[] = [
   ...values(SCRAP_PERMISSIONS),
   ...values(INVENTORY_SETTINGS_PERMISSIONS),
   ...values(INVENTORY_REPORT_PERMISSIONS),
+  ...values(PUTAWAY_PERMISSIONS),
 ];
 
 /** Destructive or stock-moving actions kept for Administrators by default. */
