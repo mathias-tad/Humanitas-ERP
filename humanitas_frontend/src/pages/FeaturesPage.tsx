@@ -110,6 +110,7 @@ export default function FeaturesPage() {
                 "Scrap: reasons, notes, who and when, valued at the stock's cost, scrap every expired lot at once, undo a scrap, and the scrap value report by reason, product and month",
                 "Inventory dashboard: what each operation has to process and what is late, stock, reordering, expiring lots, stocktakes, scrap and 14 days of moves, on web and mobile",
                 "Inventory settings per company: default costing, removal strategy, negative stock, expiry alerts, and document numbering that never reuses a number",
+                "Inventory reports: stock valuation by FIFO layers, AVCO average or standard cost (today or any past day) with a check that the layers hold the stock, a moves pivot, stock aging, slow movers and dead stock, expiring lots, and a stocktake variance audit by count, product and counter; CSV export, on web and mobile",
                 "Multi-warehouse, multi-aisle, and bin-level location inventory tracking",
                 "Python-delegated real-time inventory costing: AVCO (Weighted Average) and FIFO queues",
                 "Serial number and batch/lot expiration tracking with quarantine capabilities",

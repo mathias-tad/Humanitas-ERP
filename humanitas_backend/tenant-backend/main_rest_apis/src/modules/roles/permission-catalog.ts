@@ -424,6 +424,9 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   // Inventory settings
   { id: "view_inventory_settings", label: "View Inventory Settings & Numbering", group: "Inventory Settings", module: "inventory" },
   { id: "edit_inventory_settings", label: "Change Inventory Settings & Numbering", group: "Inventory Settings", module: "inventory" },
+  // Inventory reports
+  { id: "view_inventory_reports", label: "View Inventory Reports (valuation, moves, aging, slow movers, expiry, stocktake variance)", group: "Inventory Reports", module: "inventory" },
+  { id: "export_inventory_reports", label: "Export Inventory Reports", group: "Inventory Reports", module: "inventory" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));

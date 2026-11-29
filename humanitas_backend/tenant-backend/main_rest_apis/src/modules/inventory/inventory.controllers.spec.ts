@@ -12,6 +12,7 @@ import { InventoryLotsController, InventoryTrackingController, InventoryTransfer
 import { InventoryReplenishmentController } from './replenishment.controller';
 import { InventoryScrapController } from './scrap.controller';
 import { InventoryOverviewController, InventorySettingsController } from './settings.controller';
+import { InventoryReportsController } from './reports.controller';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ALL_INVENTORY_PERMISSIONS } from './inventory.permissions';
@@ -24,7 +25,7 @@ import { ALL_INVENTORY_PERMISSIONS } from './inventory.permissions';
 const controllers = [
   InventoryWarehousesController, InventoryLocationsController, InventoryStockController, InventoryTransfersController, InventoryStocktakesController,
   InventoryLotsController, InventoryTrackingController, InventoryTransferLotsController, InventoryReplenishmentController,
-  InventoryScrapController, InventorySettingsController, InventoryOverviewController,
+  InventoryScrapController, InventorySettingsController, InventoryOverviewController, InventoryReportsController,
 ];
 
 function handlers(cls: new (...args: never[]) => object) {
@@ -61,7 +62,8 @@ describe('Inventory AI knowledge (rules 20, 24.27)', () => {
   const dir = join(__dirname, '../../migrations/tenant');
   const base = readFileSync(join(dir, '20261127000002_ai_knowledge_inventory.sql'), 'utf8');
   const sql = [base, ...['20261128000004_ai_knowledge_stocktakes.sql', '20261128000006_ai_knowledge_lots.sql', '20261128000008_ai_knowledge_replenishment.sql',
-    '20261128000010_ai_knowledge_scrap.sql', '20261128000011_ai_knowledge_inventory_overview.sql']
+    '20261128000010_ai_knowledge_scrap.sql', '20261128000011_ai_knowledge_inventory_overview.sql',
+    '20261129000001_ai_knowledge_inventory_reports.sql']
     .map((f) => readFileSync(join(dir, f), 'utf8'))].join('\n');
   it.each(ALL_INVENTORY_PERMISSIONS)('mentions the %s permission', (p) => expect(sql).toContain(`"${p}"`));
   it('describes every Inventory page with web and mobile steps', () => {
@@ -74,8 +76,9 @@ describe('Inventory AI knowledge (rules 20, 24.27)', () => {
     expect(sql).toContain("'/inventory/scrap'");
     expect(sql).toContain("'/inventory/overview'");
     expect(sql).toContain("'/inventory/settings'");
+    expect(sql).toContain("'/inventory/reports'");
     expect(base.match(/"mobile": \[/g)).toHaveLength(6);
-    expect(sql.match(/"mobile": \[/g)).toHaveLength(12);
+    expect(sql.match(/"mobile": \[/g)).toHaveLength(13);
   });
 
   it('uses every permission it grants on some endpoint', () => {

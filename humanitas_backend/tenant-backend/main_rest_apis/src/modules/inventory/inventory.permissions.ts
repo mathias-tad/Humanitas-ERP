@@ -93,6 +93,12 @@ export const INVENTORY_SETTINGS_PERMISSIONS = {
   edit: 'edit_inventory_settings',
 } as const;
 
+/** Inventory reports: valuation, moves analysis, aging, slow movers, expiring lots, stocktake variance. */
+export const INVENTORY_REPORT_PERMISSIONS = {
+  view: 'view_inventory_reports',
+  export: 'export_inventory_reports',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 /** Every Inventory permission. */
@@ -107,6 +113,7 @@ export const ALL_INVENTORY_PERMISSIONS: string[] = [
   ...values(REPLENISHMENT_PERMISSIONS),
   ...values(SCRAP_PERMISSIONS),
   ...values(INVENTORY_SETTINGS_PERMISSIONS),
+  ...values(INVENTORY_REPORT_PERMISSIONS),
 ];
 
 /** Destructive or stock-moving actions kept for Administrators by default. */

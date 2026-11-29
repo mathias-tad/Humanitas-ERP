@@ -354,7 +354,12 @@ export abstract class InventoryBase {
   }
 
   /** The scope filter for a listing query, or null when the person sees everything. */
-  protected scopeFilter(scope: InventoryScope, alias: string, params: unknown[]) {
-    return companyFilter(scope, alias, params.length + 1);
+  protected scopeFilter(scope: InventoryScope, alias: string, params: unknown[]): { sql: string; param: unknown[] } | null {
+    const f = companyFilter(scope, alias, params.length + 1);
+    // The filter has ONE placeholder ($n::uuid[]) for the whole list of ids. Callers spread
+    // `param` into their parameters, so it carries the list as its only element; spreading the
+    // ids themselves sent 'id'::uuid[] (a malformed array) to Postgres for anyone with a
+    // company or branch picked.
+    return f ? { sql: f.sql, param: [f.param] } : null;
   }
 }

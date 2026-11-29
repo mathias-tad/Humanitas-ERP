@@ -274,13 +274,15 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Variance discrepancy reports with multi-level approval workflows for stock adjustments.
 - [ ] **Inter-Warehouse Transfers**:
   - [ ] Transfer requisition, pick/pack dispatch, in-transit tracking, and QR scan receiving at the destination warehouse.
-- [ ] **Inventory Reports**:
+- [x] **Inventory Reports**:
   - [x] Real-time stock levels by warehouse, location, and product.
-  - [ ] Stock valuation report (FIFO layers / AVCO unit costs).
+  - [x] Stock valuation report (FIFO layers / AVCO unit costs): each product at its own costing method (FIFO open layers, AVCO average, standard cost), by product, category or warehouse, today or at the end of any past day from the ledger, with a check listing products whose layers do not hold the stock; web and mobile.
   - [x] Stock movement history report with date-range filtering.
-  - [ ] Batch/Lot expiration forecast report.
-  - [ ] Slow-moving and dead-stock analysis.
-  - [ ] Stocktake variance and adjustment audit report.
+  - [x] Moves analysis pivot (Odoo Moves Analysis): rows and columns from product, category, warehouse, move type, direction, source, partner, day, week or month; quantity, value or number of moves; heat-shaded cells and totals.
+  - [x] Stock aging: how old the stock on hand is (0–30, 31–60, 61–90, 91–180, over 180 days) from the receipts it came in on, first in first out, per product and warehouse; web and mobile.
+  - [x] Batch/Lot expiration forecast report: lots still in stock that are expired or expire within the chosen days, where they are and their value; web and mobile.
+  - [x] Slow-moving and dead-stock analysis: dead (nothing out in the window), slow (more days of cover than the limit) and moving, with days of cover, turnover and the value tied up; web and mobile.
+  - [x] Stocktake variance and adjustment audit report: every posted count with its accuracy and value gained and lost, products off (repeat offenders) and the accuracy of each person who counted; web and mobile.
 - [ ] **Odoo-Parity & In-Context Additions**:
   - [ ] Routes and rules: 1/2/3-step receipts and deliveries, make-to-order, min/max replenishment, dropship, consignment stock.
   - [ ] Putaway rules and removal strategies (FIFO, FEFO, LIFO, closest location); packages and pallets; batch and wave picking.
@@ -1541,6 +1543,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **Tests are never deleted without a replacement**: CI fails if the test count drops.
 - [ ] **Granular permissions**: one permission per action per resource (`view_`, `create_`, `edit_`, `delete_`, plus `export_`, `import_`, `approve_`, `assign_` … where the feature exists); no bundled `manage_*` permissions in new modules; existing `manage_*` permissions are split with a migration that keeps everyone's current access. *(Lesson: `manage_assets` mixed create, edit and delete.)*
 - [x] **Scope SQL works on VARCHAR scope columns**: migrations and triggers compare company/branch as text and cast to the column's type; a spec rejects mixed-type COALESCE and uncast comparisons. *(Lesson: on 28 Nov 2026 a branch-scope migration failed on a VARCHAR company_id and every sign-in returned 500.)*
+- [x] **Scope filters pass the id list as one parameter**: `companyFilter()` has one `$n::uuid[]` placeholder for all company and branch ids; Inventory's `scopeFilter()` wraps it so callers can spread it, and a spec runs a report as a non-admin. *(Lesson: on 29 Nov 2026 every Inventory list sent the ids spread over several parameters, which Postgres rejects as a malformed array, for anyone with a company or branch picked.)*
 - [ ] **Shared code stays mirrored**: CI diffs shared modules between `Humanitas` and `Humanitas-ERP`.
 - [ ] **Per-module Definition of Done**: manifest, migrations, granular permissions (one per action), subscription gate, timeline events, quick-create form, AI/MCP tools, reports, mobile screens, unit + end-to-end tests, Knowledge Base entries.
 - [x] **No blank screens**: app and page error boundaries in both web apps; a build test fails when a page uses a hook whose provider is not mounted where pages render.
