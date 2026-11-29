@@ -12,6 +12,8 @@ import { useERPModules, type ModuleContextType } from '@/context/ModuleContext';
  */
 export interface SlotProps {
   'product.tabs': { productId: string; isActive: boolean; isParent: boolean; productType: string };
+  /** Panels beside a sales order's lines (the Sales-Inventory bridge adds Delivery). */
+  'sales.order.panels': { orderId: string; state: string };
 }
 
 export interface SlotEntry<S extends keyof SlotProps> {

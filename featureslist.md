@@ -346,15 +346,16 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 ## 4. 💼 Enterprise Sales, Quotations & E-Invoicing (`/sales`)
 
 - [ ] **Sales Quotations & Interactive CPQ**:
-  - [ ] Professional quotation generator with multi-tier pricing, discount matrix, and expiry countdown.
+  - [x] Quotations and sales orders in one record (S00001…): the customer's price list with quantity breaks and dates, per-line discounts (change_sales_prices), sections and notes, expiry from Sales Settings, delivery date, salesperson, PO reference, payment terms; mark as sent, duplicate, history (web + mobile).
   - [ ] Customer quote acceptance web portal with client digital signature.
-  - [ ] 1-Click conversion of approved Quotes into Sales Orders and Picking Slips.
+  - [x] One-click Confirm turns a quotation into a sales order; with Inventory the delivery is created at once (Pick -> Pack -> Ship routes too) through the Sales-Inventory bridge.
   - [ ] Optional item upsells, accessories add-ons, and bundle packages within quotes.
 - [ ] **Sales Orders (SO) Lifecycle**:
   - [ ] Automated real-time stock reservation upon SO confirmation with warehouse allocation.
-  - [ ] Credit limit and overdue invoice check preventing dispatch to non-compliant accounts.
+  - [x] Credit limit check at confirmation: open confirmed orders plus this one against the customer's limit; Sales Settings says warn, block or off; override_sales_credit_limit confirms anyway.
+  - [ ] Overdue invoice check preventing dispatch (comes with Sales invoicing).
   - [ ] Complete order state machine (`Quotation` -> `Sales Order` -> `Picking` -> `Packed` -> `Shipped` -> `Invoiced` -> `Paid`).
-  - [ ] Backorder and partial fulfillment handling with automated split dispatches.
+  - [x] Partial deliveries: delivered quantities flow back to the order lines, a backorder delivery is created for the rest, returns lower the delivered quantity; an order whose goods left cannot be cancelled, cancelling cancels its open deliveries.
 - [ ] **Delivery Orders (DO) & Logistics Dispatch**:
   - [ ] Warehouse picking list and automated packing slip generation with weight/dimension calculations.
   - [ ] QR code scan dispatch verification ensuring 100% packing accuracy.
@@ -362,7 +363,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Carrier integration (DHL, FedEx, UPS, local courier tracking).
 - [ ] **Sales Invoicing & Automated Tax Calculations**:
   - [ ] Automated invoice generation from Sales Orders or Delivery Orders upon shipment.
-  - [ ] Multi-rate regional tax engine (VAT, GST, State Tax, Withholding, Compound taxes) calculated by Python Calculation Service.
+  - [x] MoR tax calculator in the Python calculation service: excise before discount, per-line discounts, VAT 15% on VAT15 lines, TOT2/TOT10 turnover tax, B2G half-VAT withholding, 3% income withholding shown; half-up rounding, line taxes add up to the document VAT; MoR's worked example is a unit test. Lines snapshot the product's MoR invoice fields.
+  - [ ] Other regions' tax rules (GST, state tax, compound taxes).
   - [ ] Recurring Invoicing engine with flexible billing schedules (monthly, quarterly, annual) for subscription contracts.
   - [ ] Multi-currency billing with live exchange rate conversion and FX gain/loss tracking.
 - [ ] **Regulatory E-Invoicing & Fiscalization Compliance**:

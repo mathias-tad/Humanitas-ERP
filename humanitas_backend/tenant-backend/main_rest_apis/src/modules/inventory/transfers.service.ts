@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
+import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import { csvCell } from '../../common/records/csv';
 import { InventoryBase, ENTITY, blankToNull, type LedgerMove } from './inventory.base';
@@ -75,6 +76,8 @@ export class TransfersService extends InventoryBase {
     @Optional() private readonly replenishment?: ReplenishmentService,
     /** Multi-step routes and putaway (featureslist §2); optional so the specs can leave it out. */
     @Optional() private readonly routes?: InventoryRoutesService,
+    /** Tells the modules built on Inventory (the Sales bridge) that a transfer is done (rule 30). */
+    @Optional() private readonly hooks?: ModuleHooksService,
   ) {
     super();
   }
@@ -351,6 +354,9 @@ export class TransfersService extends InventoryBase {
     });
 
     await this.record(ctx, ENTITY.transfer, id, 'updated', `Transfer ${t.name} done; stock moved${next ? `; ${next.name} is ready` : ''}`);
+    await this.hooks?.notify('inventory.transfer.done', {
+      tenantId: ctx.tenantId, ctx, conn, transferId: id, transferType: String(t.transfer_type), step: (t.step as string | null) ?? null, name: t.name,
+    });
     await this.valuation.notify(ctx.tenantId, ledger
       .map((lm) => ({
         move_id: lm.id, product_id: lm.product_id, lot_id: lm.lot_id, from_location_id: lm.from_location_id,

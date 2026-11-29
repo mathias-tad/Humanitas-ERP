@@ -1,0 +1,143 @@
+/**
+ * Sales rules (featureslist §4): pure, so the service and the tests share them.
+ *
+ * A quotation and its sales order are one record (Odoo's sale.order):
+ *   draft (quotation) -> sent -> sale (confirmed sales order) -> done (locked)
+ *   draft / sent / sale -> cancel -> draft
+ */
+export const ORDER_STATES = ['draft', 'sent', 'sale', 'done', 'cancel'] as const;
+export type OrderState = (typeof ORDER_STATES)[number];
+export const TRANSACTION_TYPES = ['B2C', 'B2B', 'B2G'] as const;
+export type TransactionType = (typeof TRANSACTION_TYPES)[number];
+export const TAX_CODES = ['VAT15', 'VAT0', 'VATEX', 'TOT2', 'TOT10'] as const;
+export const DISPLAY_TYPES = ['section', 'note'] as const;
+export const CREDIT_CHECKS = ['off', 'warn', 'block'] as const;
+
+export const STATE_LABELS: Record<OrderState, string> = {
+  draft: 'Quotation', sent: 'Quotation sent', sale: 'Sales order', done: 'Locked', cancel: 'Cancelled',
+};
+
+const FLOW: Record<OrderState, OrderState[]> = {
+  draft: ['sent', 'sale', 'cancel'],
+  sent: ['sale', 'cancel', 'sent'],
+  sale: ['done', 'cancel'],
+  done: ['sale'],
+  cancel: ['draft'],
+};
+
+/** Why an order cannot go from one state to another, or null. */
+export function transitionProblem(from: string, to: OrderState): string | null {
+  const allowed = FLOW[from as OrderState] ?? [];
+  if (allowed.includes(to)) return null;
+  const what = STATE_LABELS[from as OrderState] ?? from;
+  if (to === 'sale' && (from === 'sale' || from === 'done')) return 'This order is already confirmed';
+  if (to === 'cancel' && from === 'done') return 'A locked order cannot be cancelled; unlock it first';
+  if (to === 'cancel' && from === 'cancel') return 'This order is already cancelled';
+  return `A ${what.toLowerCase()} cannot be ${({ sent: 'sent', sale: 'confirmed', done: 'locked', cancel: 'cancelled', draft: 'set back to quotation' } as const)[to]}`;
+}
+
+/** Lines and customer can only change on a quotation. */
+export const isQuotation = (state: string) => state === 'draft' || state === 'sent';
+
+/** The quotations tab shows draft and sent; the orders tab shows confirmed and locked. */
+export function statesOfKind(kind?: string): OrderState[] | null {
+  if (kind === 'quotations') return ['draft', 'sent'];
+  if (kind === 'orders') return ['sale', 'done'];
+  return null;
+}
+
+/** B2B when the customer has a TIN, else B2C; B2G is chosen on the order (government buyers). */
+export function defaultTransactionType(customer: { tin?: string | null }): TransactionType {
+  return customer.tin ? 'B2B' : 'B2C';
+}
+
+/** A quotation's expiry: order day + the company's validity days (0 = no expiry). */
+export function validityDate(orderDay: string, days: number): string | null {
+  if (!days) return null;
+  const d = new Date(`${orderDay.slice(0, 10)}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export interface LineInput {
+  display_type?: 'section' | 'note' | null;
+  product_id?: string | null;
+  name?: string | null;
+  quantity?: number | string | null;
+  unit_price?: number | string | null;
+  discount_percent?: number | string | null;
+}
+
+/** What is wrong with the lines a person sent, or null. */
+export function linesProblem(lines: LineInput[]): string | null {
+  if (lines.length > 999) return 'An order has at most 999 lines (MoR limit)';
+  for (const [i, l] of lines.entries()) {
+    const n = i + 1;
+    if (l.display_type) {
+      if (!String(l.name ?? '').trim()) return `Line ${n}: a ${l.display_type} needs a text`;
+      continue;
+    }
+    if (!l.product_id) return `Line ${n}: choose a product`;
+    const qty = Number(l.quantity);
+    if (!Number.isFinite(qty) || qty <= 0) return `Line ${n}: the quantity must be more than zero`;
+    if (Math.round(qty * 10_000) !== qty * 10_000) return `Line ${n}: quantities have at most 4 decimals`;
+    if (l.unit_price !== undefined && l.unit_price !== null && (Number(l.unit_price) < 0 || !Number.isFinite(Number(l.unit_price)))) {
+      return `Line ${n}: the price cannot be negative`;
+    }
+    const pct = Number(l.discount_percent ?? 0);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) return `Line ${n}: a discount is between 0 and 100%`;
+  }
+  return null;
+}
+
+/** Did the person change the price or give a discount (needs change_sales_prices)? */
+export function changesPrice(line: LineInput, listPrice: number): boolean {
+  const pct = Number(line.discount_percent ?? 0);
+  if (pct > 0) return true;
+  if (line.unit_price === undefined || line.unit_price === null || line.unit_price === '') return false;
+  return Math.abs(Number(line.unit_price) - listPrice) >= 0.005;
+}
+
+/**
+ * The credit check at confirmation (featureslist §4): the customer's open confirmed orders plus
+ * this one against their credit limit. No limit = no check.
+ */
+export function creditProblem(limit: number | string | null | undefined, openOrders: number, thisOrder: number): string | null {
+  if (limit === null || limit === undefined || limit === '') return null;
+  const lim = Number(limit);
+  const exposure = Math.round((openOrders + thisOrder) * 100) / 100;
+  if (exposure <= lim) return null;
+  const fmt = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `This order takes the customer to ${fmt(exposure)} in open orders, over their credit limit of ${fmt(lim)}`;
+}
+
+/** How much of an order is delivered: nothing, partly or fully (goods lines only; services do not ship). */
+export function deliveryStatus(lines: { display_type?: string | null; product_type?: string | null; quantity: number | string; qty_delivered: number | string }[]): 'nothing' | 'partial' | 'full' | 'none' {
+  const goods = lines.filter((l) => !l.display_type && l.product_type !== 'service');
+  if (!goods.length) return 'none';
+  const delivered = goods.reduce((s, l) => s + Number(l.qty_delivered ?? 0), 0);
+  if (delivered <= 0) return 'nothing';
+  return goods.every((l) => Number(l.qty_delivered ?? 0) >= Number(l.quantity)) ? 'full' : 'partial';
+}
+
+/** The figures the tax engine returns, as the order and line columns store them. */
+export interface TaxResult {
+  lines: { line_total: string; excise_amount: string; discount_amount: string; pre_tax_value: string; tax_amount: string; total: string; tax_code: string }[];
+  totals: Record<string, string>;
+}
+
+export function orderAmounts(t: TaxResult['totals']) {
+  return {
+    amount_total_lines: t.total_amount ?? '0',
+    amount_discount: t.total_discount ?? '0',
+    amount_excise: t.total_excise ?? '0',
+    amount_untaxed: t.untaxed_amount ?? '0',
+    amount_tax: t.tax_amount ?? '0',
+    amount_total: t.grand_total ?? '0',
+    amount_vat_withheld: t.vat_withheld ?? '0',
+    amount_income_withholding: t.income_withholding ?? '0',
+  };
+}
+
+/** A line's text for MoR (ProductDescription 100). */
+export const invoiceText = (name: string) => name.trim().slice(0, 100);

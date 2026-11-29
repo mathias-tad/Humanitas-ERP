@@ -1,0 +1,224 @@
+/// Sales quotations and orders (/sales/orders, featureslist §4).
+library;
+
+double _d(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? 0);
+String? _s(dynamic v) => v == null || v.toString().isEmpty ? null : v.toString();
+
+const orderStateLabels = {
+  'draft': 'Quotation',
+  'sent': 'Quotation sent',
+  'sale': 'Sales order',
+  'done': 'Locked',
+  'cancel': 'Cancelled',
+};
+
+const deliveryLabels = {'nothing': 'Not delivered', 'partial': 'Partly delivered', 'full': 'Delivered'};
+
+/// "1,234.50" (two decimals, thousands separators).
+String money(double v) {
+  final fixed = v.abs().toStringAsFixed(2);
+  final parts = fixed.split('.');
+  final whole = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+  return '${v < 0 ? '-' : ''}$whole.${parts[1]}';
+}
+
+class SalesOrderRow {
+  final String id;
+  final String name;
+  final String state;
+  final String customerName;
+  final DateTime? orderDate;
+  final DateTime? validityDate;
+  final String? salespersonName;
+  final String currency;
+  final double amountTotal;
+  final bool totalsStale;
+  final String? deliveryStatus;
+
+  const SalesOrderRow({
+    required this.id,
+    required this.name,
+    required this.state,
+    required this.customerName,
+    this.orderDate,
+    this.validityDate,
+    this.salespersonName,
+    this.currency = 'ETB',
+    this.amountTotal = 0,
+    this.totalsStale = false,
+    this.deliveryStatus,
+  });
+
+  factory SalesOrderRow.fromJson(Map<String, dynamic> j) => SalesOrderRow(
+        id: j['id'].toString(),
+        name: j['name']?.toString() ?? '',
+        state: j['state']?.toString() ?? 'draft',
+        customerName: j['customer_name']?.toString() ?? '',
+        orderDate: DateTime.tryParse(j['order_date']?.toString() ?? ''),
+        validityDate: DateTime.tryParse(j['validity_date']?.toString() ?? ''),
+        salespersonName: _s(j['salesperson_name']),
+        currency: j['currency']?.toString().trim() ?? 'ETB',
+        amountTotal: _d(j['amount_total']),
+        totalsStale: j['totals_stale'] == true,
+        deliveryStatus: _s(j['delivery_status']),
+      );
+
+  bool get isQuotation => state == 'draft' || state == 'sent';
+  String get stateLabel => orderStateLabels[state] ?? state;
+
+  /// "Abebe Trading · 1,380.00 ETB" (or "Totals pending" when the tax calculator was not reachable).
+  String get subtitle => '$customerName · ${totalsStale ? 'Totals pending' : '${money(amountTotal)} $currency'}';
+}
+
+class SalesOrderLine {
+  final String? id;
+  final String? displayType;
+  final String? productId;
+  final String productName;
+  final String? productType;
+  final String name;
+  final double quantity;
+  final double unitPrice;
+  final double discountPercent;
+  final String? taxCode;
+  final double preTaxValue;
+  final double qtyDelivered;
+
+  const SalesOrderLine({
+    this.id,
+    this.displayType,
+    this.productId,
+    this.productName = '',
+    this.productType,
+    this.name = '',
+    this.quantity = 0,
+    this.unitPrice = 0,
+    this.discountPercent = 0,
+    this.taxCode,
+    this.preTaxValue = 0,
+    this.qtyDelivered = 0,
+  });
+
+  factory SalesOrderLine.fromJson(Map<String, dynamic> j) => SalesOrderLine(
+        id: _s(j['id']),
+        displayType: _s(j['display_type']),
+        productId: _s(j['product_id']),
+        productName: j['product_name']?.toString() ?? '',
+        productType: _s(j['product_type']),
+        name: j['name']?.toString() ?? '',
+        quantity: _d(j['quantity']),
+        unitPrice: _d(j['unit_price']),
+        discountPercent: _d(j['discount_percent']),
+        taxCode: _s(j['tax_code']),
+        preTaxValue: _d(j['pre_tax_value']),
+        qtyDelivered: _d(j['qty_delivered']),
+      );
+
+  bool get isProduct => displayType == null;
+
+  /// "2 x 100.00 · VAT15" (and the discount when there is one).
+  String get detail {
+    String q(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+    return [
+      '${q(quantity)} x ${money(unitPrice)}',
+      if (discountPercent > 0) '-${q(discountPercent)}%',
+      ?taxCode,
+    ].join(' · ');
+  }
+
+  /// "4 of 10 delivered" (goods only).
+  String? get delivered {
+    if (!isProduct || productType == 'service') return null;
+    String q(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+    return qtyDelivered >= quantity ? '${q(quantity)} delivered' : '${q(qtyDelivered)} of ${q(quantity)} delivered';
+  }
+}
+
+class SalesOrderDetail {
+  final SalesOrderRow row;
+  final String? customerId;
+  final String transactionType;
+  final String? priceListName;
+  final String? customerReference;
+  final DateTime? commitmentDate;
+  final double untaxed;
+  final double tax;
+  final double vatWithheld;
+  final double incomeWithholding;
+  final String? cancelReason;
+  final bool everConfirmed;
+  final List<SalesOrderLine> lines;
+
+  const SalesOrderDetail({
+    required this.row,
+    this.customerId,
+    this.transactionType = 'B2C',
+    this.priceListName,
+    this.customerReference,
+    this.commitmentDate,
+    this.untaxed = 0,
+    this.tax = 0,
+    this.vatWithheld = 0,
+    this.incomeWithholding = 0,
+    this.cancelReason,
+    this.everConfirmed = false,
+    this.lines = const [],
+  });
+
+  factory SalesOrderDetail.fromJson(Map<String, dynamic> j) => SalesOrderDetail(
+        row: SalesOrderRow.fromJson(j),
+        customerId: _s(j['customer_id']),
+        transactionType: j['transaction_type']?.toString() ?? 'B2C',
+        priceListName: _s(j['price_list_name']),
+        customerReference: _s(j['customer_reference']),
+        commitmentDate: DateTime.tryParse(j['commitment_date']?.toString() ?? ''),
+        untaxed: _d(j['amount_untaxed']),
+        tax: _d(j['amount_tax']),
+        vatWithheld: _d(j['amount_vat_withheld']),
+        incomeWithholding: _d(j['amount_income_withholding']),
+        cancelReason: _s(j['cancel_reason']),
+        everConfirmed: j['confirmed_at'] != null,
+        lines: j['lines'] is List ? (j['lines'] as List).whereType<Map<String, dynamic>>().map(SalesOrderLine.fromJson).toList() : const [],
+      );
+
+  /// The buttons the order offers for these permissions (same rules as the web).
+  List<String> actions(bool Function(String) can) => [
+        if (row.isQuotation && can('confirm_sales_orders')) 'confirm',
+        if (row.isQuotation && can('edit_sales_orders')) 'send',
+        if (row.state == 'cancel' && can('edit_sales_orders')) 'draft',
+        if (row.state != 'cancel' && row.state != 'done' && can('cancel_sales_orders')) 'cancel',
+      ];
+}
+
+class SalesOrderPage {
+  final List<SalesOrderRow> items;
+  final int page;
+  final int total;
+
+  const SalesOrderPage({this.items = const [], this.page = 1, this.total = 0});
+
+  factory SalesOrderPage.fromJson(Map<String, dynamic> j) {
+    final meta = j['meta'] is Map<String, dynamic> ? j['meta'] as Map<String, dynamic> : const <String, dynamic>{};
+    return SalesOrderPage(
+      items: j['data'] is List ? (j['data'] as List).whereType<Map<String, dynamic>>().map(SalesOrderRow.fromJson).toList() : const [],
+      page: (meta['page'] as num?)?.toInt() ?? 1,
+      total: (meta['total'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  bool get hasMore => items.length < total;
+  SalesOrderPage append(SalesOrderPage next) => SalesOrderPage(items: [...items, ...next.items], page: next.page, total: next.total);
+}
+
+/// A line being typed on the phone: product, quantity (prices come from the price list).
+class DraftLine {
+  final String productId;
+  final String productName;
+  final double quantity;
+
+  const DraftLine({required this.productId, required this.productName, this.quantity = 1});
+
+  DraftLine copyWith({double? quantity}) => DraftLine(productId: productId, productName: productName, quantity: quantity ?? this.quantity);
+
+  Map<String, dynamic> toJson() => {'product_id': productId, 'quantity': quantity};
+}

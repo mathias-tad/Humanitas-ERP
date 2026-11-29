@@ -173,6 +173,9 @@ const InventorySettingsPage = lazy(() => import("./pages/inventory/SettingsPage"
 const InventoryReportsPage = lazy(() => import("./pages/inventory/ReportsPage"));
 const InventoryPutawayPage = lazy(() => import("./pages/inventory/PutawayPage"));
 const InventoryPackagesPage = lazy(() => import("./pages/inventory/PackagesPage"));
+const SalesOrdersPage = lazy(() => import("./pages/sales/SalesOrdersPage"));
+const SalesOrderPage = lazy(() => import("./pages/sales/SalesOrderPage"));
+const SalesSettingsPage = lazy(() => import("./pages/sales/SalesSettingsPage"));
 const CrmOpportunitiesPage = lazy(() => import("./pages/crm/OpportunitiesPage"));
 const CrmActivitiesPage = lazy(() => import("./pages/crm/ActivitiesPage"));
 const CrmForecastPage = lazy(() => import("./pages/crm/ForecastPage"));
@@ -683,7 +686,12 @@ function AppRoutes() {
         <Route path="/purchasing" element={<ComingSoonModulePage moduleKey="purchasing" />} />
         <Route path="/purchasing/*" element={<ComingSoonModulePage moduleKey="purchasing" />} />
 
-        <Route path="/sales" element={<ComingSoonModulePage moduleKey="sales" />} />
+        <Route path="/sales" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrdersPage kind="quotations" /></PermissionRoute>} />
+        <Route path="/sales/quotations" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrdersPage kind="quotations" /></PermissionRoute>} />
+        <Route path="/sales/orders" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrdersPage kind="orders" /></PermissionRoute>} />
+        <Route path="/sales/orders/new" element={<PermissionRoute module="sales" permission="create_sales_orders"><SalesOrderPage /></PermissionRoute>} />
+        <Route path="/sales/orders/:id" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrderPage /></PermissionRoute>} />
+        <Route path="/sales/settings" element={<PermissionRoute module="sales" permission="view_sales_settings"><SalesSettingsPage /></PermissionRoute>} />
         <Route path="/sales/*" element={<ComingSoonModulePage moduleKey="sales" />} />
 
         <Route path="/pos" element={<ComingSoonModulePage moduleKey="pos" />} />

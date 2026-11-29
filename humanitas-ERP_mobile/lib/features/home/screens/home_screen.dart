@@ -39,6 +39,7 @@ import '../../inventory/screens/inventory_overview_screen.dart';
 import '../../inventory/screens/inventory_reports_screen.dart';
 import '../../inventory/screens/operations_screen.dart';
 import '../../inventory/screens/packages_screen.dart';
+import '../../sales/screens/sales_orders_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -59,6 +60,7 @@ class HomeScreen extends ConsumerWidget {
     final hasStockReports = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_inventory_reports');
     final hasToDo = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_transfers');
     final hasPackages = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_packages');
+    final hasSales = authState.isModuleSubscribed('sales') && authState.hasPermission('view_sales_orders');
     final hasLots = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_inventory_lots');
     final hasReorder = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_reorder_rules');
     final hasScrap = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_scrap');
@@ -316,6 +318,10 @@ class HomeScreen extends ConsumerWidget {
                 if (hasPackages)
                   _QuickActionItem(icon: Icons.inventory_2_outlined, color: AppColors.primary, label: 'Packages', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PackagesScreen()));
+                  }),
+                if (hasSales)
+                  _QuickActionItem(icon: Icons.request_quote_outlined, color: AppColors.success, label: 'Sales', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalesOrdersScreen()));
                   }),
                 if (hasStock)
                   _QuickActionItem(icon: Icons.all_inbox_outlined, color: AppColors.warning, label: 'Stock', onTap: () {

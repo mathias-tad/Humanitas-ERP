@@ -269,13 +269,12 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
     {
       title: "Sales & Invoicing",
       items: [
-        { title: "Sales Overview", url: "/sales", icon: BarChart3 },
         { title: "Customers", url: "/customers", icon: Users, permissions: ["view_contacts"] },
         { title: "All Contacts", url: "/contacts", icon: Building2, permissions: ["view_contacts"] },
         { title: "Contact Categories", url: "/contacts/categories", icon: Tag, permissions: ["view_contact_categories"] },
-        { title: "Quotations", url: "/sales/quotations", icon: FileText },
-        { title: "Sales Orders (SO)", url: "/sales/orders", icon: TrendingUp },
-        { title: "Delivery Orders", url: "/sales/deliveries", icon: Truck },
+        { title: "Quotations", url: "/sales/quotations", icon: FileText, permissions: ["view_sales_orders"] },
+        { title: "Sales Orders (SO)", url: "/sales/orders", icon: TrendingUp, permissions: ["view_sales_orders"] },
+        { title: "Delivery Orders", url: "/inventory/transfers?type=delivery", icon: Truck, permissions: ["view_transfers"] },
         { title: "Sales Invoices", url: "/sales/invoices", icon: Receipt },
       ],
     },
@@ -283,7 +282,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       title: "Performance & CRM",
       items: [
         { title: "Sales Reports", url: "/sales/reports", icon: PieChart },
-        { title: "Sales Settings", url: "/sales/settings", icon: Settings },
+        { title: "Sales Settings", url: "/sales/settings", icon: Settings, permissions: ["view_sales_settings"] },
       ],
     },
   ],

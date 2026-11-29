@@ -1,0 +1,99 @@
+import 'package:dio/dio.dart';
+
+import '../../../core/api/api_client.dart';
+import '../models/sales_models.dart';
+
+class SalesApiException implements Exception {
+  final String message;
+  const SalesApiException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Quotations and sales orders (/sales/orders). Sales depends on Products and Contacts only (rule 30).
+class SalesRepository {
+  final ApiClient _apiClient;
+
+  SalesRepository(this._apiClient);
+
+  Never _fail(DioException e, String fallback) {
+    final data = e.response?.data;
+    var message = fallback;
+    if (data is Map && data['message'] != null) {
+      final m = data['message'];
+      message = m is List ? m.join('\n') : m.toString();
+    } else if (e.type == DioExceptionType.connectionError || e.type == DioExceptionType.connectionTimeout) {
+      message = 'No connection to the server. Check your internet and try again.';
+    }
+    throw SalesApiException(message);
+  }
+
+  /// kind: 'quotations' or 'orders'.
+  Future<SalesOrderPage> list({required String kind, String search = '', int page = 1, int limit = 40}) async {
+    try {
+      final res = await _apiClient.dio.get('/sales/orders', queryParameters: {
+        'kind': kind,
+        'search': ?(search.isEmpty ? null : search),
+        'page': page,
+        'limit': limit,
+      });
+      return SalesOrderPage.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the orders');
+    }
+  }
+
+  Future<SalesOrderDetail> get(String id) async {
+    try {
+      final res = await _apiClient.dio.get('/sales/orders/$id');
+      return SalesOrderDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the order');
+    }
+  }
+
+  /// A new quotation at list prices.
+  Future<SalesOrderDetail> create({required String customerId, required List<DraftLine> lines, String? customerReference}) async {
+    try {
+      final res = await _apiClient.dio.post('/sales/orders', data: {
+        'customer_id': customerId,
+        'customer_reference': ?(customerReference == null || customerReference.trim().isEmpty ? null : customerReference.trim()),
+        'lines': lines.map((l) => l.toJson()).toList(),
+      });
+      return SalesOrderDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not create the quotation');
+    }
+  }
+
+  /// confirm, send, cancel or draft (set back to quotation).
+  Future<SalesOrderDetail> act(String id, String action, {Map<String, dynamic>? body}) async {
+    try {
+      final res = await _apiClient.dio.post('/sales/orders/$id/$action', data: body ?? const <String, dynamic>{});
+      return SalesOrderDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'That did not work');
+    }
+  }
+
+  /// Sellable products (variants, never a product with variants) for a new line.
+  Future<List<({String id, String name, String? sku, double price})>> searchProducts(String q) async {
+    try {
+      final res = await _apiClient.dio.get('/products', queryParameters: {'q': ?(q.trim().isEmpty ? null : q.trim()), 'kind': 'sellable', 'limit': 30});
+      final data = res.data is Map ? (res.data as Map)['data'] : null;
+      if (data is! List) return const [];
+      return data.whereType<Map<String, dynamic>>().map((p) {
+        final price = p['sales_price'];
+        return (
+          id: p['id'].toString(),
+          name: p['name']?.toString() ?? '',
+          sku: p['sku']?.toString(),
+          price: price is num ? price.toDouble() : double.tryParse(price?.toString() ?? '') ?? 0,
+        );
+      }).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not search the products');
+    }
+  }
+}

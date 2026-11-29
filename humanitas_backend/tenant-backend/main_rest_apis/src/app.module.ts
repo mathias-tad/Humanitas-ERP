@@ -57,6 +57,8 @@ import { ProductsModule } from './modules/products/products.module';
 import { ContactsModule } from './modules/contacts/contacts.module';
 import { CrmModule } from './modules/crm/crm.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
+import { SalesModule } from './modules/sales/sales.module';
+import { SaleStockModule } from './modules/sale-stock/sale-stock.module';
 import { ModuleHooksModule } from './common/modules/module-hooks.service';
 import { HrmsSurveysModule } from './modules/hrms-surveys/hrms-surveys.module';
 import { HrmsImportExportModule } from './modules/hrms-import-export/hrms-import-export.module';
@@ -189,6 +191,9 @@ dns.setDefaultResultOrder('ipv4first');
     ContactsModule,
     CrmModule,
     InventoryModule,
+    SalesModule,
+    // Sales <-> Inventory bridge (featureslist §28)
+    SaleStockModule,
     HrmsSurveysModule,
     HrmsImportExportModule,
     ApprovalsModule,

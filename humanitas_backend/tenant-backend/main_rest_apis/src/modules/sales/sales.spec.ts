@@ -1,0 +1,369 @@
+import 'reflect-metadata';
+import * as fs from 'fs';
+import * as path from 'path';
+import { BadRequestException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
+import type { DatabaseService } from '../database/database.service';
+import type { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
+import { ModuleHooksService } from '../../common/modules/module-hooks.service';
+import type { CatalogContext } from '../../common/records/record-context';
+import type { PriceListsService } from '../products/price-lists.service';
+import { SalesOrdersService } from './sales.service';
+import type { SalesTaxClient } from './sales-tax.client';
+import {
+  changesPrice, creditProblem, defaultTransactionType, deliveryStatus, linesProblem, statesOfKind, transitionProblem, validityDate,
+} from './sales.rules';
+import { ALL_SALES_PERMISSIONS, SALES_EMPLOYEE_PERMISSIONS, SALES_MANAGER_PERMISSIONS } from './sales.permissions';
+import { SaleStockService } from '../sale-stock/sale-stock.service';
+import { allocateDelivered, remainingMoves } from '../sale-stock/sale-stock.rules';
+import { registerSaleStockHooks } from '../sale-stock/sale-stock.hooks';
+import type { TransfersService } from '../inventory/transfers.service';
+import { PERMISSION_CATALOG } from '../roles/permission-catalog';
+
+/**
+ * Sales (featureslist §4): quotations and sales orders, list prices, taxes from the calculation
+ * service, the state machine, the credit check, own-orders visibility, and the Sales-Inventory
+ * bridge (delivery on confirmation, delivered quantities, backorders, cancellation).
+ */
+type Route = [RegExp, (params: unknown[]) => unknown];
+
+function fakeConn(routes: Route[]) {
+  const calls: { sql: string; params: unknown[] }[] = [];
+  const query = jest.fn(async (sql: string, params: unknown[] = []) => {
+    calls.push({ sql, params });
+    for (const [re, fn] of routes) if (re.test(sql)) return fn(params);
+    return [];
+  });
+  const conn = { query, calls, transaction: jest.fn(async (fn: (m: unknown) => unknown) => fn(conn)) };
+  return conn;
+}
+
+const scope: Route[] = [
+  [/FROM users WHERE id = \$1/, () => [{ company_id: 'c1' }]],
+  [/FROM user_company_access WHERE user_id = \$1/, () => [{ company_id: 'c1', is_default: true }]],
+  [/FROM companies WHERE COALESCE\(is_active, true\) LIMIT 2/, () => [{ id: 'c1' }, { id: 'c2' }]],
+];
+
+const admin: CatalogContext = {
+  tenantId: 't1',
+  user: { sub: 'u1', email: '', tenantId: 't1', tenantSlug: 't', role: 'admin', permissions: ['*'] },
+  companyHeader: undefined, branchHeader: undefined,
+  client: { platform: 'web', device: 'desktop', info: {} },
+} as CatalogContext;
+const seller = (perms = SALES_EMPLOYEE_PERMISSIONS): CatalogContext =>
+  ({ ...admin, user: { ...admin.user, sub: 'u2', role: 'employee', permissions: perms } }) as CatalogContext;
+
+const CUSTOMER = { id: 'k1', name: 'Abebe Trading', legal_name: 'Abebe Trading PLC', tin: '0012345678', vat_number: null, is_customer: true,
+  is_active: true, credit_limit: '1000', payment_terms_days: 30, company_id: 'c1' };
+const TEFF = { id: 'p1', name: 'Teff', product_type: 'goods', has_variants: false, is_active: true, can_be_sold: true, company_id: 'c1',
+  item_code: 'P0000001', tax_code: 'VAT15', excise_rate: '0', invoice_description: 'Teff 50kg', uom_id: 'kg', mor_code: 'KLG' };
+const SERVICE = { ...TEFF, id: 'p2', name: 'Installation', product_type: 'service', item_code: 'P0000002' };
+
+function taxOf(lines: { quantity: number | string; unit_price: number | string; discount_percent?: number | string | null }[]) {
+  const out = lines.map((l) => {
+    const total = Math.round(Number(l.quantity) * Number(l.unit_price) * 100) / 100;
+    const disc = Math.round(total * Number(l.discount_percent ?? 0)) / 100;
+    const pre = total - disc;
+    const tax = Math.round(pre * 15) / 100;
+    return { line_total: String(total), excise_amount: '0', discount_amount: String(disc), pre_tax_value: String(pre), tax_amount: String(tax), total: String(pre + tax), tax_code: 'VAT15' };
+  });
+  const sum = (k: keyof (typeof out)[number]) => String(out.reduce((s, l) => s + Number(l[k]), 0));
+  return { lines: out, totals: { total_amount: sum('line_total'), total_discount: sum('discount_amount'), total_excise: '0', untaxed_amount: sum('pre_tax_value'),
+    tax_amount: sum('tax_amount'), grand_total: sum('total'), vat_withheld: '0', income_withholding: '0' } };
+}
+
+function build(conn: ReturnType<typeof fakeConn>, opts: { engineDown?: boolean } = {}) {
+  const db = { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService;
+  const timeline = { record: jest.fn(), recordChanges: jest.fn() } as unknown as ActivityTimelineService;
+  const prices = {
+    price: jest.fn(async (_c: unknown, q: { quantity: number }) => ({ price: 100, source: 'base', rule_id: null, base_price: 100, price_list_id: 'pl1', currency: 'ETB', quantity: q.quantity, quantity_problem: null })),
+    getDefault: jest.fn(async () => ({ id: 'pl1' })),
+  } as unknown as PriceListsService;
+  const taxes = {
+    calculate: jest.fn(async (_t: string, _tt: string, lines: Parameters<typeof taxOf>[0]) => {
+      if (opts.engineDown) throw new ServiceUnavailableException('down');
+      return taxOf(lines);
+    }),
+  } as unknown as SalesTaxClient;
+  const hooks = new ModuleHooksService();
+  return { service: new SalesOrdersService(db, timeline, prices, taxes, hooks), hooks, timeline, taxes, prices, db };
+}
+
+const orderRow = (over: Record<string, unknown> = {}) => ({
+  id: 'o1', name: 'S00001', state: 'draft', customer_id: 'k1', customer_name: 'Abebe Trading PLC', transaction_type: 'B2B', price_list_id: 'pl1',
+  currency: 'ETB', amount_total: '115', totals_stale: false, salesperson_id: 'u1', created_by: 'u1', company_id: 'c1', branch_id: null, confirmed_at: null, ...over,
+});
+
+const common = (order: Record<string, unknown>, lines: Record<string, unknown>[] = []): Route[] => [
+  ...scope,
+  [/FROM contacts WHERE id = \$1/, () => [CUSTOMER]],
+  [/FROM products p\s+LEFT JOIN product_categories/, (p) => [TEFF, SERVICE].filter((x) => (p[0] as string[]).includes(x.id))],
+  [/FROM price_list_customers|JOIN price_list_customers/, () => []],
+  [/FROM price_lists WHERE id = \$1/, () => [{ id: 'pl1', currency: 'ETB', is_active: true }]],
+  [/FROM sales_settings/, () => [{ quotation_validity_days: 30, credit_limit_check: 'warn', lock_confirmed_orders: false }]],
+  [/INSERT INTO sales_sequences/, () => [{ prefix: 'S', n: 1 }]],
+  [/INSERT INTO sales_orders/, () => [{ id: 'o1', name: 'S00001' }]],
+  [/SELECT \* FROM sales_orders WHERE id = \$1/, () => [order]],
+  [/SELECT \* FROM sales_order_lines WHERE order_id/, () => lines],
+  [/FROM sales_order_lines l\s+LEFT JOIN products/, () => lines],
+  [/count\(\*\)::int AS n FROM sales_order_lines/, () => [{ n: lines.filter((l) => !l.display_type).length }]],
+  [/FROM sales_order_lines l JOIN products p ON p.id = l.product_id\s+WHERE l.order_id = \$1 AND l.display_type IS NULL ORDER BY/, () => lines],
+  [/AS open FROM sales_orders/, () => [{ open: '0' }]],
+  [/count\(\*\)::int AS total FROM sales_orders/, () => [{ total: 0 }]],
+  [/AS quotations/, () => [{ quotations: 0, orders: 0, cancelled: 0, orders_total: '0' }]],
+];
+
+describe('Sales rules', () => {
+  it('walks the quotation -> order -> locked state machine', () => {
+    expect(transitionProblem('draft', 'sale')).toBeNull();
+    expect(transitionProblem('sent', 'sale')).toBeNull();
+    expect(transitionProblem('sale', 'done')).toBeNull();
+    expect(transitionProblem('done', 'sale')).toBeNull();
+    expect(transitionProblem('cancel', 'draft')).toBeNull();
+    expect(transitionProblem('sale', 'sale')).toMatch(/already confirmed/);
+    expect(transitionProblem('done', 'cancel')).toMatch(/unlock it first/);
+    expect(transitionProblem('draft', 'done')).toMatch(/cannot be locked/);
+    expect(statesOfKind('quotations')).toEqual(['draft', 'sent']);
+    expect(statesOfKind('orders')).toEqual(['sale', 'done']);
+    expect(statesOfKind()).toBeNull();
+  });
+
+  it('checks lines, prices, credit and dates', () => {
+    expect(linesProblem([{ product_id: 'p1', quantity: 2 }, { display_type: 'section', name: 'Extras' }])).toBeNull();
+    expect(linesProblem([{ product_id: 'p1', quantity: 0 }])).toMatch(/more than zero/);
+    expect(linesProblem([{ quantity: 1 }])).toMatch(/choose a product/);
+    expect(linesProblem([{ product_id: 'p1', quantity: 1.00001 }])).toMatch(/4 decimals/);
+    expect(linesProblem([{ display_type: 'note', name: ' ' }])).toMatch(/needs a text/);
+    expect(linesProblem([{ product_id: 'p1', quantity: 1, discount_percent: 120 }])).toMatch(/between 0 and 100/);
+    expect(changesPrice({ product_id: 'p1', quantity: 1 }, 100)).toBe(false);
+    expect(changesPrice({ product_id: 'p1', quantity: 1, unit_price: 100 }, 100)).toBe(false);
+    expect(changesPrice({ product_id: 'p1', quantity: 1, unit_price: 90 }, 100)).toBe(true);
+    expect(changesPrice({ product_id: 'p1', quantity: 1, discount_percent: 5 }, 100)).toBe(true);
+    expect(creditProblem(null, 5000, 5000)).toBeNull();
+    expect(creditProblem('1000', 400, 600)).toBeNull();
+    expect(creditProblem('1000', 400, 600.01)).toMatch(/over their credit limit of 1,000.00/);
+    expect(validityDate('2026-11-29', 30)).toBe('2026-12-29');
+    expect(validityDate('2026-11-29', 0)).toBeNull();
+    expect(defaultTransactionType({ tin: '0012345678' })).toBe('B2B');
+    expect(defaultTransactionType({ tin: null })).toBe('B2C');
+  });
+
+  it('says how much of an order is delivered, services left out', () => {
+    expect(deliveryStatus([{ product_type: 'service', quantity: 1, qty_delivered: 0 }])).toBe('none');
+    expect(deliveryStatus([{ quantity: 2, qty_delivered: 0 }, { product_type: 'service', quantity: 1, qty_delivered: 0 }])).toBe('nothing');
+    expect(deliveryStatus([{ quantity: 2, qty_delivered: 1 }])).toBe('partial');
+    expect(deliveryStatus([{ quantity: 2, qty_delivered: 2 }, { display_type: 'note', quantity: 0, qty_delivered: 0 }])).toBe('full');
+  });
+
+  it('gives salespeople their own orders at list prices; managers all but the admin-only actions', () => {
+    expect(SALES_EMPLOYEE_PERMISSIONS).not.toContain('change_sales_prices');
+    expect(SALES_EMPLOYEE_PERMISSIONS).not.toContain('view_all_sales_orders');
+    expect(SALES_MANAGER_PERMISSIONS).toContain('view_all_sales_orders');
+    expect(SALES_MANAGER_PERMISSIONS).not.toContain('override_sales_credit_limit');
+    expect(new Set(ALL_SALES_PERMISSIONS).size).toBe(ALL_SALES_PERMISSIONS.length);
+  });
+
+  it('lists every Sales permission in Access Control and in the AI knowledge base, with mobile steps', () => {
+    const catalog = new Map(PERMISSION_CATALOG.map((p) => [p.id, p.module]));
+    expect(ALL_SALES_PERMISSIONS.filter((p) => catalog.get(p) !== 'sales')).toEqual([]);
+    const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261129000007_ai_knowledge_sales.sql'), 'utf8');
+    expect(ALL_SALES_PERMISSIONS.filter((p) => !sql.includes(`"${p}"`))).toEqual([]);
+    expect(sql.split('"mobile": [').length - 1).toBe(3);
+  });
+});
+
+describe('Sales orders service', () => {
+  it('creates a quotation at list prices with the product snapshot and the engine\'s taxes', async () => {
+    const conn = fakeConn(common(orderRow()));
+    const { service, taxes } = build(conn);
+    await service.create(admin, { customer_id: 'k1', lines: [{ product_id: 'p1', quantity: 2 }, { display_type: 'section', name: 'Services' }, { product_id: 'p2', quantity: 1 }] });
+    const insert = conn.calls.find((c) => /INSERT INTO sales_orders/.test(c.sql))!;
+    // B2B (the customer has a TIN), the legal name, 30 days of validity, the customer's payment terms.
+    expect(insert.params[0]).toBe('S00001');
+    expect(insert.params[2]).toBe('Abebe Trading PLC');
+    expect(insert.params[5]).toBe('B2B');
+    expect(insert.params[8]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(insert.params[13]).toBe(30);
+    const lines = conn.calls.filter((c) => /INSERT INTO sales_order_lines/.test(c.sql));
+    expect(lines).toHaveLength(3);
+    // Teff: item code, invoice text, MoR unit, VAT15, price 100 from the list; 2 x 100 = 200, VAT 30.
+    expect(lines[0].params.slice(3, 17)).toEqual(['p1', 'Teff 50kg', 'P0000001', 'Teff 50kg', 'kg', 'KLG', null, null, 'VAT15', 0, 2, 100, 'base', 0]);
+    expect(lines[0].params.slice(17)).toEqual(['200', '0', '0', '200', '30', '230']);
+    expect(lines[1].params[2]).toBe('section');
+    // Only product lines go to the tax engine.
+    expect((taxes.calculate as jest.Mock).mock.calls[0][2]).toHaveLength(2);
+    const totals = conn.calls.find((c) => /UPDATE sales_orders SET amount_total_lines/.test(c.sql))!;
+    expect(totals.params.slice(0, 6)).toEqual(['300', '0', '0', '300', '45', '345']);
+  });
+
+  it('refuses a typed price or a discount without change_sales_prices', async () => {
+    const conn = fakeConn(common(orderRow({ salesperson_id: 'u2', created_by: 'u2' })));
+    const { service } = build(conn);
+    await expect(service.create(seller(), { customer_id: 'k1', lines: [{ product_id: 'p1', quantity: 1, unit_price: 80 }] })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.create(seller(), { customer_id: 'k1', lines: [{ product_id: 'p1', quantity: 1, discount_percent: 10 }] })).rejects.toBeInstanceOf(ForbiddenException);
+    await service.create(seller([...SALES_EMPLOYEE_PERMISSIONS, 'change_sales_prices']), { customer_id: 'k1', lines: [{ product_id: 'p1', quantity: 1, unit_price: 80 }] });
+    const line = conn.calls.find((c) => /INSERT INTO sales_order_lines/.test(c.sql))!;
+    expect(line.params[14]).toBe(80);
+    expect(line.params[15]).toBe('manual');
+  });
+
+  it('keeps an order with stale totals when the tax engine is down, and will not confirm it', async () => {
+    const conn = fakeConn(common(orderRow({ totals_stale: true }), [{ id: 'l1', product_id: 'p1', name: 'Teff', quantity: '1', unit_price: '100', discount_percent: '0', price_source: 'base' }]));
+    const { service } = build(conn, { engineDown: true });
+    await service.create(admin, { customer_id: 'k1', lines: [{ product_id: 'p1', quantity: 1 }] });
+    expect(conn.calls.some((c) => /SET totals_stale = true/.test(c.sql))).toBe(true);
+    await expect(service.confirm(admin, 'o1')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(service.send(admin, 'o1')).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('confirms, warns over the credit limit, and announces the order with its lines', async () => {
+    const lines = [{ id: 'l1', product_id: 'p1', name: 'Teff', quantity: '12', qty_delivered: '0', product_type: 'goods' }];
+    const conn = fakeConn(common(orderRow({ amount_total: '1380' }), lines));
+    const { service, hooks } = build(conn);
+    const seen: unknown[] = [];
+    hooks.on('sale.confirmed', 'test', async (p) => { seen.push(p); });
+    const res = await service.confirm(admin, 'o1');
+    expect(res.warnings[0]).toMatch(/over their credit limit/);
+    const upd = conn.calls.find((c) => /UPDATE sales_orders SET state = \$1, confirmed_at/.test(c.sql))!;
+    expect(upd.params[0]).toBe('sale');
+    expect(seen).toHaveLength(1);
+    expect((seen[0] as { lines: unknown[] }).lines).toEqual([{ id: 'l1', product_id: 'p1', name: 'Teff', quantity: 12, qty_delivered: 0, product_type: 'goods' }]);
+  });
+
+  it('blocks over the credit limit when the company says so, unless overridden by someone allowed', async () => {
+    const lines = [{ id: 'l1', product_id: 'p1', name: 'Teff', quantity: '12', qty_delivered: '0', product_type: 'goods' }];
+    const routes = common(orderRow({ amount_total: '1380' }), lines);
+    routes.unshift([/FROM sales_settings/, () => [{ quotation_validity_days: 30, credit_limit_check: 'block', lock_confirmed_orders: false }]]);
+    const conn = fakeConn(routes);
+    const { service } = build(conn);
+    await expect(service.confirm(seller([...SALES_EMPLOYEE_PERMISSIONS, 'view_all_sales_orders']), 'o1')).rejects.toThrow(/Ask someone who may override/);
+    const ok = await service.confirm(admin, 'o1', { override_credit_limit: true });
+    expect(ok.warnings).toHaveLength(1);
+  });
+
+  it('keeps a confirmed order\'s customer, prices and lines', async () => {
+    const conn = fakeConn(common(orderRow({ state: 'sale', confirmed_at: '2026-11-29' })));
+    const { service } = build(conn);
+    await expect(service.update(admin, 'o1', { lines: [] })).rejects.toThrow(/keeps its customer, prices and lines \(lines\)/);
+    await expect(service.update(admin, 'o1', { price_list_id: 'pl2' })).rejects.toBeInstanceOf(BadRequestException);
+    await service.update(admin, 'o1', { notes: 'Deliver after 2pm' });
+    expect(conn.calls.some((c) => /UPDATE sales_orders SET notes = \$1/.test(c.sql))).toBe(true);
+  });
+
+  it('lets a module built on Sales refuse the cancellation', async () => {
+    const conn = fakeConn(common(orderRow({ state: 'sale', confirmed_at: '2026-11-29' })));
+    const { service, hooks } = build(conn);
+    hooks.onVeto('sale.cancel', 'test', async () => 'WH/OUT/00001 is already delivered');
+    await expect(service.cancel(admin, 'o1')).rejects.toThrow(/already delivered/);
+    expect(conn.calls.some((c) => /SET state = \$1/.test(c.sql))).toBe(false);
+  });
+
+  it('shows salespeople only their own orders', async () => {
+    const conn = fakeConn(common(orderRow({ salesperson_id: 'u9', created_by: 'u9' })));
+    const { service } = build(conn);
+    await expect(service.get(seller(), 'o1')).rejects.toThrow(/not found/);
+    conn.query.mockClear();
+    await service.list(seller(), { kind: 'quotations' });
+    const list = conn.calls.filter((c) => /FROM sales_orders o LEFT JOIN users/.test(c.sql)).pop()!;
+    expect(list.sql).toMatch(/o.salesperson_id = \$\d+ OR o.created_by = \$\d+/);
+    expect(list.params).toContain('u2');
+    // The company filter goes to Postgres as ONE uuid[] parameter (rule 24.30).
+    expect(list.params.some((p) => Array.isArray(p) && (p as string[]).includes('c1'))).toBe(true);
+  });
+
+  it('deletes only quotations that were never confirmed', async () => {
+    const conn = fakeConn(common(orderRow({ state: 'cancel', confirmed_at: '2026-11-29' })));
+    const { service } = build(conn);
+    await expect(service.remove(admin, 'o1')).rejects.toThrow(/never confirmed/);
+  });
+});
+
+describe('Sales <-> Inventory bridge', () => {
+  it('spreads deliveries over the lines and works out what is left', () => {
+    const lines = [{ id: 'a', product_id: 'p1', quantity: 5 }, { id: 'b', product_id: 'p1', quantity: 3 }, { id: 'c', product_id: 'p2', quantity: 2 }];
+    expect(allocateDelivered(lines, { p1: 6, p2: 2 })).toEqual({ a: 5, b: 1, c: 2 });
+    expect(allocateDelivered(lines, { p1: 10 })).toEqual({ a: 5, b: 5, c: 0 });
+    expect(allocateDelivered(lines, { p1: -1 })).toEqual({ a: 0, b: 0, c: 0 });
+    expect(remainingMoves([{ ...lines[0], qty_delivered: 5 }, { ...lines[1], qty_delivered: 1 }, { id: 's', product_id: 'p3', quantity: 1, product_type: 'service' }]))
+      .toEqual([{ product_id: 'p1', quantity: 2 }]);
+  });
+
+  function bridge(conn: ReturnType<typeof fakeConn>) {
+    const timeline = { record: jest.fn(), recordChanges: jest.fn() } as unknown as ActivityTimelineService;
+    const transfers = {
+      create: jest.fn(async () => ({ id: 'tr2', name: 'WH/OUT/00002' })),
+      cancel: jest.fn(async () => ({})),
+    } as unknown as TransfersService;
+    const db = { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService;
+    const orders = { get: jest.fn(async () => orderRow({ state: 'sale' })) } as unknown as SalesOrdersService;
+    return { svc: new SaleStockService(db, timeline, transfers, orders), transfers, timeline };
+  }
+
+  const goods = [{ id: 'l1', product_id: 'p1', quantity: '10', qty_delivered: '0', product_type: 'goods' }];
+
+  it('creates the delivery of the goods when an order is confirmed', async () => {
+    const conn = fakeConn([
+      [/FROM sale_order_deliveries d\s+JOIN inventory_transfers/, () => []],
+      [/FROM sales_order_lines l JOIN products p/, () => goods],
+      [/FROM inventory_warehouses/, () => [{ id: 'w1', name: 'Main', code: 'WH' }]],
+    ]);
+    const { svc, transfers } = bridge(conn);
+    await svc.onConfirmed(admin, conn as never, orderRow({ state: 'sale', commitment_date: '2026-12-05' }));
+    expect((transfers.create as jest.Mock).mock.calls[0][1]).toMatchObject({
+      transfer_type: 'delivery', origin: 'S00001', partner_contact_id: 'k1', from_warehouse_id: 'w1', scheduled_date: '2026-12-05',
+      moves: [{ product_id: 'p1', quantity: 10 }],
+    });
+    expect(conn.calls.some((c) => /INSERT INTO sale_order_deliveries/.test(c.sql) && c.params[1] === 'tr2')).toBe(true);
+  });
+
+  it('does nothing without a warehouse (no Inventory set up)', async () => {
+    const conn = fakeConn([[/FROM sales_order_lines l JOIN products p/, () => goods]]);
+    const { svc, transfers, timeline } = bridge(conn);
+    await svc.onConfirmed(admin, conn as never, orderRow({ state: 'sale' }));
+    expect(transfers.create).not.toHaveBeenCalled();
+    expect((timeline.record as jest.Mock).mock.calls[0][1].summary).toMatch(/No warehouse/);
+  });
+
+  it('writes delivered quantities back and makes a backorder for the rest', async () => {
+    let links = [{ transfer_id: 'tr1', name: 'WH/OUT/00001', state: 'done', step: null, transfer_type: 'delivery' }];
+    const conn = fakeConn([
+      [/SELECT sale_order_id FROM sale_order_deliveries WHERE transfer_id/, () => [{ sale_order_id: 'o1' }]],
+      [/AS qty\s+FROM sale_order_deliveries/, () => [{ product_id: 'p1', qty: '6' }]],
+      [/FROM sale_order_deliveries d\s+JOIN inventory_transfers/, () => links],
+      [/FROM sales_order_lines l JOIN products p/, () => goods],
+      [/SELECT \* FROM sales_orders WHERE id = \$1/, () => [orderRow({ state: 'sale' })]],
+      [/SELECT name, transfer_type FROM inventory_transfers/, () => [{ name: 'WH/OUT/00001', transfer_type: 'delivery' }]],
+      [/FROM inventory_warehouses/, () => [{ id: 'w1' }]],
+    ]);
+    const { svc, transfers } = bridge(conn);
+    await svc.onTransferDone(admin, conn as never, 'tr1');
+    expect(conn.calls.find((c) => /UPDATE sales_order_lines SET qty_delivered/.test(c.sql))!.params).toEqual([6, 'l1']);
+    // goodsLines is read before the update in this fake; the backorder takes what the order still lacks.
+    expect((transfers.create as jest.Mock)).toHaveBeenCalledTimes(1);
+    links = [...links, { transfer_id: 'tr2', name: 'WH/OUT/00002', state: 'draft', step: null, transfer_type: 'delivery' }];
+    await svc.onTransferDone(admin, conn as never, 'tr1');
+    // An open delivery is already on its way: no second backorder.
+    expect((transfers.create as jest.Mock)).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses to cancel an order whose goods left, and cancels open deliveries of a cancelled one', async () => {
+    const conn = fakeConn([[/FROM sale_order_deliveries d\s+JOIN inventory_transfers/, () => [
+      { transfer_id: 'tr1', name: 'WH/OUT/00001', state: 'done', step: null, transfer_type: 'delivery' },
+      { transfer_id: 'tr2', name: 'WH/OUT/00002', state: 'waiting', step: 'ship', transfer_type: 'delivery' },
+      { transfer_id: 'tr3', name: 'WH/PICK/00001', state: 'ready', step: 'pick', transfer_type: 'internal' },
+    ]]]);
+    const { svc, transfers } = bridge(conn);
+    expect(await svc.cancelRefusal(conn as never, 'o1')).toMatch(/WH\/OUT\/00001 is already delivered/);
+    await svc.onCancelled(admin, conn as never, 'o1');
+    // Only the Ship step is cancelled here; Inventory cancels the rest of its chain.
+    expect((transfers.cancel as jest.Mock).mock.calls.map((c: unknown[]) => c[1])).toEqual(['tr2']);
+  });
+
+  it('plugs into the Sales and Inventory hooks', () => {
+    const hooks = new ModuleHooksService();
+    registerSaleStockHooks(hooks, {} as SaleStockService);
+    expect(hooks.handlers('sale.confirmed')).toEqual(['sale_stock']);
+    expect(hooks.handlers('sale.cancel')).toEqual(['sale_stock']);
+    expect(hooks.handlers('sale.cancelled')).toEqual(['sale_stock']);
+    expect(hooks.handlers('inventory.transfer.done')).toEqual(['sale_stock']);
+  });
+});

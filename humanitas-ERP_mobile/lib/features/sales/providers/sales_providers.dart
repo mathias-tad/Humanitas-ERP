@@ -1,0 +1,43 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/providers/providers.dart';
+import '../models/sales_models.dart';
+import '../repositories/sales_repository.dart';
+
+final salesRepositoryProvider = Provider<SalesRepository>((ref) => SalesRepository(ref.watch(apiClientProvider)));
+
+/// Orders load 40 at a time; more load as the list is scrolled (AGENTS.md rule 24 item 21).
+class SalesOrderPager extends StateNotifier<AsyncValue<SalesOrderPage>> {
+  final SalesRepository _repo;
+  final ({String kind, String search}) _query;
+  bool _loadingMore = false;
+
+  SalesOrderPager(this._repo, this._query) : super(const AsyncValue.loading()) {
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    final next = await AsyncValue.guard(() => _repo.list(kind: _query.kind, search: _query.search));
+    if (mounted) state = next;
+  }
+
+  Future<void> loadMore() async {
+    final current = state.asData?.value;
+    if (current == null || !current.hasMore || _loadingMore) return;
+    _loadingMore = true;
+    try {
+      final next = await _repo.list(kind: _query.kind, search: _query.search, page: current.page + 1);
+      if (mounted) state = AsyncValue.data(current.append(next));
+    } catch (_) {
+      // The list keeps what it has; pulling down tries again.
+    } finally {
+      _loadingMore = false;
+    }
+  }
+}
+
+final salesOrderPagesProvider = StateNotifierProvider.autoDispose
+    .family<SalesOrderPager, AsyncValue<SalesOrderPage>, ({String kind, String search})>((ref, q) => SalesOrderPager(ref.watch(salesRepositoryProvider), q));
+
+final salesOrderDetailProvider =
+    FutureProvider.autoDispose.family<SalesOrderDetail, String>((ref, id) => ref.watch(salesRepositoryProvider).get(id));

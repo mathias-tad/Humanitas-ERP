@@ -1,0 +1,58 @@
+/**
+ * Sales permissions — one permission per action per resource (AGENTS.md rule 27). Registered in
+ * roles.service.ts (role defaults + migration for existing tenants) and permission-catalog.ts (the
+ * Access Control page). Invoices, returns and commissions add theirs with their screens.
+ */
+export const ORDER_PERMISSIONS = {
+  view: 'view_sales_orders',
+  create: 'create_sales_orders',
+  edit: 'edit_sales_orders',
+  delete: 'delete_sales_orders',
+  /** Turn a quotation into a sales order (this is what reserves stock and starts the delivery). */
+  confirm: 'confirm_sales_orders',
+  cancel: 'cancel_sales_orders',
+  /** Lock a confirmed order so nobody changes it, and unlock it. */
+  lock: 'lock_sales_orders',
+  export: 'export_sales_orders',
+  /** Type a price other than the price list's, or give a discount. */
+  changePrices: 'change_sales_prices',
+  /** Confirm an order that takes a customer over their credit limit when the company blocks it. */
+  overrideCredit: 'override_sales_credit_limit',
+} as const;
+
+/** See every salesperson's quotations and orders; without it, only your own. */
+export const VIEW_ALL_SALES_ORDERS = 'view_all_sales_orders';
+
+export const SALES_SETTINGS_PERMISSIONS = {
+  view: 'view_sales_settings',
+  edit: 'edit_sales_settings',
+} as const;
+
+const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
+
+export const ALL_SALES_PERMISSIONS: string[] = [
+  ...values(ORDER_PERMISSIONS),
+  VIEW_ALL_SALES_ORDERS,
+  ...values(SALES_SETTINGS_PERMISSIONS),
+];
+
+/** Kept for Administrators by default. */
+export const SALES_ADMIN_ONLY_PERMISSIONS: string[] = [
+  ORDER_PERMISSIONS.delete,
+  ORDER_PERMISSIONS.overrideCredit,
+  SALES_SETTINGS_PERMISSIONS.edit,
+];
+
+/** Sales managers: everything except the admin-only list. */
+export const SALES_MANAGER_PERMISSIONS: string[] = ALL_SALES_PERMISSIONS.filter((p) => !SALES_ADMIN_ONLY_PERMISSIONS.includes(p));
+
+/** Salespeople: their own quotations and orders, at list prices. */
+export const SALES_EMPLOYEE_PERMISSIONS: string[] = [
+  ORDER_PERMISSIONS.view,
+  ORDER_PERMISSIONS.create,
+  ORDER_PERMISSIONS.edit,
+  ORDER_PERMISSIONS.confirm,
+  ORDER_PERMISSIONS.cancel,
+  ORDER_PERMISSIONS.export,
+  SALES_SETTINGS_PERMISSIONS.view,
+];

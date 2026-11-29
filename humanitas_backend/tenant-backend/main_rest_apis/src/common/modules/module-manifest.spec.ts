@@ -35,7 +35,7 @@ describe('module map (rule 30)', () => {
   it('keeps each module\'s code inside the modules it depends on', () => {
     // A base module never imports a module built on it (Products never imports Inventory).
     const modulesDir = path.join(__dirname, '..', '..', 'modules');
-    const folder: Record<string, string> = { products: 'products', contacts: 'contacts', crm: 'crm', inventory: 'inventory' };
+    const folder: Record<string, string> = { products: 'products', contacts: 'contacts', crm: 'crm', inventory: 'inventory', sales: 'sales' };
     // Shared record plumbing (context, company/branch scope, CSV) lives in common/records.
     const offenders: string[] = [];
     for (const [key, dir] of Object.entries(folder)) {

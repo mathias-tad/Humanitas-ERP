@@ -436,6 +436,20 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "view_packages", label: "View Packages & Pallets", group: "Packages", module: "inventory" },
   { id: "create_packages", label: "Create Packages & Pallets", group: "Packages", module: "inventory" },
   { id: "edit_packages", label: "Pack, Unpack & Move Packages", group: "Packages", module: "inventory" },
+  // Sales (featureslist §4)
+  { id: "view_sales_orders", label: "View Quotations & Sales Orders", group: "Sales Orders", module: "sales" },
+  { id: "create_sales_orders", label: "Create Quotations (and copy them)", group: "Sales Orders", module: "sales" },
+  { id: "edit_sales_orders", label: "Edit Quotations, Mark Sent, Set Back to Quotation", group: "Sales Orders", module: "sales" },
+  { id: "delete_sales_orders", label: "Delete Never-Confirmed Quotations", group: "Sales Orders", module: "sales" },
+  { id: "confirm_sales_orders", label: "Confirm Quotations as Sales Orders", group: "Sales Orders", module: "sales" },
+  { id: "cancel_sales_orders", label: "Cancel Quotations & Sales Orders", group: "Sales Orders", module: "sales" },
+  { id: "lock_sales_orders", label: "Lock & Unlock Sales Orders", group: "Sales Orders", module: "sales" },
+  { id: "export_sales_orders", label: "Export Quotations & Sales Orders", group: "Sales Orders", module: "sales" },
+  { id: "change_sales_prices", label: "Change Prices & Give Discounts on Sales Lines", group: "Sales Orders", module: "sales" },
+  { id: "override_sales_credit_limit", label: "Confirm Over a Customer's Credit Limit", group: "Sales Orders", module: "sales" },
+  { id: "view_all_sales_orders", label: "See Everyone's Quotations & Orders (otherwise only their own)", group: "Sales Visibility", module: "sales" },
+  { id: "view_sales_settings", label: "View Sales Settings", group: "Sales Settings", module: "sales" },
+  { id: "edit_sales_settings", label: "Edit Sales Settings", group: "Sales Settings", module: "sales" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));

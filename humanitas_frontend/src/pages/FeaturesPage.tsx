@@ -161,7 +161,11 @@ export default function FeaturesPage() {
                 "Mobile CRM: my day, leads, deals and follow-ups in the app: qualify and convert leads, move deals through stages, mark them won or lost, plan the next step on the go",
                 "Follow-up log on every lead and deal: call, meeting, visit, email, Telegram, WhatsApp or SMS, who contacted whom, when (backdated too), outcome, numbered 1st, 2nd… contact, next step in the same form, last contact in the lists",
                 "Dynamic pricing rules, tiered volume discounts, and customer-specific price lists",
-                "Sales quotation to sales order 1-click conversion with inventory reservation",
+                "Quotations and sales orders in one record (S00001…): customer's price list with quantity breaks, sections and notes, expiry and delivery dates, salesperson and the customer's PO reference",
+                "Taxes in the MoR order from the calculation service: excise before discount, per-line discounts, VAT 15% on VAT15 lines, TOT2/TOT10 turnover tax, B2G half-VAT withholding and the 3% withholding shown; lines keep the product's MoR invoice fields",
+                "Mark as sent, confirm (credit limit: warn, block or off, with an override permission), cancel with a reason, set back to quotation, lock and duplicate; salespeople see their own orders",
+                "Sales + Inventory: confirming creates the delivery (Pick -> Pack -> Ship routes too), delivered quantities flow back to the order, backorders for what is left, cancelling cancels open deliveries",
+                "Mobile sales: quotations and orders in the app, new quotation with customer and products, confirm, mark sent or cancel on the go",
                 "Credit limit validation and customer account aging receivables reports",
                 "Statutory electronic invoice generation with QR code and tax compliance",
                 "Delivery note dispatch and automated billing integration with General Ledger"

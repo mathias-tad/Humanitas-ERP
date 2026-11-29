@@ -24,6 +24,8 @@ const SCOPE_MIGRATIONS = [
   '20261127000003_branch_scope_runtime_tables.sql',
   // Humanitas-ERP only (packages); skipped where the file does not exist.
   '20261129000004_inventory_packages_scope.sql',
+  // Humanitas-ERP only (sales and the sales-inventory bridge).
+  '20261129000008_sales_scope.sql',
 ];
 
 /** The hierarchy itself, the migration log and the access table that defines branch access. */

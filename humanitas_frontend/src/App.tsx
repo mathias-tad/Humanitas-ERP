@@ -11,8 +11,10 @@ import "@/components/products/registerProductEntities";
 import "@/components/crm/registerCrmEntities";
 import "@/components/contacts/registerContactEntities";
 import "@/components/inventory/registerInventoryEntities";
+import "@/components/sales/registerSalesEntities";
 // Modules plug into the modules they build on (rule 30)
 import "@/components/inventory/registerInventorySlots";
+import "@/components/sale-stock/registerSaleStockSlots";
 
 function App() {
   return (

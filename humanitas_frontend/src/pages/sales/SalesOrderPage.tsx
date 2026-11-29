@@ -1,0 +1,491 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { AlertTriangle, ArrowLeft, Check, Copy, Heading, Loader2, Lock, LockOpen, Plus, Save, Send, StickyNote, Trash2, Undo2, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { EntityPicker } from '@/components/platform/EntityPicker';
+import { TimelinePanel } from '@/components/platform/TimelinePanel';
+import { useAuth } from '@/context/AuthContext';
+import { api } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
+import { useSlot } from '@/lib/moduleSlots';
+import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
+import { OrderStateBadge } from './SalesOrdersPage';
+import {
+  ORDER_STATE_LABELS, TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS, deliveredText, isQuotation, money, orderActions, previewOrder, toLineInputs,
+  useDeleteOrder, useOrder, useOrderAction, useSaveOrder,
+  type OrderAction, type OrderDetail, type OrderLine, type OrderState, type OrderTotals, type TransactionType,
+} from '@/hooks/useSales';
+
+type FormLine = Partial<OrderLine> & { key: string; price_typed?: boolean };
+let seq = 0;
+const newKey = () => `l${++seq}`;
+const fromDetail = (lines: OrderLine[]): FormLine[] => lines.map((l) => ({ ...l, key: newKey(), price_typed: l.price_source === 'manual' }));
+const STEPS: OrderState[] = ['draft', 'sent', 'sale'];
+const dateOnly = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : '');
+
+interface Header {
+  customer_id: string | null;
+  customer_label: string | null;
+  transaction_type: TransactionType;
+  price_list_id: string | null;
+  validity_date: string;
+  commitment_date: string;
+  customer_reference: string;
+  payment_terms_days: string;
+  notes: string;
+  terms: string;
+}
+
+const emptyHeader: Header = {
+  customer_id: null, customer_label: null, transaction_type: 'B2C', price_list_id: null, validity_date: '', commitment_date: '',
+  customer_reference: '', payment_terms_days: '', notes: '', terms: '',
+};
+
+function headerOf(o: OrderDetail): Header {
+  return {
+    customer_id: o.customer_id, customer_label: o.customer_name, transaction_type: o.transaction_type, price_list_id: o.price_list_id,
+    validity_date: dateOnly(o.validity_date), commitment_date: dateOnly(o.commitment_date), customer_reference: o.customer_reference ?? '',
+    payment_terms_days: String(o.payment_terms_days ?? ''), notes: o.notes ?? '', terms: o.terms ?? '',
+  };
+}
+
+/**
+ * A quotation / sales order (Odoo Sales order form, and more): status bar, customer and terms,
+ * lines with products, sections and notes, list prices and live MoR taxes from the calculation
+ * service, then Mark as sent, Confirm (credit check), Cancel, Lock and Duplicate. Modules built on
+ * Sales add panels beside the lines (the Delivery panel when the company has Inventory).
+ */
+export default function SalesOrderPage() {
+  const { id } = useParams();
+  const isNew = !id || id === 'new';
+  const navigate = useNavigate();
+  const { hasPermission } = useAuth();
+  const order = useOrder(isNew ? undefined : id);
+  const save = useSaveOrder();
+  const act = useOrderAction();
+  const del = useDeleteOrder();
+  const lists = useQuery({ queryKey: ['price-lists', 'active'], queryFn: () => api.get<{ id: string; name: string; currency: string }[]>('/price-lists') });
+
+  const [header, setHeader] = useState<Header>(emptyHeader);
+  const [lines, setLines] = useState<FormLine[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [totals, setTotals] = useState<OrderTotals | null>(null);
+  const [stale, setStale] = useState(false);
+  const [pricing, setPricing] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [overrideOpen, setOverrideOpen] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  // Load the saved order into the form (again after every save or action).
+  useEffect(() => {
+    if (!order.data) return;
+    setHeader(headerOf(order.data));
+    setLines(fromDetail(order.data.lines));
+    setStale(order.data.totals_stale);
+    setTotals(null);
+    setDirty(false);
+  }, [order.data]);
+
+  const o = order.data;
+  const state: OrderState = o?.state ?? 'draft';
+  const editable = isNew ? hasPermission('create_sales_orders') : isQuotation(state) && hasPermission('edit_sales_orders');
+  const notesEditable = isNew || ((state === 'draft' || state === 'sent' || state === 'sale') && hasPermission('edit_sales_orders'));
+  const currency = o?.currency ?? lists.data?.find((l) => l.id === header.price_list_id)?.currency ?? 'ETB';
+  const panels = useSlot('sales.order.panels', o ? { orderId: o.id, state: o.state } : undefined);
+
+  // Live prices and taxes while a quotation is edited (nothing is saved).
+  const previewKey = useMemo(() => JSON.stringify({ c: header.customer_id, p: header.price_list_id, t: header.transaction_type, l: toLineInputs(lines) }), [header.customer_id, header.price_list_id, header.transaction_type, lines]);
+  const lastPreview = useRef('');
+  useEffect(() => {
+    if (!editable || !dirty || previewKey === lastPreview.current) return;
+    const input = toLineInputs(lines);
+    if (!input.some((l) => !l.display_type)) { setTotals(null); return; }
+    const t = setTimeout(() => {
+      lastPreview.current = previewKey;
+      setPricing(true);
+      previewOrder({ customer_id: header.customer_id ?? undefined, price_list_id: header.price_list_id ?? undefined, transaction_type: header.transaction_type, lines: input })
+        .then((r) => {
+          setStale(r.totals_stale);
+          setTotals(r.totals);
+          if (!header.price_list_id) setHeader((h) => ({ ...h, price_list_id: r.price_list_id }));
+          // Fill the list price and the figures into the product lines (typed prices stay as typed).
+          setLines((cur) => {
+            let i = 0;
+            return cur.map((l) => {
+              if (l.display_type || !l.product_id || !(Number(l.quantity) > 0)) return l;
+              const p = r.lines.filter((x) => !x.display_type)[i++];
+              if (!p) return l;
+              return { ...l, unit_price: l.price_typed ? l.unit_price : p.unit_price, tax_code: p.tax_code, pre_tax_value: p.pre_tax_value,
+                tax_amount: p.tax_amount, total: p.total, name: l.name || p.name };
+            });
+          });
+        })
+        .catch((e) => toast.error(errorMessage(e)))
+        .finally(() => setPricing(false));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [previewKey, editable, dirty, header.customer_id, header.price_list_id, header.transaction_type, lines]);
+
+  const change = (patch: Partial<Header>) => { setHeader((h) => ({ ...h, ...patch })); setDirty(true); };
+  const patchLine = (key: string, patch: Partial<FormLine>) => { setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l))); setDirty(true); };
+  const addLine = (display_type: FormLine['display_type'] = null) => {
+    setLines((ls) => [...ls, { key: newKey(), display_type, product_id: null, name: '', quantity: display_type ? 0 : 1, unit_price: '', discount_percent: 0, tax_code: null }]);
+    setDirty(true);
+  };
+  const removeLine = (key: string) => { setLines((ls) => ls.filter((l) => l.key !== key)); setDirty(true); };
+
+  const doSave = async () => {
+    if (!header.customer_id) { toast.error('Choose a customer'); return null; }
+    const input = {
+      ...(isNew || isQuotation(state) ? {
+        customer_id: header.customer_id, transaction_type: header.transaction_type, ...(header.price_list_id ? { price_list_id: header.price_list_id } : {}),
+        ...(header.validity_date ? { validity_date: header.validity_date } : {}),
+        ...(header.payment_terms_days !== '' ? { payment_terms_days: Number(header.payment_terms_days) } : {}),
+        lines: toLineInputs(lines),
+      } : {}),
+      ...(header.commitment_date ? { commitment_date: header.commitment_date } : {}),
+      customer_reference: header.customer_reference, notes: header.notes, terms: header.terms,
+    };
+    try {
+      const saved = await save.mutateAsync({ id: isNew ? undefined : id, input });
+      toast.success(isNew ? `Quotation ${saved.name} created` : 'Saved');
+      setDirty(false);
+      lastPreview.current = '';
+      if (isNew) navigate(`/sales/orders/${saved.id}`, { replace: true });
+      return saved;
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return null;
+    }
+  };
+
+  const run = async (action: OrderAction, body?: Record<string, unknown>) => {
+    if (!o) return;
+    if (dirty && editable && action !== 'duplicate') {
+      const saved = await doSave();
+      if (!saved) return;
+    }
+    try {
+      const res = await act.mutateAsync({ id: o.id, action, body });
+      setWarnings(res.warnings ?? []);
+      const done: Record<OrderAction, string> = { send: 'Marked as sent', confirm: `${res.name} is now a sales order`, cancel: 'Cancelled',
+        draft: 'Back to quotation', lock: 'Locked', unlock: 'Unlocked', duplicate: `Copied to ${res.name}` };
+      toast.success(done[action]);
+      if (action === 'duplicate') navigate(`/sales/orders/${res.id}`);
+    } catch (e) {
+      const msg = errorMessage(e);
+      if (action === 'confirm' && /Override credit limit/.test(msg)) setOverrideOpen(msg);
+      else toast.error(msg);
+    }
+  };
+
+  useShortcuts([
+    ...(editable || notesEditable ? [{ keys: 'mod+s', allowInInputs: true, description: 'Save', group: 'Sales order', run: () => { void doSave(); } }] : []),
+    ...(o && isQuotation(state) && hasPermission('confirm_sales_orders') ? [{ keys: 'c', description: 'Confirm', group: 'Sales order', run: () => { void run('confirm'); } }] : []),
+  ]);
+
+  if (!isNew && order.isLoading) return <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  if (!isNew && order.isError) return <div className="p-6 text-sm text-destructive">{errorMessage(order.error)}</div>;
+
+  const actions = o ? orderActions(state, hasPermission) : [];
+  const shown = totals ?? (o && !dirty ? {
+    total_amount: o.amount_total_lines, total_discount: o.amount_discount, total_excise: o.amount_excise, untaxed_amount: o.amount_untaxed,
+    tax_amount: o.amount_tax, grand_total: o.amount_total, vat_withheld: o.amount_vat_withheld, income_withholding: o.amount_income_withholding,
+    amount_due: String(Number(o.amount_total) - Number(o.amount_vat_withheld)), vat: o.amount_tax, turnover_tax: '0',
+  } as OrderTotals : null);
+  const busy = save.isPending || act.isPending;
+
+  return (
+    <div className="space-y-4 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" asChild aria-label="Back to the list">
+            <Link to={state === 'sale' || state === 'done' ? '/sales/orders' : '/sales/quotations'}><ArrowLeft className="h-4 w-4" /></Link>
+          </Button>
+          <div>
+            <h1 className="text-xl font-semibold">{isNew ? 'New quotation' : o?.name}</h1>
+            <p className="text-xs text-muted-foreground">{isNew ? 'Pick the customer, then add products' : `${o?.customer_name} · ${ORDER_STATE_LABELS[state]}`}</p>
+          </div>
+        </div>
+        {/* Status bar (Odoo): Quotation -> Quotation sent -> Sales order; Locked and Cancelled as badges. */}
+        <div className="flex items-center gap-1 text-xs">
+          {STEPS.map((s, i) => {
+            const reached = STEPS.indexOf(state === 'done' ? 'sale' : state) >= i && state !== 'cancel';
+            return (
+              <span key={s} className={`rounded-full border px-3 py-1 ${reached ? 'border-primary bg-primary/10 font-medium text-primary' : 'text-muted-foreground'}`}>
+                {ORDER_STATE_LABELS[s]}
+              </span>
+            );
+          })}
+          {(state === 'done' || state === 'cancel') && <OrderStateBadge state={state} />}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {(editable || (notesEditable && !isNew)) && (
+          <Button onClick={() => { void doSave(); }} disabled={busy || (!dirty && !isNew)} title={shortcutHint('Save', 'mod+s')}>
+            {save.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />} Save
+          </Button>
+        )}
+        {actions.includes('confirm') && <Button onClick={() => run('confirm')} disabled={busy} title={shortcutHint('Confirm', 'c')}><Check className="mr-1 h-4 w-4" /> Confirm</Button>}
+        {(actions.includes('send') || actions.includes('resend')) && (
+          <Button variant="outline" onClick={() => run('send')} disabled={busy}><Send className="mr-1 h-4 w-4" /> {actions.includes('send') ? 'Mark as sent' : 'Mark as sent again'}</Button>
+        )}
+        {actions.includes('lock') && <Button variant="outline" onClick={() => run('lock')} disabled={busy}><Lock className="mr-1 h-4 w-4" /> Lock</Button>}
+        {actions.includes('unlock') && <Button variant="outline" onClick={() => run('unlock')} disabled={busy}><LockOpen className="mr-1 h-4 w-4" /> Unlock</Button>}
+        {actions.includes('draft') && <Button variant="outline" onClick={() => run('draft')} disabled={busy}><Undo2 className="mr-1 h-4 w-4" /> Set to quotation</Button>}
+        {actions.includes('cancel') && <Button variant="outline" onClick={() => setCancelOpen(true)} disabled={busy}><X className="mr-1 h-4 w-4" /> Cancel</Button>}
+        {actions.includes('duplicate') && <Button variant="ghost" onClick={() => run('duplicate')} disabled={busy}><Copy className="mr-1 h-4 w-4" /> Duplicate</Button>}
+        {o && (state === 'draft' || state === 'cancel') && !o.confirmed_at && hasPermission('delete_sales_orders') && (
+          <Button variant="ghost" className="text-destructive" onClick={() => setDeleteOpen(true)} disabled={busy}><Trash2 className="mr-1 h-4 w-4" /> Delete</Button>
+        )}
+      </div>
+
+      {stale && (
+        <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800">
+          <AlertTriangle className="h-4 w-4" /> The tax calculator was not reachable, so the taxes and totals are pending. They update by themselves; the quotation cannot be sent or confirmed until then.
+        </div>
+      )}
+      {warnings.map((w) => (
+        <div key={w} className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800"><AlertTriangle className="h-4 w-4" /> {w}</div>
+      ))}
+      {state === 'cancel' && o?.cancel_reason && <p className="text-sm text-muted-foreground">Cancelled: {o.cancel_reason}</p>}
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-4">
+          <div className="grid gap-4 rounded-lg border p-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="so-customer">Customer</Label>
+              <EntityPicker id="so-customer" type="customer" value={header.customer_id} valueLabel={header.customer_label} disabled={!editable}
+                onChange={(cid, rec) => change({ customer_id: cid, customer_label: rec ? ((rec as { name?: string }).name ?? null) : null, price_list_id: null,
+                  ...(rec && (rec as { tin?: string | null }).tin ? { transaction_type: 'B2B' as TransactionType } : rec ? { transaction_type: 'B2C' as TransactionType } : {}) })}
+                placeholder="Customer…" />
+              {o?.customer_tin && <p className="text-xs text-muted-foreground">TIN {o.customer_tin}{o.credit_limit ? ` · credit limit ${money(o.credit_limit, currency)}` : ''}</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label>Transaction type</Label>
+              <Select value={header.transaction_type} onValueChange={(v) => change({ transaction_type: v as TransactionType })} disabled={!editable}>
+                <SelectTrigger aria-label="Transaction type"><SelectValue /></SelectTrigger>
+                <SelectContent>{TRANSACTION_TYPES.map((t) => <SelectItem key={t} value={t}>{TRANSACTION_TYPE_LABELS[t]}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Price list</Label>
+              <Select value={header.price_list_id ?? ''} onValueChange={(v) => change({ price_list_id: v })} disabled={!editable}>
+                <SelectTrigger aria-label="Price list"><SelectValue placeholder="The customer's price list" /></SelectTrigger>
+                <SelectContent>{(lists.data ?? []).map((l) => <SelectItem key={l.id} value={l.id}>{l.name} ({l.currency})</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="so-ref">Customer reference</Label>
+              <Input id="so-ref" value={header.customer_reference} maxLength={100} disabled={!notesEditable} placeholder="Their PO number"
+                onChange={(e) => change({ customer_reference: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="so-expiry">{state === 'sale' || state === 'done' ? 'Order date' : 'Expiry'}</Label>
+              {state === 'sale' || state === 'done'
+                ? <Input id="so-expiry" value={o?.confirmed_at ? new Date(o.confirmed_at).toLocaleString() : ''} disabled />
+                : <Input id="so-expiry" type="date" value={header.validity_date} disabled={!editable} onChange={(e) => change({ validity_date: e.target.value })} />}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="so-delivery">Delivery date</Label>
+              <Input id="so-delivery" type="date" value={header.commitment_date} disabled={!notesEditable} onChange={(e) => change({ commitment_date: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="so-terms-days">Payment terms (days)</Label>
+              <Input id="so-terms-days" type="number" min={0} max={365} value={header.payment_terms_days} disabled={!editable}
+                onChange={(e) => change({ payment_terms_days: e.target.value })} placeholder="From the customer" />
+            </div>
+            {o?.salesperson_name && (
+              <div className="space-y-1.5"><Label>Salesperson</Label><Input value={o.salesperson_name} disabled /></div>
+            )}
+          </div>
+
+          <div className="rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[30%]">Product</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead className="w-24 text-right">Quantity</TableHead>
+                  <TableHead className="w-28 text-right">Unit price</TableHead>
+                  <TableHead className="w-20 text-right">Disc. %</TableHead>
+                  <TableHead className="w-20">Tax</TableHead>
+                  <TableHead className="w-28 text-right">Subtotal</TableHead>
+                  {editable && <TableHead className="w-10" />}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {lines.length === 0 && (
+                  <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">No lines yet. Add a product to price the quotation.</TableCell></TableRow>
+                )}
+                {lines.map((l) => (l.display_type ? (
+                  <TableRow key={l.key} className={l.display_type === 'section' ? 'bg-muted/40' : ''}>
+                    <TableCell colSpan={7}>
+                      {editable
+                        ? <Input value={l.name ?? ''} onChange={(e) => patchLine(l.key, { name: e.target.value })} aria-label={l.display_type === 'section' ? 'Section title' : 'Note'}
+                            placeholder={l.display_type === 'section' ? 'Section title' : 'Note for the customer'} className={l.display_type === 'section' ? 'font-semibold' : 'italic'} />
+                        : <span className={l.display_type === 'section' ? 'font-semibold' : 'italic text-muted-foreground'}>{l.name}</span>}
+                    </TableCell>
+                    {editable && <TableCell><Button variant="ghost" size="icon-sm" aria-label="Remove this line" onClick={() => removeLine(l.key)}><Trash2 className="h-4 w-4" /></Button></TableCell>}
+                  </TableRow>
+                ) : (
+                  <TableRow key={l.key}>
+                    <TableCell>
+                      {editable
+                        ? <EntityPicker type="product" value={l.product_id ?? null} valueLabel={l.product_name ?? null} placeholder="Product…"
+                            onChange={(pid, rec) => patchLine(l.key, { product_id: pid, product_name: rec ? ((rec as { name?: string }).name ?? null) : null, name: '', price_typed: false, unit_price: '' })} />
+                        : <span className="font-medium">{l.product_name}</span>}
+                      {(state === 'sale' || state === 'done') && l.product_type !== 'service' && <span className="block text-xs text-muted-foreground">{deliveredText({ quantity: l.quantity ?? 0, qty_delivered: l.qty_delivered })}</span>}
+                    </TableCell>
+                    <TableCell>
+                      {editable ? <Input value={l.name ?? ''} onChange={(e) => patchLine(l.key, { name: e.target.value })} aria-label="Description" placeholder="Product's sales description" /> : l.name}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {editable ? <Input type="number" min={0} step="any" className="text-right" value={String(l.quantity ?? '')} aria-label="Quantity"
+                        onChange={(e) => patchLine(l.key, { quantity: e.target.value })} /> : Number(l.quantity).toLocaleString()}
+                      {l.uom_name && <span className="block text-xs text-muted-foreground">{l.uom_name}</span>}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {editable && hasPermission('change_sales_prices')
+                        ? <Input type="number" min={0} step="0.01" className="text-right" value={String(l.unit_price ?? '')} aria-label="Unit price" placeholder="List price"
+                            onChange={(e) => patchLine(l.key, { unit_price: e.target.value, price_typed: e.target.value !== '' })} />
+                        : <span className="tabular-nums">{l.unit_price === '' || l.unit_price === undefined ? '—' : money(l.unit_price)}</span>}
+                      {l.price_source === 'manual' && !editable && <span className="block text-xs text-muted-foreground">Typed price</span>}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {editable && hasPermission('change_sales_prices')
+                        ? <Input type="number" min={0} max={100} step="any" className="text-right" value={String(l.discount_percent ?? 0)} aria-label="Discount %"
+                            onChange={(e) => patchLine(l.key, { discount_percent: e.target.value })} />
+                        : Number(l.discount_percent ?? 0) ? `${Number(l.discount_percent)}%` : ''}
+                    </TableCell>
+                    <TableCell><span className="text-xs">{l.tax_code ?? ''}</span></TableCell>
+                    <TableCell className="text-right tabular-nums">{l.pre_tax_value !== undefined ? money(l.pre_tax_value) : pricing ? '…' : ''}</TableCell>
+                    {editable && <TableCell><Button variant="ghost" size="icon-sm" aria-label="Remove this line" onClick={() => removeLine(l.key)}><Trash2 className="h-4 w-4" /></Button></TableCell>}
+                  </TableRow>
+                )))}
+              </TableBody>
+            </Table>
+            {editable && (
+              <div className="flex flex-wrap gap-2 border-t p-2">
+                <Button variant="ghost" size="sm" onClick={() => addLine(null)}><Plus className="mr-1 h-4 w-4" /> Add a product</Button>
+                <Button variant="ghost" size="sm" onClick={() => addLine('section')}><Heading className="mr-1 h-4 w-4" /> Add a section</Button>
+                <Button variant="ghost" size="sm" onClick={() => addLine('note')}><StickyNote className="mr-1 h-4 w-4" /> Add a note</Button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <Tabs defaultValue="notes" className="flex-1">
+              <TabsList>
+                <TabsTrigger value="notes">Notes</TabsTrigger>
+                <TabsTrigger value="terms">Terms &amp; conditions</TabsTrigger>
+                {o && <TabsTrigger value="history">History</TabsTrigger>}
+              </TabsList>
+              <TabsContent value="notes" className="pt-2">
+                <Textarea rows={4} value={header.notes} disabled={!notesEditable} placeholder="Internal notes" onChange={(e) => change({ notes: e.target.value })} />
+              </TabsContent>
+              <TabsContent value="terms" className="pt-2">
+                <Textarea rows={4} value={header.terms} disabled={!notesEditable} placeholder="Printed on the quotation" onChange={(e) => change({ terms: e.target.value })} />
+              </TabsContent>
+              {o && <TabsContent value="history" className="pt-2"><TimelinePanel path={`/sales/orders/${o.id}/timeline`} /></TabsContent>}
+            </Tabs>
+
+            <div className="w-full space-y-1 rounded-lg border p-4 text-sm md:w-80">
+              {!shown && <p className="text-muted-foreground">{pricing ? 'Pricing…' : 'Totals appear when you add products.'}</p>}
+              {shown && (
+                <>
+                  <Row label="Total before discount" value={money(shown.total_amount)} />
+                  {Number(shown.total_discount) > 0 && <Row label="Discount" value={`− ${money(shown.total_discount)}`} />}
+                  {Number(shown.total_excise) > 0 && <Row label="Excise" value={money(shown.total_excise)} />}
+                  <Row label="Untaxed amount" value={money(shown.untaxed_amount)} />
+                  <Row label="Taxes" value={money(shown.tax_amount)} />
+                  <div className="flex justify-between border-t pt-2 text-base font-semibold"><span>Total</span><span className="tabular-nums">{money(shown.grand_total, currency)}</span></div>
+                  {Number(shown.vat_withheld) > 0 && (
+                    <>
+                      <Row label="VAT withheld by the government buyer" value={`− ${money(shown.vat_withheld)}`} />
+                      <Row label="Amount due" value={money(shown.amount_due, currency)} strong />
+                    </>
+                  )}
+                  {Number(shown.income_withholding) > 0 && (
+                    <p className="pt-1 text-xs text-muted-foreground">3% income withholding the buyer may keep: {money(shown.income_withholding)} (shown only, not deducted)</p>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          {panels.map((p) => <p.Component key={p.id} orderId={o!.id} state={o!.state} />)}
+          {o && !panels.length && (state === 'sale' || state === 'done') && (
+            <div className="rounded-lg border p-4 text-sm text-muted-foreground">Deliveries appear here when the company uses Inventory.</div>
+          )}
+          {o && (
+            <div className="rounded-lg border p-4 text-xs text-muted-foreground">
+              <p>Price list: <span className="text-foreground">{o.price_list_name ?? '—'}</span></p>
+              {o.origin && <p>Source: <span className="text-foreground">{o.origin}</span></p>}
+              {o.customer_phone && <p>Phone: <span className="text-foreground">{o.customer_phone}</span></p>}
+              {o.customer_email && <p>Email: <span className="text-foreground">{o.customer_email}</span></p>}
+              {isQuotation(state) && <Badge variant="outline" className="mt-2">Lines can change until it is confirmed</Badge>}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Cancel {o?.name}?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Its open deliveries are cancelled too. You can set it back to quotation later.</p>
+          <Label htmlFor="so-cancel-reason">Reason (optional)</Label>
+          <Input id="so-cancel-reason" value={cancelReason} maxLength={500} onChange={(e) => setCancelReason(e.target.value)} placeholder="Customer changed their mind" />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelOpen(false)}>Keep it</Button>
+            <Button variant="destructive" onClick={() => { setCancelOpen(false); void run('cancel', cancelReason.trim() ? { reason: cancelReason.trim() } : {}); }}>Cancel the order</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!overrideOpen} onOpenChange={(v) => !v && setOverrideOpen(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Over the credit limit</DialogTitle></DialogHeader>
+          <p className="text-sm">{overrideOpen?.replace(/\s*Confirm with "Override credit limit" to go ahead\.?/, '')}</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOverrideOpen(null)}>Don't confirm</Button>
+            <Button onClick={() => { setOverrideOpen(null); void run('confirm', { override_credit_limit: true }); }}>Override credit limit</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Delete {o?.name}?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">The quotation and its lines are removed. This cannot be undone.</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteOpen(false)}>Keep it</Button>
+            <Button variant="destructive" onClick={() => {
+              if (!o) return;
+              del.mutateAsync(o.id).then(() => { toast.success('Deleted'); navigate('/sales/quotations'); }).catch((e) => toast.error(errorMessage(e)));
+            }}>Delete</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return <div className={`flex justify-between ${strong ? 'font-semibold' : ''}`}><span className="text-muted-foreground">{label}</span><span className="tabular-nums">{value}</span></div>;
+}

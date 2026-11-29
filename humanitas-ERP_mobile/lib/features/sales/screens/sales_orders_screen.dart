@@ -1,0 +1,559 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/constants/app_colors.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../contacts/models/contact_models.dart';
+import '../../contacts/providers/contacts_providers.dart';
+import '../../products/widgets/products_common.dart' show ProductsErrorView;
+import '../models/sales_models.dart';
+import '../providers/sales_providers.dart';
+
+/// Sales (Home -> Quick Actions -> Sales): quotations and sales orders, search, open one, and
+/// create a quotation at list prices. Prices and taxes are worked out by the server.
+class SalesOrdersScreen extends ConsumerStatefulWidget {
+  const SalesOrdersScreen({super.key});
+
+  @override
+  ConsumerState<SalesOrdersScreen> createState() => _SalesOrdersScreenState();
+}
+
+class _SalesOrdersScreenState extends ConsumerState<SalesOrdersScreen> {
+  final _search = TextEditingController();
+  Timer? _debounce;
+  String _term = '';
+  String _kind = 'quotations';
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  ({String kind, String search}) get _query => (kind: _kind, search: _term);
+
+  Future<void> _open(String id) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SalesOrderDetailScreen(id: id)));
+    if (!mounted) return;
+    ref.invalidate(salesOrderPagesProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authProvider);
+    if (!auth.isModuleSubscribed('sales') || !auth.hasPermission('view_sales_orders')) {
+      return Scaffold(appBar: AppBar(title: const Text('Sales')), body: const Center(child: Text('Access denied')));
+    }
+    final pages = ref.watch(salesOrderPagesProvider(_query));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Sales')),
+      floatingActionButton: auth.hasPermission('create_sales_orders')
+          ? FloatingActionButton.extended(
+              tooltip: 'New quotation',
+              icon: const Icon(Icons.add),
+              label: const Text('New quotation'),
+              onPressed: () async {
+                final id = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const NewQuotationScreen()));
+                if (id == null || !mounted) return;
+                await _open(id);
+              },
+            )
+          : null,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'quotations', label: Text('Quotations')),
+                ButtonSegment(value: 'orders', label: Text('Orders')),
+              ],
+              selected: {_kind},
+              onSelectionChanged: (s) => setState(() => _kind = s.first),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            child: TextField(
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Number, customer or reference', isDense: true, border: OutlineInputBorder()),
+              onChanged: (v) {
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 300), () {
+                  if (mounted) setState(() => _term = v.trim());
+                });
+              },
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () => ref.read(salesOrderPagesProvider(_query).notifier).refresh(),
+              child: pages.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => ListView(children: [ProductsErrorView(error: e, onRetry: () => ref.invalidate(salesOrderPagesProvider(_query)))]),
+                data: (page) => page.items.isEmpty
+                    ? ListView(children: [
+                        Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Center(
+                            child: Text(_kind == 'orders' ? 'No sales orders yet.' : 'No quotations yet.',
+                                style: const TextStyle(color: AppColors.textSecondaryLight)),
+                          ),
+                        ),
+                      ])
+                    : ListView.separated(
+                        padding: const EdgeInsets.only(bottom: 96),
+                        itemCount: page.items.length + (page.hasMore ? 1 : 0),
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (_, i) {
+                          if (i == page.items.length) {
+                            // Fetch the next page once this row is on screen (never during the build).
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) ref.read(salesOrderPagesProvider(_query).notifier).loadMore();
+                            });
+                            return Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Center(child: Text('Showing ${page.items.length} of ${page.total}', style: const TextStyle(color: AppColors.textSecondaryLight))),
+                            );
+                          }
+                          final o = page.items[i];
+                          return ListTile(
+                            title: Text(o.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            subtitle: Text(o.subtitle),
+                            trailing: _StateChip(state: o.state, delivery: o.deliveryStatus),
+                            onTap: () => _open(o.id),
+                          );
+                        },
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StateChip extends StatelessWidget {
+  final String state;
+  final String? delivery;
+  const _StateChip({required this.state, this.delivery});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (state) {
+      'sale' => AppColors.success,
+      'cancel' => AppColors.error,
+      'sent' => AppColors.primary,
+      _ => AppColors.textSecondaryLight,
+    };
+    final showDelivery = (state == 'sale' || state == 'done') && deliveryLabels.containsKey(delivery);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(orderStateLabels[state] ?? state, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+        if (showDelivery) Text(deliveryLabels[delivery]!, style: const TextStyle(fontSize: 11, color: AppColors.textSecondaryLight)),
+      ],
+    );
+  }
+}
+
+/// One quotation or order: lines, totals, and Confirm / Mark as sent / Cancel.
+class SalesOrderDetailScreen extends ConsumerStatefulWidget {
+  final String id;
+  const SalesOrderDetailScreen({super.key, required this.id});
+
+  @override
+  ConsumerState<SalesOrderDetailScreen> createState() => _SalesOrderDetailScreenState();
+}
+
+class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen> {
+  bool _busy = false;
+
+  Future<void> _act(String action, String done, {Map<String, dynamic>? body}) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(salesRepositoryProvider).act(widget.id, action, body: body);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+      ref.invalidate(salesOrderDetailProvider(widget.id));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _cancel() async {
+    final reason = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel this order?'),
+        content: TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason (optional)')),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep it')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Cancel order')),
+        ],
+      ),
+    );
+    final text = reason.text.trim();
+    reason.dispose();
+    if (ok != true || !mounted) return;
+    await _act('cancel', 'Cancelled', body: text.isEmpty ? null : {'reason': text});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authProvider);
+    final detail = ref.watch(salesOrderDetailProvider(widget.id));
+    return Scaffold(
+      appBar: AppBar(title: Text(detail.asData?.value.row.name ?? 'Order')),
+      body: detail.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(salesOrderDetailProvider(widget.id))),
+        data: (d) {
+          final actions = d.actions(auth.hasPermission);
+          return RefreshIndicator(
+            onRefresh: () async => ref.invalidate(salesOrderDetailProvider(widget.id)),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
+              children: [
+                Text(d.row.customerName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                Text([d.row.stateLabel, d.transactionType, ?d.priceListName, if (d.customerReference != null) 'Ref. ${d.customerReference}'].join(' · '),
+                    style: const TextStyle(color: AppColors.textSecondaryLight)),
+                if (d.row.state == 'cancel' && d.cancelReason != null) Text('Cancelled: ${d.cancelReason}'),
+                if (d.row.totalsStale)
+                  const Card(
+                    child: ListTile(
+                      leading: Icon(Icons.warning_amber_rounded, color: AppColors.warning),
+                      title: Text('Totals pending'),
+                      subtitle: Text('The tax calculator was not reachable. Pull down to try again.'),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                for (final l in d.lines)
+                  l.isProduct
+                      ? Card(
+                          child: ListTile(
+                            title: Text(l.productName.isEmpty ? l.name : l.productName),
+                            subtitle: Text([l.detail, ?l.delivered].join('\n')),
+                            trailing: Text(money(l.preTaxValue), style: const TextStyle(fontWeight: FontWeight.w600)),
+                          ),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+                          child: Text(l.name,
+                              style: l.displayType == 'section'
+                                  ? const TextStyle(fontWeight: FontWeight.w700)
+                                  : const TextStyle(fontStyle: FontStyle.italic, color: AppColors.textSecondaryLight)),
+                        ),
+                const Divider(),
+                _Total('Untaxed', money(d.untaxed)),
+                _Total('Taxes', money(d.tax)),
+                _Total('Total', '${money(d.row.amountTotal)} ${d.row.currency}', strong: true),
+                if (d.vatWithheld > 0) _Total('VAT withheld (government buyer)', '-${money(d.vatWithheld)}'),
+                if (d.incomeWithholding > 0)
+                  Text('3% withholding the buyer may keep: ${money(d.incomeWithholding)} (not deducted)',
+                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+                const SizedBox(height: 16),
+                if (_busy) const LinearProgressIndicator(),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (actions.contains('confirm'))
+                      FilledButton.icon(onPressed: _busy ? null : () => _act('confirm', 'Confirmed as a sales order'), icon: const Icon(Icons.check), label: const Text('Confirm')),
+                    if (actions.contains('send'))
+                      OutlinedButton.icon(onPressed: _busy ? null : () => _act('send', 'Marked as sent'), icon: const Icon(Icons.send_outlined), label: const Text('Mark as sent')),
+                    if (actions.contains('draft'))
+                      OutlinedButton.icon(onPressed: _busy ? null : () => _act('draft', 'Back to quotation'), icon: const Icon(Icons.undo), label: const Text('Set to quotation')),
+                    if (actions.contains('cancel'))
+                      OutlinedButton.icon(onPressed: _busy ? null : _cancel, icon: const Icon(Icons.close), label: const Text('Cancel')),
+                  ],
+                ),
+                if (d.row.isQuotation)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: Text('Change lines, prices and terms in the web app (Sales -> Quotations).', style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Total extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool strong;
+  const _Total(this.label, this.value, {this.strong = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(fontWeight: strong ? FontWeight.w700 : FontWeight.normal, fontSize: strong ? 16 : 14);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(children: [Expanded(child: Text(label, style: style)), Text(value, style: style)]),
+    );
+  }
+}
+
+/// A new quotation on the phone: the customer and products with quantities; prices come from the price list.
+class NewQuotationScreen extends ConsumerStatefulWidget {
+  const NewQuotationScreen({super.key});
+
+  @override
+  ConsumerState<NewQuotationScreen> createState() => _NewQuotationScreenState();
+}
+
+class _NewQuotationScreenState extends ConsumerState<NewQuotationScreen> {
+  Contact? _customer;
+  final List<DraftLine> _lines = [];
+  final _reference = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _reference.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickCustomer() async {
+    final c = await showModalBottomSheet<Contact>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const FractionallySizedBox(heightFactor: 0.85, child: _CustomerPicker()),
+    );
+    if (c != null && mounted) setState(() => _customer = c);
+  }
+
+  Future<void> _addProduct() async {
+    final p = await showModalBottomSheet<({String id, String name, String? sku, double price})>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const FractionallySizedBox(heightFactor: 0.85, child: _ProductPicker()),
+    );
+    if (p == null || !mounted) return;
+    setState(() {
+      final i = _lines.indexWhere((l) => l.productId == p.id);
+      if (i >= 0) {
+        _lines[i] = _lines[i].copyWith(quantity: _lines[i].quantity + 1);
+      } else {
+        _lines.add(DraftLine(productId: p.id, productName: p.name));
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    if (_customer == null || _lines.isEmpty) return;
+    setState(() => _saving = true);
+    try {
+      final o = await ref.read(salesRepositoryProvider).create(customerId: _customer!.id, lines: _lines, customerReference: _reference.text);
+      if (!mounted) return;
+      Navigator.of(context).pop(o.row.id);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('New quotation'),
+        actions: [
+          TextButton(onPressed: _saving || _customer == null || _lines.isEmpty ? null : _save, child: const Text('Save')),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.business_outlined),
+              title: Text(_customer?.label ?? 'Choose the customer'),
+              subtitle: _customer == null ? null : Text(_customer!.code),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _pickCustomer,
+            ),
+          ),
+          TextField(controller: _reference, maxLength: 100, decoration: const InputDecoration(labelText: 'Customer reference (their PO number)')),
+          const SizedBox(height: 8),
+          for (final (i, l) in _lines.indexed)
+            Card(
+              child: ListTile(
+                title: Text(l.productName),
+                subtitle: const Text('Price from the price list'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'One less',
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: () => setState(() {
+                        if (l.quantity <= 1) {
+                          _lines.removeAt(i);
+                        } else {
+                          _lines[i] = l.copyWith(quantity: l.quantity - 1);
+                        }
+                      }),
+                    ),
+                    Text(l.quantity == l.quantity.roundToDouble() ? l.quantity.toStringAsFixed(0) : l.quantity.toString()),
+                    IconButton(
+                      tooltip: 'One more',
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed: () => setState(() => _lines[i] = l.copyWith(quantity: l.quantity + 1)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          OutlinedButton.icon(onPressed: _addProduct, icon: const Icon(Icons.add), label: const Text('Add a product')),
+          if (_saving) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+        ],
+      ),
+    );
+  }
+}
+
+/// Customers (Contacts with the Customer role); a contact picked here becomes a customer.
+class _CustomerPicker extends ConsumerStatefulWidget {
+  const _CustomerPicker();
+
+  @override
+  ConsumerState<_CustomerPicker> createState() => _CustomerPickerState();
+}
+
+class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
+  ContactQuery _query = const ContactQuery();
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = ref.watch(contactPagesProvider(_query));
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: TextField(
+            autofocus: true,
+            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Name, code, phone or email', border: OutlineInputBorder(), isDense: true),
+            onChanged: (text) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 300), () {
+                if (mounted) setState(() => _query = _query.copyWith(q: text));
+              });
+            },
+          ),
+        ),
+        Expanded(
+          child: list.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(child: Text(e.toString(), style: const TextStyle(color: AppColors.error))),
+            data: (page) => page.items.isEmpty
+                ? const Center(child: Text('No contact found'))
+                : ListView.builder(
+                    itemCount: page.items.length,
+                    itemBuilder: (context, i) {
+                      final c = page.items[i];
+                      return ListTile(
+                        leading: Icon(c.isCompany ? Icons.business_outlined : Icons.person_outline),
+                        title: Text(c.label),
+                        subtitle: Text(c.code),
+                        onTap: () => Navigator.pop(context, c),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Sellable products by name, SKU or barcode.
+class _ProductPicker extends ConsumerStatefulWidget {
+  const _ProductPicker();
+
+  @override
+  ConsumerState<_ProductPicker> createState() => _ProductPickerState();
+}
+
+class _ProductPickerState extends ConsumerState<_ProductPicker> {
+  Timer? _debounce;
+  Future<List<({String id, String name, String? sku, double price})>>? _results;
+
+  @override
+  void initState() {
+    super.initState();
+    _results = ref.read(salesRepositoryProvider).searchProducts('');
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: TextField(
+            autofocus: true,
+            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Product name, SKU or barcode', border: OutlineInputBorder(), isDense: true),
+            onChanged: (text) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 300), () {
+                if (mounted) setState(() => _results = ref.read(salesRepositoryProvider).searchProducts(text));
+              });
+            },
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder(
+            future: _results,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+              if (snap.hasError) return Center(child: Text(snap.error.toString(), style: const TextStyle(color: AppColors.error)));
+              final items = snap.data ?? const [];
+              if (items.isEmpty) return const Center(child: Text('No product found'));
+              return ListView.builder(
+                itemCount: items.length,
+                itemBuilder: (context, i) {
+                  final p = items[i];
+                  return ListTile(
+                    title: Text(p.name),
+                    subtitle: Text([?p.sku, money(p.price)].join(' · ')),
+                    onTap: () => Navigator.pop(context, p),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}

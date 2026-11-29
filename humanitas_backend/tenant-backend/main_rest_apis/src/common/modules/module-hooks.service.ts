@@ -1,4 +1,11 @@
 import { Global, Injectable, Logger, Module } from '@nestjs/common';
+import type { CatalogContext } from '../records/record-context';
+
+/** The tenant connection a hook gets: queries, and a transaction for several writes. */
+export interface HookConnection {
+  query(sql: string, params?: unknown[]): Promise<any>;
+  transaction<T>(fn: (m: { query(sql: string, params?: unknown[]): Promise<any> }) => Promise<T>): Promise<T>;
+}
 
 /**
  * Extension points between modules (AGENTS.md rule 30). A base module announces what it is about
@@ -13,6 +20,20 @@ import { Global, Injectable, Logger, Module } from '@nestjs/common';
 export interface HookEvents {
   /** Products about to be archived. */
   'product.archive': { tenantId: string; conn: { query(sql: string, params?: unknown[]): Promise<any> }; productIds: string[] };
+  /** A quotation was confirmed as a sales order (Sales). The Sales-Inventory bridge creates its delivery. */
+  'sale.confirmed': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    order: { id: string; name: string; customer_id: string; customer_name: string; commitment_date: string | null; company_id: string | null; branch_id: string | null };
+    lines: { id: string; product_id: string; name: string; quantity: number; qty_delivered: number; product_type: string | null }[];
+  };
+  /** A sales order is about to be cancelled (veto: e.g. its goods already left). */
+  'sale.cancel': { tenantId: string; conn: HookConnection; orderId: string; orderName: string };
+  /** A sales order was cancelled. */
+  'sale.cancelled': { tenantId: string; ctx: CatalogContext; conn: HookConnection; orderId: string; orderName: string };
+  /** A transfer was marked done and its stock moved (Inventory). */
+  'inventory.transfer.done': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection; transferId: string; transferType: string; step: string | null; name: string;
+  };
 }
 
 type VetoHandler<E extends keyof HookEvents> = (payload: HookEvents[E]) => Promise<string | null>;
