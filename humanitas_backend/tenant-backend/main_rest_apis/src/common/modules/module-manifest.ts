@@ -8,6 +8,8 @@
  *    Inventory exists. When two modules work together (a product's stock, a product that cannot be
  *    archived while it holds stock) the module that depends on the other plugs into it through
  *    the extension points (server: ModuleHooksService; web: module slots), never the other way.
+ *    Sales builds on Invoicing as Odoo's sale builds on account: subscribing to Sales brings
+ *    Invoicing, and Sales makes and follows invoices through it.
  *
  * The web app has the same list in src/lib/moduleManifest.ts; moduleManifest.test.ts there fails
  * when the two differ.
@@ -26,7 +28,8 @@ export const MODULE_MANIFEST: ModuleManifestEntry[] = [
   { key: 'contacts', label: 'Contacts', depends: [] },
   { key: 'crm', label: 'CRM', depends: ['contacts'] },
   { key: 'inventory', label: 'Inventory & Warehouses', depends: ['products'] },
-  { key: 'sales', label: 'Sales', depends: ['products', 'contacts'] },
+  { key: 'invoicing', label: 'Invoicing', depends: ['products', 'contacts'] },
+  { key: 'sales', label: 'Sales', depends: ['products', 'contacts', 'invoicing'] },
   { key: 'purchasing', label: 'Purchasing', depends: ['products', 'contacts'] },
   { key: 'pos', label: 'Point of Sale', depends: ['products', 'contacts'] },
   { key: 'accounting', label: 'Accounting', depends: ['contacts'] },

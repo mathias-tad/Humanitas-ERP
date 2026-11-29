@@ -53,7 +53,7 @@ import {
   Building2,
   GitBranch,
   X,
-  type LucideIcon, Ruler, Shapes,
+  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw,
 } from "lucide-react";
 
 export interface NavItem {
@@ -275,7 +275,9 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Quotations", url: "/sales/quotations", icon: FileText, permissions: ["view_sales_orders"] },
         { title: "Sales Orders (SO)", url: "/sales/orders", icon: TrendingUp, permissions: ["view_sales_orders"] },
         { title: "Delivery Orders", url: "/inventory/transfers?type=delivery", icon: Truck, permissions: ["view_transfers"] },
-        { title: "Sales Invoices", url: "/sales/invoices", icon: Receipt },
+        { title: "Orders to Invoice", url: "/sales/to-invoice", icon: ClipboardList, permissions: ["view_sales_orders"] },
+        { title: "Invoices", url: "/invoicing/invoices", icon: Receipt, permissions: ["view_invoices"] },
+        { title: "Credit Notes", url: "/invoicing/credit-notes", icon: RotateCcw, permissions: ["view_invoices"] },
       ],
     },
     {
@@ -283,6 +285,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       items: [
         { title: "Sales Reports", url: "/sales/reports", icon: PieChart },
         { title: "Sales Settings", url: "/sales/settings", icon: Settings, permissions: ["view_sales_settings"] },
+        { title: "Invoicing Settings", url: "/invoicing/settings", icon: Settings, permissions: ["view_invoicing_settings"] },
       ],
     },
   ],

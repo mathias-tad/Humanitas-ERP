@@ -1,0 +1,230 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested,
+} from 'class-validator';
+import { DOCUMENT_TYPES, INVOICE_STATES, PAYMENT_MODES, PAYMENT_STATES, TRANSACTION_TYPES } from './invoicing.rules';
+
+export class InvoiceLineDto {
+  /** Keep an existing line's id. */
+  @IsOptional() @IsUUID()
+  id?: string;
+
+  @IsOptional() @IsIn(['section', 'note'])
+  display_type?: 'section' | 'note';
+
+  @IsOptional() @IsUUID()
+  product_id?: string;
+
+  /** The line text; empty = the product's invoice description. */
+  @IsOptional() @IsString() @MaxLength(2000)
+  name?: string;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(9_999_999_999)
+  quantity?: number;
+
+  /** An invoice states its prices (from the order, or typed); there is no price list here. */
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999)
+  unit_price?: number;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(100)
+  discount_percent?: number;
+}
+
+class InvoiceHeaderDto {
+  @IsOptional() @IsIn(TRANSACTION_TYPES)
+  transaction_type?: 'B2C' | 'B2B' | 'B2G';
+
+  @IsOptional() @IsDateString()
+  invoice_date?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365)
+  payment_terms_days?: number;
+
+  @IsOptional() @IsDateString()
+  due_date?: string;
+
+  @IsOptional() @IsIn(PAYMENT_MODES)
+  payment_mode?: string;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  customer_reference?: string;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  contract_number?: string;
+
+  @IsOptional() @IsUUID()
+  salesperson_id?: string;
+
+  @IsOptional() @IsString() @MaxLength(5000)
+  notes?: string;
+
+  @IsOptional() @IsString() @MaxLength(10000)
+  terms?: string;
+
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => InvoiceLineDto) @ArrayMaxSize(999)
+  lines?: InvoiceLineDto[];
+}
+
+export class CreateInvoiceDto extends InvoiceHeaderDto {
+  @IsUUID()
+  customer_id!: string;
+
+  @IsOptional() @IsUUID()
+  company_id?: string;
+
+  @IsOptional() @IsUUID()
+  branch_id?: string;
+}
+
+export class UpdateInvoiceDto extends InvoiceHeaderDto {
+  /** Only on a draft. */
+  @IsOptional() @IsUUID()
+  customer_id?: string;
+}
+
+export class ListInvoicesQueryDto {
+  @IsOptional() @IsIn(INVOICE_STATES)
+  state?: string;
+
+  @IsOptional() @IsIn(DOCUMENT_TYPES)
+  document_type?: string;
+
+  @IsOptional() @IsIn(PAYMENT_STATES)
+  payment_state?: string;
+
+  /** to_pay = posted and not fully paid; overdue = to_pay and past the due date. */
+  @IsOptional() @IsIn(['to_pay', 'overdue'])
+  filter?: string;
+
+  @IsOptional() @IsUUID()
+  customer_id?: string;
+
+  @IsOptional() @IsString() @MaxLength(30)
+  source_model?: string;
+
+  @IsOptional() @IsUUID()
+  source_id?: string;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  search?: string;
+
+  @IsOptional() @IsDateString()
+  from?: string;
+
+  @IsOptional() @IsDateString()
+  to?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1)
+  page?: number;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200)
+  limit?: number;
+}
+
+export class PostInvoiceDto {}
+
+export class CancelInvoiceDto {
+  @IsOptional() @IsString() @MaxLength(500)
+  reason?: string;
+}
+
+export class CreditLineDto {
+  @IsUUID()
+  line_id!: string;
+
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0)
+  quantity!: number;
+}
+
+export class CreateCreditNoteDto {
+  /** Printed on the memo and sent to MoR (Reason 200). */
+  @IsString() @MaxLength(200)
+  reason!: string;
+
+  /** Empty = credit everything still creditable. */
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => CreditLineDto) @ArrayMaxSize(999)
+  lines?: CreditLineDto[];
+
+  @IsOptional() @IsDateString()
+  invoice_date?: string;
+}
+
+export class RegisterPaymentDto {
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(999_999_999_999)
+  amount!: number;
+
+  @IsOptional() @IsDateString()
+  payment_date?: string;
+
+  @IsOptional() @IsIn(PAYMENT_MODES)
+  payment_mode?: string;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  transaction_number?: string;
+
+  @IsOptional() @IsString() @MaxLength(50)
+  cheque_number?: string;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  bank_name?: string;
+
+  @IsOptional() @IsString() @MaxLength(50)
+  account_number?: string;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  collector_name?: string;
+
+  @IsOptional() @IsString() @MaxLength(255)
+  memo?: string;
+}
+
+export class CancelPaymentDto {
+  @IsOptional() @IsString() @MaxLength(500)
+  reason?: string;
+}
+
+export class UpdateInvoicingSettingsDto {
+  @IsOptional() @IsIn(PAYMENT_MODES)
+  default_payment_mode?: string;
+
+  @IsOptional() @IsString() @MaxLength(10000)
+  default_terms?: string;
+
+  @IsOptional() @IsString() @MaxLength(2000)
+  payment_instructions?: string;
+}
+
+/** Used by modules built on Invoicing (Sales): a draft made from their document. */
+export interface DraftFromSource {
+  customer_id: string;
+  transaction_type: 'B2C' | 'B2B' | 'B2G';
+  currency: string;
+  payment_terms_days: number;
+  customer_reference: string | null;
+  salesperson_id: string | null;
+  notes: string | null;
+  terms: string | null;
+  company_id: string | null;
+  branch_id: string | null;
+  source_model: string;
+  source_id: string;
+  origin: string;
+  /** Lines with their stored figures source (snapshot taken from the source document's lines). */
+  lines: {
+    display_type: 'section' | 'note' | null;
+    product_id: string | null;
+    name: string;
+    item_code: string | null;
+    invoice_description: string | null;
+    uom_id: string | null;
+    unit_code: string | null;
+    nature_of_supply: string | null;
+    harmonization_code: string | null;
+    tax_code: string | null;
+    excise_rate: number;
+    quantity: number;
+    unit_price: number;
+    discount_percent: number;
+    source_line_id: string | null;
+  }[];
+}

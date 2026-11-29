@@ -450,6 +450,19 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "view_all_sales_orders", label: "See Everyone's Quotations & Orders (otherwise only their own)", group: "Sales Visibility", module: "sales" },
   { id: "view_sales_settings", label: "View Sales Settings", group: "Sales Settings", module: "sales" },
   { id: "edit_sales_settings", label: "Edit Sales Settings", group: "Sales Settings", module: "sales" },
+  { id: "view_invoices", label: "View Invoices & Credit Notes", group: "Invoices", module: "invoicing" },
+  { id: "create_invoices", label: "Create Invoices (also from Sales Orders)", group: "Invoices", module: "invoicing" },
+  { id: "edit_invoices", label: "Edit Draft Invoices", group: "Invoices", module: "invoicing" },
+  { id: "delete_invoices", label: "Delete Never-Posted Draft Invoices", group: "Invoices", module: "invoicing" },
+  { id: "post_invoices", label: "Post Invoices (number them and send them to MoR)", group: "Invoices", module: "invoicing" },
+  { id: "reset_invoices", label: "Reset Posted Invoices to Draft (before MoR registration)", group: "Invoices", module: "invoicing" },
+  { id: "cancel_invoices", label: "Cancel Invoices (before MoR registration)", group: "Invoices", module: "invoicing" },
+  { id: "create_credit_notes", label: "Issue Credit Notes", group: "Invoices", module: "invoicing" },
+  { id: "export_invoices", label: "Export Invoices", group: "Invoices", module: "invoicing" },
+  { id: "register_invoice_payments", label: "Register Customer Payments", group: "Invoice Payments", module: "invoicing" },
+  { id: "cancel_invoice_payments", label: "Cancel Customer Payments", group: "Invoice Payments", module: "invoicing" },
+  { id: "view_invoicing_settings", label: "View Invoicing Settings", group: "Invoicing Settings", module: "invoicing" },
+  { id: "edit_invoicing_settings", label: "Edit Invoicing Settings", group: "Invoicing Settings", module: "invoicing" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));

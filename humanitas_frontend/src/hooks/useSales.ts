@@ -18,6 +18,10 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
 };
 export type DeliveryStatus = 'none' | 'nothing' | 'partial' | 'full';
 export const DELIVERY_LABELS: Record<DeliveryStatus, string> = { none: '', nothing: 'Not delivered', partial: 'Partly delivered', full: 'Delivered' };
+export type InvoiceStatus = 'no' | 'to_invoice' | 'invoiced';
+export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = { no: 'Nothing to invoice', to_invoice: 'To invoice', invoiced: 'Fully invoiced' };
+export type InvoicePolicy = 'order' | 'delivery';
+export const INVOICE_POLICY_LABELS: Record<InvoicePolicy, string> = { order: 'Ordered quantities', delivery: 'Delivered quantities' };
 
 export interface OrderRow {
   id: string;
@@ -38,6 +42,8 @@ export interface OrderRow {
   totals_stale: boolean;
   customer_reference: string | null;
   delivery_status: DeliveryStatus | null;
+  invoice_status?: InvoiceStatus;
+  invoice_policy?: InvoicePolicy;
 }
 
 export interface OrderLine {
@@ -110,6 +116,7 @@ export interface OrderInput {
   salesperson_id?: string;
   customer_reference?: string;
   payment_terms_days?: number;
+  invoice_policy?: InvoicePolicy;
   notes?: string;
   terms?: string;
   lines?: LineInput[];
@@ -145,6 +152,7 @@ export interface SalesSettings {
   credit_limit_check: 'off' | 'warn' | 'block';
   lock_confirmed_orders: boolean;
   default_terms: string | null;
+  invoice_policy: InvoicePolicy;
 }
 
 export interface OrderFilters {
@@ -153,6 +161,7 @@ export interface OrderFilters {
   search?: string;
   customer_id?: string;
   salesperson_id?: string;
+  invoice_status?: InvoiceStatus;
   from?: string;
   to?: string;
 }
@@ -228,8 +237,8 @@ export function useInfiniteOrders(filters: OrderFilters) {
 export function useOrderCounts(filters: OrderFilters) {
   return useQuery({
     queryKey: ['sales', 'counts', ...scopeKey(), filters],
-    queryFn: () => api.get<{ counts: { quotations: number; orders: number; cancelled: number; orders_total: string } }>(
-      `/sales/orders${toQueryString({ ...filters, kind: undefined, state: undefined, page: 1, limit: 1 })}`).then((r) => r.counts),
+    queryFn: () => api.get<{ counts: { quotations: number; orders: number; cancelled: number; to_invoice: number; orders_total: string } }>(
+      `/sales/orders${toQueryString({ ...filters, kind: undefined, state: undefined, invoice_status: undefined, page: 1, limit: 1 })}`).then((r) => r.counts),
   });
 }
 

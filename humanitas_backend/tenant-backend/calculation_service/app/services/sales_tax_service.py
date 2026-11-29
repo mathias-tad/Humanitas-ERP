@@ -15,14 +15,15 @@ MoR tax guide in its mandatory order:
   8. 3% income withholding = (total amount - total discount) x 3%, display only (B2B and B2G)
   9. grand total   = total amount - total discount + total excise + VAT + turnover tax
 
-Money is rounded once per component, half-up, to 2 decimals (rule 24.7), and totals are sums of
-rounded parts. VAT is computed on the taxable total (as MoR does) and spread over the VAT lines by
-largest remainder, so the line taxes always add up to the VAT on the document.
+Money is rounded once per component to 2 decimals with banker's rounding (half to even): MoR rejects
+other roundings with error 7012 (rule 24.7, EIMS_REFERENCE.md §4). Totals are sums of rounded
+parts. VAT is computed on the taxable total (as MoR's tax guide does) and spread over the VAT lines
+by largest remainder, so the line taxes always add up to the VAT on the document.
 
 Pure functions only: the router hands the lines in and gets the figures back; nothing here reads
 or writes the database.
 """
-from decimal import Decimal, ROUND_HALF_UP, ROUND_DOWN
+from decimal import Decimal, ROUND_HALF_EVEN, ROUND_DOWN
 from typing import Dict, List, Optional
 
 _CENT = Decimal("0.01")
@@ -50,7 +51,7 @@ def d(value) -> Decimal:
 
 
 def money(value) -> Decimal:
-    return d(value).quantize(_CENT, rounding=ROUND_HALF_UP)
+    return d(value).quantize(_CENT, rounding=ROUND_HALF_EVEN)
 
 
 def _pct(amount: Decimal, rate: Decimal) -> Decimal:
@@ -64,7 +65,7 @@ def _spread(total: Decimal, weights: List[Decimal]) -> List[Decimal]:
         return []
     if base == 0:
         return [Decimal("0.00") for _ in weights]
-    cents = int((total / _CENT).to_integral_value(rounding=ROUND_HALF_UP))
+    cents = int((total / _CENT).to_integral_value(rounding=ROUND_HALF_EVEN))
     raw = [w / base * cents for w in weights]
     floors = [int(r.to_integral_value(rounding=ROUND_DOWN)) for r in raw]
     left = cents - sum(floors)

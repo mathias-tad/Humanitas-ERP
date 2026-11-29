@@ -7,8 +7,10 @@ import type { AuthenticatedRequest } from '../../common/types/authenticated-requ
 import { catalogContext } from '../../common/records/record-context';
 import { ORDER_PERMISSIONS as K, SALES_SETTINGS_PERMISSIONS as S } from './sales.permissions';
 import { SalesOrdersService } from './sales.service';
+import { SalesInvoicingService } from './sales-invoicing.service';
+import { INVOICE_PERMISSIONS as I } from '../invoicing/invoicing.permissions';
 import {
-  CancelOrderDto, ConfirmOrderDto, CreateOrderDto, ListOrdersQueryDto, PreviewOrderDto, UpdateOrderDto, UpdateSalesSettingsDto,
+  CancelOrderDto, ConfirmOrderDto, CreateOrderDto, CreateOrderInvoiceDto, ListOrdersQueryDto, PreviewOrderDto, UpdateOrderDto, UpdateSalesSettingsDto,
 } from './sales.dto';
 
 /** Quotations and sales orders. One permission per endpoint (rule 27). */
@@ -16,7 +18,7 @@ import {
 @RequireModule('sales')
 @UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
 export class SalesOrdersController {
-  constructor(private readonly orders: SalesOrdersService) {}
+  constructor(private readonly orders: SalesOrdersService, private readonly invoicing: SalesInvoicingService) {}
 
   @Get()
   @RequirePermissions(K.view)
@@ -111,6 +113,20 @@ export class SalesOrdersController {
   @RequirePermissions(K.lock)
   unlock(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.orders.lock(catalogContext(req), id, false);
+  }
+
+  /** The order's invoices, its invoice status and what can still be invoiced. */
+  @Get(':id/invoices')
+  @RequirePermissions(I.view)
+  invoices(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoicing.forOrder(catalogContext(req), id);
+  }
+
+  /** Create invoice: a draft for what can be invoiced now (or the chosen quantities). */
+  @Post(':id/invoices')
+  @RequirePermissions(I.create)
+  createInvoice(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateOrderInvoiceDto) {
+    return this.invoicing.createInvoice(catalogContext(req), id, dto);
   }
 }
 

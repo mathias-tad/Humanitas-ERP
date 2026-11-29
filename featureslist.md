@@ -13,9 +13,9 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 |--------|-------|---------|-------------|-----------|
 | 0. System Architecture & Core | 75 | 75 | 0 | 100% |
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
-| 2. Inventory & Warehouse Management | 46 | 23 | 23 | 50% |
+| 2. Inventory & Warehouse Management | 51 | 33 | 18 | 65% |
 | 3. Purchasing & Vendor Management | 39 | 0 | 39 | 0% |
-| 4. Enterprise Sales, Quotations & E-Invoicing | 44 | 0 | 44 | 0% |
+| 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 10 | 40 | 20% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 45 | 0 | 45 | 0% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 61 | 1 | 60 | 2% |
@@ -48,11 +48,11 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
 | 36. Fleet Management & GPS Telematics | 10 | 0 | 10 | 0% |
-| 37. Quality Guardrails & Regression Prevention | 20 | 2 | 18 | 10% |
+| 37. Quality Guardrails & Regression Prevention | 21 | 3 | 18 | 14% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 50 | 5 | 45 | 10% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 51 | 7 | 44 | 14% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
-| **TOTAL** | **1256** | **614** | **642** | **49%** |
+| **TOTAL** | **1269** | **637** | **632** | **50%** |
 
 ---
 
@@ -353,7 +353,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **Sales Orders (SO) Lifecycle**:
   - [ ] Automated real-time stock reservation upon SO confirmation with warehouse allocation.
   - [x] Credit limit check at confirmation: open confirmed orders plus this one against the customer's limit; Sales Settings says warn, block or off; override_sales_credit_limit confirms anyway.
-  - [ ] Overdue invoice check preventing dispatch (comes with Sales invoicing).
+  - [ ] Overdue invoice check preventing dispatch.
   - [ ] Complete order state machine (`Quotation` -> `Sales Order` -> `Picking` -> `Packed` -> `Shipped` -> `Invoiced` -> `Paid`).
   - [x] Partial deliveries: delivered quantities flow back to the order lines, a backorder delivery is created for the rest, returns lower the delivered quantity; an order whose goods left cannot be cancelled, cancelling cancels its open deliveries.
 - [ ] **Delivery Orders (DO) & Logistics Dispatch**:
@@ -362,8 +362,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Proof of Delivery (POD) capture with recipient mobile signature and photo attachment.
   - [ ] Carrier integration (DHL, FedEx, UPS, local courier tracking).
 - [ ] **Sales Invoicing & Automated Tax Calculations**:
-  - [ ] Automated invoice generation from Sales Orders or Delivery Orders upon shipment.
-  - [x] MoR tax calculator in the Python calculation service: excise before discount, per-line discounts, VAT 15% on VAT15 lines, TOT2/TOT10 turnover tax, B2G half-VAT withholding, 3% income withholding shown; half-up rounding, line taxes add up to the document VAT; MoR's worked example is a unit test. Lines snapshot the product's MoR invoice fields.
+  - [x] Create invoice from a confirmed sales order: ordered or delivered quantities (invoicing policy in Sales Settings, changeable per order; services bill what was ordered), at the order's prices, discounts and MoR snapshot; drafts count so nothing is billed twice; the order shows Nothing to invoice / To invoice / Fully invoiced, what is invoiced, paid and due, and an Orders to invoice list (web + mobile).
+  - [x] Customer invoices (INV/2026/00001 per company and year): drafts with the buyer snapshotted as MoR wants it (legal name, TIN, VAT number, region code, city, sub-city, wereda, phone, email), payment terms, due date, MoR payment mode and term; Post fixes the number and figures; Reset to draft only before MoR registration and without payments; only never-posted drafts can be deleted; lists with To pay, Overdue, Drafts and Credit notes, receivable and overdue totals, search, CSV (web + mobile).
+  - [ ] Automated invoice generation upon shipment.
+  - [x] MoR tax calculator in the Python calculation service: excise before discount, per-line discounts, VAT 15% on VAT15 lines, TOT2/TOT10 turnover tax, B2G half-VAT withholding, 3% income withholding shown; banker's rounding (MoR error 7012), line taxes add up to the document VAT; MoR's worked example is a unit test. Lines snapshot the product's MoR invoice fields.
   - [ ] Other regions' tax rules (GST, state tax, compound taxes).
   - [ ] Recurring Invoicing engine with flexible billing schedules (monthly, quarterly, annual) for subscription contracts.
   - [ ] Multi-currency billing with live exchange rate conversion and FX gain/loss tracking.
@@ -373,7 +375,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Automated background transmission to government tax clearance portals with retry queues.
 - [ ] **Credit Notes, Customer Returns & Refunds**:
   - [ ] Return Merchandise Authorization (RMA) workflow with inspection, restock, or scrap routing.
-  - [ ] Automated Credit Note issuance linked to original invoice with accounts receivable offset.
+  - [x] Credit notes (RINV/2026/00001) from a posted invoice: all or part of each line, never more than was invoiced less earlier credit notes, with the reason MoR prints; posting takes it off what the customer owes (Reversed when it covers the whole invoice); what is left is refunded; an invoiced order cannot be cancelled before its invoices are credited.
+  - [x] Payments (PAY/2026/00001) as MoR sales receipts state them: amount never more than what is due, date, payment mode, transaction / cheque / CPO number, bank, collector, balance before, remaining and FULL/PARTIAL coverage; partially paid and paid states; payments are cancelled with a reason, never edited or deleted, and never once MoR gave a receipt number (web + mobile).
   - [ ] Instant customer refund processing via original payment method or store credit voucher.
 - [ ] **Sales Commission & Representative Performance**:
   - [ ] Multi-tier commission plans based on gross sales, gross margin profit, or product category accelerators.
@@ -386,7 +389,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Top customers, top revenue-generating products, and regional sales distribution heatmaps.
 - [ ] **Odoo-Parity & In-Context Additions**:
   - [ ] Quotation templates with optional products and online signature + payment on the quote (telebirr, M-Pesa, card).
-  - [ ] Down payments, invoicing policy (ordered vs. delivered quantities), recurring/subscription orders.
+  - [x] Invoicing policy (ordered vs. delivered quantities).
+  - [ ] Down payments, recurring/subscription orders.
   - [ ] One-click quote from a CRM opportunity; deal value updated from the quote.
   - [ ] Per-line stock and margin indicators; quick-create customer with credit-limit check (§29).
   - [ ] Smart buttons for deliveries, invoices, payments and calls (§29).
@@ -546,6 +550,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 ---
 
 ## 5. ⚡ Point of Sale (POS) (`/pos`)
+
+> POS builds on Invoicing, like Sales: subscribing to POS brings Invoicing (module map: pos depends on products, contacts and invoicing). Receipts, refunds and customer invoices from the register use the same invoices, payments, credit notes and MoR e-invoicing.
 
 - [ ] **Multi-Terminal & Register Architecture**:
   - [ ] Support for multiple cash registers across different stores/branches.
@@ -1642,14 +1648,15 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [ ] Shared calculator following the MoR order: line total → excise (pre-discount) → per-line discount → taxable and non-taxable totals → VAT 15% → turnover tax (TOT2/TOT10) → grand total, with the cross-check formula.
   - [ ] B2G VAT withholding (real deduction) and 3% income withholding (display only, never deducted).
   - [ ] Foreign-currency invoices with the exchange rate within MoR's allowed deviation.
-  - [ ] MoR worked examples as unit tests; rounding rule confirmed against the MoR sandbox.
+  - [x] MoR worked examples as unit tests; banker's rounding (half to even), which MoR requires (error 7012, confirmed by a live integration).
+  - [ ] Line-tax spreading confirmed against the MoR sandbox (EIMS_REFERENCE.md §8 Q3).
 - [ ] **Receipts & Withholding**:
   - [ ] Sales receipts (CRV) for full and partial payments, several per invoice, rejecting overpayment; every CRV references the IRN.
   - [ ] Withholding receipts and withholding certificates.
   - [ ] Receipts raised automatically when POS or Sales records a payment.
 - [ ] **Cancellation & Corrections**:
   - [ ] Single and bulk cancellation with MoR reason codes and remarks, within MoR's limits, with an approval step.
-  - [ ] Registered documents are immutable (database triggers); corrections only by credit/debit memo or cancellation.
+  - [x] Registered documents are immutable (database triggers on invoices, lines and payments); posted lines never change; corrections only by credit memo or cancellation.
 - [ ] **Offline Resilience**:
   - [ ] Append-only outbox with an integrity hash, automatic retry with backoff, status history and a queue dashboard.
   - [ ] POS keeps selling while MoR is unreachable, shows pending documents clearly, and prints the final receipt only after the IRN arrives.

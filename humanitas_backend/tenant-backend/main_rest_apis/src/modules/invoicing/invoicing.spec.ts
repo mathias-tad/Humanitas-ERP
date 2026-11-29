@@ -1,0 +1,429 @@
+import 'reflect-metadata';
+import * as fs from 'fs';
+import * as path from 'path';
+import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import type { DatabaseService } from '../database/database.service';
+import type { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
+import { ModuleHooksService } from '../../common/modules/module-hooks.service';
+import type { CatalogContext } from '../../common/records/record-context';
+import { InvoicesService } from './invoices.service';
+import type { TaxClient } from './tax.client';
+import {
+  amountDue, buyerSnapshot, cancelProblem, coverage, creditNoteProblem, creditableQuantities, daysOverdue, dueDate, formatNumber, invoiceAmounts,
+  linesProblem, paymentProblem, paymentState, paymentTerm, postProblem, regionCode, resetProblem, residual,
+} from './invoicing.rules';
+import {
+  ALL_INVOICING_PERMISSIONS, INVOICING_ADMIN_ONLY_PERMISSIONS, INVOICING_EMPLOYEE_PERMISSIONS, INVOICING_MANAGER_PERMISSIONS,
+} from './invoicing.permissions';
+import { SalesInvoicingService } from '../sales/sales-invoicing.service';
+import { invoiceProblem, invoiceStatus, toInvoice } from '../sales/sales.rules';
+import { PERMISSION_CATALOG } from '../roles/permission-catalog';
+
+/**
+ * Invoicing (featureslist §4 and §39): invoices, credit notes and payments, the MoR rules they
+ * follow before e-invoicing registers them, and Sales invoicing its orders through it.
+ */
+type Route = [RegExp, (params: unknown[]) => unknown];
+
+function fakeConn(routes: Route[]) {
+  const calls: { sql: string; params: unknown[] }[] = [];
+  const query = jest.fn(async (sql: string, params: unknown[] = []) => {
+    calls.push({ sql, params });
+    for (const [re, fn] of routes) if (re.test(sql)) return fn(params);
+    return [];
+  });
+  const conn = { query, calls, transaction: jest.fn(async (fn: (m: unknown) => unknown) => fn(conn)) };
+  return conn;
+}
+
+const scope: Route[] = [
+  [/FROM users WHERE id = \$1 AND COALESCE/, () => [{ id: 'u1', full_name: 'Sara Bekele' }]],
+  [/FROM users WHERE id = \$1/, () => [{ company_id: 'c1' }]],
+  [/FROM user_company_access WHERE user_id = \$1/, () => [{ company_id: 'c1', is_default: true }]],
+  [/FROM companies WHERE COALESCE\(is_active, true\) LIMIT 2/, () => [{ id: 'c1' }, { id: 'c2' }]],
+];
+
+const admin: CatalogContext = {
+  tenantId: 't1',
+  user: { sub: 'u1', email: '', tenantId: 't1', tenantSlug: 't', role: 'admin', permissions: ['*'] },
+  companyHeader: undefined, branchHeader: undefined,
+  client: { platform: 'web', device: 'desktop', info: {} },
+} as CatalogContext;
+
+const CUSTOMER = { id: 'k1', name: 'Abebe Trading', legal_name: 'Abebe Trading PLC', tin: '0012345678', vat_number: '123456', phone: '0911000000',
+  mobile: null, email: 'abebe@example.com', region: 'Addis Ababa', city: 'Addis Ababa', subcity: 'Bole', woreda: '03', is_customer: true,
+  is_active: true, payment_terms_days: 30, company_id: 'c1' };
+const TEFF = { id: 'p1', name: 'Teff', has_variants: false, is_active: true, can_be_sold: true, company_id: 'c1', item_code: 'P0000001',
+  sales_price: '100.0000', tax_code: 'VAT15', excise_rate: '0', invoice_description: 'Teff 50kg', nature_of_supply: 'goods',
+  harmonization_code: null, uom_id: 'kg', mor_code: 'KLG' };
+
+function taxOf(lines: { quantity: number | string; unit_price: number | string; discount_percent?: number | string | null }[], tt = 'B2B') {
+  const out = lines.map((l) => {
+    const total = Math.round(Number(l.quantity) * Number(l.unit_price) * 100) / 100;
+    const disc = Math.round(total * Number(l.discount_percent ?? 0)) / 100;
+    const pre = total - disc;
+    const tax = Math.round(pre * 15) / 100;
+    return { line_total: String(total), excise_amount: '0', discount_amount: String(disc), pre_tax_value: String(pre), tax_amount: String(tax), total: String(pre + tax), tax_code: 'VAT15' };
+  });
+  const sum = (k: keyof (typeof out)[number]) => out.reduce((s, l) => s + Number(l[k]), 0);
+  const vat = sum('tax_amount');
+  return { lines: out, totals: { total_amount: String(sum('line_total')), total_discount: String(sum('discount_amount')), total_excise: '0',
+    untaxed_amount: String(sum('pre_tax_value')), tax_amount: String(vat), grand_total: String(sum('total')),
+    vat_withheld: tt === 'B2G' ? String(Math.round(vat * 50) / 100) : '0', income_withholding: '0' } };
+}
+
+function build(conn: ReturnType<typeof fakeConn>, opts: { engineDown?: boolean } = {}) {
+  const db = { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService;
+  const timeline = { record: jest.fn(), recordChanges: jest.fn(), list: jest.fn() } as unknown as ActivityTimelineService;
+  const taxes = {
+    calculate: jest.fn(async (_t: string, tt: string, lines: Parameters<typeof taxOf>[0]) => {
+      if (opts.engineDown) throw new ServiceUnavailableException('down');
+      return taxOf(lines, tt);
+    }),
+  } as unknown as TaxClient;
+  const hooks = new ModuleHooksService();
+  return { service: new InvoicesService(db, timeline, taxes, hooks), hooks, timeline, taxes, db };
+}
+
+const invoiceRow = (over: Record<string, unknown> = {}) => ({
+  id: 'i1', name: null, document_type: 'INV', state: 'draft', payment_state: 'not_paid', transaction_type: 'B2B', customer_id: 'k1',
+  customer_name: 'Abebe Trading PLC', currency: 'ETB', invoice_date: '2026-11-29', due_date: '2026-12-29', payment_terms_days: 30,
+  payment_mode: 'CASH', amount_total: '1150', amount_due: '1150', amount_paid: '0', amount_credited: '0', amount_residual: '1150',
+  totals_stale: false, company_id: 'c1', branch_id: null, irn: null, eims_status: 'not_required', reversed_invoice_id: null,
+  source_model: null, source_id: null, ...over,
+});
+
+const common = (inv: Record<string, unknown>, lines: Record<string, unknown>[] = [], extra: Route[] = []): Route[] => [
+  ...extra,
+  ...scope,
+  [/FROM contacts WHERE id = \$1/, () => [CUSTOMER]],
+  [/FROM eims_codes WHERE list_name = 'region'/, () => [{ code: '13', name: 'Addis Ababa' }, { code: '2', name: 'Oromia' }]],
+  [/FROM products p\s+LEFT JOIN product_categories/, (p) => [TEFF].filter((x) => (p[0] as string[]).includes(x.id))],
+  [/FROM invoicing_settings/, () => [{ default_payment_mode: 'CASH', default_terms: 'Payment within 30 days' }]],
+  [/INSERT INTO invoice_sequences/, (p) => [{ prefix: p[0] === 'CRE' ? 'RINV' : p[0] === 'PAY' ? 'PAY' : 'INV', n: 1 }]],
+  [/INSERT INTO invoices/, () => [{ id: 'i1' }]],
+  [/INSERT INTO invoice_payments/, () => [{ id: 'pay1' }]],
+  [/SELECT \* FROM invoices WHERE id = \$1/, () => [inv]],
+  [/SELECT document_type, amount_due, amount_paid, amount_credited FROM invoices/, () => [inv]],
+  [/SELECT \* FROM invoice_lines WHERE invoice_id/, () => lines],
+  [/FROM invoice_lines l\s+LEFT JOIN products/, () => lines],
+  [/count\(\*\)::int AS n FROM invoice_lines/, () => [{ n: lines.filter((l) => !l.display_type).length }]],
+  [/SELECT name, amount, payment_mode FROM invoice_payments/, () => [{ name: 'PAY/2026/00001', amount: '500', payment_mode: 'CASH' }]],
+];
+
+const LINE = { id: 'il1', invoice_id: 'i1', display_type: null, product_id: 'p1', name: 'Teff 50kg', item_code: 'P0000001', invoice_description: 'Teff 50kg',
+  uom_id: 'kg', unit_code: 'KLG', nature_of_supply: 'goods', harmonization_code: null, tax_code: 'VAT15', excise_rate: '0', quantity: '10',
+  unit_price: '100', discount_percent: '0', source_line_id: 'sl1', reversed_line_id: null };
+
+describe('Invoicing rules', () => {
+  it('numbers, dates and MoR payment terms', () => {
+    expect(formatNumber('INV', 2026, 1)).toBe('INV/2026/00001');
+    expect(formatNumber('RINV', 2026, 123456)).toBe('RINV/2026/123456');
+    expect(dueDate('2026-11-29', 30)).toBe('2026-12-29');
+    expect(dueDate('2026-12-31', 0)).toBe('2026-12-31');
+    // MoR's own spelling: IMMIDIATE.
+    expect(paymentTerm('2026-11-29', '2026-11-29')).toBe('IMMIDIATE');
+    expect(paymentTerm('2026-11-29', '2026-12-29')).toBe('CREDIT');
+    expect(daysOverdue('2026-11-20', '2026-11-29')).toBe(9);
+    expect(daysOverdue('2026-12-20', '2026-11-29')).toBe(0);
+  });
+
+  it('owes the total less the VAT a government buyer withholds', () => {
+    expect(amountDue('117300', '0')).toBe(117300);
+    expect(amountDue('117300', '7650')).toBe(109650);
+    expect(invoiceAmounts({ grand_total: '117300.00', vat_withheld: '7650.00' }).amount_due).toBe('109650.00');
+    expect(residual(1150, 500, 0)).toBe(650);
+    expect(residual(1150, 1000, 300)).toBe(0);
+  });
+
+  it('works out the payment state', () => {
+    expect(paymentState({ amount_due: 1150, amount_paid: 0, amount_credited: 0 })).toBe('not_paid');
+    expect(paymentState({ amount_due: 1150, amount_paid: 500, amount_credited: 0 })).toBe('partial');
+    expect(paymentState({ amount_due: 1150, amount_paid: 1150, amount_credited: 0 })).toBe('paid');
+    expect(paymentState({ amount_due: 1150, amount_paid: 0, amount_credited: 1150 })).toBe('reversed');
+    expect(paymentState({ amount_due: 1150, amount_paid: 650, amount_credited: 500 })).toBe('paid');
+  });
+
+  it('follows MoR receipt rules: more than zero, never more than what is due', () => {
+    expect(paymentProblem(500, 1150, 'posted')).toBeNull();
+    expect(paymentProblem(1150, 1150, 'posted')).toBeNull();
+    expect(paymentProblem(0, 1150, 'posted')).toMatch(/more than zero/);
+    expect(paymentProblem(1150.01, 1150, 'posted')).toMatch(/more than the 1150.00 still due/);
+    expect(paymentProblem(10.005, 1150, 'posted')).toMatch(/2 decimals/);
+    expect(paymentProblem(10, 0, 'posted')).toMatch(/already paid/);
+    expect(paymentProblem(10, 100, 'draft')).toMatch(/posted invoice/);
+    expect(coverage(0)).toBe('FULL');
+    expect(coverage(0.01)).toBe('PARTIAL');
+  });
+
+  it('posts, resets and cancels only when the law allows', () => {
+    expect(postProblem({ state: 'draft', document_type: 'INV', amount_total: 100 }, 1)).toBeNull();
+    expect(postProblem({ state: 'draft', document_type: 'INV', amount_total: 100 }, 0)).toMatch(/at least one product line/);
+    expect(postProblem({ state: 'draft', document_type: 'INV', amount_total: 100, totals_stale: true }, 1)).toMatch(/tax calculator/);
+    expect(postProblem({ state: 'posted', document_type: 'INV', amount_total: 100 }, 1)).toMatch(/Only a draft/);
+    const posted = { state: 'posted', irn: null, amount_paid: 0, amount_credited: 0 };
+    expect(resetProblem(posted)).toBeNull();
+    expect(resetProblem({ ...posted, irn: 'abc' })).toMatch(/registered with MoR; issue a credit note/);
+    expect(resetProblem({ ...posted, eims_status: 'queued' })).toMatch(/being sent to MoR/);
+    expect(resetProblem({ ...posted, amount_paid: 10 })).toMatch(/has payments/);
+    expect(cancelProblem({ ...posted, state: 'draft' })).toBeNull();
+    expect(cancelProblem({ ...posted, irn: 'abc' })).toMatch(/registered with MoR/);
+    expect(cancelProblem({ ...posted, state: 'cancel' })).toMatch(/already cancelled/);
+  });
+
+  it('credits no more than was invoiced and not yet credited, with a reason', () => {
+    const left = creditableQuantities(
+      [{ id: 'a', quantity: '10' }, { id: 'b', quantity: '2' }, { id: 's', display_type: 'section', quantity: 0 }],
+      [{ reversed_line_id: 'a', quantity: '4' }, { reversed_line_id: 'a', quantity: '1' }],
+    );
+    expect([...left.entries()]).toEqual([['a', 5], ['b', 2]]);
+    const inv = { state: 'posted', document_type: 'INV' };
+    expect(creditNoteProblem(inv, undefined, left, 'Damaged goods')).toBeNull();
+    expect(creditNoteProblem(inv, [{ line_id: 'a', quantity: 5 }], left, 'Damaged goods')).toBeNull();
+    expect(creditNoteProblem(inv, [{ line_id: 'a', quantity: 6 }], left, 'Damaged goods')).toMatch(/At most 5/);
+    expect(creditNoteProblem(inv, [{ line_id: 'zz', quantity: 1 }], left, 'Damaged goods')).toMatch(/not on this invoice/);
+    expect(creditNoteProblem(inv, undefined, left, ' ')).toMatch(/reason/);
+    expect(creditNoteProblem({ ...inv, state: 'draft' }, undefined, left, 'x')).toMatch(/posted invoice/);
+    expect(creditNoteProblem({ ...inv, document_type: 'CRE' }, undefined, left, 'x')).toMatch(/Only an invoice/);
+    expect(creditNoteProblem(inv, undefined, new Map([['a', 0]]), 'x')).toMatch(/already credited/);
+  });
+
+  it('snapshots the buyer as MoR wants it', () => {
+    const codes = [{ code: '13', name: 'Addis Ababa' }, { code: '2', name: 'Oromia' }];
+    expect(regionCode('addis ababa', codes)).toBe('13');
+    expect(regionCode('2', codes)).toBe('2');
+    expect(regionCode('Mars', codes)).toBeNull();
+    const b = buyerSnapshot({ ...CUSTOMER, vat_number: '12345678901234567', legal_name: 'X'.repeat(120), tin: '12AB' }, codes);
+    expect(b.customer_name).toHaveLength(100);
+    expect(b.customer_vat_number).toHaveLength(13);
+    expect(b.customer_tin).toBeNull();
+    expect(b.customer_region_code).toBe('13');
+    expect(b.customer_wereda).toBe('03');
+  });
+
+  it('checks the lines a person types', () => {
+    expect(linesProblem([{ product_id: 'p1', quantity: 2, unit_price: 0 }, { display_type: 'note', name: 'Thanks' }])).toBeNull();
+    expect(linesProblem([{ product_id: 'p1', quantity: 2 }])).toMatch(/give a price/);
+    expect(linesProblem([{ product_id: 'p1', quantity: 0, unit_price: 1 }])).toMatch(/more than zero/);
+    expect(linesProblem(Array.from({ length: 1000 }, () => ({ display_type: 'note' as const, name: 'x' })))).toMatch(/999 lines/);
+  });
+
+  it('gives salespeople drafts only; posting, resets and payment cancellations stay with billing and admins', () => {
+    expect(INVOICING_EMPLOYEE_PERMISSIONS).not.toContain('post_invoices');
+    expect(INVOICING_EMPLOYEE_PERMISSIONS).not.toContain('register_invoice_payments');
+    for (const p of INVOICING_ADMIN_ONLY_PERMISSIONS) expect(INVOICING_MANAGER_PERMISSIONS).not.toContain(p);
+    expect(INVOICING_MANAGER_PERMISSIONS).toContain('post_invoices');
+    expect(new Set(ALL_INVOICING_PERMISSIONS).size).toBe(ALL_INVOICING_PERMISSIONS.length);
+  });
+
+  it('lists every Invoicing permission in Access Control and in the AI knowledge base, with mobile steps', () => {
+    const catalog = new Map(PERMISSION_CATALOG.map((p) => [p.id, p.module]));
+    expect(ALL_INVOICING_PERMISSIONS.filter((p) => catalog.get(p) !== 'invoicing')).toEqual([]);
+    const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261129000011_ai_knowledge_invoicing.sql'), 'utf8');
+    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !sql.includes(`"${p}"`))).toEqual([]);
+    expect(sql.split('"mobile": [').length - 1).toBe(3);
+  });
+
+  it('protects registered invoices and payments in the database itself', () => {
+    const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261129000009_invoicing.sql'), 'utf8');
+    expect(sql).toMatch(/CREATE TRIGGER trg_invoices_guard BEFORE UPDATE OR DELETE ON invoices/);
+    expect(sql).toMatch(/CREATE TRIGGER trg_invoice_lines_guard BEFORE INSERT OR UPDATE OR DELETE ON invoice_lines/);
+    expect(sql).toMatch(/CREATE TRIGGER trg_invoice_payments_guard BEFORE UPDATE OR DELETE ON invoice_payments/);
+    // MoR limits on the snapshot columns.
+    expect(sql).toMatch(/customer_tin\s+VARCHAR\(10\)/);
+    expect(sql).toMatch(/customer_vat_number\s+VARCHAR\(13\)/);
+    expect(sql).toMatch(/item_code\s+VARCHAR\(15\)/);
+    expect(sql).toMatch(/invoice_description VARCHAR\(100\)/);
+    expect(sql).toMatch(/quantity\s+NUMERIC\(20,4\)/);
+  });
+});
+
+describe('Invoices service', () => {
+  it('drafts an invoice with the buyer and product snapshot, the product price and the engine\'s taxes', async () => {
+    const conn = fakeConn(common(invoiceRow()));
+    const { service, taxes } = build(conn);
+    await service.create(admin, { customer_id: 'k1', invoice_date: '2026-11-29', lines: [{ product_id: 'p1', quantity: 10 }, { display_type: 'note', name: 'Thank you' }] });
+    const insert = conn.calls.find((c) => /INSERT INTO invoices/.test(c.sql))!;
+    expect(insert.params.slice(0, 12)).toEqual(['B2B', 'k1', 'Abebe Trading PLC', '0012345678', '123456', '13', 'Addis Ababa', 'Bole', '03',
+      '0911000000', 'abebe@example.com', '2026-11-29']);
+    // Due date from the customer's 30 days; the company's default payment mode and terms.
+    expect(insert.params.slice(12, 15)).toEqual(['2026-12-29', 30, 'CASH']);
+    expect(insert.params[20]).toBe('Payment within 30 days');
+    const lines = conn.calls.filter((c) => /INSERT INTO invoice_lines/.test(c.sql));
+    expect(lines).toHaveLength(2);
+    // Teff: no price typed -> the product's sales price; MoR snapshot kept.
+    expect(lines[0].params.slice(3, 16)).toEqual(['p1', 'Teff 50kg', 'P0000001', 'Teff 50kg', 'kg', 'KLG', 'goods', null, 'VAT15', 0, 10, 100, 0]);
+    expect((taxes.calculate as jest.Mock).mock.calls[0][2]).toHaveLength(1);
+    const totals = conn.calls.find((c) => /UPDATE invoices SET amount_total_lines/.test(c.sql))!;
+    expect(totals.params.slice(4, 9)).toEqual(['150', '1150', '0', '0', '1150.00']);
+  });
+
+  it('keeps a draft with stale totals when the engine is down and will not post it', async () => {
+    const conn = fakeConn(common(invoiceRow({ totals_stale: true }), [LINE]));
+    const { service } = build(conn, { engineDown: true });
+    await service.create(admin, { customer_id: 'k1', lines: [{ product_id: 'p1', quantity: 1, unit_price: 100 }] });
+    expect(conn.calls.some((c) => /SET totals_stale = true/.test(c.sql))).toBe(true);
+    await expect(service.post(admin, 'i1')).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('posts with the company\'s next number and announces it', async () => {
+    const conn = fakeConn(common(invoiceRow(), [LINE]));
+    const { service, hooks } = build(conn);
+    const seen: string[] = [];
+    hooks.on('invoice.changed', 'test', async (p) => { seen.push(p.change); });
+    await service.post(admin, 'i1');
+    const seq = conn.calls.find((c) => /INSERT INTO invoice_sequences/.test(c.sql))!;
+    expect(seq.params.slice(0, 3)).toEqual(['INV', 2026, 'c1']);
+    const upd = conn.calls.find((c) => /SET name = \$1, state = 'posted'/.test(c.sql))!;
+    expect(upd.params[0]).toBe('INV/2026/00001');
+    expect(conn.calls.some((c) => /SELECT \* FROM invoices WHERE id = \$1 FOR UPDATE/.test(c.sql))).toBe(true);
+    expect(seen).toEqual(['posted']);
+  });
+
+  it('refuses to post a posted invoice or one without product lines', async () => {
+    const { service } = build(fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001' }), [LINE])));
+    await expect(service.post(admin, 'i1')).rejects.toThrow(/Only a draft/);
+    const { service: s2 } = build(fakeConn(common(invoiceRow(), [])));
+    await expect(s2.post(admin, 'i1')).rejects.toThrow(/at least one product line/);
+  });
+
+  it('registers a payment as a MoR receipt would state it, and never more than is due', async () => {
+    const conn = fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001' }), [LINE]));
+    const { service } = build(conn);
+    await expect(service.registerPayment(admin, 'i1', { amount: 2000 })).rejects.toThrow(/more than the 1150.00 still due/);
+    await expect(service.registerPayment(admin, 'i1', { amount: 100, payment_date: '2026-11-01' })).rejects.toThrow(/before its invoice/);
+    await service.registerPayment(admin, 'i1', { amount: 500, payment_mode: 'Local Bank Transfer', transaction_number: 'FT2611' });
+    const pay = conn.calls.find((c) => /INSERT INTO invoice_payments/.test(c.sql))!;
+    expect(pay.params[0]).toBe('PAY/2026/00001');
+    expect(pay.params.slice(3, 7)).toEqual([500, 'ETB', 'Local Bank Transfer', 'FT2611']);
+    // Balance before, remaining, coverage.
+    expect(pay.params.slice(12, 15)).toEqual([1150, 650, 'PARTIAL']);
+    expect(conn.calls.some((c) => /UPDATE invoices SET amount_paid = amount_paid \+ \$1/.test(c.sql))).toBe(true);
+    expect(conn.calls.some((c) => /UPDATE invoices SET amount_residual = \$1, payment_state = \$2/.test(c.sql))).toBe(true);
+  });
+
+  it('cancels a payment, but never one MoR gave a receipt number', async () => {
+    const pay = { id: 'pay1', name: 'PAY/2026/00001', invoice_id: 'i1', amount: '500', state: 'posted', rrn: null, company_id: 'c1', branch_id: null };
+    const conn = fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001', amount_paid: '500' }), [LINE],
+      [[/SELECT \* FROM invoice_payments WHERE id = \$1/, () => [pay]]]));
+    const { service } = build(conn);
+    await service.cancelPayment(admin, 'pay1', { reason: 'Bounced cheque' });
+    expect(conn.calls.some((c) => /UPDATE invoices SET amount_paid = GREATEST\(0, amount_paid - \$1\)/.test(c.sql))).toBe(true);
+    pay.rrn = 'RRN123' as never;
+    await expect(service.cancelPayment(admin, 'pay1')).rejects.toThrow(/MoR receipt \(RRN RRN123\)/);
+  });
+
+  it('resets to draft only before MoR registration', async () => {
+    const { service } = build(fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001', irn: 'irn-1', eims_status: 'registered' }), [LINE])));
+    await expect(service.resetToDraft(admin, 'i1')).rejects.toThrow(/issue a credit note/);
+    const conn = fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001' }), [LINE]));
+    const { service: ok } = build(conn);
+    await ok.resetToDraft(admin, 'i1');
+    expect(conn.calls.some((c) => /SET state = 'draft', posted_at = NULL/.test(c.sql))).toBe(true);
+  });
+
+  it('drafts a credit note for what is still creditable, with the invoice as MoR related document', async () => {
+    const conn = fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001', irn: 'irn-1' }), [LINE], [
+      [/SELECT l.reversed_line_id, l.quantity FROM invoice_lines l JOIN invoices c/, () => [{ reversed_line_id: 'il1', quantity: '4' }]],
+    ]));
+    const { service } = build(conn);
+    await expect(service.creditNote(admin, 'i1', { reason: 'Damaged', lines: [{ line_id: 'il1', quantity: 7 }] })).rejects.toThrow(/At most 6/);
+    await service.creditNote(admin, 'i1', { reason: 'Damaged bags', invoice_date: '2026-11-30' });
+    const insert = conn.calls.find((c) => /INSERT INTO invoices/.test(c.sql))!;
+    expect(insert.sql).toMatch(/SELECT 'CRE'/);
+    expect(insert.sql).toMatch(/name, id, \$3, irn/);
+    expect(insert.params).toEqual(['i1', '2026-11-30', 'Damaged bags', 'u1']);
+    const line = conn.calls.find((c) => /INSERT INTO invoice_lines/.test(c.sql))!;
+    // 10 invoiced - 4 already credited = 6; it points at the invoice line and keeps the order line.
+    expect(line.params[13]).toBe(6);
+    expect(line.params.slice(22)).toEqual(['sl1', 'il1']);
+  });
+
+  it('settles the invoice when its credit note is posted', async () => {
+    const note = invoiceRow({ id: 'n1', document_type: 'CRE', reversed_invoice_id: 'i1', amount_total: '230', amount_due: '230' });
+    const conn = fakeConn(common(note, [{ ...LINE, quantity: '2', reversed_line_id: 'il1' }], [
+      [/SELECT id, amount_residual FROM invoices WHERE id = \$1 FOR UPDATE/, () => [{ id: 'i1', amount_residual: '1150' }]],
+    ]));
+    const { service } = build(conn);
+    await service.post(admin, 'n1');
+    expect(conn.calls.find((c) => /INSERT INTO invoice_sequences/.test(c.sql))!.params[0]).toBe('CRE');
+    const applied = conn.calls.find((c) => /SET amount_credited = amount_credited \+ \$1/.test(c.sql))!;
+    expect(applied.params).toEqual([230, 'i1']);
+  });
+
+  it('deletes only drafts that never had a number', async () => {
+    const { service } = build(fakeConn(common(invoiceRow({ name: 'INV/2026/00001' }))));
+    await expect(service.remove(admin, 'i1')).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('Sales invoicing', () => {
+  it('invoices what was ordered or what was delivered, less what is already invoiced', () => {
+    const line = { quantity: 10, qty_delivered: 6, qty_invoiced: 4, product_type: 'goods' };
+    expect(toInvoice(line, 'order')).toBe(6);
+    expect(toInvoice(line, 'delivery')).toBe(2);
+    // Services follow the ordered quantity; a return makes it negative (a credit note is due).
+    expect(toInvoice({ ...line, product_type: 'service' }, 'delivery')).toBe(6);
+    expect(toInvoice({ ...line, qty_delivered: 3 }, 'delivery')).toBe(-1);
+    expect(invoiceStatus('sale', 'order', [line])).toBe('to_invoice');
+    expect(invoiceStatus('sale', 'delivery', [{ ...line, qty_delivered: 4 }])).toBe('no');
+    expect(invoiceStatus('sale', 'order', [{ ...line, qty_invoiced: 10 }])).toBe('invoiced');
+    expect(invoiceStatus('draft', 'order', [line])).toBe('no');
+    expect(invoiceProblem('draft', [{ qty: 1, left: 1 }])).toMatch(/confirmed sales order/);
+    expect(invoiceProblem('sale', [])).toMatch(/nothing to invoice/);
+    expect(invoiceProblem('sale', [{ qty: 3, left: 2 }])).toMatch(/At most 2/);
+  });
+
+  function sales(conn: ReturnType<typeof fakeConn>) {
+    const db = { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService;
+    const timeline = { record: jest.fn() } as unknown as ActivityTimelineService;
+    const invoices = {
+      createFromSource: jest.fn(async () => ({ id: 'i1', amount_total: '690' })),
+      cancel: jest.fn(async () => ({})),
+    } as unknown as InvoicesService;
+    const hooks = new ModuleHooksService();
+    const svc = new SalesInvoicingService(db, timeline, invoices, hooks);
+    svc.onModuleInit();
+    return { svc, invoices, hooks };
+  }
+  const order = { id: 'o1', name: 'S00001', state: 'sale', invoice_policy: 'delivery', customer_id: 'k1', transaction_type: 'B2B', currency: 'ETB',
+    payment_terms_days: 30, customer_reference: 'PO-77', salesperson_id: 'u1', created_by: 'u1', terms: null, company_id: 'c1', branch_id: null };
+  const orderLines = [
+    { id: 'sl1', display_type: null, product_id: 'p1', name: 'Teff 50kg', item_code: 'P0000001', invoice_description: 'Teff 50kg', uom_id: 'kg',
+      unit_code: 'KLG', nature_of_supply: 'goods', harmonization_code: null, tax_code: 'VAT15', excise_rate: '0', quantity: '10',
+      qty_delivered: '6', qty_invoiced: '0', unit_price: '100', discount_percent: '5', product_type: 'goods' },
+    { id: 'sl2', display_type: 'section', name: 'Extras', quantity: '0', qty_delivered: '0', qty_invoiced: '0', product_type: null },
+  ];
+
+  it('drafts the invoice from the order\'s own prices, discounts and snapshot', async () => {
+    const conn = fakeConn([...scope,
+      [/SELECT \* FROM sales_orders WHERE id = \$1/, () => [order]],
+      [/FROM sales_order_lines l LEFT JOIN products p/, () => orderLines]]);
+    const { svc, invoices } = sales(conn);
+    await svc.createInvoice(admin, 'o1');
+    const draft = (invoices.createFromSource as jest.Mock).mock.calls[0][1];
+    expect(draft).toMatchObject({ source_model: 'sale_order', source_id: 'o1', origin: 'S00001', customer_reference: 'PO-77', payment_terms_days: 30 });
+    // Delivery policy: 6 delivered, nothing invoiced yet -> 6, at the order's price and discount.
+    expect(draft.lines).toHaveLength(1);
+    expect(draft.lines[0]).toMatchObject({ product_id: 'p1', quantity: 6, unit_price: 100, discount_percent: 5, source_line_id: 'sl1', unit_code: 'KLG' });
+    await expect(svc.createInvoice(admin, 'o1', { lines: [{ line_id: 'sl1', quantity: 7 }] })).rejects.toThrow(/At most 6/);
+  });
+
+  it('follows its invoices, refuses to cancel an invoiced order and cancels its drafts', async () => {
+    const conn = fakeConn([
+      [/SELECT name FROM invoices i WHERE i.source_model/, () => [{ name: 'INV/2026/00001' }]],
+      [/SELECT id FROM invoices WHERE source_model = \$1 AND source_id = \$2 AND state = 'draft'/, () => [{ id: 'd1' }]],
+    ]);
+    const { svc, invoices, hooks } = sales(conn);
+    expect(hooks.handlers('invoice.changed')).toEqual(['sales']);
+    expect(hooks.handlers('sale.cancel')).toEqual(['sales_invoicing']);
+    expect(await svc.cancelRefusal(conn as never, 'o1')).toMatch(/INV\/2026\/00001.*credit notes/);
+    await svc.onCancelled(admin, conn as never, 'o1');
+    expect((invoices.cancel as jest.Mock).mock.calls[0][1]).toBe('d1');
+    await hooks.notify('invoice.changed', { tenantId: 't1', ctx: admin, conn: conn as never, invoiceId: 'i1', documentType: 'INV', change: 'posted', sourceModel: 'sale_order', sourceId: 'o1' });
+    const refresh = conn.calls.filter((c) => /UPDATE sales_order_lines l SET qty_invoiced/.test(c.sql));
+    expect(refresh.length).toBeGreaterThan(0);
+    expect(refresh[0].sql).toMatch(/WHEN i.document_type = 'CRE' THEN -il.quantity/);
+    expect(refresh[0].sql).toMatch(/i.state <> 'cancel'/);
+  });
+});

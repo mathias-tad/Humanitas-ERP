@@ -15,6 +15,7 @@ import "@/components/sales/registerSalesEntities";
 // Modules plug into the modules they build on (rule 30)
 import "@/components/inventory/registerInventorySlots";
 import "@/components/sale-stock/registerSaleStockSlots";
+import "@/components/sale-invoicing/registerSaleInvoicingSlots";
 
 function App() {
   return (

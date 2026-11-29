@@ -16,7 +16,9 @@ void main() {
 
   test('a module brings its bases along', () {
     expect(dependenciesOf('inventory'), ['products']);
-    expect(dependentsOf('products'), containsAll(['inventory', 'sales', 'purchasing', 'pos']));
-    expect(dependentsOf('contacts'), containsAll(['crm', 'sales', 'pos', 'accounting', 'purchasing', 'ecommerce', 'delivery']));
+    expect(dependenciesOf('sales'), containsAll(['products', 'contacts', 'invoicing']));
+    expect(dependentsOf('invoicing'), contains('sales'));
+    expect(dependentsOf('products'), containsAll(['inventory', 'invoicing', 'sales', 'purchasing', 'pos']));
+    expect(dependentsOf('contacts'), containsAll(['crm', 'invoicing', 'sales', 'pos', 'accounting', 'purchasing', 'ecommerce', 'delivery']));
   });
 }

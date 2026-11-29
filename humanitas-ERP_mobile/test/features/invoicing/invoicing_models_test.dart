@@ -1,0 +1,71 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:humanitas_erp_mobile/features/invoicing/models/invoicing_models.dart';
+
+void main() {
+  test('reads an invoice list page with counts, nulls and overdue rows', () {
+    final p = InvoicePage.fromJson({
+      'data': [
+        {'id': 'i1', 'name': 'INV/2026/00001', 'document_type': 'INV', 'state': 'posted', 'payment_state': 'partial', 'customer_name': 'Abebe Trading',
+          'invoice_date': '2026-11-01', 'due_date': '2026-11-20', 'currency': 'ETB', 'amount_total': '1150.00', 'amount_residual': '650.00',
+          'eims_status': 'registered', 'irn': 'abc123', 'days_overdue': 9},
+        {'id': 'i2', 'name': null, 'state': 'draft', 'customer_name': 'Sara', 'amount_total': '0', 'currency': null, 'days_overdue': null},
+      ],
+      'meta': {'page': 1, 'limit': 40, 'total': 3},
+      'counts': {'drafts': 1, 'to_pay': 2, 'overdue': 1, 'receivable': '650.00', 'overdue_amount': '650.00'},
+    });
+    expect(p.items, hasLength(2));
+    expect(p.hasMore, isTrue);
+    expect(p.counts.toPay, 2);
+    expect(p.counts.receivable, 650);
+    final posted = p.items.first;
+    expect(posted.isOverdue, isTrue);
+    expect(posted.hasIrn, isTrue);
+    expect(posted.paymentStateLabel, isNot('partial'));
+    expect(posted.amountResidual, 650);
+    final draft = p.items.last;
+    expect(draft.displayName, 'Draft');
+    expect(draft.currency, 'ETB');
+    expect(draft.isOverdue, isFalse);
+    expect(draft.hasIrn, isFalse);
+  });
+
+  test('reads an invoice with lines, payments and credit notes, and offers only allowed steps', () {
+    final d = InvoiceDetail.fromJson({
+      'id': 'i1', 'name': 'INV/2026/00001', 'document_type': 'INV', 'state': 'posted', 'payment_state': 'partial', 'customer_name': 'Abebe Trading',
+      'currency': 'ETB', 'amount_total': '1150', 'amount_residual': '650', 'amount_due': '1150', 'amount_paid': '500',
+      'amount_vat_withheld': '0', 'payment_term': 'CREDIT', 'state_label': 'Posted', 'payment_state_label': 'Partially paid',
+      'lines': [
+        {'id': 'l1', 'product_name': 'Teff', 'name': 'Teff 50kg', 'quantity': '10', 'unit_price': '100', 'tax_code': 'VAT15', 'total': '1150'},
+        {'id': 'l2', 'display_type': 'note', 'name': 'Thank you'},
+      ],
+      'payments': [{'id': 'p1', 'name': 'PAY/2026/00001', 'state': 'posted', 'amount': '500', 'payment_mode': 'CASH', 'coverage': 'PARTIAL', 'rrn': null}],
+      'credit_notes': [{'id': 'c1', 'name': null, 'state': 'draft', 'amount_total': '230', 'reason': 'Damaged'}],
+      'eims_error_message': null,
+    });
+    expect(d.lines.where((l) => l.isProduct), hasLength(1));
+    expect(d.payments.single.amount, 500);
+    expect(d.creditNotes.single.displayName, 'Draft credit note');
+    expect(d.canPost, isFalse);
+    expect(d.canRegisterPayment, isTrue);
+    expect(d.paymentStateLabel, 'Partially paid');
+    expect(d.eimsErrorMessage, isNull);
+
+    final paid = InvoiceDetail.fromJson({'id': 'i2', 'state': 'posted', 'amount_residual': '0', 'payment_state': 'paid'});
+    expect(paid.canRegisterPayment, isFalse);
+    final draft = InvoiceDetail.fromJson({'id': 'i3', 'state': 'draft'});
+    expect(draft.canPost, isTrue);
+    expect(draft.canRegisterPayment, isFalse);
+  });
+
+  test('reads what a sales order has invoiced and can still invoice', () {
+    final s = SalesOrderInvoices.fromJson({
+      'invoice_status': 'to_invoice', 'invoice_status_label': 'To invoice', 'amount_invoiced': 690, 'amount_paid': 0, 'amount_due': 690,
+      'invoices': [{'id': 'i1', 'name': null, 'state': 'draft', 'payment_state': 'not_paid', 'amount_total': '690', 'amount_residual': '690'}],
+      'lines': [{'line_id': 'sl1', 'name': 'Teff', 'quantity': 10, 'qty_delivered': 6, 'qty_invoiced': 6, 'to_invoice': 4}],
+    });
+    expect(s.invoiceStatus, 'to_invoice');
+    expect(s.invoices.single.displayName, 'Draft');
+    expect(s.lines.single.toInvoice, 4);
+    expect(SalesOrderInvoices.fromJson({}).invoices, isEmpty);
+  });
+}

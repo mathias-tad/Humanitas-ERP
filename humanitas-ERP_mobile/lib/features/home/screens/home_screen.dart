@@ -39,6 +39,7 @@ import '../../inventory/screens/inventory_overview_screen.dart';
 import '../../inventory/screens/inventory_reports_screen.dart';
 import '../../inventory/screens/operations_screen.dart';
 import '../../inventory/screens/packages_screen.dart';
+import '../../invoicing/screens/invoices_screen.dart';
 import '../../sales/screens/sales_orders_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -61,6 +62,7 @@ class HomeScreen extends ConsumerWidget {
     final hasToDo = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_transfers');
     final hasPackages = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_packages');
     final hasSales = authState.isModuleSubscribed('sales') && authState.hasPermission('view_sales_orders');
+    final hasInvoices = authState.isModuleSubscribed('invoicing') && authState.hasPermission('view_invoices');
     final hasLots = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_inventory_lots');
     final hasReorder = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_reorder_rules');
     final hasScrap = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_scrap');
@@ -322,6 +324,10 @@ class HomeScreen extends ConsumerWidget {
                 if (hasSales)
                   _QuickActionItem(icon: Icons.request_quote_outlined, color: AppColors.success, label: 'Sales', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalesOrdersScreen()));
+                  }),
+                if (hasInvoices)
+                  _QuickActionItem(icon: Icons.receipt_long_outlined, color: AppColors.primary, label: 'Invoices', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InvoicesScreen()));
                   }),
                 if (hasStock)
                   _QuickActionItem(icon: Icons.all_inbox_outlined, color: AppColors.warning, label: 'Stock', onTap: () {

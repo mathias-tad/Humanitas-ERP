@@ -1,0 +1,116 @@
+import 'package:dio/dio.dart';
+
+import '../../../core/api/api_client.dart';
+import '../models/invoicing_models.dart';
+
+class InvoicingApiException implements Exception {
+  final String message;
+  const InvoicingApiException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Customer invoices, credit notes, and payments (/invoicing/invoices).
+class InvoicingRepository {
+  final ApiClient _apiClient;
+
+  InvoicingRepository(this._apiClient);
+
+  Never _fail(DioException e, String fallback) {
+    final data = e.response?.data;
+    var message = fallback;
+    if (data is Map && data['message'] != null) {
+      final m = data['message'];
+      message = m is List ? m.join('\n') : m.toString();
+    } else if (e.type == DioExceptionType.connectionError || e.type == DioExceptionType.connectionTimeout) {
+      message = 'No connection to the server. Check your internet and try again.';
+    }
+    throw InvoicingApiException(message);
+  }
+
+  Future<InvoicePage> list({
+    String state = '',
+    String documentType = '',
+    String filter = '',
+    String search = '',
+    String? customerId,
+    int page = 1,
+    int limit = 40,
+  }) async {
+    try {
+      final res = await _apiClient.dio.get('/invoicing/invoices', queryParameters: {
+        'state': ?(state.isEmpty ? null : state),
+        'document_type': ?(documentType.isEmpty ? null : documentType),
+        'filter': ?(filter.isEmpty ? null : filter),
+        'search': ?(search.isEmpty ? null : search),
+        'customer_id': ?(customerId == null || customerId.isEmpty ? null : customerId),
+        'page': page,
+        'limit': limit,
+      });
+      return InvoicePage.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the invoices');
+    }
+  }
+
+  Future<InvoiceDetail> get(String id) async {
+    try {
+      final res = await _apiClient.dio.get('/invoicing/invoices/$id');
+      return InvoiceDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the invoice');
+    }
+  }
+
+  Future<InvoiceDetail> postInvoice(String id) async {
+    try {
+      final res = await _apiClient.dio.post('/invoicing/invoices/$id/post', data: const <String, dynamic>{});
+      return InvoiceDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not post the invoice');
+    }
+  }
+
+  Future<InvoiceDetail> registerPayment(
+    String id, {
+    required double amount,
+    String? paymentDate,
+    String? paymentMode,
+    String? transactionNumber,
+    String? chequeNumber,
+    String? memo,
+  }) async {
+    try {
+      final res = await _apiClient.dio.post('/invoicing/invoices/$id/payments', data: {
+        'amount': amount,
+        'payment_date': ?(paymentDate == null || paymentDate.trim().isEmpty ? null : paymentDate.trim()),
+        'payment_mode': ?(paymentMode == null || paymentMode.trim().isEmpty ? null : paymentMode.trim()),
+        'transaction_number': ?(transactionNumber == null || transactionNumber.trim().isEmpty ? null : transactionNumber.trim()),
+        'cheque_number': ?(chequeNumber == null || chequeNumber.trim().isEmpty ? null : chequeNumber.trim()),
+        'memo': ?(memo == null || memo.trim().isEmpty ? null : memo.trim()),
+      });
+      return InvoiceDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not register payment');
+    }
+  }
+
+  Future<SalesOrderInvoices> orderInvoices(String orderId) async {
+    try {
+      final res = await _apiClient.dio.get('/sales/orders/$orderId/invoices');
+      return SalesOrderInvoices.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load order invoices');
+    }
+  }
+
+  Future<InvoiceDetail> createFromOrder(String orderId) async {
+    try {
+      final res = await _apiClient.dio.post('/sales/orders/$orderId/invoices', data: const <String, dynamic>{});
+      return InvoiceDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not create the invoice');
+    }
+  }
+}

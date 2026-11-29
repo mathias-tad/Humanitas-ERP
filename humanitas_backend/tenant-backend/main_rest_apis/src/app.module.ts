@@ -57,6 +57,7 @@ import { ProductsModule } from './modules/products/products.module';
 import { ContactsModule } from './modules/contacts/contacts.module';
 import { CrmModule } from './modules/crm/crm.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
+import { InvoicingModule } from './modules/invoicing/invoicing.module';
 import { SalesModule } from './modules/sales/sales.module';
 import { SaleStockModule } from './modules/sale-stock/sale-stock.module';
 import { ModuleHooksModule } from './common/modules/module-hooks.service';
@@ -191,6 +192,8 @@ dns.setDefaultResultOrder('ipv4first');
     ContactsModule,
     CrmModule,
     InventoryModule,
+    // Invoicing: invoices, credit notes, payments; Sales builds on it (featureslist §4, §39)
+    InvoicingModule,
     SalesModule,
     // Sales <-> Inventory bridge (featureslist §28)
     SaleStockModule,

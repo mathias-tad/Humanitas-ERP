@@ -176,6 +176,9 @@ const InventoryPackagesPage = lazy(() => import("./pages/inventory/PackagesPage"
 const SalesOrdersPage = lazy(() => import("./pages/sales/SalesOrdersPage"));
 const SalesOrderPage = lazy(() => import("./pages/sales/SalesOrderPage"));
 const SalesSettingsPage = lazy(() => import("./pages/sales/SalesSettingsPage"));
+const InvoicesPage = lazy(() => import("./pages/invoicing/InvoicesPage"));
+const InvoicePage = lazy(() => import("./pages/invoicing/InvoicePage"));
+const InvoicingSettingsPage = lazy(() => import("./pages/invoicing/InvoicingSettingsPage"));
 const CrmOpportunitiesPage = lazy(() => import("./pages/crm/OpportunitiesPage"));
 const CrmActivitiesPage = lazy(() => import("./pages/crm/ActivitiesPage"));
 const CrmForecastPage = lazy(() => import("./pages/crm/ForecastPage"));
@@ -689,10 +692,19 @@ function AppRoutes() {
         <Route path="/sales" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrdersPage kind="quotations" /></PermissionRoute>} />
         <Route path="/sales/quotations" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrdersPage kind="quotations" /></PermissionRoute>} />
         <Route path="/sales/orders" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrdersPage kind="orders" /></PermissionRoute>} />
+        <Route path="/sales/to-invoice" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrdersPage kind="to_invoice" /></PermissionRoute>} />
         <Route path="/sales/orders/new" element={<PermissionRoute module="sales" permission="create_sales_orders"><SalesOrderPage /></PermissionRoute>} />
         <Route path="/sales/orders/:id" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrderPage /></PermissionRoute>} />
         <Route path="/sales/settings" element={<PermissionRoute module="sales" permission="view_sales_settings"><SalesSettingsPage /></PermissionRoute>} />
+        <Route path="/sales/invoices" element={<Navigate to="/invoicing/invoices" replace />} />
         <Route path="/sales/*" element={<ComingSoonModulePage moduleKey="sales" />} />
+        {/* Invoicing (featureslist §4 and §39): Sales builds on it. */}
+        <Route path="/invoicing" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicesPage tab="to_pay" /></PermissionRoute>} />
+        <Route path="/invoicing/invoices" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicesPage tab="to_pay" /></PermissionRoute>} />
+        <Route path="/invoicing/credit-notes" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicesPage tab="credit_notes" /></PermissionRoute>} />
+        <Route path="/invoicing/invoices/new" element={<PermissionRoute module="invoicing" permission="create_invoices"><InvoicePage /></PermissionRoute>} />
+        <Route path="/invoicing/invoices/:id" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicePage /></PermissionRoute>} />
+        <Route path="/invoicing/settings" element={<PermissionRoute module="invoicing" permission="view_invoicing_settings"><InvoicingSettingsPage /></PermissionRoute>} />
 
         <Route path="/pos" element={<ComingSoonModulePage moduleKey="pos" />} />
         <Route path="/pos/*" element={<ComingSoonModulePage moduleKey="pos" />} />

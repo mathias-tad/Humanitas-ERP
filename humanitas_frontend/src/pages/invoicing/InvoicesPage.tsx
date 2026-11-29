@@ -1,0 +1,194 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, BadgeCheck, Download, Loader2, Plus, Search } from 'lucide-react';
+import { toast } from 'sonner';
+import { PageHeader } from '@/components/design-system/PageHeader';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { LoadMore } from '@/components/platform/InfiniteList';
+import { useAuth } from '@/context/AuthContext';
+import { errorMessage } from '@/lib/errors';
+import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
+import { money } from '@/hooks/useSales';
+import {
+  DOCUMENT_LABELS, EIMS_LABELS, INVOICE_STATE_LABELS, PAYMENT_STATE_LABELS, downloadInvoicesCsv, dueText, invoiceTitle, paymentTone,
+  useInfiniteInvoices, useInvoiceCounts,
+  type EimsStatus, type InvoiceFilters, type InvoiceRow, type InvoiceState,
+} from '@/hooks/useInvoicing';
+
+type Tab = NonNullable<InvoiceFilters['tab']>;
+
+const STATE_STYLE: Record<InvoiceState, string> = {
+  draft: 'bg-slate-500/10 text-slate-700 border-slate-500/20',
+  posted: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20',
+  cancel: 'bg-rose-500/10 text-rose-700 border-rose-500/20',
+};
+
+export function InvoiceStateBadge({ state }: { state: InvoiceState }) {
+  return <Badge variant="outline" className={STATE_STYLE[state]}>{INVOICE_STATE_LABELS[state]}</Badge>;
+}
+
+/** The e-invoice status: registered (IRN), waiting, refused. Nothing when the company has no e-invoicing. */
+export function EimsBadge({ status, irn }: { status: EimsStatus; irn?: string | null }) {
+  if (status === 'not_required') return null;
+  const tone = status === 'registered' ? 'text-emerald-700' : status === 'failed' ? 'text-destructive' : status === 'cancelled' ? 'text-muted-foreground' : 'text-amber-700';
+  return (
+    <Badge variant="outline" className={`gap-1 ${tone}`} title={irn ? `IRN ${irn}` : undefined}>
+      {status === 'registered' && <BadgeCheck className="h-3 w-3" />} {EIMS_LABELS[status]}
+    </Badge>
+  );
+}
+
+const day = (v: string | null | undefined) => (v ? new Date(`${String(v).slice(0, 10)}T00:00:00`).toLocaleDateString() : '');
+const todayIso = () => new Date().toISOString().slice(0, 10);
+const isOpen = (r: InvoiceRow) => r.state === 'posted' && (r.payment_state === 'not_paid' || r.payment_state === 'partial');
+
+/**
+ * Customer invoices and credit notes (Odoo Invoicing -> Customers -> Invoices, and more): tabs for
+ * drafts, what is still to be paid and what is overdue, the receivable and overdue amounts, search
+ * by number, customer, source or IRN, the e-invoice status of each document and CSV export.
+ */
+export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab }) {
+  const navigate = useNavigate();
+  const { hasPermission } = useAuth();
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [search, setSearch] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => setTab(initialTab), [initialTab]);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const filters: InvoiceFilters = { tab, ...(debounced ? { search: debounced } : {}) };
+  const list = useInfiniteInvoices(filters);
+  const counts = useInvoiceCounts();
+  const today = todayIso();
+
+  const create = () => navigate('/invoicing/invoices/new');
+  const exportCsv = () => downloadInvoicesCsv(filters).catch((e) => toast.error(errorMessage(e)));
+  useShortcuts([
+    ...(hasPermission('create_invoices') ? [{ keys: 'n', description: 'New invoice', group: 'Invoicing', run: create }] : []),
+    { keys: '/', description: 'Search invoices', group: 'Invoicing', run: () => searchRef.current?.focus() },
+    ...(hasPermission('export_invoices') ? [{ keys: 'e', description: 'Export to CSV', group: 'Invoicing', run: exportCsv }] : []),
+  ]);
+
+  return (
+    <div className="space-y-4 p-6">
+      <PageHeader
+        title={tab === 'credit_notes' ? 'Credit Notes' : 'Invoices'}
+        description="Customer invoices and credit notes. Posting numbers them; with e-invoicing they are registered with MoR and cannot change afterwards."
+        actions={(
+          <div className="flex gap-2">
+            {hasPermission('export_invoices') && (
+              <Button variant="outline" onClick={exportCsv} title={shortcutHint('Export to CSV', 'e')}><Download className="mr-2 h-4 w-4" /> Export</Button>
+            )}
+            {hasPermission('create_invoices') && (
+              <Button onClick={create} title={shortcutHint('New invoice', 'n')}><Plus className="mr-2 h-4 w-4" /> New invoice</Button>
+            )}
+          </div>
+        )}
+      />
+
+      {counts.data && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <button type="button" className="rounded-lg border p-3 text-left hover:bg-muted/50" onClick={() => setTab('to_pay')}>
+            <p className="text-xs text-muted-foreground">Receivable</p>
+            <p className="text-lg font-semibold tabular-nums">{money(counts.data.receivable)}</p>
+            <p className="text-xs text-muted-foreground">{counts.data.to_pay} invoice{counts.data.to_pay === 1 ? '' : 's'} to be paid</p>
+          </button>
+          <button type="button" className="rounded-lg border p-3 text-left hover:bg-muted/50" onClick={() => setTab('overdue')}>
+            <p className="text-xs text-muted-foreground">Overdue</p>
+            <p className={`text-lg font-semibold tabular-nums ${Number(counts.data.overdue_amount) > 0 ? 'text-destructive' : ''}`}>{money(counts.data.overdue_amount)}</p>
+            <p className="text-xs text-muted-foreground">{counts.data.overdue} past their due date</p>
+          </button>
+          <button type="button" className="rounded-lg border p-3 text-left hover:bg-muted/50" onClick={() => setTab('drafts')}>
+            <p className="text-xs text-muted-foreground">Drafts</p>
+            <p className="text-lg font-semibold tabular-nums">{counts.data.drafts}</p>
+            <p className="text-xs text-muted-foreground">waiting to be posted</p>
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full max-w-sm">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input ref={searchRef} className="pl-8" placeholder="Number, customer, source or IRN" aria-label="Search invoices"
+            title={shortcutHint('Search', '/')} value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+          <TabsList>
+            <TabsTrigger value="to_pay">To pay{counts.data ? ` (${counts.data.to_pay})` : ''}</TabsTrigger>
+            <TabsTrigger value="overdue">Overdue{counts.data ? ` (${counts.data.overdue})` : ''}</TabsTrigger>
+            <TabsTrigger value="drafts">Drafts{counts.data ? ` (${counts.data.drafts})` : ''}</TabsTrigger>
+            <TabsTrigger value="credit_notes">Credit notes</TabsTrigger>
+            <TabsTrigger value="all">All</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
+      <div className="rounded-lg border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Number</TableHead>
+              <TableHead>Date</TableHead>
+              <TableHead>Customer</TableHead>
+              <TableHead>Due</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead className="text-right">Amount due</TableHead>
+              <TableHead>Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.isLoading && (
+              <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></TableCell></TableRow>
+            )}
+            {!list.isLoading && list.rows.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
+                  {debounced ? 'Nothing matches this search.' : tab === 'to_pay' ? 'Nothing to be paid. Posted invoices that are not fully paid show here.'
+                    : tab === 'overdue' ? 'Nothing overdue.' : tab === 'drafts' ? 'No drafts. Create an invoice, or invoice a confirmed sales order.' : 'No invoices yet.'}
+                </TableCell>
+              </TableRow>
+            )}
+            {list.rows.map((r) => (
+              <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(`/invoicing/invoices/${r.id}`)}>
+                <TableCell className="font-medium">
+                  {invoiceTitle(r)}
+                  {r.document_type !== 'INV' && <span className="block text-xs text-muted-foreground">{DOCUMENT_LABELS[r.document_type]}</span>}
+                  {r.origin && <span className="block text-xs text-muted-foreground">{r.origin}</span>}
+                </TableCell>
+                <TableCell>{day(r.invoice_date)}</TableCell>
+                <TableCell>{r.customer_name}</TableCell>
+                <TableCell className={r.days_overdue > 0 ? 'text-destructive' : ''}>
+                  {day(r.due_date)}
+                  {isOpen(r) && <span className="block text-xs">{dueText(r.due_date, today, true)}</span>}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {r.totals_stale ? <span className="inline-flex items-center gap-1 text-amber-600" title="The tax calculator was not reachable; the totals update when it is back"><AlertTriangle className="h-3 w-3" /> Pending</span> : `${money(r.amount_total)} ${r.currency}`}
+                </TableCell>
+                <TableCell className="text-right font-medium tabular-nums">{r.state === 'posted' ? money(r.amount_residual) : ''}</TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <InvoiceStateBadge state={r.state} />
+                    {r.state === 'posted' && (
+                      <Badge variant="outline" className={paymentTone(r.payment_state, r.days_overdue)}>{PAYMENT_STATE_LABELS[r.payment_state]}</Badge>
+                    )}
+                    <EimsBadge status={r.eims_status} irn={r.irn} />
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <LoadMore hasNextPage={!!list.hasNextPage} isFetchingNextPage={list.isFetchingNextPage} fetchNextPage={list.fetchNextPage}
+        loaded={list.rows.length} total={list.total} noun={tab === 'credit_notes' ? 'credit notes' : 'invoices'} />
+    </div>
+  );
+}

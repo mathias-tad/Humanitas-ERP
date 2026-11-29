@@ -141,3 +141,42 @@ export function orderAmounts(t: TaxResult['totals']) {
 
 /** A line's text for MoR (ProductDescription 100). */
 export const invoiceText = (name: string) => name.trim().slice(0, 100);
+
+// ── Invoicing (Sales builds on Invoicing, rule 30) ────────────────────────────────
+
+export const INVOICE_POLICIES = ['order', 'delivery'] as const;
+export type InvoicePolicy = (typeof INVOICE_POLICIES)[number];
+export type InvoiceStatus = 'no' | 'to_invoice' | 'invoiced';
+export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = { no: 'Nothing to invoice', to_invoice: 'To invoice', invoiced: 'Fully invoiced' };
+
+const q4 = (v: number) => Math.round(v * 10_000) / 10_000;
+
+/**
+ * How much of a line can be invoiced now: what was ordered, or (delivery policy) what was
+ * delivered, less what is already on an invoice. Services follow the ordered quantity (they do not
+ * ship). Negative when more was invoiced than delivered (a return): a credit note is due.
+ */
+export function toInvoice(line: { product_type?: string | null; quantity: number | string; qty_delivered?: number | string | null; qty_invoiced?: number | string | null }, policy: string): number {
+  const basis = policy === 'delivery' && line.product_type !== 'service' ? Number(line.qty_delivered ?? 0) : Number(line.quantity);
+  return q4(basis - Number(line.qty_invoiced ?? 0));
+}
+
+/** Odoo's invoice status: To invoice when any line has something to bill, Fully invoiced when every line is. */
+export function invoiceStatus(state: string, policy: string, lines: { display_type?: string | null; product_type?: string | null; quantity: number | string; qty_delivered?: number | string | null; qty_invoiced?: number | string | null }[]): InvoiceStatus {
+  if (state !== 'sale' && state !== 'done') return 'no';
+  const products = lines.filter((l) => !l.display_type);
+  if (products.some((l) => toInvoice(l, policy) > 0)) return 'to_invoice';
+  if (products.length && products.every((l) => Number(l.qty_invoiced ?? 0) >= Number(l.quantity))) return 'invoiced';
+  return 'no';
+}
+
+/** Why an invoice cannot be made from an order now, or null. */
+export function invoiceProblem(state: string, lines: { qty: number; left: number }[]): string | null {
+  if (state !== 'sale' && state !== 'done') return 'Only a confirmed sales order can be invoiced';
+  if (!lines.length) return 'There is nothing to invoice on this order yet';
+  for (const l of lines) {
+    if (!Number.isFinite(l.qty) || l.qty <= 0) return 'Quantities to invoice are more than zero';
+    if (l.qty > l.left + 1e-9) return `At most ${l.left} can be invoiced on a line`;
+  }
+  return null;
+}

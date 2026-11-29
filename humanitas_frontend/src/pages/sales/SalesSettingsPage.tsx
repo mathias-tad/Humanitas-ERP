@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
-import { useSalesSettings, useSaveSalesSettings, type SalesSettings } from '@/hooks/useSales';
+import { INVOICE_POLICY_LABELS, useSalesSettings, useSaveSalesSettings, type InvoicePolicy, type SalesSettings } from '@/hooks/useSales';
 
 const CREDIT: Record<SalesSettings['credit_limit_check'], string> = {
   off: 'Off: no check',
@@ -18,7 +18,7 @@ const CREDIT: Record<SalesSettings['credit_limit_check'], string> = {
   block: 'Block: only someone allowed to override can confirm',
 };
 
-/** Sales settings for the selected company (Odoo Sales -> Settings): quotation validity, credit check, locking, default terms. */
+/** Sales settings for the selected company (Odoo Sales -> Settings): quotation validity, credit check, locking, invoicing policy, default terms. */
 export default function SalesSettingsPage() {
   const { hasPermission } = useAuth();
   const settings = useSalesSettings();
@@ -30,7 +30,7 @@ export default function SalesSettingsPage() {
   if (!form) return <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   const submit = () => save.mutateAsync({
     quotation_validity_days: Number(form.quotation_validity_days), credit_limit_check: form.credit_limit_check,
-    lock_confirmed_orders: form.lock_confirmed_orders, default_terms: form.default_terms ?? '',
+    lock_confirmed_orders: form.lock_confirmed_orders, default_terms: form.default_terms ?? '', invoice_policy: form.invoice_policy ?? 'order',
   }).then(() => toast.success('Sales settings saved')).catch((e) => toast.error(errorMessage(e)));
 
   return (
@@ -57,6 +57,14 @@ export default function SalesSettingsPage() {
             <p className="text-xs text-muted-foreground">Nobody can change a locked order; unlocking needs lock_sales_orders.</p>
           </div>
           <Switch id="ss-lock" checked={form.lock_confirmed_orders} disabled={!canEdit} onCheckedChange={(v) => setForm({ ...form, lock_confirmed_orders: v })} />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Invoicing policy</Label>
+          <Select value={form.invoice_policy ?? 'order'} disabled={!canEdit} onValueChange={(v) => setForm({ ...form, invoice_policy: v as InvoicePolicy })}>
+            <SelectTrigger className="w-72" aria-label="Invoicing policy"><SelectValue /></SelectTrigger>
+            <SelectContent>{(Object.keys(INVOICE_POLICY_LABELS) as InvoicePolicy[]).map((k) => <SelectItem key={k} value={k}>{INVOICE_POLICY_LABELS[k]}</SelectItem>)}</SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">What new orders bill: everything ordered, or only what was delivered (services always bill what was ordered). Each order can change it.</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="ss-terms">Default terms and conditions</Label>

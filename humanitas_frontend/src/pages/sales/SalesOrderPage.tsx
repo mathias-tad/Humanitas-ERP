@@ -21,9 +21,9 @@ import { useSlot } from '@/lib/moduleSlots';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import { OrderStateBadge } from './SalesOrdersPage';
 import {
-  ORDER_STATE_LABELS, TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS, deliveredText, isQuotation, money, orderActions, previewOrder, toLineInputs,
+  INVOICE_POLICY_LABELS, ORDER_STATE_LABELS, TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS, deliveredText, isQuotation, money, orderActions, previewOrder, toLineInputs,
   useDeleteOrder, useOrder, useOrderAction, useSaveOrder,
-  type OrderAction, type OrderDetail, type OrderLine, type OrderState, type OrderTotals, type TransactionType,
+  type InvoicePolicy, type OrderAction, type OrderDetail, type OrderLine, type OrderState, type OrderTotals, type TransactionType,
 } from '@/hooks/useSales';
 
 type FormLine = Partial<OrderLine> & { key: string; price_typed?: boolean };
@@ -42,20 +42,21 @@ interface Header {
   commitment_date: string;
   customer_reference: string;
   payment_terms_days: string;
+  invoice_policy: InvoicePolicy | '';
   notes: string;
   terms: string;
 }
 
 const emptyHeader: Header = {
   customer_id: null, customer_label: null, transaction_type: 'B2C', price_list_id: null, validity_date: '', commitment_date: '',
-  customer_reference: '', payment_terms_days: '', notes: '', terms: '',
+  customer_reference: '', payment_terms_days: '', invoice_policy: '', notes: '', terms: '',
 };
 
 function headerOf(o: OrderDetail): Header {
   return {
     customer_id: o.customer_id, customer_label: o.customer_name, transaction_type: o.transaction_type, price_list_id: o.price_list_id,
     validity_date: dateOnly(o.validity_date), commitment_date: dateOnly(o.commitment_date), customer_reference: o.customer_reference ?? '',
-    payment_terms_days: String(o.payment_terms_days ?? ''), notes: o.notes ?? '', terms: o.terms ?? '',
+    payment_terms_days: String(o.payment_terms_days ?? ''), invoice_policy: o.invoice_policy ?? 'order', notes: o.notes ?? '', terms: o.terms ?? '',
   };
 }
 
@@ -156,6 +157,7 @@ export default function SalesOrderPage() {
         lines: toLineInputs(lines),
       } : {}),
       ...(header.commitment_date ? { commitment_date: header.commitment_date } : {}),
+      ...(header.invoice_policy ? { invoice_policy: header.invoice_policy } : {}),
       customer_reference: header.customer_reference, notes: header.notes, terms: header.terms,
     };
     try {
@@ -308,6 +310,13 @@ export default function SalesOrderPage() {
               <Input id="so-terms-days" type="number" min={0} max={365} value={header.payment_terms_days} disabled={!editable}
                 onChange={(e) => change({ payment_terms_days: e.target.value })} placeholder="From the customer" />
             </div>
+            <div className="space-y-1.5">
+              <Label>Invoicing policy</Label>
+              <Select value={header.invoice_policy || undefined} onValueChange={(v) => change({ invoice_policy: v as InvoicePolicy })} disabled={!notesEditable}>
+                <SelectTrigger aria-label="Invoicing policy"><SelectValue placeholder="From Sales Settings" /></SelectTrigger>
+                <SelectContent>{(Object.keys(INVOICE_POLICY_LABELS) as InvoicePolicy[]).map((k) => <SelectItem key={k} value={k}>{INVOICE_POLICY_LABELS[k]}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
             {o?.salesperson_name && (
               <div className="space-y-1.5"><Label>Salesperson</Label><Input value={o.salesperson_name} disabled /></div>
             )}
@@ -430,7 +439,7 @@ export default function SalesOrderPage() {
 
         <div className="space-y-4">
           {panels.map((p) => <p.Component key={p.id} orderId={o!.id} state={o!.state} />)}
-          {o && !panels.length && (state === 'sale' || state === 'done') && (
+          {o && !panels.some((p) => p.id === 'sale_stock.deliveries') && (state === 'sale' || state === 'done') && (
             <div className="rounded-lg border p-4 text-sm text-muted-foreground">Deliveries appear here when the company uses Inventory.</div>
           )}
           {o && (

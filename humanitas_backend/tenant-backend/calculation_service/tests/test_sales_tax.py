@@ -76,10 +76,15 @@ class TestRulesOfTheGuide(unittest.TestCase):
 
 
 class TestRounding(unittest.TestCase):
-    def test_half_up_per_component(self):
+    def test_bankers_rounding_per_component(self):
+        # MoR error 7012: amounts are rounded half to even (0.025 -> 0.02, 0.035 -> 0.04), never half-up.
         r = calculate([{"quantity": 1, "unit_price": "0.10", "discount_percent": 25}])
-        # discount 0.025 -> 0.03 (half-up, not banker's 0.02)
-        self.assertEqual(Decimal(r["lines"][0]["discount_amount"]), Decimal("0.03"))
+        self.assertEqual(Decimal(r["lines"][0]["discount_amount"]), Decimal("0.02"))
+        r = calculate([{"quantity": 1, "unit_price": "0.10", "discount_percent": 35}])
+        self.assertEqual(Decimal(r["lines"][0]["discount_amount"]), Decimal("0.04"))
+        # 0.125 -> 0.12 and 0.135 -> 0.14 (the cases MoR's integrators test)
+        self.assertEqual(Decimal(calculate([{"quantity": "0.125", "unit_price": 1, "tax_code": "VAT0"}])["lines"][0]["line_total"]), Decimal("0.12"))
+        self.assertEqual(Decimal(calculate([{"quantity": "0.135", "unit_price": 1, "tax_code": "VAT0"}])["lines"][0]["line_total"]), Decimal("0.14"))
 
     def test_line_vat_adds_up_to_document_vat(self):
         lines = [{"quantity": 1, "unit_price": "0.33"} for _ in range(3)]
@@ -88,9 +93,9 @@ class TestRounding(unittest.TestCase):
         self.assertEqual(sum(Decimal(x["tax_amount"]) for x in r["lines"]), Decimal(r["totals"]["vat"]))
         lines = [{"quantity": 1, "unit_price": "0.10"} for _ in range(7)]
         r = calculate(lines)
-        # taxable 0.70 -> VAT 0.105 -> 0.11; seven lines of 0.015 each cannot all round to 0.02
-        self.assertEqual(Decimal(r["totals"]["vat"]), Decimal("0.11"))
-        self.assertEqual(sum(Decimal(x["tax_amount"]) for x in r["lines"]), Decimal("0.11"))
+        # taxable 0.70 -> VAT 0.105 -> 0.10 (half to even); seven lines of 0.015 each cannot all round to 0.02
+        self.assertEqual(Decimal(r["totals"]["vat"]), Decimal("0.10"))
+        self.assertEqual(sum(Decimal(x["tax_amount"]) for x in r["lines"]), Decimal("0.10"))
 
     def test_empty_document(self):
         t = calculate([])["totals"]

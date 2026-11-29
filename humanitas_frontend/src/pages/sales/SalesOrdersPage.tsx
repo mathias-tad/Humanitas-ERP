@@ -13,11 +13,11 @@ import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import {
-  DELIVERY_LABELS, ORDER_STATE_LABELS, downloadOrdersCsv, money, useInfiniteOrders, useOrderCounts,
+  DELIVERY_LABELS, INVOICE_STATUS_LABELS, ORDER_STATE_LABELS, downloadOrdersCsv, money, useInfiniteOrders, useOrderCounts,
   type OrderFilters, type OrderState,
 } from '@/hooks/useSales';
 
-type Kind = 'quotations' | 'orders' | 'all';
+type Kind = 'quotations' | 'orders' | 'to_invoice' | 'all';
 
 const STATE_STYLE: Record<OrderState, string> = {
   draft: 'bg-slate-500/10 text-slate-700 border-slate-500/20',
@@ -35,7 +35,8 @@ const day = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateStrin
 
 /**
  * Quotations and sales orders (Odoo Sales -> Quotations / Orders, and more): one list with tabs,
- * search by number, customer or reference, delivery status, live totals and CSV export. Rows
+ * search by number, customer or reference, delivery and invoice status, orders to invoice, live
+ * totals and CSV export. Rows
  * open the order form. Salespeople see their own orders unless they may see everyone's.
  */
 export default function SalesOrdersPage({ kind: initialKind = 'quotations' }: { kind?: Kind }) {
@@ -51,7 +52,10 @@ export default function SalesOrdersPage({ kind: initialKind = 'quotations' }: { 
     return () => clearTimeout(t);
   }, [search]);
 
-  const filters: OrderFilters = { ...(kind !== 'all' ? { kind } : {}), ...(debounced ? { search: debounced } : {}) };
+  const filters: OrderFilters = {
+    ...(kind === 'to_invoice' ? { kind: 'orders', invoice_status: 'to_invoice' } : kind !== 'all' ? { kind } : {}),
+    ...(debounced ? { search: debounced } : {}),
+  };
   const list = useInfiniteOrders(filters);
   const counts = useOrderCounts(debounced ? { search: debounced } : {});
 
@@ -63,7 +67,7 @@ export default function SalesOrdersPage({ kind: initialKind = 'quotations' }: { 
     ...(hasPermission('export_sales_orders') ? [{ keys: 'e', description: 'Export to CSV', group: 'Sales', run: exportCsv }] : []),
   ]);
 
-  const title = kind === 'orders' ? 'Sales Orders' : kind === 'all' ? 'Quotations & Orders' : 'Quotations';
+  const title = kind === 'orders' ? 'Sales Orders' : kind === 'to_invoice' ? 'Orders to Invoice' : kind === 'all' ? 'Quotations & Orders' : 'Quotations';
   return (
     <div className="space-y-4 p-6">
       <PageHeader
@@ -91,6 +95,7 @@ export default function SalesOrdersPage({ kind: initialKind = 'quotations' }: { 
           <TabsList>
             <TabsTrigger value="quotations">Quotations{counts.data ? ` (${counts.data.quotations})` : ''}</TabsTrigger>
             <TabsTrigger value="orders">Sales orders{counts.data ? ` (${counts.data.orders})` : ''}</TabsTrigger>
+            <TabsTrigger value="to_invoice">To invoice{counts.data ? ` (${counts.data.to_invoice ?? 0})` : ''}</TabsTrigger>
             <TabsTrigger value="all">All</TabsTrigger>
           </TabsList>
         </Tabs>
@@ -104,7 +109,7 @@ export default function SalesOrdersPage({ kind: initialKind = 'quotations' }: { 
           <TableHeader>
             <TableRow>
               <TableHead>Number</TableHead>
-              <TableHead>{kind === 'orders' ? 'Order date' : 'Date'}</TableHead>
+              <TableHead>{kind === 'orders' || kind === 'to_invoice' ? 'Order date' : 'Date'}</TableHead>
               <TableHead>Customer</TableHead>
               <TableHead>Salesperson</TableHead>
               <TableHead className="text-right">Untaxed</TableHead>
@@ -119,7 +124,7 @@ export default function SalesOrdersPage({ kind: initialKind = 'quotations' }: { 
             {!list.isLoading && list.rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
-                  {debounced ? 'Nothing matches this search.' : kind === 'orders' ? 'No sales orders yet. Confirm a quotation to make one.' : 'No quotations yet. Create one to send your customer a price.'}
+                  {debounced ? 'Nothing matches this search.' : kind === 'to_invoice' ? 'Nothing to invoice. Confirmed orders with something to bill show here.' : kind === 'orders' ? 'No sales orders yet. Confirm a quotation to make one.' : 'No quotations yet. Create one to send your customer a price.'}
                 </TableCell>
               </TableRow>
             )}
@@ -139,6 +144,9 @@ export default function SalesOrdersPage({ kind: initialKind = 'quotations' }: { 
                     {o.delivery_status && o.delivery_status !== 'none' && (o.state === 'sale' || o.state === 'done') && (
                       <Badge variant="outline" className={o.delivery_status === 'full' ? 'text-emerald-700' : 'text-amber-700'}>{DELIVERY_LABELS[o.delivery_status]}</Badge>
                     )}
+                    {o.invoice_status && o.invoice_status !== 'no' && (
+                      <Badge variant="outline" className={o.invoice_status === 'invoiced' ? 'text-emerald-700' : 'text-sky-700'}>{INVOICE_STATUS_LABELS[o.invoice_status]}</Badge>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
@@ -147,7 +155,7 @@ export default function SalesOrdersPage({ kind: initialKind = 'quotations' }: { 
         </Table>
       </div>
       <LoadMore hasNextPage={!!list.hasNextPage} isFetchingNextPage={list.isFetchingNextPage} fetchNextPage={list.fetchNextPage}
-        loaded={list.rows.length} total={list.total} noun={kind === 'orders' ? 'orders' : 'quotations'} />
+        loaded={list.rows.length} total={list.total} noun={kind === 'orders' || kind === 'to_invoice' ? 'orders' : 'quotations'} />
     </div>
   );
 }

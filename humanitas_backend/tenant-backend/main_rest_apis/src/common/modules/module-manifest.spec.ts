@@ -18,7 +18,10 @@ describe('module map (rule 30)', () => {
   it('brings a module\'s bases along with it', () => {
     expect(dependenciesOf('inventory')).toEqual(['products']);
     expect([...withDependencies(['inventory'])].sort()).toEqual(['inventory', 'products']);
-    expect([...withDependencies(['sales'])].sort()).toEqual(['contacts', 'products', 'sales']);
+    // Sales builds on Invoicing (Odoo's sale depends on account), which builds on Products and Contacts.
+    expect([...withDependencies(['sales'])].sort()).toEqual(['contacts', 'invoicing', 'products', 'sales']);
+    expect([...withDependencies(['invoicing'])].sort()).toEqual(['contacts', 'invoicing', 'products']);
+    expect(dependentsOf('invoicing')).toEqual(['sales']);
     expect(dependentsOf('products')).toEqual(expect.arrayContaining(['inventory', 'sales', 'purchasing', 'pos']));
     expect(MODULE_FAMILIES.contacts).toEqual(expect.arrayContaining(['crm', 'sales', 'pos', 'accounting', 'purchasing', 'ecommerce', 'delivery']));
     expect(MODULE_FAMILIES.products).toContain('inventory');
@@ -35,7 +38,7 @@ describe('module map (rule 30)', () => {
   it('keeps each module\'s code inside the modules it depends on', () => {
     // A base module never imports a module built on it (Products never imports Inventory).
     const modulesDir = path.join(__dirname, '..', '..', 'modules');
-    const folder: Record<string, string> = { products: 'products', contacts: 'contacts', crm: 'crm', inventory: 'inventory', sales: 'sales' };
+    const folder: Record<string, string> = { products: 'products', contacts: 'contacts', crm: 'crm', inventory: 'inventory', sales: 'sales', invoicing: 'invoicing' };
     // Shared record plumbing (context, company/branch scope, CSV) lives in common/records.
     const offenders: string[] = [];
     for (const [key, dir] of Object.entries(folder)) {

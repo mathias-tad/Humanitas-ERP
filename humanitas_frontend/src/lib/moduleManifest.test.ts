@@ -15,6 +15,9 @@ describe('module map (rule 30)', () => {
 
   it('brings a module\'s bases along', () => {
     expect(dependenciesOf('inventory')).toEqual(['products']);
+    // Sales builds on Invoicing (Odoo's sale depends on account): a Sales tenant can invoice.
+    expect([...dependenciesOf('sales')].sort()).toEqual(['contacts', 'invoicing', 'products']);
+    expect(MODULE_FAMILIES.invoicing).toContain('sales');
     expect(MODULE_FAMILIES.products).toContain('inventory');
     expect(MODULE_FAMILIES.contacts).toEqual(expect.arrayContaining(['crm', 'sales', 'pos', 'accounting', 'purchasing', 'ecommerce', 'delivery']));
   });

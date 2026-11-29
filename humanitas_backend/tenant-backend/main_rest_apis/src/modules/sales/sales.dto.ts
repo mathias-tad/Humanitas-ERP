@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
-import { CREDIT_CHECKS, DISPLAY_TYPES, ORDER_STATES, TRANSACTION_TYPES } from './sales.rules';
+import { CREDIT_CHECKS, DISPLAY_TYPES, INVOICE_POLICIES, ORDER_STATES, TRANSACTION_TYPES } from './sales.rules';
 
 export class OrderLineDto {
   /** Keep an existing line's id so its delivered quantity stays with it. */
@@ -54,6 +54,10 @@ class OrderHeaderDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365)
   payment_terms_days?: number;
+
+  /** Bill what was ordered or what was delivered (default: Sales Settings). */
+  @IsOptional() @IsIn(INVOICE_POLICIES)
+  invoice_policy?: 'order' | 'delivery';
 
   @IsOptional() @IsString() @MaxLength(5000)
   notes?: string;
@@ -114,6 +118,10 @@ export class ListOrdersQueryDto {
   @IsOptional() @IsUUID()
   salesperson_id?: string;
 
+  /** Orders with something to invoice (to_invoice), fully invoiced, or nothing to invoice. */
+  @IsOptional() @IsIn(['no', 'to_invoice', 'invoiced'])
+  invoice_status?: string;
+
   @IsOptional() @IsDateString()
   from?: string;
 
@@ -150,4 +158,21 @@ export class UpdateSalesSettingsDto {
 
   @IsOptional() @IsString() @MaxLength(10000)
   default_terms?: string;
+
+  @IsOptional() @IsIn(INVOICE_POLICIES)
+  invoice_policy?: 'order' | 'delivery';
+}
+
+export class OrderInvoiceLineDto {
+  @IsUUID()
+  line_id!: string;
+
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0)
+  quantity!: number;
+}
+
+/** Create invoice from an order: empty lines = everything that can be invoiced now. */
+export class CreateOrderInvoiceDto {
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => OrderInvoiceLineDto) @ArrayMaxSize(999)
+  lines?: OrderInvoiceLineDto[];
 }

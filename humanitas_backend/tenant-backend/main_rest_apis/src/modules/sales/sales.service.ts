@@ -13,7 +13,7 @@ import { customerListId } from '../products/price-list-customers.service';
 import { SalesTaxClient } from './sales-tax.client';
 import { ORDER_PERMISSIONS, VIEW_ALL_SALES_ORDERS } from './sales.permissions';
 import {
-  STATE_LABELS, changesPrice, creditProblem, defaultTransactionType, deliveryStatus, invoiceText, isQuotation, linesProblem,
+  INVOICE_STATUS_LABELS, STATE_LABELS, changesPrice, creditProblem, defaultTransactionType, deliveryStatus, invoiceStatus, invoiceText, isQuotation, linesProblem,
   orderAmounts, statesOfKind, transitionProblem, validityDate,
   type OrderState, type TaxResult, type TransactionType,
 } from './sales.rules';
@@ -27,17 +27,29 @@ type SalesScope = CompanyScope & { mine: string | null };
 
 export const ENTITY = { order: 'sale_order', settings: 'sales_settings' } as const;
 const ADMIN_ROLES = ['owner', 'admin', 'administrator'];
+/**
+ * An order's invoice status, read live from its lines (Odoo's invoice_status): To invoice when a
+ * line has something to bill under the order's policy, Fully invoiced when every line is billed.
+ */
+const INVOICE_STATUS_SQL = `(CASE WHEN o.state NOT IN ('sale', 'done') THEN 'no'
+  WHEN EXISTS (SELECT 1 FROM sales_order_lines il LEFT JOIN products ip ON ip.id = il.product_id
+                WHERE il.order_id = o.id AND il.display_type IS NULL
+                  AND (CASE WHEN o.invoice_policy = 'delivery' AND COALESCE(ip.product_type, 'goods') <> 'service' THEN il.qty_delivered ELSE il.quantity END) > il.qty_invoiced)
+    THEN 'to_invoice'
+  WHEN NOT EXISTS (SELECT 1 FROM sales_order_lines il WHERE il.order_id = o.id AND il.display_type IS NULL AND il.qty_invoiced < il.quantity)
+    THEN 'invoiced'
+  ELSE 'no' END)`;
 const blank = (v: unknown) => (typeof v === 'string' ? v.trim() || null : v ?? null);
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Header columns a person may change, and which of them still change after confirmation. */
 const HEADER = ['transaction_type', 'price_list_id', 'validity_date', 'commitment_date', 'salesperson_id', 'customer_reference', 'origin',
-  'payment_terms_days', 'notes', 'terms'] as const;
-const AFTER_CONFIRM = ['commitment_date', 'salesperson_id', 'customer_reference', 'origin', 'notes', 'terms'] as const;
+  'payment_terms_days', 'invoice_policy', 'notes', 'terms'] as const;
+const AFTER_CONFIRM = ['commitment_date', 'salesperson_id', 'customer_reference', 'origin', 'invoice_policy', 'notes', 'terms'] as const;
 const LABELS: Record<string, string> = {
   transaction_type: 'Transaction type', price_list_id: 'Price list', validity_date: 'Expiry', commitment_date: 'Delivery date',
   salesperson_id: 'Salesperson', customer_reference: 'Customer reference', origin: 'Source', payment_terms_days: 'Payment terms (days)',
-  notes: 'Notes', terms: 'Terms and conditions', customer_name: 'Customer',
+  invoice_policy: 'Invoicing policy', notes: 'Notes', terms: 'Terms and conditions', customer_name: 'Customer',
 };
 
 /** A priced line, ready to store. */
@@ -133,7 +145,7 @@ export class SalesOrdersService {
     let s: Row | undefined;
     if (companyId) s = (await conn.query(`SELECT * FROM sales_settings WHERE company_id = $1 LIMIT 1`, [companyId]))[0];
     if (!s) s = (await conn.query(`SELECT * FROM sales_settings WHERE company_id IS NULL LIMIT 1`))[0];
-    return s ?? { quotation_validity_days: 30, credit_limit_check: 'warn', lock_confirmed_orders: false, default_terms: null };
+    return s ?? { quotation_validity_days: 30, credit_limit_check: 'warn', lock_confirmed_orders: false, default_terms: null, invoice_policy: 'order' };
   }
 
   private async customer(conn: Queryable, scope: SalesScope, id: string): Promise<Row> {
@@ -313,7 +325,8 @@ export class SalesOrdersService {
   async list(ctx: CatalogContext, q: ListOrdersQueryDto) {
     const { conn, scope } = await this.open(ctx);
     const states = q.state ? [q.state] : statesOfKind(q.kind);
-    const params: unknown[] = [states, q.customer_id ?? null, q.salesperson_id ?? null, q.search ? `%${q.search.trim()}%` : null, q.from ?? null, q.to ?? null];
+    const params: unknown[] = [states, q.customer_id ?? null, q.salesperson_id ?? null, q.search ? `%${q.search.trim()}%` : null, q.from ?? null, q.to ?? null,
+      q.invoice_status ?? null];
     const where = [
       '($1::text[] IS NULL OR o.state = ANY($1::text[]))',
       '($2::uuid IS NULL OR o.customer_id = $2)',
@@ -321,6 +334,7 @@ export class SalesOrdersService {
       '($4::text IS NULL OR o.name ILIKE $4 OR o.customer_name ILIKE $4 OR o.customer_reference ILIKE $4 OR o.origin ILIKE $4)',
       '($5::date IS NULL OR o.order_date::date >= $5)',
       '($6::date IS NULL OR o.order_date::date <= $6)',
+      `($7::text IS NULL OR ${INVOICE_STATUS_SQL} = $7)`,
     ];
     const f = companyFilter(scope, 'o', params.length + 1);
     if (f) { params.push(f.param); where.push(f.sql); }
@@ -332,7 +346,7 @@ export class SalesOrdersService {
     const data = await conn.query(
       `SELECT o.id, o.name, o.state, o.customer_id, o.customer_name, o.order_date, o.validity_date, o.commitment_date, o.confirmed_at,
               o.salesperson_id, u.full_name AS salesperson_name, o.currency, o.amount_untaxed, o.amount_tax, o.amount_total, o.totals_stale,
-              o.customer_reference, o.company_id, o.branch_id,
+              o.customer_reference, o.company_id, o.branch_id, o.invoice_policy, ${INVOICE_STATUS_SQL} AS invoice_status,
               (SELECT CASE WHEN count(*) FILTER (WHERE COALESCE(p.product_type, 'goods') <> 'service') = 0 THEN 'none'
                            WHEN COALESCE(sum(l.qty_delivered), 0) = 0 THEN 'nothing'
                            WHEN bool_and(l.qty_delivered >= l.quantity) FILTER (WHERE COALESCE(p.product_type, 'goods') <> 'service') THEN 'full'
@@ -345,11 +359,12 @@ export class SalesOrdersService {
       [...params, limit, (page - 1) * limit],
     );
     // Tab counts within everything else that is filtered (customer, salesperson, search, dates, scope).
-    const countParams = [null, ...params.slice(1)];
+    const countParams = [null, ...params.slice(1, 6), null, ...params.slice(7)];
     const [counts] = await conn.query(
       `SELECT count(*) FILTER (WHERE state IN ('draft', 'sent'))::int AS quotations,
               count(*) FILTER (WHERE state IN ('sale', 'done'))::int AS orders,
               count(*) FILTER (WHERE state = 'cancel')::int AS cancelled,
+              count(*) FILTER (WHERE ${INVOICE_STATUS_SQL} = 'to_invoice')::int AS to_invoice,
               COALESCE(sum(amount_total) FILTER (WHERE state IN ('sale', 'done')), 0) AS orders_total
          FROM sales_orders o ${w}`,
       countParams,
@@ -385,7 +400,11 @@ export class SalesOrdersService {
          LEFT JOIN contacts c ON c.id = $3`,
       [o.salesperson_id ?? null, o.price_list_id ?? null, o.customer_id],
     );
-    return { ...o, ...(extra ?? {}), lines, delivery_status: deliveryStatus(lines), state_label: STATE_LABELS[o.state as OrderState] };
+    const invoicing = invoiceStatus(o.state, o.invoice_policy, lines);
+    return {
+      ...o, ...(extra ?? {}), lines, delivery_status: deliveryStatus(lines), state_label: STATE_LABELS[o.state as OrderState],
+      invoice_status: invoicing, invoice_status_label: INVOICE_STATUS_LABELS[invoicing],
+    };
   }
 
   /** The order's history: every change, state move, delivery and note (featureslist §30). */
@@ -431,14 +450,14 @@ export class SalesOrdersService {
         `INSERT INTO sales_orders
            (name, customer_id, customer_name, customer_tin, customer_vat_number, transaction_type, price_list_id, currency, validity_date,
             commitment_date, salesperson_id, customer_reference, origin, payment_terms_days, notes, terms, company_id, branch_id,
-            created_by, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $19)
+            created_by, updated_by, invoice_policy)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $19, $20)
          RETURNING id, name`,
         [name, customer.id, customer.legal_name || customer.name, customer.tin ?? null, customer.vat_number ?? null, transactionType, list.id,
           list.currency, dto.validity_date ?? validityDate(today(), Number(settings.quotation_validity_days ?? 30)),
           dto.commitment_date ?? null, dto.salesperson_id ?? actor, blank(dto.customer_reference), blank(dto.origin),
           dto.payment_terms_days ?? Number(customer.payment_terms_days ?? 0), blank(dto.notes), blank(dto.terms) ?? settings.default_terms ?? null,
-          company ?? null, branch ?? null, actor],
+          company ?? null, branch ?? null, actor, dto.invoice_policy ?? settings.invoice_policy ?? 'order'],
       );
       await this.writeLines(m, o.id, priced);
       await this.writeTotals(m, o.id, res, actor);
@@ -654,9 +673,10 @@ export class SalesOrdersService {
 
   async exportCsv(ctx: CatalogContext, q: ListOrdersQueryDto): Promise<string> {
     const { data } = await this.list(ctx, { ...q, page: 1, limit: 200 });
-    const head = ['Number', 'Status', 'Date', 'Customer', 'Salesperson', 'Customer reference', 'Untaxed', 'Taxes', 'Total', 'Currency', 'Delivery'];
+    const head = ['Number', 'Status', 'Date', 'Customer', 'Salesperson', 'Customer reference', 'Untaxed', 'Taxes', 'Total', 'Currency', 'Delivery', 'Invoice'];
     const body = (data as Row[]).map((r) => [r.name, STATE_LABELS[r.state as OrderState] ?? r.state, String(r.order_date ?? '').slice(0, 10), r.customer_name,
-      r.salesperson_name ?? '', r.customer_reference ?? '', r.amount_untaxed, r.amount_tax, r.amount_total, r.currency, r.delivery_status ?? '']
+      r.salesperson_name ?? '', r.customer_reference ?? '', r.amount_untaxed, r.amount_tax, r.amount_total, r.currency, r.delivery_status ?? '',
+      INVOICE_STATUS_LABELS[r.invoice_status as keyof typeof INVOICE_STATUS_LABELS] ?? '']
       .map(csvCell).join(','));
     return [head.map(csvCell).join(','), ...body].join('\n');
   }
@@ -673,25 +693,27 @@ export class SalesOrdersService {
     const company = defaultRecordCompany(scope);
     const before = await this.settingsFor(conn, company);
     const row: Row = {};
-    for (const c of ['quotation_validity_days', 'credit_limit_check', 'lock_confirmed_orders', 'default_terms'] as const) {
+    for (const c of ['quotation_validity_days', 'credit_limit_check', 'lock_confirmed_orders', 'default_terms', 'invoice_policy'] as const) {
       if ((dto as Row)[c] !== undefined) row[c] = blank((dto as Row)[c]);
     }
     const cols = Object.keys(row);
     if (!cols.length) return before;
     // A company that changes a setting gets its own row (the shared row stays for the others).
     const [saved] = await conn.query(
-      `INSERT INTO sales_settings (company_id, quotation_validity_days, credit_limit_check, lock_confirmed_orders, default_terms, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $6)
+      `INSERT INTO sales_settings (company_id, quotation_validity_days, credit_limit_check, lock_confirmed_orders, default_terms, created_by, updated_by,
+                                   invoice_policy)
+       VALUES ($1, $2, $3, $4, $5, $6, $6, $7)
        ON CONFLICT (COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid))
        DO UPDATE SET ${cols.map((c) => `${c} = EXCLUDED.${c}`).join(', ')}, updated_by = EXCLUDED.updated_by, updated_at = now()
        RETURNING *`,
       [company, row.quotation_validity_days ?? before.quotation_validity_days, row.credit_limit_check ?? before.credit_limit_check,
         row.lock_confirmed_orders ?? before.lock_confirmed_orders, row.default_terms !== undefined ? row.default_terms : before.default_terms ?? null,
-        ctx.user?.sub ?? null],
+        ctx.user?.sub ?? null, row.invoice_policy ?? before.invoice_policy ?? 'order'],
     );
     await this.timeline.recordChanges(ctx.tenantId, {
       entityType: ENTITY.settings, entityId: String(saved.id), moduleKey: 'sales', before, after: saved,
-      fields: { quotation_validity_days: 'Quotation validity (days)', credit_limit_check: 'Credit limit check', lock_confirmed_orders: 'Lock confirmed orders', default_terms: 'Default terms' },
+      fields: { quotation_validity_days: 'Quotation validity (days)', credit_limit_check: 'Credit limit check', lock_confirmed_orders: 'Lock confirmed orders', default_terms: 'Default terms',
+        invoice_policy: 'Invoicing policy' },
       actorId: ctx.user?.sub, client: ctx.client,
     });
     return saved;

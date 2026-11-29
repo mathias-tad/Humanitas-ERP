@@ -11,8 +11,8 @@ master data list, tax calculation guide, error list, API mock collection, accred
 (Directive No. 1142), cybersecurity audit requirements, certificate guideline and support-center checklist.
 **When MoR sends a new version of any of them, update this file and rule 28 in the same commit.**
 
-Status: product catalog fields are implemented (migration `20261121000002_add_eims_fields_to_catalog.sql`).
-Everything else here is the target design for the Sales, POS, Invoicing and Receipts modules.
+Status: product catalog fields are implemented (migration `20261121000002_add_eims_fields_to_catalog.sql`); invoices, credit notes and payments carry every MoR column and are immutable once registered (`20261129000009_invoicing.sql`).
+Registration with MoR (onboarding, signing, counters, outbox, receipts, cancellation) is the next step; the rest here is the target design for POS and the online store.
 
 ---
 
@@ -43,7 +43,7 @@ not enums in code (the database CHECK on `products.tax_code` is the one exceptio
 | `unit` | PCS Pieces · KLG Kilogram · LTR Litre · MTR Metre · ROL Roll |
 | `tax_code` (line) | VAT15 15% · VAT0 zero-rated · VATEX exempt · TOT2 2% · TOT10 10% |
 | `withholding_code` | VATWH (B2G VAT withholding) · WTHOT 3% income withholding · WHOP2 2% |
-| `nature_of_supply` | goods · service (sent as `Goods` / `Service`) |
+| `nature_of_supply` | goods · service (sent lowercase: the live gateway rejects `Goods` / `Service`) |
 | `transaction_type` | B2C · B2B · B2G · G2B · G2C · G2G |
 | `document_type` | INV sales invoice · CRE credit memo · DEB debit memo · FIN final · MIX mixed · INC inter-company · PRF proforma · OVD overdue · INT interim · RTN retainer |
 | `cancellation_reason` | 1 duplicate · 2 data entry mistake · 3 order cancelled · 4 others (remark required) |
@@ -96,6 +96,8 @@ ExchangeRate · WithholdDetail { Type, Rate, PreTaxAmount, WithholdingAmount }.
 7. B2G only: VAT withheld = VAT × 50% — a real deduction from what the seller receives.
 8. 3% income withholding = (total amount − total discount) × 3% — **display only, never subtracted** from the grand total.
 9. Grand total = total amount − total discount + total excise + VAT = taxable + non-taxable + VAT.
+
+Rounding: every component is rounded to 2 decimals half to even (banker's rounding: 0.125 → 0.12, 0.135 → 0.14); MoR rejects other roundings with 7012. Totals are sums of rounded parts.
 
 Worked example (must be a unit test of the shared calculator): price 100,000 × 1, excise 12%, discount 10,000, VAT15, B2B →
 excise 12,000; taxable 102,000; VAT 15,300; 3% withholding 2,700 (display); grand total 117,300. Same sale as B2G → VAT withheld 7,650.
@@ -165,8 +167,8 @@ The API returns `eims_ready` and `eims_issues` for each product, and `GET /produ
 
 1. The master data list shows EUR with code `Br`; we use `EUR`.
 2. B2G VAT withholding: the tax guide says 50% of VAT; another integrator's notes cite 100% for some government buyers.
-3. Rounding: our rule 24 uses half-up per component; another integrator needed banker's rounding to pass 7012. Settle with sandbox tests.
+3. Rounding — settled: amounts are rounded half to even (banker's rounding); a live integration (tewosERP `l10n_et_eims`) was refused with 7012 until it did, and rule 24.7 now says so. Still to confirm in the sandbox: we compute VAT on the taxable total (tax guide §4.6) and spread it over the VAT lines by largest remainder, so line `TaxAmount`s add up to `TaxValue`; that integrator rounds each line's tax on its own and the document VAT on the taxable total, which can differ by a few cents. If MoR checks each line on its own, switch the spread to per-line rounding.
 4. `VAT15` is used by the API and tax guide but missing from the master tax code list.
 5. Units for services (hour, day) and trade units (dozen, quintal, pack) have no MoR code yet; ask MoR to add them, or convert to a coded unit.
-6. Nature-of-supply spelling (`Goods`/`Service` in the API, `goods`/`Service` in master data).
+6. Nature-of-supply spelling — settled: lowercase `goods` / `service` (the live gateway's schema refuses TitleCase).
 7. HS code format and when it becomes mandatory.

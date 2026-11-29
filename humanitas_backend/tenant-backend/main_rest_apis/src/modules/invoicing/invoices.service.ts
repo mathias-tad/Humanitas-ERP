@@ -1,0 +1,821 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { DatabaseService } from '../database/database.service';
+import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
+import { ModuleHooksService, type HookConnection } from '../../common/modules/module-hooks.service';
+import type { CatalogContext } from '../../common/records/record-context';
+import { csvCell } from '../../common/records/csv';
+import {
+  assertBranchAssignable, assertCompanyAssignable, companyFilter, defaultRecordBranch, defaultRecordCompany, isVisible,
+  resolveCompanyScope, type CompanyScope, type Queryable,
+} from '../../common/records/record-scope';
+import { TaxClient } from './tax.client';
+import {
+  DOCUMENT_LABELS, PAYMENT_STATE_LABELS, STATE_LABELS, buyerSnapshot, cancelProblem, coverage, creditNoteProblem, creditableQuantities,
+  daysOverdue, defaultTransactionType, dueDate, formatNumber, invoiceAmounts, linesProblem, paymentProblem, paymentState, paymentTerm,
+  postProblem, resetProblem, residual,
+  type DocumentType, type InvoiceState, type PaymentState, type TaxResult, type TransactionType,
+} from './invoicing.rules';
+import type {
+  CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateInvoiceDto, DraftFromSource, InvoiceLineDto, ListInvoicesQueryDto,
+  RegisterPaymentDto, UpdateInvoiceDto, UpdateInvoicingSettingsDto,
+} from './invoicing.dto';
+
+type Row = Record<string, any>;
+
+export const ENTITY = { invoice: 'invoice', payment: 'invoice_payment', settings: 'invoicing_settings' } as const;
+const blank = (v: unknown) => (typeof v === 'string' ? v.trim() || null : v ?? null);
+const today = () => new Date().toISOString().slice(0, 10);
+const n2 = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
+
+const HEADER = ['transaction_type', 'invoice_date', 'payment_terms_days', 'due_date', 'payment_mode', 'customer_reference', 'contract_number',
+  'salesperson_id', 'notes', 'terms'] as const;
+const LABELS: Record<string, string> = {
+  transaction_type: 'Transaction type', invoice_date: 'Invoice date', payment_terms_days: 'Payment terms (days)', due_date: 'Due date',
+  payment_mode: 'Payment mode', customer_reference: 'Customer reference', contract_number: 'Contract', salesperson_id: 'Salesperson',
+  notes: 'Notes', terms: 'Terms and conditions', customer_name: 'Customer',
+};
+
+/** A line ready to store: the product snapshot, the price and, once taxed, its figures. */
+interface StoredLine {
+  display_type: 'section' | 'note' | null;
+  product_id: string | null;
+  name: string;
+  item_code: string | null;
+  invoice_description: string | null;
+  uom_id: string | null;
+  unit_code: string | null;
+  nature_of_supply: string | null;
+  harmonization_code: string | null;
+  tax_code: string | null;
+  excise_rate: number;
+  quantity: number;
+  unit_price: number;
+  discount_percent: number;
+  source_line_id: string | null;
+  reversed_line_id?: string | null;
+  figures?: TaxResult['lines'][number];
+}
+
+export type InvoiceChange = 'created' | 'updated' | 'posted' | 'reset' | 'cancelled' | 'deleted' | 'paid' | 'payment_cancelled' | 'credited';
+
+/**
+ * Customer invoices, credit notes and payments (featureslist §4 and §39; Odoo Invoicing).
+ *
+ * A draft holds a customer, lines with the product's MoR fields snapshotted (rule 28) and figures
+ * from the one tax calculator (rule 8). Posting gives it the company's next number and fixes it;
+ * from then on corrections are credit notes. Payments are MoR sales receipts (CRV): more than
+ * zero, never more than what is due, and a payment is cancelled, never edited or deleted.
+ *
+ * Modules built on Invoicing make drafts from their documents with `createFromSource` and follow
+ * them on the `invoice.changed` hook (Sales updates its order's invoiced quantities); Invoicing
+ * never reads their tables. E-invoicing (MoR registration) plugs into `post` in the next step.
+ */
+@Injectable()
+export class InvoicesService {
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly timeline: ActivityTimelineService,
+    private readonly taxes: TaxClient,
+    private readonly hooks: ModuleHooksService,
+  ) {}
+
+  // ── Plumbing ───────────────────────────────────────────────────────────────────
+
+  async open(ctx: CatalogContext): Promise<{ conn: HookConnection; scope: CompanyScope }> {
+    const conn = await this.databaseService.getTenantConnectionById(ctx.tenantId);
+    const scope = await resolveCompanyScope(conn, ctx.user, ctx.companyHeader, ctx.branchHeader);
+    return { conn, scope };
+  }
+
+  private async findInvoice(conn: Queryable, scope: CompanyScope, id: string, lock = false): Promise<Row> {
+    const [inv] = await conn.query(`SELECT * FROM invoices WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [id]);
+    if (!inv || !isVisible(scope, inv.company_id, inv.branch_id)) throw new NotFoundException('That invoice was not found');
+    return inv;
+  }
+
+  private label(inv: Row) {
+    return inv.name ?? `Draft ${DOCUMENT_LABELS[inv.document_type as DocumentType]?.toLowerCase() ?? 'invoice'}`;
+  }
+
+  private record(ctx: CatalogContext, id: string, eventType: 'created' | 'updated' | 'deleted' | 'stage_changed' | 'note', summary: string, payload?: Row) {
+    return this.timeline.record(ctx.tenantId, {
+      entityType: ENTITY.invoice, entityId: id, eventType, moduleKey: 'invoicing', summary, payload, actorId: ctx.user?.sub, client: ctx.client,
+    });
+  }
+
+  private async changed(ctx: CatalogContext, conn: HookConnection, inv: Row, change: InvoiceChange) {
+    await this.hooks.notify('invoice.changed', {
+      tenantId: ctx.tenantId, ctx, conn, invoiceId: String(inv.id), documentType: inv.document_type, change,
+      sourceModel: inv.source_model ?? null, sourceId: inv.source_id ?? null,
+    });
+  }
+
+  /** The company's next number for a kind of document and year (INV/2026/00001). */
+  private async nextNumber(conn: Queryable, companyId: string | null, kind: 'INV' | 'CRE' | 'DEB' | 'PAY', day: string): Promise<string> {
+    const year = Number(day.slice(0, 4));
+    const fallback = { INV: 'INV', CRE: 'RINV', DEB: 'DINV', PAY: 'PAY' }[kind];
+    const [row] = await conn.query(
+      `INSERT INTO invoice_sequences (kind, prefix, year, next_number, company_id)
+       VALUES ($1, COALESCE((SELECT s.prefix FROM invoice_sequences s WHERE s.kind = $1 AND s.company_id IS NULL AND s.year = 0 LIMIT 1), $4), $2, 2, $3)
+       ON CONFLICT (kind, year, COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid))
+       DO UPDATE SET next_number = invoice_sequences.next_number + 1, updated_at = now()
+       RETURNING prefix, next_number - 1 AS n`,
+      [kind, year, companyId, fallback],
+    );
+    return formatNumber(String(row?.prefix ?? fallback), year, Number(row?.n ?? 1));
+  }
+
+  /** Invoicing settings for a company: its own row, else the shared row, else the defaults. */
+  async settingsFor(conn: Queryable, companyId: string | null): Promise<Row> {
+    let s: Row | undefined;
+    if (companyId) s = (await conn.query(`SELECT * FROM invoicing_settings WHERE company_id = $1 LIMIT 1`, [companyId]))[0];
+    if (!s) s = (await conn.query(`SELECT * FROM invoicing_settings WHERE company_id IS NULL LIMIT 1`))[0];
+    return s ?? { default_payment_mode: 'CASH', default_terms: null, payment_instructions: null };
+  }
+
+  private async customer(conn: Queryable, scope: CompanyScope, id: string): Promise<Row> {
+    const [c] = await conn.query(
+      `SELECT id, name, legal_name, tin, vat_number, phone, mobile, email, region, city, subcity, woreda, is_customer, is_active,
+              payment_terms_days, company_id
+         FROM contacts WHERE id = $1`,
+      [id],
+    );
+    if (!c || !isVisible(scope, c.company_id)) throw new NotFoundException('That customer was not found');
+    if (c.is_active === false) throw new BadRequestException(`${c.name} is archived; restore the contact first`);
+    return c;
+  }
+
+  private async buyer(conn: Queryable, c: Row) {
+    const codes: Row[] = await conn.query(`SELECT code, name FROM eims_codes WHERE list_name = 'region'`).catch(() => []);
+    return buyerSnapshot(c, codes.map((x) => ({ code: String(x.code), name: String(x.name) })));
+  }
+
+  private async checkUser(conn: Queryable, id: string | null | undefined): Promise<string | null> {
+    if (!id) return null;
+    const [u] = await conn.query(`SELECT id, full_name FROM users WHERE id = $1 AND COALESCE(is_active, true)`, [id]);
+    if (!u) throw new BadRequestException('That salesperson is not an active user');
+    return u.full_name ? String(u.full_name).slice(0, 100) : null;
+  }
+
+  // ── Lines and taxes ────────────────────────────────────────────────────────────
+
+  /** Snapshot each product's invoice fields; a line without a price takes the product's sales price. */
+  private async snapshotLines(conn: Queryable, scope: CompanyScope, lines: InvoiceLineDto[]): Promise<StoredLine[]> {
+    const withPrices = lines.map((l) => l);
+    const ids = [...new Set(lines.filter((l) => !l.display_type && l.product_id).map((l) => l.product_id as string))];
+    const products: Row[] = ids.length ? await conn.query(
+      `SELECT p.id, p.name, p.has_variants, p.is_active, p.can_be_sold, p.company_id, p.branch_id, p.item_code, p.sales_price,
+              p.tax_code, COALESCE(p.excise_rate, c.excise_rate, 0) AS excise_rate, COALESCE(p.invoice_description, p.name) AS invoice_description,
+              p.nature_of_supply, p.harmonization_code, p.uom_id, u.mor_code
+         FROM products p
+         LEFT JOIN product_categories c ON c.id = p.category_id
+         LEFT JOIN uoms u ON u.id = p.uom_id
+        WHERE p.id = ANY($1::uuid[])`,
+      [ids],
+    ) : [];
+    const byId = new Map(products.map((p) => [String(p.id), p]));
+    for (const l of withPrices) {
+      if (!l.display_type && (l.unit_price === undefined || l.unit_price === null)) {
+        const p = byId.get(String(l.product_id));
+        if (p) l.unit_price = Math.round(Number(p.sales_price ?? 0) * 100) / 100;
+      }
+    }
+    const problem = linesProblem(withPrices);
+    if (problem) throw new BadRequestException(problem);
+    return withPrices.map((l, i) => {
+      if (l.display_type) {
+        return { display_type: l.display_type, product_id: null, name: String(l.name ?? '').trim(), item_code: null, invoice_description: null,
+          uom_id: null, unit_code: null, nature_of_supply: null, harmonization_code: null, tax_code: null, excise_rate: 0, quantity: 0,
+          unit_price: 0, discount_percent: 0, source_line_id: null };
+      }
+      const p = byId.get(String(l.product_id));
+      if (!p || !isVisible(scope, p.company_id, p.branch_id)) throw new BadRequestException(`Line ${i + 1}: that product was not found in your company or branch`);
+      if (p.has_variants) throw new BadRequestException(`Line ${i + 1}: "${p.name}" has variants; choose one of them`);
+      if (p.is_active === false) throw new BadRequestException(`Line ${i + 1}: "${p.name}" is archived`);
+      const text = String(l.name ?? '').trim() || String(p.invoice_description ?? p.name);
+      return {
+        display_type: null, product_id: String(p.id), name: text, item_code: p.item_code ?? null, invoice_description: text.slice(0, 100),
+        uom_id: p.uom_id ?? null, unit_code: p.mor_code ?? null, nature_of_supply: p.nature_of_supply ?? null,
+        harmonization_code: p.harmonization_code ?? null, tax_code: String(p.tax_code ?? 'VAT15'), excise_rate: Number(p.excise_rate ?? 0),
+        quantity: Number(l.quantity), unit_price: Number(l.unit_price), discount_percent: Number(l.discount_percent ?? 0), source_line_id: null,
+      };
+    });
+  }
+
+  /** Taxes and totals from the calculation service; null when it cannot be reached. */
+  private async tax(ctx: CatalogContext, transactionType: TransactionType, lines: StoredLine[]): Promise<TaxResult | null> {
+    const products = lines.filter((l) => !l.display_type);
+    try {
+      const res = await this.taxes.calculate(ctx.tenantId, transactionType, products.map((l) => ({
+        quantity: l.quantity, unit_price: l.unit_price, discount_percent: l.discount_percent, excise_rate: l.excise_rate, tax_code: l.tax_code as string,
+      })));
+      products.forEach((l, i) => { l.figures = res.lines[i]; });
+      return res;
+    } catch (e) {
+      if (e instanceof ServiceUnavailableException) return null;
+      throw e;
+    }
+  }
+
+  private async writeLines(m: Queryable, invoiceId: string, lines: StoredLine[]) {
+    await m.query(`DELETE FROM invoice_lines WHERE invoice_id = $1`, [invoiceId]);
+    for (const [i, l] of lines.entries()) {
+      const f = l.figures;
+      await m.query(
+        `INSERT INTO invoice_lines
+           (invoice_id, sequence, display_type, product_id, name, item_code, invoice_description, uom_id, unit_code, nature_of_supply,
+            harmonization_code, tax_code, excise_rate, quantity, unit_price, discount_percent,
+            line_total, discount_amount, excise_amount, pre_tax_value, tax_amount, total, source_line_id, reversed_line_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)`,
+        [invoiceId, (i + 1) * 10, l.display_type, l.product_id, l.name, l.item_code, l.invoice_description, l.uom_id, l.unit_code,
+          l.nature_of_supply, l.harmonization_code, l.tax_code, l.excise_rate, l.quantity, l.unit_price, l.discount_percent,
+          f?.line_total ?? 0, f?.discount_amount ?? 0, f?.excise_amount ?? 0, f?.pre_tax_value ?? 0, f?.tax_amount ?? 0, f?.total ?? 0,
+          l.source_line_id ?? null, l.reversed_line_id ?? null],
+      );
+    }
+  }
+
+  private async writeTotals(m: Queryable, invoiceId: string, res: TaxResult | null, actor: string | null) {
+    if (!res) {
+      await m.query(`UPDATE invoices SET totals_stale = true, updated_by = $1, updated_at = now() WHERE id = $2`, [actor, invoiceId]);
+      return;
+    }
+    const a = invoiceAmounts(res.totals);
+    await m.query(
+      `UPDATE invoices SET amount_total_lines = $1, amount_discount = $2, amount_excise = $3, amount_untaxed = $4, amount_tax = $5,
+              amount_total = $6, amount_vat_withheld = $7, amount_income_withholding = $8, amount_due = $9,
+              amount_residual = GREATEST(0, $9::numeric - amount_paid - amount_credited), totals_stale = false, updated_by = $10, updated_at = now()
+        WHERE id = $11`,
+      [a.amount_total_lines, a.amount_discount, a.amount_excise, a.amount_untaxed, a.amount_tax, a.amount_total, a.amount_vat_withheld,
+        a.amount_income_withholding, a.amount_due, actor, invoiceId],
+    );
+  }
+
+  private async storedLines(conn: Queryable, invoiceId: string): Promise<Row[]> {
+    return conn.query(`SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY sequence, created_at`, [invoiceId]);
+  }
+
+  /** Stored lines as they are (snapshot kept), for taxing again. */
+  private asStored(rows: Row[]): StoredLine[] {
+    return rows.map((l) => ({
+      display_type: l.display_type ?? null, product_id: l.product_id ?? null, name: l.name, item_code: l.item_code ?? null,
+      invoice_description: l.invoice_description ?? null, uom_id: l.uom_id ?? null, unit_code: l.unit_code ?? null,
+      nature_of_supply: l.nature_of_supply ?? null, harmonization_code: l.harmonization_code ?? null, tax_code: l.tax_code ?? null,
+      excise_rate: Number(l.excise_rate ?? 0), quantity: Number(l.quantity ?? 0), unit_price: Number(l.unit_price ?? 0),
+      discount_percent: Number(l.discount_percent ?? 0), source_line_id: l.source_line_id ?? null, reversed_line_id: l.reversed_line_id ?? null,
+    }));
+  }
+
+  /**
+   * Lines a person sent for a draft: an existing line keeps its snapshot and source (a line made
+   * from an order keeps pointing at it) when its product is unchanged; new lines are snapshotted.
+   */
+  private async mergeLines(conn: Queryable, scope: CompanyScope, sent: InvoiceLineDto[], existing: Row[]): Promise<StoredLine[]> {
+    const before = new Map(existing.map((l) => [String(l.id), l]));
+    const fresh = await this.snapshotLines(conn, scope, sent.map((l) => ({ ...l })));
+    return fresh.map((l, i) => {
+      const old = sent[i].id ? before.get(sent[i].id as string) : undefined;
+      if (!old || l.display_type || old.product_id !== l.product_id) return l;
+      return { ...this.asStored([old])[0], name: l.name, invoice_description: l.invoice_description, quantity: l.quantity,
+        unit_price: l.unit_price, discount_percent: l.discount_percent };
+    });
+  }
+
+  private async refigure(ctx: CatalogContext, conn: HookConnection, inv: Row): Promise<boolean> {
+    const lines = this.asStored(await this.storedLines(conn, inv.id));
+    const res = await this.tax(ctx, inv.transaction_type, lines);
+    await conn.transaction(async (m: Queryable) => {
+      await this.writeLines(m, inv.id, lines);
+      await this.writeTotals(m, inv.id, res, ctx.user?.sub ?? null);
+    });
+    return !!res;
+  }
+
+  /** Recompute what is still owed and the payment state of a posted document. */
+  private async settle(m: Queryable, id: string) {
+    const [inv] = await m.query(`SELECT document_type, amount_due, amount_paid, amount_credited FROM invoices WHERE id = $1`, [id]);
+    if (!inv) return;
+    const state: PaymentState = paymentState(inv as never);
+    await m.query(
+      `UPDATE invoices SET amount_residual = $1, payment_state = $2, updated_at = now() WHERE id = $3`,
+      [residual(inv.amount_due, inv.amount_paid, inv.amount_credited), state, id],
+    );
+  }
+
+  // ── Read ───────────────────────────────────────────────────────────────────────
+
+  async list(ctx: CatalogContext, q: ListInvoicesQueryDto) {
+    const { conn, scope } = await this.open(ctx);
+    const params: unknown[] = [q.state ?? null, q.document_type ?? null, q.payment_state ?? null, q.customer_id ?? null,
+      q.search ? `%${q.search.trim()}%` : null, q.from ?? null, q.to ?? null, q.source_model ?? null, q.source_id ?? null];
+    const where = [
+      '($1::text IS NULL OR i.state = $1)',
+      '($2::text IS NULL OR i.document_type = $2)',
+      '($3::text IS NULL OR i.payment_state = $3)',
+      '($4::uuid IS NULL OR i.customer_id = $4)',
+      '($5::text IS NULL OR i.name ILIKE $5 OR i.customer_name ILIKE $5 OR i.origin ILIKE $5 OR i.customer_reference ILIKE $5 OR i.irn ILIKE $5)',
+      '($6::date IS NULL OR i.invoice_date >= $6)',
+      '($7::date IS NULL OR i.invoice_date <= $7)',
+      '($8::text IS NULL OR i.source_model = $8)',
+      '($9::uuid IS NULL OR i.source_id = $9)',
+    ];
+    if (q.filter === 'to_pay' || q.filter === 'overdue') where.push(`i.state = 'posted' AND i.payment_state IN ('not_paid', 'partial')`);
+    if (q.filter === 'overdue') where.push('i.due_date < CURRENT_DATE');
+    const f = companyFilter(scope, 'i', params.length + 1);
+    if (f) { params.push(f.param); where.push(f.sql); }
+    const w = `WHERE ${where.join(' AND ')}`;
+    const limit = Math.min(q.limit ?? 40, 200);
+    const page = q.page ?? 1;
+    const [{ total }] = await conn.query(`SELECT count(*)::int AS total FROM invoices i ${w}`, params);
+    const data = await conn.query(
+      `SELECT i.id, i.name, i.document_type, i.state, i.payment_state, i.customer_id, i.customer_name, i.invoice_date, i.due_date, i.origin,
+              i.source_model, i.source_id, i.currency, i.amount_untaxed, i.amount_tax, i.amount_total, i.amount_due, i.amount_residual,
+              i.eims_status, i.irn, i.totals_stale, i.company_id, i.branch_id, i.salesperson_name, i.reversed_invoice_id
+         FROM invoices i ${w}
+        ORDER BY i.invoice_date DESC, i.name DESC NULLS FIRST, i.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limit, (page - 1) * limit],
+    );
+    // Tab counts and what is owed, within the person's companies and branches.
+    const cf = companyFilter(scope, 'i', 1);
+    const [counts] = await conn.query(
+      `SELECT count(*) FILTER (WHERE state = 'draft')::int AS drafts,
+              count(*) FILTER (WHERE state = 'posted' AND payment_state IN ('not_paid', 'partial'))::int AS to_pay,
+              count(*) FILTER (WHERE state = 'posted' AND payment_state IN ('not_paid', 'partial') AND due_date < CURRENT_DATE)::int AS overdue,
+              COALESCE(sum(amount_residual) FILTER (WHERE state = 'posted' AND document_type <> 'CRE'), 0) AS receivable,
+              COALESCE(sum(amount_residual) FILTER (WHERE state = 'posted' AND document_type <> 'CRE' AND due_date < CURRENT_DATE), 0) AS overdue_amount
+         FROM invoices i ${cf ? `WHERE ${cf.sql}` : ''}`,
+      cf ? [cf.param] : [],
+    );
+    const day = today();
+    return {
+      data: (data as Row[]).map((r) => ({ ...r, days_overdue: r.state === 'posted' && ['not_paid', 'partial'].includes(r.payment_state) ? daysOverdue(r.due_date, day) : 0 })),
+      meta: { page, limit, total }, counts,
+    };
+  }
+
+  async get(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    let inv = await this.findInvoice(conn, scope, id);
+    if (inv.totals_stale && inv.state === 'draft') {
+      if (await this.refigure(ctx, conn, inv)) inv = await this.findInvoice(conn, scope, id);
+    }
+    return this.detail(conn, inv);
+  }
+
+  async detail(conn: Queryable, inv: Row) {
+    const lines = await conn.query(
+      `SELECT l.*, p.name AS product_name, p.sku, p.product_type, u.name AS uom_name
+         FROM invoice_lines l
+         LEFT JOIN products p ON p.id = l.product_id
+         LEFT JOIN uoms u ON u.id = l.uom_id
+        WHERE l.invoice_id = $1 ORDER BY l.sequence, l.created_at`,
+      [inv.id],
+    );
+    const payments = await conn.query(
+      `SELECT id, name, state, payment_date, amount, currency, payment_mode, transaction_number, cheque_number, bank_name, collector_name, memo,
+              balance_before, remaining_amount, coverage, eims_status, rrn, eims_error_code, eims_error_message, cancelled_at, cancel_reason
+         FROM invoice_payments WHERE invoice_id = $1 ORDER BY payment_date, created_at`,
+      [inv.id],
+    );
+    const notes = await conn.query(
+      `SELECT id, name, document_type, state, invoice_date, amount_total, amount_credited, reason, eims_status, irn
+         FROM invoices WHERE reversed_invoice_id = $1 ORDER BY created_at`,
+      [inv.id],
+    );
+    const [extra] = await conn.query(
+      `SELECT r.name AS reversed_invoice_name, r.irn AS reversed_invoice_irn, c.phone AS contact_phone, c.email AS contact_email,
+              u.full_name AS created_by_name
+         FROM (SELECT 1) one
+         LEFT JOIN invoices r ON r.id = $1
+         LEFT JOIN contacts c ON c.id = $2
+         LEFT JOIN users u ON u.id = $3`,
+      [inv.reversed_invoice_id ?? null, inv.customer_id, inv.created_by ?? null],
+    );
+    const day = today();
+    const open = inv.state === 'posted' && ['not_paid', 'partial'].includes(inv.payment_state);
+    return {
+      ...inv, ...(extra ?? {}), lines, payments, credit_notes: notes,
+      state_label: STATE_LABELS[inv.state as InvoiceState], document_label: DOCUMENT_LABELS[inv.document_type as DocumentType],
+      payment_state_label: PAYMENT_STATE_LABELS[inv.payment_state as PaymentState],
+      payment_term: paymentTerm(String(inv.invoice_date ?? day).slice(0, 10), inv.due_date ? String(inv.due_date).slice(0, 10) : null),
+      days_overdue: open ? daysOverdue(inv.due_date, day) : 0,
+    };
+  }
+
+  async timelineFor(ctx: CatalogContext, id: string, opts: { limit?: number; before?: string }) {
+    const { conn, scope } = await this.open(ctx);
+    await this.findInvoice(conn, scope, id);
+    return this.timeline.list(ctx.tenantId, ENTITY.invoice, id, opts);
+  }
+
+  // ── Write ──────────────────────────────────────────────────────────────────────
+
+  async create(ctx: CatalogContext, dto: CreateInvoiceDto) {
+    const { conn, scope } = await this.open(ctx);
+    const customer = await this.customer(conn, scope, dto.customer_id);
+    const salespersonName = await this.checkUser(conn, dto.salesperson_id ?? ctx.user?.sub ?? null).catch(() => null);
+    const company = dto.company_id !== undefined ? dto.company_id : defaultRecordCompany(scope);
+    assertCompanyAssignable(scope, company);
+    const branch = dto.branch_id !== undefined ? dto.branch_id : defaultRecordBranch(scope);
+    assertBranchAssignable(scope, branch);
+    const settings = await this.settingsFor(conn, company ?? null);
+    const transactionType = (dto.transaction_type ?? defaultTransactionType(customer)) as TransactionType;
+    const lines = await this.snapshotLines(conn, scope, dto.lines ?? []);
+    const res = await this.tax(ctx, transactionType, lines);
+    const day = dto.invoice_date?.slice(0, 10) ?? today();
+    const terms = dto.payment_terms_days ?? Number(customer.payment_terms_days ?? 0);
+    const buyer = await this.buyer(conn, customer);
+    const actor = ctx.user?.sub ?? null;
+    const id = await conn.transaction(async (m: Queryable) => {
+      const [inv] = await m.query(
+        `INSERT INTO invoices
+           (document_type, transaction_type, customer_id, customer_name, customer_tin, customer_vat_number, customer_region_code, customer_city,
+            customer_subcity, customer_wereda, customer_phone, customer_email, currency, invoice_date, due_date, payment_terms_days, payment_mode,
+            customer_reference, contract_number, salesperson_id, salesperson_name, notes, terms, company_id, branch_id, created_by, updated_by)
+         VALUES ('INV', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'ETB', $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $24)
+         RETURNING id`,
+        [transactionType, customer.id, buyer.customer_name, buyer.customer_tin, buyer.customer_vat_number, buyer.customer_region_code,
+          buyer.customer_city, buyer.customer_subcity, buyer.customer_wereda, buyer.customer_phone, buyer.customer_email, day,
+          dto.due_date ?? dueDate(day, terms), terms, dto.payment_mode ?? settings.default_payment_mode ?? 'CASH', blank(dto.customer_reference),
+          blank(dto.contract_number), dto.salesperson_id ?? actor, salespersonName, blank(dto.notes), blank(dto.terms) ?? settings.default_terms ?? null,
+          company ?? null, branch ?? null, actor],
+      );
+      await this.writeLines(m, inv.id, lines);
+      await this.writeTotals(m, inv.id, res, actor);
+      if (!customer.is_customer) await m.query(`UPDATE contacts SET is_customer = true, updated_at = now() WHERE id = $1`, [customer.id]);
+      return String(inv.id);
+    });
+    await this.record(ctx, id, 'created', `Draft invoice created for ${customer.name}`, { lines: lines.length });
+    return this.get(ctx, id);
+  }
+
+  /**
+   * A draft invoice from another module's document (Sales: an order). The lines come with their
+   * snapshot and prices from that document; only the taxes are computed here.
+   */
+  async createFromSource(ctx: CatalogContext, src: DraftFromSource) {
+    const { conn, scope } = await this.open(ctx);
+    const customer = await this.customer(conn, scope, src.customer_id);
+    const settings = await this.settingsFor(conn, src.company_id);
+    const lines: StoredLine[] = src.lines.map((l) => ({ ...l, reversed_line_id: null }));
+    const products = lines.filter((l) => !l.display_type);
+    if (!products.length) throw new BadRequestException('There is nothing to invoice');
+    const res = await this.tax(ctx, src.transaction_type, lines);
+    const day = today();
+    const buyer = await this.buyer(conn, customer);
+    const salespersonName = await this.checkUser(conn, src.salesperson_id).catch(() => null);
+    const actor = ctx.user?.sub ?? null;
+    const id = await conn.transaction(async (m: Queryable) => {
+      const [inv] = await m.query(
+        `INSERT INTO invoices
+           (document_type, transaction_type, customer_id, customer_name, customer_tin, customer_vat_number, customer_region_code, customer_city,
+            customer_subcity, customer_wereda, customer_phone, customer_email, currency, invoice_date, due_date, payment_terms_days, payment_mode,
+            source_model, source_id, origin, customer_reference, salesperson_id, salesperson_name, notes, terms, company_id, branch_id,
+            created_by, updated_by)
+         VALUES ('INV', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
+                 $26, $27, $27)
+         RETURNING id`,
+        [src.transaction_type, customer.id, buyer.customer_name, buyer.customer_tin, buyer.customer_vat_number, buyer.customer_region_code,
+          buyer.customer_city, buyer.customer_subcity, buyer.customer_wereda, buyer.customer_phone, buyer.customer_email, src.currency || 'ETB',
+          day, dueDate(day, src.payment_terms_days), src.payment_terms_days, settings.default_payment_mode ?? 'CASH', src.source_model, src.source_id,
+          src.origin.slice(0, 100), src.customer_reference, src.salesperson_id, salespersonName, src.notes, src.terms ?? settings.default_terms ?? null,
+          src.company_id, src.branch_id, actor],
+      );
+      await this.writeLines(m, inv.id, lines);
+      await this.writeTotals(m, inv.id, res, actor);
+      return String(inv.id);
+    });
+    await this.record(ctx, id, 'created', `Draft invoice created from ${src.origin}`, { lines: products.length, source: src.source_model });
+    const inv = await this.findInvoice(conn, scope, id);
+    await this.changed(ctx, conn, inv, 'created');
+    return this.detail(conn, inv);
+  }
+
+  async update(ctx: CatalogContext, id: string, dto: UpdateInvoiceDto) {
+    const { conn, scope } = await this.open(ctx);
+    const before = await this.findInvoice(conn, scope, id);
+    if (before.state !== 'draft') {
+      throw new BadRequestException(`${this.label(before)} is ${before.state === 'posted' ? 'posted; reset it to draft or issue a credit note' : 'cancelled'}`);
+    }
+    const row: Row = {};
+    for (const c of HEADER) if ((dto as Row)[c] !== undefined) row[c] = blank((dto as Row)[c]);
+    if (row.salesperson_id !== undefined) row.salesperson_name = await this.checkUser(conn, row.salesperson_id);
+    if (dto.customer_id && dto.customer_id !== before.customer_id) {
+      if (before.document_type !== 'INV') throw new BadRequestException('A credit note keeps the customer of its invoice');
+      const customer = await this.customer(conn, scope, dto.customer_id);
+      Object.assign(row, { customer_id: customer.id, ...(await this.buyer(conn, customer)) });
+      if (dto.transaction_type === undefined) row.transaction_type = defaultTransactionType(customer);
+    }
+    const day = String(row.invoice_date ?? before.invoice_date ?? today()).slice(0, 10);
+    if ((row.invoice_date !== undefined || row.payment_terms_days !== undefined) && dto.due_date === undefined) {
+      row.due_date = dueDate(day, Number(row.payment_terms_days ?? before.payment_terms_days ?? 0));
+    }
+    if (row.due_date && String(row.due_date).slice(0, 10) < day) throw new BadRequestException('The due date cannot be before the invoice date');
+    const merged = { ...before, ...row };
+    let lines: StoredLine[] | null = null;
+    let res: TaxResult | null = null;
+    if (dto.lines !== undefined || (row.transaction_type !== undefined && row.transaction_type !== before.transaction_type)) {
+      const stored = await this.storedLines(conn, id);
+      if (dto.lines !== undefined && before.document_type === 'CRE') {
+        throw new BadRequestException('Change what a credit note takes back by cancelling it and creating another from the invoice');
+      }
+      lines = dto.lines !== undefined ? await this.mergeLines(conn, scope, dto.lines, stored) : this.asStored(stored);
+      res = await this.tax(ctx, merged.transaction_type, lines);
+    }
+    const cols = Object.keys(row);
+    await conn.transaction(async (m: Queryable) => {
+      if (cols.length) {
+        await m.query(
+          `UPDATE invoices SET ${cols.map((c, i) => `${c} = $${i + 1}`).join(', ')}, updated_by = $${cols.length + 1}, updated_at = now()
+            WHERE id = $${cols.length + 2}`,
+          [...cols.map((c) => row[c]), ctx.user?.sub ?? null, id],
+        );
+      }
+      if (lines) {
+        await this.writeLines(m, id, lines);
+        await this.writeTotals(m, id, res, ctx.user?.sub ?? null);
+      }
+    });
+    const after = await this.findInvoice(conn, scope, id);
+    await this.timeline.recordChanges(ctx.tenantId, {
+      entityType: ENTITY.invoice, entityId: id, moduleKey: 'invoicing', before, after, fields: LABELS, actorId: ctx.user?.sub, client: ctx.client,
+    });
+    if (lines) {
+      await this.record(ctx, id, 'updated', `Lines of ${this.label(after)} updated (${lines.filter((l) => !l.display_type).length} products)`);
+      await this.changed(ctx, conn, after, 'updated');
+    }
+    return this.detail(conn, after);
+  }
+
+  /** Only a draft that never had a number can be deleted (the trigger refuses the rest). */
+  async remove(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const inv = await this.findInvoice(conn, scope, id);
+    if (inv.state !== 'draft' || inv.name) {
+      throw new BadRequestException('Only a draft that was never posted can be deleted; cancel it instead');
+    }
+    await conn.query(`DELETE FROM invoices WHERE id = $1`, [id]);
+    await this.record(ctx, id, 'deleted', `${this.label(inv)} deleted`);
+    await this.changed(ctx, conn, inv, 'deleted');
+    return { id, deleted: true };
+  }
+
+  // ── State ──────────────────────────────────────────────────────────────────────
+
+  /**
+   * Post a draft: it gets the company's next number (kept if it had one before a reset) and its
+   * due date, and what the customer owes is opened. A credit note settles its invoice at once.
+   */
+  async post(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    let inv = await this.findInvoice(conn, scope, id);
+    if (inv.totals_stale && inv.state === 'draft') {
+      if (!(await this.refigure(ctx, conn, inv))) {
+        throw new ServiceUnavailableException('The tax calculator is not reachable, so this invoice has no taxes yet; try again in a moment');
+      }
+      inv = await this.findInvoice(conn, scope, id);
+    }
+    const [{ n }] = await conn.query(`SELECT count(*)::int AS n FROM invoice_lines WHERE invoice_id = $1 AND display_type IS NULL`, [id]);
+    const problem = postProblem(inv as never, n);
+    if (problem) throw new BadRequestException(problem);
+    const actor = ctx.user?.sub ?? null;
+    const name = await conn.transaction(async (m: Queryable) => {
+      const locked = await this.findInvoice(m, scope, id, true);
+      if (locked.state !== 'draft') throw new ConflictException('Someone else just posted or cancelled this invoice');
+      const day = String(locked.invoice_date ?? today()).slice(0, 10);
+      const number = locked.name ?? await this.nextNumber(m, locked.company_id ?? null, locked.document_type, day);
+      await m.query(
+        `UPDATE invoices SET name = $1, state = 'posted', posted_at = now(), posted_by = $2, cancelled_at = NULL, cancel_reason = NULL,
+                due_date = COALESCE(due_date, $3::date), updated_by = $2, updated_at = now()
+          WHERE id = $4`,
+        [number, actor, dueDate(day, Number(locked.payment_terms_days ?? 0)), id],
+      );
+      if (locked.document_type === 'CRE' && locked.reversed_invoice_id) {
+        const [orig] = await m.query(`SELECT id, amount_residual FROM invoices WHERE id = $1 FOR UPDATE`, [locked.reversed_invoice_id]);
+        const applied = Math.min(n2(locked.amount_due), n2(orig?.amount_residual));
+        if (orig && applied > 0) {
+          await m.query(`UPDATE invoices SET amount_credited = amount_credited + $1, updated_at = now() WHERE id = $2`, [applied, orig.id]);
+          await m.query(`UPDATE invoices SET amount_credited = $1 WHERE id = $2`, [applied, id]);
+          await this.settle(m, orig.id);
+        }
+      }
+      await this.settle(m, id);
+      return number;
+    }).catch((e: unknown) => this.rethrow(e));
+    const posted = await this.findInvoice(conn, scope, id);
+    await this.record(ctx, id, 'stage_changed', `${DOCUMENT_LABELS[posted.document_type as DocumentType]} ${name} posted`, { amount_total: posted.amount_total });
+    await this.changed(ctx, conn, posted, 'posted');
+    if (posted.document_type === 'CRE' && posted.reversed_invoice_id) {
+      const orig = await this.findInvoice(conn, scope, posted.reversed_invoice_id);
+      await this.record(ctx, orig.id, 'note', `Credit note ${name} posted (${n2(posted.amount_total).toFixed(2)})`);
+    }
+    return this.get(ctx, id);
+  }
+
+  /** Undo what a credit note settled on its invoice (before it is reset or cancelled). */
+  private async unapplyCredit(m: Queryable, inv: Row) {
+    if (inv.document_type !== 'CRE' || !inv.reversed_invoice_id || n2(inv.amount_credited) <= 0) return;
+    await m.query(`UPDATE invoices SET amount_credited = GREATEST(0, amount_credited - $1), updated_at = now() WHERE id = $2`,
+      [n2(inv.amount_credited), inv.reversed_invoice_id]);
+    await m.query(`UPDATE invoices SET amount_credited = 0 WHERE id = $1`, [inv.id]);
+    await this.settle(m, inv.reversed_invoice_id);
+  }
+
+  async resetToDraft(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const inv = await this.findInvoice(conn, scope, id);
+    const problem = resetProblem(inv as never);
+    if (problem) throw new BadRequestException(problem);
+    await conn.transaction(async (m: Queryable) => {
+      await this.unapplyCredit(m, inv);
+      await m.query(
+        `UPDATE invoices SET state = 'draft', posted_at = NULL, posted_by = NULL, payment_state = 'not_paid', updated_by = $1, updated_at = now()
+          WHERE id = $2`,
+        [ctx.user?.sub ?? null, id],
+      );
+      await this.settle(m, id);
+    });
+    await this.record(ctx, id, 'stage_changed', `${inv.name} reset to draft`);
+    await this.changed(ctx, conn, inv, 'reset');
+    return this.get(ctx, id);
+  }
+
+  async cancel(ctx: CatalogContext, id: string, dto: CancelInvoiceDto = {}) {
+    const { conn, scope } = await this.open(ctx);
+    const inv = await this.findInvoice(conn, scope, id);
+    const problem = cancelProblem(inv as never);
+    if (problem) throw new BadRequestException(problem);
+    await conn.transaction(async (m: Queryable) => {
+      await this.unapplyCredit(m, inv);
+      await m.query(
+        `UPDATE invoices SET state = 'cancel', cancelled_at = now(), cancel_reason = $1, amount_residual = 0, updated_by = $2, updated_at = now()
+          WHERE id = $3`,
+        [blank(dto.reason), ctx.user?.sub ?? null, id],
+      );
+    });
+    await this.record(ctx, id, 'stage_changed', `${this.label(inv)} cancelled${dto.reason ? `: ${dto.reason}` : ''}`);
+    await this.changed(ctx, conn, inv, 'cancelled');
+    return this.get(ctx, id);
+  }
+
+  /**
+   * A draft credit note against a posted invoice (Odoo "Credit note"; MoR CRE with the invoice as
+   * RelatedDocument). It copies the invoice's lines, prices and snapshot; quantities default to
+   * everything still creditable.
+   */
+  async creditNote(ctx: CatalogContext, id: string, dto: CreateCreditNoteDto) {
+    const { conn, scope } = await this.open(ctx);
+    const inv = await this.findInvoice(conn, scope, id);
+    const lines = await this.storedLines(conn, id);
+    const credited: Row[] = await conn.query(
+      `SELECT l.reversed_line_id, l.quantity FROM invoice_lines l JOIN invoices c ON c.id = l.invoice_id
+        WHERE c.reversed_invoice_id = $1 AND c.document_type = 'CRE' AND c.state <> 'cancel'`,
+      [id],
+    );
+    const left = creditableQuantities(lines as never, credited as never);
+    const problem = creditNoteProblem(inv as never, dto.lines, left, dto.reason);
+    if (problem) throw new BadRequestException(problem);
+    const wanted = new Map((dto.lines ?? [...left.entries()].map(([line_id, quantity]) => ({ line_id, quantity }))).map((w) => [w.line_id, Number(w.quantity)]));
+    const noteLines: StoredLine[] = this.asStored(lines)
+      .map((l, i) => ({ ...l, reversed_line_id: String(lines[i].id) }))
+      .filter((l) => l.display_type ? false : (wanted.get(String(l.reversed_line_id)) ?? 0) > 0)
+      .map((l) => ({ ...l, quantity: wanted.get(String(l.reversed_line_id)) as number }));
+    const res = await this.tax(ctx, inv.transaction_type, noteLines);
+    const actor = ctx.user?.sub ?? null;
+    const day = dto.invoice_date?.slice(0, 10) ?? today();
+    const noteId = await conn.transaction(async (m: Queryable) => {
+      const [note] = await m.query(
+        `INSERT INTO invoices
+           (document_type, transaction_type, customer_id, customer_name, customer_tin, customer_vat_number, customer_id_type, customer_id_number,
+            customer_region_code, customer_city, customer_subcity, customer_wereda, customer_phone, customer_email, currency, exchange_rate,
+            invoice_date, due_date, payment_terms_days, payment_mode, source_model, source_id, origin, reversed_invoice_id, reason, related_irn,
+            customer_reference, contract_number, salesperson_id, salesperson_name, company_id, branch_id, created_by, updated_by)
+         SELECT 'CRE', transaction_type, customer_id, customer_name, customer_tin, customer_vat_number, customer_id_type, customer_id_number,
+                customer_region_code, customer_city, customer_subcity, customer_wereda, customer_phone, customer_email, currency, exchange_rate,
+                $2::date, $2::date, 0, payment_mode, source_model, source_id, name, id, $3, irn,
+                customer_reference, contract_number, salesperson_id, salesperson_name, company_id, branch_id, $4, $4
+           FROM invoices WHERE id = $1
+         RETURNING id`,
+        [id, day, String(dto.reason).trim(), actor],
+      );
+      await this.writeLines(m, note.id, noteLines);
+      await this.writeTotals(m, note.id, res, actor);
+      return String(note.id);
+    });
+    await this.record(ctx, noteId, 'created', `Draft credit note for ${inv.name}: ${String(dto.reason).trim()}`);
+    await this.record(ctx, id, 'note', `Credit note drafted: ${String(dto.reason).trim()}`);
+    const note = await this.findInvoice(conn, scope, noteId);
+    await this.changed(ctx, conn, note, 'credited');
+    return this.detail(conn, note);
+  }
+
+  // ── Payments ───────────────────────────────────────────────────────────────────
+
+  /** A payment against a posted document (MoR sales receipt; on a credit note: a refund). */
+  async registerPayment(ctx: CatalogContext, id: string, dto: RegisterPaymentDto) {
+    const { conn, scope } = await this.open(ctx);
+    await this.findInvoice(conn, scope, id);
+    const actor = ctx.user?.sub ?? null;
+    const paymentId = await conn.transaction(async (m: Queryable) => {
+      const inv = await this.findInvoice(m, scope, id, true);
+      const problem = paymentProblem(dto.amount, inv.amount_residual, inv.state);
+      if (problem) throw new BadRequestException(problem);
+      const day = dto.payment_date?.slice(0, 10) ?? today();
+      if (day < String(inv.invoice_date).slice(0, 10)) throw new BadRequestException('A payment cannot be dated before its invoice');
+      const amount = n2(dto.amount);
+      const before = n2(inv.amount_residual);
+      const remaining = n2(before - amount);
+      const name = await this.nextNumber(m, inv.company_id ?? null, 'PAY', day);
+      const [p] = await m.query(
+        `INSERT INTO invoice_payments
+           (name, invoice_id, payment_date, amount, currency, payment_mode, transaction_number, cheque_number, bank_name, account_number,
+            collector_name, memo, balance_before, remaining_amount, coverage, company_id, branch_id, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18)
+         RETURNING id`,
+        [name, id, day, amount, inv.currency, dto.payment_mode ?? inv.payment_mode ?? 'CASH', blank(dto.transaction_number), blank(dto.cheque_number),
+          blank(dto.bank_name), blank(dto.account_number), blank(dto.collector_name), blank(dto.memo), before, Math.max(0, remaining),
+          coverage(remaining), inv.company_id ?? null, inv.branch_id ?? null, actor],
+      );
+      await m.query(`UPDATE invoices SET amount_paid = amount_paid + $1, updated_by = $2, updated_at = now() WHERE id = $3`, [amount, actor, id]);
+      await this.settle(m, id);
+      return String(p.id);
+    }).catch((e: unknown) => this.rethrow(e));
+    const inv = await this.findInvoice(conn, scope, id);
+    const [p] = await conn.query(`SELECT name, amount, payment_mode FROM invoice_payments WHERE id = $1`, [paymentId]);
+    await this.record(ctx, id, 'note', `Payment ${p.name} of ${n2(p.amount).toFixed(2)} ${inv.currency} registered (${p.payment_mode}); ${PAYMENT_STATE_LABELS[inv.payment_state as PaymentState]}`);
+    await this.changed(ctx, conn, inv, 'paid');
+    return this.get(ctx, id);
+  }
+
+  async cancelPayment(ctx: CatalogContext, paymentId: string, dto: CancelPaymentDto = {}) {
+    const { conn, scope } = await this.open(ctx);
+    const [p] = await conn.query(`SELECT * FROM invoice_payments WHERE id = $1`, [paymentId]);
+    if (!p || !isVisible(scope, p.company_id, p.branch_id)) throw new NotFoundException('That payment was not found');
+    if (p.state === 'cancelled') throw new BadRequestException('This payment is already cancelled');
+    if (p.rrn) throw new BadRequestException(`Payment ${p.name} has a MoR receipt (RRN ${p.rrn}) and cannot be cancelled`);
+    await conn.transaction(async (m: Queryable) => {
+      await m.query(
+        `UPDATE invoice_payments SET state = 'cancelled', cancelled_at = now(), cancel_reason = $1, updated_by = $2, updated_at = now() WHERE id = $3`,
+        [blank(dto.reason), ctx.user?.sub ?? null, paymentId],
+      );
+      await m.query(`UPDATE invoices SET amount_paid = GREATEST(0, amount_paid - $1), updated_at = now() WHERE id = $2`, [n2(p.amount), p.invoice_id]);
+      await this.settle(m, p.invoice_id);
+    });
+    const inv = await this.findInvoice(conn, scope, p.invoice_id);
+    await this.record(ctx, inv.id, 'note', `Payment ${p.name} of ${n2(p.amount).toFixed(2)} cancelled${dto.reason ? `: ${dto.reason}` : ''}`);
+    await this.changed(ctx, conn, inv, 'payment_cancelled');
+    return this.get(ctx, inv.id);
+  }
+
+  async exportCsv(ctx: CatalogContext, q: ListInvoicesQueryDto): Promise<string> {
+    const { data } = await this.list(ctx, { ...q, page: 1, limit: 200 });
+    const head = ['Number', 'Type', 'Status', 'Payment', 'Date', 'Due', 'Customer', 'Source', 'Untaxed', 'Taxes', 'Total', 'Due amount', 'Currency', 'IRN'];
+    const body = (data as Row[]).map((r) => [r.name ?? 'Draft', DOCUMENT_LABELS[r.document_type as DocumentType] ?? r.document_type,
+      STATE_LABELS[r.state as InvoiceState] ?? r.state, PAYMENT_STATE_LABELS[r.payment_state as PaymentState] ?? r.payment_state,
+      String(r.invoice_date ?? '').slice(0, 10), String(r.due_date ?? '').slice(0, 10), r.customer_name, r.origin ?? '', r.amount_untaxed,
+      r.amount_tax, r.amount_total, r.amount_residual, r.currency, r.irn ?? ''].map(csvCell).join(','));
+    return [head.map(csvCell).join(','), ...body].join('\n');
+  }
+
+  // ── Settings ───────────────────────────────────────────────────────────────────
+
+  async getSettings(ctx: CatalogContext) {
+    const { conn, scope } = await this.open(ctx);
+    return this.settingsFor(conn, defaultRecordCompany(scope));
+  }
+
+  async updateSettings(ctx: CatalogContext, dto: UpdateInvoicingSettingsDto) {
+    const { conn, scope } = await this.open(ctx);
+    const company = defaultRecordCompany(scope);
+    const before = await this.settingsFor(conn, company);
+    const row: Row = {};
+    for (const c of ['default_payment_mode', 'default_terms', 'payment_instructions'] as const) if ((dto as Row)[c] !== undefined) row[c] = blank((dto as Row)[c]);
+    if (!Object.keys(row).length) return before;
+    const pick = (c: string) => (row[c] !== undefined ? row[c] : before[c] ?? null);
+    const [saved] = await conn.query(
+      `INSERT INTO invoicing_settings (company_id, default_payment_mode, default_terms, payment_instructions, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $5)
+       ON CONFLICT (COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid))
+       DO UPDATE SET default_payment_mode = EXCLUDED.default_payment_mode, default_terms = EXCLUDED.default_terms,
+                     payment_instructions = EXCLUDED.payment_instructions, updated_by = EXCLUDED.updated_by, updated_at = now()
+       RETURNING *`,
+      [company, pick('default_payment_mode') ?? 'CASH', pick('default_terms'), pick('payment_instructions'), ctx.user?.sub ?? null],
+    );
+    await this.timeline.recordChanges(ctx.tenantId, {
+      entityType: ENTITY.settings, entityId: String(saved.id), moduleKey: 'invoicing', before, after: saved,
+      fields: { default_payment_mode: 'Default payment mode', default_terms: 'Default terms', payment_instructions: 'Payment instructions' },
+      actorId: ctx.user?.sub, client: ctx.client,
+    });
+    return saved;
+  }
+
+  private rethrow(e: unknown): never {
+    const err = e as { code?: string; constraint?: string; message?: string };
+    if (err?.code === '23505' && (err.constraint === 'uq_invoices_name' || err.constraint === 'uq_invoice_payments_name')) {
+      throw new ConflictException('Another document already has this number; try again');
+    }
+    // The legal-document triggers explain themselves (registered, posted, payments never deleted).
+    if (err?.code === '23514' && err.message && !err.message.startsWith('new row')) throw new BadRequestException(err.message);
+    throw e;
+  }
+}

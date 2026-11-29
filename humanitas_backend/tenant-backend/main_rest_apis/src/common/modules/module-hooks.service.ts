@@ -30,6 +30,16 @@ export interface HookEvents {
   'sale.cancel': { tenantId: string; conn: HookConnection; orderId: string; orderName: string };
   /** A sales order was cancelled. */
   'sale.cancelled': { tenantId: string; ctx: CatalogContext; conn: HookConnection; orderId: string; orderName: string };
+  /**
+   * An invoice or credit note was created, changed, posted, reset, cancelled, deleted, paid or
+   * credited (Invoicing). sourceModel/sourceId name the document it was made from (Sales: an
+   * order), so the module that made it can follow it (invoiced and paid amounts).
+   */
+  'invoice.changed': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection; invoiceId: string; documentType: string;
+    change: 'created' | 'updated' | 'posted' | 'reset' | 'cancelled' | 'deleted' | 'paid' | 'payment_cancelled' | 'credited';
+    sourceModel: string | null; sourceId: string | null;
+  };
   /** A transfer was marked done and its stock moved (Inventory). */
   'inventory.transfer.done': {
     tenantId: string; ctx: CatalogContext; conn: HookConnection; transferId: string; transferType: string; step: string | null; name: string;

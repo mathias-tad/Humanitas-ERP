@@ -1,0 +1,637 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, Heading, Loader2, Plus, ReceiptText, Save, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { EntityPicker } from '@/components/platform/EntityPicker';
+import { TimelinePanel } from '@/components/platform/TimelinePanel';
+import { useAuth } from '@/context/AuthContext';
+import { errorMessage } from '@/lib/errors';
+import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
+import { TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS, money } from '@/hooks/useSales';
+import {
+  PAYMENT_MODES, PAYMENT_MODE_LABELS, PAYMENT_STATE_LABELS, dueText, invoiceActions, invoiceTitle, paymentTone, toInvoiceLineInputs,
+  useCancelPayment, useCreditNote, useDeleteInvoice, useInvoice, useInvoiceAction, useRegisterPayment, useSaveInvoice,
+  type InvoiceAction, type InvoiceDetail, type InvoiceLine, type InvoicePayment, type TransactionType,
+} from '@/hooks/useInvoicing';
+import { EimsBadge, InvoiceStateBadge } from './InvoicesPage';
+
+type FormLine = Partial<InvoiceLine> & { key: string };
+let seq = 0;
+const newKey = () => `il${++seq}`;
+const dateOnly = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : '');
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+interface Header {
+  customer_id: string | null;
+  customer_label: string | null;
+  transaction_type: TransactionType;
+  invoice_date: string;
+  payment_terms_days: string;
+  due_date: string;
+  payment_mode: string;
+  customer_reference: string;
+  notes: string;
+  terms: string;
+}
+
+const emptyHeader = (): Header => ({
+  customer_id: null, customer_label: null, transaction_type: 'B2C', invoice_date: todayIso(), payment_terms_days: '', due_date: '',
+  payment_mode: 'CASH', customer_reference: '', notes: '', terms: '',
+});
+
+function headerOf(i: InvoiceDetail): Header {
+  return {
+    customer_id: i.customer_id, customer_label: i.customer_name, transaction_type: i.transaction_type, invoice_date: dateOnly(i.invoice_date),
+    payment_terms_days: String(i.payment_terms_days ?? ''), due_date: dateOnly(i.due_date), payment_mode: i.payment_mode ?? 'CASH',
+    customer_reference: i.customer_reference ?? '', notes: i.notes ?? '', terms: i.terms ?? '',
+  };
+}
+
+/**
+ * An invoice or credit note (Odoo Invoicing form, and more): status bar Draft -> Posted, the buyer
+ * as MoR will see it, lines with the product's MoR snapshot, the MoR totals (B2G VAT withheld and
+ * the amount due, the 3% income withholding shown only), Post, Register payment, Credit note,
+ * Reset to draft and Cancel, the payments and credit notes, and the e-invoice status and IRN.
+ * Taxes are computed by the calculation service when the draft is saved.
+ */
+export default function InvoicePage() {
+  const { id } = useParams();
+  const isNew = !id || id === 'new';
+  const navigate = useNavigate();
+  const { hasPermission } = useAuth();
+  const invoice = useInvoice(isNew ? undefined : id);
+  const save = useSaveInvoice();
+  const act = useInvoiceAction();
+  const del = useDeleteInvoice();
+  const pay = useRegisterPayment();
+  const cancelPay = useCancelPayment();
+  const credit = useCreditNote();
+
+  const [header, setHeader] = useState<Header>(emptyHeader);
+  const [lines, setLines] = useState<FormLine[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
+  const [creditOpen, setCreditOpen] = useState(false);
+  const [paymentToCancel, setPaymentToCancel] = useState<InvoicePayment | null>(null);
+
+  useEffect(() => {
+    if (!invoice.data) return;
+    setHeader(headerOf(invoice.data));
+    setLines(invoice.data.lines.map((l) => ({ ...l, key: newKey() })));
+    setDirty(false);
+  }, [invoice.data]);
+
+  const inv = invoice.data;
+  const state = inv?.state ?? 'draft';
+  const isCredit = inv?.document_type === 'CRE';
+  const editable = isNew ? hasPermission('create_invoices') : state === 'draft' && hasPermission('edit_invoices');
+  const linesEditable = editable && !isCredit;
+  const currency = inv?.currency ?? 'ETB';
+  const actions = inv ? invoiceActions(inv, hasPermission) : [];
+  const busy = save.isPending || act.isPending;
+
+  const change = (patch: Partial<Header>) => { setHeader((h) => ({ ...h, ...patch })); setDirty(true); };
+  const patchLine = (key: string, patch: Partial<FormLine>) => { setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l))); setDirty(true); };
+  const addLine = (display_type: FormLine['display_type'] = null) => {
+    setLines((ls) => [...ls, { key: newKey(), display_type, product_id: null, name: '', quantity: display_type ? 0 : 1, unit_price: '', discount_percent: 0, tax_code: null }]);
+    setDirty(true);
+  };
+  const removeLine = (key: string) => { setLines((ls) => ls.filter((l) => l.key !== key)); setDirty(true); };
+
+  const doSave = async () => {
+    if (!header.customer_id) { toast.error('Choose a customer'); return null; }
+    const input = {
+      ...(!isCredit ? { customer_id: header.customer_id, lines: toInvoiceLineInputs(lines) } : {}),
+      transaction_type: header.transaction_type, invoice_date: header.invoice_date || undefined,
+      ...(header.payment_terms_days !== '' ? { payment_terms_days: Number(header.payment_terms_days) } : {}),
+      ...(header.due_date && !isNew ? { due_date: header.due_date } : {}),
+      payment_mode: header.payment_mode, customer_reference: header.customer_reference, notes: header.notes, terms: header.terms,
+    };
+    try {
+      const saved = await save.mutateAsync({ id: isNew ? undefined : id, input });
+      toast.success(isNew ? 'Draft invoice created' : 'Saved');
+      setDirty(false);
+      if (isNew) navigate(`/invoicing/invoices/${saved.id}`, { replace: true });
+      return saved;
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return null;
+    }
+  };
+
+  const run = async (action: InvoiceAction, body?: Record<string, unknown>) => {
+    if (!inv) return;
+    if (dirty && editable) {
+      const saved = await doSave();
+      if (!saved) return;
+    }
+    try {
+      const res = await act.mutateAsync({ id: inv.id, action, body });
+      toast.success({ post: `${invoiceTitle(res)} posted`, draft: 'Back to draft', cancel: 'Cancelled' }[action]);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
+  useShortcuts([
+    ...(editable ? [{ keys: 'mod+s', allowInInputs: true, description: 'Save', group: 'Invoice', run: () => { void doSave(); } }] : []),
+    ...(actions.includes('post') ? [{ keys: 'p', description: 'Post', group: 'Invoice', run: () => { void run('post'); } }] : []),
+    ...(actions.includes('pay') ? [{ keys: 'r', description: 'Register payment', group: 'Invoice', run: () => setPayOpen(true) }] : []),
+  ]);
+
+  if (!isNew && invoice.isLoading) return <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  if (!isNew && invoice.isError) return <div className="p-6 text-sm text-destructive">{errorMessage(invoice.error)}</div>;
+
+  const open = inv?.state === 'posted' && (inv.payment_state === 'not_paid' || inv.payment_state === 'partial');
+  const title = isNew ? 'New invoice' : inv ? invoiceTitle(inv) : '';
+
+  return (
+    <div className="space-y-4 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" asChild aria-label="Back to the list" title="Back to the list">
+            <Link to={isCredit ? '/invoicing/credit-notes' : '/invoicing/invoices'}><ArrowLeft className="h-4 w-4" /></Link>
+          </Button>
+          <div>
+            <h1 className="text-xl font-semibold">{title}</h1>
+            <p className="text-xs text-muted-foreground">
+              {isNew ? 'Pick the customer, then add products' : `${inv?.document_label} · ${inv?.customer_name}${inv?.origin ? ` · ${inv.origin}` : ''}`}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-1 text-xs">
+          {(['draft', 'posted'] as const).map((s, i) => {
+            const reached = state !== 'cancel' && (['draft', 'posted'] as const).indexOf(state as 'draft' | 'posted') >= i;
+            return <span key={s} className={`rounded-full border px-3 py-1 ${reached ? 'border-primary bg-primary/10 font-medium text-primary' : 'text-muted-foreground'}`}>{s === 'draft' ? 'Draft' : 'Posted'}</span>;
+          })}
+          {state === 'cancel' && <InvoiceStateBadge state="cancel" />}
+          {inv?.state === 'posted' && <Badge variant="outline" className={paymentTone(inv.payment_state, inv.days_overdue)}>{PAYMENT_STATE_LABELS[inv.payment_state]}</Badge>}
+          {inv && <EimsBadge status={inv.eims_status} irn={inv.irn} />}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {editable && (
+          <Button onClick={() => { void doSave(); }} disabled={busy || (!dirty && !isNew)} title={shortcutHint('Save', 'mod+s')}>
+            {save.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />} Save
+          </Button>
+        )}
+        {actions.includes('post') && <Button onClick={() => run('post')} disabled={busy} title={shortcutHint('Post', 'p')}><Check className="mr-1 h-4 w-4" /> Post</Button>}
+        {actions.includes('pay') && <Button onClick={() => setPayOpen(true)} disabled={busy} title={shortcutHint('Register payment', 'r')}><Wallet className="mr-1 h-4 w-4" /> {isCredit ? 'Refund' : 'Register payment'}</Button>}
+        {actions.includes('credit') && <Button variant="outline" onClick={() => setCreditOpen(true)} disabled={busy}><ReceiptText className="mr-1 h-4 w-4" /> Credit note</Button>}
+        {actions.includes('draft') && <Button variant="outline" onClick={() => run('draft')} disabled={busy}><Undo2 className="mr-1 h-4 w-4" /> Reset to draft</Button>}
+        {actions.includes('cancel') && <Button variant="outline" onClick={() => setCancelOpen(true)} disabled={busy}><X className="mr-1 h-4 w-4" /> Cancel</Button>}
+        {actions.includes('delete') && (
+          <Button variant="ghost" className="text-destructive" onClick={() => setDeleteOpen(true)} disabled={busy}><Trash2 className="mr-1 h-4 w-4" /> Delete</Button>
+        )}
+      </div>
+
+      {inv?.totals_stale && (
+        <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800">
+          <AlertTriangle className="h-4 w-4" /> The tax calculator was not reachable, so the taxes and totals are pending. They update by themselves; the invoice cannot be posted until then.
+        </div>
+      )}
+      {inv?.eims_error_message && (
+        <div className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <AlertTriangle className="h-4 w-4" /> MoR {inv.eims_error_code ? `error ${inv.eims_error_code}` : 'refused this document'}: {inv.eims_error_message}
+        </div>
+      )}
+      {isCredit && inv?.reason && <p className="text-sm">Reason: <span className="font-medium">{inv.reason}</span>{inv.reversed_invoice_name && <> · corrects <Link className="text-primary hover:underline" to={`/invoicing/invoices/${inv.reversed_invoice_id}`}>{inv.reversed_invoice_name}</Link></>}</p>}
+      {state === 'cancel' && inv?.cancel_reason && <p className="text-sm text-muted-foreground">Cancelled: {inv.cancel_reason}</p>}
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-4">
+          <div className="grid gap-4 rounded-lg border p-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-customer">Customer</Label>
+              <EntityPicker id="inv-customer" type="customer" value={header.customer_id} valueLabel={header.customer_label} disabled={!editable || isCredit || !!inv?.source_id}
+                onChange={(cid, rec) => change({ customer_id: cid, customer_label: rec ? ((rec as { name?: string }).name ?? null) : null,
+                  ...(rec ? { transaction_type: ((rec as { tin?: string | null }).tin ? 'B2B' : 'B2C') as TransactionType } : {}) })}
+                placeholder="Customer…" />
+              {inv && (
+                <p className="text-xs text-muted-foreground">
+                  {[inv.customer_tin && `TIN ${inv.customer_tin}`, inv.customer_vat_number && `VAT ${inv.customer_vat_number}`, inv.customer_city].filter(Boolean).join(' · ')}
+                </p>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <Label>Transaction type</Label>
+              <Select value={header.transaction_type} onValueChange={(v) => change({ transaction_type: v as TransactionType })} disabled={!editable || isCredit}>
+                <SelectTrigger aria-label="Transaction type"><SelectValue /></SelectTrigger>
+                <SelectContent>{TRANSACTION_TYPES.map((t) => <SelectItem key={t} value={t}>{TRANSACTION_TYPE_LABELS[t]}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-date">{isCredit ? 'Credit note date' : 'Invoice date'}</Label>
+              <Input id="inv-date" type="date" value={header.invoice_date} disabled={!editable} onChange={(e) => change({ invoice_date: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-terms-days">Payment terms (days)</Label>
+              <Input id="inv-terms-days" type="number" min={0} max={365} value={header.payment_terms_days} disabled={!editable || isCredit}
+                onChange={(e) => change({ payment_terms_days: e.target.value, due_date: '' })} placeholder="From the customer" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-due">Due date</Label>
+              <Input id="inv-due" type="date" value={header.due_date} disabled={!editable || isCredit || isNew} onChange={(e) => change({ due_date: e.target.value })} />
+              {inv && open && <p className={`text-xs ${inv.days_overdue > 0 ? 'text-destructive' : 'text-muted-foreground'}`}>{dueText(inv.due_date, todayIso(), true)}</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label>Payment mode</Label>
+              <Select value={header.payment_mode} onValueChange={(v) => change({ payment_mode: v })} disabled={!editable}>
+                <SelectTrigger aria-label="Payment mode"><SelectValue /></SelectTrigger>
+                <SelectContent>{PAYMENT_MODES.map((m) => <SelectItem key={m} value={m}>{PAYMENT_MODE_LABELS[m]}</SelectItem>)}</SelectContent>
+              </Select>
+              {inv && <p className="text-xs text-muted-foreground">MoR payment term: {inv.payment_term === 'CREDIT' ? 'Credit' : 'Immediate'}</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="inv-ref">Customer reference</Label>
+              <Input id="inv-ref" value={header.customer_reference} maxLength={100} disabled={!editable} placeholder="Their PO number"
+                onChange={(e) => change({ customer_reference: e.target.value })} />
+            </div>
+            {inv?.salesperson_name && <div className="space-y-1.5"><Label>Salesperson</Label><Input value={inv.salesperson_name} disabled /></div>}
+          </div>
+
+          <div className="rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[30%]">Product</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead className="w-24 text-right">Quantity</TableHead>
+                  <TableHead className="w-28 text-right">Unit price</TableHead>
+                  <TableHead className="w-20 text-right">Disc. %</TableHead>
+                  <TableHead className="w-20">Tax</TableHead>
+                  <TableHead className="w-28 text-right">Subtotal</TableHead>
+                  {linesEditable && <TableHead className="w-10" />}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {lines.length === 0 && (
+                  <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">No lines yet. Add a product to bill it.</TableCell></TableRow>
+                )}
+                {lines.map((l) => (l.display_type ? (
+                  <TableRow key={l.key} className={l.display_type === 'section' ? 'bg-muted/40' : ''}>
+                    <TableCell colSpan={7}>
+                      {linesEditable
+                        ? <Input value={l.name ?? ''} onChange={(e) => patchLine(l.key, { name: e.target.value })} aria-label={l.display_type === 'section' ? 'Section title' : 'Note'}
+                            placeholder={l.display_type === 'section' ? 'Section title' : 'Note for the customer'} className={l.display_type === 'section' ? 'font-semibold' : 'italic'} />
+                        : <span className={l.display_type === 'section' ? 'font-semibold' : 'italic text-muted-foreground'}>{l.name}</span>}
+                    </TableCell>
+                    {linesEditable && <TableCell><Button variant="ghost" size="icon-sm" aria-label="Remove this line" title="Remove this line" onClick={() => removeLine(l.key)}><Trash2 className="h-4 w-4" /></Button></TableCell>}
+                  </TableRow>
+                ) : (
+                  <TableRow key={l.key}>
+                    <TableCell>
+                      {linesEditable && !l.source_line_id
+                        ? <EntityPicker type="product" value={l.product_id ?? null} valueLabel={l.product_name ?? null} placeholder="Product…"
+                            onChange={(pid, rec) => patchLine(l.key, { product_id: pid, product_name: rec ? ((rec as { name?: string }).name ?? null) : null, name: '', unit_price: '' })} />
+                        : <span className="font-medium">{l.product_name}</span>}
+                      {l.unit_code && <span className="block text-xs text-muted-foreground">MoR unit {l.unit_code}</span>}
+                    </TableCell>
+                    <TableCell>
+                      {linesEditable ? <Input value={l.name ?? ''} onChange={(e) => patchLine(l.key, { name: e.target.value })} aria-label="Description" placeholder="Product's invoice description" /> : l.name}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {linesEditable ? <Input type="number" min={0} step="any" className="text-right" value={String(l.quantity ?? '')} aria-label="Quantity"
+                        onChange={(e) => patchLine(l.key, { quantity: e.target.value })} /> : Number(l.quantity).toLocaleString()}
+                      {l.uom_name && <span className="block text-xs text-muted-foreground">{l.uom_name}</span>}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {linesEditable
+                        ? <Input type="number" min={0} step="0.01" className="text-right" value={String(l.unit_price ?? '')} aria-label="Unit price" placeholder="Sales price"
+                            onChange={(e) => patchLine(l.key, { unit_price: e.target.value })} />
+                        : <span className="tabular-nums">{money(l.unit_price)}</span>}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {linesEditable
+                        ? <Input type="number" min={0} max={100} step="any" className="text-right" value={String(l.discount_percent ?? 0)} aria-label="Discount %"
+                            onChange={(e) => patchLine(l.key, { discount_percent: e.target.value })} />
+                        : Number(l.discount_percent ?? 0) ? `${Number(l.discount_percent)}%` : ''}
+                    </TableCell>
+                    <TableCell><span className="text-xs">{l.tax_code ?? ''}</span></TableCell>
+                    <TableCell className="text-right tabular-nums">{l.pre_tax_value !== undefined && !dirty ? money(l.pre_tax_value) : ''}</TableCell>
+                    {linesEditable && <TableCell><Button variant="ghost" size="icon-sm" aria-label="Remove this line" title="Remove this line" onClick={() => removeLine(l.key)}><Trash2 className="h-4 w-4" /></Button></TableCell>}
+                  </TableRow>
+                )))}
+              </TableBody>
+            </Table>
+            {linesEditable && (
+              <div className="flex flex-wrap gap-2 border-t p-2">
+                <Button variant="ghost" size="sm" onClick={() => addLine(null)}><Plus className="mr-1 h-4 w-4" /> Add a product</Button>
+                <Button variant="ghost" size="sm" onClick={() => addLine('section')}><Heading className="mr-1 h-4 w-4" /> Add a section</Button>
+                <Button variant="ghost" size="sm" onClick={() => addLine('note')}><StickyNote className="mr-1 h-4 w-4" /> Add a note</Button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <Tabs defaultValue="notes" className="flex-1">
+              <TabsList>
+                <TabsTrigger value="notes">Notes</TabsTrigger>
+                <TabsTrigger value="terms">Terms &amp; conditions</TabsTrigger>
+                {inv && <TabsTrigger value="history">History</TabsTrigger>}
+              </TabsList>
+              <TabsContent value="notes" className="pt-2">
+                <Textarea rows={4} value={header.notes} disabled={!editable} placeholder="Internal notes" onChange={(e) => change({ notes: e.target.value })} />
+              </TabsContent>
+              <TabsContent value="terms" className="pt-2">
+                <Textarea rows={4} value={header.terms} disabled={!editable} placeholder="Printed on the invoice" onChange={(e) => change({ terms: e.target.value })} />
+              </TabsContent>
+              {inv && <TabsContent value="history" className="pt-2"><TimelinePanel path={`/invoicing/invoices/${inv.id}/timeline`} /></TabsContent>}
+            </Tabs>
+
+            <div className="w-full space-y-1 rounded-lg border p-4 text-sm md:w-80">
+              {(!inv || dirty) && <p className="text-muted-foreground">{inv ? 'Save to update the taxes and totals.' : 'Totals appear when you save the draft.'}</p>}
+              {inv && !dirty && (
+                <>
+                  <Row label="Total before discount" value={money(inv.amount_total_lines)} />
+                  {Number(inv.amount_discount) > 0 && <Row label="Discount" value={`− ${money(inv.amount_discount)}`} />}
+                  {Number(inv.amount_excise) > 0 && <Row label="Excise" value={money(inv.amount_excise)} />}
+                  <Row label="Untaxed amount" value={money(inv.amount_untaxed)} />
+                  <Row label="Taxes" value={money(inv.amount_tax)} />
+                  <div className="flex justify-between border-t pt-2 text-base font-semibold"><span>Total</span><span className="tabular-nums">{money(inv.amount_total, currency)}</span></div>
+                  {Number(inv.amount_vat_withheld) > 0 && <Row label="VAT withheld by the government buyer" value={`− ${money(inv.amount_vat_withheld)}`} />}
+                  {Number(inv.amount_income_withholding) > 0 && (
+                    <p className="pt-1 text-xs text-muted-foreground">3% income withholding the buyer may keep: {money(inv.amount_income_withholding)} (shown only, not deducted)</p>
+                  )}
+                  {inv.state === 'posted' && (
+                    <>
+                      {Number(inv.amount_paid) > 0 && <Row label={isCredit ? 'Refunded' : 'Paid'} value={`− ${money(inv.amount_paid)}`} />}
+                      {Number(inv.amount_credited) > 0 && <Row label={isCredit ? 'Applied to the invoice' : 'Credited'} value={`− ${money(inv.amount_credited)}`} />}
+                      <Row label={isCredit ? 'Owed to the customer' : 'Amount due'} value={money(inv.amount_residual, currency)} strong />
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          {inv && (inv.irn || inv.eims_status !== 'not_required') && (
+            <div className="space-y-1 rounded-lg border p-4 text-xs">
+              <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold"><BadgeCheck className="h-4 w-4" /> E-invoice</h2>
+              <EimsBadge status={inv.eims_status} irn={inv.irn} />
+              {inv.irn && <p className="break-all">IRN <span className="font-mono text-foreground">{inv.irn}</span></p>}
+              {inv.eims_ack_date && <p className="text-muted-foreground">Registered {new Date(inv.eims_ack_date).toLocaleString()}</p>}
+              {inv.related_irn && <p className="break-all text-muted-foreground">Corrects IRN <span className="font-mono">{inv.related_irn}</span></p>}
+            </div>
+          )}
+          {inv && inv.state === 'posted' && (
+            <div className="space-y-2 rounded-lg border p-4">
+              <h2 className="flex items-center gap-2 text-sm font-semibold"><Wallet className="h-4 w-4" /> {isCredit ? 'Refunds' : 'Payments'}</h2>
+              {inv.payments.length === 0 && <p className="text-xs text-muted-foreground">Nothing received yet.</p>}
+              <ul className="space-y-2">
+                {inv.payments.map((p) => (
+                  <li key={p.id} className={`text-sm ${p.state === 'cancelled' ? 'text-muted-foreground line-through' : ''}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium">{p.name}</span>
+                      <span className="tabular-nums">{money(p.amount)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span>{new Date(`${dateOnly(p.payment_date)}T00:00:00`).toLocaleDateString()} · {PAYMENT_MODE_LABELS[p.payment_mode] ?? p.payment_mode}{p.transaction_number ? ` · ${p.transaction_number}` : ''}{p.rrn ? ` · RRN ${p.rrn}` : ''}</span>
+                      {p.state === 'posted' && !p.rrn && hasPermission('cancel_invoice_payments') && (
+                        <Button variant="ghost" size="icon-sm" aria-label={`Cancel payment ${p.name}`} title={`Cancel payment ${p.name}`} onClick={() => setPaymentToCancel(p)}><Ban className="h-3 w-3" /></Button>
+                      )}
+                    </div>
+                    {p.state === 'cancelled' && p.cancel_reason && <p className="text-xs">Cancelled: {p.cancel_reason}</p>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {inv && inv.credit_notes.length > 0 && (
+            <div className="space-y-2 rounded-lg border p-4">
+              <h2 className="flex items-center gap-2 text-sm font-semibold"><ReceiptText className="h-4 w-4" /> Credit notes</h2>
+              <ul className="space-y-1">
+                {inv.credit_notes.map((c) => (
+                  <li key={c.id} className="flex items-center justify-between gap-2 text-sm">
+                    <Link className="font-medium text-primary hover:underline" to={`/invoicing/invoices/${c.id}`}>{invoiceTitle(c)}</Link>
+                    <span className="flex items-center gap-1"><InvoiceStateBadge state={c.state} /><span className="tabular-nums">{money(c.amount_total)}</span></span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {inv?.source_model === 'sale_order' && inv.source_id && (
+            <div className="rounded-lg border p-4 text-xs text-muted-foreground">
+              From sales order <Link className="text-primary hover:underline" to={`/sales/orders/${inv.source_id}`}>{inv.origin}</Link>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {inv && (
+        <PaymentDialog open={payOpen} onOpenChange={setPayOpen} invoice={inv} pending={pay.isPending}
+          onSubmit={(input) => pay.mutateAsync({ id: inv.id, input }).then(() => { toast.success('Payment registered'); setPayOpen(false); }).catch((e) => toast.error(errorMessage(e)))} />
+      )}
+      {inv && (
+        <CreditNoteDialog open={creditOpen} onOpenChange={setCreditOpen} invoice={inv} pending={credit.isPending}
+          onSubmit={(reason, ls) => credit.mutateAsync({ id: inv.id, reason, lines: ls })
+            .then((note) => { toast.success('Draft credit note created; check it and post it'); setCreditOpen(false); navigate(`/invoicing/invoices/${note.id}`); })
+            .catch((e) => toast.error(errorMessage(e)))} />
+      )}
+
+      <Dialog open={!!paymentToCancel} onOpenChange={(v) => !v && setPaymentToCancel(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Cancel payment {paymentToCancel?.name}?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">The amount goes back on what the customer owes. The payment stays in the list as cancelled.</p>
+          <Label htmlFor="pay-cancel-reason">Reason</Label>
+          <Input id="pay-cancel-reason" value={cancelReason} maxLength={500} onChange={(e) => setCancelReason(e.target.value)} placeholder="Bounced cheque" />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPaymentToCancel(null)}>Keep it</Button>
+            <Button variant="destructive" disabled={cancelPay.isPending} onClick={() => {
+              if (!paymentToCancel) return;
+              cancelPay.mutateAsync({ paymentId: paymentToCancel.id, reason: cancelReason.trim() || undefined })
+                .then(() => { toast.success('Payment cancelled'); setPaymentToCancel(null); setCancelReason(''); }).catch((e) => toast.error(errorMessage(e)));
+            }}>Cancel the payment</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Cancel {title}?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">{state === 'posted' ? 'It keeps its number and stays in the list as cancelled.' : 'The draft stays in the list as cancelled.'}</p>
+          <Label htmlFor="inv-cancel-reason">Reason (optional)</Label>
+          <Input id="inv-cancel-reason" value={cancelReason} maxLength={500} onChange={(e) => setCancelReason(e.target.value)} placeholder="Wrong customer" />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelOpen(false)}>Keep it</Button>
+            <Button variant="destructive" onClick={() => { setCancelOpen(false); void run('cancel', cancelReason.trim() ? { reason: cancelReason.trim() } : {}); }}>Cancel it</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Delete this draft?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">The draft and its lines are removed. This cannot be undone.</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteOpen(false)}>Keep it</Button>
+            <Button variant="destructive" onClick={() => {
+              if (!inv) return;
+              del.mutateAsync(inv.id).then(() => { toast.success('Deleted'); navigate('/invoicing/invoices'); }).catch((e) => toast.error(errorMessage(e)));
+            }}>Delete</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return <div className={`flex justify-between ${strong ? 'font-semibold' : ''}`}><span className="text-muted-foreground">{label}</span><span className="tabular-nums">{value}</span></div>;
+}
+
+/** Register payment (MoR sales receipt): the amount defaults to what is due; never more. */
+function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
+  open: boolean; onOpenChange: (v: boolean) => void; invoice: InvoiceDetail; pending: boolean;
+  onSubmit: (input: { amount: number; payment_date: string; payment_mode: string; transaction_number?: string; cheque_number?: string; bank_name?: string; collector_name?: string; memo?: string }) => void;
+}) {
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState(todayIso());
+  const [mode, setMode] = useState(invoice.payment_mode || 'CASH');
+  const [reference, setReference] = useState('');
+  const [bank, setBank] = useState('');
+  const [collector, setCollector] = useState('');
+  const [memo, setMemo] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    setAmount(String(Number(invoice.amount_residual).toFixed(2)));
+    setDate(todayIso());
+    setMode(invoice.payment_mode || 'CASH');
+    setReference(''); setBank(''); setCollector(''); setMemo('');
+  }, [open, invoice.amount_residual, invoice.payment_mode]);
+  const due = Number(invoice.amount_residual);
+  const value = Number(amount);
+  const problem = !(value > 0) ? 'Enter an amount' : value > due + 1e-9 ? `At most ${money(due)} is due` : null;
+  const cheque = mode === 'CHEQUE' || mode === 'CPO';
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{invoice.document_type === 'CRE' ? 'Refund' : 'Register payment'} · {invoiceTitle(invoice)}</DialogTitle></DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="pay-amount">Amount ({invoice.currency})</Label>
+            <Input id="pay-amount" type="number" min={0.01} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <p className="text-xs text-muted-foreground">Due: {money(due)}{value > 0 && value < due ? ` · ${money(due - value)} will remain (partial)` : value === due ? ' · paid in full' : ''}</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="pay-date">Date</Label>
+            <Input id="pay-date" type="date" value={date} min={dateOnly(invoice.invoice_date)} onChange={(e) => setDate(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Payment mode</Label>
+            <Select value={mode} onValueChange={setMode}>
+              <SelectTrigger aria-label="Payment mode"><SelectValue /></SelectTrigger>
+              <SelectContent>{PAYMENT_MODES.map((m) => <SelectItem key={m} value={m}>{PAYMENT_MODE_LABELS[m]}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="pay-ref">{cheque ? `${mode === 'CPO' ? 'CPO' : 'Cheque'} number` : mode === 'CASH' ? 'Receipt reference' : 'Transaction number'}</Label>
+            <Input id="pay-ref" value={reference} maxLength={cheque ? 50 : 100} onChange={(e) => setReference(e.target.value)} placeholder={mode === 'CASH' ? 'Optional' : 'FT26112900123'} />
+          </div>
+          {mode !== 'CASH' && (
+            <div className="space-y-1.5">
+              <Label htmlFor="pay-bank">Bank</Label>
+              <Input id="pay-bank" value={bank} maxLength={100} onChange={(e) => setBank(e.target.value)} placeholder="Commercial Bank of Ethiopia" />
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="pay-collector">Collected by</Label>
+            <Input id="pay-collector" value={collector} maxLength={100} onChange={(e) => setCollector(e.target.value)} placeholder="Optional" />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="pay-memo">Memo</Label>
+            <Input id="pay-memo" value={memo} maxLength={255} onChange={(e) => setMemo(e.target.value)} placeholder="Optional" />
+          </div>
+        </div>
+        {problem && amount !== '' && <p className="text-xs text-destructive">{problem}</p>}
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button disabled={!!problem || pending} onClick={() => onSubmit({
+            amount: Math.round(value * 100) / 100, payment_date: date, payment_mode: mode,
+            ...(reference.trim() ? (cheque ? { cheque_number: reference.trim() } : { transaction_number: reference.trim() }) : {}),
+            ...(bank.trim() ? { bank_name: bank.trim() } : {}), ...(collector.trim() ? { collector_name: collector.trim() } : {}), ...(memo.trim() ? { memo: memo.trim() } : {}),
+          })}>
+            {pending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Wallet className="mr-1 h-4 w-4" />} {invoice.document_type === 'CRE' ? 'Refund' : 'Register'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Credit note: the reason (sent to MoR) and, per line, how much to take back (default: everything). */
+function CreditNoteDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
+  open: boolean; onOpenChange: (v: boolean) => void; invoice: InvoiceDetail; pending: boolean;
+  onSubmit: (reason: string, lines?: { line_id: string; quantity: number }[]) => void;
+}) {
+  const products = invoice.lines.filter((l) => !l.display_type && l.id);
+  const [reason, setReason] = useState('');
+  const [partial, setPartial] = useState(false);
+  const [qty, setQty] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!open) return;
+    setReason('');
+    setPartial(false);
+    setQty(Object.fromEntries(products.map((l) => [l.id as string, String(Number(l.quantity))])));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, invoice.id]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader><DialogTitle>Credit note for {invoiceTitle(invoice)}</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          A draft credit note copies the invoice's lines and prices. Posting it takes it off what the customer owes{invoice.irn ? '; with e-invoicing it is registered with MoR against this invoice' : ''}.
+        </p>
+        <div className="space-y-1.5">
+          <Label htmlFor="cn-reason">Reason</Label>
+          <Input id="cn-reason" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Goods returned damaged" />
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={partial} onChange={(e) => setPartial(e.target.checked)} /> Credit only part of it
+        </label>
+        {partial && (
+          <Table>
+            <TableHeader><TableRow><TableHead>Product</TableHead><TableHead className="w-24 text-right">Invoiced</TableHead><TableHead className="w-32 text-right">To credit</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {products.map((l) => (
+                <TableRow key={l.id}>
+                  <TableCell>{l.product_name ?? l.name}</TableCell>
+                  <TableCell className="text-right tabular-nums">{Number(l.quantity).toLocaleString()}</TableCell>
+                  <TableCell className="text-right">
+                    <Input type="number" min={0} step="any" className="text-right" aria-label={`Quantity to credit for ${l.product_name ?? l.name}`}
+                      value={qty[l.id as string] ?? ''} onChange={(e) => setQty((q) => ({ ...q, [l.id as string]: e.target.value }))} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button disabled={!reason.trim() || pending} onClick={() => onSubmit(reason.trim(), partial
+            ? products.map((l) => ({ line_id: l.id as string, quantity: Number(qty[l.id as string] || 0) })).filter((x) => x.quantity > 0)
+            : undefined)}>
+            {pending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ReceiptText className="mr-1 h-4 w-4" />} Create credit note
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

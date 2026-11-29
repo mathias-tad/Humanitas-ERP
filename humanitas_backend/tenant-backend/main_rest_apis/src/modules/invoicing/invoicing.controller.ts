@@ -1,0 +1,128 @@
+import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { ModuleSubscriptionGuard, RequireModule } from '../auth/guards/module-subscription.guard';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator';
+import type { AuthenticatedRequest } from '../../common/types/authenticated-request';
+import { catalogContext } from '../../common/records/record-context';
+import { INVOICE_PERMISSIONS as K, INVOICING_SETTINGS_PERMISSIONS as S, PAYMENT_PERMISSIONS as P } from './invoicing.permissions';
+import { InvoicesService } from './invoices.service';
+import {
+  CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, RegisterPaymentDto, UpdateInvoiceDto,
+  UpdateInvoicingSettingsDto,
+} from './invoicing.dto';
+
+/** Customer invoices and credit notes. One permission per endpoint (rule 27). */
+@Controller('invoicing/invoices')
+@RequireModule('invoicing')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class InvoicesController {
+  constructor(private readonly invoices: InvoicesService) {}
+
+  @Get()
+  @RequirePermissions(K.view)
+  list(@Request() req: AuthenticatedRequest, @Query() q: ListInvoicesQueryDto) {
+    return this.invoices.list(catalogContext(req), q);
+  }
+
+  @Get('export.csv')
+  @RequirePermissions(K.export)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="invoices.csv"')
+  exportCsv(@Request() req: AuthenticatedRequest, @Query() q: ListInvoicesQueryDto) {
+    return this.invoices.exportCsv(catalogContext(req), q);
+  }
+
+  @Get(':id')
+  @RequirePermissions(K.view)
+  get(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoices.get(catalogContext(req), id);
+  }
+
+  @Get(':id/timeline')
+  @RequirePermissions(K.view)
+  timeline(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Query('limit') limit?: string, @Query('before') before?: string) {
+    return this.invoices.timelineFor(catalogContext(req), id, { limit: limit ? Number(limit) : undefined, before });
+  }
+
+  @Post()
+  @RequirePermissions(K.create)
+  create(@Request() req: AuthenticatedRequest, @Body() dto: CreateInvoiceDto) {
+    return this.invoices.create(catalogContext(req), dto);
+  }
+
+  @Patch(':id')
+  @RequirePermissions(K.edit)
+  update(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateInvoiceDto) {
+    return this.invoices.update(catalogContext(req), id, dto);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(K.delete)
+  remove(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoices.remove(catalogContext(req), id);
+  }
+
+  @Post(':id/post')
+  @RequirePermissions(K.post)
+  post(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoices.post(catalogContext(req), id);
+  }
+
+  @Post(':id/draft')
+  @RequirePermissions(K.reset)
+  resetToDraft(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoices.resetToDraft(catalogContext(req), id);
+  }
+
+  @Post(':id/cancel')
+  @RequirePermissions(K.cancel)
+  cancel(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelInvoiceDto) {
+    return this.invoices.cancel(catalogContext(req), id, dto);
+  }
+
+  @Post(':id/credit-note')
+  @RequirePermissions(K.credit)
+  creditNote(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateCreditNoteDto) {
+    return this.invoices.creditNote(catalogContext(req), id, dto);
+  }
+
+  @Post(':id/payments')
+  @RequirePermissions(P.register)
+  registerPayment(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RegisterPaymentDto) {
+    return this.invoices.registerPayment(catalogContext(req), id, dto);
+  }
+}
+
+/** Payments (MoR sales receipts) are cancelled, never edited or deleted. */
+@Controller('invoicing/payments')
+@RequireModule('invoicing')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class InvoicePaymentsController {
+  constructor(private readonly invoices: InvoicesService) {}
+
+  @Post(':id/cancel')
+  @RequirePermissions(P.cancel)
+  cancel(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelPaymentDto) {
+    return this.invoices.cancelPayment(catalogContext(req), id, dto);
+  }
+}
+
+@Controller('invoicing/settings')
+@RequireModule('invoicing')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class InvoicingSettingsController {
+  constructor(private readonly invoices: InvoicesService) {}
+
+  @Get()
+  @RequirePermissions(S.view)
+  get(@Request() req: AuthenticatedRequest) {
+    return this.invoices.getSettings(catalogContext(req));
+  }
+
+  @Patch()
+  @RequirePermissions(S.edit)
+  update(@Request() req: AuthenticatedRequest, @Body() dto: UpdateInvoicingSettingsDto) {
+    return this.invoices.updateSettings(catalogContext(req), dto);
+  }
+}

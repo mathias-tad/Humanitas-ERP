@@ -7,6 +7,9 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../contacts/models/contact_models.dart';
 import '../../contacts/providers/contacts_providers.dart';
+import '../../invoicing/models/invoicing_models.dart';
+import '../../invoicing/providers/invoicing_providers.dart';
+import '../../invoicing/screens/invoices_screen.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/sales_models.dart';
 import '../providers/sales_providers.dart';
@@ -209,6 +212,24 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
     await _act('cancel', 'Cancelled', body: text.isEmpty ? null : {'reason': text});
   }
 
+  Future<void> _createInvoice() async {
+    setState(() => _busy = true);
+    try {
+      final inv = await ref.read(invoicingRepositoryProvider).createFromOrder(widget.id);
+      if (!mounted) return;
+      ref.invalidate(salesOrderInvoicesProvider(widget.id));
+      ref.invalidate(salesOrderDetailProvider(widget.id));
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => InvoiceDetailScreen(id: inv.row.id)));
+      if (!mounted) return;
+      ref.invalidate(salesOrderInvoicesProvider(widget.id));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
@@ -283,6 +304,19 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
                     padding: EdgeInsets.only(top: 12),
                     child: Text('Change lines, prices and terms in the web app (Sales -> Quotations).', style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
                   ),
+                if (auth.isModuleSubscribed('invoicing') && auth.hasPermission('view_invoices'))
+                  _OrderInvoicesSection(
+                    orderId: widget.id,
+                    currency: d.row.currency,
+                    canCreate: auth.hasPermission('create_invoices'),
+                    busy: _busy,
+                    onCreateInvoice: _createInvoice,
+                    onOpenInvoice: (invoiceId) async {
+                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => InvoiceDetailScreen(id: invoiceId)));
+                      if (!mounted) return;
+                      ref.invalidate(salesOrderInvoicesProvider(widget.id));
+                    },
+                  ),
               ],
             ),
           );
@@ -304,6 +338,73 @@ class _Total extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(children: [Expanded(child: Text(label, style: style)), Text(value, style: style)]),
+    );
+  }
+}
+
+class _OrderInvoicesSection extends ConsumerWidget {
+  final String orderId;
+  final String currency;
+  final bool canCreate;
+  final bool busy;
+  final VoidCallback onCreateInvoice;
+  final Future<void> Function(String invoiceId) onOpenInvoice;
+
+  const _OrderInvoicesSection({
+    required this.orderId,
+    required this.currency,
+    required this.canCreate,
+    required this.busy,
+    required this.onCreateInvoice,
+    required this.onOpenInvoice,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncInv = ref.watch(salesOrderInvoicesProvider(orderId));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        const Divider(),
+        const Text('Invoices', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        asyncInv.when(
+          loading: () => const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: LinearProgressIndicator()),
+          error: (e, _) => Text(e.toString(), style: const TextStyle(color: AppColors.error, fontSize: 12)),
+          data: (SalesOrderInvoices s) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                s.invoiceStatusLabel.isEmpty ? s.invoiceStatus : s.invoiceStatusLabel,
+                style: const TextStyle(color: AppColors.textSecondaryLight, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              _Total('Invoiced', '${money(s.amountInvoiced)} $currency'),
+              _Total('Paid', '${money(s.amountPaid)} $currency'),
+              _Total('Due', '${money(s.amountDue)} $currency'),
+              for (final inv in s.invoices)
+                Card(
+                  child: ListTile(
+                    title: Text(inv.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text('${inv.stateLabel} · ${inv.paymentStateLabel}'),
+                    trailing: Text(money(inv.amountTotal), style: const TextStyle(fontWeight: FontWeight.w600)),
+                    onTap: () => onOpenInvoice(inv.id),
+                  ),
+                ),
+              if (s.invoiceStatus == 'to_invoice' && canCreate)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: FilledButton.icon(
+                    onPressed: busy ? null : onCreateInvoice,
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    label: const Text('Create invoice'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
