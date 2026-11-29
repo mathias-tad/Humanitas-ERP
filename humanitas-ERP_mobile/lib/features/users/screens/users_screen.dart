@@ -97,7 +97,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (ctx, i) => _UserCard(
                       user: filtered[i],
                       isDark: isDark,

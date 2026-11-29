@@ -126,7 +126,7 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                         child: CircularProgressIndicator(),
                       ),
                     ),
-                    error: (_, __) => const SizedBox.shrink(),
+                    error: (_, _) => const SizedBox.shrink(),
                   ),
           ),
           const Divider(height: 1),
@@ -211,9 +211,9 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,14 +274,14 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
     return ListView.separated(
       padding: const EdgeInsets.all(12),
       itemCount: plans.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final plan = plans[index];
         return Card(
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: Colors.grey.withOpacity(0.2)),
+            side: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
           ),
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -305,8 +305,8 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: plan.isActive
-                            ? AppColors.success.withOpacity(0.1)
-                            : Colors.grey.withOpacity(0.1),
+                            ? AppColors.success.withValues(alpha: 0.1)
+                            : Colors.grey.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -386,14 +386,14 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
     return ListView.separated(
       padding: const EdgeInsets.all(12),
       itemCount: enrollments.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final enr = enrollments[index];
         return Card(
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: Colors.grey.withOpacity(0.2)),
+            side: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
           ),
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -415,8 +415,8 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: enr.status == 'active'
-                            ? AppColors.success.withOpacity(0.1)
-                            : Colors.grey.withOpacity(0.1),
+                            ? AppColors.success.withValues(alpha: 0.1)
+                            : Colors.grey.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(

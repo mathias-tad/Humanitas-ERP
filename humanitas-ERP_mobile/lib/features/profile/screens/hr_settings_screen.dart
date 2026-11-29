@@ -111,7 +111,7 @@ class _HRTabState extends State<_HRTab> {
   String _biometricVerificationMode = 'optional';
 
   @override void initState() { super.initState(); _load(); }
-  @override void dispose() { for (final c in [_startCtrl, _endCtrl, _lateToleranceCtrl, _otThresholdCtrl, _earlyPunchInCtrl, _waitForAbsentCtrl, _probationDaysCtrl, _leaveCalcDayCtrl, _leaveIncreaseCtrl]) c.dispose(); super.dispose(); }
+  @override void dispose() { for (final c in [_startCtrl, _endCtrl, _lateToleranceCtrl, _otThresholdCtrl, _earlyPunchInCtrl, _waitForAbsentCtrl, _probationDaysCtrl, _leaveCalcDayCtrl, _leaveIncreaseCtrl]) { c.dispose(); } super.dispose(); }
 
   Future<void> _load() async {
     try {
@@ -177,7 +177,7 @@ class _HRTabState extends State<_HRTab> {
           const SizedBox(height: 10),
           TextField(controller: daysC, decoration: _inputDec('Days Per Year'), keyboardType: TextInputType.number),
           const SizedBox(height: 10),
-          SwitchListTile(title: const Text('Paid Leave'), value: isPaid, onChanged: (v) => setMS(() => isPaid = v), activeColor: AppColors.primary),
+          SwitchListTile(title: const Text('Paid Leave'), value: isPaid, onChanged: (v) => setMS(() => isPaid = v), activeThumbColor: AppColors.primary),
           const SizedBox(height: 16),
           Row(children: [
             Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
@@ -223,7 +223,7 @@ class _HRTabState extends State<_HRTab> {
         const SizedBox(width: 10),
         Expanded(child: TextField(controller: _waitForAbsentCtrl, decoration: _inputDec('Wait for Absent (min)'), keyboardType: TextInputType.number)),
       ]), const SizedBox(height: 10),
-      SwitchListTile(title: const Text('Mark Late Instead of Absent'), value: _markLateInsteadOfAbsent, onChanged: (v) => setState(() => _markLateInsteadOfAbsent = v), activeColor: AppColors.primary),
+      SwitchListTile(title: const Text('Mark Late Instead of Absent'), value: _markLateInsteadOfAbsent, onChanged: (v) => setState(() => _markLateInsteadOfAbsent = v), activeThumbColor: AppColors.primary),
       _sectionHeader('Work Days'),
       Wrap(spacing: 8, runSpacing: 8, children: _allDays.map((d) {
         final selected = _workDays.contains(d);
@@ -231,8 +231,14 @@ class _HRTabState extends State<_HRTab> {
           onSelected: (v) => setState(() { if (v) { _workDays.add(d); } else { _workDays.remove(d); } }));
       }).toList()),
       _sectionHeader('Days in Month Mode'),
-      RadioListTile<String>(title: const Text('Fixed 30'), value: 'FIXED_30', groupValue: _daysInMonthMode, onChanged: (v) => setState(() => _daysInMonthMode = v!), activeColor: AppColors.primary),
-      RadioListTile<String>(title: const Text('Actual'), value: 'ACTUAL', groupValue: _daysInMonthMode, onChanged: (v) => setState(() => _daysInMonthMode = v!), activeColor: AppColors.primary),
+      RadioGroup<String>(
+        groupValue: _daysInMonthMode,
+        onChanged: (v) { if (v != null) { setState(() => _daysInMonthMode = v); } },
+        child: Column(children: [
+          RadioListTile<String>(title: const Text('Fixed 30'), value: 'FIXED_30', activeColor: AppColors.primary),
+          RadioListTile<String>(title: const Text('Actual'), value: 'ACTUAL', activeColor: AppColors.primary),
+        ]),
+      ),
       _sectionHeader('Leave Accrual'),
       TextField(controller: _probationDaysCtrl, decoration: _inputDec('Probation Period (days)'), keyboardType: TextInputType.number), const SizedBox(height: 10),
       Row(children: [
@@ -278,7 +284,7 @@ class _HRTabState extends State<_HRTab> {
       ),
       _sectionHeader('Biometric Verification Mode'),
       DropdownButtonFormField<String>(
-        value: ['optional', 'strict_finger_face', 'strict_all'].contains(_biometricVerificationMode)
+        initialValue: ['optional', 'strict_finger_face', 'strict_all'].contains(_biometricVerificationMode)
             ? _biometricVerificationMode
             : 'optional',
         decoration: _inputDec('Verification Mode'),
@@ -330,7 +336,7 @@ class _PayrollTabState extends State<_PayrollTab> {
 
   @override void initState() { super.initState(); _load(); }
   @override void dispose() {
-    for (final c in [_empPensionCtrl, _emplPensionCtrl, _maxDeductCtrl, _latePenaltyCtrl, _payrollRunDayCtrl, _otRateNormalCtrl, _otRateNightCtrl, _otRateHolidayCtrl, _otRateDayoffCtrl, _monthlyHoursCtrl, _minOtDurationCtrl]) c.dispose();
+    for (final c in [_empPensionCtrl, _emplPensionCtrl, _maxDeductCtrl, _latePenaltyCtrl, _payrollRunDayCtrl, _otRateNormalCtrl, _otRateNightCtrl, _otRateHolidayCtrl, _otRateDayoffCtrl, _monthlyHoursCtrl, _minOtDurationCtrl]) { c.dispose(); }
     super.dispose();
   }
 
@@ -395,10 +401,10 @@ class _PayrollTabState extends State<_PayrollTab> {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + bottomPadding), children: [
       _sectionHeader('Payroll Settings'),
-      DropdownButtonFormField<String>(value: currencyVal, decoration: _inputDec('Currency'),
+      DropdownButtonFormField<String>(initialValue: currencyVal, decoration: _inputDec('Currency'),
         items: currencies.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
         onChanged: (v) => setState(() => _currency = v ?? _currency)), const SizedBox(height: 10),
-      DropdownButtonFormField<String>(value: payPeriodVal, decoration: _inputDec('Pay Period'),
+      DropdownButtonFormField<String>(initialValue: payPeriodVal, decoration: _inputDec('Pay Period'),
         items: payPeriods.map((p) => DropdownMenuItem(value: p, child: Text(p[0].toUpperCase() + p.substring(1)))).toList(),
         onChanged: (v) => setState(() => _payPeriod = v ?? _payPeriod)), const SizedBox(height: 10),
       Row(children: [
@@ -414,7 +420,7 @@ class _PayrollTabState extends State<_PayrollTab> {
       Row(children: [
         Expanded(child: TextField(controller: _payrollRunDayCtrl, decoration: _inputDec('Payroll Run Day'), keyboardType: TextInputType.number)),
         const SizedBox(width: 10),
-        Expanded(child: SwitchListTile(title: const Text('Auto Payroll'), value: _autoPayroll, onChanged: (v) => setState(() => _autoPayroll = v), activeColor: AppColors.primary)),
+        Expanded(child: SwitchListTile(title: const Text('Auto Payroll'), value: _autoPayroll, onChanged: (v) => setState(() => _autoPayroll = v), activeThumbColor: AppColors.primary)),
       ]),
       _sectionHeader('Overtime Rates'),
       Row(children: [
@@ -432,8 +438,8 @@ class _PayrollTabState extends State<_PayrollTab> {
         const SizedBox(width: 10),
         Expanded(child: TextField(controller: _minOtDurationCtrl, decoration: _inputDec('Min OT (min)'), keyboardType: TextInputType.number)),
       ]), const SizedBox(height: 10),
-      SwitchListTile(title: const Text('OT Requires Approval'), value: _otRequiresApproval, onChanged: (v) => setState(() => _otRequiresApproval = v), activeColor: AppColors.primary),
-      SwitchListTile(title: const Text('Allow Employee Loans'), value: _allowLoans, onChanged: (v) => setState(() => _allowLoans = v), activeColor: AppColors.primary),
+      SwitchListTile(title: const Text('OT Requires Approval'), value: _otRequiresApproval, onChanged: (v) => setState(() => _otRequiresApproval = v), activeThumbColor: AppColors.primary),
+      SwitchListTile(title: const Text('Allow Employee Loans'), value: _allowLoans, onChanged: (v) => setState(() => _allowLoans = v), activeThumbColor: AppColors.primary),
       const SizedBox(height: 16), _saveButton('Save Payroll Settings', _saving, _save),
       const SizedBox(height: 20),
     ]);

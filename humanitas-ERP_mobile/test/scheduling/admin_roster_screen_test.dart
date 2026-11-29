@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
-import 'package:humanitas_erp_mobile/features/auth/providers/auth_state.dart';
 import 'package:humanitas_erp_mobile/features/scheduling/models/shift_pattern_model.dart';
 import 'package:humanitas_erp_mobile/features/scheduling/providers/scheduling_provider.dart';
 import 'package:humanitas_erp_mobile/features/scheduling/screens/admin_roster_screen.dart';
@@ -38,44 +36,6 @@ final _fakeUsers = [
     position: 'Manager',
   ),
 ];
-
-// ── Auth state helpers ────────────────────────────────────────────────────────
-
-AuthState _adminAuthState() => AuthState(
-      status: AuthStatus.authenticated,
-      permissions: const ['manage_roster'],
-    );
-
-AuthState _employeeAuthState() => AuthState(
-      status: AuthStatus.authenticated,
-      permissions: const [],
-    );
-
-// ── Provider overrides ────────────────────────────────────────────────────────
-
-List<Override> _adminOverrides() => [
-      rosterUsersProvider.overrideWith((_) async => _fakeUsers),
-      allPatternsProvider.overrideWith((_) async => _fakePatterns),
-      authProvider.overrideWith(
-        (ref) => AuthNotifier(null as dynamic)..hackState(_adminAuthState()),
-      ),
-    ];
-
-// Helper extension so tests can set state without a real AuthRepository.
-extension on AuthNotifier {
-  void hackState(AuthState s) => state = s;
-}
-
-// ── Simple override helper ────────────────────────────────────────────────────
-
-Widget _buildApp({required List<Override> overrides}) {
-  return ProviderScope(
-    overrides: overrides,
-    child: const MaterialApp(
-      home: AdminRosterScreen(),
-    ),
-  );
-}
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 

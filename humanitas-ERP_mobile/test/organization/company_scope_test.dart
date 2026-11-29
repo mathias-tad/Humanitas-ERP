@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../lib/features/organization/models/company_scope.dart';
+import 'package:humanitas_erp_mobile/features/organization/models/company_scope.dart';
 
 CompanyScope _limited() => CompanyScope.fromJson({
       'all_companies': false,

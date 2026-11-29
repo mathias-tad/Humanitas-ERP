@@ -146,7 +146,7 @@ class _ProductDetails extends ConsumerWidget {
                 height: 180,
                 width: double.infinity,
                 fit: BoxFit.contain,
-                errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                errorWidget: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
           ),

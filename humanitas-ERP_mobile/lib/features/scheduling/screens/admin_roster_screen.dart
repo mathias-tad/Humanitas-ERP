@@ -139,7 +139,7 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
     final canViewAll = authState.hasPermission('view_all_departments');
     final userDept = authState.user?.department?.trim();
     final isDepartmentLocked = !canViewAll && userDept != null && userDept.isNotEmpty;
-    final effectiveDept = isDepartmentLocked ? userDept! : _selectedDept;
+    final effectiveDept = isDepartmentLocked ? userDept : _selectedDept;
 
     final rosterAsync = ref.watch(rosterUsersProvider);
 
@@ -223,8 +223,8 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
                         color: AppColors.primary,
                       ),
                     ),
-                    backgroundColor: AppColors.primary.withOpacity(0.1),
-                    side: BorderSide(color: AppColors.primary.withOpacity(0.3)),
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                    side: BorderSide(color: AppColors.primary.withValues(alpha: 0.3)),
                   ),
                 );
               }
@@ -346,7 +346,7 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (_, index) => _UserRosterCard(
                       user: filtered[index],
                       isDark: isDark,
@@ -596,7 +596,7 @@ class _AvatarWidget extends StatelessWidget {
       return CircleAvatar(
         radius: 24,
         backgroundImage: NetworkImage(user.avatarUrl!),
-        onBackgroundImageError: (_, __) {},
+        onBackgroundImageError: (_, _) {},
         backgroundColor: AppColors.primary.withValues(alpha: 0.15),
         child: null,
       );
@@ -836,12 +836,12 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
                   height: 56,
                   child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                 ),
-                error: (_, __) => Text(
+                error: (_, _) => Text(
                   'Could not load patterns. Standard Schedule only.',
                   style: GoogleFonts.inter(fontSize: 12, color: AppColors.error),
                 ),
                 data: (patterns) => DropdownButtonFormField<String?>(
-                  value: _selectedPatternId,
+                  initialValue: _selectedPatternId,
                   decoration: _inputDecoration(isDark: isDark, hint: 'Select a pattern'),
                   items: [
                     DropdownMenuItem<String?>(

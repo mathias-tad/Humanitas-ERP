@@ -197,9 +197,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
@@ -308,25 +308,25 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                   );
                               ref.invalidate(myExpenseReportsProvider);
                               ref.invalidate(expenseAnalyticsProvider);
-                              if (mounted) {
-                                Navigator.of(dialogCtx).pop();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Expense report created successfully'),
-                                    backgroundColor: AppColors.success,
-                                  ),
-                                );
-                              }
+                              if (!dialogCtx.mounted || !context.mounted) return;
+                              Navigator.of(dialogCtx).pop();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Expense report created successfully'),
+                                  backgroundColor: AppColors.success,
+                                ),
+                              );
                             } catch (e) {
-                              setDialogState(() => isSubmitting = false);
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Error: $e'),
-                                    backgroundColor: AppColors.error,
-                                  ),
-                                );
+                              if (dialogCtx.mounted) {
+                                setDialogState(() => isSubmitting = false);
                               }
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Error: $e'),
+                                  backgroundColor: AppColors.error,
+                                ),
+                              );
                             }
                           }
                         },
@@ -394,7 +394,7 @@ class _MyClaimsTab extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             itemCount: reports.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final report = reports[index];
               final reportNumber = report.reportNumber.isNotEmpty
@@ -559,7 +559,7 @@ class _ApprovalsTab extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             itemCount: pending.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final report = pending[index];
               final displayName = report.employeeName.isNotEmpty
@@ -577,7 +577,7 @@ class _ApprovalsTab extends ConsumerWidget {
                   child: Row(
                     children: [
                       CircleAvatar(
-                        backgroundColor: AppColors.primary.withOpacity(0.1),
+                        backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                         child: Text(
                           _getInitials(displayName),
                           style: GoogleFonts.inter(
@@ -678,7 +678,7 @@ Widget _buildStatusChip(String status) {
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
-      color: color.withOpacity(0.1),
+      color: color.withValues(alpha: 0.1),
       borderRadius: BorderRadius.circular(6),
       border: Border.all(color: color),
     ),

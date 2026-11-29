@@ -66,11 +66,10 @@ void main() {
     });
 
     test('Admin full scope scoping evaluation', () {
-      const canViewAllCompanies = true;
-      const canViewAllBranches = true;
-      const isLocked = !canViewAllCompanies && !canViewAllBranches;
+      bool evalLocked(bool canViewAllCompanies, bool canViewAllBranches) =>
+          !canViewAllCompanies && !canViewAllBranches;
 
-      expect(isLocked, isFalse);
+      expect(evalLocked(true, true), isFalse);
     });
   });
 }

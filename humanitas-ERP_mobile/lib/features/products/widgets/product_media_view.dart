@@ -153,7 +153,7 @@ class _ProductMediaViewState extends ConsumerState<ProductMediaView> {
                             child: CachedNetworkImage(
                               imageUrl: repo.mediaUrl(m.filePath),
                               fit: BoxFit.cover,
-                              errorWidget: (_, __, ___) => const Icon(Icons.broken_image_outlined),
+                              errorWidget: (_, _, _) => const Icon(Icons.broken_image_outlined),
                             ),
                           ),
                           if (m.isPrimary)

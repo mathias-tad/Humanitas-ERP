@@ -68,7 +68,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Colors.blue.withOpacity(0.1),
+                        color: Colors.blue.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Colors.blue.shade300),
                       ),
@@ -101,7 +101,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Colors.green.withOpacity(0.1),
+                        color: Colors.green.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Colors.green.shade300),
                       ),
@@ -134,7 +134,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Colors.amber.withOpacity(0.12),
+                        color: Colors.amber.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Colors.amber.shade300),
                       ),
@@ -405,7 +405,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
                                     color: isVet
-                                        ? Colors.amber.withOpacity(0.15)
+                                        ? Colors.amber.withValues(alpha: 0.15)
                                         : (isDark ? Colors.white10 : Colors.grey.shade100),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
@@ -446,7 +446,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
                                     color: !isVet
-                                        ? Colors.teal.withOpacity(0.15)
+                                        ? Colors.teal.withValues(alpha: 0.15)
                                         : (isDark ? Colors.white10 : Colors.grey.shade100),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
@@ -482,7 +482,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: isVet ? Colors.amber.withOpacity(0.1) : Colors.teal.withOpacity(0.1),
+                            color: isVet ? Colors.amber.withValues(alpha: 0.1) : Colors.teal.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: isVet ? Colors.amber.shade300 : Colors.teal.shade300,
@@ -626,7 +626,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                     padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
                                       color: vtoCompensationType == 'unpaid'
-                                          ? Colors.amber.withOpacity(0.15)
+                                          ? Colors.amber.withValues(alpha: 0.15)
                                           : (isDark ? Colors.white10 : Colors.grey.shade100),
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
@@ -671,7 +671,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                     padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
                                       color: vtoCompensationType == 'paid'
-                                          ? Colors.green.withOpacity(0.15)
+                                          ? Colors.green.withValues(alpha: 0.15)
                                           : (isDark ? Colors.white10 : Colors.grey.shade100),
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
@@ -721,7 +721,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                           ),
                           const SizedBox(height: 6),
                           DropdownButtonFormField<String>(
-                            value: otCategory,
+                            initialValue: otCategory,
                             decoration: InputDecoration(
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -756,7 +756,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                             decoration: BoxDecoration(
                               color: isRateConfigured
                                   ? (isDark ? Colors.white10 : Colors.grey.shade100)
-                                  : Colors.red.withOpacity(0.1),
+                                  : Colors.red.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: isRateConfigured ? Colors.grey.shade300 : Colors.red.shade400,
@@ -781,7 +781,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                       ),
                                       Chip(
                                         label: Text('Auto-Sourced', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600)),
-                                        backgroundColor: Colors.green.withOpacity(0.15),
+                                        backgroundColor: Colors.green.withValues(alpha: 0.15),
                                       ),
                                     ],
                                   )
@@ -835,7 +835,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                         ),
                         const SizedBox(height: 6),
                         DropdownButtonFormField<String>(
-                          value: urgency,
+                          initialValue: urgency,
                           decoration: InputDecoration(
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -858,7 +858,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                         ),
                         const SizedBox(height: 6),
                         DropdownButtonFormField<String>(
-                          value: expiryOption,
+                          initialValue: expiryOption,
                           decoration: InputDecoration(
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -1064,7 +1064,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                           child: ListView.separated(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                             itemCount: opps.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 10),
+                            separatorBuilder: (_, _) => const SizedBox(height: 10),
                             itemBuilder: (context, idx) {
                               final opp = opps[idx];
                               final isVet = opp.type == 'VET';
@@ -1091,8 +1091,8 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                                 decoration: BoxDecoration(
                                                   color: isVet
-                                                      ? Colors.blue.withOpacity(0.12)
-                                                      : Colors.teal.withOpacity(0.12),
+                                                      ? Colors.blue.withValues(alpha: 0.12)
+                                                      : Colors.teal.withValues(alpha: 0.12),
                                                   borderRadius: BorderRadius.circular(6),
                                                 ),
                                                 child: Text(
@@ -1110,8 +1110,8 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                                                   decoration: BoxDecoration(
                                                     color: opp.vtoCompensationType == 'paid'
-                                                        ? Colors.green.withOpacity(0.15)
-                                                        : Colors.amber.withOpacity(0.15),
+                                                        ? Colors.green.withValues(alpha: 0.15)
+                                                        : Colors.amber.withValues(alpha: 0.15),
                                                     borderRadius: BorderRadius.circular(4),
                                                   ),
                                                   child: Text(
@@ -1131,7 +1131,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                                 Container(
                                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                                                   decoration: BoxDecoration(
-                                                    color: Colors.red.withOpacity(0.15),
+                                                    color: Colors.red.withValues(alpha: 0.15),
                                                     borderRadius: BorderRadius.circular(4),
                                                   ),
                                                   child: Text(
@@ -1150,7 +1150,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                             Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: Colors.red.withOpacity(0.15),
+                                                color: Colors.red.withValues(alpha: 0.15),
                                                 borderRadius: BorderRadius.circular(4),
                                               ),
                                               child: Text(
@@ -1311,7 +1311,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                     child: ListView.separated(
                       padding: const EdgeInsets.all(14),
                       itemCount: claims.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, idx) {
                         final c = claims[idx];
                         return Card(
@@ -1348,10 +1348,10 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                     ),
                                   ),
                                   backgroundColor: c.status == 'approved'
-                                      ? Colors.green.withOpacity(0.15)
+                                      ? Colors.green.withValues(alpha: 0.15)
                                       : c.status == 'rejected'
-                                          ? Colors.red.withOpacity(0.15)
-                                          : Colors.amber.withOpacity(0.15),
+                                          ? Colors.red.withValues(alpha: 0.15)
+                                          : Colors.amber.withValues(alpha: 0.15),
                                 ),
                                 if (c.status != 'cancelled' && c.status != 'rejected')
                                   IconButton(

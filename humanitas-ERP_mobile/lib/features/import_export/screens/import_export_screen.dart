@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
-import 'package:humanitas_erp_mobile/features/import_export/models/import_export_model.dart';
 import 'package:humanitas_erp_mobile/features/import_export/providers/import_export_provider.dart';
 
 class ImportExportScreen extends ConsumerStatefulWidget {
@@ -30,7 +29,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
 
   bool _hasPermission() {
     final auth = ref.read(authProvider);
-    final role = auth.user?.role?.toLowerCase() ?? '';
+    final role = auth.user?.role.toLowerCase() ?? '';
     if (role == 'owner' || role == 'admin' || role == 'administrator') return true;
     return auth.hasAnyPermission(['view_import_export', 'manage_import', 'manage_export']);
   }
@@ -56,9 +55,9 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.4)),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Text(
         status.toUpperCase().replaceAll('_', ' '),
@@ -81,7 +80,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
           border: Border.all(color: Colors.grey.shade200),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
+              color: Colors.black.withValues(alpha: 0.02),
               blurRadius: 4,
               offset: const Offset(0, 2),
             ),
@@ -181,7 +180,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
               ),
             ),
             loading: () => const SizedBox(height: 8),
-            error: (_, __) => const SizedBox(height: 8),
+            error: (_, _) => const SizedBox(height: 8),
           ),
 
           // Tabs Content
@@ -225,7 +224,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
           child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: jobs.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final job = jobs[index];
               return Container(
@@ -236,7 +235,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
                   border: Border.all(color: Colors.grey.shade200),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
+                      color: Colors.black.withValues(alpha: 0.02),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
@@ -300,11 +299,13 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
                             onPressed: () async {
                               try {
                                 await ref.read(importExportRepositoryProvider).rollbackJob(job.id);
+                                if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(content: Text('Import batch rolled back successfully.')),
                                 );
                                 ref.invalidate(importExportJobsProvider);
                               } catch (e) {
+                                if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(content: Text('Error: $e')),
                                 );
@@ -355,7 +356,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
           child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: recipes.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final recipe = recipes[index];
               return Container(
@@ -366,7 +367,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
                   border: Border.all(color: Colors.grey.shade200),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
+                      color: Colors.black.withValues(alpha: 0.02),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
@@ -387,7 +388,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: recipe.isActive ? AppColors.success.withOpacity(0.12) : Colors.grey.withOpacity(0.12),
+                            color: recipe.isActive ? AppColors.success.withValues(alpha: 0.12) : Colors.grey.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(

@@ -126,7 +126,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: availableCategories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final cat = availableCategories[index];
           final isSelected = state.activeCategory == cat['id'];
@@ -201,7 +201,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               child: Text(
                 d,
                 style: GoogleFonts.inter(
-                  color: isWeekend ? AppColors.textSecondaryDark.withOpacity(0.5) : AppColors.textSecondaryDark,
+                  color: isWeekend ? AppColors.textSecondaryDark.withValues(alpha: 0.5) : AppColors.textSecondaryDark,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
@@ -253,7 +253,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     margin: const EdgeInsets.all(1.5),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? AppColors.primary.withOpacity(0.15)
+                          ? AppColors.primary.withValues(alpha: 0.15)
                           : isToday
                               ? AppColors.surfaceDark
                               : Colors.transparent,
@@ -262,7 +262,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         color: isSelected
                             ? AppColors.primary
                             : isToday
-                                ? AppColors.primary.withOpacity(0.4)
+                                ? AppColors.primary.withValues(alpha: 0.4)
                                 : Colors.transparent,
                         width: isSelected ? 1.5 : 1,
                       ),
@@ -361,7 +361,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.event_available, color: AppColors.textSecondaryDark.withOpacity(0.4), size: 40),
+                      Icon(Icons.event_available, color: AppColors.textSecondaryDark.withValues(alpha: 0.4), size: 40),
                       const SizedBox(height: 8),
                       Text(
                         'No events for this date',
@@ -373,7 +373,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               : ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   itemCount: events.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final ev = events[index];
                     return GestureDetector(
@@ -411,7 +411,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: ev.color.withOpacity(0.15),
+                                    color: ev.color.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
@@ -549,7 +549,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: ev.color.withOpacity(0.15),
+                      color: ev.color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -773,7 +773,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                               ? '${datePart}T00:00:00'
                               : '${datePart}T${startTime.hour.toString().padLeft(2, '0')}:${startTime.minute.toString().padLeft(2, '0')}:00';
 
-                          final colorHex = '#${selectedColor.value.toRadixString(16).substring(2)}';
+                          final colorHex = '#${selectedColor.toARGB32().toRadixString(16).substring(2)}';
 
                           final success = await ref.read(calendarProvider.notifier).createEvent({
                             'title': titleController.text.trim(),

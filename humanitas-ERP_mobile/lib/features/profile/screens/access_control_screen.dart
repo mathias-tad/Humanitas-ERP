@@ -348,7 +348,8 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
 
   Widget _buildBody(bool isDark) {
     final role = _selectedRole;
-    if (role == null) return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+    if (role == null) {
+      return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
       Icon(Icons.shield_outlined, size: 64, color: isDark ? Colors.white24 : Colors.black26),
       const SizedBox(height: 16),
       Text('Select a role to manage permissions', style: GoogleFonts.inter(fontSize: 16, color: isDark ? Colors.white54 : Colors.black54)),
@@ -360,6 +361,7 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
         onPressed: () => _scaffoldKey.currentState?.openDrawer(),
       ),
     ]));
+    }
 
     final Map<String, List<_PermDef>> grouped = {};
     for (final p in _allPermissions) { grouped.putIfAbsent(p.module, () => []).add(p); }

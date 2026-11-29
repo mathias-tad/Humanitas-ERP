@@ -55,9 +55,9 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> with SingleTickerPr
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: _statusColor(status).withOpacity(0.12),
+        color: _statusColor(status).withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _statusColor(status).withOpacity(0.4)),
+        border: Border.all(color: _statusColor(status).withValues(alpha: 0.4)),
       ),
       child: Text(
         status.replaceAll('_', ' ').toUpperCase(),
@@ -72,9 +72,9 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> with SingleTickerPr
         margin: const EdgeInsets.symmetric(horizontal: 4),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
+          color: color.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withOpacity(0.25)),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
         ),
         child: Column(
           children: [
@@ -148,7 +148,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> with SingleTickerPr
               ),
             ),
             loading: () => const SizedBox(height: 72, child: Center(child: CircularProgressIndicator())),
-            error: (_, __) => const SizedBox(height: 12),
+            error: (_, _) => const SizedBox(height: 12),
           ),
           Expanded(
             child: TabBarView(

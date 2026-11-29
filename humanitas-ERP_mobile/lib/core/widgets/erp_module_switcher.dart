@@ -98,10 +98,10 @@ class ERPModuleSwitcherModal extends StatelessWidget {
   final Function(ERPModuleItem) onSelect;
 
   const ERPModuleSwitcherModal({
-    Key? key,
+    super.key,
     required this.activeKey,
     required this.onSelect,
-  }) : super(key: key);
+  });
 
   static void show(
     BuildContext context, {
@@ -148,7 +148,7 @@ class ERPModuleSwitcherModal extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: theme.primaryColor.withOpacity(0.12),
+                    color: theme.primaryColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(Icons.apps, color: theme.primaryColor, size: 20),
@@ -177,7 +177,7 @@ class ERPModuleSwitcherModal extends StatelessWidget {
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: kERPModules.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
+                separatorBuilder: (_, _) => const Divider(height: 1),
                 itemBuilder: (ctx, idx) {
                   final mod = kERPModules[idx];
                   final isActive = mod.key == activeKey;
@@ -188,7 +188,7 @@ class ERPModuleSwitcherModal extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: mod.color.withOpacity(0.12),
+                        color: mod.color.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(mod.icon, color: mod.color, size: 22),

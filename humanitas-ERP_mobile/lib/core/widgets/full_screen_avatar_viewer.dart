@@ -33,7 +33,7 @@ class FullScreenAvatarViewer extends StatelessWidget {
       PageRouteBuilder(
         opaque: false,
         barrierColor: Colors.black,
-        pageBuilder: (context, _, __) => FullScreenAvatarViewer(
+        pageBuilder: (context, _, _) => FullScreenAvatarViewer(
           avatarUrl: avatarUrl,
           title: title,
           heroTag: heroTag,

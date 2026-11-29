@@ -55,9 +55,9 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: _statusColor(status).withOpacity(0.12),
+        color: _statusColor(status).withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _statusColor(status).withOpacity(0.4)),
+        border: Border.all(color: _statusColor(status).withValues(alpha: 0.4)),
       ),
       child: Text(
         status.toUpperCase(),
@@ -80,7 +80,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
           border: Border.all(color: Colors.grey.shade200),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
+              color: Colors.black.withValues(alpha: 0.02),
               blurRadius: 4,
               offset: const Offset(0, 2),
             ),
@@ -181,7 +181,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
               ),
             ),
             loading: () => const SizedBox(height: 8),
-            error: (_, __) => const SizedBox(height: 8),
+            error: (_, _) => const SizedBox(height: 8),
           ),
 
           // Tab views
@@ -225,7 +225,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
           child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: surveys.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final survey = surveys[index];
               return Container(
@@ -236,7 +236,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
                   border: Border.all(color: Colors.grey.shade200),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
+                      color: Colors.black.withValues(alpha: 0.02),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
@@ -332,7 +332,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
           child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: actions.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final action = actions[index];
               return Container(
@@ -343,7 +343,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
                   border: Border.all(color: Colors.grey.shade200),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
+                      color: Colors.black.withValues(alpha: 0.02),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),

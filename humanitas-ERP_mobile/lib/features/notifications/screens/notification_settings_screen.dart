@@ -100,7 +100,7 @@ class _NotificationSettingsScreenState
     final authState = ref.watch(authProvider);
     final user = authState.user;
 
-    final String? role = user?.role?.toLowerCase();
+    final String? role = user?.role.toLowerCase();
     final bool isOwnerOrAdmin =
         role == 'owner' || role == 'admin' || role == 'administrator';
     final bool hasPermission = isOwnerOrAdmin ||
@@ -257,9 +257,9 @@ class _NotificationSettingsScreenState
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.primary.withOpacity(0.08),
+        color: AppColors.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
@@ -285,7 +285,7 @@ class _NotificationSettingsScreenState
       List<NotificationPreferenceModel> preferences, bool isDark) {
     final authState = ref.read(authProvider);
     final user = authState.user;
-    final String? role = user?.role?.toLowerCase();
+    final String? role = user?.role.toLowerCase();
     final bool isOwnerOrAdmin =
         role == 'owner' || role == 'admin' || role == 'administrator';
 
@@ -409,7 +409,7 @@ class _NotificationSettingsScreenState
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.15),
+                    color: AppColors.primary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(

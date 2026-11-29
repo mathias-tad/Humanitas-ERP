@@ -280,7 +280,7 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
             Row(children: [
               Expanded(
                 child: DropdownButtonFormField<int>(
-                  value: tempMonth,
+                  initialValue: tempMonth,
                   decoration: InputDecoration(labelText: 'Month', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
                   items: List.generate(12, (i) => DropdownMenuItem(value: i + 1, child: Text(_monthName(i + 1)))),
                   onChanged: (v) => setMS(() => tempMonth = v!),
@@ -289,7 +289,7 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: DropdownButtonFormField<int>(
-                  value: tempYear,
+                  initialValue: tempYear,
                   decoration: InputDecoration(labelText: 'Year', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
                   items: List.generate(5, (i) => DateTime.now().year - i)
                       .map((y) => DropdownMenuItem(value: y, child: Text('$y')))

@@ -189,7 +189,7 @@ class _LogTimeScreenState extends ConsumerState<LogTimeScreen> {
                   style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
                 ),
                 value: _isBillable,
-                activeColor: AppColors.primary,
+                activeThumbColor: AppColors.primary,
                 onChanged: (val) => setState(() => _isBillable = val),
               ),
               if (_isBillable) ...[

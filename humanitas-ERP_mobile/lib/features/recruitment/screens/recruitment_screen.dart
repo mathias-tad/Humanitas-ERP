@@ -219,7 +219,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                       Text('Interview Type', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13)),
                       const SizedBox(height: 6),
                       DropdownButtonFormField<String>(
-                        value: interviewType,
+                        initialValue: interviewType,
                         items: const [
                           DropdownMenuItem(value: 'Technical', child: Text('Technical Round')),
                           DropdownMenuItem(value: 'HR', child: Text('HR Screening')),
@@ -275,6 +275,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                                 lastDate: DateTime.now().add(const Duration(days: 90)),
                               );
                               if (pickedDate != null) {
+                                if (!context.mounted) return;
                                 final pickedTime = await showTimePicker(
                                   context: context,
                                   initialTime: TimeOfDay.fromDateTime(selectedDate),
@@ -589,7 +590,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                     children: [
                       CircleAvatar(
                         radius: 20,
-                        backgroundColor: AppColors.primary.withOpacity(0.15),
+                        backgroundColor: AppColors.primary.withValues(alpha: 0.15),
                         child: Text(
                           c.candidateName.isNotEmpty ? c.candidateName[0].toUpperCase() : 'C',
                           style: GoogleFonts.inter(
@@ -625,9 +626,9 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: color.withOpacity(0.12),
+                              color: color.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: color.withOpacity(0.4)),
+                              border: Border.all(color: color.withValues(alpha: 0.4)),
                             ),
                             child: Text(
                               stage.toUpperCase(),
@@ -644,8 +645,8 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
                                 color: c.aiScore! >= 80
-                                    ? AppColors.success.withOpacity(0.15)
-                                    : AppColors.primary.withOpacity(0.15),
+                                    ? AppColors.success.withValues(alpha: 0.15)
+                                    : AppColors.primary.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Row(
@@ -863,9 +864,9 @@ class _InterviewsTab extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.12),
+                          color: AppColors.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.primary.withOpacity(0.4)),
+                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
                         ),
                         child: Text(
                           item.interviewType.toUpperCase(),
@@ -1008,12 +1009,12 @@ class _AnalyticsTab extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [AppColors.primary.withOpacity(0.18), AppColors.teal.withOpacity(0.18)],
+                  colors: [AppColors.primary.withValues(alpha: 0.18), AppColors.teal.withValues(alpha: 0.18)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
@@ -1139,7 +1140,7 @@ class _AnalyticsTab extends ConsumerWidget {
         child: Icon(
           Icons.arrow_downward,
           size: 18,
-          color: isDark ? AppColors.textSecondaryDark.withOpacity(0.5) : Colors.grey.shade400,
+          color: isDark ? AppColors.textSecondaryDark.withValues(alpha: 0.5) : Colors.grey.shade400,
         ),
       ),
     );
@@ -1160,10 +1161,10 @@ class _AnalyticsTab extends ConsumerWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.surfaceDark : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.35)),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -1174,7 +1175,7 @@ class _AnalyticsTab extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
+              color: color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, color: color, size: 20),

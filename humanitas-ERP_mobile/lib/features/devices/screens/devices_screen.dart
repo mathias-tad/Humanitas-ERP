@@ -5,7 +5,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../providers/devices_provider.dart';
 import '../models/device_model.dart';
-import '../repositories/devices_repository.dart';
 
 import '../services/devices_socket_service.dart';
 
@@ -134,7 +133,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                 // Server Info Banner
                 serverInfoAsync.when(
                   loading: () => const SizedBox.shrink(),
-                  error: (_, __) => const SizedBox.shrink(),
+                  error: (_, _) => const SizedBox.shrink(),
                   data: (info) => _ServerInfoBanner(info: info, isDark: isDark),
                 ),
                 const SizedBox(height: 16),

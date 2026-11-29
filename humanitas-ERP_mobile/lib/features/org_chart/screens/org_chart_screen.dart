@@ -137,7 +137,7 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 itemCount: _departments.length + 1,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
                   final dept = index == 0 ? 'all' : _departments[index - 1];
                   final isSelected = _selectedDepartment == dept;

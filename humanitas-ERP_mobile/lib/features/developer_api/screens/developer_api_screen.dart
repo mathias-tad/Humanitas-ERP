@@ -32,36 +32,16 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
 
   bool _hasViewPermission() {
     final auth = ref.read(authProvider);
-    final role = auth.user?.role?.toLowerCase() ?? '';
+    final role = auth.user?.role.toLowerCase() ?? '';
     if (role == 'owner' || role == 'admin' || role == 'administrator') return true;
     return auth.hasAnyPermission(['view_developer_api', 'manage_developer_api']);
   }
 
   bool _hasManagePermission() {
     final auth = ref.read(authProvider);
-    final role = auth.user?.role?.toLowerCase() ?? '';
+    final role = auth.user?.role.toLowerCase() ?? '';
     if (role == 'owner' || role == 'admin' || role == 'administrator') return true;
     return auth.hasAnyPermission(['manage_developer_api']);
-  }
-
-  Widget _statusChip(String status, {bool success = true}) {
-    final color = success ? AppColors.success : AppColors.error;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.4)),
-      ),
-      child: Text(
-        status.toUpperCase().replaceAll('_', ' '),
-        style: GoogleFonts.inter(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
-      ),
-    );
   }
 
   void _showCreateKeyDialog() {
@@ -439,7 +419,7 @@ class _ApiKeysTab extends ConsumerWidget {
           child: ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
             itemCount: keys.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final key = keys[index];
               final isRevoked = key.status == 'revoked';
@@ -453,7 +433,7 @@ class _ApiKeysTab extends ConsumerWidget {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.03),
+                      color: Colors.black.withValues(alpha: 0.03),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
@@ -484,8 +464,8 @@ class _ApiKeysTab extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: isRevoked
-                                ? Colors.grey.withOpacity(0.12)
-                                : AppColors.success.withOpacity(0.12),
+                                ? Colors.grey.withValues(alpha: 0.12)
+                                : AppColors.success.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -638,7 +618,7 @@ class _WebhooksTab extends ConsumerWidget {
           child: ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
             itemCount: webhooks.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final wh = webhooks[index];
               return Container(
@@ -649,7 +629,7 @@ class _WebhooksTab extends ConsumerWidget {
                   border: Border.all(color: Colors.grey.shade200),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.03),
+                      color: Colors.black.withValues(alpha: 0.03),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
@@ -670,8 +650,8 @@ class _WebhooksTab extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: wh.isActive
-                                ? AppColors.success.withOpacity(0.12)
-                                : Colors.grey.withOpacity(0.12),
+                                ? AppColors.success.withValues(alpha: 0.12)
+                                : Colors.grey.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -698,7 +678,7 @@ class _WebhooksTab extends ConsumerWidget {
                       children: wh.events.map((event) => Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.08),
+                          color: AppColors.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(

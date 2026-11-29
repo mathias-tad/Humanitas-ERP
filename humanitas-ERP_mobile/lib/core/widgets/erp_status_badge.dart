@@ -21,11 +21,11 @@ class ERPStatusBadge extends StatelessWidget {
   final bool showDot;
 
   const ERPStatusBadge({
-    Key? key,
+    super.key,
     required this.status,
     this.label,
     this.showDot = true,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

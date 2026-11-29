@@ -7,7 +7,6 @@ import '../../../core/providers/auth_provider.dart';
 import '../../attendance/models/attendance_record_model.dart';
 import '../../attendance/providers/attendance_provider.dart' hide myScheduleProvider;
 import '../models/shift_model.dart';
-import '../models/wfm_opportunity_model.dart';
 import '../providers/scheduling_provider.dart';
 import '../providers/wfm_provider.dart';
 import 'admin_roster_screen.dart';
@@ -51,14 +50,12 @@ class DiagonalStripePainter extends CustomPainter {
 
 // ── Custom Speed Lines Painter for 0 Punches Clock Graphic ────────────────────
 class _SpeedLinesPainter extends CustomPainter {
-  final Color color;
-
-  _SpeedLinesPainter({this.color = const Color(0xFF93C5FD)});
+  _SpeedLinesPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = color.withValues(alpha: 0.5)
+      ..color = const Color(0xFF93C5FD).withValues(alpha: 0.5)
       ..strokeWidth = 2.0
       ..strokeCap = StrokeCap.round;
 
@@ -730,7 +727,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
     final statusLower = rec?.status.toLowerCase() ?? '';
     final isAttention = statusLower.contains('missed') ||
         statusLower.contains('absent') ||
-        (hasPunches && rec?.clockOutTime == null && cellDate.isBefore(DateTime.now().subtract(const Duration(days: 1))));
+        (hasPunches && rec.clockOutTime == null && cellDate.isBefore(DateTime.now().subtract(const Duration(days: 1))));
 
     // Determine visual mode
     Color? bgColor;
@@ -1126,7 +1123,6 @@ class _TimecardTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
     final recordsAsync = ref.watch(myRecordsProvider((month: now.month, year: now.year)));
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return recordsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -1272,7 +1268,7 @@ class _FindShiftsTab extends ConsumerWidget {
           child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: shifts.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final shift = shifts[index];
               return Card(
@@ -1364,7 +1360,7 @@ class _VtoTab extends ConsumerWidget {
           child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final opp = items[index];
               return Card(

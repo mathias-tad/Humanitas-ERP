@@ -1,5 +1,6 @@
 /// Products completion (featureslist §1): pictures, packaging, kits and combos, catalog report.
 /// Mirrors the API's product-structure.ts.
+library;
 
 double _d(dynamic v) => v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? 0;
 String? _s(dynamic v) => v == null || v.toString().isEmpty ? null : v.toString();

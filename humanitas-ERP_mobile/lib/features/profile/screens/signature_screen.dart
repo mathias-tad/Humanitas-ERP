@@ -140,7 +140,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
           base64Decode(b64),
           height: 80,
           fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const Icon(Icons.draw, size: 48, color: AppColors.primary),
+          errorBuilder: (_, _, _) => const Icon(Icons.draw, size: 48, color: AppColors.primary),
         );
       } catch (_) {
         imageWidget = const Icon(Icons.draw, size: 48, color: AppColors.primary);
@@ -150,7 +150,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
         _signatureUrl!,
         height: 80,
         fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => const Icon(Icons.draw, size: 48, color: AppColors.primary),
+        errorBuilder: (_, _, _) => const Icon(Icons.draw, size: 48, color: AppColors.primary),
       );
     }
 
@@ -164,7 +164,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),

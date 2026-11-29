@@ -298,7 +298,7 @@ class _ProductList extends ConsumerWidget {
               : ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: Image.network(thumb, width: 40, height: 40, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox(width: 40, height: 40)),
+                      errorBuilder: (_, _, _) => const SizedBox(width: 40, height: 40)),
                 ),
           title: Row(
             children: [

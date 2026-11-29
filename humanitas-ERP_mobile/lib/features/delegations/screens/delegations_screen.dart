@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/providers/providers.dart';
 import '../models/delegation_model.dart';
 import '../providers/delegation_provider.dart';
 
@@ -227,7 +226,7 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
-            value: _selectedScope,
+            initialValue: _selectedScope,
             decoration: const InputDecoration(
               labelText: 'Authority Scope *',
               border: OutlineInputBorder(),
@@ -320,7 +319,7 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
                       ),
                       Switch(
                         value: _isActingAssignment,
-                        activeColor: Colors.indigo,
+                        activeThumbColor: Colors.indigo,
                         onChanged: (val) => setState(() => _isActingAssignment = val),
                       ),
                     ],
@@ -339,7 +338,7 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
                     ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
-                      value: _actingAllowanceType,
+                      initialValue: _actingAllowanceType,
                       decoration: const InputDecoration(
                         labelText: 'Allowance Calculation Mode',
                         border: OutlineInputBorder(),
@@ -588,7 +587,7 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
         return ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: logs.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
+          separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (ctx, idx) {
             final log = logs[idx];
             return ListTile(

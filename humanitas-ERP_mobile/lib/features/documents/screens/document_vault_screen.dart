@@ -166,7 +166,6 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
 
   Widget _buildKPICards(List<EmployeeDocumentModel> docs, ExpiringDocumentsSummaryModel? expiring) {
     final verified = docs.where((d) => d.verificationStatus == 'verified').length;
-    final pending = docs.where((d) => d.verificationStatus == 'pending').length;
 
     return Row(
       children: [
@@ -292,7 +291,7 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: docs.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final doc = docs[index];
         final isVerified = doc.verificationStatus == 'verified';
@@ -310,7 +309,7 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.1),
+                  color: AppColors.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.insert_drive_file_outlined, color: AppColors.primary, size: 24),
@@ -343,8 +342,8 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                             color: isVerified
-                                ? AppColors.success.withOpacity(0.1)
-                                : AppColors.warning.withOpacity(0.1),
+                                ? AppColors.success.withValues(alpha: 0.1)
+                                : AppColors.warning.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -361,7 +360,7 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: AppColors.warning.withOpacity(0.15),
+                              color: AppColors.warning.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -415,7 +414,7 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final item = items[index];
         final days = item.daysUntilExpiry ?? 0;
@@ -427,7 +426,7 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
             color: AppColors.cardLight,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isUrgent ? AppColors.error.withOpacity(0.3) : AppColors.borderLight,
+              color: isUrgent ? AppColors.error.withValues(alpha: 0.3) : AppColors.borderLight,
             ),
           ),
           child: Row(
@@ -435,7 +434,7 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: isUrgent ? AppColors.error.withOpacity(0.1) : AppColors.warning.withOpacity(0.1),
+                  color: isUrgent ? AppColors.error.withValues(alpha: 0.1) : AppColors.warning.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(

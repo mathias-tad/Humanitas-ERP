@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/models/project_model.dart';
 import '../../../core/models/task_model.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/pms_agile_model.dart';
@@ -225,7 +224,7 @@ class _SprintsView extends ConsumerWidget {
           // ── Velocity Card ──────────────────────────────────────────────
           velocityAsync.when(
             loading: () => const SizedBox.shrink(),
-            error: (_, __) => const SizedBox.shrink(),
+            error: (_, _) => const SizedBox.shrink(),
             data: (vel) {
               return Card(
                 elevation: 0,

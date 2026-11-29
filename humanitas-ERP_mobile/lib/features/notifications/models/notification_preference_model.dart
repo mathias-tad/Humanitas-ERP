@@ -186,11 +186,9 @@ const Map<String, String?> kNotificationCategoryPermissionMap = {
   'api_key_provisioned': 'manage_developer_api',
 };
 
-/**
- * Maps notification category to its parent tenant module.
- * If the tenant has not subscribed to or has disabled this module,
- * the category will be excluded from preferences.
- */
+/// Maps notification category to its parent tenant module.
+/// If the tenant has not subscribed to or has disabled this module,
+/// the category will be excluded from preferences.
 const Map<String, String> kNotificationCategoryModuleMap = {
   // Core / Universal
   'announcement': 'core',

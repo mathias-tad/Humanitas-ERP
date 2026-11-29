@@ -213,7 +213,7 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                             Switch(
                               value: _allowOverride,
                               onChanged: _isTogglingOverride ? null : _toggleOverride,
-                              activeColor: AppColors.primary,
+                              activeThumbColor: AppColors.primary,
                             ),
                           ],
                         ),

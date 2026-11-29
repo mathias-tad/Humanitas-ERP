@@ -225,10 +225,10 @@ class _WelcomeChecklistScreenState
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: AppColors.success.withOpacity(0.08),
+                          color: AppColors.success.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                              color: AppColors.success.withOpacity(0.3)),
+                              color: AppColors.success.withValues(alpha: 0.3)),
                         ),
                         child: Row(
                           children: [
@@ -272,7 +272,7 @@ class _WelcomeChecklistScreenState
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.primary.withOpacity(0.06),
+        color: AppColors.primary.withValues(alpha: 0.06),
         border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
       ),
       child: Column(
@@ -341,15 +341,15 @@ class _WelcomeChecklistScreenState
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
-            color: value ? iconColor.withOpacity(0.3) : Colors.grey.shade200,
+            color: value ? iconColor.withValues(alpha: 0.3) : Colors.grey.shade200,
           ),
         ),
-        color: value ? iconColor.withOpacity(0.04) : null,
+        color: value ? iconColor.withValues(alpha: 0.04) : null,
         child: SwitchListTile(
           secondary: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: iconColor.withOpacity(0.1),
+              color: iconColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, color: iconColor, size: 20),
@@ -373,7 +373,7 @@ class _WelcomeChecklistScreenState
           ),
           value: value,
           onChanged: onChanged,
-          activeColor: iconColor,
+          activeThumbColor: iconColor,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         ),

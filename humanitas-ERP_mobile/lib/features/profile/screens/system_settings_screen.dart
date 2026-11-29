@@ -147,7 +147,7 @@ class _AppearanceTabState extends State<_AppearanceTab> {
       }).toList()),
       const SizedBox(height: 16),
       _sectionHeader('Border Radius'),
-      DropdownButtonFormField<String>(value: _radius, decoration: _inputDec('Border Radius'),
+      DropdownButtonFormField<String>(initialValue: _radius, decoration: _inputDec('Border Radius'),
         items: const [
           DropdownMenuItem(value: '0', child: Text('None')),
           DropdownMenuItem(value: '0.3rem', child: Text('Small')),
@@ -226,19 +226,19 @@ class _GeneralTabState extends State<_GeneralTab> {
         ),
       ),
       _sectionHeader('System Preferences'),
-      DropdownButtonFormField<String>(value: _language, decoration: _inputDec('Language'),
+      DropdownButtonFormField<String>(initialValue: _language, decoration: _inputDec('Language'),
         items: const [DropdownMenuItem(value: 'en', child: Text('English')), DropdownMenuItem(value: 'es', child: Text('Spanish')), DropdownMenuItem(value: 'fr', child: Text('French')), DropdownMenuItem(value: 'am', child: Text('Amharic'))],
         onChanged: (v) => setState(() => _language = v ?? _language)),
       const SizedBox(height: 12),
-      DropdownButtonFormField<String>(value: tzValue, decoration: _inputDec('Timezone'), isExpanded: true,
+      DropdownButtonFormField<String>(initialValue: tzValue, decoration: _inputDec('Timezone'), isExpanded: true,
         items: timezones.map((tz) => DropdownMenuItem(value: tz, child: Text(tz))).toList(),
         onChanged: (v) => setState(() => _timezone = v ?? _timezone)),
       const SizedBox(height: 12),
-      DropdownButtonFormField<String>(value: _dateFormat, decoration: _inputDec('Date Format'),
+      DropdownButtonFormField<String>(initialValue: _dateFormat, decoration: _inputDec('Date Format'),
         items: const [DropdownMenuItem(value: 'MM/DD/YYYY', child: Text('MM/DD/YYYY')), DropdownMenuItem(value: 'DD/MM/YYYY', child: Text('DD/MM/YYYY')), DropdownMenuItem(value: 'YYYY-MM-DD', child: Text('YYYY-MM-DD'))],
         onChanged: (v) => setState(() => _dateFormat = v ?? _dateFormat)),
       const SizedBox(height: 12),
-      DropdownButtonFormField<String>(value: _currency, decoration: _inputDec('Currency'),
+      DropdownButtonFormField<String>(initialValue: _currency, decoration: _inputDec('Currency'),
         items: const [DropdownMenuItem(value: 'USD', child: Text('USD - US Dollar')), DropdownMenuItem(value: 'EUR', child: Text('EUR - Euro')), DropdownMenuItem(value: 'GBP', child: Text('GBP - British Pound')), DropdownMenuItem(value: 'ETB', child: Text('ETB - Ethiopian Birr')), DropdownMenuItem(value: 'KES', child: Text('KES - Kenyan Shilling')), DropdownMenuItem(value: 'NGN', child: Text('NGN - Nigerian Naira'))],
         onChanged: (v) => setState(() => _currency = v ?? _currency)),
       const SizedBox(height: 24), _saveButton('Save Preferences', _saving, _save),
@@ -257,7 +257,7 @@ class _CompanyTabState extends State<_CompanyTab> {
   final _nameCtrl = TextEditingController(), _addressCtrl = TextEditingController(), _phoneCtrl = TextEditingController(), _emailCtrl = TextEditingController(), _taxCtrl = TextEditingController();
   List<Map<String, dynamic>> _departments = [];
   @override void initState() { super.initState(); _load(); }
-  @override void dispose() { for (final c in [_nameCtrl, _addressCtrl, _phoneCtrl, _emailCtrl, _taxCtrl]) c.dispose(); super.dispose(); }
+  @override void dispose() { for (final c in [_nameCtrl, _addressCtrl, _phoneCtrl, _emailCtrl, _taxCtrl]) { c.dispose(); } super.dispose(); }
   Future<void> _load() async {
     try {
       final api = widget.ref.read(apiClientProvider).dio;
@@ -389,7 +389,7 @@ class _AccountTabState extends State<_AccountTab> {
   final _curPwdCtrl = TextEditingController(), _newPwdCtrl = TextEditingController(), _confPwdCtrl = TextEditingController();
 
   @override void initState() { super.initState(); _load(); }
-  @override void dispose() { for (final c in [_fullNameCtrl, _emailCtrl, _phoneCtrl, _birthCtrl, _addressCtrl, _cityCtrl, _stateCtrl, _countryCtrl, _postalCtrl, _nationalityCtrl, _nationalIdCtrl, _emergNameCtrl, _emergPhoneCtrl, _emergRelCtrl, _curPwdCtrl, _newPwdCtrl, _confPwdCtrl]) c.dispose(); super.dispose(); }
+  @override void dispose() { for (final c in [_fullNameCtrl, _emailCtrl, _phoneCtrl, _birthCtrl, _addressCtrl, _cityCtrl, _stateCtrl, _countryCtrl, _postalCtrl, _nationalityCtrl, _nationalIdCtrl, _emergNameCtrl, _emergPhoneCtrl, _emergRelCtrl, _curPwdCtrl, _newPwdCtrl, _confPwdCtrl]) { c.dispose(); } super.dispose(); }
 
   Future<void> _load() async {
     try {
@@ -477,10 +477,10 @@ class _AccountTabState extends State<_AccountTab> {
         Expanded(child: TextField(controller: _postalCtrl, decoration: _inputDec('Postal Code'))),
       ]),
       _sectionHeader('Personal Details'),
-      DropdownButtonFormField<String>(value: genderVal, decoration: _inputDec('Gender'),
+      DropdownButtonFormField<String>(initialValue: genderVal, decoration: _inputDec('Gender'),
         items: genders.map((g) => DropdownMenuItem(value: g, child: Text(g.isEmpty ? 'Not specified' : g))).toList(),
         onChanged: (v) => setState(() => _gender = v ?? '')), const SizedBox(height: 10),
-      DropdownButtonFormField<String>(value: maritalVal, decoration: _inputDec('Marital Status'),
+      DropdownButtonFormField<String>(initialValue: maritalVal, decoration: _inputDec('Marital Status'),
         items: maritalOptions.map((s) => DropdownMenuItem(value: s, child: Text(s.isEmpty ? 'Not specified' : s))).toList(),
         onChanged: (v) => setState(() => _maritalStatus = v ?? '')), const SizedBox(height: 10),
       TextField(controller: _nationalityCtrl, decoration: _inputDec('Nationality')), const SizedBox(height: 10),
@@ -566,7 +566,7 @@ class _EmailTabState extends State<_EmailTab> {
   final _senderNameCtrl = TextEditingController(), _senderEmailCtrl = TextEditingController();
   bool _useTls = true;
   @override void initState() { super.initState(); _load(); }
-  @override void dispose() { for (final c in [_smtpHostCtrl, _smtpPortCtrl, _smtpUserCtrl, _smtpPassCtrl, _senderNameCtrl, _senderEmailCtrl]) c.dispose(); super.dispose(); }
+  @override void dispose() { for (final c in [_smtpHostCtrl, _smtpPortCtrl, _smtpUserCtrl, _smtpPassCtrl, _senderNameCtrl, _senderEmailCtrl]) { c.dispose(); } super.dispose(); }
   Future<void> _load() async {
     try {
       final res = await widget.ref.read(apiClientProvider).dio.get('/settings/email');
@@ -609,7 +609,7 @@ class _EmailTabState extends State<_EmailTab> {
       TextField(controller: _smtpPortCtrl, decoration: _inputDec('SMTP Port'), keyboardType: TextInputType.number), const SizedBox(height: 10),
       TextField(controller: _smtpUserCtrl, decoration: _inputDec('SMTP Username')), const SizedBox(height: 10),
       TextField(controller: _smtpPassCtrl, decoration: _inputDec('SMTP Password'), obscureText: true), const SizedBox(height: 10),
-      SwitchListTile(title: const Text('Use TLS/SSL'), value: _useTls, onChanged: (v) => setState(() => _useTls = v), activeColor: AppColors.primary),
+      SwitchListTile(title: const Text('Use TLS/SSL'), value: _useTls, onChanged: (v) => setState(() => _useTls = v), activeThumbColor: AppColors.primary),
       _sectionHeader('Sender Details'),
       TextField(controller: _senderNameCtrl, decoration: _inputDec('Sender Name')), const SizedBox(height: 10),
       TextField(controller: _senderEmailCtrl, decoration: _inputDec('Sender Email'), keyboardType: TextInputType.emailAddress),
@@ -698,8 +698,11 @@ class _HolidaysTabState extends State<_HolidaysTab> {
   Future<void> _load() async {
     try {
       final res = await widget.ref.read(apiClientProvider).dio.get('/holidays');
-      if (res.data is List && mounted) setState(() { _holidays = (res.data as List).map((e) => Map<String, dynamic>.from(e as Map)).toList(); _loading = false; });
-      else setState(() => _loading = false);
+      if (res.data is List && mounted) {
+        setState(() { _holidays = (res.data as List).map((e) => Map<String, dynamic>.from(e as Map)).toList(); _loading = false; });
+      } else {
+        setState(() => _loading = false);
+      }
     } catch (_) { setState(() => _loading = false); }
   }
   Future<void> _showHolidayModal({Map<String, dynamic>? holiday}) async {
@@ -717,10 +720,10 @@ class _HolidaysTabState extends State<_HolidaysTab> {
           const SizedBox(height: 12),
           TextField(controller: nameC, decoration: _inputDec('Holiday Name *')), const SizedBox(height: 10),
           TextField(controller: dateC, decoration: _inputDec('Date (YYYY-MM-DD)'), keyboardType: TextInputType.datetime), const SizedBox(height: 10),
-          DropdownButtonFormField<String>(value: type, decoration: _inputDec('Type'),
+          DropdownButtonFormField<String>(initialValue: type, decoration: _inputDec('Type'),
             items: const [DropdownMenuItem(value: 'public', child: Text('Public')), DropdownMenuItem(value: 'company', child: Text('Company'))],
             onChanged: (v) => setMS(() => type = v ?? 'public')), const SizedBox(height: 10),
-          SwitchListTile(title: const Text('Recurring'), value: recurring, onChanged: (v) => setMS(() => recurring = v), activeColor: AppColors.primary),
+          SwitchListTile(title: const Text('Recurring'), value: recurring, onChanged: (v) => setMS(() => recurring = v), activeThumbColor: AppColors.primary),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
