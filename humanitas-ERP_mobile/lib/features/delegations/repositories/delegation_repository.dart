@@ -65,8 +65,8 @@ class DelegationRepository {
         '/delegations/acting-preview',
         queryParameters: {
           'delegator_id': delegatorId,
-          if (percentage != null) 'percentage': percentage,
-          if (amount != null) 'amount': amount,
+          'percentage': ?percentage,
+          'amount': ?amount,
         },
       );
       return response.data is Map<String, dynamic> ? response.data : <String, dynamic>{};

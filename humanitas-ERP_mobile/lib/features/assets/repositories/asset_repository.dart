@@ -83,9 +83,9 @@ class AssetRepository {
       await _apiClient.dio.post('/hrms/assets', data: {
         'name': name,
         'category_id': categoryId,
-        if (model != null) 'model': model,
-        if (serialNumber != null) 'serial_number': serialNumber,
-        if (cost != null) 'purchase_cost': cost,
+        'model': ?model,
+        'serial_number': ?serialNumber,
+        'purchase_cost': ?cost,
       });
     } on DioException catch (e) {
       throw Exception(e.response?.data?['message'] ?? 'Failed to create asset');

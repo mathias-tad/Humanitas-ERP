@@ -79,7 +79,7 @@ class OnboardingRepository {
         '/hrms/onboarding/tasks/$taskId',
         data: {
           'status': status,
-          if (notes != null) 'notes': notes,
+          'notes': ?notes,
         },
       );
     } on DioException catch (e) {

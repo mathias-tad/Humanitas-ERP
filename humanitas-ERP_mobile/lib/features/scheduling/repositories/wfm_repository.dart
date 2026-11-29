@@ -41,7 +41,7 @@ class WfmRepository {
       '/wfm/opportunities/$opportunityId/claim',
       data: {
         'use_pto_balance': usePtoBalance,
-        if (hours != null) 'hours': hours,
+        'hours': ?hours,
       },
     );
     return response.data as Map<String, dynamic>;

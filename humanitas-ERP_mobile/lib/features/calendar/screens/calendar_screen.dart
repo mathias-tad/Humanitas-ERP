@@ -489,8 +489,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       ),
                       TextButton(
                         onPressed: () {
-                          notifier.state = notifier.state.copyWith(activeSources: []);
-                          notifier.loadEvents();
+                          notifier.resetSources();
                           Navigator.pop(context);
                         },
                         child: const Text('Reset All', style: TextStyle(color: AppColors.primary, fontSize: 12)),

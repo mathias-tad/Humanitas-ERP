@@ -32,7 +32,7 @@ class SelfServiceRepository {
         data: {
           'field_name': fieldName,
           'proposed_value': proposedValue,
-          if (reason != null) 'reason': reason,
+          'reason': ?reason,
         },
       );
     } on DioException catch (e) {

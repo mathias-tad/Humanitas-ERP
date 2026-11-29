@@ -59,7 +59,7 @@ class ContactsRepository {
           if (phone != null && phone.isNotEmpty) 'phone': phone,
           if (mobile != null && mobile.isNotEmpty) 'mobile': mobile,
           if (email != null && email.isNotEmpty) 'email': email,
-          if (excludeId != null) 'exclude_id': excludeId,
+          'exclude_id': ?excludeId,
         });
         final data = res.data;
         return data is List ? data.whereType<Map<String, dynamic>>().map(DuplicateContact.fromJson).toList() : <DuplicateContact>[];
@@ -93,7 +93,7 @@ class ContactsRepository {
           'kind': kind,
           'summary': summary,
           if (direction != null && kind != 'note') 'direction': direction,
-          if (personId != null) 'person_id': personId,
+          'person_id': ?personId,
         });
       }, 'Could not log it');
 

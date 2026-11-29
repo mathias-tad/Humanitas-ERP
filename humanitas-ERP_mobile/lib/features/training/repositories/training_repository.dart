@@ -114,8 +114,8 @@ class TrainingRepository {
         '/hrms/training/enrollments',
         data: {
           'course_id': courseId,
-          if (sessionId != null) 'session_id': sessionId,
-          if (userId != null) 'user_id': userId,
+          'session_id': ?sessionId,
+          'user_id': ?userId,
         },
       );
       final dynamic data = response.data;

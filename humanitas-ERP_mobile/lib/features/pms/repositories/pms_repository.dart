@@ -71,7 +71,7 @@ class PmsRepository {
         if (description != null && description.isNotEmpty) 'description': description,
         if (date != null && date.isNotEmpty) 'date': date,
         'is_billable': isBillable,
-        if (hourlyRate != null) 'hourly_rate': hourlyRate,
+        'hourly_rate': ?hourlyRate,
       },
     );
   }

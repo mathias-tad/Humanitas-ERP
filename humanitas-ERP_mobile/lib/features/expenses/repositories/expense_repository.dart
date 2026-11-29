@@ -72,7 +72,7 @@ class ExpenseRepository {
     try {
       await _apiClient.dio.post('/hrms/expenses/reports', data: {
         'title': title,
-        if (notes != null) 'notes': notes,
+        'notes': ?notes,
       });
     } on DioException catch (e) {
       throw Exception(e.response?.data?['message'] ?? 'Failed to create report');

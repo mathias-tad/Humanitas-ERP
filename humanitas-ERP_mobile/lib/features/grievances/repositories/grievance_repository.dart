@@ -81,10 +81,10 @@ class GrievanceRepository {
           'description': description,
           'priority': priority,
           'is_anonymous': isAnonymous,
-          if (incidentDate != null) 'incident_date': incidentDate,
-          if (incidentLocation != null) 'incident_location': incidentLocation,
-          if (accusedParties != null) 'accused_parties': accusedParties,
-          if (witnesses != null) 'witnesses': witnesses,
+          'incident_date': ?incidentDate,
+          'incident_location': ?incidentLocation,
+          'accused_parties': ?accusedParties,
+          'witnesses': ?witnesses,
         },
       );
       final dynamic data = response.data;

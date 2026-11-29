@@ -24,7 +24,7 @@ class DeveloperApiRepository {
     try {
       final response = await _apiClient.dio.post('/developer-api/keys', data: {
         'name': name,
-        if (expiresAt != null) 'expires_at': expiresAt,
+        'expires_at': ?expiresAt,
       });
       final dynamic data = response.data;
       final Map<String, dynamic> json = data is Map<String, dynamic>
@@ -96,7 +96,7 @@ class DeveloperApiRepository {
   Future<void> updateWebhook(String webhookId, {bool? isActive}) async {
     try {
       await _apiClient.dio.put('/developer-api/webhooks/$webhookId', data: {
-        if (isActive != null) 'is_active': isActive,
+        'is_active': ?isActive,
       });
     } on DioException catch (e) {
       throw Exception(e.response?.data?['message'] ?? 'Failed to update webhook');

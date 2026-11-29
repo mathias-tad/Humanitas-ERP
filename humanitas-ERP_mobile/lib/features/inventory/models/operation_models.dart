@@ -85,7 +85,7 @@ class OperationRow {
         '$moveCount line${moveCount == 1 ? '' : 's'}',
         '${_qty(quantity)} units',
         if (origin != null) 'from $origin',
-        if (partnerName != null) partnerName!,
+        ?partnerName,
       ].join(' · ');
 }
 

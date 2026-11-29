@@ -89,7 +89,7 @@ class BenefitRepository {
           'user_id': userId,
           'plan_id': planId,
           'coverage_tier': coverageTier,
-          if (effectiveDate != null) 'effective_date': effectiveDate,
+          'effective_date': ?effectiveDate,
         },
       );
       final dynamic data = response.data;

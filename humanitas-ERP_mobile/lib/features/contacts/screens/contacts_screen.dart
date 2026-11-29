@@ -133,7 +133,7 @@ class _ContactList extends StatelessWidget {
           subtitle: Text([
             c.code,
             if (!c.isCompany && c.parentName != null) [c.jobTitle, c.parentName].whereType<String>().join(' at '),
-            if (c.phone ?? c.mobile case final p?) p,
+            ?(c.phone ?? c.mobile),
             if (c.isCustomer) 'Customer',
             if (c.isVendor) 'Vendor',
             if (!c.isActive) 'Archived',

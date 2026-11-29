@@ -164,6 +164,11 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
     loadEvents();
   }
 
+  void resetSources() {
+    state = state.copyWith(activeSources: []);
+    loadEvents();
+  }
+
   Future<bool> createEvent(Map<String, dynamic> data) async {
     try {
       await _repository.createEvent(data);
