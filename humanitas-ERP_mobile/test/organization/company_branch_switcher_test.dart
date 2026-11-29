@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../../lib/features/organization/models/company_model.dart';
-import '../../lib/features/organization/models/branch_model.dart';
+import 'package:humanitas_erp_mobile/features/organization/models/company_model.dart';
+import 'package:humanitas_erp_mobile/features/organization/models/branch_model.dart';
 
 void main() {
   group('Organization Models', () {
