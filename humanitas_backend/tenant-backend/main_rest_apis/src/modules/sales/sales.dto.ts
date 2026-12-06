@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
-import { CREDIT_CHECKS, DISPLAY_TYPES, INVOICE_POLICIES, ORDER_STATES, TRANSACTION_TYPES } from './sales.rules';
+import { CREDIT_CHECKS, DISPLAY_TYPES, INVOICE_POLICIES, ORDER_STATES, TRANSACTION_TYPES, type TransactionType } from './sales.rules';
 
 export class OrderLineDto {
   /** Keep an existing line's id so its delivered quantity stays with it. */
@@ -32,7 +32,7 @@ export class OrderLineDto {
 
 class OrderHeaderDto {
   @IsOptional() @IsIn(TRANSACTION_TYPES)
-  transaction_type?: 'B2C' | 'B2B' | 'B2G';
+  transaction_type?: TransactionType;
 
   @IsOptional() @IsUUID()
   price_list_id?: string;
@@ -95,7 +95,7 @@ export class PreviewOrderDto {
   price_list_id?: string;
 
   @IsOptional() @IsIn(TRANSACTION_TYPES)
-  transaction_type?: 'B2C' | 'B2B' | 'B2G';
+  transaction_type?: TransactionType;
 
   @ValidateNested({ each: true }) @Type(() => OrderLineDto) @ArrayMaxSize(999)
   lines!: OrderLineDto[];

@@ -96,6 +96,17 @@ class InvoicingRepository {
     }
   }
 
+  /// MoR regions for the region picker (the product catalog's MoR code lists).
+  Future<List<MorCode>> morRegions() async {
+    try {
+      final res = await _apiClient.dio.get('/products/eims-codes', queryParameters: {'list': 'region'});
+      final data = res.data;
+      return data is List ? data.whereType<Map<String, dynamic>>().map(MorCode.fromJson).toList() : const [];
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the MoR regions');
+    }
+  }
+
   Future<SalesOrderInvoices> orderInvoices(String orderId) async {
     try {
       final res = await _apiClient.dio.get('/sales/orders/$orderId/invoices');
@@ -111,6 +122,33 @@ class InvoicingRepository {
       return InvoiceDetail.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       _fail(e, 'Could not create the invoice');
+    }
+  }
+
+  Future<InvoicePrintData> getPrintData(String id) async {
+    try {
+      final res = await _apiClient.dio.get('/invoicing/invoices/$id/print');
+      return InvoicePrintData.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load invoice print data');
+    }
+  }
+
+  Future<InvoiceDetail> retryEinvoice(String id) async {
+    try {
+      final res = await _apiClient.dio.post('/invoicing/invoices/$id/einvoice/retry', data: const <String, dynamic>{});
+      return InvoiceDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not retry e-invoice');
+    }
+  }
+
+  Future<PaymentPrintData> getPaymentPrintData(String paymentId) async {
+    try {
+      final res = await _apiClient.dio.get('/invoicing/payments/$paymentId/print');
+      return PaymentPrintData.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load receipt print data');
     }
   }
 }

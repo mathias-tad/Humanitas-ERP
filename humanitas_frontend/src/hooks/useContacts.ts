@@ -32,6 +32,11 @@ export interface Contact {
   subcity: string | null;
   woreda: string | null;
   street: string | null;
+  /** MoR buyer address and branch TIN, printed on invoices. */
+  zone?: string | null;
+  kebele?: string | null;
+  house_number?: string | null;
+  sub_tin?: string | null;
   category_id: string | null;
   category_name: string | null;
   category_color: string | null;
@@ -66,7 +71,8 @@ export interface PersonInput {
 
 export type ContactInput = Partial<Pick<Contact,
   'code' | 'contact_type' | 'parent_id' | 'is_primary_contact' | 'job_title' | 'name' | 'legal_name' | 'tin' | 'vat_number' | 'phone' | 'mobile' |
-  'email' | 'website' | 'region' | 'city' | 'subcity' | 'woreda' | 'street' | 'category_id' | 'tags' | 'is_customer' | 'is_vendor' |
+  'email' | 'website' | 'region' | 'city' | 'subcity' | 'woreda' | 'street' | 'zone' | 'kebele' | 'house_number' | 'sub_tin' |
+  'category_id' | 'tags' | 'is_customer' | 'is_vendor' |
   'price_list_id' | 'payment_terms_days' | 'account_manager_id' | 'notes' | 'company_id' | 'branch_id'>> & {
   credit_limit?: number | null;
   people?: PersonInput[];
@@ -110,6 +116,30 @@ export const contactKeys = {
   detail: (id: string) => ['contacts', 'detail', ...scopeKey(), id] as const,
   categories: (archived: boolean) => ['contacts', 'categories', ...scopeKey(), archived] as const,
 };
+
+/** Ethiopia's regional states and chartered cities, suggested in the Region field. */
+export const ETHIOPIAN_REGIONS = [
+  'Addis Ababa', 'Afar', 'Amhara', 'Benishangul-Gumuz', 'Central Ethiopia', 'Dire Dawa', 'Gambela', 'Harari', 'Oromia', 'Sidama', 'Somali',
+  'South Ethiopia', 'South West Ethiopia Peoples', 'Tigray',
+] as const;
+
+/** The buyer details a seller may enter while selling (Sales, invoices, POS): POST /contacts/customers, PATCH /contacts/:id/customer-details. */
+export type CustomerDetails = Partial<Pick<Contact,
+  'legal_name' | 'tin' | 'vat_number' | 'sub_tin' | 'phone' | 'mobile' | 'email' | 'region' | 'city' | 'subcity' | 'woreda' | 'zone' | 'kebele' | 'house_number'>>;
+
+/** A customer created in place from a sale, invoice or POS (create_customers_while_selling). */
+export function createCustomerWhileSelling(input: CustomerDetails & { name: string; contact_type?: ContactType; allow_duplicate?: boolean }) {
+  return api.post<Contact>('/contacts/customers', input);
+}
+
+/** Fill in a customer's empty details while selling (edit_missing_customer_details); set fields are never overwritten. */
+export function useCompleteCustomer() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: CustomerDetails }) => api.patch<Contact>(`/contacts/${id}/customer-details`, input),
+    onSuccess: invalidate,
+  });
+}
 
 /** Ethiopian TIN: 10 digits (spaces and dashes are fine while typing). */
 export function tinProblem(tin: string): string | null {

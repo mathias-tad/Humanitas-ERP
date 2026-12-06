@@ -11,10 +11,13 @@ export type OrderState = (typeof ORDER_STATES)[number];
 export const ORDER_STATE_LABELS: Record<OrderState, string> = {
   draft: 'Quotation', sent: 'Quotation sent', sale: 'Sales order', done: 'Locked', cancel: 'Cancelled',
 };
-export const TRANSACTION_TYPES = ['B2C', 'B2B', 'B2G'] as const;
+/** MoR transaction types, the same in Sales, Invoicing and POS. */
+export const TRANSACTION_TYPES = ['B2C', 'B2B', 'B2G', 'G2C', 'G2B', 'G2G', 'EXP'] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
-  B2C: 'B2C · consumer', B2B: 'B2B · business', B2G: 'B2G · government (half the VAT withheld)',
+  B2C: 'B2C · consumer', B2B: 'B2B · business', B2G: 'B2G · government buyer (half the VAT withheld)',
+  G2C: 'G2C · government seller to consumer (zero-rated)', G2B: 'G2B · government seller to business (zero-rated)',
+  G2G: 'G2G · government to government', EXP: 'EXP · export (zero-rated)',
 };
 export type DeliveryStatus = 'none' | 'nothing' | 'partial' | 'full';
 export const DELIVERY_LABELS: Record<DeliveryStatus, string> = { none: '', nothing: 'Not delivered', partial: 'Partly delivered', full: 'Delivered' };

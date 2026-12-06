@@ -1,0 +1,81 @@
+import { Type } from 'class-transformer';
+import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUrl, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+
+/** E-invoicing settings. Secrets are write-only: send a value to set it, null or '' to clear it. */
+export class UpdateEimsSettingsDto {
+  @IsOptional() @IsBoolean()
+  enabled?: boolean;
+
+  @IsOptional() @IsIn(['sandbox', 'production'])
+  environment?: 'sandbox' | 'production';
+
+  @IsOptional() @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] }) @MaxLength(255)
+  base_url?: string;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] }) @MaxLength(255)
+  sandbox_url?: string | null;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(3) @Max(120)
+  api_timeout_seconds?: number;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @Matches(/^[0-9]{10}$/, { message: 'The seller TIN has 10 digits' })
+  seller_tin?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(100) seller_legal_name?: string;
+  @IsOptional() @IsString() @MaxLength(100) seller_trade_name?: string;
+  @IsOptional() @IsString() @MaxLength(15) seller_sub_tin?: string;
+  @IsOptional() @IsString() @MaxLength(20) seller_vat_number?: string;
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @IsDateString() seller_vat_registered_on?: string | null;
+  @IsOptional() @IsString() @MaxLength(3) seller_region?: string;
+  @IsOptional() @IsString() @MaxLength(50) seller_city?: string;
+  @IsOptional() @IsString() @MaxLength(100) seller_zone?: string;
+  @IsOptional() @IsString() @MaxLength(100) seller_subcity?: string;
+  @IsOptional() @IsString() @MaxLength(50) seller_wereda?: string;
+  @IsOptional() @IsString() @MaxLength(100) seller_kebele?: string;
+  @IsOptional() @IsString() @MaxLength(50) seller_house_number?: string;
+  @IsOptional() @IsString() @MaxLength(100) seller_locality?: string;
+  @IsOptional() @IsString() @MaxLength(20) seller_phone?: string;
+  @IsOptional() @IsString() @MaxLength(100) seller_email?: string;
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @IsIn(['S', 'M', 'L']) business_size?: string | null;
+  @IsOptional() @IsIn(['VAT', 'TOT']) tax_account?: 'VAT' | 'TOT';
+  @IsOptional() @IsBoolean() seller_is_government?: boolean;
+  @IsOptional() @IsIn(['ERP', 'POS', 'SPOS', 'CRM']) system_type?: string;
+  @IsOptional() @IsString() @MaxLength(10) system_number?: string;
+  @IsOptional() @IsString() @MaxLength(50) tax_center?: string;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(200) client_id?: string | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(500) client_secret?: string | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(500) api_key?: string | null;
+  /** PEM private key (INSA PKI, RSA 2048); stored encrypted, never returned. */
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @IsString() @MaxLength(10000) @Matches(/-----BEGIN [A-Z ]*PRIVATE KEY-----/, { message: 'The private key must be in PEM format' })
+  private_key_pem?: string | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(200) key_passphrase?: string | null;
+  /** PEM certificate issued by INSA for the seller TIN. */
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @IsString() @MaxLength(20000) @Matches(/-----BEGIN CERTIFICATE-----/, { message: 'The certificate must be in PEM format' })
+  certificate_pem?: string | null;
+}
+
+export class ReopenOnboardingDto {
+  @IsString() @MaxLength(1000)
+  reason!: string;
+}
+
+export class CancelAtMorDto {
+  /** MoR cancellation reason: 1 duplicate, 2 data entry mistake, 3 order cancelled, 4 other (remark required). */
+  @Type(() => Number) @IsInt() @Min(1) @Max(4)
+  reason_code!: number;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  remark?: string;
+}
+
+export class AuditQueryDto {
+  @IsOptional() @IsString()
+  invoice_id?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200)
+  limit?: number;
+
+  @IsOptional() @IsDateString()
+  before?: string;
+}

@@ -53,7 +53,7 @@ const seller = (perms = SALES_EMPLOYEE_PERMISSIONS): CatalogContext =>
   ({ ...admin, user: { ...admin.user, sub: 'u2', role: 'employee', permissions: perms } }) as CatalogContext;
 
 const CUSTOMER = { id: 'k1', name: 'Abebe Trading', legal_name: 'Abebe Trading PLC', tin: '0012345678', vat_number: null, is_customer: true,
-  is_active: true, credit_limit: '1000', payment_terms_days: 30, company_id: 'c1' };
+  is_active: true, credit_limit: '1000', payment_terms_days: 30, company_id: 'c1', region: 'Addis Ababa', city: 'Addis Ababa' };
 const TEFF = { id: 'p1', name: 'Teff', product_type: 'goods', has_variants: false, is_active: true, can_be_sold: true, company_id: 'c1',
   item_code: 'P0000001', tax_code: 'VAT15', excise_rate: '0', invoice_description: 'Teff 50kg', uom_id: 'kg', mor_code: 'KLG' };
 const SERVICE = { ...TEFF, id: 'p2', name: 'Installation', product_type: 'service', item_code: 'P0000002' };
@@ -96,6 +96,7 @@ const orderRow = (over: Record<string, unknown> = {}) => ({
 const common = (order: Record<string, unknown>, lines: Record<string, unknown>[] = []): Route[] => [
   ...scope,
   [/FROM contacts WHERE id = \$1/, () => [CUSTOMER]],
+  [/FROM eims_codes WHERE list_name = 'region'/, () => [{ code: '13', name: 'Addis Ababa' }]],
   [/FROM products p\s+LEFT JOIN product_categories/, (p) => [TEFF, SERVICE].filter((x) => (p[0] as string[]).includes(x.id))],
   [/FROM price_list_customers|JOIN price_list_customers/, () => []],
   [/FROM price_lists WHERE id = \$1/, () => [{ id: 'pl1', currency: 'ETB', is_active: true }]],
@@ -227,6 +228,17 @@ describe('Sales orders service', () => {
     expect(upd.params[0]).toBe('sale');
     expect(seen).toHaveLength(1);
     expect((seen[0] as { lines: unknown[] }).lines).toEqual([{ id: 'l1', product_id: 'p1', name: 'Teff', quantity: 12, qty_delivered: 0, product_type: 'goods' }]);
+  });
+
+  it('will not confirm a B2B order for a customer without what B2B needs, and says what to add', async () => {
+    const routes = common(orderRow(), [{ id: 'l1', product_id: 'p1', name: 'Teff', quantity: '1', qty_delivered: '0', product_type: 'goods' }]);
+    routes.unshift([/FROM contacts WHERE id = \$1/, () => [{ ...CUSTOMER, region: 'Mars', city: null }]]);
+    const { service } = build(fakeConn(routes));
+    await expect(service.confirm(admin, 'o1')).rejects.toThrow("B2B needs the customer's region and city; add them to Abebe Trading PLC");
+    const b2c = common(orderRow({ transaction_type: 'B2C' }), [{ id: 'l1', product_id: 'p1', name: 'Teff', quantity: '1', qty_delivered: '0', product_type: 'goods' }]);
+    b2c.unshift([/FROM contacts WHERE id = \$1/, () => [{ ...CUSTOMER, tin: null, region: null, city: null }]]);
+    const { service: s2 } = build(fakeConn(b2c));
+    await expect(s2.confirm(admin, 'o1')).resolves.toMatchObject({ warnings: [] });
   });
 
   it('blocks over the credit limit when the company says so, unless overridden by someone allowed', async () => {

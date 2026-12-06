@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, Heading, Loader2, Plus, ReceiptText, Save, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, Heading, Loader2, Plus, Printer, ReceiptText, RefreshCw, Save, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,13 +13,14 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { EntityPicker } from '@/components/platform/EntityPicker';
+import { CustomerField } from '@/components/invoicing/CustomerField';
 import { TimelinePanel } from '@/components/platform/TimelinePanel';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import { TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS, money } from '@/hooks/useSales';
 import {
-  PAYMENT_MODES, PAYMENT_MODE_LABELS, PAYMENT_STATE_LABELS, dueText, invoiceActions, invoiceTitle, paymentTone, toInvoiceLineInputs,
+  CANCEL_REASONS, PAYMENT_MODES, PAYMENT_MODE_LABELS, PAYMENT_STATE_LABELS, dueText, invoiceActions, invoiceTitle, paymentTone, toInvoiceLineInputs,
   useCancelPayment, useCreditNote, useDeleteInvoice, useInvoice, useInvoiceAction, useRegisterPayment, useSaveInvoice,
   type InvoiceAction, type InvoiceDetail, type InvoiceLine, type InvoicePayment, type TransactionType,
 } from '@/hooks/useInvoicing';
@@ -79,12 +81,17 @@ export default function InvoicePage() {
   const [header, setHeader] = useState<Header>(emptyHeader);
   const [lines, setLines] = useState<FormLine[]>([]);
   const [dirty, setDirty] = useState(false);
+  const [morError, setMorError] = useState<string | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [creditOpen, setCreditOpen] = useState(false);
   const [paymentToCancel, setPaymentToCancel] = useState<InvoicePayment | null>(null);
+  const [morCancelOpen, setMorCancelOpen] = useState(false);
+  const [morReason, setMorReason] = useState('2');
+  const [morRemark, setMorRemark] = useState('');
+  const openPrint = (path: string) => window.open(`${path}?auto=1`, '_blank', 'noopener');
 
   useEffect(() => {
     if (!invoice.data) return;
@@ -137,11 +144,21 @@ export default function InvoicePage() {
       const saved = await doSave();
       if (!saved) return;
     }
+    setMorError(null);
     try {
       const res = await act.mutateAsync({ id: inv.id, action, body });
-      toast.success({ post: `${invoiceTitle(res)} posted`, draft: 'Back to draft', cancel: 'Cancelled' }[action]);
+      const done: Record<InvoiceAction, string> = {
+        post: res.eims_status === 'registered' ? `${invoiceTitle(res)} posted and registered with MoR` : res.eims_status === 'failed' ? `${invoiceTitle(res)} posted; MoR refused it (see the message)` : res.eims_status === 'queued' ? `${invoiceTitle(res)} posted; MoR did not answer, so it waits in the WORM queue` : `${invoiceTitle(res)} posted`,
+        draft: 'Back to draft', cancel: 'Cancelled',
+        'einvoice/retry': res.eims_status === 'registered' ? 'Registered with MoR' : res.eims_status === 'failed' ? 'MoR refused it again (see the message)' : 'MoR still did not answer; it stays in the WORM queue',
+        'einvoice/cancel': 'Cancelled at MoR',
+      };
+      if (res.eims_status === 'failed') toast.error(done[action]); else if (res.eims_status === 'queued') toast.warning(done[action]); else toast.success(done[action]);
     } catch (e) {
-      toast.error(errorMessage(e));
+      const msg = errorMessage(e);
+      // MoR's refusal (its code and detail) or a fault on our side: kept on screen until the next try.
+      if ((action === 'post' || action === 'einvoice/retry') && /^(MoR |E-invoicing |The document could not|The MoR |Not sent to MoR)/.test(msg)) setMorError(msg);
+      toast.error(msg);
     }
   };
 
@@ -193,6 +210,9 @@ export default function InvoicePage() {
         {actions.includes('credit') && <Button variant="outline" onClick={() => setCreditOpen(true)} disabled={busy}><ReceiptText className="mr-1 h-4 w-4" /> Credit note</Button>}
         {actions.includes('draft') && <Button variant="outline" onClick={() => run('draft')} disabled={busy}><Undo2 className="mr-1 h-4 w-4" /> Reset to draft</Button>}
         {actions.includes('cancel') && <Button variant="outline" onClick={() => setCancelOpen(true)} disabled={busy}><X className="mr-1 h-4 w-4" /> Cancel</Button>}
+        {actions.includes('print') && inv && <Button variant="outline" onClick={() => openPrint(`/invoicing/invoices/${inv.id}/print`)}><Printer className="mr-1 h-4 w-4" /> Print</Button>}
+        {actions.includes('retry') && <Button variant="outline" onClick={() => run('einvoice/retry')} disabled={busy}><RefreshCw className="mr-1 h-4 w-4" /> Send to MoR again</Button>}
+        {actions.includes('cancel_mor') && <Button variant="outline" onClick={() => setMorCancelOpen(true)} disabled={busy}><Ban className="mr-1 h-4 w-4" /> Cancel at MoR</Button>}
         {actions.includes('delete') && (
           <Button variant="ghost" className="text-destructive" onClick={() => setDeleteOpen(true)} disabled={busy}><Trash2 className="mr-1 h-4 w-4" /> Delete</Button>
         )}
@@ -203,9 +223,20 @@ export default function InvoicePage() {
           <AlertTriangle className="h-4 w-4" /> The tax calculator was not reachable, so the taxes and totals are pending. They update by themselves; the invoice cannot be posted until then.
         </div>
       )}
-      {inv?.eims_error_message && (
-        <div className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          <AlertTriangle className="h-4 w-4" /> MoR {inv.eims_error_code ? `error ${inv.eims_error_code}` : 'refused this document'}: {inv.eims_error_message}
+      {morError && (
+        <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span><b>Not posted.</b> {morError} Nothing was sent to the WORM queue; fix it and post again.</span>
+        </div>
+      )}
+      {inv?.eims_error_message && inv.eims_status === 'queued' && (
+        <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span><b>In the WORM queue</b> (MoR did not answer). {inv.eims_error_message}</span>
+        </div>
+      )}
+      {inv?.eims_error_message && inv.eims_status === 'failed' && (
+        <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span><b>Not registered with MoR.</b> {inv.eims_error_message}</span>
         </div>
       )}
       {isCredit && inv?.reason && <p className="text-sm">Reason: <span className="font-medium">{inv.reason}</span>{inv.reversed_invoice_name && <> · corrects <Link className="text-primary hover:underline" to={`/invoicing/invoices/${inv.reversed_invoice_id}`}>{inv.reversed_invoice_name}</Link></>}</p>}
@@ -216,10 +247,12 @@ export default function InvoicePage() {
           <div className="grid gap-4 rounded-lg border p-4 md:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="inv-customer">Customer</Label>
-              <EntityPicker id="inv-customer" type="customer" value={header.customer_id} valueLabel={header.customer_label} disabled={!editable || isCredit || !!inv?.source_id}
-                onChange={(cid, rec) => change({ customer_id: cid, customer_label: rec ? ((rec as { name?: string }).name ?? null) : null,
-                  ...(rec ? { transaction_type: ((rec as { tin?: string | null }).tin ? 'B2B' : 'B2C') as TransactionType } : {}) })}
-                placeholder="Customer…" />
+              <CustomerField id="inv-customer" value={header.customer_id} valueLabel={header.customer_label} transactionType={header.transaction_type}
+                disabled={!editable || isCredit || !!inv?.source_id}
+                onChange={(cid, rec) => change({ customer_id: cid, customer_label: rec ? (rec.name ?? null) : null,
+                  ...(rec ? { transaction_type: (rec.tin ? 'B2B' : 'B2C') as TransactionType } : {}) })}
+                // A saved draft takes the customer's new details at once (posting takes them again).
+                onUpdated={() => { if (!isNew && editable && !isCredit) void doSave(); }} />
               {inv && (
                 <p className="text-xs text-muted-foreground">
                   {[inv.customer_tin && `TIN ${inv.customer_tin}`, inv.customer_vat_number && `VAT ${inv.customer_vat_number}`, inv.customer_city].filter(Boolean).join(' · ')}
@@ -384,7 +417,11 @@ export default function InvoicePage() {
             <div className="space-y-1 rounded-lg border p-4 text-xs">
               <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold"><BadgeCheck className="h-4 w-4" /> E-invoice</h2>
               <EimsBadge status={inv.eims_status} irn={inv.irn} />
+              {inv.irn && <div className="flex justify-center py-2"><QRCodeSVG value={inv.eims_signed_qr || inv.irn} size={120} level="M" /></div>}
               {inv.irn && <p className="break-all">IRN <span className="font-mono text-foreground">{inv.irn}</span></p>}
+              {inv.invoice_counter !== null && <p className="text-muted-foreground">Invoice counter {inv.invoice_counter}{inv.eims_document_number ? ` · MoR document no. ${inv.eims_document_number}` : ''}</p>}
+              {inv.eims_status === 'queued' && <p className="text-amber-700">MoR did not answer: waiting in the WORM queue, sent again automatically. No IRN until MoR gives one.</p>}
+              {inv.eims_cancel_reason_code && <p className="text-muted-foreground">Cancelled at MoR: {CANCEL_REASONS[inv.eims_cancel_reason_code]}{inv.eims_cancel_remark ? ` — ${inv.eims_cancel_remark}` : ''}</p>}
               {inv.eims_ack_date && <p className="text-muted-foreground">Registered {new Date(inv.eims_ack_date).toLocaleString()}</p>}
               {inv.related_irn && <p className="break-all text-muted-foreground">Corrects IRN <span className="font-mono">{inv.related_irn}</span></p>}
             </div>
@@ -402,11 +439,16 @@ export default function InvoicePage() {
                     </div>
                     <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span>{new Date(`${dateOnly(p.payment_date)}T00:00:00`).toLocaleDateString()} · {PAYMENT_MODE_LABELS[p.payment_mode] ?? p.payment_mode}{p.transaction_number ? ` · ${p.transaction_number}` : ''}{p.rrn ? ` · RRN ${p.rrn}` : ''}</span>
+                      <span className="flex items-center">
+                      <Button variant="ghost" size="icon-sm" aria-label={`Print receipt ${p.name}`} title={`Print receipt ${p.name}`} onClick={() => openPrint(`/invoicing/payments/${p.id}/print`)}><Printer className="h-3 w-3" /></Button>
                       {p.state === 'posted' && !p.rrn && hasPermission('cancel_invoice_payments') && (
                         <Button variant="ghost" size="icon-sm" aria-label={`Cancel payment ${p.name}`} title={`Cancel payment ${p.name}`} onClick={() => setPaymentToCancel(p)}><Ban className="h-3 w-3" /></Button>
                       )}
+                      </span>
                     </div>
                     {p.state === 'cancelled' && p.cancel_reason && <p className="text-xs">Cancelled: {p.cancel_reason}</p>}
+                    {p.eims_status === 'pending' && <p className="text-xs text-amber-700">Receipt waiting for MoR</p>}
+                    {p.eims_status === 'failed' && <p className="text-xs text-destructive">MoR refused the receipt{p.eims_error_message ? `: ${p.eims_error_message}` : ''}</p>}
                   </li>
                 ))}
               </ul>
@@ -457,6 +499,27 @@ export default function InvoicePage() {
               cancelPay.mutateAsync({ paymentId: paymentToCancel.id, reason: cancelReason.trim() || undefined })
                 .then(() => { toast.success('Payment cancelled'); setPaymentToCancel(null); setCancelReason(''); }).catch((e) => toast.error(errorMessage(e)));
             }}>Cancel the payment</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={morCancelOpen} onOpenChange={setMorCancelOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Cancel {title} at MoR?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">MoR marks the IRN as cancelled and the invoice is cancelled here; it keeps its number. This cannot be undone. To correct an amount instead, issue a credit note.</p>
+          <Label>MoR reason</Label>
+          <Select value={morReason} onValueChange={setMorReason}>
+            <SelectTrigger aria-label="MoR cancellation reason"><SelectValue /></SelectTrigger>
+            <SelectContent>{Object.entries(CANCEL_REASONS).map(([k, v]) => <SelectItem key={k} value={k}>{k} · {v}</SelectItem>)}</SelectContent>
+          </Select>
+          <Label htmlFor="mor-remark">Remark{morReason === '4' ? ' (required)' : ' (optional)'}</Label>
+          <Input id="mor-remark" value={morRemark} maxLength={200} onChange={(e) => setMorRemark(e.target.value)} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMorCancelOpen(false)}>Keep it</Button>
+            <Button variant="destructive" disabled={busy || (morReason === '4' && !morRemark.trim())} onClick={() => {
+              setMorCancelOpen(false);
+              void run('einvoice/cancel', { reason_code: Number(morReason), ...(morRemark.trim() ? { remark: morRemark.trim() } : {}) });
+            }}>Cancel at MoR</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

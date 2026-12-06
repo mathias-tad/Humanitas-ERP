@@ -32,10 +32,23 @@ export const INVOICING_SETTINGS_PERMISSIONS = {
 
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
+/** E-invoicing with MoR (featureslist §39). Credentials and onboarding are admin-only (EIMS_REFERENCE.md §5.9). */
+export const EIMS_PERMISSIONS = {
+  view: 'view_einvoicing',
+  /** Onboarding, credentials, certificate, lock / re-open, test connection. */
+  manage: 'manage_einvoicing',
+  /** Re-send a document MoR refused (after fixing it) or did not answer. */
+  retry: 'retry_einvoices',
+  /** Cancel a registered document at MoR with a reason code. */
+  cancel: 'cancel_einvoices',
+  audit: 'view_einvoicing_audit',
+} as const;
+
 export const ALL_INVOICING_PERMISSIONS: string[] = [
   ...values(INVOICE_PERMISSIONS),
   ...values(PAYMENT_PERMISSIONS),
   ...values(INVOICING_SETTINGS_PERMISSIONS),
+  ...values(EIMS_PERMISSIONS),
 ];
 
 /** Kept for Administrators by default. */
@@ -44,6 +57,8 @@ export const INVOICING_ADMIN_ONLY_PERMISSIONS: string[] = [
   INVOICE_PERMISSIONS.reset,
   PAYMENT_PERMISSIONS.cancel,
   INVOICING_SETTINGS_PERMISSIONS.edit,
+  EIMS_PERMISSIONS.manage,
+  EIMS_PERMISSIONS.cancel,
 ];
 
 /** Accountants and sales managers: everything except the admin-only list. */
@@ -56,3 +71,4 @@ export const INVOICING_EMPLOYEE_PERMISSIONS: string[] = [
   INVOICE_PERMISSIONS.edit,
   INVOICING_SETTINGS_PERMISSIONS.view,
 ];
+

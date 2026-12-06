@@ -11,6 +11,15 @@ export const CONTACT_PERMISSIONS = {
   export: 'export_contacts',
 } as const;
 
+/**
+ * Customers while selling (Sales, invoices, POS): create one in place, and fill in what the
+ * transaction type needs (TIN, address) — empty fields only; changing data needs edit_contacts.
+ */
+export const SELLING_CONTACT_PERMISSIONS = {
+  quickCreate: 'create_customers_while_selling',
+  complete: 'edit_missing_customer_details',
+} as const;
+
 export const CONTACT_CATEGORY_PERMISSIONS = {
   view: 'view_contact_categories',
   create: 'create_contact_categories',
@@ -20,7 +29,7 @@ export const CONTACT_CATEGORY_PERMISSIONS = {
 
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
-export const ALL_CONTACTS_PERMISSIONS: string[] = [...values(CONTACT_PERMISSIONS), ...values(CONTACT_CATEGORY_PERMISSIONS)];
+export const ALL_CONTACTS_PERMISSIONS: string[] = [...values(CONTACT_PERMISSIONS), ...values(CONTACT_CATEGORY_PERMISSIONS), ...values(SELLING_CONTACT_PERMISSIONS)];
 
 /** Destructive actions kept for Administrators by default. */
 export const CONTACTS_ADMIN_ONLY_PERMISSIONS: string[] = [
@@ -33,5 +42,7 @@ export const CONTACTS_MANAGER_PERMISSIONS: string[] = ALL_CONTACTS_PERMISSIONS.f
   (p) => !CONTACTS_ADMIN_ONLY_PERMISSIONS.includes(p),
 );
 
-/** Employees (sales staff, cashiers, buyers) look contacts up. */
-export const CONTACTS_EMPLOYEE_PERMISSIONS: string[] = [CONTACT_PERMISSIONS.view, CONTACT_CATEGORY_PERMISSIONS.view];
+/** Employees (sales staff, cashiers, buyers) look contacts up, and create or complete a customer while selling. */
+export const CONTACTS_EMPLOYEE_PERMISSIONS: string[] = [
+  CONTACT_PERMISSIONS.view, CONTACT_CATEGORY_PERMISSIONS.view, SELLING_CONTACT_PERMISSIONS.quickCreate, SELLING_CONTACT_PERMISSIONS.complete,
+];

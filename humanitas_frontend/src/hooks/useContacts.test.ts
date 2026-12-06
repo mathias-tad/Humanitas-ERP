@@ -20,11 +20,14 @@ describe('contacts', () => {
     for (const type of ['contact', 'customer', 'contact_company']) {
       const def = getEntity(type);
       expect(def?.module).toBe('contacts');
-      expect(def?.permissions).toEqual({ view: 'view_contacts', create: 'create_contacts' });
+      // Sellers create customers in place with their own permission; other contacts need create_contacts.
+      expect(def?.permissions).toEqual({ view: 'view_contacts', create: type === 'customer' ? 'create_customers_while_selling' : 'create_contacts' });
     }
-    // Only the general contact type opens the form, so Ctrl+K lists each contact once.
+    // Customers open "Create and edit…" beside the sale, but Ctrl+K lists each contact once (as a contact).
     expect(getEntity('contact')?.Form).toBeTruthy();
-    expect(getEntity('customer')?.Form).toBeUndefined();
+    expect(getEntity('customer')?.Form).toBeTruthy();
+    expect(getEntity('customer')?.inCommandPalette).toBe(false);
+    expect(getEntity('contact_company')?.Form).toBeUndefined();
     expect(getEntity('contact')?.toOption({ id: 'c1', name: 'Sara', parent_name: 'Abebe Trading', code: 'C000002', contact_type: 'person', job_title: 'Buyer', phone: '0911234567', tin: null } as never))
       .toEqual({ id: 'c1', label: 'Sara · Abebe Trading', description: 'C000002 · Buyer · 0911234567' });
   });

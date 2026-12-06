@@ -68,4 +68,21 @@ void main() {
     expect(s.lines.single.toInvoice, 4);
     expect(SalesOrderInvoices.fromJson({}).invoices, isEmpty);
   });
+
+  test('knows what each sales type needs from the customer, so the seller fills it in on the page', () {
+    const regions = [MorCode('13', 'Addis Ababa'), MorCode('2', 'Oromia')];
+    for (final t in ['B2C', 'G2C', 'G2G']) {
+      expect(buyerMissing(t, regions: regions), isEmpty, reason: t);
+    }
+    expect(buyerMissing('B2B', regions: regions), ['tin', 'region', 'city']);
+    expect(buyerMissing('B2G', tin: '0012-345-678', region: 'oromia', city: 'Adama', regions: regions), isEmpty);
+    expect(buyerMissing('G2B', tin: '0012345678', region: 'Somali', city: 'Jijiga', regions: regions), ['region']);
+    expect(buyerMissing('EXP', tin: '123', city: ''), ['tin', 'city']);
+    // Until the MoR list loads any region is accepted; the server checks again when posting.
+    expect(buyerMissing('B2B', tin: '0012345678', region: 'Somali', city: 'Jijiga'), isEmpty);
+    expect(morRegionCode('13', regions), '13');
+    expect(buyerNeedsText('B2B', ['tin', 'region', 'city']), "B2B needs the customer's 10-digit TIN, region and city.");
+    expect(buyerRequirements.keys.toSet(), transactionTypes.keys.toSet());
+    expect(InvoiceDetail.fromJson({'id': 'i1', 'customer_id': 'k1'}).customerId, 'k1');
+  });
 }

@@ -33,6 +33,8 @@ export interface EntityDefinition<T = unknown> {
   quickCreate?: (text: string) => Promise<T>;
   /** Full create/edit form shown in the side drawer. */
   Form?: ComponentType<EntityFormProps<T>>;
+  /** Searched by Ctrl+K (default when it has a Form). False for a filtered view of another type, so a record shows once. */
+  inCommandPalette?: boolean;
 }
 
 const registry = new Map<string, EntityDefinition<any>>();

@@ -1,14 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:printing/printing.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../contacts/providers/contacts_providers.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../../sales/models/sales_models.dart' show money;
 import '../models/invoicing_models.dart';
 import '../providers/invoicing_providers.dart';
+import '../services/invoicing_pdf_builder.dart';
+import '../widgets/customer_requirements_card.dart';
 
 /// Invoices (Home -> Quick Actions -> Invoices): to-pay, drafts, all, receivable/overdue summary,
 /// detail view with posting, e-invoice IRN status, payments, and credit notes.
@@ -282,6 +288,51 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
     }
   }
 
+  Future<void> _retryEinvoice() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(invoicingRepositoryProvider).retryEinvoice(widget.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('E-invoice retry submitted')));
+      ref.invalidate(invoiceDetailProvider(widget.id));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _printInvoice() async {
+    setState(() => _busy = true);
+    try {
+      final printData = await ref.read(invoicingRepositoryProvider).getPrintData(widget.id);
+      final bytes = await buildInvoicePdfBytes(printData);
+      if (!mounted) return;
+      await Printing.layoutPdf(onLayout: (_) async => bytes, name: '${printData.invoice.row.displayName}.pdf');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _printReceipt(String paymentId) async {
+    setState(() => _busy = true);
+    try {
+      final printData = await ref.read(invoicingRepositoryProvider).getPaymentPrintData(paymentId);
+      final bytes = await buildReceiptPdfBytes(printData);
+      if (!mounted) return;
+      await Printing.layoutPdf(onLayout: (_) async => bytes, name: '${printData.payment.name}.pdf');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _registerPayment(InvoiceDetail d) async {
     final amountCtrl = TextEditingController(text: d.row.amountResidual.toStringAsFixed(2));
     final txCtrl = TextEditingController();
@@ -410,7 +461,17 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
     final detail = ref.watch(invoiceDetailProvider(widget.id));
 
     return Scaffold(
-      appBar: AppBar(title: Text(detail.asData?.value.row.displayName ?? 'Invoice')),
+      appBar: AppBar(
+        title: Text(detail.asData?.value.row.displayName ?? 'Invoice'),
+        actions: [
+          if (detail.asData?.value != null)
+            IconButton(
+              tooltip: 'Print / Share PDF',
+              icon: const Icon(Icons.print_outlined),
+              onPressed: _busy ? null : _printInvoice,
+            ),
+        ],
+      ),
       body: detail.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(invoiceDetailProvider(widget.id))),
@@ -435,24 +496,15 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                       style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
                     ),
                   ),
-                if (d.hasIrn)
-                  Card(
-                    margin: const EdgeInsets.only(top: 8),
-                    child: ListTile(
-                      leading: const Icon(Icons.verified_outlined, color: AppColors.success),
-                      title: const Text('E-Invoice IRN'),
-                      subtitle: Text(d.irn!),
-                    ),
-                  ),
-                if (d.eimsErrorMessage != null)
-                  Card(
-                    margin: const EdgeInsets.only(top: 8),
-                    color: AppColors.error.withValues(alpha: 0.08),
-                    child: ListTile(
-                      leading: const Icon(Icons.error_outline, color: AppColors.error),
-                      title: const Text('E-Invoice error', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
-                      subtitle: Text(d.eimsErrorMessage!, style: const TextStyle(color: AppColors.error)),
-                    ),
+                // A draft shows what its sales type still needs from the customer, to fill in before posting.
+                if (d.row.state == 'draft' && d.customerId != null && d.transactionType != null && auth.hasPermission('view_contacts'))
+                  _DraftCustomerCheck(customerId: d.customerId!, transactionType: d.transactionType!),
+                if ((d.eimsStatus != null && d.eimsStatus != 'not_required') || d.hasIrn || d.eimsErrorMessage != null)
+                  _EinvoiceCard(
+                    detail: d,
+                    canRetry: auth.hasPermission('retry_einvoices'),
+                    busy: _busy,
+                    onRetry: _retryEinvoice,
                   ),
                 const SizedBox(height: 8),
                 for (final l in d.lines)
@@ -497,7 +549,17 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                           if (p.paymentDate != null) p.paymentDate!.toIso8601String().split('T').first,
                           if (p.rrn != null) 'RRN ${p.rrn}',
                         ].join(' · ')),
-                        trailing: Text(money(p.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(money(p.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+                            IconButton(
+                              tooltip: 'Print receipt',
+                              icon: const Icon(Icons.print_outlined),
+                              onPressed: _busy ? null : () => _printReceipt(p.id),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                 ],
@@ -546,6 +608,97 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
   }
 }
 
+class _EinvoiceCard extends StatelessWidget {
+  final InvoiceDetail detail;
+  final bool canRetry;
+  final bool busy;
+  final VoidCallback onRetry;
+
+  const _EinvoiceCard({
+    required this.detail,
+    required this.canRetry,
+    required this.busy,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final (statusLabel, color, icon) = switch (detail.eimsStatus) {
+      'registered' => ('Registered with MoR', AppColors.success, Icons.verified_outlined),
+      'queued' => ('In WORM queue (MoR did not answer)', AppColors.warning, Icons.schedule),
+      'pending' => ('Sending to MoR', AppColors.warning, Icons.schedule),
+      'failed' => ('MoR refused', AppColors.error, Icons.error_outline),
+      'cancelled' => ('Cancelled at MoR', AppColors.error, Icons.cancel_outlined),
+      _ => (detail.hasIrn ? 'Registered with MoR' : 'E-Invoice', AppColors.primary, Icons.receipt_long_outlined),
+    };
+
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: color, size: 20),
+                const SizedBox(width: 8),
+                Text(statusLabel, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+              ],
+            ),
+            if (detail.hasIrn) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: SelectableText(
+                      detail.irn!,
+                      style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Copy IRN',
+                    icon: const Icon(Icons.copy, size: 18),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: detail.irn!));
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('IRN copied')));
+                    },
+                  ),
+                ],
+              ),
+            ],
+            if (detail.qrContent != null) ...[
+              const SizedBox(height: 8),
+              Center(
+                child: QrImageView(
+                  data: detail.qrContent!,
+                  version: QrVersions.auto,
+                  size: 120,
+                  backgroundColor: Colors.white,
+                ),
+              ),
+            ],
+            if (detail.eimsErrorMessage != null) ...[
+              const SizedBox(height: 8),
+              // A queued document waits for MoR (amber); a refused one shows MoR's code and detail (red).
+              Text(detail.eimsErrorMessage!,
+                  style: TextStyle(color: detail.eimsStatus == 'queued' ? AppColors.warning : AppColors.error, fontSize: 13)),
+            ],
+            if (detail.canRetryEinvoice && canRetry) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: busy ? null : onRetry,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Total extends StatelessWidget {
   final String label;
   final String value;
@@ -558,6 +711,28 @@ class _Total extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(children: [Expanded(child: Text(label, style: style)), Text(value, style: style)]),
+    );
+  }
+}
+
+/// Under a draft invoice: the customer's missing TIN, region or city for its sales type, filled in here.
+class _DraftCustomerCheck extends ConsumerWidget {
+  final String customerId;
+  final String transactionType;
+
+  const _DraftCustomerCheck({required this.customerId, required this.transactionType});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ref.watch(contactDetailProvider(customerId)).asData?.value;
+    if (c == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: CustomerRequirementsCard(
+        customer: c,
+        transactionType: transactionType,
+        onUpdated: (_) => ref.invalidate(contactDetailProvider(customerId)),
+      ),
     );
   }
 }

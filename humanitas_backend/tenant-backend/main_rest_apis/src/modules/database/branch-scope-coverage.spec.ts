@@ -23,6 +23,7 @@ const LISTS = [
   '20261129000008_sales_scope.sql',
   // Humanitas-ERP only (invoicing).
   '20261129000012_invoicing_scope.sql',
+  '20261129000016_eims_scope.sql',
 ];
 
 const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();

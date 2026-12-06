@@ -40,6 +40,11 @@ export class CreateContactDto {
   @IsOptional() @IsString() @MaxLength(100) subcity?: string | null;
   @IsOptional() @IsString() @MaxLength(100) woreda?: string | null;
   @IsOptional() @IsString() @MaxLength(255) street?: string | null;
+  /** MoR buyer address and branch TIN (EIMS_REFERENCE.md §3 Buyer). */
+  @IsOptional() @IsString() @MaxLength(100) zone?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) kebele?: string | null;
+  @IsOptional() @IsString() @MaxLength(50) house_number?: string | null;
+  @IsOptional() @IsString() @MaxLength(15) sub_tin?: string | null;
   @IsOptional() @IsUUID() category_id?: string | null;
   @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) tags?: string[];
   @IsOptional() @IsBoolean() is_customer?: boolean;
@@ -59,6 +64,32 @@ export class CreateContactDto {
 }
 
 export class UpdateContactDto extends PartialType(CreateContactDto) {}
+
+/** What a seller may enter for a customer: the buyer details a sale, invoice or POS ticket needs. */
+export class CustomerDetailsDto {
+  @IsOptional() @IsString() @MaxLength(255) legal_name?: string | null;
+  @IsOptional() @IsString() @MaxLength(20) tin?: string | null;
+  @IsOptional() @IsString() @MaxLength(30) vat_number?: string | null;
+  @IsOptional() @IsString() @MaxLength(15) sub_tin?: string | null;
+  @IsOptional() @IsString() @MaxLength(30) phone?: string | null;
+  @IsOptional() @IsString() @MaxLength(30) mobile?: string | null;
+  @IsOptional() @IsEmail() @MaxLength(255) email?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) region?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) city?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) subcity?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) woreda?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) zone?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) kebele?: string | null;
+  @IsOptional() @IsString() @MaxLength(50) house_number?: string | null;
+}
+
+/** A customer created in place from a sale, invoice or POS: a name and the buyer details. */
+export class QuickCustomerDto extends CustomerDetailsDto {
+  @IsString() @Length(1, 255) name: string;
+  @IsOptional() @IsIn(CONTACT_TYPES) contact_type?: (typeof CONTACT_TYPES)[number];
+  /** Save even though another contact has the same TIN. */
+  @IsOptional() @IsBoolean() allow_duplicate?: boolean;
+}
 
 export class ListContactsQueryDto {
   @IsOptional() @IsString() @MaxLength(100) q?: string;

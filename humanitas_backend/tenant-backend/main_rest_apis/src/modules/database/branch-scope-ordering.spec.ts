@@ -28,6 +28,7 @@ const SCOPE_MIGRATIONS = [
   '20261129000008_sales_scope.sql',
   // Humanitas-ERP only (invoicing).
   '20261129000012_invoicing_scope.sql',
+  '20261129000016_eims_scope.sql',
 ];
 
 /** The hierarchy itself, the migration log and the access table that defines branch access. */

@@ -179,6 +179,9 @@ const SalesSettingsPage = lazy(() => import("./pages/sales/SalesSettingsPage"));
 const InvoicesPage = lazy(() => import("./pages/invoicing/InvoicesPage"));
 const InvoicePage = lazy(() => import("./pages/invoicing/InvoicePage"));
 const InvoicingSettingsPage = lazy(() => import("./pages/invoicing/InvoicingSettingsPage"));
+const InvoicePrintPage = lazy(() => import("./pages/invoicing/InvoicePrintPage"));
+const PaymentPrintPage = lazy(() => import("./pages/invoicing/InvoicePrintPage").then((m) => ({ default: m.PaymentPrintPage })));
+const EInvoicingSettingsPage = lazy(() => import("./pages/invoicing/EInvoicingSettingsPage"));
 const CrmOpportunitiesPage = lazy(() => import("./pages/crm/OpportunitiesPage"));
 const CrmActivitiesPage = lazy(() => import("./pages/crm/ActivitiesPage"));
 const CrmForecastPage = lazy(() => import("./pages/crm/ForecastPage"));
@@ -705,6 +708,9 @@ function AppRoutes() {
         <Route path="/invoicing/invoices/new" element={<PermissionRoute module="invoicing" permission="create_invoices"><InvoicePage /></PermissionRoute>} />
         <Route path="/invoicing/invoices/:id" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicePage /></PermissionRoute>} />
         <Route path="/invoicing/settings" element={<PermissionRoute module="invoicing" permission="view_invoicing_settings"><InvoicingSettingsPage /></PermissionRoute>} />
+        <Route path="/invoicing/invoices/:id/print" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicePrintPage /></PermissionRoute>} />
+        <Route path="/invoicing/payments/:id/print" element={<PermissionRoute module="invoicing" permission="view_invoices"><PaymentPrintPage /></PermissionRoute>} />
+        <Route path="/settings/e-invoicing" element={<PermissionRoute module="invoicing" permission="view_einvoicing"><EInvoicingSettingsPage /></PermissionRoute>} />
 
         <Route path="/pos" element={<ComingSoonModulePage moduleKey="pos" />} />
         <Route path="/pos/*" element={<ComingSoonModulePage moduleKey="pos" />} />

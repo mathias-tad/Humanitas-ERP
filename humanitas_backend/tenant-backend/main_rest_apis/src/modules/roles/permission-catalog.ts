@@ -342,6 +342,8 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "view_contacts", label: "View Contacts and Customers", group: "Contacts", module: "contacts" },
   { id: "create_contacts", label: "Create Contacts and Customers", group: "Contacts", module: "contacts" },
   { id: "edit_contacts", label: "Edit Contacts, People and History", group: "Contacts", module: "contacts" },
+  { id: "create_customers_while_selling", label: "Create a Customer from a Sale, Invoice or POS (name, TIN, address)", group: "Contacts", module: "contacts" },
+  { id: "edit_missing_customer_details", label: "Fill In a Customer's Missing TIN and Address while Selling (empty fields only)", group: "Contacts", module: "contacts" },
   { id: "delete_contacts", label: "Archive Contacts", group: "Contacts", module: "contacts" },
   { id: "restore_contacts", label: "Restore Contacts", group: "Contacts", module: "contacts" },
   { id: "export_contacts", label: "Export Contacts", group: "Contacts", module: "contacts" },
@@ -463,6 +465,11 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "cancel_invoice_payments", label: "Cancel Customer Payments", group: "Invoice Payments", module: "invoicing" },
   { id: "view_invoicing_settings", label: "View Invoicing Settings", group: "Invoicing Settings", module: "invoicing" },
   { id: "edit_invoicing_settings", label: "Edit Invoicing Settings", group: "Invoicing Settings", module: "invoicing" },
+  { id: "view_einvoicing", label: "View E-invoicing Settings & Queue", group: "E-invoicing (MoR)", module: "invoicing" },
+  { id: "manage_einvoicing", label: "Manage E-invoicing (onboarding, MoR credentials, certificate)", group: "E-invoicing (MoR)", module: "invoicing" },
+  { id: "retry_einvoices", label: "Re-send Documents to MoR", group: "E-invoicing (MoR)", module: "invoicing" },
+  { id: "cancel_einvoices", label: "Cancel Registered Documents at MoR", group: "E-invoicing (MoR)", module: "invoicing" },
+  { id: "view_einvoicing_audit", label: "View the MoR Exchange Log", group: "E-invoicing (MoR)", module: "invoicing" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));

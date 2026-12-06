@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
-import { DOCUMENT_TYPES, INVOICE_STATES, PAYMENT_MODES, PAYMENT_STATES, TRANSACTION_TYPES } from './invoicing.rules';
+import { DOCUMENT_TYPES, INVOICE_STATES, PAYMENT_MODES, PAYMENT_STATES, TRANSACTION_TYPES, type TransactionType } from './invoicing.rules';
 
 export class InvoiceLineDto {
   /** Keep an existing line's id. */
@@ -32,7 +32,7 @@ export class InvoiceLineDto {
 
 class InvoiceHeaderDto {
   @IsOptional() @IsIn(TRANSACTION_TYPES)
-  transaction_type?: 'B2C' | 'B2B' | 'B2G';
+  transaction_type?: TransactionType;
 
   @IsOptional() @IsDateString()
   invoice_date?: string;
@@ -197,7 +197,7 @@ export class UpdateInvoicingSettingsDto {
 /** Used by modules built on Invoicing (Sales): a draft made from their document. */
 export interface DraftFromSource {
   customer_id: string;
-  transaction_type: 'B2C' | 'B2B' | 'B2G';
+  transaction_type: TransactionType;
   currency: string;
   payment_terms_days: number;
   customer_reference: string | null;

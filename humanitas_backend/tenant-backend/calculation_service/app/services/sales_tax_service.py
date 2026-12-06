@@ -13,6 +13,11 @@ MoR tax guide in its mandatory order:
   6. VAT           = taxable total x 15%; TOT2 / TOT10 lines pay 2% / 10% turnover tax
   7. B2G only      : VAT withheld = VAT x 50%, a real deduction from what the seller receives
   8. 3% income withholding = (total amount - total discount) x 3%, display only (B2B and B2G)
+
+Transaction types (MoR TransactionType): B2C, B2B, B2G, G2C, G2B, G2G and EXP. Exports (EXP) and a
+government seller's sales to businesses and consumers (G2B, G2C) are zero-rated: every taxed line
+(VAT15, TOT2, TOT10) is priced and returned as VAT0; exempt lines stay VATEX. This is what the live
+MoR integration does (tewosERP pos_payload_builder _ZERO_VAT_TYPES).
   9. grand total   = total amount - total discount + total excise + VAT + turnover tax
 
 Money is rounded once per component to 2 decimals with banker's rounding (half to even): MoR rejects
@@ -32,7 +37,8 @@ _QTY = Decimal("0.0001")
 VAT_RATE = Decimal("15")
 TURNOVER_RATES = {"TOT2": Decimal("2"), "TOT10": Decimal("10")}
 TAX_CODES = ("VAT15", "VAT0", "VATEX", "TOT2", "TOT10")
-TRANSACTION_TYPES = ("B2C", "B2B", "B2G")
+TRANSACTION_TYPES = ("B2C", "B2B", "B2G", "G2C", "G2B", "G2G", "EXP")
+ZERO_RATED_TYPES = ("EXP", "G2B", "G2C")
 B2G_VAT_WITHHOLDING = Decimal("50")
 INCOME_WITHHOLDING = Decimal("3")
 
@@ -99,6 +105,13 @@ def line_problem(line: Dict) -> Optional[str]:
     return None
 
 
+def effective_tax_code(code: str, transaction_type: str) -> str:
+    """The tax code MoR gets for a line: zero-rated transaction types turn taxed lines into VAT0."""
+    if transaction_type in ZERO_RATED_TYPES and code in ("VAT15", "TOT2", "TOT10"):
+        return "VAT0"
+    return code
+
+
 def calculate(lines: List[Dict], transaction_type: str = "B2C") -> Dict:
     """
     Price every line and the document.
@@ -123,7 +136,7 @@ def calculate(lines: List[Dict], transaction_type: str = "B2C") -> Dict:
             discount = _pct(line_total, d(line.get("discount_percent")))
         if discount > line_total:
             raise TaxInputError(f"Line {i + 1}: the discount is more than the line total")
-        code = str(line.get("tax_code") or "VAT15")
+        code = effective_tax_code(str(line.get("tax_code") or "VAT15"), transaction_type)
         priced.append({
             "line_total": line_total,
             "excise_amount": excise,

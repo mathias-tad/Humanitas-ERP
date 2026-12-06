@@ -178,6 +178,11 @@ class InvoiceLine {
   final double taxAmount;
   final double total;
   final String? uomName;
+  final String? unitCode;
+  final String? natureOfSupply;
+  final double exciseAmount;
+  final double discountAmount;
+  final double lineTotal;
 
   const InvoiceLine({
     this.id,
@@ -191,21 +196,35 @@ class InvoiceLine {
     this.taxAmount = 0,
     this.total = 0,
     this.uomName,
-  });
+    this.unitCode,
+    this.natureOfSupply,
+    this.exciseAmount = 0,
+    this.discountAmount = 0,
+    double? lineTotal,
+  }) : lineTotal = lineTotal ?? total;
 
-  factory InvoiceLine.fromJson(Map<String, dynamic> j) => InvoiceLine(
-        id: _s(j['id']),
-        displayType: _s(j['display_type']),
-        productName: j['product_name']?.toString() ?? '',
-        name: j['name']?.toString() ?? '',
-        quantity: _d(j['quantity']),
-        unitPrice: _d(j['unit_price']),
-        discountPercent: _d(j['discount_percent']),
-        taxCode: _s(j['tax_code']),
-        taxAmount: _d(j['tax_amount']),
-        total: _d(j['total']),
-        uomName: _s(j['uom_name']),
-      );
+  factory InvoiceLine.fromJson(Map<String, dynamic> j) {
+    final totalVal = _d(j['total']);
+    final lineTotalVal = j['line_total'] != null ? _d(j['line_total']) : totalVal;
+    return InvoiceLine(
+      id: _s(j['id']),
+      displayType: _s(j['display_type']),
+      productName: j['product_name']?.toString() ?? '',
+      name: j['name']?.toString() ?? '',
+      quantity: _d(j['quantity']),
+      unitPrice: _d(j['unit_price']),
+      discountPercent: _d(j['discount_percent']),
+      taxCode: _s(j['tax_code']),
+      taxAmount: _d(j['tax_amount']),
+      total: totalVal,
+      uomName: _s(j['uom_name']),
+      unitCode: _s(j['unit_code']),
+      natureOfSupply: _s(j['nature_of_supply']),
+      exciseAmount: _d(j['excise_amount']),
+      discountAmount: _d(j['discount_amount']),
+      lineTotal: lineTotalVal,
+    );
+  }
 
   bool get isProduct => displayType == null;
 
@@ -228,6 +247,7 @@ class InvoicePayment {
   final double amount;
   final String paymentMode;
   final String? transactionNumber;
+  final double previouslyPaid;
   final double remainingAmount;
   final String? coverage;
   final String? rrn;
@@ -240,6 +260,7 @@ class InvoicePayment {
     this.amount = 0,
     this.paymentMode = 'CASH',
     this.transactionNumber,
+    this.previouslyPaid = 0,
     this.remainingAmount = 0,
     this.coverage,
     this.rrn,
@@ -253,6 +274,7 @@ class InvoicePayment {
         amount: _d(j['amount']),
         paymentMode: j['payment_mode']?.toString() ?? 'CASH',
         transactionNumber: _s(j['transaction_number']),
+        previouslyPaid: _d(j['previously_paid']),
         remainingAmount: _d(j['remaining_amount']),
         coverage: _s(j['coverage']),
         rrn: _s(j['rrn']),
@@ -291,17 +313,39 @@ class InvoiceDetail {
   final String documentLabel;
   final String paymentStateLabel;
   final String? paymentTerm;
+  final String? paymentMode;
+  final String? transactionType;
+  /// The customer contact (a draft takes its details again when posted).
+  final String? customerId;
   final int daysOverdue;
   final List<InvoiceLine> lines;
   final List<InvoicePayment> payments;
   final List<InvoiceCreditNote> creditNotes;
+  final double amountTotalLines;
+  final double amountExcise;
+  final double amountDiscount;
   final double amountVatWithheld;
   final double amountIncomeWithholding;
   final double amountDue;
   final double amountPaid;
   final String? irn;
   final String? eimsStatus;
+  final String? eimsSignedQr;
   final String? eimsErrorMessage;
+  final int? invoiceCounter;
+  final DateTime? postedAt;
+  final String? customerTin;
+  final String? customerSubTin;
+  final String? customerVatNumber;
+  final String? customerVatRegisteredOn;
+  final String? customerCity;
+  final String? customerZone;
+  final String? customerSubcity;
+  final String? customerWereda;
+  final String? customerKebele;
+  final String? customerHouseNumber;
+  final String? customerPhone;
+  final String? customerEmail;
 
   const InvoiceDetail({
     required this.row,
@@ -309,17 +353,38 @@ class InvoiceDetail {
     this.documentLabel = 'Invoice',
     this.paymentStateLabel = 'Not paid',
     this.paymentTerm,
+    this.paymentMode,
+    this.transactionType,
+    this.customerId,
     this.daysOverdue = 0,
     this.lines = const [],
     this.payments = const [],
     this.creditNotes = const [],
+    this.amountTotalLines = 0,
+    this.amountExcise = 0,
+    this.amountDiscount = 0,
     this.amountVatWithheld = 0,
     this.amountIncomeWithholding = 0,
     this.amountDue = 0,
     this.amountPaid = 0,
     this.irn,
     this.eimsStatus,
+    this.eimsSignedQr,
     this.eimsErrorMessage,
+    this.invoiceCounter,
+    this.postedAt,
+    this.customerTin,
+    this.customerSubTin,
+    this.customerVatNumber,
+    this.customerVatRegisteredOn,
+    this.customerCity,
+    this.customerZone,
+    this.customerSubcity,
+    this.customerWereda,
+    this.customerKebele,
+    this.customerHouseNumber,
+    this.customerPhone,
+    this.customerEmail,
   });
 
   factory InvoiceDetail.fromJson(Map<String, dynamic> j) {
@@ -330,23 +395,150 @@ class InvoiceDetail {
       documentLabel: _s(j['document_label']) ?? row.documentLabel,
       paymentStateLabel: _s(j['payment_state_label']) ?? row.paymentStateLabel,
       paymentTerm: _s(j['payment_term']),
+      paymentMode: _s(j['payment_mode']),
+      transactionType: _s(j['transaction_type']),
+      customerId: _s(j['customer_id']),
       daysOverdue: _i(j['days_overdue']),
       lines: j['lines'] is List ? (j['lines'] as List).whereType<Map<String, dynamic>>().map(InvoiceLine.fromJson).toList() : const [],
       payments: j['payments'] is List ? (j['payments'] as List).whereType<Map<String, dynamic>>().map(InvoicePayment.fromJson).toList() : const [],
       creditNotes: j['credit_notes'] is List ? (j['credit_notes'] as List).whereType<Map<String, dynamic>>().map(InvoiceCreditNote.fromJson).toList() : const [],
+      amountTotalLines: _d(j['amount_total_lines']),
+      amountExcise: _d(j['amount_excise']),
+      amountDiscount: _d(j['amount_discount']),
       amountVatWithheld: _d(j['amount_vat_withheld']),
       amountIncomeWithholding: _d(j['amount_income_withholding']),
       amountDue: j['amount_due'] != null ? _d(j['amount_due']) : row.amountResidual,
       amountPaid: _d(j['amount_paid']),
       irn: _s(j['irn']) ?? row.irn,
       eimsStatus: _s(j['eims_status']) ?? row.eimsStatus,
+      eimsSignedQr: _s(j['eims_signed_qr']),
       eimsErrorMessage: _s(j['eims_error_message']),
+      invoiceCounter: j['invoice_counter'] != null ? _i(j['invoice_counter']) : null,
+      postedAt: DateTime.tryParse(j['posted_at']?.toString() ?? ''),
+      customerTin: _s(j['customer_tin']),
+      customerSubTin: _s(j['customer_sub_tin']),
+      customerVatNumber: _s(j['customer_vat_number']),
+      customerVatRegisteredOn: _s(j['customer_vat_registered_on']),
+      customerCity: _s(j['customer_city']),
+      customerZone: _s(j['customer_zone']),
+      customerSubcity: _s(j['customer_subcity']),
+      customerWereda: _s(j['customer_wereda']),
+      customerKebele: _s(j['customer_kebele']),
+      customerHouseNumber: _s(j['customer_house_number']),
+      customerPhone: _s(j['customer_phone']),
+      customerEmail: _s(j['customer_email']),
     );
   }
 
   bool get canPost => row.state == 'draft';
   bool get canRegisterPayment => row.state == 'posted' && row.amountResidual > 0;
   bool get hasIrn => irn != null && irn!.isNotEmpty;
+  String? get qrContent => (eimsSignedQr != null && eimsSignedQr!.isNotEmpty) ? eimsSignedQr : (hasIrn ? irn : null);
+  bool get canRetryEinvoice => eimsStatus == 'failed' || eimsStatus == 'queued';
+}
+
+class InvoiceSeller {
+  final String legalName;
+  final String? tradeName;
+  final String? tin;
+  final String? subTin;
+  final String? vatNumber;
+  final String? vatRegisteredOn;
+  final String? city;
+  final String? zone;
+  final String? subcity;
+  final String? wereda;
+  final String? kebele;
+  final String? houseNumber;
+  final String? phone;
+  final String? email;
+  final String? systemNumber;
+  final bool einvoicing;
+
+  const InvoiceSeller({
+    this.legalName = '',
+    this.tradeName,
+    this.tin,
+    this.subTin,
+    this.vatNumber,
+    this.vatRegisteredOn,
+    this.city,
+    this.zone,
+    this.subcity,
+    this.wereda,
+    this.kebele,
+    this.houseNumber,
+    this.phone,
+    this.email,
+    this.systemNumber,
+    this.einvoicing = false,
+  });
+
+  factory InvoiceSeller.fromJson(Map<String, dynamic> j) => InvoiceSeller(
+        legalName: j['legal_name']?.toString() ?? '',
+        tradeName: _s(j['trade_name']),
+        tin: _s(j['tin']),
+        subTin: _s(j['sub_tin']),
+        vatNumber: _s(j['vat_number']),
+        vatRegisteredOn: _s(j['vat_registered_on']),
+        city: _s(j['city']),
+        zone: _s(j['zone']),
+        subcity: _s(j['subcity']),
+        wereda: _s(j['wereda']),
+        kebele: _s(j['kebele']),
+        houseNumber: _s(j['house_number']),
+        phone: _s(j['phone']),
+        email: _s(j['email']),
+        systemNumber: _s(j['system_number']),
+        einvoicing: j['einvoicing'] == true,
+      );
+}
+
+class InvoicePrintData {
+  final InvoiceDetail invoice;
+  final InvoiceSeller seller;
+  final String? paymentInstructions;
+
+  const InvoicePrintData({
+    required this.invoice,
+    this.seller = const InvoiceSeller(),
+    this.paymentInstructions,
+  });
+
+  factory InvoicePrintData.fromJson(Map<String, dynamic> j) {
+    final invJson = j['invoice'] is Map<String, dynamic> ? j['invoice'] as Map<String, dynamic> : j;
+    final sellerJson = j['seller'] is Map<String, dynamic> ? j['seller'] as Map<String, dynamic> : const <String, dynamic>{};
+    final settingsJson = j['settings'] is Map<String, dynamic> ? j['settings'] as Map<String, dynamic> : const <String, dynamic>{};
+    return InvoicePrintData(
+      invoice: InvoiceDetail.fromJson(invJson),
+      seller: InvoiceSeller.fromJson(sellerJson),
+      paymentInstructions: _s(settingsJson['payment_instructions']),
+    );
+  }
+}
+
+class PaymentPrintData {
+  final InvoicePayment payment;
+  final InvoiceDetail invoice;
+  final InvoiceSeller seller;
+
+  const PaymentPrintData({
+    required this.payment,
+    required this.invoice,
+    this.seller = const InvoiceSeller(),
+  });
+
+  factory PaymentPrintData.fromJson(Map<String, dynamic> j) => PaymentPrintData(
+        payment: InvoicePayment.fromJson(
+          j['payment'] is Map<String, dynamic> ? j['payment'] as Map<String, dynamic> : const <String, dynamic>{},
+        ),
+        invoice: InvoiceDetail.fromJson(
+          j['invoice'] is Map<String, dynamic> ? j['invoice'] as Map<String, dynamic> : const <String, dynamic>{},
+        ),
+        seller: InvoiceSeller.fromJson(
+          j['seller'] is Map<String, dynamic> ? j['seller'] as Map<String, dynamic> : const <String, dynamic>{},
+        ),
+      );
 }
 
 class SalesOrderInvoiceRef {
@@ -442,4 +634,65 @@ class SalesOrderInvoices {
             ? (j['lines'] as List).whereType<Map<String, dynamic>>().map(SalesOrderInvoiceLine.fromJson).toList()
             : const [],
       );
+}
+
+/// The seven MoR transaction types, with what each means.
+const transactionTypes = <String, String>{
+  'B2C': 'B2C · to a person or walk-in customer',
+  'B2B': 'B2B · to a business (TIN)',
+  'B2G': 'B2G · to a government body',
+  'G2C': 'G2C · government to a person',
+  'G2B': 'G2B · government to a business',
+  'G2G': 'G2G · government to government',
+  'EXP': 'EXP · export (zero-rated)',
+};
+
+/// What each transaction type needs from the buyer (mirrors BUYER_REQUIREMENTS in invoicing.rules.ts and
+/// hooks/useInvoicing.ts): shown under the customer on a quotation or invoice and filled in there.
+const buyerRequirements = <String, List<String>>{
+  'B2C': [], 'G2C': [], 'G2G': [],
+  'B2B': ['tin', 'region', 'city'], 'B2G': ['tin', 'region', 'city'], 'G2B': ['tin', 'region', 'city'],
+  'EXP': ['tin', 'city'],
+};
+const buyerFieldLabels = <String, String>{'tin': '10-digit TIN', 'region': 'region', 'city': 'city'};
+
+/// A MoR code (GET /products/eims-codes?list=region).
+class MorCode {
+  final String code;
+  final String name;
+  const MorCode(this.code, this.name);
+  factory MorCode.fromJson(Map<String, dynamic> j) => MorCode(j['code']?.toString() ?? '', j['name']?.toString() ?? '');
+}
+
+/// MoR's code for a region typed as a name or a code ("Addis Ababa" or "13"), else null.
+String? morRegionCode(String? region, List<MorCode> codes) {
+  final t = (region ?? '').trim().toLowerCase();
+  if (t.isEmpty) return null;
+  for (final c in codes) {
+    if (c.code.toLowerCase() == t || c.name.toLowerCase() == t) return c.code;
+  }
+  return null;
+}
+
+/// The buyer fields a customer still lacks for [transactionType]. A region MoR does not know counts as
+/// missing; with no code list loaded any region is accepted (the server checks again).
+List<String> buyerMissing(String transactionType, {String? tin, String? region, String? city, List<MorCode> regions = const []}) {
+  final need = buyerRequirements[transactionType] ?? const <String>[];
+  return need.where((f) {
+    switch (f) {
+      case 'tin':
+        return !RegExp(r'^\d{10}$').hasMatch((tin ?? '').replaceAll(RegExp(r'[\s-]'), ''));
+      case 'region':
+        return regions.isNotEmpty ? morRegionCode(region, regions) == null : (region ?? '').trim().isEmpty;
+      default:
+        return (city ?? '').trim().isEmpty;
+    }
+  }).toList();
+}
+
+/// "B2B needs the customer's 10-digit TIN, region and city."
+String buyerNeedsText(String transactionType, List<String> missing) {
+  final list = missing.map((f) => buyerFieldLabels[f] ?? f).toList();
+  final words = list.length <= 1 ? (list.isEmpty ? '' : list.first) : '${list.sublist(0, list.length - 1).join(', ')} and ${list.last}';
+  return "$transactionType needs the customer's $words.";
 }

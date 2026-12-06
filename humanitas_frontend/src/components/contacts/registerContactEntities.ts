@@ -1,7 +1,8 @@
 import { api } from '@/lib/api';
 import { registerEntity } from '@/components/platform/entityRegistry';
-import { contactLabel, searchContacts, type Contact } from '@/hooks/useContacts';
+import { contactLabel, createCustomerWhileSelling, searchContacts, type Contact } from '@/hooks/useContacts';
 import { ContactForm } from './ContactForm';
+import { CustomerForm } from './CustomerQuickForm';
 
 const describe = (c: Contact) =>
   [c.code, c.contact_type === 'person' ? c.job_title : null, c.phone ?? c.mobile, c.tin ? `TIN ${c.tin}` : null].filter(Boolean).join(' · ');
@@ -21,15 +22,22 @@ registerEntity<Contact>({
   Form: ContactForm,
 });
 
-/** Customer pickers (Sales, POS, invoices): contacts with the Customer role; quick create makes a customer. */
+/**
+ * Customer pickers (Sales, POS, invoices): contacts with the Customer role. Sellers create one in
+ * place (create_customers_while_selling): in one step from the typed name, or with "Create and
+ * edit…" beside the page with the TIN and address; editing an existing one opens the contact form.
+ */
 registerEntity<Contact>({
   type: 'customer',
   label: 'customer',
   module: 'contacts',
-  permissions: { view: 'view_contacts', create: 'create_contacts' },
+  permissions: { view: 'view_contacts', create: 'create_customers_while_selling' },
   search: (q) => searchContacts(q, { role: 'customer' }),
   toOption: (c) => ({ id: c.id, label: contactLabel(c), description: describe(c) }),
-  quickCreate: (name) => api.post<Contact>('/contacts', { name, is_customer: true }),
+  quickCreate: (name) => createCustomerWhileSelling({ name }),
+  Form: CustomerForm,
+  // Customers are contacts: Ctrl+K finds them once, as contacts.
+  inCommandPalette: false,
 });
 
 /** "Works at" picker for a person: companies only. */

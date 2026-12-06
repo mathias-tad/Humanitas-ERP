@@ -35,7 +35,7 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
 
   static const _fields = [
     'name', 'legal_name', 'job_title', 'tin', 'vat_number', 'phone', 'mobile', 'email', 'website', 'region', 'city', 'subcity',
-    'woreda', 'street', 'tags', 'credit_limit', 'payment_terms_days', 'notes',
+    'woreda', 'street', 'zone', 'kebele', 'house_number', 'sub_tin', 'tags', 'credit_limit', 'payment_terms_days', 'notes',
   ];
 
   @override
@@ -49,7 +49,8 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
     final initial = <String, String?>{
       'name': c?.name, 'legal_name': c?.legalName, 'job_title': c?.jobTitle, 'tin': c?.tin, 'vat_number': c?.vatNumber, 'phone': c?.phone,
       'mobile': c?.mobile, 'email': c?.email, 'website': c?.website, 'region': c?.region, 'city': c?.city, 'subcity': c?.subcity,
-      'woreda': c?.woreda, 'street': c?.street, 'tags': c?.tags.join(', '), 'credit_limit': c?.creditLimit?.toStringAsFixed(2),
+      'woreda': c?.woreda, 'street': c?.street, 'zone': c?.zone, 'kebele': c?.kebele, 'house_number': c?.houseNumber, 'sub_tin': c?.subTin,
+      'tags': c?.tags.join(', '), 'credit_limit': c?.creditLimit?.toStringAsFixed(2),
       'payment_terms_days': c == null ? '0' : '${c.paymentTermsDays}', 'notes': c?.notes,
     };
     _c = {for (final f in _fields) f: TextEditingController(text: initial[f] ?? '')};
@@ -106,6 +107,10 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
       'subcity': text('subcity'),
       'woreda': text('woreda'),
       'street': text('street'),
+      'zone': text('zone'),
+      'kebele': text('kebele'),
+      'house_number': text('house_number'),
+      'sub_tin': isCompany ? text('sub_tin') : null,
       'category_id': _categoryId,
       'tags': _t('tags').split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList(),
       'is_customer': _customer,
@@ -197,11 +202,15 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
                 ),
               ),
             _field('website', 'Website', keyboard: TextInputType.url),
-            _field('region', 'Region'),
+            _field('region', 'Region (${ethiopianRegions.take(3).join(', ')}…)'),
             _field('city', 'City'),
+            _field('zone', 'Zone'),
             _field('subcity', 'Sub-city'),
             _field('woreda', 'Woreda'),
-            _field('street', 'Street / house number'),
+            _field('kebele', 'Kebele'),
+            _field('house_number', 'House number'),
+            _field('street', 'Street'),
+            if (_type == 'company') _field('sub_tin', 'Sub-TIN (branch)'),
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: DropdownButtonFormField<String?>(

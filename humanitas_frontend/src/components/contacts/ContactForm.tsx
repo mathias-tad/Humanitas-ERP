@@ -18,7 +18,7 @@ import { TimelinePanel } from '@/components/platform/TimelinePanel';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
 import { usePriceLists } from '@/hooks/usePriceLists';
 import {
-  findDuplicateContacts, tinProblem, useArchiveContact, useContact, useContactCategories, useLogInteraction, useSaveContact,
+  ETHIOPIAN_REGIONS, findDuplicateContacts, tinProblem, useArchiveContact, useContact, useContactCategories, useLogInteraction, useSaveContact,
   type Contact, type ContactInput, type ContactType, type DuplicateContact, type InteractionKind, type PersonInput,
 } from '@/hooks/useContacts';
 
@@ -26,14 +26,16 @@ const NONE = '__none__';
 type Draft = {
   contact_type: ContactType; parent_id: string | null; parent_label: string | null; job_title: string; name: string; legal_name: string;
   code: string; tin: string; vat_number: string; phone: string; mobile: string; email: string; website: string; region: string; city: string;
-  subcity: string; woreda: string; street: string; category_id: string | null; tags: string; is_customer: boolean; is_vendor: boolean;
+  subcity: string; woreda: string; street: string; zone: string; kebele: string; house_number: string; sub_tin: string;
+  category_id: string | null; tags: string; is_customer: boolean; is_vendor: boolean;
   price_list_id: string | null; credit_limit: string; payment_terms_days: string; notes: string; company_id: string | null | undefined; branch_id: string | null | undefined;
 };
 const str = (v: unknown) => (v == null ? '' : String(v));
 const empty = (i?: Record<string, unknown>): Draft => ({
   contact_type: (i?.contact_type as ContactType) ?? (i?.parent_id ? 'person' : 'company'), parent_id: (i?.parent_id as string) ?? null,
   parent_label: (i?.parent_label as string) ?? null, job_title: '', name: str(i?.name), legal_name: '', code: '', tin: '', vat_number: '',
-  phone: str(i?.phone), mobile: '', email: '', website: '', region: '', city: '', subcity: '', woreda: '', street: '', category_id: null, tags: '',
+  phone: str(i?.phone), mobile: '', email: '', website: '', region: '', city: '', subcity: '', woreda: '', street: '',
+  zone: '', kebele: '', house_number: '', sub_tin: '', category_id: null, tags: '',
   is_customer: i?.is_customer === true, is_vendor: i?.is_vendor === true, price_list_id: null, credit_limit: '', payment_terms_days: '0', notes: '',
   company_id: undefined,
   branch_id: undefined,
@@ -42,7 +44,8 @@ const fromContact = (c: Contact): Draft => ({
   contact_type: c.contact_type, parent_id: c.parent_id, parent_label: c.parent_name, job_title: c.job_title ?? '', name: c.name,
   legal_name: c.legal_name ?? '', code: c.code, tin: c.tin ?? '', vat_number: c.vat_number ?? '', phone: c.phone ?? '', mobile: c.mobile ?? '',
   email: c.email ?? '', website: c.website ?? '', region: c.region ?? '', city: c.city ?? '', subcity: c.subcity ?? '', woreda: c.woreda ?? '',
-  street: c.street ?? '', category_id: c.category_id, tags: (c.tags ?? []).join(', '), is_customer: c.is_customer, is_vendor: c.is_vendor,
+  street: c.street ?? '', zone: c.zone ?? '', kebele: c.kebele ?? '', house_number: c.house_number ?? '', sub_tin: c.sub_tin ?? '',
+  category_id: c.category_id, tags: (c.tags ?? []).join(', '), is_customer: c.is_customer, is_vendor: c.is_vendor,
   price_list_id: c.price_list_id, credit_limit: c.credit_limit == null ? '' : String(Number(c.credit_limit)),
   payment_terms_days: String(c.payment_terms_days ?? 0), notes: c.notes ?? '', company_id: c.company_id, branch_id: c.branch_id ?? null,
 });
@@ -119,7 +122,8 @@ function DetailsForm({ contact, initial, onSaved, onCancel }: { contact?: Contac
       contact_type: d.contact_type, parent_id: isCompany ? null : d.parent_id, job_title: isCompany ? null : text(d.job_title),
       name: d.name.trim(), legal_name: isCompany ? text(d.legal_name) : null, tin: text(d.tin), vat_number: text(d.vat_number),
       phone: text(d.phone), mobile: text(d.mobile), email: text(d.email), website: text(d.website), region: text(d.region), city: text(d.city),
-      subcity: text(d.subcity), woreda: text(d.woreda), street: text(d.street), category_id: d.category_id,
+      subcity: text(d.subcity), woreda: text(d.woreda), street: text(d.street), zone: text(d.zone), kebele: text(d.kebele),
+      house_number: text(d.house_number), sub_tin: text(d.sub_tin), category_id: d.category_id,
       tags: d.tags.split(',').map((t) => t.trim()).filter(Boolean), is_customer: d.is_customer, is_vendor: d.is_vendor,
       credit_limit: d.credit_limit.trim() === '' ? null : Number(d.credit_limit), payment_terms_days: Number(d.payment_terms_days || 0),
       notes: text(d.notes), ...(canSeeLists ? { price_list_id: d.price_list_id } : {}),
@@ -190,6 +194,7 @@ function DetailsForm({ contact, initial, onSaved, onCancel }: { contact?: Contac
           {tinError && <p className="text-xs text-destructive">{tinError}</p>}
         </div>
         {field('vat_number', 'VAT registration number', { maxLength: 30 })}
+        {isCompany && field('sub_tin', 'Sub-TIN (branch)', { maxLength: 15 })}
         {field('phone', 'Phone', { inputMode: 'tel', maxLength: 30 })}
         {field('mobile', 'Mobile', { inputMode: 'tel', maxLength: 30 })}
         {field('email', 'Email', { type: 'email', maxLength: 255 })}
@@ -209,11 +214,15 @@ function DetailsForm({ contact, initial, onSaved, onCancel }: { contact?: Contac
       )}
 
       <div className="grid grid-cols-2 gap-3">
-        {field('region', 'Region')}
-        {field('city', 'City')}
-        {field('subcity', 'Sub-city')}
-        {field('woreda', 'Woreda')}
-        <div className="col-span-2">{field('street', 'Street / house number')}</div>
+        {field('region', 'Region', { list: 'ct-regions', maxLength: 100 })}
+        <datalist id="ct-regions">{ETHIOPIAN_REGIONS.map((r) => <option key={r} value={r} />)}</datalist>
+        {field('city', 'City', { maxLength: 100 })}
+        {field('zone', 'Zone', { maxLength: 100 })}
+        {field('subcity', 'Sub-city', { maxLength: 100 })}
+        {field('woreda', 'Woreda', { maxLength: 100 })}
+        {field('kebele', 'Kebele', { maxLength: 100 })}
+        {field('house_number', 'House number', { maxLength: 50 })}
+        {field('street', 'Street', { maxLength: 255 })}
         <div className="space-y-1">
           <Label htmlFor="ct-cat" className="text-xs">Category</Label>
           <Select value={d.category_id ?? NONE} onValueChange={(v) => set('category_id', v === NONE ? null : v)} disabled={!canSave}>

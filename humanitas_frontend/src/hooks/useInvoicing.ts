@@ -10,13 +10,67 @@ export type InvoiceState = 'draft' | 'posted' | 'cancel';
 export type DocumentType = 'INV' | 'CRE' | 'DEB';
 export type PaymentState = 'not_paid' | 'partial' | 'paid' | 'reversed';
 export type EimsStatus = 'not_required' | 'pending' | 'queued' | 'registered' | 'failed' | 'cancelled';
-export type TransactionType = 'B2C' | 'B2B' | 'B2G';
+export type TransactionType = 'B2C' | 'B2B' | 'B2G' | 'G2C' | 'G2B' | 'G2G' | 'EXP';
+/** Sold to the public: the printed invoice and MoR show no buyer TIN. */
+export const RETAIL_TYPES: TransactionType[] = ['B2C', 'G2C', 'G2G'];
+
+/**
+ * What each transaction type needs from the buyer (mirrors BUYER_REQUIREMENTS in invoicing.rules.ts and
+ * the app): shown under the customer on sales orders, invoices and POS, and filled in there.
+ */
+export type BuyerField = 'tin' | 'region' | 'city';
+export const BUYER_REQUIREMENTS: Record<TransactionType, BuyerField[]> = {
+  B2C: [], G2C: [], G2G: [],
+  B2B: ['tin', 'region', 'city'], B2G: ['tin', 'region', 'city'], G2B: ['tin', 'region', 'city'],
+  EXP: ['tin', 'city'],
+};
+export const BUYER_FIELD_LABELS: Record<BuyerField, string> = { tin: '10-digit TIN', region: 'region', city: 'city' };
+export interface MorCode { list_name: string; code: string; name: string }
+
+/** MoR's code for a region typed as a name or a code ("Addis Ababa" or "13"), else null. */
+export function morRegionCode(region: string | null | undefined, codes: MorCode[]): string | null {
+  const t = String(region ?? '').trim().toLowerCase();
+  if (!t) return null;
+  return codes.find((c) => c.code.toLowerCase() === t || c.name.toLowerCase() === t)?.code ?? null;
+}
+
+/**
+ * The buyer fields this customer still lacks for the transaction type. A region MoR does not know
+ * counts as missing; with no code list loaded, any region is accepted (the server checks again).
+ */
+export function buyerMissingFor(
+  tt: TransactionType,
+  c: { tin?: string | null; region?: string | null; city?: string | null } | null | undefined,
+  regions: MorCode[] = [],
+): BuyerField[] {
+  if (!c) return [];
+  return (BUYER_REQUIREMENTS[tt] ?? []).filter((f) =>
+    f === 'tin' ? !/^\d{10}$/.test(String(c.tin ?? '').replace(/[\s-]/g, ''))
+      : f === 'region' ? (regions.length ? !morRegionCode(c.region, regions) : !String(c.region ?? '').trim())
+        : !String(c.city ?? '').trim());
+}
+
+/** "B2B needs the customer's 10-digit TIN, region and city." */
+export function buyerNeedsText(tt: TransactionType, missing: BuyerField[]): string {
+  const list = missing.map((f) => BUYER_FIELD_LABELS[f]);
+  const words = list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+  return `${tt} needs the customer's ${words}.`;
+}
+
+/** MoR regions for the region picker (from the product catalog's MoR code lists). */
+export function useMorRegions(enabled = true) {
+  return useQuery({
+    queryKey: ['mor-codes', 'region'],
+    queryFn: () => api.get<MorCode[]>('/products/eims-codes?list=region'),
+    enabled, staleTime: 60 * 60 * 1000, retry: false,
+  });
+}
 
 export const INVOICE_STATE_LABELS: Record<InvoiceState, string> = { draft: 'Draft', posted: 'Posted', cancel: 'Cancelled' };
 export const DOCUMENT_LABELS: Record<DocumentType, string> = { INV: 'Invoice', CRE: 'Credit note', DEB: 'Debit note' };
 export const PAYMENT_STATE_LABELS: Record<PaymentState, string> = { not_paid: 'Not paid', partial: 'Partially paid', paid: 'Paid', reversed: 'Reversed' };
 export const EIMS_LABELS: Record<EimsStatus, string> = {
-  not_required: '', pending: 'Sending to MoR', queued: 'Waiting for MoR', registered: 'Registered with MoR', failed: 'MoR refused', cancelled: 'Cancelled at MoR',
+  not_required: '', pending: 'Sending to MoR', queued: 'In WORM queue (MoR did not answer)', registered: 'Registered with MoR', failed: 'MoR refused', cancelled: 'Cancelled at MoR',
 };
 /** MoR payment modes (master data 'payment_mode'). */
 export const PAYMENT_MODES = ['CASH', 'CHEQUE', 'CPO', 'Local Bank Transfer', 'SWIFT', 'Wire Transfer', 'Letter of Credit', 'Card'] as const;
@@ -63,6 +117,7 @@ export interface InvoiceLine {
   discount_percent: string | number;
   tax_code: string | null;
   unit_code?: string | null;
+  nature_of_supply?: string | null;
   uom_name?: string | null;
   line_total?: string;
   discount_amount?: string;
@@ -92,6 +147,7 @@ export interface InvoicePayment {
   coverage: 'FULL' | 'PARTIAL';
   eims_status: string;
   rrn: string | null;
+  eims_error_message: string | null;
   cancel_reason: string | null;
 }
 
@@ -126,6 +182,19 @@ export interface InvoiceDetail extends InvoiceRow {
   eims_ack_date: string | null;
   eims_error_code: string | null;
   eims_error_message: string | null;
+  eims_signed_qr: string | null;
+  eims_document_number: string | null;
+  invoice_counter: number | null;
+  eims_cancel_reason_code: number | null;
+  eims_cancel_remark: string | null;
+  customer_sub_tin: string | null;
+  customer_zone: string | null;
+  customer_subcity: string | null;
+  customer_wereda: string | null;
+  customer_kebele: string | null;
+  customer_house_number: string | null;
+  cashier_name: string | null;
+  eims_system_number: string | null;
   state_label: string;
   document_label: string;
   payment_state_label: string;
@@ -219,6 +288,9 @@ export function invoiceActions(i: Pick<InvoiceDetail, 'state' | 'document_type' 
   if (i.state === 'posted' && !registered && Number(i.amount_paid) === 0 && Number(i.amount_credited) === 0 && can('reset_invoices')) a.push('draft');
   if ((i.state === 'draft' || (i.state === 'posted' && !registered && Number(i.amount_paid) === 0 && Number(i.amount_credited) === 0)) && can('cancel_invoices')) a.push('cancel');
   if (i.state === 'draft' && !i.name && can('delete_invoices')) a.push('delete');
+  if (i.state === 'posted' && (i.eims_status === 'failed' || i.eims_status === 'queued') && can('retry_einvoices')) a.push('retry');
+  if (i.state === 'posted' && i.eims_status === 'registered' && !!i.irn && Number(i.amount_paid) === 0 && Number(i.amount_credited) === 0 && can('cancel_einvoices')) a.push('cancel_mor');
+  if (i.state !== 'draft') a.push('print');
   return a;
 }
 
@@ -260,6 +332,75 @@ export function toInvoiceLineInputs(lines: Partial<InvoiceLine>[]): InvoiceLineI
   return out;
 }
 
+/** MoR cancellation reasons (master data 'cancellation_reason'); 4 needs a remark. */
+export const CANCEL_REASONS: Record<number, string> = { 1: 'Duplicate', 2: 'Data entry mistake', 3: 'Order cancelled', 4: 'Other (give a remark)' };
+
+export interface Seller {
+  legal_name: string | null; trade_name: string | null; tin: string | null; sub_tin: string | null; vat_number: string | null;
+  vat_registered_on: string | null; region: string | null; city: string | null; zone: string | null; subcity: string | null; wereda: string | null;
+  kebele: string | null; house_number: string | null; phone: string | null; email: string | null; system_number: string | null;
+  einvoicing: boolean; logo_url: string | null;
+}
+export interface InvoicePrint extends InvoiceDetail { seller: Seller; settings: { payment_instructions: string | null } }
+export interface PaymentPrint { payment: InvoicePayment & { previously_paid: string; receipt_counter: number | null }; invoice: InvoiceDetail; seller: Seller }
+
+export interface EimsSettings {
+  enabled: boolean; environment: 'sandbox' | 'production'; base_url: string; sandbox_url: string | null; api_timeout_seconds: number;
+  seller_tin: string | null; seller_legal_name: string | null; seller_trade_name: string | null; seller_sub_tin: string | null; seller_vat_number: string | null;
+  seller_vat_registered_on: string | null; seller_region: string | null; seller_city: string | null; seller_zone: string | null; seller_subcity: string | null;
+  seller_wereda: string | null; seller_kebele: string | null; seller_house_number: string | null; seller_locality: string | null; seller_phone: string | null;
+  seller_email: string | null; business_size: string | null; tax_account: 'VAT' | 'TOT'; seller_is_government: boolean; system_type: string;
+  system_number: string | null; tax_center: string | null; certificate_subject: string | null; certificate_expires_at: string | null;
+  onboarding_state: 'draft' | 'locked'; locked_at: string | null; last_test_at: string | null; last_test_ok: boolean | null; last_test_message: string | null;
+  has_client_id: boolean; has_client_secret: boolean; has_api_key: boolean; has_private_key: boolean; has_certificate: boolean;
+  certificate_days_left: number | null; certificate_expiring: boolean; missing_to_lock: string[]; active_url: string | null;
+}
+export interface EimsQueue {
+  counts: { queued: number; failed: number; registered: number };
+  waiting: { id: string; name: string | null; document_type: DocumentType; eims_status: EimsStatus; eims_error_code: string | null; eims_error_message: string | null;
+    posted_at: string; amount_total: string; customer_name: string; attempts: number | null; next_attempt_at: string | null; outbox_status: string | null }[];
+  chain: { system_number: string; invoice_counter: number; receipt_counter: number; last_irn: string | null; updated_at: string } | null;
+}
+export interface EimsAuditRow {
+  id: string; action: string; endpoint: string | null; invoice_id: string | null; payment_id: string | null; http_status: number | null; mor_status: string | null;
+  mor_code: string | null; success: boolean; message: string | null; duration_ms: number | null; created_at: string;
+}
+
+/** The title MoR invoices print (from the sample documents). */
+export function printTitle(i: Pick<InvoiceDetail, 'document_type' | 'payment_term'>): { am: string; en: string } {
+  if (i.document_type === 'CRE') return { am: 'የዱቤ ማስታወሻ', en: 'Credit Note' };
+  if (i.document_type === 'DEB') return { am: 'የዴቢት ማስታወሻ', en: 'Debit Note' };
+  if (i.payment_term === 'CREDIT') return { am: 'የዱቤ ሽያጭ ደረሰኝ', en: 'Credit Sales Invoice' };
+  return { am: 'የእጅ በእጅ ሽያጭ ደረሰኝ / ተ.እ.ታ / ኤክሳይዝ ታክስ', en: 'Cash sales invoice / VAT / Excise Tax' };
+}
+
+/** "N/A" for empty values, as the printed documents show them. */
+export const na = (v: string | number | null | undefined) => (v === null || v === undefined || String(v).trim() === '' ? 'N/A' : String(v));
+
+/** The printed totals block (MoR layout), from the stored figures. */
+export function printTotals(i: Pick<InvoiceDetail, 'amount_total_lines' | 'amount_excise' | 'amount_discount' | 'amount_tax' | 'amount_income_withholding' | 'amount_vat_withheld' | 'amount_total' | 'lines' | 'transaction_type'>) {
+  const zero = ['EXP', 'G2B', 'G2C'].includes(i.transaction_type);
+  let taxable = 0;
+  let other = 0;
+  for (const l of i.lines) {
+    if (l.display_type) continue;
+    const pre = Number(l.pre_tax_value ?? 0);
+    if (!zero && (l.tax_code ?? 'VAT15') === 'VAT15') taxable += pre; else other += pre;
+  }
+  const r = (n: number) => Math.round(n * 100) / 100;
+  return {
+    total_amount: Number(i.amount_total_lines), excise: Number(i.amount_excise), discount: Number(i.amount_discount), taxable_total: r(taxable),
+    vat: Number(i.amount_tax), non_taxable_total: r(other), withheld_3: Number(i.amount_income_withholding), vat_withheld: Number(i.amount_vat_withheld),
+    total_including_tax: r(Number(i.amount_total) - Number(i.amount_vat_withheld)),
+  };
+}
+
+/** "PARTIAL PAYMENT - CASH" / "FULL PAYMENT - BANK" (the receipt's payment description). */
+export function receiptDescription(p: Pick<InvoicePayment, 'coverage' | 'payment_mode'>): string {
+  const mode = ['CHEQUE', 'CPO'].includes(p.payment_mode) ? 'CHEQUE' : p.payment_mode === 'CASH' ? 'CASH' : 'BANK';
+  return `${p.coverage === 'FULL' ? 'FULL' : 'PARTIAL'} PAYMENT - ${mode}`;
+}
+
 // ── Queries ───────────────────────────────────────────────────────────────────────────
 const keys = {
   list: (f: InvoiceFilters) => ['invoicing', 'invoices', ...scopeKey(), f] as const,
@@ -299,7 +440,7 @@ export function useSaveInvoice() {
   });
 }
 
-export type InvoiceAction = 'post' | 'draft' | 'cancel';
+export type InvoiceAction = 'post' | 'draft' | 'cancel' | 'einvoice/retry' | 'einvoice/cancel';
 
 export function useInvoiceAction() {
   const invalidate = useInvalidate();
@@ -376,5 +517,45 @@ export function useCreateOrderInvoice() {
     mutationFn: ({ orderId, lines }: { orderId: string; lines?: { line_id: string; quantity: number }[] }) =>
       api.post<InvoiceDetail>(`/sales/orders/${orderId}/invoices`, lines ? { lines } : {}),
     onSuccess: invalidate,
+  });
+}
+
+// ── Printing ──────────────────────────────────────────────────────────────────────────
+export function useInvoicePrint(id: string | undefined) {
+  return useQuery({ queryKey: ['invoicing', 'print', ...scopeKey(), id ?? ''], queryFn: () => api.get<InvoicePrint>(`/invoicing/invoices/${id}/print`), enabled: !!id });
+}
+
+export function usePaymentPrint(id: string | undefined) {
+  return useQuery({ queryKey: ['invoicing', 'payment-print', ...scopeKey(), id ?? ''], queryFn: () => api.get<PaymentPrint>(`/invoicing/payments/${id}/print`), enabled: !!id });
+}
+
+// ── E-invoicing (MoR) ─────────────────────────────────────────────────────────────────
+export function useEimsSettings() {
+  return useQuery({ queryKey: ['invoicing', 'eims', ...scopeKey()], queryFn: () => api.get<EimsSettings>('/invoicing/e-invoicing/settings') });
+}
+
+export function useSaveEimsSettings() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (s: Record<string, unknown>) => api.patch<EimsSettings>('/invoicing/e-invoicing/settings', s), onSuccess: invalidate });
+}
+
+export function useEimsAction() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ action, body }: { action: 'lock' | 'reopen' | 'test'; body?: Record<string, unknown> }) =>
+      api.post<EimsSettings & { ok?: boolean; message?: string }>(`/invoicing/e-invoicing/${action}`, body ?? {}),
+    onSuccess: invalidate,
+  });
+}
+
+export function useEimsQueue(enabled = true) {
+  return useQuery({ queryKey: ['invoicing', 'eims-queue', ...scopeKey()], queryFn: () => api.get<EimsQueue>('/invoicing/e-invoicing/queue'), enabled, refetchInterval: 30_000 });
+}
+
+export function useEimsAudit(invoiceId?: string, enabled = true) {
+  return useQuery({
+    queryKey: ['invoicing', 'eims-audit', ...scopeKey(), invoiceId ?? ''],
+    queryFn: () => api.get<EimsAuditRow[]>(`/invoicing/e-invoicing/audit${toQueryString({ invoice_id: invoiceId, limit: 100 })}`),
+    enabled,
   });
 }

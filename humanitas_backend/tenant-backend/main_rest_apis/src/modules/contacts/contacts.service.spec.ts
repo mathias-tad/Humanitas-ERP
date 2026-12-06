@@ -116,6 +116,35 @@ describe('ContactsService', () => {
     await expect(build(cats).svc.archiveCategory(ctx, K1)).rejects.toThrow(/3 active contacts/);
   });
 
+  it('creates a customer in place from a sale with only the name and buyer details', async () => {
+    const conn = fakeConn([[/INSERT INTO contacts/, () => [{ id: C1 }]], [DETAIL, () => [company({ is_customer: true })]]]);
+    const { svc } = build(conn);
+    await svc.createCustomer(ctx, { name: 'Abebe Trading', tin: '0012345678', region: 'Addis Ababa', city: 'Addis Ababa', kebele: '05',
+      credit_limit: 1_000_000, notes: 'x' } as never);
+    const ins = conn.calls.find((c) => /INSERT INTO contacts/.test(c.sql))!;
+    const cols = ins.sql.slice(ins.sql.indexOf('(') + 1, ins.sql.indexOf(')')).split(', ');
+    const row = Object.fromEntries(cols.map((col, i) => [col, ins.params[i]]));
+    expect(row).toMatchObject({ name: 'Abebe Trading', is_customer: true, tin: '0012345678', region: 'Addis Ababa', kebele: '05' });
+    // Only buyer details: a seller cannot set a credit limit or notes this way.
+    expect(row).not.toHaveProperty('credit_limit');
+    expect(row).not.toHaveProperty('notes');
+  });
+
+  it('fills in only the empty buyer details while selling, and refuses to change what is set', async () => {
+    const conn = fakeConn([[DETAIL, () => [company({ is_customer: true, tin: null, city: 'Adama', region: '' })]]]);
+    const { svc, timeline } = build(conn);
+    await svc.completeCustomer(ctx, C1, { tin: '0012-345-678', region: 'Oromia', city: 'Adama' });
+    const upd = conn.calls.find((c) => /UPDATE contacts SET/.test(c.sql))!;
+    expect(upd.sql).toMatch(/tin = \$1, region = \$2, updated_by/);
+    expect(upd.params.slice(0, 2)).toEqual(['0012345678', 'Oromia']);
+    expect(timeline.record).toHaveBeenCalledWith('t1', expect.objectContaining({ summary: expect.stringMatching(/filled in while selling: TIN, Region/) }));
+
+    const conn2 = fakeConn([[DETAIL, () => [company({ is_customer: true, tin: '0099999999' })]]]);
+    const { svc: svc2 } = build(conn2);
+    await expect(svc2.completeCustomer(ctx, C1, { tin: '0012345678' })).rejects.toThrow(/already has a TIN; changing it needs someone who may edit contacts/);
+    expect(conn2.calls.some((c) => /UPDATE contacts SET/.test(c.sql))).toBe(false);
+  });
+
   it('reports a missing contact', async () => {
     await expect(build(fakeConn([])).svc.get(ctx, C1)).rejects.toBeInstanceOf(NotFoundException);
   });

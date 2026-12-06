@@ -5,10 +5,11 @@ import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import type { AuthenticatedRequest } from '../../common/types/authenticated-request';
 import { catalogContext } from '../../common/records/record-context';
-import { CONTACT_CATEGORY_PERMISSIONS as CP, CONTACT_PERMISSIONS as P } from './contacts.permissions';
+import { CONTACT_CATEGORY_PERMISSIONS as CP, CONTACT_PERMISSIONS as P, SELLING_CONTACT_PERMISSIONS as SP } from './contacts.permissions';
 import { ContactsService } from './contacts.service';
 import {
-  ContactCategoryDto, ContactInteractionDto, CreateContactDto, DuplicatesQueryDto, ListContactsQueryDto, UpdateContactCategoryDto, UpdateContactDto,
+  ContactCategoryDto, ContactInteractionDto, CreateContactDto, CustomerDetailsDto, DuplicatesQueryDto, ListContactsQueryDto, QuickCustomerDto,
+  UpdateContactCategoryDto, UpdateContactDto,
 } from './dto/contacts.dto';
 
 /** Contacts: companies and people every module shares ('contacts' opens with any module that has customers or vendors). */
@@ -62,6 +63,20 @@ export class ContactsController {
   @RequirePermissions(P.create)
   create(@Request() req: AuthenticatedRequest, @Body() dto: CreateContactDto) {
     return this.contacts.create(catalogContext(req), dto);
+  }
+
+  /** A customer created from a sale, invoice or POS without leaving it (name and buyer details only). */
+  @Post('customers')
+  @RequirePermissions(SP.quickCreate)
+  createCustomer(@Request() req: AuthenticatedRequest, @Body() dto: QuickCustomerDto) {
+    return this.contacts.createCustomer(catalogContext(req), dto);
+  }
+
+  /** Fill in what a transaction type needs (TIN, address…) while selling: empty fields only. */
+  @Patch(':id/customer-details')
+  @RequirePermissions(SP.complete)
+  completeCustomer(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CustomerDetailsDto) {
+    return this.contacts.completeCustomer(catalogContext(req), id, dto);
   }
 
   @Patch(':id')

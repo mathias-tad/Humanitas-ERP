@@ -5,7 +5,9 @@ import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import type { AuthenticatedRequest } from '../../common/types/authenticated-request';
 import { catalogContext } from '../../common/records/record-context';
-import { INVOICE_PERMISSIONS as K, INVOICING_SETTINGS_PERMISSIONS as S, PAYMENT_PERMISSIONS as P } from './invoicing.permissions';
+import { EIMS_PERMISSIONS as E, INVOICE_PERMISSIONS as K, INVOICING_SETTINGS_PERMISSIONS as S, PAYMENT_PERMISSIONS as P } from './invoicing.permissions';
+import { EimsService } from './eims/eims.service';
+import { AuditQueryDto, CancelAtMorDto, ReopenOnboardingDto, UpdateEimsSettingsDto } from './eims/eims.dto';
 import { InvoicesService } from './invoices.service';
 import {
   CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, RegisterPaymentDto, UpdateInvoiceDto,
@@ -87,6 +89,25 @@ export class InvoicesController {
     return this.invoices.creditNote(catalogContext(req), id, dto);
   }
 
+  /** Everything the printed invoice shows (MoR layout). */
+  @Get(':id/print')
+  @RequirePermissions(K.view)
+  print(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoices.printData(catalogContext(req), id);
+  }
+
+  @Post(':id/einvoice/retry')
+  @RequirePermissions(E.retry)
+  retryEinvoice(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoices.retryEinvoice(catalogContext(req), id);
+  }
+
+  @Post(':id/einvoice/cancel')
+  @RequirePermissions(E.cancel)
+  cancelAtMor(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelAtMorDto) {
+    return this.invoices.cancelAtMor(catalogContext(req), id, dto.reason_code, dto.remark);
+  }
+
   @Post(':id/payments')
   @RequirePermissions(P.register)
   registerPayment(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RegisterPaymentDto) {
@@ -100,6 +121,13 @@ export class InvoicesController {
 @UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
 export class InvoicePaymentsController {
   constructor(private readonly invoices: InvoicesService) {}
+
+  /** The receipt voucher (CRV) as printed. */
+  @Get(':id/print')
+  @RequirePermissions(K.view)
+  print(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoices.paymentPrintData(catalogContext(req), id);
+  }
 
   @Post(':id/cancel')
   @RequirePermissions(P.cancel)
@@ -124,5 +152,55 @@ export class InvoicingSettingsController {
   @RequirePermissions(S.edit)
   update(@Request() req: AuthenticatedRequest, @Body() dto: UpdateInvoicingSettingsDto) {
     return this.invoices.updateSettings(catalogContext(req), dto);
+  }
+}
+
+/** E-invoicing with MoR: onboarding, credentials, the queue and the audit log (featureslist §39). */
+@Controller('invoicing/e-invoicing')
+@RequireModule('invoicing')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class EimsController {
+  constructor(private readonly eims: EimsService) {}
+
+  @Get('settings')
+  @RequirePermissions(E.view)
+  settings(@Request() req: AuthenticatedRequest) {
+    return this.eims.getSettings(catalogContext(req));
+  }
+
+  @Patch('settings')
+  @RequirePermissions(E.manage)
+  update(@Request() req: AuthenticatedRequest, @Body() dto: UpdateEimsSettingsDto) {
+    return this.eims.updateSettings(catalogContext(req), dto);
+  }
+
+  @Post('lock')
+  @RequirePermissions(E.manage)
+  lock(@Request() req: AuthenticatedRequest) {
+    return this.eims.lock(catalogContext(req));
+  }
+
+  @Post('reopen')
+  @RequirePermissions(E.manage)
+  reopen(@Request() req: AuthenticatedRequest, @Body() dto: ReopenOnboardingDto) {
+    return this.eims.reopen(catalogContext(req), dto.reason);
+  }
+
+  @Post('test')
+  @RequirePermissions(E.manage)
+  test(@Request() req: AuthenticatedRequest) {
+    return this.eims.testConnection(catalogContext(req));
+  }
+
+  @Get('queue')
+  @RequirePermissions(E.view)
+  queue(@Request() req: AuthenticatedRequest) {
+    return this.eims.queue(catalogContext(req));
+  }
+
+  @Get('audit')
+  @RequirePermissions(E.audit)
+  audit(@Request() req: AuthenticatedRequest, @Query() q: AuditQueryDto) {
+    return this.eims.auditLog(catalogContext(req), q);
   }
 }

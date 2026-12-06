@@ -54,10 +54,11 @@ class SalesRepository {
   }
 
   /// A new quotation at list prices.
-  Future<SalesOrderDetail> create({required String customerId, required List<DraftLine> lines, String? customerReference}) async {
+  Future<SalesOrderDetail> create({required String customerId, required List<DraftLine> lines, String? customerReference, String? transactionType}) async {
     try {
       final res = await _apiClient.dio.post('/sales/orders', data: {
         'customer_id': customerId,
+        'transaction_type': ?transactionType,
         'customer_reference': ?(customerReference == null || customerReference.trim().isEmpty ? null : customerReference.trim()),
         'lines': lines.map((l) => l.toJson()).toList(),
       });

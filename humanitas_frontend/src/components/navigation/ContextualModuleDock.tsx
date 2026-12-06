@@ -286,6 +286,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Sales Reports", url: "/sales/reports", icon: PieChart },
         { title: "Sales Settings", url: "/sales/settings", icon: Settings, permissions: ["view_sales_settings"] },
         { title: "Invoicing Settings", url: "/invoicing/settings", icon: Settings, permissions: ["view_invoicing_settings"] },
+        { title: "E-invoicing (MoR)", url: "/settings/e-invoicing", icon: Shield, permissions: ["view_einvoicing"] },
       ],
     },
   ],

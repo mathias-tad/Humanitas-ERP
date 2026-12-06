@@ -7,9 +7,11 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../contacts/models/contact_models.dart';
 import '../../contacts/providers/contacts_providers.dart';
+import '../../contacts/screens/new_customer_sheet.dart';
 import '../../invoicing/models/invoicing_models.dart';
 import '../../invoicing/providers/invoicing_providers.dart';
 import '../../invoicing/screens/invoices_screen.dart';
+import '../../invoicing/widgets/customer_requirements_card.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/sales_models.dart';
 import '../providers/sales_providers.dart';
@@ -419,6 +421,7 @@ class NewQuotationScreen extends ConsumerStatefulWidget {
 
 class _NewQuotationScreenState extends ConsumerState<NewQuotationScreen> {
   Contact? _customer;
+  String _transactionType = 'B2C';
   final List<DraftLine> _lines = [];
   final _reference = TextEditingController();
   bool _saving = false;
@@ -435,7 +438,12 @@ class _NewQuotationScreenState extends ConsumerState<NewQuotationScreen> {
       isScrollControlled: true,
       builder: (_) => const FractionallySizedBox(heightFactor: 0.85, child: _CustomerPicker()),
     );
-    if (c != null && mounted) setState(() => _customer = c);
+    if (c != null && mounted) {
+      setState(() {
+        _customer = c;
+        _transactionType = (c.tin ?? '').isNotEmpty ? 'B2B' : 'B2C';
+      });
+    }
   }
 
   Future<void> _addProduct() async {
@@ -459,7 +467,8 @@ class _NewQuotationScreenState extends ConsumerState<NewQuotationScreen> {
     if (_customer == null || _lines.isEmpty) return;
     setState(() => _saving = true);
     try {
-      final o = await ref.read(salesRepositoryProvider).create(customerId: _customer!.id, lines: _lines, customerReference: _reference.text);
+      final o = await ref.read(salesRepositoryProvider).create(
+          customerId: _customer!.id, lines: _lines, customerReference: _reference.text, transactionType: _transactionType);
       if (!mounted) return;
       Navigator.of(context).pop(o.row.id);
     } catch (e) {
@@ -491,6 +500,23 @@ class _NewQuotationScreenState extends ConsumerState<NewQuotationScreen> {
               onTap: _pickCustomer,
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: DropdownButtonFormField<String>(
+              initialValue: _transactionType,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Sales type', border: OutlineInputBorder(), isDense: true),
+              items: [for (final e in transactionTypes.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+              onChanged: (v) => setState(() => _transactionType = v ?? 'B2C'),
+            ),
+          ),
+          // What the sales type needs from the customer, filled in without leaving the quotation.
+          if (_customer != null)
+            CustomerRequirementsCard(
+              customer: _customer!,
+              transactionType: _transactionType,
+              onUpdated: (c) => setState(() => _customer = c),
+            ),
           TextField(controller: _reference, maxLength: 100, decoration: const InputDecoration(labelText: 'Customer reference (their PO number)')),
           const SizedBox(height: 8),
           for (final (i, l) in _lines.indexed)
@@ -541,6 +567,16 @@ class _CustomerPicker extends ConsumerStatefulWidget {
 class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
   ContactQuery _query = const ContactQuery();
   Timer? _debounce;
+  String _typed = '';
+
+  Future<void> _create() async {
+    final c = await showModalBottomSheet<Contact>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => FractionallySizedBox(heightFactor: 0.92, child: NewCustomerSheet(initialName: _typed.trim())),
+    );
+    if (c != null && mounted) Navigator.pop(context, c);
+  }
 
   @override
   void dispose() {
@@ -551,19 +587,31 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
   @override
   Widget build(BuildContext context) {
     final list = ref.watch(contactPagesProvider(_query));
+    final canCreate = ref.watch(authProvider).hasPermission('create_customers_while_selling');
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: TextField(
-            autofocus: true,
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Name, code, phone or email', border: OutlineInputBorder(), isDense: true),
-            onChanged: (text) {
-              _debounce?.cancel();
-              _debounce = Timer(const Duration(milliseconds: 300), () {
-                if (mounted) setState(() => _query = _query.copyWith(q: text));
-              });
-            },
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  autofocus: true,
+                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Name, code, phone or email', border: OutlineInputBorder(), isDense: true),
+                  onChanged: (text) {
+                    _typed = text;
+                    _debounce?.cancel();
+                    _debounce = Timer(const Duration(milliseconds: 300), () {
+                      if (mounted) setState(() => _query = _query.copyWith(q: text));
+                    });
+                  },
+                ),
+              ),
+              if (canCreate) ...[
+                const SizedBox(width: 8),
+                FilledButton.tonalIcon(onPressed: _create, icon: const Icon(Icons.person_add_alt_1_outlined), label: const Text('Create')),
+              ],
+            ],
           ),
         ),
         Expanded(
@@ -571,7 +619,16 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text(e.toString(), style: const TextStyle(color: AppColors.error))),
             data: (page) => page.items.isEmpty
-                ? const Center(child: Text('No contact found'))
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('No contact found'),
+                        if (canCreate && _typed.trim().isNotEmpty)
+                          TextButton.icon(onPressed: _create, icon: const Icon(Icons.add), label: Text('Create “${_typed.trim()}”')),
+                      ],
+                    ),
+                  )
                 : ListView.builder(
                     itemCount: page.items.length,
                     itemBuilder: (context, i) {

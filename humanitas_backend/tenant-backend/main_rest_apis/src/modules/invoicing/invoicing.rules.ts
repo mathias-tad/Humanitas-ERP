@@ -13,8 +13,76 @@ export const DOCUMENT_TYPES = ['INV', 'CRE', 'DEB'] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 export const PAYMENT_STATES = ['not_paid', 'partial', 'paid', 'reversed'] as const;
 export type PaymentState = (typeof PAYMENT_STATES)[number];
-export const TRANSACTION_TYPES = ['B2C', 'B2B', 'B2G'] as const;
+/**
+ * MoR TransactionType, the same everywhere a sale is made (Sales, Invoicing, POS, online store):
+ * a business (B) or government (G) seller, to a consumer (C), business (B) or government (G) buyer,
+ * or an export (EXP).
+ */
+export const TRANSACTION_TYPES = ['B2C', 'B2B', 'B2G', 'G2C', 'G2B', 'G2G', 'EXP'] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
+/** Zero-rated: exports and a government seller's sales to businesses and consumers (taxed lines go to VAT0). */
+export const ZERO_RATED_TYPES: readonly TransactionType[] = ['EXP', 'G2B', 'G2C'];
+/** The buyer's TIN is required (MoR 7008). */
+export const BUYER_TIN_TYPES: readonly TransactionType[] = ['B2B', 'B2G', 'G2B', 'EXP'];
+/** Sold to the public: MoR gets no buyer TIN. */
+export const RETAIL_TYPES: readonly TransactionType[] = ['B2C', 'G2C', 'G2G'];
+export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
+  B2C: 'B2C · business to consumer', B2B: 'B2B · business to business', B2G: 'B2G · business to government (half the VAT withheld)',
+  G2C: 'G2C · government to consumer (zero-rated)', G2B: 'G2B · government to business (zero-rated)', G2G: 'G2G · government to government',
+  EXP: 'EXP · export (zero-rated)',
+};
+
+/**
+ * What each transaction type needs from the buyer before a sale, an invoice or a POS ticket can go
+ * ahead. One list for the server, the web (hooks/useInvoicing.ts) and the app (invoicing_models.dart):
+ * the seller fills in what is missing on the page they are on. Retail sales need nothing.
+ */
+export type BuyerField = 'tin' | 'region' | 'city';
+export const BUYER_REQUIREMENTS: Record<TransactionType, readonly BuyerField[]> = {
+  B2C: [], G2C: [], G2G: [],
+  B2B: ['tin', 'region', 'city'], B2G: ['tin', 'region', 'city'], G2B: ['tin', 'region', 'city'],
+  EXP: ['tin', 'city'],
+};
+export const BUYER_FIELD_LABELS: Record<BuyerField, string> = { tin: '10-digit TIN', region: 'region', city: 'city' };
+
+/** The buyer fields a document of this type still lacks (from its buyer snapshot). */
+export function buyerMissing(
+  tt: string,
+  b: { customer_tin?: string | null; customer_region_code?: string | null; customer_city?: string | null },
+): BuyerField[] {
+  const need = BUYER_REQUIREMENTS[tt as TransactionType] ?? [];
+  return need.filter((f) =>
+    f === 'tin' ? !/^[0-9]{10}$/.test(String(b.customer_tin ?? ''))
+      : f === 'region' ? !String(b.customer_region_code ?? '').trim()
+        : !String(b.customer_city ?? '').trim());
+}
+
+/** "B2B needs the customer's region and city; add them to Abebe Trading", or null. */
+export function buyerProblem(tt: string, b: Parameters<typeof buyerMissing>[1] & { customer_name?: string | null }): string | null {
+  const missing = buyerMissing(tt, b);
+  if (!missing.length) return null;
+  const list = missing.map((f) => BUYER_FIELD_LABELS[f]);
+  const words = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+  return `${tt} needs the customer's ${words}${missing.includes('tin') ? ' (MoR 7008)' : ''}; add ${missing.length === 1 ? 'it' : 'them'} to ${b.customer_name || 'the customer'}`;
+}
+
+/** The tax code MoR gets for a line (the calculation service applies the same rule). */
+export function effectiveTaxCode(code: string | null | undefined, tt: string): string {
+  const c = code || 'VAT15';
+  return (ZERO_RATED_TYPES as readonly string[]).includes(tt) && ['VAT15', 'TOT2', 'TOT10'].includes(c) ? 'VAT0' : c;
+}
+
+/** Why a transaction type does not fit this seller and buyer, or null. */
+export function transactionTypeProblem(tt: string, sellerIsGovernment: boolean, buyerTin: string | null | undefined): string | null {
+  if (!(TRANSACTION_TYPES as readonly string[]).includes(tt)) return `Unknown transaction type ${tt}`;
+  if (tt !== 'EXP' && tt.startsWith('G') !== sellerIsGovernment) {
+    return sellerIsGovernment ? 'A government seller uses G2C, G2B, G2G or EXP' : 'G2C, G2B and G2G are for government sellers; use B2C, B2B, B2G or EXP';
+  }
+  if ((BUYER_TIN_TYPES as readonly string[]).includes(tt) && !(buyerTin && /^[0-9]{10}$/.test(buyerTin))) {
+    return `${tt} needs the buyer's 10-digit TIN (MoR 7008); add it to the customer`;
+  }
+  return null;
+}
 export const TAX_CODES = ['VAT15', 'VAT0', 'VATEX', 'TOT2', 'TOT10'] as const;
 
 /** MoR payment modes (master data 'payment_mode', EIMS_REFERENCE.md §2). */
@@ -173,13 +241,31 @@ export function buyerSnapshot(c: Record<string, any>, codes: { code: string; nam
     customer_city: cut(c.city, 100),
     customer_subcity: cut(c.subcity, 100),
     customer_wereda: cut(c.woreda, 50),
+    customer_sub_tin: cut(c.sub_tin, 15),
+    customer_zone: cut(c.zone, 100),
+    customer_kebele: cut(c.kebele, 100),
+    customer_house_number: cut(c.house_number, 50),
     customer_phone: cut(c.mobile || c.phone, 20),
     customer_email: cut(c.email, 100),
   };
 }
 
-/** B2B when the customer has a TIN, else B2C; B2G is chosen on the document. */
-export const defaultTransactionType = (c: { tin?: string | null }): TransactionType => (c.tin ? 'B2B' : 'B2C');
+/**
+ * The default for a customer: B2B when they have a TIN, else B2C (G2B / G2C for a government seller).
+ * B2G, G2G and EXP are chosen on the document.
+ */
+export const defaultTransactionType = (c: { tin?: string | null }, sellerIsGovernment = false): TransactionType =>
+  sellerIsGovernment ? (c.tin ? 'G2B' : 'G2C') : c.tin ? 'B2B' : 'B2C';
+
+/** Whether the company's e-invoicing onboarding says it is a government seller (G2x types). */
+export async function sellerIsGovernment(conn: { query: (sql: string, params?: unknown[]) => Promise<any[]> }, companyId: string | null): Promise<boolean> {
+  const rows = await conn.query(
+    `SELECT seller_is_government FROM eims_settings WHERE company_id IS NOT DISTINCT FROM $1 OR company_id IS NULL
+      ORDER BY (company_id IS NULL) LIMIT 1`,
+    [companyId],
+  ).catch(() => []);
+  return rows[0]?.seller_is_government === true;
+}
 
 /** The figures the tax engine returns, as the invoice and line columns store them. */
 export interface TaxResult {

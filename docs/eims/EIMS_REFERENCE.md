@@ -12,7 +12,33 @@ master data list, tax calculation guide, error list, API mock collection, accred
 **When MoR sends a new version of any of them, update this file and rule 28 in the same commit.**
 
 Status: product catalog fields are implemented (migration `20261121000002_add_eims_fields_to_catalog.sql`); invoices, credit notes and payments carry every MoR column and are immutable once registered (`20261129000009_invoicing.sql`).
-Registration with MoR (onboarding, signing, counters, outbox, receipts, cancellation) is the next step; the rest here is the target design for POS and the online store.
+Registration with MoR is implemented in `modules/invoicing/eims/` (`20261129000013_eims.sql`): onboarding with a locked seller identity,
+encrypted credentials and INSA key, the signed sign-in, the counter / previous-IRN chain, the WORM outbox with HMAC and retries,
+sales receipts (CRV), cancellation and the exchange log. POS, the online store, debit notes and withholding receipts follow this design.
+
+### Live-gateway rules (from a MoR-tested integration, tewosERP `l10n_et_eims`; `_checks/eims_api_notes.md`)
+- Optional fields are **omitted** when empty or zero (never `null`, `0` or `""`); `BuyerDetails.Tin` is `null` for B2C, G2C and G2G.
+- `DocumentNumber` is numeric (`^(0|[1-9][0-9]{0,8})$`): our `INV/2026/00001` sends the invoice counter.
+- `Date` is `DD-MM-YYYYTHH:MM:SS` in Ethiopian time (UTC+3); `LineNumber` starts at 0; `NatureOfSupplies` is lowercase;
+  `PaymentTerm` is spelt `IMMIDIATE`; `IdType` is `KID`; `Reason` (≤100) only on CRE / DEB.
+- `PaymentDetails.Mode` takes `CASH`, `BANK`, `CREDIT`, `MOBILE`, `CHEQUE`: CHEQUE / CPO → CHEQUE, bank transfers, SWIFT, wire,
+  letters of credit and cards → BANK, an invoice on credit → CREDIT.
+- Login fields: `clientId`, `clientSecret`, lowercase `apikey`, `tin` (+ `systemNumber`, `systemType`, `taxCenter`). Over https the body is
+  `{request, signature, certificate}`: RSA-SHA256 (PKCS#1 v1.5) over the sorted compact JSON of `request`, the PEM certificate base64-encoded.
+- Receipts: `POST /v1/receipt/sales` `{InvoiceIRN, CollectedAmount, RemainingAmount, PaymentCoverage, ModeOfPayment, TransactionNumber}` → `rrn`.
+  Cancel: `POST /v1/cancel` `{Irn, ReasonCode, ReasonNote}`; blocked once a receipt exists.
+- Transaction types EXP, G2B and G2C are zero-rated (taxed lines go to VAT0); B2B, B2G, G2B and EXP need the buyer's TIN.
+
+### When a document enters the WORM queue (and when it never does)
+- Posting sends the document to MoR inside the posting transaction. **MoR accepts with an IRN** → registered; the IRN and QR stored are MoR's.
+- **MoR does not answer** (network error, timeout, HTTP 5xx / 408 / 429) or **accepts without an IRN/RRN** → the document stays posted and its exact
+  payload goes to `eims_outbox` (append-only, HMAC-signed); it is re-sent unchanged with backoff. Later documents wait behind it, without a counter,
+  so the counter / previous-IRN chain keeps its order.
+- **MoR refuses** (HTTP 4xx, a non-SUCCESS status, an error code), **the sign-in is refused**, **the settings are not ready**, or **our side fails** to build
+  or sign the request → nothing is queued; the posting rolls back (number and counter given back) and the user sees
+  `MoR error <code>: <MoR's detail> — <fix from §5.8>`. The exchange log keeps the attempt. A document refused later, while it waited in the queue,
+  is marked refused with the same message; it is reset to draft, fixed and posted again.
+- Our system never generates an IRN, an RRN or a QR: the QR is MoR's signed QR, or encodes MoR's IRN, and nothing is printed as an IRN before MoR returns one.
 
 ---
 

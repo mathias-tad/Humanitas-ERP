@@ -11,6 +11,7 @@ import {
 import { PriceListsService } from '../products/price-lists.service';
 import { customerListId } from '../products/price-list-customers.service';
 import { SalesTaxClient } from './sales-tax.client';
+import { buyerProblem, regionCode, sellerIsGovernment } from '../invoicing/invoicing.rules';
 import { ORDER_PERMISSIONS, VIEW_ALL_SALES_ORDERS } from './sales.permissions';
 import {
   INVOICE_STATUS_LABELS, STATE_LABELS, changesPrice, creditProblem, defaultTransactionType, deliveryStatus, invoiceStatus, invoiceText, isQuotation, linesProblem,
@@ -150,7 +151,7 @@ export class SalesOrdersService {
 
   private async customer(conn: Queryable, scope: SalesScope, id: string): Promise<Row> {
     const [c] = await conn.query(
-      `SELECT id, name, legal_name, tin, vat_number, is_customer, is_active, credit_limit, payment_terms_days, company_id
+      `SELECT id, name, legal_name, tin, vat_number, is_customer, is_active, credit_limit, payment_terms_days, company_id, region, city
          FROM contacts WHERE id = $1`,
       [id],
     );
@@ -420,7 +421,8 @@ export class SalesOrdersService {
     const customer = dto.customer_id ? await this.customer(conn, scope, dto.customer_id) : null;
     const list = customer ? await this.priceListFor(ctx, conn, customer.id, dto.price_list_id) : { id: dto.price_list_id ?? (await this.prices.getDefault(ctx)).id, currency: 'ETB' };
     const priced = await this.priceLines(ctx, conn, scope, { price_list_id: list.id, customer_id: customer?.id ?? null, day: today() }, dto.lines);
-    const transactionType = (dto.transaction_type ?? (customer ? defaultTransactionType(customer) : 'B2C')) as TransactionType;
+    const gov = await sellerIsGovernment(conn, defaultRecordCompany(scope) ?? null);
+    const transactionType = (dto.transaction_type ?? defaultTransactionType(customer ?? {}, gov)) as TransactionType;
     const res = await this.tax(ctx, transactionType, priced);
     return {
       price_list_id: list.id, currency: list.currency, transaction_type: transactionType, totals_stale: !res,
@@ -440,7 +442,7 @@ export class SalesOrdersService {
     assertBranchAssignable(scope, branch);
     const list = await this.priceListFor(ctx, conn, customer.id, dto.price_list_id);
     const settings = await this.settingsFor(conn, company ?? null);
-    const transactionType = (dto.transaction_type ?? defaultTransactionType(customer)) as TransactionType;
+    const transactionType = (dto.transaction_type ?? defaultTransactionType(customer, await sellerIsGovernment(conn, company ?? null))) as TransactionType;
     const priced = await this.priceLines(ctx, conn, scope, { price_list_id: list.id, customer_id: customer.id, day: today() }, dto.lines ?? []);
     const res = await this.tax(ctx, transactionType, priced);
     const actor = ctx.user?.sub ?? null;
@@ -486,12 +488,15 @@ export class SalesOrdersService {
     const row: Row = {};
     for (const c of HEADER) if ((dto as Row)[c] !== undefined) row[c] = blank((dto as Row)[c]);
     let customer: Row | null = null;
-    if (dto.customer_id && dto.customer_id !== before.customer_id) {
+    // The customer's name, TIN and VAT number are taken again on every save (the seller may just have
+    // filled them in on the page); a new customer also brings its price list and transaction type.
+    if (dto.customer_id) {
+      const changed = dto.customer_id !== before.customer_id;
       customer = await this.customer(conn, scope, dto.customer_id);
       Object.assign(row, { customer_id: customer.id, customer_name: customer.legal_name || customer.name, customer_tin: customer.tin ?? null,
         customer_vat_number: customer.vat_number ?? null });
-      if (dto.price_list_id === undefined) row.price_list_id = (await this.priceListFor(ctx, conn, customer.id)).id;
-      if (dto.transaction_type === undefined) row.transaction_type = defaultTransactionType(customer);
+      if (changed && dto.price_list_id === undefined) row.price_list_id = (await this.priceListFor(ctx, conn, customer.id)).id;
+      if (changed && dto.transaction_type === undefined) row.transaction_type = defaultTransactionType(customer, await sellerIsGovernment(conn, before.company_id ?? null));
     }
     if (row.price_list_id !== undefined && row.price_list_id !== before.price_list_id) {
       const list = await this.priceListFor(ctx, conn, String(row.customer_id ?? before.customer_id), row.price_list_id);
@@ -605,6 +610,13 @@ export class SalesOrdersService {
     await this.ensureFigures(ctx, conn, scope, o);
     o = await this.findOrder(conn, scope, id);
     const customer = await this.customer(conn, scope, o.customer_id);
+    // What the order's transaction type needs from the buyer (TIN, region, city): the seller fills it in on the order.
+    const regions: Row[] = await conn.query(`SELECT code, name FROM eims_codes WHERE list_name = 'region'`).catch(() => []);
+    const buyer = buyerProblem(o.transaction_type, {
+      customer_name: customer.legal_name || customer.name, customer_tin: customer.tin ?? null, customer_city: customer.city ?? null,
+      customer_region_code: regionCode(customer.region, regions.map((r) => ({ code: String(r.code), name: String(r.name) }))),
+    });
+    if (buyer) throw new BadRequestException(buyer);
     const settings = await this.settingsFor(conn, o.company_id ?? null);
     const warnings: string[] = [];
     if (settings.credit_limit_check !== 'off') {

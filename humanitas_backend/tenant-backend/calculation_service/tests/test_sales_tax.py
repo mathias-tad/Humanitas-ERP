@@ -6,7 +6,7 @@ Plain unittest, like the other engine formulas (`python -m unittest discover -s 
 import unittest
 from decimal import Decimal
 
-from app.services.sales_tax_service import TaxInputError, calculate, line_problem
+from app.services.sales_tax_service import effective_tax_code, TaxInputError, calculate, line_problem
 
 
 def money(totals, key):
@@ -122,3 +122,26 @@ class TestRefusals(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TransactionTypeTest(unittest.TestCase):
+    def test_every_mor_transaction_type_is_accepted(self):
+        for tt in ("B2C", "B2B", "B2G", "G2C", "G2B", "G2G", "EXP"):
+            calculate([{"quantity": 1, "unit_price": 100}], tt)
+        with self.assertRaises(TaxInputError):
+            calculate([{"quantity": 1, "unit_price": 100}], "XYZ")
+
+    def test_exports_and_government_sales_to_businesses_and_consumers_are_zero_rated(self):
+        lines = [{"quantity": 1, "unit_price": 1000, "tax_code": "VAT15"}, {"quantity": 1, "unit_price": 500, "tax_code": "TOT2"},
+                 {"quantity": 1, "unit_price": 200, "tax_code": "VATEX"}]
+        for tt in ("EXP", "G2B", "G2C"):
+            r = calculate(lines, tt)
+            self.assertEqual([x["tax_code"] for x in r["lines"]], ["VAT0", "VAT0", "VATEX"])
+            self.assertEqual(Decimal(r["totals"]["tax_amount"]), Decimal("0.00"))
+            self.assertEqual(Decimal(r["totals"]["grand_total"]), Decimal("1700.00"))
+            self.assertEqual(Decimal(r["totals"]["vat_withheld"]), Decimal("0.00"))
+        # G2G keeps VAT; only B2G withholds half of it.
+        r = calculate(lines, "G2G")
+        self.assertEqual(Decimal(r["totals"]["vat"]), Decimal("150.00"))
+        self.assertEqual(Decimal(r["totals"]["vat_withheld"]), Decimal("0.00"))
+        self.assertEqual(effective_tax_code("VAT15", "B2B"), "VAT15")

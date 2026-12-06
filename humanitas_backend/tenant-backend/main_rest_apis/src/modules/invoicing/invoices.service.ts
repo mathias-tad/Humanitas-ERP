@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import { ModuleHooksService, type HookConnection } from '../../common/modules/module-hooks.service';
@@ -9,10 +9,11 @@ import {
   resolveCompanyScope, type CompanyScope, type Queryable,
 } from '../../common/records/record-scope';
 import { TaxClient } from './tax.client';
+import { EimsService } from './eims/eims.service';
 import {
-  DOCUMENT_LABELS, PAYMENT_STATE_LABELS, STATE_LABELS, buyerSnapshot, cancelProblem, coverage, creditNoteProblem, creditableQuantities,
+  CANCEL_REASONS, DOCUMENT_LABELS, PAYMENT_STATE_LABELS, STATE_LABELS, buyerSnapshot, cancelProblem, coverage, creditNoteProblem, creditableQuantities,
   daysOverdue, defaultTransactionType, dueDate, formatNumber, invoiceAmounts, linesProblem, paymentProblem, paymentState, paymentTerm,
-  postProblem, resetProblem, residual,
+  buyerProblem, postProblem, resetProblem, residual, sellerIsGovernment, transactionTypeProblem,
   type DocumentType, type InvoiceState, type PaymentState, type TaxResult, type TransactionType,
 } from './invoicing.rules';
 import type {
@@ -72,12 +73,22 @@ export type InvoiceChange = 'created' | 'updated' | 'posted' | 'reset' | 'cancel
  */
 @Injectable()
 export class InvoicesService {
+  private readonly logger = new Logger('InvoicesService');
+
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly timeline: ActivityTimelineService,
     private readonly taxes: TaxClient,
     private readonly hooks: ModuleHooksService,
+    @Optional() private readonly eims?: EimsService,
   ) {}
+
+  /** The person's name as MoR's CashierName. */
+  private async userName(conn: Queryable, id: string | null | undefined): Promise<string | null> {
+    if (!id) return null;
+    const [u] = await conn.query(`SELECT full_name FROM users WHERE id = $1`, [id]).catch(() => []);
+    return u?.full_name ? String(u.full_name) : null;
+  }
 
   // ── Plumbing ───────────────────────────────────────────────────────────────────
 
@@ -135,8 +146,8 @@ export class InvoicesService {
 
   private async customer(conn: Queryable, scope: CompanyScope, id: string): Promise<Row> {
     const [c] = await conn.query(
-      `SELECT id, name, legal_name, tin, vat_number, phone, mobile, email, region, city, subcity, woreda, is_customer, is_active,
-              payment_terms_days, company_id
+      `SELECT id, name, legal_name, tin, vat_number, phone, mobile, email, region, city, subcity, woreda, sub_tin, zone, kebele, house_number,
+              is_customer, is_active, payment_terms_days, company_id
          FROM contacts WHERE id = $1`,
       [id],
     );
@@ -215,6 +226,14 @@ export class InvoicesService {
       if (e instanceof ServiceUnavailableException) return null;
       throw e;
     }
+  }
+
+  /** The buyer's address fields MoR and the printed invoice use. */
+  private async writeAddress(m: Queryable, invoiceId: string, b: Row) {
+    await m.query(
+      `UPDATE invoices SET customer_sub_tin = $1, customer_zone = $2, customer_kebele = $3, customer_house_number = $4 WHERE id = $5`,
+      [b.customer_sub_tin ?? null, b.customer_zone ?? null, b.customer_kebele ?? null, b.customer_house_number ?? null, invoiceId],
+    );
   }
 
   private async writeLines(m: Queryable, invoiceId: string, lines: StoredLine[]) {
@@ -419,7 +438,7 @@ export class InvoicesService {
     const branch = dto.branch_id !== undefined ? dto.branch_id : defaultRecordBranch(scope);
     assertBranchAssignable(scope, branch);
     const settings = await this.settingsFor(conn, company ?? null);
-    const transactionType = (dto.transaction_type ?? defaultTransactionType(customer)) as TransactionType;
+    const transactionType = (dto.transaction_type ?? defaultTransactionType(customer, await sellerIsGovernment(conn, company ?? null))) as TransactionType;
     const lines = await this.snapshotLines(conn, scope, dto.lines ?? []);
     const res = await this.tax(ctx, transactionType, lines);
     const day = dto.invoice_date?.slice(0, 10) ?? today();
@@ -440,6 +459,7 @@ export class InvoicesService {
           blank(dto.contract_number), dto.salesperson_id ?? actor, salespersonName, blank(dto.notes), blank(dto.terms) ?? settings.default_terms ?? null,
           company ?? null, branch ?? null, actor],
       );
+      await this.writeAddress(m, inv.id, buyer);
       await this.writeLines(m, inv.id, lines);
       await this.writeTotals(m, inv.id, res, actor);
       if (!customer.is_customer) await m.query(`UPDATE contacts SET is_customer = true, updated_at = now() WHERE id = $1`, [customer.id]);
@@ -481,6 +501,7 @@ export class InvoicesService {
           src.origin.slice(0, 100), src.customer_reference, src.salesperson_id, salespersonName, src.notes, src.terms ?? settings.default_terms ?? null,
           src.company_id, src.branch_id, actor],
       );
+      await this.writeAddress(m, inv.id, buyer);
       await this.writeLines(m, inv.id, lines);
       await this.writeTotals(m, inv.id, res, actor);
       return String(inv.id);
@@ -500,11 +521,14 @@ export class InvoicesService {
     const row: Row = {};
     for (const c of HEADER) if ((dto as Row)[c] !== undefined) row[c] = blank((dto as Row)[c]);
     if (row.salesperson_id !== undefined) row.salesperson_name = await this.checkUser(conn, row.salesperson_id);
-    if (dto.customer_id && dto.customer_id !== before.customer_id) {
-      if (before.document_type !== 'INV') throw new BadRequestException('A credit note keeps the customer of its invoice');
+    // The customer's details are taken again on every save of a draft (the seller may just have filled
+    // in its TIN or address on the page); a new customer also brings its default transaction type.
+    if (dto.customer_id && (dto.customer_id !== before.customer_id || before.document_type === 'INV')) {
+      const changed = dto.customer_id !== before.customer_id;
+      if (changed && before.document_type !== 'INV') throw new BadRequestException('A credit note keeps the customer of its invoice');
       const customer = await this.customer(conn, scope, dto.customer_id);
       Object.assign(row, { customer_id: customer.id, ...(await this.buyer(conn, customer)) });
-      if (dto.transaction_type === undefined) row.transaction_type = defaultTransactionType(customer);
+      if (changed && dto.transaction_type === undefined) row.transaction_type = defaultTransactionType(customer, await sellerIsGovernment(conn, before.company_id ?? null));
     }
     const day = String(row.invoice_date ?? before.invoice_date ?? today()).slice(0, 10);
     if ((row.invoice_date !== undefined || row.payment_terms_days !== undefined) && dto.due_date === undefined) {
@@ -575,9 +599,28 @@ export class InvoicesService {
       }
       inv = await this.findInvoice(conn, scope, id);
     }
+    // A draft invoice takes the customer's details as they are now, so whatever the seller just
+    // filled in on the page (TIN, region, city…) is what gets posted. A credit note keeps its invoice's.
+    if (inv.state === 'draft' && inv.document_type === 'INV' && inv.customer_id) {
+      const snap = await this.buyer(conn, await this.customer(conn, scope, inv.customer_id));
+      const cols = Object.keys(snap);
+      await conn.query(
+        `UPDATE invoices SET ${cols.map((c, i) => `${c} = $${i + 1}`).join(', ')} WHERE id = $${cols.length + 1} AND state = 'draft'`,
+        [...cols.map((c) => (snap as Row)[c]), id],
+      );
+      inv = { ...inv, ...snap };
+    }
     const [{ n }] = await conn.query(`SELECT count(*)::int AS n FROM invoice_lines WHERE invoice_id = $1 AND display_type IS NULL`, [id]);
-    const problem = postProblem(inv as never, n);
+    const problem = postProblem(inv as never, n)
+      ?? transactionTypeProblem(inv.transaction_type, await sellerIsGovernment(conn, inv.company_id ?? null), inv.customer_tin)
+      ?? buyerProblem(inv.transaction_type, inv);
     if (problem) throw new BadRequestException(problem);
+    // With e-invoicing on, what MoR would refuse is refused here, before the document gets a number.
+    const morProblems = this.eims ? await this.eims.beforePost(conn, inv) : [];
+    if (morProblems.length) throw new BadRequestException(`MoR would refuse this document: ${morProblems.join('; ')}`);
+    // E-invoicing settings that are not ready stop the posting here (our side: nothing posted, nothing queued).
+    const morReady = this.eims ? await this.eims.ready(ctx.tenantId, conn, inv.company_id ?? null) : null;
+    const cashier = morReady ? await this.userName(conn, ctx.user?.sub) : null;
     const actor = ctx.user?.sub ?? null;
     const name = await conn.transaction(async (m: Queryable) => {
       const locked = await this.findInvoice(m, scope, id, true);
@@ -600,11 +643,20 @@ export class InvoicesService {
         }
       }
       await this.settle(m, id);
+      // Registered with MoR inside the posting: MoR's refusal (shown with its code and detail) or a
+      // fault on our side rolls the whole posting back, so the draft can be fixed and posted again.
+      // Only when MoR does not answer does the posted document wait in the WORM queue.
+      if (morReady) await this.eims!.registerNow(conn, m, morReady, id, cashier);
       return number;
     }).catch((e: unknown) => this.rethrow(e));
     const posted = await this.findInvoice(conn, scope, id);
     await this.record(ctx, id, 'stage_changed', `${DOCUMENT_LABELS[posted.document_type as DocumentType]} ${name} posted`, { amount_total: posted.amount_total });
     await this.changed(ctx, conn, posted, 'posted');
+    if (morReady && posted.irn) {
+      await this.record(ctx, id, 'note', `Registered with MoR, IRN ${posted.irn}`);
+    } else if (morReady && posted.eims_status === 'queued') {
+      await this.record(ctx, id, 'note', `MoR did not answer; kept in the WORM queue and sent again automatically`);
+    }
     if (posted.document_type === 'CRE' && posted.reversed_invoice_id) {
       const orig = await this.findInvoice(conn, scope, posted.reversed_invoice_id);
       await this.record(ctx, orig.id, 'note', `Credit note ${name} posted (${n2(posted.amount_total).toFixed(2)})`);
@@ -689,11 +741,13 @@ export class InvoicesService {
            (document_type, transaction_type, customer_id, customer_name, customer_tin, customer_vat_number, customer_id_type, customer_id_number,
             customer_region_code, customer_city, customer_subcity, customer_wereda, customer_phone, customer_email, currency, exchange_rate,
             invoice_date, due_date, payment_terms_days, payment_mode, source_model, source_id, origin, reversed_invoice_id, reason, related_irn,
-            customer_reference, contract_number, salesperson_id, salesperson_name, company_id, branch_id, created_by, updated_by)
+            customer_reference, contract_number, salesperson_id, salesperson_name, company_id, branch_id, created_by, updated_by,
+            customer_sub_tin, customer_zone, customer_kebele, customer_house_number)
          SELECT 'CRE', transaction_type, customer_id, customer_name, customer_tin, customer_vat_number, customer_id_type, customer_id_number,
                 customer_region_code, customer_city, customer_subcity, customer_wereda, customer_phone, customer_email, currency, exchange_rate,
                 $2::date, $2::date, 0, payment_mode, source_model, source_id, name, id, $3, irn,
-                customer_reference, contract_number, salesperson_id, salesperson_name, company_id, branch_id, $4, $4
+                customer_reference, contract_number, salesperson_id, salesperson_name, company_id, branch_id, $4, $4,
+                customer_sub_tin, customer_zone, customer_kebele, customer_house_number
            FROM invoices WHERE id = $1
          RETURNING id`,
         [id, day, String(dto.reason).trim(), actor],
@@ -744,6 +798,10 @@ export class InvoicesService {
     const [p] = await conn.query(`SELECT name, amount, payment_mode FROM invoice_payments WHERE id = $1`, [paymentId]);
     await this.record(ctx, id, 'note', `Payment ${p.name} of ${n2(p.amount).toFixed(2)} ${inv.currency} registered (${p.payment_mode}); ${PAYMENT_STATE_LABELS[inv.payment_state as PaymentState]}`);
     await this.changed(ctx, conn, inv, 'paid');
+    if (this.eims) {
+      await this.eims.afterPayment(ctx.tenantId, conn, paymentId)
+        .catch((e: unknown) => this.logger.error(`E-invoicing receipt for ${p.name} failed: ${(e as Error).message}`));
+    }
     return this.get(ctx, id);
   }
 
@@ -765,6 +823,94 @@ export class InvoicesService {
     await this.record(ctx, inv.id, 'note', `Payment ${p.name} of ${n2(p.amount).toFixed(2)} cancelled${dto.reason ? `: ${dto.reason}` : ''}`);
     await this.changed(ctx, conn, inv, 'payment_cancelled');
     return this.get(ctx, inv.id);
+  }
+
+  /**
+   * Cancel a document MoR registered (MoR reason 1-4; 4 needs a remark). Refused while it has
+   * payments (MoR blocks cancelling once a receipt exists) or credit notes that are not cancelled.
+   */
+  async cancelAtMor(ctx: CatalogContext, id: string, reasonCode: number, remark?: string) {
+    const { conn, scope } = await this.open(ctx);
+    const inv = await this.findInvoice(conn, scope, id);
+    if (!inv.irn || inv.eims_status !== 'registered') throw new BadRequestException('Only a document registered with MoR is cancelled at MoR');
+    if (reasonCode === 4 && !String(remark ?? '').trim()) throw new BadRequestException('Reason 4 (other) needs a remark');
+    const [{ n: payments }] = await conn.query(`SELECT count(*)::int AS n FROM invoice_payments WHERE invoice_id = $1 AND state = 'posted'`, [id]);
+    if (payments) throw new BadRequestException('This invoice has payments; MoR does not cancel an invoice with a receipt. Issue a credit note instead');
+    const [{ n: notes }] = await conn.query(`SELECT count(*)::int AS n FROM invoices WHERE reversed_invoice_id = $1 AND state <> 'cancel'`, [id]);
+    if (notes) throw new BadRequestException('This invoice has credit notes; cancel them first');
+    if (!this.eims) throw new BadRequestException('E-invoicing is not available');
+    await this.eims.cancelAtMor(ctx.tenantId, conn as never, inv, reasonCode, remark ?? null, ctx.user?.sub ?? null);
+    const reason = `MoR reason ${reasonCode} (${CANCEL_REASONS[reasonCode]})${remark ? `: ${remark}` : ''}`;
+    await conn.transaction(async (m: Queryable) => {
+      await this.unapplyCredit(m, inv);
+      await m.query(
+        `UPDATE invoices SET state = 'cancel', eims_status = 'cancelled', eims_cancel_reason_code = $1, eims_cancel_remark = $2, eims_cancelled_at = now(),
+                cancelled_at = now(), cancel_reason = $3, amount_residual = 0, updated_by = $4, updated_at = now()
+          WHERE id = $5`,
+        [reasonCode, blank(remark), reason.slice(0, 500), ctx.user?.sub ?? null, id],
+      );
+    });
+    await this.record(ctx, id, 'stage_changed', `${inv.name} cancelled at MoR: ${reason}`);
+    await this.changed(ctx, conn, inv, 'cancelled');
+    return this.get(ctx, id);
+  }
+
+  /** Re-send a document MoR refused (after it was fixed) or did not answer. */
+  async retryEinvoice(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    await this.findInvoice(conn, scope, id);
+    if (!this.eims) throw new BadRequestException('E-invoicing is not available');
+    await this.eims.retry(ctx, id);
+    return this.get(ctx, id);
+  }
+
+  /**
+   * Everything the printed invoice shows (the MoR layout): the document, its lines, the seller as
+   * onboarded for e-invoicing (else the company), the system number and the payments.
+   */
+  async printData(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const inv = await this.findInvoice(conn, scope, id);
+    const detail = await this.detail(conn, inv);
+    return { ...detail, seller: await this.seller(conn, inv.company_id ?? null), settings: await this.settingsFor(conn, inv.company_id ?? null) };
+  }
+
+  /** A payment as the printed receipt voucher (CRV) shows it. */
+  async paymentPrintData(ctx: CatalogContext, paymentId: string) {
+    const { conn, scope } = await this.open(ctx);
+    const [p] = await conn.query(`SELECT * FROM invoice_payments WHERE id = $1`, [paymentId]);
+    if (!p || !isVisible(scope, p.company_id, p.branch_id)) throw new NotFoundException('That payment was not found');
+    const inv = await this.findInvoice(conn, scope, p.invoice_id);
+    const [{ paid }] = await conn.query(
+      `SELECT COALESCE(sum(amount), 0) AS paid FROM invoice_payments WHERE invoice_id = $1 AND state = 'posted' AND created_at < $2`, [inv.id, p.created_at],
+    );
+    return { payment: { ...p, previously_paid: paid }, invoice: await this.detail(conn, inv), seller: await this.seller(conn, inv.company_id ?? null) };
+  }
+
+  /** The seller block: e-invoicing onboarding when there is one, else the company record. */
+  private async seller(conn: Queryable, companyId: string | null) {
+    const s = this.eims ? await this.eims.settingsRow(conn, companyId) : null;
+    const [c] = companyId ? await conn.query(`SELECT * FROM companies WHERE id = $1`, [companyId]).catch(() => []) : [];
+    return {
+      legal_name: s?.seller_legal_name ?? c?.legal_name ?? c?.name ?? null,
+      trade_name: s?.seller_trade_name ?? null,
+      tin: s?.seller_tin ?? c?.tin ?? null,
+      sub_tin: s?.seller_sub_tin ?? null,
+      vat_number: s?.seller_vat_number ?? c?.vat_number ?? null,
+      vat_registered_on: s?.seller_vat_registered_on ?? null,
+      region: s?.seller_region ?? null,
+      city: s?.seller_city ?? c?.city ?? null,
+      zone: s?.seller_zone ?? null,
+      subcity: s?.seller_subcity ?? null,
+      wereda: s?.seller_wereda ?? null,
+      kebele: s?.seller_kebele ?? null,
+      house_number: s?.seller_house_number ?? null,
+      phone: s?.seller_phone ?? c?.phone ?? null,
+      email: s?.seller_email ?? c?.email ?? null,
+      system_number: s?.system_number ?? null,
+      einvoicing: !!(s?.enabled && s?.onboarding_state === 'locked'),
+      logo_url: c?.logo_url ?? null,
+    };
   }
 
   async exportCsv(ctx: CatalogContext, q: ListInvoicesQueryDto): Promise<string> {

@@ -7,6 +7,12 @@ String? _str(dynamic v) {
 
 double? _numOrNull(dynamic v) => v == null ? null : (v is num ? v.toDouble() : double.tryParse(v.toString()));
 
+/// Ethiopia's regional states and chartered cities, suggested in Region fields.
+const ethiopianRegions = [
+  'Addis Ababa', 'Afar', 'Amhara', 'Benishangul-Gumuz', 'Central Ethiopia', 'Dire Dawa', 'Gambela', 'Harari', 'Oromia', 'Sidama', 'Somali',
+  'South Ethiopia', 'South West Ethiopia Peoples', 'Tigray',
+];
+
 /// Ethiopian TIN: 10 digits (spaces and dashes are fine while typing).
 String? tinProblem(String tin) {
   final d = tin.replaceAll(RegExp(r'[\s-]'), '');
@@ -35,6 +41,11 @@ class Contact {
   final String? subcity;
   final String? woreda;
   final String? street;
+  /// MoR buyer address and branch TIN, printed on invoices.
+  final String? zone;
+  final String? kebele;
+  final String? houseNumber;
+  final String? subTin;
   final String? categoryId;
   final String? categoryName;
   final List<String> tags;
@@ -71,6 +82,10 @@ class Contact {
     this.subcity,
     this.woreda,
     this.street,
+    this.zone,
+    this.kebele,
+    this.houseNumber,
+    this.subTin,
     this.categoryId,
     this.categoryName,
     this.tags = const [],
@@ -92,7 +107,8 @@ class Contact {
   /// "Abebe Trading", or "Sara · Abebe Trading" for a person at a company.
   String get label => parentName == null ? name : '$name · $parentName';
 
-  String get address => [street, woreda, subcity, city, region].whereType<String>().where((s) => s.isNotEmpty).join(', ');
+  String get address => [street, houseNumber == null ? null : 'H.No. $houseNumber', kebele == null ? null : 'Kebele $kebele', woreda, subcity, zone, city, region]
+      .whereType<String>().where((s) => s.isNotEmpty).join(', ');
 
   factory Contact.fromJson(Map<String, dynamic> j) {
     final tags = j['tags'];
@@ -118,6 +134,10 @@ class Contact {
       subcity: _str(j['subcity']),
       woreda: _str(j['woreda']),
       street: _str(j['street']),
+      zone: _str(j['zone']),
+      kebele: _str(j['kebele']),
+      houseNumber: _str(j['house_number']),
+      subTin: _str(j['sub_tin']),
       categoryId: _str(j['category_id']),
       categoryName: _str(j['category_name']),
       tags: tags is List ? tags.map((e) => e.toString()).toList() : const [],

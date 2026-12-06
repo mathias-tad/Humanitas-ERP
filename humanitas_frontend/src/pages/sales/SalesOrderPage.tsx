@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { EntityPicker } from '@/components/platform/EntityPicker';
+import { CustomerField } from '@/components/invoicing/CustomerField';
 import { TimelinePanel } from '@/components/platform/TimelinePanel';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
@@ -270,10 +271,12 @@ export default function SalesOrderPage() {
           <div className="grid gap-4 rounded-lg border p-4 md:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="so-customer">Customer</Label>
-              <EntityPicker id="so-customer" type="customer" value={header.customer_id} valueLabel={header.customer_label} disabled={!editable}
-                onChange={(cid, rec) => change({ customer_id: cid, customer_label: rec ? ((rec as { name?: string }).name ?? null) : null, price_list_id: null,
-                  ...(rec && (rec as { tin?: string | null }).tin ? { transaction_type: 'B2B' as TransactionType } : rec ? { transaction_type: 'B2C' as TransactionType } : {}) })}
-                placeholder="Customer…" />
+              <CustomerField id="so-customer" value={header.customer_id} valueLabel={header.customer_label} transactionType={header.transaction_type}
+                disabled={!editable}
+                onChange={(cid, rec) => change({ customer_id: cid, customer_label: rec ? (rec.name ?? null) : null, price_list_id: null,
+                  ...(rec && rec.tin ? { transaction_type: 'B2B' as TransactionType } : rec ? { transaction_type: 'B2C' as TransactionType } : {}) })}
+                // A saved quotation takes the customer's new details at once.
+                onUpdated={() => { if (!isNew && editable) void doSave(); }} />
               {o?.customer_tin && <p className="text-xs text-muted-foreground">TIN {o.customer_tin}{o.credit_limit ? ` · credit limit ${money(o.credit_limit, currency)}` : ''}</p>}
             </div>
             <div className="space-y-1.5">

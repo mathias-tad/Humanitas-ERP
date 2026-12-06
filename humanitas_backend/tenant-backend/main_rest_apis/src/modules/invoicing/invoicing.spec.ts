@@ -6,11 +6,13 @@ import type { DatabaseService } from '../database/database.service';
 import type { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import type { CatalogContext } from '../../common/records/record-context';
+import { EimsRefusal } from './eims/eims.service';
 import { InvoicesService } from './invoices.service';
 import type { TaxClient } from './tax.client';
 import {
   amountDue, buyerSnapshot, cancelProblem, coverage, creditNoteProblem, creditableQuantities, daysOverdue, dueDate, formatNumber, invoiceAmounts,
   linesProblem, paymentProblem, paymentState, paymentTerm, postProblem, regionCode, resetProblem, residual,
+  defaultTransactionType, effectiveTaxCode, transactionTypeProblem, BUYER_REQUIREMENTS, TRANSACTION_TYPES, buyerMissing, buyerProblem,
 } from './invoicing.rules';
 import {
   ALL_INVOICING_PERMISSIONS, INVOICING_ADMIN_ONLY_PERMISSIONS, INVOICING_EMPLOYEE_PERMISSIONS, INVOICING_MANAGER_PERMISSIONS,
@@ -72,7 +74,7 @@ function taxOf(lines: { quantity: number | string; unit_price: number | string; 
     vat_withheld: tt === 'B2G' ? String(Math.round(vat * 50) / 100) : '0', income_withholding: '0' } };
 }
 
-function build(conn: ReturnType<typeof fakeConn>, opts: { engineDown?: boolean } = {}) {
+function build(conn: ReturnType<typeof fakeConn>, opts: { engineDown?: boolean; eims?: unknown } = {}) {
   const db = { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService;
   const timeline = { record: jest.fn(), recordChanges: jest.fn(), list: jest.fn() } as unknown as ActivityTimelineService;
   const taxes = {
@@ -82,14 +84,15 @@ function build(conn: ReturnType<typeof fakeConn>, opts: { engineDown?: boolean }
     }),
   } as unknown as TaxClient;
   const hooks = new ModuleHooksService();
-  return { service: new InvoicesService(db, timeline, taxes, hooks), hooks, timeline, taxes, db };
+  return { service: new InvoicesService(db, timeline, taxes, hooks, opts.eims as never), hooks, timeline, taxes, db };
 }
 
 const invoiceRow = (over: Record<string, unknown> = {}) => ({
   id: 'i1', name: null, document_type: 'INV', state: 'draft', payment_state: 'not_paid', transaction_type: 'B2B', customer_id: 'k1',
-  customer_name: 'Abebe Trading PLC', currency: 'ETB', invoice_date: '2026-11-29', due_date: '2026-12-29', payment_terms_days: 30,
+  customer_name: 'Abebe Trading PLC', customer_tin: '0012345678', currency: 'ETB', invoice_date: '2026-11-29', due_date: '2026-12-29', payment_terms_days: 30,
   payment_mode: 'CASH', amount_total: '1150', amount_due: '1150', amount_paid: '0', amount_credited: '0', amount_residual: '1150',
   totals_stale: false, company_id: 'c1', branch_id: null, irn: null, eims_status: 'not_required', reversed_invoice_id: null,
+  customer_region_code: '13', customer_city: 'Addis Ababa',
   source_model: null, source_id: null, ...over,
 });
 
@@ -201,6 +204,38 @@ describe('Invoicing rules', () => {
     expect(b.customer_wereda).toBe('03');
   });
 
+  it('knows every MoR transaction type and what each needs', () => {
+    expect(transactionTypeProblem('B2B', false, '0012345678')).toBeNull();
+    expect(transactionTypeProblem('B2B', false, null)).toMatch(/10-digit TIN \(MoR 7008\)/);
+    expect(transactionTypeProblem('EXP', false, null)).toMatch(/TIN/);
+    expect(transactionTypeProblem('G2B', false, '0012345678')).toMatch(/government sellers/);
+    expect(transactionTypeProblem('B2C', true, null)).toMatch(/government seller uses/);
+    expect(transactionTypeProblem('G2C', true, null)).toBeNull();
+    expect(transactionTypeProblem('G2G', true, null)).toBeNull();
+    expect(transactionTypeProblem('EXP', true, '0012345678')).toBeNull();
+    expect(transactionTypeProblem('XYZ', false, null)).toMatch(/Unknown/);
+    expect(defaultTransactionType({ tin: '0012345678' })).toBe('B2B');
+    expect(defaultTransactionType({ tin: null }, true)).toBe('G2C');
+    expect(defaultTransactionType({ tin: '0012345678' }, true)).toBe('G2B');
+    expect(effectiveTaxCode('VAT15', 'EXP')).toBe('VAT0');
+    expect(effectiveTaxCode('TOT2', 'G2C')).toBe('VAT0');
+    expect(effectiveTaxCode('VATEX', 'EXP')).toBe('VATEX');
+    expect(effectiveTaxCode('VAT15', 'G2G')).toBe('VAT15');
+    expect(effectiveTaxCode(null, 'B2B')).toBe('VAT15');
+  });
+
+  it('knows what each transaction type needs from the buyer, so the seller can fill it in on the page', () => {
+    const none = { customer_tin: null, customer_region_code: null, customer_city: null };
+    expect(['B2C', 'G2C', 'G2G'].map((t) => buyerMissing(t, none))).toEqual([[], [], []]);
+    expect(buyerMissing('B2B', none)).toEqual(['tin', 'region', 'city']);
+    expect(buyerMissing('B2G', { customer_tin: '0012345678', customer_region_code: '13', customer_city: '' })).toEqual(['city']);
+    expect(buyerMissing('EXP', { ...none, customer_tin: '12345' })).toEqual(['tin', 'city']);
+    expect(buyerProblem('G2B', { ...none, customer_name: 'Ministry of Health' }))
+      .toBe("G2B needs the customer's 10-digit TIN, region and city (MoR 7008); add them to Ministry of Health");
+    expect(buyerProblem('B2C', none)).toBeNull();
+    expect(Object.keys(BUYER_REQUIREMENTS).sort()).toEqual([...TRANSACTION_TYPES].sort());
+  });
+
   it('checks the lines a person types', () => {
     expect(linesProblem([{ product_id: 'p1', quantity: 2, unit_price: 0 }, { display_type: 'note', name: 'Thanks' }])).toBeNull();
     expect(linesProblem([{ product_id: 'p1', quantity: 2 }])).toMatch(/give a price/);
@@ -220,8 +255,10 @@ describe('Invoicing rules', () => {
     const catalog = new Map(PERMISSION_CATALOG.map((p) => [p.id, p.module]));
     expect(ALL_INVOICING_PERMISSIONS.filter((p) => catalog.get(p) !== 'invoicing')).toEqual([]);
     const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261129000011_ai_knowledge_invoicing.sql'), 'utf8');
-    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !sql.includes(`"${p}"`))).toEqual([]);
+    const eims = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261129000015_ai_knowledge_einvoicing.sql'), 'utf8');
+    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims).includes(`"${p}"`))).toEqual([]);
     expect(sql.split('"mobile": [').length - 1).toBe(3);
+    expect(eims.split('"mobile": [').length - 1).toBe(2);
   });
 
   it('protects registered invoices and payments in the database itself', () => {
@@ -280,11 +317,69 @@ describe('Invoices service', () => {
     expect(seen).toEqual(['posted']);
   });
 
+  it('with e-invoicing, MoR\'s refusal stops the posting: the error shows MoR\'s code, nothing is announced or queued', async () => {
+    const conn = fakeConn(common(invoiceRow(), [LINE]));
+    const ready = { s: { company_id: 'c1' }, c: {} };
+    const eims = {
+      beforePost: jest.fn(async () => []),
+      ready: jest.fn(async () => ready),
+      registerNow: jest.fn(async () => { throw new EimsRefusal('7014', 'MoR error 7014: Item code is invalid — A product has no MoR item code.'); }),
+    };
+    const { service, hooks, timeline } = build(conn, { eims });
+    const seen: string[] = [];
+    hooks.on('invoice.changed', 'test', async (p) => { seen.push(p.change); });
+    const err = await service.post(admin, 'i1').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(EimsRefusal);
+    expect((err as EimsRefusal).message).toMatch(/^MoR error 7014: Item code is invalid/);
+    // Sent inside the posting transaction, so the rollback leaves the draft as it was.
+    expect(conn.transaction).toHaveBeenCalled();
+    expect((eims.registerNow.mock.calls[0] as unknown[])[2]).toBe(ready);
+    expect(seen).toEqual([]);
+    expect((timeline.record as jest.Mock).mock.calls.some((c) => /posted/.test(JSON.stringify(c)))).toBe(false);
+  });
+
+  it('with e-invoicing not ready, nothing is posted', async () => {
+    const conn = fakeConn(common(invoiceRow(), [LINE]));
+    const eims = { beforePost: jest.fn(async () => []), ready: jest.fn(async () => { throw new EimsRefusal('CONFIG', 'E-invoicing is on but not ready'); }), registerNow: jest.fn() };
+    const { service } = build(conn, { eims });
+    await expect(service.post(admin, 'i1')).rejects.toBeInstanceOf(EimsRefusal);
+    expect(eims.registerNow).not.toHaveBeenCalled();
+    expect(conn.calls.some((c) => /SET name = \$1, state = 'posted'/.test(c.sql))).toBe(false);
+  });
+
   it('refuses to post a posted invoice or one without product lines', async () => {
     const { service } = build(fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001' }), [LINE])));
     await expect(service.post(admin, 'i1')).rejects.toThrow(/Only a draft/);
     const { service: s2 } = build(fakeConn(common(invoiceRow(), [])));
     await expect(s2.post(admin, 'i1')).rejects.toThrow(/at least one product line/);
+    // The draft takes the customer's details as they are now: a customer without a TIN cannot be invoiced B2B.
+    const noTin: Route[] = [[/FROM contacts WHERE id = \$1/, () => [{ ...CUSTOMER, tin: null }]]];
+    const { service: s3 } = build(fakeConn(common(invoiceRow({ customer_tin: null }), [LINE], noTin)));
+    await expect(s3.post(admin, 'i1')).rejects.toThrow(/B2B needs the buyer's 10-digit TIN/);
+    // …nor one without the region and city a B2B buyer needs; the message names what to add.
+    const noAddress: Route[] = [[/FROM contacts WHERE id = \$1/, () => [{ ...CUSTOMER, region: null, city: '' }]]];
+    const { service: s4 } = build(fakeConn(common(invoiceRow(), [LINE], noAddress)));
+    await expect(s4.post(admin, 'i1')).rejects.toThrow("B2B needs the customer's region and city; add them to Abebe Trading PLC");
+  });
+
+  it('saving a draft with the same customer takes their new details but keeps the sales type', async () => {
+    const filled: Route[] = [[/FROM contacts WHERE id = \$1/, () => [{ ...CUSTOMER, tin: '0099887766' }]]];
+    const conn = fakeConn(common(invoiceRow({ customer_tin: null, transaction_type: 'B2G' }), [LINE], filled));
+    const { service } = build(conn);
+    await service.update(admin, 'i1', { customer_id: 'k1' } as never);
+    const upd = conn.calls.find((c) => /UPDATE invoices SET/.test(c.sql) && c.params.includes('0099887766'))!;
+    expect(upd).toBeTruthy();
+    expect(upd.sql).not.toMatch(/transaction_type =/);
+  });
+
+  it('posts what the seller just filled in on the customer, not the details the draft was made with', async () => {
+    const filled: Route[] = [[/FROM contacts WHERE id = \$1/, () => [{ ...CUSTOMER, tin: '0099887766', kebele: '07' }]]];
+    const conn = fakeConn(common(invoiceRow({ customer_tin: null, customer_kebele: null }), [LINE], filled));
+    const { service } = build(conn);
+    await service.post(admin, 'i1');
+    const snap = conn.calls.find((c) => /UPDATE invoices SET customer_name = \$1/.test(c.sql))!;
+    expect(snap.sql).toMatch(/WHERE id = \$\d+ AND state = 'draft'/);
+    expect(snap.params).toEqual(expect.arrayContaining(['0099887766', '07', '13']));
   });
 
   it('registers a payment as a MoR receipt would state it, and never more than is due', async () => {

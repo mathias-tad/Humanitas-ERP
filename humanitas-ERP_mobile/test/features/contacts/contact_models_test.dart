@@ -43,4 +43,15 @@ void main() {
     }
     expect(AuthState(enabledFeatures: ['hrms', 'products']).isModuleSubscribed('contacts'), isFalse);
   });
+
+  test('reads the MoR buyer address and branch TIN', () {
+    final c = Contact.fromJson({'id': 'k1', 'code': 'C000001', 'name': 'Abebe Trading', 'city': 'Addis Ababa', 'kebele': '05', 'house_number': '123',
+      'zone': '', 'sub_tin': '001'});
+    expect(c.kebele, '05');
+    expect(c.houseNumber, '123');
+    expect(c.zone, isNull);
+    expect(c.subTin, '001');
+    expect(c.address, 'H.No. 123, Kebele 05, Addis Ababa');
+    expect(ethiopianRegions, contains('Addis Ababa'));
+  });
 }

@@ -17,7 +17,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 3. Purchasing & Vendor Management | 39 | 0 | 39 | 0% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 10 | 40 | 20% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
-| 5. Point of Sale (POS) | 45 | 0 | 45 | 0% |
+| 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 61 | 1 | 60 | 2% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 64 | 64 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
@@ -38,9 +38,9 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 23. Employee Pulse Surveys & Engagement | 19 | 19 | 0 | 100% |
 | 24. Bulk Import/Export Engine | 13 | 13 | 0 | 100% |
 | 25. Notification Engine — Email, In-App & Push | 39 | 39 | 0 | 100% |
-| 26. Multi-Language (i18n) & Localization Support | 16 | 0 | 16 | 0% |
+| 26. Multi-Language (i18n) & Localization Support | 18 | 1 | 17 | 6% |
 | 28. Modular Packaging, Licensing & Deployment | 23 | 1 | 22 | 4% |
-| 29. In-Context Action Framework | 14 | 2 | 12 | 14% |
+| 29. In-Context Action Framework | 16 | 4 | 12 | 25% |
 | 30. Universal Activity Timeline & Interaction Log | 10 | 1 | 9 | 10% |
 | 31. Unified Communications — Voice & Video Calls in Chat | 13 | 0 | 13 | 0% |
 | 32. VoIP, Cloud PBX & AI Contact Center | 33 | 0 | 33 | 0% |
@@ -50,9 +50,10 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management & GPS Telematics | 10 | 0 | 10 | 0% |
 | 37. Quality Guardrails & Regression Prevention | 21 | 3 | 18 | 14% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 51 | 7 | 44 | 14% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 26 | 35 | 43% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
-| **TOTAL** | **1269** | **637** | **632** | **50%** |
+| 41. Printing & Printer Integration | 21 | 2 | 19 | 10% |
+| **TOTAL** | **1305** | **661** | **644** | **51%** |
 
 ---
 
@@ -551,8 +552,6 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 
 ## 5. ⚡ Point of Sale (POS) (`/pos`)
 
-> POS builds on Invoicing, like Sales: subscribing to POS brings Invoicing (module map: pos depends on products, contacts and invoicing). Receipts, refunds and customer invoices from the register use the same invoices, payments, credit notes and MoR e-invoicing.
-
 - [ ] **Multi-Terminal & Register Architecture**:
   - [ ] Support for multiple cash registers across different stores/branches.
   - [ ] Fast user switching with numerical PIN or NFC/Barcode badge scan.
@@ -575,6 +574,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **Offline-First Resilience**:
   - [ ] IndexedDB and Service Worker caching allowing uninterrupted sales during internet outages.
   - [ ] Background automated sync queue when connectivity is restored.
+- [ ] **Customer on the ticket**: the shared customer field of Sales and Invoicing (pick, create in place, fill in what B2B / B2G / G2B / EXP needs without leaving the ticket).
 - [ ] **Hardware & Peripheral Support**:
   - [ ] Thermal receipt printer support (ESC/POS 80mm & 58mm) with customizable logo and header/footer.
   - [ ] Customer-facing secondary display (live cart total & payment QR).
@@ -1277,7 +1277,9 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Multi-currency payroll support: configurable country-specific tax brackets, pension rules, and statutory deductions beyond Ethiopian defaults.
 - [ ] **Local Languages & Calendars**:
   - [ ] Amharic, Afaan Oromo, Tigrinya, Somali and Swahili UI translations, plus Arabic with right-to-left layout.
-  - [ ] Ethiopian (Ge'ez) calendar display and date entry alongside Gregorian, per user.
+  - [ ] Calendar preference per user (Ethiopian or Gregorian) in the user's settings: every date in the web app and the mobile app is shown and entered in the chosen calendar.
+  - [ ] Calendars and date pickers show both dates side by side (the Gregorian day with its Ethiopian date, and the reverse).
+  - [x] Ethiopian ↔ Gregorian date conversion (leap Pagume, new year on 11/12 September) and amounts in words in English and Amharic, shared by web and mobile; printed MoR documents show both dates.
   - [ ] AI features (voice agent, captions, transcripts) in the same languages (§31, §32).
 
 ---
@@ -1393,6 +1395,8 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [ ] Shown only when the target module is subscribed **and** the user has its create permission; otherwise **"Request creation"** sends a pre-filled request through the Approval Engine to someone who can.
   - [x] The new record is selected in the original field automatically; the original form keeps all unsaved input.
   - [ ] Built-in flows: POS/Sales → new product → added to cart/line · Sales → new customer with credit-limit check · Purchase → new vendor/product · Expense → new category · Delivery → new address with map pin · Fleet → new driver · CRM → new company/contact.
+  - [x] **Customer while selling** (sales orders and invoices, web and app; POS and Accounting use the same field): search, **Create "…"** in one step or **Create & edit…** beside the page with TIN, VAT number and the full MoR address; sellers need only `create_customers_while_selling`.
+  - [x] **What the sales type needs is filled in on the page**: B2B, B2G and G2B need the 10-digit TIN, a MoR region and the city, EXP the TIN and city, B2C/G2C/G2G nothing; the missing fields show under the customer with Save (`edit_missing_customer_details`, empty fields only; changing set data needs `edit_contacts`). A draft takes the customer's details again on save and when posted; an order cannot be confirmed and an invoice cannot be posted until they are there, with a message naming what to add.
   - [ ] Duplicate guard during quick-create (similar names, phones, emails, barcodes shown before saving).
 - [x] **Side Peek & Stacked Drawers**: open any linked record (customer, invoice, product, stock, call, vehicle) in a right-side drawer; drawers stack with a breadcrumb; `Esc` returns to where the user was with state intact.
 - [ ] **Smart Buttons (related counters)** on every record across subscribed modules (Orders 12 · Invoices 8 · Calls 5 · Deliveries 3 · Tickets 1); each opens in a drawer.
@@ -1633,40 +1637,50 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [ ] Bulk update of MoR fields from the product list and CSV import.
   - [ ] Admin screen to add codes MoR publishes later.
 - [ ] **Onboarding & Credentials**:
-  - [ ] Guided onboarding: seller TIN, VAT number, sub-TIN, trade name, address codes, registered tax accounts (VAT or TOT); seller identity locked after onboarding.
-  - [ ] Source systems per branch, POS terminal or device (type, system number, sandbox or production) with their own invoice and receipt counters.
-  - [ ] Encrypted MoR credentials (client id/secret, API key) editable only with a dedicated permission and MFA; token login and automatic refresh.
-  - [ ] Certificate workflow: CSR generation (CN = TIN, RSA 2048, SHA-256), certificate upload with chain check, expiry alerts 30 days ahead, key rotation; private keys encrypted and never exported.
+  - [x] Onboarding per company: seller TIN, legal and trade name, sub-TIN, VAT number and registration date, region code, city, zone, sub-city, wereda, kebele, house number, phone, email, VAT or TOT account, government seller; locked afterwards (database trigger), re-opened only with a logged reason.
+  - [x] Source system per company (type, system number, sandbox or production with their addresses) with its own invoice and receipt counters.
+  - [ ] Separate source systems per branch, POS terminal or device.
+  - [x] Encrypted MoR credentials (client id/secret, API key; AES-256-GCM with versioned keys, never shown again) editable only with manage_einvoicing; token login, refresh 60 s early, sign in again on 401/4408; Test connection.
+  - [ ] MFA required to change MoR credentials.
+  - [x] INSA certificate and private key upload (PEM; the key is checked to belong to the certificate; passphrase supported), stored encrypted, expiry shown with an alert 30 days ahead.
+  - [ ] CSR generation (CN = TIN, RSA 2048, SHA-256), chain check and key rotation.
 - [ ] **Invoice Registration**:
-  - [ ] Register B2C, B2B, B2G, G2B, G2C and G2G invoices, including exports (VAT0) and mixed tax codes on one invoice.
-  - [ ] Document types INV, CRE (credit memo), DEB (debit memo), PRF, FIN, MIX, INC, OVD, INT and RTN, with related-document and reason rules for memos.
-  - [ ] Invoice counter and previous-IRN chain per source system, allocated with a row lock.
-  - [ ] Local pre-validation of every MoR rule before sending (TIN, units, tax codes, totals, dates, counters).
+  - [x] Register B2C, B2B, B2G, G2C, G2B, G2G and EXP documents in Sales and Invoicing (POS and the online store use the same types): EXP, G2B and G2C zero-rated, buyer TIN required for B2B, B2G, G2B and EXP, G2x only for government sellers; mixed tax codes on one invoice.
+  - [x] INV and CRE (credit memo with RelatedDocument = the invoice's IRN and the Reason).
+  - [ ] DEB, PRF, FIN, MIX, INC, OVD, INT and RTN.
+  - [x] Invoice counter and previous-IRN chain per source system, allocated with a row lock; documents sent one at a time in posting order; a refused document gives its counter back.
+  - [x] Local pre-validation before posting (onboarding, item codes 7014, MoR units 7023, buyer TIN 7008, related IRN 7021, exchange rate 7030); the live gateway's format rules (numeric DocumentNumber, DD-MM-YYYYTHH:MM:SS Ethiopian time, 0-based lines, lowercase nature of supply, IMMIDIATE, empty optional fields left out).
   - [ ] Bulk registration with status polling; verification of any IRN.
-  - [ ] Enveloped signed requests (request + signature + certificate) and verification of MoR's signature on responses.
+  - [x] Signed sign-in envelope over https (request + RSA-SHA256 signature over sorted compact JSON + base64 certificate); plain JSON on the http sandbox.
+  - [ ] Verification of MoR's signature on responses.
 - [ ] **Tax Calculation Engine**:
-  - [ ] Shared calculator following the MoR order: line total → excise (pre-discount) → per-line discount → taxable and non-taxable totals → VAT 15% → turnover tax (TOT2/TOT10) → grand total, with the cross-check formula.
-  - [ ] B2G VAT withholding (real deduction) and 3% income withholding (display only, never deducted).
+  - [x] Shared calculator following the MoR order: line total → excise (pre-discount) → per-line discount → taxable and non-taxable totals → VAT 15% → turnover tax (TOT2/TOT10) → grand total, with the cross-check formula.
+  - [x] B2G VAT withholding (real deduction) and 3% income withholding (display only, never deducted).
   - [ ] Foreign-currency invoices with the exchange rate within MoR's allowed deviation.
   - [x] MoR worked examples as unit tests; banker's rounding (half to even), which MoR requires (error 7012, confirmed by a live integration).
   - [ ] Line-tax spreading confirmed against the MoR sandbox (EIMS_REFERENCE.md §8 Q3).
 - [ ] **Receipts & Withholding**:
-  - [ ] Sales receipts (CRV) for full and partial payments, several per invoice, rejecting overpayment; every CRV references the IRN.
+  - [x] Sales receipts (CRV) for full and partial payments, several per invoice, rejecting overpayment; every CRV references the IRN and stores MoR's RRN; payments made while the invoice waited are sent once it is registered.
   - [ ] Withholding receipts and withholding certificates.
-  - [ ] Receipts raised automatically when POS or Sales records a payment.
+  - [x] Receipts raised automatically when a payment is registered on an invoice (Sales and Invoicing).
+  - [ ] Receipts from POS payments.
 - [ ] **Cancellation & Corrections**:
-  - [ ] Single and bulk cancellation with MoR reason codes and remarks, within MoR's limits, with an approval step.
+  - [x] Cancellation at MoR with the reason code (1-4; 4 needs a remark), refused while the invoice has payments or credit notes (cancel_einvoices).
+  - [ ] Bulk cancellation and an approval step.
   - [x] Registered documents are immutable (database triggers on invoices, lines and payments); posted lines never change; corrections only by credit memo or cancellation.
 - [ ] **Offline Resilience**:
-  - [ ] Append-only outbox with an integrity hash, automatic retry with backoff, status history and a queue dashboard.
+  - [x] WORM outbox: append-only (no delete, payload never changes — database trigger), HMAC-SHA256 over each queued document with its own key and checked before every send, automatic retry with backoff (1, 2, 4… up to 60 minutes, 10 tries) every minute on the worker, a queue tab with MoR's answers and Retry.
+  - [x] Sent to MoR the moment it is posted; the WORM queue only when MoR itself fails (no answer, 5xx, timeout, or no IRN returned). A MoR refusal or a fault on our side is never queued: posting rolls back and shows MoR's error code, MoR's own detail and the fix; IRN and QR only ever come from MoR.
   - [ ] POS keeps selling while MoR is unreachable, shows pending documents clearly, and prints the final receipt only after the IRN arrives.
 - [ ] **Printing & Delivery to Buyers**:
-  - [ ] IRN, RRN and QR code printed legibly on thermal and A4 layouts, with the statutory seller and buyer details.
+  - [x] A4 invoice, credit note and cash receipt voucher in the MoR layout (Amharic and English labels, Gregorian and Ethiopian dates, IRN/RRN, system number, QR code, seller and buyer blocks, 10-column lines, MoR totals block, total in words, payment method; NOT REGISTERED WITH MoR until registered); print or save as PDF (web).
+  - [ ] Thermal (58/80 mm) layout.
   - [ ] Registered documents sent to the buyer by email, SMS or WhatsApp, and printed on request.
 - [ ] **Error Handling**:
-  - [ ] Every MoR error code (authentication 44xx–46xx, certificate 670xx, validation 70xx) shown as a plain message with the fix from MoR's list.
+  - [x] MoR error codes (44xx, 670xx, 70xx) and statuses shown as plain messages with the fix, on the document and in the queue.
 - [ ] **Audit, Reporting & Data Access**:
-  - [ ] Audit log of every exchange with MoR (user, time, request, response), exportable for MoR auditors and kept for the legal retention period.
+  - [x] Append-only log of every exchange with MoR (user, time, endpoint, request, response with secrets removed, MoR code, duration), shown on the E-invoicing page.
+  - [ ] Export for MoR auditors and the legal retention period.
   - [ ] E-invoice register (IRN, status, QR), daily summary, and X/Z-style reports per source system.
   - [ ] Full taxpayer data export and migration (SaaS requirement 5.2.3).
 - [ ] **Accreditation & Security Readiness**:
@@ -1702,3 +1716,31 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **Connected Features**:
   - [ ] Onboarding (§16) and the document vault (§15); AI knowledge entries with web and mobile steps; later the same verification for customers (KYC) and vendors.
   - [ ] Mobile app: the same flow, returning to the app after Fayda sign-in.
+
+---
+
+## 41. 🖨️ Printing & Printer Integration (`/settings/printing`)
+
+> Everything that is printed, from any module, on any printer: A4 office printers, thermal receipt printers, label printers and mobile Bluetooth printers. One print service with per-document templates and default printers.
+
+- [ ] **Documents That Print**:
+  - [x] Invoices, credit notes and cash receipt vouchers in the MoR layout (A4, web: print or save as PDF).
+  - [x] Product barcode and price labels (§1).
+  - [ ] Quotations and sales orders, delivery slips, picking lists and packing slips (§2, §4).
+  - [ ] Purchase orders and goods received notes (§3).
+  - [ ] POS receipts (thermal 58/80 mm, with IRN and QR after MoR answers) and X/Z reports (§5).
+  - [ ] Kitchen and bar tickets (§5).
+  - [ ] Withholding receipts and certificates (§39).
+  - [ ] Payslips, letters and certificates (§7, §15); asset tags (§22); shipping labels (§35).
+- [ ] **Printers**:
+  - [ ] Browser printing with A4/A5/Letter page setup and PDF export for every document (done for MoR documents).
+  - [ ] Thermal receipt printers (ESC/POS 58 mm and 80 mm) over USB, network (TCP 9100) and Bluetooth, with logo, header and footer, cut and cash-drawer kick.
+  - [ ] Label printers (ZPL / EPL, TSPL) for barcodes, price tags and shipping labels.
+  - [ ] Mobile printing: Bluetooth thermal printers and Android POS devices with built-in printers (Sunmi, Telpo), and share-as-PDF from the app.
+  - [ ] A small local print agent (Windows / Linux / Android) so the web app prints silently to USB and network printers without the browser dialog.
+- [ ] **Settings & Control**:
+  - [ ] Default printer and paper size per document type, per branch, per POS terminal and per user.
+  - [ ] Templates per document type (logo, header, footer, language: Amharic, English or both), with a live preview.
+  - [ ] Auto-print on post / payment / delivery, number of copies, and a "COPY" or "REPRINT" mark on reprints (reprints logged).
+  - [ ] Print queue with status (sent, printed, failed) and retry; printer health (paper out, offline).
+  - [ ] Print permissions per document type (rule 27).

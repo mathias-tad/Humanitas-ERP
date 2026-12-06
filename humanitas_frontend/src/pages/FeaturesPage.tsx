@@ -169,6 +169,9 @@ export default function FeaturesPage() {
                 "Invoicing: create invoice from an order (ordered or delivered quantities), invoice status and orders to invoice, customer invoices numbered per company with the buyer and products snapshotted for MoR, post, reset before MoR registration, CSV",
                 "Payments as MoR sales receipts (never more than due, transaction or cheque number, FULL or PARTIAL) and credit notes with the MoR reason; posted and registered documents cannot be changed or deleted",
                 "Taxes with banker's rounding as MoR requires (error 7012); receivable and overdue totals; invoices and payments on the phone too",
+                "Ethiopian MoR e-invoicing built in: onboarding with a locked seller identity, encrypted credentials and INSA certificate, every invoice, credit note and receipt registered (IRN, RRN, QR), a tamper-proof (WORM) queue that retries when MoR is down, cancellation with MoR reason codes and an exchange log",
+                "All MoR transaction types (B2C, B2B, B2G, G2C, G2B, G2G and export) with zero-rating and buyer-TIN rules; invoices and receipts printed in the MoR layout with both calendars, QR code and the amount in words",
+                "Pick or create the customer without leaving the order or invoice, and fill in the TIN, region or city the sales type needs right there",
                 "Credit limit validation and customer account aging receivables reports",
                 "Statutory electronic invoice generation with QR code and tax compliance",
                 "Delivery note dispatch and automated billing integration with General Ledger"

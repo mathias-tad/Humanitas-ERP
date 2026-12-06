@@ -70,6 +70,18 @@ class ContactsRepository {
         return Contact.fromJson(_map(res.data));
       }, 'Could not create the contact');
 
+  /// A customer created in place from a sale, invoice or POS (create_customers_while_selling): name and buyer details.
+  Future<Contact> createCustomer(Map<String, dynamic> body) => _call(() async {
+        final res = await _dio.post('/contacts/customers', data: body);
+        return Contact.fromJson(_map(res.data));
+      }, 'Could not create the customer');
+
+  /// Fill in a customer's empty details while selling (edit_missing_customer_details); set fields are never overwritten.
+  Future<Contact> completeCustomer(String id, Map<String, dynamic> body) => _call(() async {
+        final res = await _dio.patch('/contacts/$id/customer-details', data: body);
+        return Contact.fromJson(_map(res.data));
+      }, 'Could not save the customer details');
+
   Future<Contact> update(String id, Map<String, dynamic> body) => _call(() async {
         final res = await _dio.patch('/contacts/$id', data: body);
         return Contact.fromJson(_map(res.data));

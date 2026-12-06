@@ -1,0 +1,788 @@
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import * as crypto from 'crypto';
+import { DatabaseService } from '../../database/database.service';
+import type { CatalogContext } from '../../../common/records/record-context';
+import { defaultRecordCompany, isVisible, resolveCompanyScope, type Queryable } from '../../../common/records/record-scope';
+import { paymentTerm } from '../invoicing.rules';
+import { EimsSecrets } from './eims.secrets';
+import { MorClient, MorRefusedError, MorUnreachableError, type MorConnection } from './mor.client';
+import { morMessage } from './mor.errors';
+import { cancelPayload, readAnswer, receiptPayload, registerPayload, registerProblems } from './mor.payload';
+import type { UpdateEimsSettingsDto } from './eims.dto';
+
+/**
+ * MoR refused the document or the sign-in, or our side could not build or send it. Nothing is
+ * queued; the message carries MoR's code and detail (or ours) so the user can fix it.
+ */
+export class EimsRefusal extends BadRequestException {
+  constructor(readonly morCode: string | null, message: string) {
+    super({ statusCode: 400, error: 'Bad Request', message, mor_code: morCode });
+    this.message = message;
+  }
+}
+
+type Ready = { s: Record<string, any>; c: MorConnection };
+type Job = { kind: 'register' | 'receipt'; endpoint: string; invoice_id: string; payment_id: string | null; counter: number;
+  payload: Record<string, any>; company_id: string | null; branch_id: string | null };
+export type RegisterOutcome = { status: 'registered' | 'queued'; irn: string | null; message: string | null };
+
+type Row = Record<string, any>;
+type Conn = Queryable & { transaction: <T>(fn: (m: Queryable) => Promise<T>) => Promise<T> };
+
+/** Seller fields, editable only while onboarding is open (the database trigger enforces the lock). */
+export const SELLER_FIELDS = ['seller_tin', 'seller_legal_name', 'seller_trade_name', 'seller_sub_tin', 'seller_vat_number', 'seller_vat_registered_on',
+  'seller_region', 'seller_city', 'seller_zone', 'seller_subcity', 'seller_wereda', 'seller_kebele', 'seller_house_number', 'seller_locality',
+  'seller_phone', 'seller_email', 'business_size', 'tax_account', 'seller_is_government', 'system_type', 'system_number', 'tax_center'] as const;
+const CONNECTION_FIELDS = ['enabled', 'environment', 'base_url', 'sandbox_url', 'api_timeout_seconds'] as const;
+const SECRET_FIELDS = { client_id: 'client_id_enc', client_secret: 'client_secret_enc', api_key: 'api_key_enc', private_key_pem: 'private_key_enc', key_passphrase: 'key_passphrase_enc' } as const;
+const REQUIRED_TO_LOCK: [string, string][] = [['seller_tin', 'Seller TIN'], ['seller_legal_name', 'Legal name'], ['seller_region', 'Region code'],
+  ['seller_city', 'City'], ['system_number', 'System number']];
+export const MAX_ATTEMPTS = 10;
+
+/** Minutes to wait before the next try: 1, 2, 4 ... capped at an hour. */
+export const backoffMinutes = (attempts: number) => Math.min(60, 2 ** Math.max(0, attempts - 1));
+
+const blank = (v: unknown) => (typeof v === 'string' ? v.trim() || null : v ?? null);
+
+/**
+ * E-invoicing with MoR (featureslist §39, AGENTS.md rule 28, EIMS_REFERENCE.md):
+ *
+ *   - Onboarding per company: seller identity (locked afterwards; re-opening is audited), source
+ *     system, sandbox or production, encrypted credentials and the INSA certificate and key.
+ *   - Registration: a posted invoice or credit note is queued; documents are sent one at a time in
+ *     the order they were posted, each with the next InvoiceCounter and the last accepted IRN, so the
+ *     chain never forks. An answer with an IRN registers it; a refusal stores MoR's message and gives
+ *     the counter back; no answer keeps the document in the append-only outbox and retries with
+ *     backoff (up to 10 times) - nothing is lost.
+ *   - Receipts (CRV) for payments against registered invoices, cancellation at MoR with a reason
+ *     code, and an audit log of every exchange with secrets removed.
+ */
+@Injectable()
+export class EimsService {
+  private readonly logger = new Logger('EimsService');
+  /** One sender per company at a time (in this process; the chain row lock covers several). */
+  private readonly running = new Set<string>();
+
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly secrets: EimsSecrets,
+    private readonly mor: MorClient,
+  ) {}
+
+  // ── Settings and onboarding ────────────────────────────────────────────────────
+
+  private async open(ctx: CatalogContext) {
+    const conn: Conn = await this.databaseService.getTenantConnectionById(ctx.tenantId);
+    const scope = await resolveCompanyScope(conn, ctx.user, ctx.companyHeader, ctx.branchHeader);
+    return { conn, scope, company: defaultRecordCompany(scope) };
+  }
+
+  /** The company's settings row (its own, else the shared one), or null. */
+  async settingsRow(conn: Queryable, companyId: string | null): Promise<Row | null> {
+    const rows: Row[] = await conn.query(
+      `SELECT * FROM eims_settings WHERE company_id IS NOT DISTINCT FROM $1 OR company_id IS NULL ORDER BY (company_id IS NULL) LIMIT 1`,
+      [companyId],
+    ).catch(() => []);
+    return rows[0] ?? null;
+  }
+
+  /** E-invoicing is on for a company once it is enabled and onboarding is locked. */
+  async active(conn: Queryable, companyId: string | null): Promise<Row | null> {
+    const s = await this.settingsRow(conn, companyId);
+    return s && s.enabled && s.onboarding_state === 'locked' ? s : null;
+  }
+
+  /** What the browser may see: never a secret, only whether it is set. */
+  view(s: Row | null) {
+    const base = s ?? { enabled: false, environment: 'sandbox', base_url: 'https://core.mor.gov.et', onboarding_state: 'draft', tax_account: 'VAT', system_type: 'ERP', api_timeout_seconds: 15, seller_is_government: false };
+    const out: Row = {};
+    for (const [k, v] of Object.entries(base)) if (!k.endsWith('_enc')) out[k] = v;
+    const days = s?.certificate_expires_at ? Math.floor((Date.parse(s.certificate_expires_at) - Date.now()) / 86_400_000) : null;
+    return {
+      ...out,
+      has_client_id: !!s?.client_id_enc, has_client_secret: !!s?.client_secret_enc, has_api_key: !!s?.api_key_enc,
+      has_private_key: !!s?.private_key_enc, has_certificate: !!s?.certificate_pem,
+      certificate_days_left: days, certificate_expiring: days !== null && days <= 30,
+      missing_to_lock: REQUIRED_TO_LOCK.filter(([k]) => !s?.[k]).map(([, label]) => label)
+        .concat(s?.client_id_enc && s?.client_secret_enc && s?.api_key_enc ? [] : ['MoR credentials']),
+      active_url: s?.environment === 'production' ? s?.base_url : s?.sandbox_url || s?.base_url,
+    };
+  }
+
+  async getSettings(ctx: CatalogContext) {
+    const { conn, company } = await this.open(ctx);
+    return this.view(await this.settingsRow(conn, company));
+  }
+
+  /** Read and check an INSA certificate (and that the private key belongs to it). */
+  private certificate(pem: string, keyPem?: string | null, passphrase?: string | null): { subject: string; expiresAt: string } {
+    let x509: crypto.X509Certificate;
+    try {
+      x509 = new crypto.X509Certificate(pem);
+    } catch {
+      throw new BadRequestException('That is not a PEM certificate (-----BEGIN CERTIFICATE-----)');
+    }
+    if (keyPem) {
+      let key: crypto.KeyObject;
+      try {
+        key = crypto.createPrivateKey(passphrase ? { key: keyPem, passphrase } : { key: keyPem });
+      } catch {
+        throw new BadRequestException('The private key could not be read (wrong format or passphrase)');
+      }
+      if (!x509.checkPrivateKey(key)) throw new BadRequestException('The private key does not belong to this certificate');
+    }
+    return { subject: x509.subject.replace(/\n/g, ', ').slice(0, 255), expiresAt: new Date(x509.validTo).toISOString() };
+  }
+
+  async updateSettings(ctx: CatalogContext, dto: UpdateEimsSettingsDto) {
+    const { conn, company } = await this.open(ctx);
+    const before = await this.settingsRow(conn, company);
+    const own = before && (before.company_id ?? null) === company ? before : null;
+    const row: Row = {};
+    for (const c of [...CONNECTION_FIELDS, ...SELLER_FIELDS]) if ((dto as Row)[c] !== undefined) row[c] = blank((dto as Row)[c]);
+    const lockedChange = SELLER_FIELDS.filter((c) => row[c] !== undefined && String(row[c] ?? '') !== String(own?.[c] ?? ''));
+    if (own?.onboarding_state === 'locked' && lockedChange.length) {
+      throw new BadRequestException('The seller identity is locked after onboarding; re-open onboarding to change it');
+    }
+    for (const [field, column] of Object.entries(SECRET_FIELDS)) {
+      const v = (dto as Row)[field];
+      if (v === undefined) continue;
+      row[column] = v === null || v === '' ? null : this.secrets.encrypt(String(v));
+    }
+    if (dto.certificate_pem !== undefined) {
+      if (!dto.certificate_pem) {
+        Object.assign(row, { certificate_pem: null, certificate_subject: null, certificate_expires_at: null });
+      } else {
+        const key = dto.private_key_pem ?? this.secrets.decrypt(own?.private_key_enc);
+        const pass = dto.key_passphrase ?? this.secrets.decrypt(own?.key_passphrase_enc);
+        const cert = this.certificate(dto.certificate_pem, key, pass);
+        Object.assign(row, { certificate_pem: dto.certificate_pem.trim(), certificate_subject: cert.subject, certificate_expires_at: cert.expiresAt });
+      }
+    }
+    if (row.enabled === true && (own ?? before)?.onboarding_state !== 'locked') {
+      throw new BadRequestException('Finish onboarding (lock the seller identity) before switching e-invoicing on');
+    }
+    const cols = Object.keys(row);
+    if (!cols.length) return this.view(before);
+    const actor = ctx.user?.sub ?? null;
+    let saved: Row;
+    if (own) {
+      [saved] = await conn.query(
+        `UPDATE eims_settings SET ${cols.map((c, i) => `${c} = $${i + 1}`).join(', ')}, updated_by = $${cols.length + 1}, updated_at = now()
+          WHERE id = $${cols.length + 2} RETURNING *`,
+        [...cols.map((c) => row[c]), actor, own.id],
+      ).catch((e: unknown) => this.rethrow(e));
+    } else {
+      [saved] = await conn.query(
+        `INSERT INTO eims_settings (company_id, ${cols.join(', ')}, created_by, updated_by)
+         VALUES ($1, ${cols.map((_, i) => `$${i + 2}`).join(', ')}, $${cols.length + 2}, $${cols.length + 2}) RETURNING *`,
+        [company, ...cols.map((c) => row[c]), actor],
+      ).catch((e: unknown) => this.rethrow(e));
+    }
+    this.mor.forget(this.key(ctx.tenantId, company));
+    await this.audit(conn, { action: 'settings_changed', success: true, user_id: actor, company_id: company,
+      message: `Changed: ${cols.map((c) => c.replace(/_enc$/, '')).join(', ')}` });
+    return this.view(saved);
+  }
+
+  /** Finish onboarding: the seller identity is checked and locked (EIMS_REFERENCE.md §5.6). */
+  async lock(ctx: CatalogContext) {
+    const { conn, company } = await this.open(ctx);
+    const s = await this.settingsRow(conn, company);
+    const v = this.view(s);
+    if (!s || v.missing_to_lock.length) throw new BadRequestException(`Fill in before locking: ${v.missing_to_lock.join(', ')}`);
+    if (!/^[0-9]{10}$/.test(String(s.seller_tin))) throw new BadRequestException('The seller TIN has 10 digits');
+    const [saved] = await conn.query(
+      `UPDATE eims_settings SET onboarding_state = 'locked', locked_at = now(), locked_by = $1, updated_at = now() WHERE id = $2 RETURNING *`,
+      [ctx.user?.sub ?? null, s.id],
+    );
+    await this.audit(conn, { action: 'onboarding_locked', success: true, user_id: ctx.user?.sub ?? null, company_id: s.company_id ?? null,
+      message: `Seller ${s.seller_tin} ${s.seller_legal_name}, system ${s.system_number}` });
+    return this.view(saved);
+  }
+
+  /** Re-open onboarding to correct the seller identity; e-invoicing pauses meanwhile. Audited with the reason. */
+  async reopen(ctx: CatalogContext, reason: string) {
+    if (!String(reason ?? '').trim()) throw new BadRequestException('Give the reason for re-opening onboarding');
+    const { conn, company } = await this.open(ctx);
+    const s = await this.settingsRow(conn, company);
+    if (!s || s.onboarding_state !== 'locked') throw new BadRequestException('Onboarding is not locked');
+    const [saved] = await conn.query(
+      `UPDATE eims_settings SET onboarding_state = 'draft', enabled = false, locked_at = NULL, locked_by = NULL, updated_at = now() WHERE id = $1 RETURNING *`,
+      [s.id],
+    );
+    await this.audit(conn, { action: 'onboarding_reopened', success: true, user_id: ctx.user?.sub ?? null, company_id: s.company_id ?? null,
+      message: String(reason).trim().slice(0, 1000) });
+    return this.view(saved);
+  }
+
+  /** Sign in to MoR with the saved credentials and say whether it worked. */
+  async testConnection(ctx: CatalogContext) {
+    const { conn, company } = await this.open(ctx);
+    const s = await this.settingsRow(conn, company);
+    if (!s) throw new BadRequestException('Save the e-invoicing settings first');
+    const c = this.connection(ctx.tenantId, s);
+    this.mor.forget(c.key);
+    let ok = false;
+    let message: string;
+    const started = Date.now();
+    try {
+      await this.mor.login(c);
+      ok = true;
+      message = `Signed in to MoR (${s.environment})`;
+    } catch (e) {
+      message = e instanceof MorRefusedError ? morMessage(String(e.body?.code ?? ''), e.body?.status, e.message) : (e as Error).message;
+    }
+    await conn.query(`UPDATE eims_settings SET last_test_at = now(), last_test_ok = $1, last_test_message = $2 WHERE id = $3`, [ok, message.slice(0, 500), s.id]);
+    await this.audit(conn, { action: 'test_connection', endpoint: '/auth/login', success: ok, message, user_id: ctx.user?.sub ?? null,
+      company_id: s.company_id ?? null, duration_ms: Date.now() - started });
+    return { ok, message };
+  }
+
+  private key(tenantId: string, companyId: string | null) {
+    return `${tenantId}:${companyId ?? 'default'}`;
+  }
+
+  /** Decrypted connection details, in memory only. */
+  connection(tenantId: string, s: Row): MorConnection {
+    const missing = ['client_id_enc', 'client_secret_enc', 'api_key_enc'].filter((k) => !s[k]);
+    if (missing.length || !s.seller_tin) throw new BadRequestException('Enter the MoR client id, client secret, API key and seller TIN first');
+    return {
+      key: this.key(tenantId, s.company_id ?? null),
+      baseUrl: (s.environment === 'production' ? s.base_url : s.sandbox_url || s.base_url) || 'https://core.mor.gov.et',
+      timeoutMs: Number(s.api_timeout_seconds ?? 15) * 1000,
+      clientId: this.secrets.decrypt(s.client_id_enc) as string,
+      clientSecret: this.secrets.decrypt(s.client_secret_enc) as string,
+      apiKey: this.secrets.decrypt(s.api_key_enc) as string,
+      tin: s.seller_tin,
+      systemNumber: s.system_number, systemType: s.system_type, taxCenter: s.tax_center,
+      privateKeyPem: this.secrets.decrypt(s.private_key_enc), passphrase: this.secrets.decrypt(s.key_passphrase_enc), certificatePem: s.certificate_pem,
+    };
+  }
+
+  // ── Audit log ──────────────────────────────────────────────────────────────────
+
+  /** Every exchange with MoR, secrets removed (EIMS_REFERENCE.md §5.7). */
+  async audit(conn: Queryable, a: Row): Promise<void> {
+    await conn.query(
+      `INSERT INTO eims_audit_log (action, endpoint, invoice_id, payment_id, outbox_id, http_status, mor_status, mor_code, success, message, request,
+                                   response, duration_ms, user_id, company_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+      [a.action, a.endpoint ?? null, a.invoice_id ?? null, a.payment_id ?? null, a.outbox_id ?? null, a.http_status ?? null, a.mor_status ?? null,
+        a.mor_code ?? null, !!a.success, a.message ? String(a.message).slice(0, 1000) : null, a.request ? JSON.stringify(a.request) : null,
+        a.response ? JSON.stringify(redact(a.response)) : null, a.duration_ms ?? null, a.user_id ?? null, a.company_id ?? null],
+    ).catch((e: unknown) => this.logger.error(`E-invoicing audit log write failed: ${(e as Error).message}`));
+  }
+
+  async auditLog(ctx: CatalogContext, q: { invoice_id?: string; limit?: number; before?: string }) {
+    const { conn, company } = await this.open(ctx);
+    return conn.query(
+      `SELECT id, action, endpoint, invoice_id, payment_id, http_status, mor_status, mor_code, success, message, duration_ms, user_id, created_at
+         FROM eims_audit_log
+        WHERE company_id IS NOT DISTINCT FROM $1 AND ($2::uuid IS NULL OR invoice_id = $2) AND ($3::timestamptz IS NULL OR created_at < $3)
+        ORDER BY created_at DESC LIMIT $4`,
+      [company, q.invoice_id ?? null, q.before ?? null, Math.min(q.limit ?? 50, 200)],
+    );
+  }
+
+  /** The queue: what is waiting for MoR, what failed, and the counter chain. */
+  async queue(ctx: CatalogContext) {
+    const { conn, company } = await this.open(ctx);
+    const [counts] = await conn.query(
+      `SELECT count(*) FILTER (WHERE eims_status = 'queued')::int AS queued, count(*) FILTER (WHERE eims_status = 'failed')::int AS failed,
+              count(*) FILTER (WHERE eims_status = 'registered')::int AS registered
+         FROM invoices WHERE company_id IS NOT DISTINCT FROM $1 AND state <> 'draft'`,
+      [company],
+    );
+    const waiting = await conn.query(
+      `SELECT i.id, i.name, i.document_type, i.eims_status, i.eims_error_code, i.eims_error_message, i.posted_at, i.amount_total, i.customer_name,
+              o.attempts, o.next_attempt_at, o.status AS outbox_status
+         FROM invoices i
+         LEFT JOIN LATERAL (SELECT attempts, next_attempt_at, status FROM eims_outbox x WHERE x.invoice_id = i.id AND x.kind = 'register'
+                             ORDER BY x.created_at DESC LIMIT 1) o ON true
+        WHERE i.company_id IS NOT DISTINCT FROM $1 AND i.eims_status IN ('queued', 'pending', 'failed')
+        ORDER BY i.posted_at LIMIT 200`,
+      [company],
+    );
+    const [chain] = await conn.query(`SELECT system_number, invoice_counter, receipt_counter, last_irn, updated_at FROM eims_chain_state
+       WHERE company_id IS NOT DISTINCT FROM $1 ORDER BY updated_at DESC LIMIT 1`, [company]);
+    return { counts, waiting, chain: chain ?? null };
+  }
+
+  // ── Registration ───────────────────────────────────────────────────────────────
+  //
+  // A document is sent to MoR the moment it is posted. It enters the WORM outbox only when MoR
+  // itself fails: no answer (network, timeout, HTTP 5xx / 408 / 429) or an acceptance without an
+  // IRN. Everything else — what MoR refuses, a refused sign-in, settings that are not ready, a
+  // payload we cannot build — is shown to the user with MoR's code and detail, nothing is queued,
+  // and the posting is rolled back so the document can be fixed. An IRN or QR is only ever MoR's.
+
+  /**
+   * Checks before a document is posted while e-invoicing is on: the reasons MoR would refuse it.
+   * A credit note picks up the IRN of the invoice it corrects (registered since it was drafted).
+   */
+  async beforePost(conn: Queryable, inv: Row): Promise<string[]> {
+    const s = await this.active(conn, inv.company_id ?? null);
+    if (!s) return [];
+    if (inv.reversed_invoice_id) {
+      await conn.query(`UPDATE invoices SET related_irn = (SELECT irn FROM invoices WHERE id = $1) WHERE id = $2 AND state = 'draft'`, [inv.reversed_invoice_id, inv.id]);
+      const [o] = await conn.query(`SELECT irn FROM invoices WHERE id = $1`, [inv.reversed_invoice_id]);
+      inv = { ...inv, related_irn: o?.irn ?? null };
+    }
+    const lines = await conn.query(`SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY sequence, created_at`, [inv.id]);
+    return registerProblems(inv, lines, s);
+  }
+
+  /**
+   * The company's e-invoicing settings and MoR connection when e-invoicing is on; null when it is
+   * off. Settings that are not ready are our side's fault: a clear error, nothing posted or queued.
+   */
+  async ready(tenantId: string, conn: Queryable, companyId: string | null): Promise<Ready | null> {
+    const s = await this.active(conn, companyId);
+    if (!s) return null;
+    try {
+      return { s, c: this.connection(tenantId, s) };
+    } catch (e) {
+      throw new EimsRefusal('CONFIG', `E-invoicing is on but not ready: ${(e as Error).message}. Nothing was posted or queued; fix it in E-invoicing settings.`);
+    }
+  }
+
+  /**
+   * Register a posted document with MoR inside the posting transaction `m` (audit rows go through
+   * `audit`, outside it, so a refusal stays in the exchange log after the rollback). Throws
+   * EimsRefusal when MoR refuses or our side fails; returns 'queued' only when MoR did not answer
+   * (or an earlier document is still in the WORM queue, so the counter chain waits for it).
+   */
+  async registerNow(audit: Queryable, m: Queryable, ready: Ready, invoiceId: string, cashier: string | null): Promise<RegisterOutcome | null> {
+    const { s, c } = ready;
+    const [inv] = await m.query(`SELECT * FROM invoices WHERE id = $1 FOR UPDATE`, [invoiceId]);
+    if (!inv || inv.state !== 'posted' || inv.irn) return null;
+    if (cashier && !inv.cashier_name) {
+      await m.query(`UPDATE invoices SET cashier_name = $1 WHERE id = $2`, [cashier.slice(0, 100), invoiceId]);
+      inv.cashier_name = cashier.slice(0, 100);
+    }
+    const chain = await this.lockChain(m, s);
+    const [waiting] = await m.query(
+      `SELECT 1 AS w FROM eims_outbox WHERE company_id IS NOT DISTINCT FROM $1 AND status = 'pending'
+       UNION ALL
+       SELECT 1 FROM invoices WHERE company_id IS NOT DISTINCT FROM $1 AND state = 'posted' AND eims_status = 'queued' AND id <> $2
+          AND (posted_at, created_at) < ($3::timestamptz, $4::timestamptz)
+       LIMIT 1`,
+      [inv.company_id ?? null, invoiceId, inv.posted_at ?? new Date(), inv.created_at ?? new Date()],
+    );
+    if (waiting) {
+      const message = 'MoR did not answer for an earlier document, which is in the WORM queue; this one is sent right after it (the invoice counter chain keeps their order).';
+      await m.query(`UPDATE invoices SET eims_status = 'queued', eims_error_code = 'WAIT', eims_error_message = $1 WHERE id = $2`, [message, invoiceId]);
+      return { status: 'queued', irn: null, message };
+    }
+    const lines = await m.query(`SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY sequence, created_at`, [invoiceId]);
+    if (inv.reversed_invoice_id && !inv.related_irn) {
+      const [o] = await m.query(`SELECT irn FROM invoices WHERE id = $1`, [inv.reversed_invoice_id]);
+      if (o?.irn) {
+        await m.query(`UPDATE invoices SET related_irn = $1 WHERE id = $2`, [o.irn, invoiceId]);
+        inv.related_irn = o.irn;
+      }
+    }
+    const problems = registerProblems(inv, lines, s);
+    if (problems.length) throw new EimsRefusal('LOCAL', `Not sent to MoR, which would refuse it: ${problems.join('; ')}`);
+    const counter = Number(chain.invoice_counter) + 1;
+    const documentDate = inv.posted_at ? new Date(inv.posted_at) : new Date();
+    let payload: Row;
+    try {
+      payload = registerPayload({
+        invoice: inv, lines, settings: s, counter, previousIrn: chain.last_irn ?? null, cashierName: inv.cashier_name ?? 'System', documentDate,
+        paymentTerm: paymentTerm(String(inv.invoice_date).slice(0, 10), inv.due_date ? String(inv.due_date).slice(0, 10) : null),
+      });
+    } catch (e) {
+      throw new EimsRefusal('LOCAL', `The MoR document could not be built: ${(e as Error).message}. Nothing was sent or queued.`);
+    }
+    await m.query(`UPDATE eims_chain_state SET invoice_counter = $1, updated_at = now() WHERE id = $2`, [counter, chain.id]);
+    await m.query(
+      `UPDATE invoices SET eims_status = 'pending', invoice_counter = $1, previous_irn = $2, eims_document_number = $3, eims_document_date = $4,
+              eims_system_number = $5, eims_error_code = NULL, eims_error_message = NULL WHERE id = $6`,
+      [counter, chain.last_irn ?? null, payload.DocumentDetails.DocumentNumber, documentDate, s.system_number, invoiceId],
+    );
+    const job: Job = { kind: 'register', endpoint: '/v1/register', invoice_id: invoiceId, payment_id: null, counter, payload,
+      company_id: inv.company_id ?? null, branch_id: inv.branch_id ?? null };
+    return this.sendNow(audit, m, c, s, job);
+  }
+
+  /** Send a payment's sales receipt (CRV) inside `m`; same rules as registerNow. */
+  async receiptNow(audit: Queryable, m: Queryable, ready: Ready, paymentId: string): Promise<RegisterOutcome | null> {
+    const { s, c } = ready;
+    const [p] = await m.query(
+      `SELECT p.*, i.irn FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.id = $1 FOR UPDATE OF p`, [paymentId],
+    );
+    if (!p || !p.irn || p.state !== 'posted' || p.rrn) return null;
+    await this.lockChain(m, s);
+    const [chain] = await m.query(
+      `UPDATE eims_chain_state SET receipt_counter = receipt_counter + 1, updated_at = now()
+        WHERE company_id IS NOT DISTINCT FROM $1 AND system_number = $2 RETURNING receipt_counter`,
+      [s.company_id ?? null, s.system_number],
+    );
+    const counter = Number(chain?.receipt_counter ?? 1);
+    let payload: Row;
+    try {
+      payload = receiptPayload(p.irn, p);
+    } catch (e) {
+      throw new EimsRefusal('LOCAL', `The MoR receipt could not be built: ${(e as Error).message}. Nothing was sent or queued.`);
+    }
+    await m.query(`UPDATE invoice_payments SET receipt_counter = $1 WHERE id = $2`, [counter, paymentId]);
+    const job: Job = { kind: 'receipt', endpoint: '/v1/receipt/sales', invoice_id: p.invoice_id, payment_id: paymentId, counter, payload,
+      company_id: p.company_id ?? null, branch_id: p.branch_id ?? null };
+    return this.sendNow(audit, m, c, s, job);
+  }
+
+  private async lockChain(m: Queryable, s: Row): Promise<Row> {
+    await m.query(
+      `INSERT INTO eims_chain_state (company_id, system_number) VALUES ($1, $2)
+       ON CONFLICT (COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid), system_number) DO NOTHING`,
+      [s.company_id ?? null, s.system_number],
+    );
+    const [chain] = await m.query(
+      `SELECT * FROM eims_chain_state WHERE company_id IS NOT DISTINCT FROM $1 AND system_number = $2 FOR UPDATE`, [s.company_id ?? null, s.system_number],
+    );
+    return chain ?? { id: null, invoice_counter: 0, receipt_counter: 0, last_irn: null };
+  }
+
+  /** One direct send. MoR's own failure → WORM outbox; MoR's refusal or our fault → EimsRefusal. */
+  private async sendNow(audit: Queryable, m: Queryable, c: MorConnection, s: Row, job: Job): Promise<RegisterOutcome> {
+    const base = { action: job.kind, endpoint: job.endpoint, invoice_id: job.invoice_id, payment_id: job.payment_id, company_id: job.company_id, request: job.payload };
+    let res: Awaited<ReturnType<MorClient['post']>>;
+    try {
+      res = await this.mor.post(c, job.endpoint, job.payload);
+    } catch (e) {
+      if (e instanceof MorUnreachableError) {
+        await this.audit(audit, { ...base, success: false, mor_code: 'OFFLINE', message: e.message });
+        return this.toOutbox(m, job, 'OFFLINE', e.message);
+      }
+      if (e instanceof MorRefusedError) {
+        const msg = morMessage(e.body?.code != null ? String(e.body.code) : null, e.body?.status, e.message || `HTTP ${e.httpStatus}`);
+        await this.audit(audit, { ...base, action: 'login', endpoint: '/auth/login', request: undefined, http_status: e.httpStatus,
+          mor_status: e.body?.status ?? null, mor_code: e.body?.code ?? null, success: false, message: msg, response: e.body });
+        throw new EimsRefusal(e.body?.code != null ? String(e.body.code) : 'AUTH',
+          `MoR refused the sign-in, so nothing was sent or queued. ${msg}. Check the credentials and certificate in E-invoicing settings.`);
+      }
+      const msg = (e as Error).message;
+      await this.audit(audit, { ...base, success: false, mor_code: 'LOCAL', message: msg });
+      throw new EimsRefusal('LOCAL', `The document could not be sent to MoR (${msg}). Nothing was queued; nothing reached MoR.`);
+    }
+    const a = readAnswer(res.body);
+    const refused = res.httpStatus >= 400 || !a.ok;
+    const real = job.kind === 'register' ? a.irn : a.rrn;
+    await this.audit(audit, { ...base, http_status: res.httpStatus, mor_status: a.status, mor_code: a.code, success: !refused && !!real,
+      message: refused ? morMessage(a.code, a.status, a.message ?? `HTTP ${res.httpStatus}`) : real ? `${job.kind === 'register' ? 'IRN' : 'RRN'} ${real}`
+        : `MoR accepted without returning an ${job.kind === 'register' ? 'IRN' : 'RRN'}`,
+      response: res.body, duration_ms: res.durationMs });
+    if (refused) throw new EimsRefusal(a.code ?? a.status ?? String(res.httpStatus), morMessage(a.code, a.status, a.message ?? `HTTP ${res.httpStatus}`));
+    if (!real) {
+      // MoR's fault: never invent a number. The exact document waits in the WORM queue and is asked again.
+      return this.toOutbox(m, job, 'NO_IRN', `MoR accepted the document without returning an ${job.kind === 'register' ? 'IRN' : 'RRN'}`);
+    }
+    await this.markAccepted(m, s, job, a);
+    return { status: 'registered', irn: real, message: null };
+  }
+
+  /** MoR did not answer: the exact payload goes to the WORM outbox (HMAC-signed) and is re-sent unchanged. */
+  private async toOutbox(m: Queryable, job: Job, code: string, reason: string): Promise<RegisterOutcome> {
+    await m.query(
+      `INSERT INTO eims_outbox (kind, endpoint, invoice_id, payment_id, counter, payload, payload_hmac, company_id, branch_id, attempts,
+                                next_attempt_at, last_error_code, last_error)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, now() + make_interval(mins => $10), $11, $12)`,
+      [job.kind, job.endpoint, job.invoice_id, job.payment_id ?? null, job.counter, JSON.stringify(job.payload), this.secrets.hmac(job.payload),
+        job.company_id, job.branch_id, backoffMinutes(1), code, reason.slice(0, 500)],
+    );
+    const message = `${reason}. It is kept unchanged in the WORM queue and sent again automatically.`.slice(0, 500);
+    if (job.kind === 'register') {
+      await m.query(`UPDATE invoices SET eims_status = 'queued', eims_error_code = $1, eims_error_message = $2 WHERE id = $3`, [code, message, job.invoice_id]);
+    } else {
+      await m.query(`UPDATE invoice_payments SET eims_status = 'pending', eims_error_code = $1, eims_error_message = $2 WHERE id = $3`, [code, message, job.payment_id]);
+    }
+    return { status: 'queued', irn: null, message };
+  }
+
+  /** A payment against a registered invoice is sent at once as a MoR sales receipt (CRV). */
+  async afterPayment(tenantId: string, conn: Conn, paymentId: string): Promise<void> {
+    const [p] = await conn.query(
+      `SELECT p.id, p.company_id, i.irn, i.eims_status FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.id = $1`, [paymentId],
+    );
+    if (!p || !(await this.active(conn, p.company_id ?? null))) return;
+    if (p.irn && p.eims_status === 'registered') {
+      await conn.query(`UPDATE invoice_payments SET eims_status = 'pending' WHERE id = $1 AND eims_status = 'not_required'`, [paymentId]);
+    }
+    await this.process(tenantId, conn, p.company_id ?? null);
+  }
+
+  /**
+   * Work the company's queue: first a WORM outbox row that is due (MoR did not answer it before),
+   * then documents waiting behind it in posting order, then pending receipts. Stops at the first
+   * document MoR does not answer, so the counter chain stays in order.
+   */
+  async process(tenantId: string, conn: Conn, companyId: string | null): Promise<void> {
+    const lockKey = this.key(tenantId, companyId);
+    if (this.running.has(lockKey)) return;
+    this.running.add(lockKey);
+    try {
+      const s = await this.active(conn, companyId);
+      if (!s) return;
+      let ready: Ready;
+      try {
+        ready = { s, c: this.connection(tenantId, s) };
+      } catch (e) {
+        const msg = `E-invoicing is not ready: ${(e as Error).message}. Fix it in E-invoicing settings; the waiting documents are sent then.`;
+        this.logger.warn(`${lockKey}: ${msg}`);
+        await conn.query(`UPDATE invoices SET eims_error_code = 'CONFIG', eims_error_message = $1 WHERE company_id IS NOT DISTINCT FROM $2 AND state = 'posted' AND eims_status = 'queued'`,
+          [msg.slice(0, 500), companyId]);
+        return;
+      }
+      for (let guard = 0; guard < 200; guard++) {
+        const [due] = await conn.query(
+          `SELECT * FROM eims_outbox WHERE company_id IS NOT DISTINCT FROM $1 AND status = 'pending' ORDER BY created_at LIMIT 1`, [companyId],
+        );
+        if (due) {
+          if (new Date(due.next_attempt_at).getTime() > Date.now()) return;
+          if (!(await this.deliver(conn, ready.c, s, due))) return;
+          continue;
+        }
+        const [next] = await conn.query(
+          `SELECT id FROM invoices WHERE company_id IS NOT DISTINCT FROM $1 AND state = 'posted' AND eims_status = 'queued' ORDER BY posted_at, created_at LIMIT 1`,
+          [companyId],
+        );
+        if (next) {
+          if ((await this.attempt(conn, ready, 'register', next.id)) === 'queued') return;
+          continue;
+        }
+        const [receipt] = await conn.query(
+          `SELECT p.id FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id
+            WHERE p.company_id IS NOT DISTINCT FROM $1 AND p.state = 'posted' AND p.eims_status = 'pending' AND i.irn IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM eims_outbox x WHERE x.payment_id = p.id AND x.status IN ('pending', 'sent'))
+            ORDER BY p.created_at LIMIT 1`,
+          [companyId],
+        );
+        if (receipt) {
+          if ((await this.attempt(conn, ready, 'receipt', receipt.id)) === 'queued') return;
+          continue;
+        }
+        return;
+      }
+    } finally {
+      this.running.delete(lockKey);
+    }
+  }
+
+  /** Send one waiting document in its own transaction; a refusal is stored on it (code and detail), never queued. */
+  private async attempt(conn: Conn, ready: Ready, kind: 'register' | 'receipt', id: string): Promise<'done' | 'queued'> {
+    try {
+      const r = await conn.transaction((m: Queryable) => (kind === 'register' ? this.registerNow(conn, m, ready, id, null) : this.receiptNow(conn, m, ready, id)));
+      return r?.status === 'queued' ? 'queued' : 'done';
+    } catch (e) {
+      const code = e instanceof EimsRefusal ? e.morCode : 'LOCAL';
+      const detail = e instanceof EimsRefusal ? e.message : `The document could not be sent to MoR: ${(e as Error).message}`;
+      const msg = kind === 'register' ? `${detail} Reset the invoice to draft, fix it and post it again.` : detail;
+      await conn.query(`UPDATE ${kind === 'register' ? 'invoices' : 'invoice_payments'} SET eims_status = 'failed', eims_error_code = $1, eims_error_message = $2 WHERE id = $3`,
+        [code ? String(code).slice(0, 10) : null, msg.slice(0, 500), id]);
+      return 'done';
+    }
+  }
+
+  /**
+   * Re-send one WORM outbox row exactly as it was queued. True when MoR answered (accepted or
+   * refused), false when it still did not (backoff, or given up after MAX_ATTEMPTS).
+   */
+  async deliver(conn: Conn, c: MorConnection, s: Row, row: Row): Promise<boolean> {
+    const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+    if (!this.secrets.verify(payload, row.payload_hmac)) {
+      await conn.query(`UPDATE eims_outbox SET status = 'dead', last_error_code = 'HMAC', last_error = $1, updated_at = now() WHERE id = $2`,
+        ['The queued document was altered; it was not sent', row.id]);
+      await this.markFailed(conn, row, 'HMAC', 'The queued document was altered after it was queued; it was not sent. Contact support.');
+      await this.audit(conn, { action: row.kind, endpoint: row.endpoint, invoice_id: row.invoice_id, payment_id: row.payment_id, outbox_id: row.id,
+        success: false, mor_code: 'HMAC', message: 'Integrity check failed', company_id: row.company_id });
+      return true;
+    }
+    const attempts = Number(row.attempts) + 1;
+    const base = { action: row.kind, endpoint: row.endpoint, invoice_id: row.invoice_id, payment_id: row.payment_id, outbox_id: row.id, company_id: row.company_id, request: payload };
+    try {
+      const res = await this.mor.post(c, row.endpoint, payload);
+      const a = readAnswer(res.body);
+      const refused = res.httpStatus >= 400 || !a.ok;
+      const real = row.kind === 'register' ? a.irn : a.rrn;
+      const message = refused ? morMessage(a.code, a.status, a.message ?? `HTTP ${res.httpStatus}`) : real ? `${row.kind === 'register' ? 'IRN' : 'RRN'} ${real}`
+        : `MoR accepted without returning an ${row.kind === 'register' ? 'IRN' : 'RRN'}`;
+      await this.audit(conn, { ...base, http_status: res.httpStatus, mor_status: a.status, mor_code: a.code, success: !refused && !!real,
+        message, response: res.body, duration_ms: res.durationMs });
+      if (refused) {
+        await conn.query(
+          `UPDATE eims_outbox SET status = 'failed', attempts = $1, last_error_code = $2, last_error = $3, response = $4, updated_at = now() WHERE id = $5`,
+          [attempts, a.code, message.slice(0, 500), JSON.stringify(redact(res.body)), row.id],
+        );
+        await this.markFailed(conn, row, a.code ?? a.status, row.kind === 'register' ? `${message} Reset the invoice to draft, fix it and post it again.` : message);
+        return true;
+      }
+      if (!real) {
+        await this.retryLater(conn, row, attempts, 'NO_IRN', message);
+        return false;
+      }
+      await conn.query(`UPDATE eims_outbox SET status = 'sent', attempts = $1, sent_at = now(), response = $2, updated_at = now() WHERE id = $3`,
+        [attempts, JSON.stringify(redact(res.body)), row.id]);
+      await this.markAccepted(conn, s, row, a);
+      return true;
+    } catch (e) {
+      if (e instanceof MorRefusedError) {
+        // Sign-in refused: the document already waits in the WORM queue (MoR failed it before); it stays, and the message says what to fix.
+        const msg = morMessage(e.body?.code != null ? String(e.body.code) : null, e.body?.status, e.message);
+        await this.audit(conn, { ...base, action: 'login', endpoint: '/auth/login', request: undefined, http_status: e.httpStatus, mor_code: e.body?.code ?? null,
+          success: false, message: msg });
+        await this.retryLater(conn, row, attempts, 'AUTH', `MoR refused the sign-in: ${msg}. Check E-invoicing settings`);
+        return false;
+      }
+      const msg = e instanceof MorUnreachableError ? e.message : `Sending failed: ${(e as Error).message}`;
+      await this.audit(conn, { ...base, success: false, message: msg });
+      await this.retryLater(conn, row, attempts, e instanceof MorUnreachableError ? 'OFFLINE' : 'ERROR', msg);
+      return false;
+    }
+  }
+
+  private async retryLater(conn: Queryable, row: Row, attempts: number, code: string, msg: string) {
+    if (attempts >= MAX_ATTEMPTS) {
+      await conn.query(`UPDATE eims_outbox SET status = 'dead', attempts = $1, last_error_code = $2, last_error = $3, updated_at = now() WHERE id = $4`,
+        [attempts, code, msg.slice(0, 500), row.id]);
+      // The counter stays used: MoR may have received it. Retry re-sends the same document.
+      if (row.kind === 'register') {
+        await conn.query(`UPDATE invoices SET eims_status = 'failed', eims_error_code = $1, eims_error_message = $2 WHERE id = $3`,
+          [code, `MoR did not answer after ${MAX_ATTEMPTS} tries (${msg}). Check the connection, then retry.`.slice(0, 500), row.invoice_id]);
+      } else if (row.payment_id) {
+        await conn.query(`UPDATE invoice_payments SET eims_status = 'failed', eims_error_code = $1, eims_error_message = $2 WHERE id = $3`,
+          [code, msg.slice(0, 500), row.payment_id]);
+      }
+      return;
+    }
+    await conn.query(
+      `UPDATE eims_outbox SET attempts = $1, next_attempt_at = now() + make_interval(mins => $2), last_error_code = $3, last_error = $4, updated_at = now()
+        WHERE id = $5`,
+      [attempts, backoffMinutes(attempts), code, msg.slice(0, 500), row.id],
+    );
+    if (row.kind === 'register') {
+      await conn.query(`UPDATE invoices SET eims_status = 'queued', eims_error_code = $1, eims_error_message = $2 WHERE id = $3 AND eims_status IN ('pending', 'queued')`,
+        [code, `In the WORM queue: ${msg}. Sent again automatically.`.slice(0, 500), row.invoice_id]);
+    }
+  }
+
+  /** MoR refused a queued document: store its code and detail; a refused registration gives its counter back. */
+  private async markFailed(conn: Queryable, row: Row, code: string | null, msg: string) {
+    if (row.kind === 'register') {
+      await conn.query(`UPDATE invoices SET eims_status = 'failed', eims_error_code = $1, eims_error_message = $2 WHERE id = $3`,
+        [code ? String(code).slice(0, 10) : null, msg.slice(0, 500), row.invoice_id]);
+      await conn.query(
+        `UPDATE eims_chain_state SET invoice_counter = invoice_counter - 1, updated_at = now()
+          WHERE company_id IS NOT DISTINCT FROM $1 AND invoice_counter = $2`,
+        [row.company_id ?? null, row.counter],
+      );
+    } else if (row.payment_id) {
+      await conn.query(`UPDATE invoice_payments SET eims_status = 'failed', eims_error_code = $1, eims_error_message = $2 WHERE id = $3`,
+        [code ? String(code).slice(0, 10) : null, msg.slice(0, 500), row.payment_id]);
+    }
+  }
+
+  /** Store what MoR returned. Only called with MoR's own IRN / RRN; the QR carries MoR's signed QR or that IRN. */
+  private async markAccepted(conn: Queryable, s: Row, row: Row, a: ReturnType<typeof readAnswer>) {
+    if (row.kind === 'register') {
+      if (!a.irn) throw new Error('markAccepted without an IRN from MoR');
+      await conn.query(
+        `UPDATE invoices SET irn = $1, eims_status = 'registered', eims_ack_date = COALESCE($2::timestamptz, now()), eims_signed_qr = $3,
+                eims_error_code = NULL, eims_error_message = NULL WHERE id = $4`,
+        [a.irn, a.ackDate && !Number.isNaN(Date.parse(a.ackDate)) ? a.ackDate : null, a.qr ?? a.irn, row.invoice_id],
+      );
+      await conn.query(
+        `UPDATE eims_chain_state SET last_irn = $1, updated_at = now() WHERE company_id IS NOT DISTINCT FROM $2 AND system_number = $3`,
+        [a.irn, s.company_id ?? null, s.system_number],
+      );
+      // Payments made while it waited become receipts now.
+      await conn.query(`UPDATE invoice_payments SET eims_status = 'pending' WHERE invoice_id = $1 AND state = 'posted' AND eims_status = 'not_required'`,
+        [row.invoice_id]);
+    } else if (row.payment_id) {
+      if (!a.rrn) throw new Error('markAccepted without an RRN from MoR');
+      await conn.query(
+        `UPDATE invoice_payments SET rrn = $1, eims_status = 'registered', eims_registered_at = now(), eims_error_code = NULL, eims_error_message = NULL WHERE id = $2`,
+        [a.rrn, row.payment_id],
+      );
+      await conn.query(`UPDATE eims_chain_state SET last_rrn = $1 WHERE company_id IS NOT DISTINCT FROM $2 AND system_number = $3`,
+        [a.rrn, s.company_id ?? null, s.system_number]);
+    }
+  }
+
+  /**
+   * Send again a document MoR did not answer (re-sent exactly as queued) or one that was refused
+   * while it waited (checked again, new counter). Throws with MoR's code and detail if refused again.
+   */
+  async retry(ctx: CatalogContext, invoiceId: string) {
+    const { conn, scope } = await this.open(ctx);
+    const [inv] = await conn.query(`SELECT id, company_id, branch_id, eims_status, state FROM invoices WHERE id = $1`, [invoiceId]);
+    if (!inv || !isVisible(scope, inv.company_id, inv.branch_id)) throw new NotFoundException('That invoice was not found');
+    if (inv.state !== 'posted' || !['failed', 'queued'].includes(inv.eims_status)) throw new BadRequestException('Only a posted document waiting for or refused by MoR can be retried');
+    const [dead] = await conn.query(`SELECT id FROM eims_outbox WHERE invoice_id = $1 AND kind = 'register' AND status = 'dead' ORDER BY created_at DESC LIMIT 1`, [invoiceId]);
+    if (dead) {
+      await conn.query(`UPDATE eims_outbox SET status = 'pending', next_attempt_at = now(), updated_at = now() WHERE id = $1`, [dead.id]);
+      await conn.query(`UPDATE invoices SET eims_status = 'queued' WHERE id = $1`, [invoiceId]);
+    } else {
+      await conn.query(`UPDATE eims_outbox SET next_attempt_at = now(), updated_at = now() WHERE invoice_id = $1 AND status = 'pending'`, [invoiceId]);
+      await conn.query(`UPDATE invoices SET eims_status = 'queued', eims_error_code = NULL, eims_error_message = NULL WHERE id = $1 AND eims_status = 'failed'`, [invoiceId]);
+    }
+    await this.process(ctx.tenantId, conn, inv.company_id ?? null);
+    const [after] = await conn.query(`SELECT eims_status, irn, eims_error_code, eims_error_message FROM invoices WHERE id = $1`, [invoiceId]);
+    if (after?.eims_status === 'failed') throw new EimsRefusal(after.eims_error_code ?? null, after.eims_error_message ?? 'MoR refused the document');
+    return after;
+  }
+
+  /** Cancel a registered document at MoR (reason 1-4; 4 needs a remark). Throws when MoR refuses or is unreachable. */
+  async cancelAtMor(tenantId: string, conn: Conn, inv: Row, reasonCode: number, remark: string | null, userId: string | null): Promise<void> {
+    const s = await this.active(conn, inv.company_id ?? null);
+    if (!s) throw new BadRequestException('E-invoicing is not switched on for this company');
+    const c = this.connection(tenantId, s);
+    const payload = cancelPayload(inv.irn, reasonCode, remark);
+    const base = { action: 'cancel', endpoint: '/v1/cancel', invoice_id: inv.id, company_id: inv.company_id ?? null, request: payload, user_id: userId };
+    try {
+      const res = await this.mor.post(c, '/v1/cancel', payload);
+      const a = readAnswer(res.body);
+      const refused = res.httpStatus >= 400 || !a.ok;
+      await this.audit(conn, { ...base, http_status: res.httpStatus, mor_status: a.status, mor_code: a.code, success: !refused,
+        message: refused ? morMessage(a.code, a.status, a.message) : 'Cancelled at MoR', response: res.body, duration_ms: res.durationMs });
+      if (refused) throw new BadRequestException(morMessage(a.code, a.status, a.message));
+    } catch (e) {
+      if (e instanceof BadRequestException) throw e;
+      const msg = e instanceof MorRefusedError ? morMessage(String(e.body?.code ?? ''), e.body?.status, e.message) : (e as Error).message;
+      await this.audit(conn, { ...base, success: false, message: msg });
+      throw new BadRequestException(`${msg}. The invoice was not cancelled; try again when MoR answers.`);
+    }
+  }
+
+  /** Every minute (cron): send what is due for every company of the tenant. */
+  async processTenant(tenantId: string): Promise<void> {
+    const conn: Conn = await this.databaseService.getTenantConnectionById(tenantId);
+    const companies: Row[] = await conn.query(
+      `SELECT DISTINCT company_id FROM (
+         SELECT company_id FROM eims_outbox WHERE status = 'pending' AND next_attempt_at <= now()
+         UNION SELECT company_id FROM invoices WHERE state = 'posted' AND eims_status = 'queued'
+         UNION SELECT company_id FROM invoice_payments WHERE state = 'posted' AND eims_status = 'pending') x`,
+    ).catch(() => []);
+    for (const { company_id } of companies) {
+      await this.process(tenantId, conn, company_id ?? null).catch((e: unknown) => this.logger.error(`E-invoicing queue failed for ${tenantId}: ${(e as Error).message}`));
+    }
+  }
+
+  private rethrow(e: unknown): never {
+    const err = e as { code?: string; message?: string };
+    if (err?.code === '23514' && err.message && !err.message.startsWith('new row')) throw new BadRequestException(err.message);
+    if (err?.code === '23514') throw new BadRequestException('A value is not in the format MoR expects (seller TIN: 10 digits)');
+    throw e;
+  }
+}
+
+/** Remove anything that looks like a secret or token before it is stored in the audit log. */
+export function redact(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(redact);
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, val]) =>
+      [k, /secret|token|password|apikey|api_key|signature|certificate|privatekey|private_key/i.test(k) ? '***' : redact(val)]));
+  }
+  return v;
+}

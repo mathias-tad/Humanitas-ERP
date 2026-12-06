@@ -8,15 +8,21 @@ import {
 } from '../../common/records/record-scope';
 import { cleanTags, duplicateReason, emailKey, normalizeTin, phoneKey, type DuplicateCandidate } from './contacts.rules';
 import type {
-  ContactCategoryDto, ContactInteractionDto, ContactPersonDto, CreateContactDto, DuplicatesQueryDto, ListContactsQueryDto,
-  UpdateContactCategoryDto, UpdateContactDto,
+  ContactCategoryDto, ContactInteractionDto, ContactPersonDto, CreateContactDto, CustomerDetailsDto, DuplicatesQueryDto, ListContactsQueryDto,
+  QuickCustomerDto, UpdateContactCategoryDto, UpdateContactDto,
 } from './dto/contacts.dto';
+
+/** The buyer details a seller may enter while selling (Sales, invoices, POS). */
+export const CUSTOMER_DETAIL_FIELDS = [
+  'legal_name', 'tin', 'vat_number', 'sub_tin', 'phone', 'mobile', 'email', 'region', 'city', 'subcity', 'woreda', 'zone', 'kebele', 'house_number',
+] as const;
 
 /** Fields shown on the contact timeline (featureslist §30). */
 export const CONTACT_TRACKED_FIELDS: Record<string, string> = {
   name: 'Name', legal_name: 'Legal name', contact_type: 'Type', code: 'Code', parent_name: 'Company', job_title: 'Job title',
   is_primary_contact: 'Primary contact', tin: 'TIN', vat_number: 'VAT number', phone: 'Phone', mobile: 'Mobile', email: 'Email',
   website: 'Website', region: 'Region', city: 'City', subcity: 'Sub-city', woreda: 'Woreda', street: 'Street',
+  zone: 'Zone', kebele: 'Kebele', house_number: 'House number', sub_tin: 'Sub-TIN',
   category_name: 'Category', tags: 'Tags', is_customer: 'Customer', is_vendor: 'Vendor', price_list_name: 'Price list',
   credit_limit: 'Credit limit', payment_terms_days: 'Payment terms (days)', account_manager_name: 'Account manager',
   notes: 'Notes', is_active: 'Active',
@@ -24,7 +30,8 @@ export const CONTACT_TRACKED_FIELDS: Record<string, string> = {
 
 const COLUMNS = [
   'code', 'contact_type', 'parent_id', 'is_primary_contact', 'job_title', 'name', 'legal_name', 'tin', 'vat_number', 'phone', 'mobile',
-  'email', 'website', 'country', 'region', 'city', 'subcity', 'woreda', 'street', 'category_id', 'tags', 'is_customer', 'is_vendor',
+  'email', 'website', 'country', 'region', 'city', 'subcity', 'woreda', 'street', 'zone', 'kebele', 'house_number', 'sub_tin',
+  'category_id', 'tags', 'is_customer', 'is_vendor',
   'price_list_id', 'credit_limit', 'payment_terms_days', 'account_manager_id', 'notes', 'company_id', 'branch_id',
 ] as const;
 type Column = (typeof COLUMNS)[number];
@@ -159,6 +166,50 @@ export class ContactsService {
     return this.get(ctx, id);
   }
 
+  /** A customer created in place from a sale, invoice or POS: only the name, type and buyer details. */
+  async createCustomer(ctx: CatalogContext, dto: QuickCustomerDto) {
+    const picked: Record<string, unknown> = { name: dto.name, contact_type: dto.contact_type, is_customer: true, allow_duplicate: dto.allow_duplicate };
+    for (const f of CUSTOMER_DETAIL_FIELDS) if (dto[f] !== undefined) picked[f] = dto[f];
+    return this.create(ctx, picked as unknown as CreateContactDto);
+  }
+
+  /**
+   * Fill in a customer's missing buyer details while selling. Only empty fields are set; a field
+   * that already holds something else is refused (changing it needs edit_contacts).
+   */
+  async completeCustomer(ctx: CatalogContext, id: string, dto: CustomerDetailsDto) {
+    const { conn, scope } = await this.open(ctx);
+    const before = await this.findVisible(conn, scope, id);
+    const given: Record<string, unknown> = {};
+    for (const f of CUSTOMER_DETAIL_FIELDS) if (dto[f] !== undefined) given[f] = dto[f];
+    const row = this.clean(given as Partial<CreateContactDto>);
+    const set: Row = {};
+    const taken: string[] = [];
+    for (const [c, v] of Object.entries(row) as [Column, unknown][]) {
+      if (v === null || v === undefined) continue;
+      const old = (before as Record<string, unknown>)[c];
+      const empty = old === null || old === undefined || String(old).trim() === '';
+      if (empty) set[c] = v;
+      else if (String(old).trim().toLowerCase() !== String(v).trim().toLowerCase()) taken.push(CONTACT_TRACKED_FIELDS[c] ?? c);
+    }
+    if (taken.length) {
+      throw new BadRequestException(`${before.name} already has a ${taken.join(', ')}; changing it needs someone who may edit contacts`);
+    }
+    if (set.tin) await this.refuseSameTin(conn, scope, set.tin as string, id);
+    const cols = Object.keys(set) as Column[];
+    if (!cols.length) return this.get(ctx, id);
+    await conn.query(
+      `UPDATE contacts SET ${cols.map((c, i) => `${c} = $${i + 1}`).join(', ')}, updated_by = $${cols.length + 1}, updated_at = now() WHERE id = $${cols.length + 2}`,
+      [...cols.map((c) => set[c]), ctx.user?.sub ?? null, id],
+    ).catch((e: unknown) => this.rethrow(e));
+    await this.timeline.record(ctx.tenantId, {
+      entityType: 'contact', entityId: id, eventType: 'updated', moduleKey: 'contacts',
+      summary: `Customer details filled in while selling: ${cols.map((c) => CONTACT_TRACKED_FIELDS[c] ?? c).join(', ')}`,
+      actorId: ctx.user?.sub, client: ctx.client,
+    });
+    return this.get(ctx, id);
+  }
+
   async update(ctx: CatalogContext, id: string, dto: UpdateContactDto) {
     const { conn, scope } = await this.open(ctx);
     const before = await this.findVisible(conn, scope, id);
@@ -244,7 +295,8 @@ export class ContactsService {
       `${DETAIL_SQL} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY lower(c.name) LIMIT 50000`, params,
     );
     const cols = ['code', 'name', 'contact_type', 'parent_name', 'job_title', 'is_customer', 'is_vendor', 'legal_name', 'tin', 'vat_number',
-      'phone', 'mobile', 'email', 'website', 'region', 'city', 'subcity', 'woreda', 'street', 'category_name', 'tags', 'price_list_name',
+      'phone', 'mobile', 'email', 'website', 'region', 'city', 'subcity', 'woreda', 'street', 'zone', 'kebele', 'house_number', 'sub_tin',
+      'category_name', 'tags', 'price_list_name',
       'credit_limit', 'payment_terms_days', 'account_manager_name', 'primary_contact', 'is_active'];
     const lines = [cols.join(',')];
     for (const r of rows) lines.push(cols.map((c) => csvCell(Array.isArray(r[c]) ? r[c].join('; ') : r[c])).join(','));

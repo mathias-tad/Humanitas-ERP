@@ -7,8 +7,10 @@
  */
 export const ORDER_STATES = ['draft', 'sent', 'sale', 'done', 'cancel'] as const;
 export type OrderState = (typeof ORDER_STATES)[number];
-export const TRANSACTION_TYPES = ['B2C', 'B2B', 'B2G'] as const;
-export type TransactionType = (typeof TRANSACTION_TYPES)[number];
+// One list of MoR transaction types for Sales, Invoicing and POS (Sales builds on Invoicing).
+export { TRANSACTION_TYPES, defaultTransactionType } from '../invoicing/invoicing.rules';
+export type { TransactionType } from '../invoicing/invoicing.rules';
+import type { TransactionType } from '../invoicing/invoicing.rules';
 export const TAX_CODES = ['VAT15', 'VAT0', 'VATEX', 'TOT2', 'TOT10'] as const;
 export const DISPLAY_TYPES = ['section', 'note'] as const;
 export const CREDIT_CHECKS = ['off', 'warn', 'block'] as const;
@@ -46,10 +48,6 @@ export function statesOfKind(kind?: string): OrderState[] | null {
   return null;
 }
 
-/** B2B when the customer has a TIN, else B2C; B2G is chosen on the order (government buyers). */
-export function defaultTransactionType(customer: { tin?: string | null }): TransactionType {
-  return customer.tin ? 'B2B' : 'B2C';
-}
 
 /** A quotation's expiry: order day + the company's validity days (0 = no expiry). */
 export function validityDate(orderDay: string, days: number): string | null {
