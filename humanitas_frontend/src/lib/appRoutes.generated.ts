@@ -148,6 +148,7 @@ export const APP_ROUTES: string[] = [
   '/sales/invoices',
   '/sales/orders',
   '/sales/orders/:id',
+  '/sales/orders/:id/print',
   '/sales/orders/new',
   '/sales/quotations',
   '/sales/settings',

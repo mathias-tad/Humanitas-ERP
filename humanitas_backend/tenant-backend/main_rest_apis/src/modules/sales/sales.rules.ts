@@ -178,3 +178,18 @@ export function invoiceProblem(state: string, lines: { qty: number; left: number
   }
   return null;
 }
+
+export interface OrderDocumentTitle {
+  am: string;
+  en: string;
+  label: string;
+  cancelled: boolean;
+}
+
+/** Printed document title by order state (draft/sent = Quotation, sale/done = Sales Order, cancel = same + CANCELLED). */
+export function orderDocumentTitle(state: string, confirmedAt?: unknown): OrderDocumentTitle {
+  const isOrder = state === 'sale' || state === 'done' || (state === 'cancel' && Boolean(confirmedAt));
+  const am = isOrder ? 'የሽያጭ ትዕዛዝ' : 'ዋጋ ማቅረቢያ';
+  const en = isOrder ? 'Sales Order' : 'Quotation';
+  return { am, en, label: `${am} / ${en}`, cancelled: state === 'cancel' };
+}

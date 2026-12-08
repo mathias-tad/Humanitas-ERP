@@ -52,8 +52,8 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 26 | 35 | 43% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
-| 41. Printing & Printer Integration | 21 | 2 | 19 | 10% |
-| **TOTAL** | **1305** | **661** | **644** | **51%** |
+| 41. Printing & Printer Integration | 22 | 3 | 19 | 14% |
+| **TOTAL** | **1306** | **662** | **644** | **51%** |
 
 ---
 
@@ -1726,7 +1726,8 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **Documents That Print**:
   - [x] Invoices, credit notes and cash receipt vouchers in the MoR layout (A4, web: print or save as PDF).
   - [x] Product barcode and price labels (§1).
-  - [ ] Quotations and sales orders, delivery slips, picking lists and packing slips (§2, §4).
+  - [x] Quotations and sales orders in the MoR layout (A4, web and mobile PDF, both calendars, amount in words, no IRN/QR) (§4).
+  - [ ] Delivery slips, picking lists and packing slips (§2, §4).
   - [ ] Purchase orders and goods received notes (§3).
   - [ ] POS receipts (thermal 58/80 mm, with IRN and QR after MoR answers) and X/Z reports (§5).
   - [ ] Kitchen and bar tickets (§5).

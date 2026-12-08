@@ -1,16 +1,17 @@
 import 'reflect-metadata';
 import * as fs from 'fs';
 import * as path from 'path';
-import { BadRequestException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { DatabaseService } from '../database/database.service';
 import type { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import type { PriceListsService } from '../products/price-lists.service';
+import type { InvoicesService } from '../invoicing/invoices.service';
 import { SalesOrdersService } from './sales.service';
 import type { SalesTaxClient } from './sales-tax.client';
 import {
-  changesPrice, creditProblem, defaultTransactionType, deliveryStatus, linesProblem, statesOfKind, transitionProblem, validityDate,
+  changesPrice, creditProblem, defaultTransactionType, deliveryStatus, linesProblem, orderDocumentTitle, statesOfKind, transitionProblem, validityDate,
 } from './sales.rules';
 import { ALL_SALES_PERMISSIONS, SALES_EMPLOYEE_PERMISSIONS, SALES_MANAGER_PERMISSIONS } from './sales.permissions';
 import { SaleStockService } from '../sale-stock/sale-stock.service';
@@ -85,7 +86,13 @@ function build(conn: ReturnType<typeof fakeConn>, opts: { engineDown?: boolean }
     }),
   } as unknown as SalesTaxClient;
   const hooks = new ModuleHooksService();
-  return { service: new SalesOrdersService(db, timeline, prices, taxes, hooks), hooks, timeline, taxes, prices, db };
+  const invoices = {
+    sellerFor: jest.fn(async () => ({
+      legal_name: 'Seller PLC', trade_name: null, tin: '0099887766', vat_number: 'VAT-1',
+      city: 'Addis Ababa', phone: '+251911000000', email: 'sales@seller.et',
+    })),
+  } as unknown as InvoicesService;
+  return { service: new SalesOrdersService(db, timeline, prices, taxes, hooks, invoices), hooks, timeline, taxes, prices, db, invoices };
 }
 
 const orderRow = (over: Record<string, unknown> = {}) => ({
@@ -377,5 +384,36 @@ describe('Sales <-> Inventory bridge', () => {
     expect(hooks.handlers('sale.cancel')).toEqual(['sale_stock']);
     expect(hooks.handlers('sale.cancelled')).toEqual(['sale_stock']);
     expect(hooks.handlers('inventory.transfer.done')).toEqual(['sale_stock']);
+  });
+});
+
+describe('Sales order printing', () => {
+  it('picks the bilingual document title from the order state and cancelled flag', () => {
+    expect(orderDocumentTitle('draft')).toEqual({ am: 'ዋጋ ማቅረቢያ', en: 'Quotation', label: 'ዋጋ ማቅረቢያ / Quotation', cancelled: false });
+    expect(orderDocumentTitle('sent')).toEqual({ am: 'ዋጋ ማቅረቢያ', en: 'Quotation', label: 'ዋጋ ማቅረቢያ / Quotation', cancelled: false });
+    expect(orderDocumentTitle('sale')).toEqual({ am: 'የሽያጭ ትዕዛዝ', en: 'Sales Order', label: 'የሽያጭ ትዕዛዝ / Sales Order', cancelled: false });
+    expect(orderDocumentTitle('done')).toEqual({ am: 'የሽያጭ ትዕዛዝ', en: 'Sales Order', label: 'የሽያጭ ትዕዛዝ / Sales Order', cancelled: false });
+    expect(orderDocumentTitle('cancel', null)).toEqual({ am: 'ዋጋ ማቅረቢያ', en: 'Quotation', label: 'ዋጋ ማቅረቢያ / Quotation', cancelled: true });
+    expect(orderDocumentTitle('cancel', '2026-12-06T10:00:00Z')).toEqual({ am: 'የሽያጭ ትዕዛዝ', en: 'Sales Order', label: 'የሽያጭ ትዕዛዝ / Sales Order', cancelled: true });
+  });
+
+  it('returns the order, lines, seller block and document title without IRN/QR', async () => {
+    const line = { id: 'l1', product_id: 'p1', product_name: 'Teff', name: 'Teff 50kg', quantity: '2', unit_price: '50', discount_percent: '0', tax_code: 'VAT15', pre_tax_value: '100', tax_amount: '15', total: '115', uom_name: 'kg' };
+    const conn = fakeConn(common(orderRow({ state: 'sale', confirmed_at: '2026-12-06T10:00:00Z' }), [line]));
+    const { service, invoices } = build(conn);
+    const out = await service.printData(admin, 'o1');
+    expect((invoices.sellerFor as jest.Mock)).toHaveBeenCalledWith(conn, 'c1');
+    expect(out.seller).toMatchObject({ legal_name: 'Seller PLC', tin: '0099887766' });
+    expect(out.document_title).toEqual({ am: 'የሽያጭ ትዕዛዝ', en: 'Sales Order', label: 'የሽያጭ ትዕዛዝ / Sales Order', cancelled: false });
+    expect(out.lines).toHaveLength(1);
+    expect((out as Record<string, unknown>).irn).toBeUndefined();
+    expect((out as Record<string, unknown>).eims_signed_qr).toBeUndefined();
+  });
+
+  it('refuses printing an order outside the user company or salesperson scope', async () => {
+    const conn = fakeConn(common(orderRow({ salesperson_id: 'u1', created_by: 'u1', company_id: 'c1' }), []));
+    const { service } = build(conn);
+    // A salesperson who may see only their own orders cannot print someone else's.
+    await expect(service.printData(seller(), 'o1')).rejects.toThrow(NotFoundException);
   });
 });

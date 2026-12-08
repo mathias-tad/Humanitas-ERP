@@ -1,6 +1,8 @@
 /// Sales quotations and orders (/sales/orders, featureslist §4).
 library;
 
+import '../../invoicing/models/invoicing_models.dart';
+
 double _d(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? 0);
 String? _s(dynamic v) => v == null || v.toString().isEmpty ? null : v.toString();
 
@@ -81,8 +83,10 @@ class SalesOrderLine {
   final double unitPrice;
   final double discountPercent;
   final String? taxCode;
+  final double taxAmount;
   final double preTaxValue;
   final double qtyDelivered;
+  final String? uomName;
 
   const SalesOrderLine({
     this.id,
@@ -95,8 +99,10 @@ class SalesOrderLine {
     this.unitPrice = 0,
     this.discountPercent = 0,
     this.taxCode,
+    this.taxAmount = 0,
     this.preTaxValue = 0,
     this.qtyDelivered = 0,
+    this.uomName,
   });
 
   factory SalesOrderLine.fromJson(Map<String, dynamic> j) => SalesOrderLine(
@@ -110,8 +116,10 @@ class SalesOrderLine {
         unitPrice: _d(j['unit_price']),
         discountPercent: _d(j['discount_percent']),
         taxCode: _s(j['tax_code']),
+        taxAmount: _d(j['tax_amount']),
         preTaxValue: _d(j['pre_tax_value']),
         qtyDelivered: _d(j['qty_delivered']),
+        uomName: _s(j['uom_name']),
       );
 
   bool get isProduct => displayType == null;
@@ -137,10 +145,25 @@ class SalesOrderLine {
 class SalesOrderDetail {
   final SalesOrderRow row;
   final String? customerId;
+  final String? customerTin;
+  final String? customerVatNumber;
+  final String? customerPhone;
+  final String? customerEmail;
+  final String? customerRegion;
+  final String? customerCity;
+  final String? customerSubcity;
+  final String? customerWoreda;
+  final String? customerKebele;
+  final String? customerHouseNumber;
+  final String? customerZone;
   final String transactionType;
   final String? priceListName;
   final String? customerReference;
   final DateTime? commitmentDate;
+  final DateTime? confirmedAt;
+  final int paymentTermsDays;
+  final String? notes;
+  final String? terms;
   final double untaxed;
   final double tax;
   final double vatWithheld;
@@ -152,10 +175,25 @@ class SalesOrderDetail {
   const SalesOrderDetail({
     required this.row,
     this.customerId,
+    this.customerTin,
+    this.customerVatNumber,
+    this.customerPhone,
+    this.customerEmail,
+    this.customerRegion,
+    this.customerCity,
+    this.customerSubcity,
+    this.customerWoreda,
+    this.customerKebele,
+    this.customerHouseNumber,
+    this.customerZone,
     this.transactionType = 'B2C',
     this.priceListName,
     this.customerReference,
     this.commitmentDate,
+    this.confirmedAt,
+    this.paymentTermsDays = 0,
+    this.notes,
+    this.terms,
     this.untaxed = 0,
     this.tax = 0,
     this.vatWithheld = 0,
@@ -168,10 +206,27 @@ class SalesOrderDetail {
   factory SalesOrderDetail.fromJson(Map<String, dynamic> j) => SalesOrderDetail(
         row: SalesOrderRow.fromJson(j),
         customerId: _s(j['customer_id']),
+        customerTin: _s(j['customer_tin']),
+        customerVatNumber: _s(j['customer_vat_number']),
+        customerPhone: _s(j['customer_phone']),
+        customerEmail: _s(j['customer_email']),
+        customerRegion: _s(j['customer_region']),
+        customerCity: _s(j['customer_city']),
+        customerSubcity: _s(j['customer_subcity']),
+        customerWoreda: _s(j['customer_woreda']),
+        customerKebele: _s(j['customer_kebele']),
+        customerHouseNumber: _s(j['customer_house_number']),
+        customerZone: _s(j['customer_zone']),
         transactionType: j['transaction_type']?.toString() ?? 'B2C',
         priceListName: _s(j['price_list_name']),
         customerReference: _s(j['customer_reference']),
         commitmentDate: DateTime.tryParse(j['commitment_date']?.toString() ?? ''),
+        confirmedAt: DateTime.tryParse(j['confirmed_at']?.toString() ?? ''),
+        paymentTermsDays: (j['payment_terms_days'] is num)
+            ? (j['payment_terms_days'] as num).toInt()
+            : int.tryParse(j['payment_terms_days']?.toString() ?? '0') ?? 0,
+        notes: _s(j['notes']),
+        terms: _s(j['terms']),
         untaxed: _d(j['amount_untaxed']),
         tax: _d(j['amount_tax']),
         vatWithheld: _d(j['amount_vat_withheld']),
@@ -188,6 +243,21 @@ class SalesOrderDetail {
         if (row.state == 'cancel' && can('edit_sales_orders')) 'draft',
         if (row.state != 'cancel' && row.state != 'done' && can('cancel_sales_orders')) 'cancel',
       ];
+}
+
+class SalesOrderPrintData {
+  final SalesOrderDetail order;
+  final InvoiceSeller seller;
+
+  const SalesOrderPrintData({required this.order, required this.seller});
+
+  factory SalesOrderPrintData.fromJson(Map<String, dynamic> j) {
+    final sellerMap = j['seller'] is Map<String, dynamic> ? j['seller'] as Map<String, dynamic> : const <String, dynamic>{};
+    return SalesOrderPrintData(
+      order: SalesOrderDetail.fromJson(j),
+      seller: InvoiceSeller.fromJson(sellerMap),
+    );
+  }
 }
 
 class SalesOrderPage {

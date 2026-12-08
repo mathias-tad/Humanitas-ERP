@@ -16,10 +16,10 @@ import {
  */
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const gcDate = (d: Date) => `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
-const time = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-const localIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const words = (n: number, currency: string) => amountInWords(Math.max(0, n), (['ETB', 'USD', 'EUR'].includes(currency) ? currency : 'ETB') as 'ETB' | 'USD' | 'EUR', 'en');
+export const gcDate = (d: Date) => `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+export const time = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+export const localIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const words = (n: number, currency: string) => amountInWords(Math.max(0, n), (['ETB', 'USD', 'EUR'].includes(currency) ? currency : 'ETB') as 'ETB' | 'USD' | 'EUR', 'en');
 
 export const PRINT_CSS = `
 @page { size: A4; margin: 10mm; }
@@ -39,7 +39,11 @@ export const PRINT_CSS = `
   .no-print { display: none !important; }
 }`;
 
-function Header({ seller, rows, title, subtitle, type }: { seller: Seller; rows: [string, string][]; title: { am: string; en: string }; subtitle?: string; type: string }) {
+export function Header({
+  seller, rows, title, subtitle, type, typeLabel = 'የሽያጭ አይነት / Sales Receipt Type',
+}: {
+  seller: Seller; rows: [string, string][]; title: { am: string; en: string }; subtitle?: string; type: string; typeLabel?: string;
+}) {
   return (
     <>
       <div className="box" style={{ display: 'grid', gridTemplateColumns: '1fr 62mm' }}>
@@ -60,14 +64,14 @@ function Header({ seller, rows, title, subtitle, type }: { seller: Seller; rows:
         <div style={{ fontWeight: 700, fontSize: 11 }}>{title.am}</div>
         <div>{title.en}</div>
         {subtitle && <div style={{ color: '#444' }}>{subtitle}</div>}
-        <div style={{ fontWeight: 700 }}>የሽያጭ አይነት / Sales Receipt Type: {type}</div>
+        <div style={{ fontWeight: 700 }}>{typeLabel}: {type}</div>
       </div>
       <div className="gold" />
     </>
   );
 }
 
-function Party({ role, name, rows }: { role: 'from' | 'to'; name: string; rows: [string, string | null | undefined][] }) {
+export function Party({ role, name, rows }: { role: 'from' | 'to'; name: string; rows: [string, string | null | undefined][] }) {
   return (
     <div className="box" style={{ padding: 6 }}>
       <div style={{ marginBottom: 4 }}>
@@ -83,7 +87,7 @@ function Party({ role, name, rows }: { role: 'from' | 'to'; name: string; rows: 
   );
 }
 
-function sellerRows(s: Seller): [string, string | null | undefined][] {
+export function sellerRows(s: Seller): [string, string | null | undefined][] {
   return [
     ["የሻጭ የግብር ከፋይ መለያ ቁጥር / Seller's TIN", s.tin], ["የሻጭ ተ.እ.ታ ቁጥር / Seller's VAT Reg.No", s.vat_number],
     ['ንዑስ/ቁ / Sub-TIN', s.sub_tin], ['ለተ.እ.ታ የተመዘገበበት ቀን / Date of VAT Registration', s.vat_registered_on ? gcDate(new Date(`${s.vat_registered_on.slice(0, 10)}T00:00:00`)) : null],
@@ -119,16 +123,16 @@ function Irn({ label, irn, system, internal, qr }: { label: string; irn: string 
   );
 }
 
-function Footer({ seller, printedAt }: { seller: Seller; printedAt: Date }) {
+export function Footer({ seller, printedAt, note }: { seller: Seller; printedAt: Date; note?: string }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#777', borderTop: '1px solid #ddd', paddingTop: 4, marginTop: 24 }}>
-      <span>Powered by {na(seller.legal_name)}</span>
+      <span>{note ?? `Powered by ${na(seller.legal_name)}`}</span>
       <span>Printed: {gcDate(printedAt)} {time(printedAt).slice(0, 5)}</span>
     </div>
   );
 }
 
-function TotalRow({ label, value, strong }: { label: ReactNode; value: number; strong?: boolean }) {
+export function TotalRow({ label, value, strong }: { label: ReactNode; value: number; strong?: boolean }) {
   return (
     <tr>
       <td className="num" style={{ border: 'none', fontWeight: strong ? 700 : 400, paddingRight: 10 }}>{label}</td>

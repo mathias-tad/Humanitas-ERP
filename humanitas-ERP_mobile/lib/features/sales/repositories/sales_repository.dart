@@ -53,6 +53,15 @@ class SalesRepository {
     }
   }
 
+  Future<SalesOrderPrintData> getPrintData(String id) async {
+    try {
+      final res = await _apiClient.dio.get('/sales/orders/$id/print');
+      return SalesOrderPrintData.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the printable order');
+    }
+  }
+
   /// A new quotation at list prices.
   Future<SalesOrderDetail> create({required String customerId, required List<DraftLine> lines, String? customerReference, String? transactionType}) async {
     try {

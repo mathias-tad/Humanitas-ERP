@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:printing/printing.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
@@ -15,6 +16,7 @@ import '../../invoicing/widgets/customer_requirements_card.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/sales_models.dart';
 import '../providers/sales_providers.dart';
+import '../services/sales_order_pdf_builder.dart';
 
 /// Sales (Home -> Quick Actions -> Sales): quotations and sales orders, search, open one, and
 /// create a quotation at list prices. Prices and taxes are worked out by the server.
@@ -232,12 +234,37 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
     }
   }
 
+  Future<void> _printOrder() async {
+    setState(() => _busy = true);
+    try {
+      final printData = await ref.read(salesRepositoryProvider).getPrintData(widget.id);
+      final bytes = await buildSalesOrderPdfBytes(printData);
+      if (!mounted) return;
+      await Printing.layoutPdf(onLayout: (_) async => bytes, name: '${printData.order.row.name}.pdf');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
     final detail = ref.watch(salesOrderDetailProvider(widget.id));
     return Scaffold(
-      appBar: AppBar(title: Text(detail.asData?.value.row.name ?? 'Order')),
+      appBar: AppBar(
+        title: Text(detail.asData?.value.row.name ?? 'Order'),
+        actions: [
+          if (detail.hasValue)
+            IconButton(
+              icon: const Icon(Icons.print_outlined),
+              tooltip: 'Print / Share PDF',
+              onPressed: _busy ? null : _printOrder,
+            ),
+        ],
+      ),
       body: detail.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(salesOrderDetailProvider(widget.id))),

@@ -11,11 +11,12 @@ import {
 import { PriceListsService } from '../products/price-lists.service';
 import { customerListId } from '../products/price-list-customers.service';
 import { SalesTaxClient } from './sales-tax.client';
+import { InvoicesService } from '../invoicing/invoices.service';
 import { buyerProblem, regionCode, sellerIsGovernment } from '../invoicing/invoicing.rules';
 import { ORDER_PERMISSIONS, VIEW_ALL_SALES_ORDERS } from './sales.permissions';
 import {
   INVOICE_STATUS_LABELS, STATE_LABELS, changesPrice, creditProblem, defaultTransactionType, deliveryStatus, invoiceStatus, invoiceText, isQuotation, linesProblem,
-  orderAmounts, statesOfKind, transitionProblem, validityDate,
+  orderAmounts, orderDocumentTitle, statesOfKind, transitionProblem, validityDate,
   type OrderState, type TaxResult, type TransactionType,
 } from './sales.rules';
 import type {
@@ -94,6 +95,7 @@ export class SalesOrdersService {
     private readonly prices: PriceListsService,
     private readonly taxes: SalesTaxClient,
     private readonly hooks: ModuleHooksService,
+    private readonly invoices: InvoicesService,
   ) {}
 
   // ── Plumbing ───────────────────────────────────────────────────────────────────
@@ -383,6 +385,18 @@ export class SalesOrdersService {
     return this.detail(conn, o);
   }
 
+  /** Everything the printable quotation / sales order (A4) shows: order, lines, seller and title. */
+  async printData(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    let o = await this.findOrder(conn, scope, id);
+    if (o.totals_stale && isQuotation(o.state)) {
+      if (await this.refigure(ctx, conn, scope, o)) o = await this.findOrder(conn, scope, id);
+    }
+    const detail = await this.detail(conn, o);
+    const seller = await this.invoices.sellerFor(conn, o.company_id ?? null);
+    return { ...detail, seller, document_title: orderDocumentTitle(o.state, o.confirmed_at) };
+  }
+
   private async detail(conn: Queryable, o: Row) {
     const lines = await conn.query(
       `SELECT l.*, p.name AS product_name, p.sku, p.product_type, u.name AS uom_name
@@ -394,7 +408,8 @@ export class SalesOrdersService {
     );
     const [extra] = await conn.query(
       `SELECT u.full_name AS salesperson_name, pl.name AS price_list_name, c.credit_limit, c.phone AS customer_phone, c.email AS customer_email,
-              c.city AS customer_city
+              c.region AS customer_region, c.city AS customer_city, c.subcity AS customer_subcity, c.woreda AS customer_woreda,
+              c.kebele AS customer_kebele, c.house_number AS customer_house_number, c.zone AS customer_zone
          FROM (SELECT 1) one
          LEFT JOIN users u ON u.id = $1
          LEFT JOIN price_lists pl ON pl.id = $2

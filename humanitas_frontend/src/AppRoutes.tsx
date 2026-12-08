@@ -175,6 +175,7 @@ const InventoryPutawayPage = lazy(() => import("./pages/inventory/PutawayPage"))
 const InventoryPackagesPage = lazy(() => import("./pages/inventory/PackagesPage"));
 const SalesOrdersPage = lazy(() => import("./pages/sales/SalesOrdersPage"));
 const SalesOrderPage = lazy(() => import("./pages/sales/SalesOrderPage"));
+const SalesOrderPrintPage = lazy(() => import("./pages/sales/SalesOrderPrintPage"));
 const SalesSettingsPage = lazy(() => import("./pages/sales/SalesSettingsPage"));
 const InvoicesPage = lazy(() => import("./pages/invoicing/InvoicesPage"));
 const InvoicePage = lazy(() => import("./pages/invoicing/InvoicePage"));
@@ -697,6 +698,7 @@ function AppRoutes() {
         <Route path="/sales/orders" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrdersPage kind="orders" /></PermissionRoute>} />
         <Route path="/sales/to-invoice" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrdersPage kind="to_invoice" /></PermissionRoute>} />
         <Route path="/sales/orders/new" element={<PermissionRoute module="sales" permission="create_sales_orders"><SalesOrderPage /></PermissionRoute>} />
+        <Route path="/sales/orders/:id/print" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrderPrintPage /></PermissionRoute>} />
         <Route path="/sales/orders/:id" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrderPage /></PermissionRoute>} />
         <Route path="/sales/settings" element={<PermissionRoute module="sales" permission="view_sales_settings"><SalesSettingsPage /></PermissionRoute>} />
         <Route path="/sales/invoices" element={<Navigate to="/invoicing/invoices" replace />} />

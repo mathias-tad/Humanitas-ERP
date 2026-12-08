@@ -887,6 +887,11 @@ export class InvoicesService {
     return { payment: { ...p, previously_paid: paid }, invoice: await this.detail(conn, inv), seller: await this.seller(conn, inv.company_id ?? null) };
   }
 
+  /** The seller block for other modules' printouts (Sales quotations and orders). */
+  async sellerFor(conn: Queryable, companyId: string | null) {
+    return this.seller(conn, companyId);
+  }
+
   /** The seller block: e-invoicing onboarding when there is one, else the company record. */
   private async seller(conn: Queryable, companyId: string | null) {
     const s = this.eims ? await this.eims.settingsRow(conn, companyId) : null;

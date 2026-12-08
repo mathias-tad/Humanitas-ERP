@@ -47,6 +47,12 @@ export class SalesOrdersController {
     return this.orders.get(catalogContext(req), id);
   }
 
+  @Get(':id/print')
+  @RequirePermissions(K.view)
+  print(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.printData(catalogContext(req), id);
+  }
+
   @Get(':id/timeline')
   @RequirePermissions(K.view)
   timeline(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Query('limit') limit?: string, @Query('before') before?: string) {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Check, Copy, Heading, Loader2, Lock, LockOpen, Plus, Save, Send, StickyNote, Trash2, Undo2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Copy, Heading, Loader2, Lock, LockOpen, Plus, Printer, Save, Send, StickyNote, Trash2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -251,6 +251,12 @@ export default function SalesOrderPage() {
         {actions.includes('draft') && <Button variant="outline" onClick={() => run('draft')} disabled={busy}><Undo2 className="mr-1 h-4 w-4" /> Set to quotation</Button>}
         {actions.includes('cancel') && <Button variant="outline" onClick={() => setCancelOpen(true)} disabled={busy}><X className="mr-1 h-4 w-4" /> Cancel</Button>}
         {actions.includes('duplicate') && <Button variant="ghost" onClick={() => run('duplicate')} disabled={busy}><Copy className="mr-1 h-4 w-4" /> Duplicate</Button>}
+        {!isNew && o && (
+          <Button variant="outline" onClick={() => window.open(`/sales/orders/${o.id}/print?auto=1`, '_blank', 'noopener,noreferrer')} disabled={busy || dirty}
+            title={dirty ? 'Save your changes first: the printout shows the saved order' : 'Print or save as PDF'}>
+            <Printer className="mr-1 h-4 w-4" /> Print
+          </Button>
+        )}
         {o && (state === 'draft' || state === 'cancel') && !o.confirmed_at && hasPermission('delete_sales_orders') && (
           <Button variant="ghost" className="text-destructive" onClick={() => setDeleteOpen(true)} disabled={busy}><Trash2 className="mr-1 h-4 w-4" /> Delete</Button>
         )}

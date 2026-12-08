@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveredText, isQuotation, money, orderActions, toLineInputs } from './useSales';
+import { deliveredText, isQuotation, money, orderActions, orderDocumentTitle, taxTotalsByCode, toLineInputs } from './useSales';
 
 describe('sales helpers', () => {
   it('shows money with two decimals', () => {
@@ -40,5 +40,27 @@ describe('sales helpers', () => {
   it('says how much of a line is delivered', () => {
     expect(deliveredText({ quantity: '10', qty_delivered: '4' })).toBe('4 of 10 delivered');
     expect(deliveredText({ quantity: 2, qty_delivered: 2 })).toBe('2 delivered');
+  });
+
+  it('picks the printed document title from the order state and cancelled state', () => {
+    expect(orderDocumentTitle('draft')).toEqual({ am: 'ዋጋ ማቅረቢያ', en: 'Quotation', label: 'ዋጋ ማቅረቢያ / Quotation', cancelled: false });
+    expect(orderDocumentTitle('sent')).toEqual({ am: 'ዋጋ ማቅረቢያ', en: 'Quotation', label: 'ዋጋ ማቅረቢያ / Quotation', cancelled: false });
+    expect(orderDocumentTitle('sale')).toEqual({ am: 'የሽያጭ ትዕዛዝ', en: 'Sales Order', label: 'የሽያጭ ትዕዛዝ / Sales Order', cancelled: false });
+    expect(orderDocumentTitle('done')).toEqual({ am: 'የሽያጭ ትዕዛዝ', en: 'Sales Order', label: 'የሽያጭ ትዕዛዝ / Sales Order', cancelled: false });
+    expect(orderDocumentTitle('cancel', null).cancelled).toBe(true);
+    expect(orderDocumentTitle('cancel', '2026-12-06T10:00:00Z')).toEqual({ am: 'የሽያጭ ትዕዛዝ', en: 'Sales Order', label: 'የሽያጭ ትዕዛዝ / Sales Order', cancelled: true });
+  });
+
+  it('groups tax totals per tax code and skips section/note lines', () => {
+    expect(taxTotalsByCode([
+      { display_type: 'section', tax_code: 'VAT15', tax_amount: '99' },
+      { display_type: null, tax_code: 'VAT15', tax_amount: '15.00' },
+      { display_type: null, tax_code: 'TOT2', tax_amount: '4.50' },
+      { display_type: null, tax_code: 'VAT15', tax_amount: '30.00' },
+      { display_type: 'note', tax_code: null, tax_amount: '0' },
+    ])).toEqual([
+      { code: 'VAT15', amount: 45 },
+      { code: 'TOT2', amount: 4.5 },
+    ]);
   });
 });

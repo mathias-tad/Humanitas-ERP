@@ -3,6 +3,7 @@ import { api } from '@/lib/api';
 import { API_BASE_URL } from '@/config/api.config';
 import { getAuthHeaders } from '@/context/AuthContext';
 import { scopeKey, toQueryString } from '@/hooks/useProducts';
+import type { Seller } from '@/hooks/useInvoicing';
 import { useInfiniteList } from '@/components/platform/InfiniteList';
 
 // ── Types (mirror /sales/orders, featureslist §4) ─────────────────────────────────────
@@ -245,8 +246,48 @@ export function useOrderCounts(filters: OrderFilters) {
   });
 }
 
+export interface OrderPrintData extends OrderDetail {
+  customer_region?: string | null;
+  customer_city?: string | null;
+  customer_subcity?: string | null;
+  customer_woreda?: string | null;
+  customer_kebele?: string | null;
+  customer_house_number?: string | null;
+  customer_zone?: string | null;
+  seller: Seller;
+  document_title?: { am: string; en: string; label: string; cancelled: boolean };
+}
+
+export function orderDocumentTitle(state: OrderState | string, confirmedAt?: string | null) {
+  const isOrder = state === 'sale' || state === 'done' || (state === 'cancel' && Boolean(confirmedAt));
+  const am = isOrder ? 'የሽያጭ ትዕዛዝ' : 'ዋጋ ማቅረቢያ';
+  const en = isOrder ? 'Sales Order' : 'Quotation';
+  return { am, en, label: `${am} / ${en}`, cancelled: state === 'cancel' };
+}
+
+/** Group non-section/non-note line tax amounts by tax code, preserving appearance order. */
+export function taxTotalsByCode(lines: Pick<OrderLine, 'display_type' | 'tax_code' | 'tax_amount'>[]): { code: string; amount: number }[] {
+  const map = new Map<string, number>();
+  for (const l of lines) {
+    if (l.display_type) continue;
+    const code = String(l.tax_code ?? '').trim();
+    if (!code) continue;
+    const prev = map.get(code) ?? 0;
+    map.set(code, Math.round((prev + Number(l.tax_amount ?? 0)) * 100) / 100);
+  }
+  return Array.from(map.entries()).map(([code, amount]) => ({ code, amount }));
+}
+
 export function useOrder(id: string | undefined) {
   return useQuery({ queryKey: keys.one(id ?? ''), queryFn: () => api.get<OrderDetail>(`/sales/orders/${id}`), enabled: !!id });
+}
+
+export function useOrderPrint(id: string | undefined) {
+  return useQuery({
+    queryKey: [...keys.one(id ?? ''), 'print'],
+    queryFn: () => api.get<OrderPrintData>(`/sales/orders/${id}/print`),
+    enabled: !!id,
+  });
 }
 
 export function previewOrder(input: { customer_id?: string; price_list_id?: string; transaction_type?: TransactionType; lines: LineInput[] }) {
