@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/routes/router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/inventory/widgets/sales_line_stock_sheet.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  registerInventorySlots();
   runApp(
     const ProviderScope(
       child: HumanitasApp(),

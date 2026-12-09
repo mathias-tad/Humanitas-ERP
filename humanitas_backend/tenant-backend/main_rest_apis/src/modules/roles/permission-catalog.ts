@@ -438,6 +438,12 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "view_packages", label: "View Packages & Pallets", group: "Packages", module: "inventory" },
   { id: "create_packages", label: "Create Packages & Pallets", group: "Packages", module: "inventory" },
   { id: "edit_packages", label: "Pack, Unpack & Move Packages", group: "Packages", module: "inventory" },
+  // Batch and wave picking
+  { id: "view_batch_transfers", label: "View Batch & Wave Transfers", group: "Batch Transfers", module: "inventory" },
+  { id: "create_batch_transfers", label: "Create Batches & Waves", group: "Batch Transfers", module: "inventory" },
+  { id: "edit_batch_transfers", label: "Edit & Start Batches", group: "Batch Transfers", module: "inventory" },
+  { id: "validate_batch_transfers", label: "Mark Batches Done", group: "Batch Transfers", module: "inventory" },
+  { id: "cancel_batch_transfers", label: "Cancel Batches", group: "Batch Transfers", module: "inventory" },
   // Sales (featureslist §4)
   { id: "view_sales_orders", label: "View Quotations & Sales Orders", group: "Sales Orders", module: "sales" },
   { id: "create_sales_orders", label: "Create Quotations (and copy them)", group: "Sales Orders", module: "sales" },

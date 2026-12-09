@@ -35,6 +35,18 @@ const fromDetail = (lines: OrderLine[]): FormLine[] => lines.map((l) => ({ ...l,
 const STEPS: OrderState[] = ['draft', 'sent', 'sale'];
 const dateOnly = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : '');
 
+function LineStockSlot(props: { productId: string | null; quantity: number; productType: string | null; counted: boolean }) {
+  const slots = useSlot('sales.order.line.stock', props);
+  if (!slots.length) return null;
+  return (
+    <>
+      {slots.map(({ id, Component }) => (
+        <Component key={id} {...props} />
+      ))}
+    </>
+  );
+}
+
 interface Header {
   customer_id: string | null;
   customer_label: string | null;
@@ -373,8 +385,11 @@ export default function SalesOrderPage() {
                       {editable ? <Input value={l.name ?? ''} onChange={(e) => patchLine(l.key, { name: e.target.value })} aria-label="Description" placeholder="Product's sales description" /> : l.name}
                     </TableCell>
                     <TableCell className="text-right">
-                      {editable ? <Input type="number" min={0} step="any" className="text-right" value={String(l.quantity ?? '')} aria-label="Quantity"
-                        onChange={(e) => patchLine(l.key, { quantity: e.target.value })} /> : Number(l.quantity).toLocaleString()}
+                      <div className="flex items-center justify-end gap-1">
+                        <LineStockSlot productId={l.product_id ?? null} quantity={Number(l.quantity || 0)} productType={l.product_type ?? null} counted={state === 'sale' || state === 'done'} />
+                        {editable ? <Input type="number" min={0} step="any" className="text-right" value={String(l.quantity ?? '')} aria-label="Quantity"
+                          onChange={(e) => patchLine(l.key, { quantity: e.target.value })} /> : Number(l.quantity).toLocaleString()}
+                      </div>
                       {l.uom_name && <span className="block text-xs text-muted-foreground">{l.uom_name}</span>}
                     </TableCell>
                     <TableCell className="text-right">

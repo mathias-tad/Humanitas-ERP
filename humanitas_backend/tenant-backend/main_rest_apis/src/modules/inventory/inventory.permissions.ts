@@ -114,6 +114,17 @@ export const PACKAGE_PERMISSIONS = {
   edit: 'edit_packages',
 } as const;
 
+/** Batch and wave picking: group transfers, start them and mark them done together. */
+export const BATCH_PERMISSIONS = {
+  view: 'view_batch_transfers',
+  create: 'create_batch_transfers',
+  /** Change a batch, add or remove transfers, start it. */
+  edit: 'edit_batch_transfers',
+  /** Mark done: validates every transfer of the batch (moves stock). */
+  validate: 'validate_batch_transfers',
+  cancel: 'cancel_batch_transfers',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 /** Every Inventory permission. */
@@ -131,6 +142,7 @@ export const ALL_INVENTORY_PERMISSIONS: string[] = [
   ...values(INVENTORY_REPORT_PERMISSIONS),
   ...values(PUTAWAY_PERMISSIONS),
   ...values(PACKAGE_PERMISSIONS),
+  ...values(BATCH_PERMISSIONS),
 ];
 
 /** Destructive or stock-moving actions kept for Administrators by default. */
@@ -167,4 +179,7 @@ export const INVENTORY_EMPLOYEE_PERMISSIONS: string[] = [
   REPLENISHMENT_PERMISSIONS.view,
   SCRAP_PERMISSIONS.view,
   SCRAP_PERMISSIONS.create,
+  BATCH_PERMISSIONS.view,
+  BATCH_PERMISSIONS.edit,
+  BATCH_PERMISSIONS.validate,
 ];

@@ -12,6 +12,12 @@ const inventoryFiles = {
   ...import.meta.glob('../hooks/useInventory*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }),
 } as Record<string, string>;
 
+const salesFiles = {
+  ...import.meta.glob('../components/sales/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob('../pages/sales/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob('../hooks/useSales.ts', { query: '?raw', import: 'default', eager: true }),
+} as Record<string, string>;
+
 const IMPORT_RE = /^\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
 
 function findDisallowedImports(files: Record<string, string>, forbidden: RegExp): string[] {
@@ -37,5 +43,9 @@ describe('module import boundaries (AGENTS.md rule 30)', () => {
     expect(
       findDisallowedImports(inventoryFiles, /(?:^|\/)(?:useSales|sales|useInvoicing|invoicing)(?:\/|$)/i),
     ).toEqual([]);
+  });
+
+  it('sales never imports inventory', () => {
+    expect(findDisallowedImports(salesFiles, /(?:^|\/)(?:useInventory|inventory)(?:\/|$)/i)).toEqual([]);
   });
 });

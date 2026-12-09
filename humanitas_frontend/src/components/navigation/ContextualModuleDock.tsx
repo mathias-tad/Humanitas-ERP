@@ -204,6 +204,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Stock Overview", url: "/inventory", icon: Boxes },
         { title: "Transfers", url: "/inventory/transfers", icon: Truck },
         { title: "In Transit", url: "/inventory/transit", icon: Truck },
+        { title: "Batch Transfers", url: "/inventory/batch-transfers", icon: Layers },
         { title: "Warehouses", url: "/inventory/warehouses", icon: Warehouse },
         { title: "Locations & Bins", url: "/inventory/locations", icon: Boxes },
         { title: "Putaway Rules", url: "/inventory/putaway", icon: Boxes },

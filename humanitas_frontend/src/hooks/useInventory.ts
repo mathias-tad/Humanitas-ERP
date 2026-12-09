@@ -647,6 +647,26 @@ export function formatSignedQty(q: number): string {
   return n > 0 ? `+${formatted}` : formatted;
 }
 
+/**
+ * Whether a sales line asks for more than will be there (the Forecast of its warehouse, or of all).
+ * counted: the order is confirmed, so its own delivery is already in the forecast's outgoing; its
+ * quantity is added back, or the line would look short by itself.
+ */
+export function lineStockShortage(
+  quantity: number,
+  forecast: { forecast: number; warehouses?: { warehouse_id: string; forecast: number }[] },
+  warehouseId?: string | null,
+  counted = false,
+): { available: number; short: number } | null {
+  const wh = warehouseId ? forecast.warehouses?.find((w) => w.warehouse_id === warehouseId) : undefined;
+  const available = (wh ? Number(wh.forecast) : Number(forecast.forecast)) + (counted ? quantity : 0);
+  if (quantity > available) {
+    const short = Math.round((quantity - available) * 10_000) / 10_000;
+    return { available, short };
+  }
+  return null;
+}
+
 export function useProductForecast(productId: string | undefined, warehouseId?: string) {
   return useQuery({
     queryKey: ['inventory', 'forecast', ...scopeKey(), productId ?? '', warehouseId ?? ''],

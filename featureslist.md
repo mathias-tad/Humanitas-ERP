@@ -13,7 +13,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 |--------|-------|---------|-------------|-----------|
 | 0. System Architecture & Core | 75 | 75 | 0 | 100% |
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
-| 2. Inventory & Warehouse Management | 54 | 37 | 17 | 69% |
+| 2. Inventory & Warehouse Management | 55 | 39 | 16 | 71% |
 | 3. Purchasing & Vendor Management | 39 | 0 | 39 | 0% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 10 | 40 | 20% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
@@ -53,7 +53,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 26 | 35 | 43% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
-| **TOTAL** | **1312** | **671** | **641** | **51%** |
+| **TOTAL** | **1313** | **673** | **640** | **51%** |
 
 ---
 
@@ -292,10 +292,11 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Make-to-order, dropship and consignment stock routes.
   - [x] Putaway rules (by product, category or anything; the most specific first; a limit per location so a full bin hands over to the next rule; a tester) and removal strategies (FIFO, FEFO, LIFO per location).
   - [x] Packages and pallets: boxes, pallets, crates, bags and containers numbered PACK00001; pack loose stock, move a whole package, unpack; Put in pack and Add package on transfers, route steps keep a package whole; stock taken out without a package uses loose stock first, then packed; the stock view shows each quant's package; scan a package label on web and mobile.
-  - [ ] Batch and wave picking.
+  - [x] Batch and wave picking: batches of open transfers of one warehouse, type and step (BATCH/00001) and waves of the oldest ready ones (WAVE/00001); one pick list per batch added up by location, product and lot (printable); Start and Mark done for all of them, listing the transfers that could not be done and why; remove a transfer or cancel the batch (transfers freed, not cancelled); web and mobile.
   - [x] Forecast view per product: on hand, reserved, incoming, outgoing, forecast date (runs-out date, running-balance timeline of open transfers, reordering rule min/max; web page and mobile screen; receipts from transit count as incoming at the destination only).
   - [ ] Mobile barcode app for receiving, picking, packing, counting and transfers (camera or rugged scanner).
-  - [ ] In-context stock popover on Sales/POS/Online Store lines (per warehouse, forecast, alternatives).
+  - [x] In-context stock popover on Sales order lines (per warehouse on hand & forecast, shortage warning, link to Forecast) on web and mobile.
+  - [ ] In-context stock popover on POS and Online Store lines (per warehouse, forecast, alternatives — POS and Online Store not yet implemented).
   - [x] Quick stock adjustment from the product drawer, permission-gated and logged on the timeline.
   - [ ] Replenishment report with one-click RFQ creation.
     - [x] Replenishment report with one-click draft receipts (buy) and internal transfers (resupply from another warehouse), grouped per supplier; RFQs come with Purchasing.

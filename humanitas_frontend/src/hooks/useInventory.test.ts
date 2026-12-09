@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatSignedQty, groupMovesByPackage, sortMovesByLocation, transferDocumentTitle, transferHasBackorder, transferPrintOptions,
+  formatSignedQty, groupMovesByPackage, lineStockShortage, sortMovesByLocation, transferDocumentTitle, transferHasBackorder, transferPrintOptions,
 } from './useInventory';
 
 describe('transfer print helpers', () => {
@@ -63,5 +63,22 @@ describe('transfer print helpers', () => {
     expect(formatSignedQty(20)).toBe('+20');
     expect(formatSignedQty(-12.5)).toBe('-12.5');
     expect(formatSignedQty(0)).toBe('0');
+  });
+
+  it('computes line stock shortage against the chosen warehouse or all warehouses', () => {
+    const forecast = {
+      forecast: 18,
+      warehouses: [
+        { warehouse_id: 'wh1', forecast: 5 },
+        { warehouse_id: 'wh2', forecast: 13 },
+      ],
+    };
+    expect(lineStockShortage(10, forecast)).toBeNull();
+    expect(lineStockShortage(20, forecast)).toEqual({ available: 18, short: 2 });
+    expect(lineStockShortage(8, forecast, 'wh1')).toEqual({ available: 5, short: 3 });
+    expect(lineStockShortage(4, forecast, 'wh1')).toBeNull();
+    // A confirmed order's delivery is already in the forecast: 18 left after it means 20 were there for it.
+    expect(lineStockShortage(20, forecast, null, true)).toBeNull();
+    expect(lineStockShortage(20, { forecast: -3, warehouses: [] }, null, true)).toEqual({ available: 17, short: 3 });
   });
 });

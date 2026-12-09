@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/modules/module_slots.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../contacts/models/contact_models.dart';
 import '../../contacts/providers/contacts_providers.dart';
@@ -294,7 +295,33 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
                           child: ListTile(
                             title: Text(l.productName.isEmpty ? l.name : l.productName),
                             subtitle: Text([l.detail, ?l.delivered].join('\n')),
-                            trailing: Text(money(l.preTaxValue), style: const TextStyle(fontWeight: FontWeight.w600)),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (final slot in moduleSlotEntries(
+                                  'sales.order.line.stock',
+                                  isModuleSubscribed: auth.isModuleSubscribed,
+                                  hasPermission: auth.hasPermission,
+                                  props: {
+                                    'productId': l.productId,
+                                    'productName': l.productName,
+                                    'productType': l.productType,
+                                    'quantity': l.quantity,
+                                    'warehouseId': null,
+                                    'counted': d.row.state == 'sale' || d.row.state == 'done',
+                                  },
+                                ))
+                                  slot.builder(context, {
+                                    'productId': l.productId,
+                                    'productName': l.productName,
+                                    'productType': l.productType,
+                                    'quantity': l.quantity,
+                                    'warehouseId': null,
+                                    'counted': d.row.state == 'sale' || d.row.state == 'done',
+                                  }),
+                                Text(money(l.preTaxValue), style: const TextStyle(fontWeight: FontWeight.w600)),
+                              ],
+                            ),
                           ),
                         )
                       : Padding(

@@ -42,5 +42,15 @@ void main() {
         isEmpty,
       );
     });
+
+    test('sales never imports inventory', () {
+      expect(
+        _findDisallowedDirectives(
+          'lib/features/sales',
+          RegExp(r'(?:^|/)(?:features/)?inventory(?:/|$)'),
+        ),
+        isEmpty,
+      );
+    });
   });
 }

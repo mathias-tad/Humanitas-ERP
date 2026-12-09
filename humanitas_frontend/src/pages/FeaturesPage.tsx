@@ -116,6 +116,8 @@ export default function FeaturesPage() {
                 "Inventory reports: stock valuation by FIFO layers, AVCO average or standard cost (today or any past day) with a check that the layers hold the stock, a moves pivot, stock aging, slow movers and dead stock, expiring lots, and a stocktake variance audit by count, product and counter; CSV export, on web and mobile",
                 "Printable delivery slips, picking lists (sorted by source location) and per-package packing slips (A4, Amharic and English, Gregorian and Ethiopian dates) on web and mobile",
                 "Product forecast view: on hand, reserved, incoming, outgoing, runs-out date and running-balance timeline per warehouse on web and mobile",
+                "Batch and wave picking: group open transfers (or let a wave take the oldest ready ones), pick everything from one list sorted by location, and mark them all done at once, on web and mobile",
+                "In-context stock popover on Sales order lines showing per-warehouse on-hand and forecast, shortage warning, and link to Forecast on web and mobile",
                 "Transfers between warehouses go through transit: ship into the Transit location, receive at the other warehouse, and an In transit page (web and mobile) with days on the road, late flags, value and anything left over",
                 "Multi-warehouse, multi-aisle, and bin-level location inventory tracking",
                 "Python-delegated real-time inventory costing: AVCO (Weighted Average) and FIFO queues",

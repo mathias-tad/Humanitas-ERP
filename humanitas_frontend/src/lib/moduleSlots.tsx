@@ -14,6 +14,9 @@ export interface SlotProps {
   'product.tabs': { productId: string; isActive: boolean; isParent: boolean; productType: string };
   /** Panels beside a sales order's lines (the Sales-Inventory bridge adds Delivery). */
   'sales.order.panels': { orderId: string; state: string };
+  /** Stock availability popover on each sales order product line (Inventory plugs into Sales). */
+  /** counted: the order is confirmed, so its delivery already takes this quantity out of the forecast. */
+  'sales.order.line.stock': { productId: string | null; quantity: number; warehouseId?: string | null; productType?: string | null; counted?: boolean };
 }
 
 export interface SlotEntry<S extends keyof SlotProps> {
