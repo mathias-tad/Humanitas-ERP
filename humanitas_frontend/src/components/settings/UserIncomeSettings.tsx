@@ -36,6 +36,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateInput } from '@/components/ui/date-input';
 
 interface User {
     id: string;
@@ -644,9 +645,8 @@ export function UserIncomeSettings() {
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="start-date">Start Date *</Label>
-                                    <Input
+                                    <DateInput
                                         id="start-date"
-                                        type="date"
                                         value={modalStartDate}
                                         onChange={(e) => setModalStartDate(e.target.value)}
                                         required
@@ -655,9 +655,8 @@ export function UserIncomeSettings() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="end-date">End Date (Optional)</Label>
-                                    <Input
+                                    <DateInput
                                         id="end-date"
-                                        type="date"
                                         value={modalEndDate}
                                         onChange={(e) => setModalEndDate(e.target.value)}
                                     />

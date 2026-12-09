@@ -28,6 +28,7 @@ import {
 import { useHrmsDocuments, type EmployeeDocument, type LetterTemplate } from '@/hooks/useHrmsDocuments';
 import { useUsers } from '@/hooks/useUsers';
 import { toast } from 'sonner';
+import { DateInput } from '@/components/ui/date-input';
 
 
 export default function HRDocumentsPage() {
@@ -867,8 +868,7 @@ export default function HRDocumentsPage() {
 
               <div className="space-y-1">
                 <label className="font-semibold text-foreground">Expiration Date (Optional)</label>
-                <input
-                  type="date"
+                <DateInput
                   value={uploadExpiryDate}
                   onChange={(e) => setUploadExpiryDate(e.target.value)}
                   className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:ring-1 focus:ring-primary"

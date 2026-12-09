@@ -320,3 +320,50 @@ describe('Inventory and the modules it builds on', () => {
     expect(hideMoney(manager, result)).toEqual(result);
   });
 });
+
+describe('Transfer printing', () => {
+  it('returns transfer, picking_moves sorted by location, seller, partner and backorder flag', async () => {
+    const moves = [
+      { id: 'm1', product_id: 'p2', product_name: 'Sugar', sku: 'S2', from_location_code: 'WH/B-02', quantity: '10', done_quantity: '6', package_name: 'PACK00001' },
+      { id: 'm2', product_id: 'p1', product_name: 'Teff', sku: 'T1', from_location_code: 'WH/A-01', quantity: '5', done_quantity: '5', package_name: null },
+    ];
+    const conn = fakeConn([
+      ...scopeQueries,
+      [/FROM inventory_transfers WHERE id = \$1/, () => [{ id: 'tf1', name: 'WH/OUT/00001', transfer_type: 'delivery', state: 'done', origin: 'S00001', partner_contact_id: 'k1', partner_name: 'Abebe', company_id: null, branch_id: null }]],
+      [/FROM inventory_moves m\s+JOIN products/, () => moves],
+      [/FROM \(SELECT 1\) one/, () => [{ from_warehouse_name: 'Main WH', to_warehouse_name: null, responsible_name: 'Sara' }]],
+      [/FROM contacts WHERE id = \$1/, () => [{ id: 'k1', name: 'Abebe', tin: '0012345678', city: 'Addis Ababa' }]],
+      [/FROM inventory_transfers WHERE backorder_of_id/, () => [{ '?column?': 1 }]],
+    ]);
+    const out = await services(conn).transfers.printData(adminCtx, 'tf1');
+    expect(out.name).toBe('WH/OUT/00001');
+    expect(out.has_backorder).toBe(true);
+    expect((out.picking_moves as typeof moves).map((m) => m.from_location_code)).toEqual(['WH/A-01', 'WH/B-02']);
+    expect(out.partner).toMatchObject({ name: 'Abebe', tin: '0012345678' });
+    expect(out.seller).toHaveProperty('legal_name');
+  });
+
+  it('prints no backorder notice for short lines without a backorder transfer', async () => {
+    const conn = fakeConn([
+      ...scopeQueries,
+      [/FROM inventory_transfers WHERE id = \$1/, () => [{ id: 'tf3', name: 'WH/OUT/00003', transfer_type: 'delivery', state: 'ready', company_id: null, branch_id: null }]],
+      [/FROM inventory_moves m\s+JOIN products/, () => [{ id: 'm1', product_id: 'p1', product_name: 'Teff', quantity: '10', done_quantity: '0' }]],
+      [/FROM \(SELECT 1\) one/, () => [{}]],
+      [/FROM inventory_transfers WHERE backorder_of_id/, () => []],
+    ]);
+    const out = await services(conn).transfers.printData(adminCtx, 'tf3');
+    expect(out.has_backorder).toBe(false);
+    expect(out.partner).toBeNull();
+  });
+
+  it('refuses printing a transfer outside the user company scope', async () => {
+    const conn = fakeConn([
+      [/FROM users WHERE id = \$1/, () => [{ company_id: 'c1', branch_id: null }]],
+      [/FROM user_company_access WHERE user_id = \$1/, () => [{ company_id: 'c1', is_default: true }]],
+      [/FROM companies WHERE COALESCE\(is_active, true\) LIMIT 2/, () => [{ id: 'c1' }, { id: 'c2' }]],
+      [/FROM inventory_transfers WHERE id = \$1/, () => [{ id: 'tf2', name: 'WH/OUT/00002', transfer_type: 'delivery', state: 'ready', company_id: 'c2', branch_id: null }]],
+    ]);
+    const restrictedCtx = { ...adminCtx, user: { ...adminCtx.user, role: 'staff', permissions: ['view_transfers'] } } as CatalogContext;
+    await expect(services(conn).transfers.printData(restrictedCtx, 'tf2')).rejects.toThrow(/not found/);
+  });
+});

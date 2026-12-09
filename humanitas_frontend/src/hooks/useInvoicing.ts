@@ -375,7 +375,7 @@ export function printTitle(i: Pick<InvoiceDetail, 'document_type' | 'payment_ter
 }
 
 /** "N/A" for empty values, as the printed documents show them. */
-export const na = (v: string | number | null | undefined) => (v === null || v === undefined || String(v).trim() === '' ? 'N/A' : String(v));
+export { na } from '@/lib/printFormat';
 
 /** The printed totals block (MoR layout), from the stored figures. */
 export function printTotals(i: Pick<InvoiceDetail, 'amount_total_lines' | 'amount_excise' | 'amount_discount' | 'amount_tax' | 'amount_income_withholding' | 'amount_vat_withheld' | 'amount_total' | 'lines' | 'transaction_type'>) {

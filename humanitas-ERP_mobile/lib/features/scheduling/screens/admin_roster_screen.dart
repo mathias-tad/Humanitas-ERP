@@ -7,6 +7,7 @@ import '../../../core/providers/auth_provider.dart';
 import '../models/shift_pattern_model.dart';
 import '../providers/scheduling_provider.dart';
 import '../repositories/scheduling_repository.dart';
+import '../../../core/widgets/dual_date_picker.dart';
 
 // ── Day labels (0 = Monday … 6 = Sunday) ─────────────────────────────────
 const List<String> _kDayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -668,7 +669,7 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showAppDatePicker(
       context: context,
       initialDate: now,
       firstDate: now.subtract(const Duration(days: 30)),

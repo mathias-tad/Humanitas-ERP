@@ -41,6 +41,7 @@ import {
 import { useUsers } from '@/hooks/useUsers';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
+import { DateInput } from '@/components/ui/date-input';
 
 const STATUS_BADGES: Record<string, string> = {
   draft: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -926,8 +927,7 @@ export default function ReviewsPage() {
                 </div>
                 <div>
                   <label className="font-medium text-foreground">Cycle Due Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={cycleForm.due_date}
                     onChange={(e) => setCycleForm({ ...cycleForm, due_date: e.target.value })}
@@ -939,8 +939,7 @@ export default function ReviewsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-medium text-foreground">Self Review Deadline</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={cycleForm.self_review_due_date}
                     onChange={(e) => setCycleForm({ ...cycleForm, self_review_due_date: e.target.value })}
                     className="mt-1 w-full rounded-md border border-input p-2 text-xs"
@@ -948,8 +947,7 @@ export default function ReviewsPage() {
                 </div>
                 <div>
                   <label className="font-medium text-foreground">Peer Feedback Deadline</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={cycleForm.peer_review_due_date}
                     onChange={(e) => setCycleForm({ ...cycleForm, peer_review_due_date: e.target.value })}
                     className="mt-1 w-full rounded-md border border-input p-2 text-xs"
@@ -1292,8 +1290,7 @@ export default function ReviewsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-medium text-foreground">Start Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={pipForm.start_date}
                     onChange={(e) => setPipForm({ ...pipForm, start_date: e.target.value })}
@@ -1302,8 +1299,7 @@ export default function ReviewsPage() {
                 </div>
                 <div>
                   <label className="font-medium text-foreground">Target End Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={pipForm.target_end_date}
                     onChange={(e) => setPipForm({ ...pipForm, target_end_date: e.target.value })}

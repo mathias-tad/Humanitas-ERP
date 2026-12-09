@@ -24,6 +24,7 @@ import {
   useAddRulesForProducts, usePriceList, usePriceLists, useSavePriceList, useSaveRule,
   type PriceList, type PriceRule, type PriceRuleInput, type RuleCompute, type RuleScope,
 } from '@/hooks/usePriceLists';
+import { DateInput } from '@/components/ui/date-input';
 
 /** "Several products" makes one rule per product in one step. */
 type DialogScope = RuleScope | 'products';
@@ -417,11 +418,11 @@ function RuleDialog({ list, target, onClose }: { list: PriceList; target: PriceR
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="r-start">From date</Label>
-              <Input id="r-start" type="date" value={dateStart} onChange={(e) => setDateStart(e.target.value)} />
+              <DateInput id="r-start" value={dateStart} onChange={(e) => setDateStart(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="r-end">Until date</Label>
-              <Input id="r-end" type="date" value={dateEnd} onChange={(e) => setDateEnd(e.target.value)} />
+              <DateInput id="r-end" value={dateEnd} onChange={(e) => setDateEnd(e.target.value)} />
             </div>
           </div>
           {problem && <p className="text-xs text-destructive" role="alert">{problem}</p>}

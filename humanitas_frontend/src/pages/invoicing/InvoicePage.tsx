@@ -25,6 +25,7 @@ import {
   type InvoiceAction, type InvoiceDetail, type InvoiceLine, type InvoicePayment, type TransactionType,
 } from '@/hooks/useInvoicing';
 import { EimsBadge, InvoiceStateBadge } from './InvoicesPage';
+import { DateInput } from '@/components/ui/date-input';
 
 type FormLine = Partial<InvoiceLine> & { key: string };
 let seq = 0;
@@ -268,7 +269,7 @@ export default function InvoicePage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="inv-date">{isCredit ? 'Credit note date' : 'Invoice date'}</Label>
-              <Input id="inv-date" type="date" value={header.invoice_date} disabled={!editable} onChange={(e) => change({ invoice_date: e.target.value })} />
+              <DateInput id="inv-date" value={header.invoice_date} disabled={!editable} onChange={(e) => change({ invoice_date: e.target.value })} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="inv-terms-days">Payment terms (days)</Label>
@@ -277,7 +278,7 @@ export default function InvoicePage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="inv-due">Due date</Label>
-              <Input id="inv-due" type="date" value={header.due_date} disabled={!editable || isCredit || isNew} onChange={(e) => change({ due_date: e.target.value })} />
+              <DateInput id="inv-due" value={header.due_date} disabled={!editable || isCredit || isNew} onChange={(e) => change({ due_date: e.target.value })} />
               {inv && open && <p className={`text-xs ${inv.days_overdue > 0 ? 'text-destructive' : 'text-muted-foreground'}`}>{dueText(inv.due_date, todayIso(), true)}</p>}
             </div>
             <div className="space-y-1.5">
@@ -594,7 +595,7 @@ function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pay-date">Date</Label>
-            <Input id="pay-date" type="date" value={date} min={dateOnly(invoice.invoice_date)} onChange={(e) => setDate(e.target.value)} />
+            <DateInput id="pay-date" value={date} min={dateOnly(invoice.invoice_date)} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label>Payment mode</Label>

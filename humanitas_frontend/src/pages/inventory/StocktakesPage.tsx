@@ -30,6 +30,7 @@ import {
   useInfiniteCountLines, useInfiniteStocktakes, useSetCountLine, useStocktake, useStocktakeAction, varianceLabel,
   type CountLine, type CountState, type CountType, type LineFilter, type StocktakeInput,
 } from '@/hooks/useStocktakes';
+import { DateInput } from '@/components/ui/date-input';
 
 const ALL = '__all__';
 const STATE_TABS: ('all' | CountState)[] = ['all', 'draft', 'counting', 'review', 'posted', 'cancelled'];
@@ -204,7 +205,7 @@ function NewStocktakeDialog({ open, onClose, onCreated }: { open: boolean; onClo
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="st-date">Scheduled for</Label>
-              <Input id="st-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <DateInput id="st-date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm">

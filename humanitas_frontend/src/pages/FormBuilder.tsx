@@ -25,6 +25,7 @@ import { QuestionConfig } from "@/components/form-builder/QuestionConfig";
 import { VersionHistory } from "@/components/form-builder/VersionHistory";
 import { ScoringPanel } from "@/components/form-builder/ScoringPanel";
 import { toast } from "sonner";
+import { DateInput } from '@/components/ui/date-input';
 
 // Icon component map
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -348,7 +349,7 @@ export default function FormBuilderPage() {
                                                             className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm resize-none" disabled />
                                                     )}
                                                     {q.type === "date" && (
-                                                        <input type="date"
+                                                        <DateInput
                                                             className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" disabled />
                                                     )}
                                                     {["mcq_single", "yes_no"].includes(q.type) && (

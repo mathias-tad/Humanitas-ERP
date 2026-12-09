@@ -38,7 +38,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 23. Employee Pulse Surveys & Engagement | 19 | 19 | 0 | 100% |
 | 24. Bulk Import/Export Engine | 13 | 13 | 0 | 100% |
 | 25. Notification Engine — Email, In-App & Push | 39 | 39 | 0 | 100% |
-| 26. Multi-Language (i18n) & Localization Support | 18 | 1 | 17 | 6% |
+| 26. Multi-Language (i18n) & Localization Support | 19 | 3 | 16 | 16% |
 | 28. Modular Packaging, Licensing & Deployment | 23 | 1 | 22 | 4% |
 | 29. In-Context Action Framework | 16 | 4 | 12 | 25% |
 | 30. Universal Activity Timeline & Interaction Log | 10 | 1 | 9 | 10% |
@@ -48,12 +48,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
 | 36. Fleet Management & GPS Telematics | 10 | 0 | 10 | 0% |
-| 37. Quality Guardrails & Regression Prevention | 21 | 3 | 18 | 14% |
+| 37. Quality Guardrails & Regression Prevention | 22 | 4 | 18 | 18% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 26 | 35 | 43% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
-| 41. Printing & Printer Integration | 22 | 3 | 19 | 14% |
-| **TOTAL** | **1306** | **662** | **644** | **51%** |
+| 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
+| **TOTAL** | **1308** | **666** | **642** | **51%** |
 
 ---
 
@@ -1277,8 +1277,9 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Multi-currency payroll support: configurable country-specific tax brackets, pension rules, and statutory deductions beyond Ethiopian defaults.
 - [ ] **Local Languages & Calendars**:
   - [ ] Amharic, Afaan Oromo, Tigrinya, Somali and Swahili UI translations, plus Arabic with right-to-left layout.
-  - [ ] Calendar preference per user (Ethiopian or Gregorian) in the user's settings: every date in the web app and the mobile app is shown and entered in the chosen calendar.
-  - [ ] Calendars and date pickers show both dates side by side (the Gregorian day with its Ethiopian date, and the reverse).
+  - [x] Calendar preference per user (Ethiopian or Gregorian): Settings → Appearance → My calendar on the web, Profile → My calendar in the app, saved on the server (`GET`/`PATCH /users/me/preferences`) so every device uses it; date pickers open in that calendar.
+  - [x] Date pickers show both dates side by side (each Gregorian day with its Ethiopian date, and the reverse; Pagume included), switchable between the two calendars, on every date field of the web app and the mobile app.
+  - [ ] Every date shown in lists, records and the Calendar page in the person's calendar, with the other one beside it.
   - [x] Ethiopian ↔ Gregorian date conversion (leap Pagume, new year on 11/12 September) and amounts in words in English and Amharic, shared by web and mobile; printed MoR documents show both dates.
   - [ ] AI features (voice agent, captions, transcripts) in the same languages (§31, §32).
 
@@ -1562,6 +1563,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **Shared code stays mirrored**: CI diffs shared modules between `Humanitas` and `Humanitas-ERP`.
 - [ ] **Per-module Definition of Done**: manifest, migrations, granular permissions (one per action), subscription gate, timeline events, quick-create form, AI/MCP tools, reports, mobile screens, unit + end-to-end tests, Knowledge Base entries.
 - [x] **No blank screens**: app and page error boundaries in both web apps; a build test fails when a page uses a hook whose provider is not mounted where pages render.
+- [x] **Dates in both calendars**: every date field uses the shared pickers (web `DateInput`, app `showAppDatePicker`), which open in the person's calendar and show the other calendar's date on every day; a web test and an app test fail on a plain date input or `showDatePicker`. *(Owner decision, 8 Dec 2026: calendars include both dates.)*
 
 ---
 
@@ -1727,7 +1729,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Invoices, credit notes and cash receipt vouchers in the MoR layout (A4, web: print or save as PDF).
   - [x] Product barcode and price labels (§1).
   - [x] Quotations and sales orders in the MoR layout (A4, web and mobile PDF, both calendars, amount in words, no IRN/QR) (§4).
-  - [ ] Delivery slips, picking lists and packing slips (§2, §4).
+  - [x] Delivery slips, picking lists and packing slips (A4, web and mobile PDF, both calendars, backorder notice, no prices) (§2, §4).
   - [ ] Purchase orders and goods received notes (§3).
   - [ ] POS receipts (thermal 58/80 mm, with IRN and QR after MoR answers) and X/Z reports (§5).
   - [ ] Kitchen and bar tickets (§5).

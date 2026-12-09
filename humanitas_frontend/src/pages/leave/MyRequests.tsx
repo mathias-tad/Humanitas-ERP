@@ -23,7 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, PieChart, Loader2, Trash2, Calendar, RefreshCw } from "lucide-react";
@@ -31,6 +30,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { useLeave } from "@/hooks/useLeave";
+import { DateInput } from '@/components/ui/date-input';
 
 
 
@@ -349,8 +349,7 @@ export default function MyLeaveRequests() {
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label>Start Date</Label>
-                <Input
-                  type="date"
+                <DateInput
                   value={applyForm.start_date}
                   onChange={(e) => setApplyForm({ ...applyForm, start_date: e.target.value })}
                   min={new Date().toISOString().split('T')[0]}
@@ -358,8 +357,7 @@ export default function MyLeaveRequests() {
               </div>
               <div className="grid gap-2">
                 <Label>End Date</Label>
-                <Input
-                  type="date"
+                <DateInput
                   value={applyForm.end_date}
                   onChange={(e) => setApplyForm({ ...applyForm, end_date: e.target.value })}
                   min={applyForm.start_date || new Date().toISOString().split('T')[0]}

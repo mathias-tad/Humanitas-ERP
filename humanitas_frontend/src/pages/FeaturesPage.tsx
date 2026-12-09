@@ -114,6 +114,7 @@ export default function FeaturesPage() {
                 "Packages and pallets: pack loose stock into a box, pallet or crate, move the whole package in one go, unpack it; Put in pack and Add package on transfers; packed stock is used when loose stock runs out; scan a package label on web or mobile",
                 "Putaway rules: store arriving goods by product, category or anything, with a limit per location so a full bin hands over to the next rule, and a tester that shows where a product would go",
                 "Inventory reports: stock valuation by FIFO layers, AVCO average or standard cost (today or any past day) with a check that the layers hold the stock, a moves pivot, stock aging, slow movers and dead stock, expiring lots, and a stocktake variance audit by count, product and counter; CSV export, on web and mobile",
+                "Printable delivery slips, picking lists (sorted by source location) and per-package packing slips (A4, Amharic and English, Gregorian and Ethiopian dates) on web and mobile",
                 "Multi-warehouse, multi-aisle, and bin-level location inventory tracking",
                 "Python-delegated real-time inventory costing: AVCO (Weighted Average) and FIFO queues",
                 "Serial number and batch/lot expiration tracking with quarantine capabilities",
@@ -548,7 +549,8 @@ export default function FeaturesPage() {
                 "Dynamic subscription gating: tenants only see event categories for active licensed modules",
                 "Interactive Multi-View: Month grid, Week timeline, Day agenda, and upcoming List views",
                 "1-Click event detail modals with deep links to underlying records and workflow approvals",
-                "Cross-platform synchronization between web UnifiedCalendar and native Flutter CalendarScreen"
+                "Cross-platform synchronization between web UnifiedCalendar and native Flutter CalendarScreen",
+                "My calendar: each person picks Gregorian or Ethiopian first; every date picker on web and mobile shows both dates on each day"
             ]
         },
         {

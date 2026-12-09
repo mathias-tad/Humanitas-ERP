@@ -3,6 +3,7 @@ import { api } from '@/lib/api';
 import { API_BASE_URL } from '@/config/api.config';
 import { getAuthHeaders } from '@/context/AuthContext';
 import { scopeKey, toQueryString, searchProducts, type Paged, type Product } from '@/hooks/useProducts';
+import type { PrintSeller } from '@/lib/printFormat';
 import { useInfiniteList } from '@/components/platform/InfiniteList';
 
 // ── Types (mirror the tenant API, featureslist §2) ───────────────────────────────────
@@ -445,6 +446,155 @@ export function useTransfer(id: string | undefined) {
   return useQuery({
     queryKey: inventoryKeys.transfer(id ?? ''),
     queryFn: () => api.get<TransferDetail>(`/inventory/transfers/${id}`),
+    enabled: !!id,
+  });
+}
+
+export type TransferPrintDoc = 'delivery' | 'picking' | 'packing';
+
+export interface TransferPrintMove {
+  id: string;
+  product_id: string;
+  product_name: string;
+  sku: string | null;
+  barcode: string | null;
+  uom_name: string | null;
+  quantity: string | number;
+  done_quantity?: string | number | null;
+  from_location_id?: string | null;
+  to_location_id?: string | null;
+  from_location_code?: string | null;
+  from_location_name?: string | null;
+  to_location_code?: string | null;
+  to_location_name?: string | null;
+  lot_id?: string | null;
+  lot_name?: string | null;
+  lot_expiry_date?: string | null;
+  package_id?: string | null;
+  package_name?: string | null;
+  package_weight?: string | number | null;
+  result_package_id?: string | null;
+  result_package_name?: string | null;
+  result_package_weight?: string | number | null;
+}
+
+export interface TransferPrintPartner {
+  id?: string;
+  name: string | null;
+  legal_name?: string | null;
+  tin?: string | null;
+  vat_number?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  region?: string | null;
+  city?: string | null;
+  subcity?: string | null;
+  woreda?: string | null;
+  kebele?: string | null;
+  house_number?: string | null;
+  zone?: string | null;
+}
+
+export interface TransferPrintData {
+  id: string;
+  name: string;
+  transfer_type: TransferType;
+  state: TransferState;
+  origin: string | null;
+  partner_name: string | null;
+  from_warehouse_id: string | null;
+  to_warehouse_id: string | null;
+  from_warehouse_name: string | null;
+  to_warehouse_name: string | null;
+  scheduled_date: string | null;
+  done_date: string | null;
+  responsible_name: string | null;
+  notes: string | null;
+  reason: string | null;
+  moves: TransferPrintMove[];
+  picking_moves?: TransferPrintMove[];
+  seller: PrintSeller;
+  partner: TransferPrintPartner | null;
+  has_backorder: boolean;
+}
+
+export function transferDocumentTitle(doc: TransferPrintDoc, state: TransferState | string) {
+  const titles: Record<TransferPrintDoc, { am: string; en: string }> = {
+    delivery: { am: 'የዕቃ ማስረከቢያ', en: 'Delivery Slip' },
+    picking: { am: 'የዕቃ ማውጫ ዝርዝር', en: 'Picking List' },
+    packing: { am: 'የማሸጊያ ዝርዝር', en: 'Packing Slip' },
+  };
+  const { am, en } = titles[doc];
+  const banner: 'CANCELLED' | 'DRAFT' | null = state === 'cancelled' ? 'CANCELLED' : state === 'draft' ? 'DRAFT' : null;
+  return { am, en, label: `${am} / ${en}`, banner };
+}
+
+/**
+ * The backorder notice prints only when a backorder transfer was really created for the rest.
+ * Short lines alone say nothing: before Mark done every line is short, and a transfer done with
+ * "No backorder" will not send the rest.
+ */
+export function transferHasBackorder(data: { has_backorder?: boolean }): boolean {
+  return data.has_backorder === true;
+}
+
+export function sortMovesByLocation<
+  T extends { from_location_code?: string | null; product_name?: string | null; sku?: string | null },
+>(moves: T[]): T[] {
+  return [...moves].sort((a, b) => {
+    const loc = String(a.from_location_code ?? '').localeCompare(String(b.from_location_code ?? ''));
+    if (loc !== 0) return loc;
+    const prod = String(a.product_name ?? '').localeCompare(String(b.product_name ?? ''));
+    if (prod !== 0) return prod;
+    return String(a.sku ?? '').localeCompare(String(b.sku ?? ''));
+  });
+}
+
+export function groupMovesByPackage<
+  T extends {
+    package_id?: string | null;
+    package_name?: string | null;
+    package_weight?: string | number | null;
+    result_package_id?: string | null;
+    result_package_name?: string | null;
+    result_package_weight?: string | number | null;
+  },
+>(moves: T[]): { key: string; name: string; weight: number | null; moves: T[] }[] {
+  const map = new Map<string, { key: string; name: string; weight: number | null; moves: T[] }>();
+  for (const m of moves) {
+    const id = m.result_package_id ?? m.package_id;
+    const name = m.result_package_name ?? m.package_name;
+    if (!id && !name) continue;
+    const key = String(id ?? name);
+    const rawWeight = m.result_package_id || m.result_package_name ? m.result_package_weight : m.package_weight;
+    const weight = rawWeight != null && rawWeight !== '' ? Number(rawWeight) : null;
+    const existing = map.get(key);
+    if (existing) {
+      existing.moves.push(m);
+    } else {
+      map.set(key, { key, name: String(name ?? key), weight, moves: [m] });
+    }
+  }
+  return Array.from(map.values());
+}
+
+export function transferPrintOptions(t: {
+  transfer_type?: string;
+  moves?: { package_id?: string | null; result_package_id?: string | null; package_name?: string | null; result_package_name?: string | null }[];
+}): TransferPrintDoc[] {
+  const docs: TransferPrintDoc[] = [];
+  if (t.transfer_type === 'delivery' || t.transfer_type === 'return_out') docs.push('delivery');
+  docs.push('picking');
+  if ((t.moves ?? []).some((m) => m.package_id || m.result_package_id || m.package_name || m.result_package_name)) {
+    docs.push('packing');
+  }
+  return docs;
+}
+
+export function useTransferPrint(id: string | undefined) {
+  return useQuery({
+    queryKey: [...inventoryKeys.transfer(id ?? ''), 'print'],
+    queryFn: () => api.get<TransferPrintData>(`/inventory/transfers/${id}/print`),
     enabled: !!id,
   });
 }

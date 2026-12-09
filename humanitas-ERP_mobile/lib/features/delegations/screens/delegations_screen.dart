@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/delegation_model.dart';
 import '../providers/delegation_provider.dart';
+import '../../../core/widgets/dual_date_picker.dart';
 
 class DelegationsScreen extends ConsumerStatefulWidget {
   const DelegationsScreen({super.key});
@@ -255,7 +256,7 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
                   ),
                   trailing: const Icon(Icons.calendar_today, size: 18),
                   onTap: () async {
-                    final picked = await showDatePicker(
+                    final picked = await showAppDatePicker(
                       context: context,
                       initialDate: _startDate,
                       firstDate: DateTime.now(),
@@ -275,7 +276,7 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
                   ),
                   trailing: const Icon(Icons.calendar_today, size: 18),
                   onTap: () async {
-                    final picked = await showDatePicker(
+                    final picked = await showAppDatePicker(
                       context: context,
                       initialDate: _endDate,
                       firstDate: _startDate,

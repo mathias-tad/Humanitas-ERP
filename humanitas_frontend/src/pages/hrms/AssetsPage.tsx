@@ -34,6 +34,7 @@ import {
 import { useUsers } from '@/hooks/useUsers';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
+import { DateInput } from '@/components/ui/date-input';
 
 const STATUS_BADGES: Record<string, string> = {
   available: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -706,8 +707,7 @@ export default function AssetsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-medium">Purchase Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={newAsset.purchase_date}
                     onChange={(e) => setNewAsset({ ...newAsset, purchase_date: e.target.value })}
                     className="w-full border rounded-md px-3 py-2 text-sm bg-background mt-1"
@@ -715,8 +715,7 @@ export default function AssetsPage() {
                 </div>
                 <div>
                   <label className="text-xs font-medium">Warranty Expiry</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={newAsset.warranty_expiry}
                     onChange={(e) => setNewAsset({ ...newAsset, warranty_expiry: e.target.value })}
                     className="w-full border rounded-md px-3 py-2 text-sm bg-background mt-1"
@@ -792,8 +791,7 @@ export default function AssetsPage() {
               </div>
               <div>
                 <label className="text-xs font-medium">Expected Return Date</label>
-                <input
-                  type="date"
+                <DateInput
                   value={assignForm.expected_return_date}
                   onChange={(e) => setAssignForm({ ...assignForm, expected_return_date: e.target.value })}
                   className="w-full border rounded-md px-3 py-2 text-sm bg-background mt-1"
@@ -853,8 +851,7 @@ export default function AssetsPage() {
               </div>
               <div>
                 <label className="text-xs font-medium">Return Date</label>
-                <input
-                  type="date"
+                <DateInput
                   value={returnForm.returned_date}
                   onChange={(e) => setReturnForm({ ...returnForm, returned_date: e.target.value })}
                   className="w-full border rounded-md px-3 py-2 text-sm bg-background mt-1"
@@ -928,8 +925,7 @@ export default function AssetsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-medium">Service Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={maintenanceForm.service_date}
                     onChange={(e) => setMaintenanceForm({ ...maintenanceForm, service_date: e.target.value })}
                     className="w-full border rounded-md px-3 py-2 text-sm bg-background mt-1"
@@ -937,8 +933,7 @@ export default function AssetsPage() {
                 </div>
                 <div>
                   <label className="text-xs font-medium">Next Due Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={maintenanceForm.next_service_date}
                     onChange={(e) => setMaintenanceForm({ ...maintenanceForm, next_service_date: e.target.value })}
                     className="w-full border rounded-md px-3 py-2 text-sm bg-background mt-1"

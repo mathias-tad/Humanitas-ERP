@@ -35,6 +35,7 @@ import {
 } from '@/hooks/useExpenses';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
+import { DateInput } from '@/components/ui/date-input';
 
 const STATUS_BADGES: Record<string, string> = {
   draft: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -779,8 +780,7 @@ export default function ExpensesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-medium text-foreground">Expense Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={itemForm.expense_date}
                     onChange={(e) => setItemForm({ ...itemForm, expense_date: e.target.value })}

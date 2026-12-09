@@ -80,6 +80,7 @@ export const APP_ROUTES: string[] = [
   '/inventory/settings',
   '/inventory/stocktakes',
   '/inventory/transfers',
+  '/inventory/transfers/:id/print',
   '/inventory/valuation',
   '/inventory/warehouses',
   '/invoicing',

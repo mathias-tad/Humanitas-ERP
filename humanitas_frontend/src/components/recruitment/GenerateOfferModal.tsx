@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, FileCheck2, Eye } from "lucide-react";
 import { useCreateOffer } from "@/hooks/useRecruitmentPipeline";
 import { toast } from "sonner";
+import { DateInput } from '@/components/ui/date-input';
 
 interface GenerateOfferModalProps {
   candidate?: any;
@@ -242,9 +243,8 @@ export function GenerateOfferModal({
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="startDate">Anticipated Start Date</Label>
-                  <Input
+                  <DateInput
                     id="startDate"
-                    type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
                     required
@@ -252,9 +252,8 @@ export function GenerateOfferModal({
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="expirationDate">Offer Expiry Date</Label>
-                  <Input
+                  <DateInput
                     id="expirationDate"
-                    type="date"
                     value={expirationDate}
                     onChange={(e) => setExpirationDate(e.target.value)}
                     required

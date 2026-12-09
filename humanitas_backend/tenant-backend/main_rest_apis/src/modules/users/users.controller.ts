@@ -31,6 +31,7 @@ import {
   UpdateUserDto,
 } from './dto/update-profile.dto';
 import { UpdateManagerDto } from './dto/update-manager.dto';
+import { UpdatePreferencesDto } from './dto/preferences.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
@@ -84,6 +85,19 @@ export class UsersController {
       console.error('Update profile error:', error);
       throw error;
     }
+  }
+
+  /** The signed-in user's own display preferences (calendar). Their own, so no permission is needed. */
+  @Get('me/preferences')
+  @ApiOperation({ summary: 'Get my preferences (calendar)' })
+  async getPreferences(@Req() req: AuthenticatedRequest) {
+    return this.usersService.getPreferences(req.user.sub, req.user.tenantSlug);
+  }
+
+  @Patch('me/preferences')
+  @ApiOperation({ summary: 'Update my preferences (calendar)' })
+  async updatePreferences(@Req() req: AuthenticatedRequest, @Body() dto: UpdatePreferencesDto) {
+    return this.usersService.updatePreferences(req.user.sub, req.user.tenantSlug, dto);
   }
 
   @Post('me/password')

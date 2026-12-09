@@ -6,6 +6,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/recruitment_models.dart';
 import '../providers/recruitment_provider.dart';
+import '../../../core/widgets/dual_date_picker.dart';
 
 class RecruitmentScreen extends ConsumerStatefulWidget {
   final List<JobPostModel>? initialJobs;
@@ -268,7 +269,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                           ),
                           TextButton(
                             onPressed: () async {
-                              final pickedDate = await showDatePicker(
+                              final pickedDate = await showAppDatePicker(
                                 context: context,
                                 initialDate: selectedDate,
                                 firstDate: DateTime.now(),

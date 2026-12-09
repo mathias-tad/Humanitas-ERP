@@ -49,6 +49,7 @@ import { useCalendar, type CalendarEvent, type EventCategory } from "@/hooks/use
 import { usePermissions } from "@/hooks/usePermissions";
 import { useModules } from "@/context/ModuleContext";
 import { useNavigate, Link } from "react-router-dom";
+import { DateInput } from '@/components/ui/date-input';
 
 type ViewMode = "month" | "week" | "agenda";
 
@@ -1284,8 +1285,7 @@ export default function UnifiedCalendar() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs font-semibold">Start Date *</Label>
-                <Input
-                  type="date"
+                <DateInput
                   value={formStartDate}
                   onChange={(e) => setFormStartDate(e.target.value)}
                   className="mt-1"
@@ -1308,8 +1308,7 @@ export default function UnifiedCalendar() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs font-semibold">End Date</Label>
-                <Input
-                  type="date"
+                <DateInput
                   value={formEndDate}
                   onChange={(e) => setFormEndDate(e.target.value)}
                   className="mt-1"
@@ -1436,8 +1435,7 @@ export default function UnifiedCalendar() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs font-semibold">Start Date *</Label>
-                <Input
-                  type="date"
+                <DateInput
                   value={formStartDate}
                   onChange={(e) => setFormStartDate(e.target.value)}
                   className="mt-1"
@@ -1460,8 +1458,7 @@ export default function UnifiedCalendar() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs font-semibold">End Date</Label>
-                <Input
-                  type="date"
+                <DateInput
                   value={formEndDate}
                   onChange={(e) => setFormEndDate(e.target.value)}
                   className="mt-1"

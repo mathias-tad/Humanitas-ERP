@@ -21,6 +21,7 @@ import {
   CreateUserDto,
   UpdateUserDto,
 } from './dto/update-profile.dto';
+import { CALENDARS, type Calendar, type UpdatePreferencesDto } from './dto/preferences.dto';
 import { SettingsService } from '../settings/settings.service';
 import * as crypto from 'crypto';
 const uuidv4 = () => crypto.randomUUID();
@@ -79,6 +80,27 @@ export class UsersService {
     }
 
     return result[0];
+  }
+
+  /**
+   * The user's display preferences. Calendar: which calendar dates are shown and picked in first
+   * (Gregorian or Ethiopian); the other one is always shown beside it (featureslist §26).
+   */
+  async getPreferences(userId: string, tenantSlug: string): Promise<{ calendar: Calendar }> {
+    const connection = await this.databaseService.getTenantConnection(await this.getTenantDatabaseName(tenantSlug));
+    const [row] = await connection.query(`SELECT calendar_preference FROM users WHERE id = $1`, [userId]);
+    if (!row) throw new NotFoundException('User not found');
+    const calendar = CALENDARS.includes(row.calendar_preference) ? (row.calendar_preference as Calendar) : 'gregorian';
+    return { calendar };
+  }
+
+  async updatePreferences(userId: string, tenantSlug: string, dto: UpdatePreferencesDto): Promise<{ calendar: Calendar }> {
+    const connection = await this.databaseService.getTenantConnection(await this.getTenantDatabaseName(tenantSlug));
+    if (dto.calendar !== undefined) {
+      if (!CALENDARS.includes(dto.calendar)) throw new BadRequestException('Calendar must be gregorian or ethiopian');
+      await connection.query(`UPDATE users SET calendar_preference = $1, updated_at = NOW() WHERE id = $2`, [dto.calendar, userId]);
+    }
+    return this.getPreferences(userId, tenantSlug);
   }
 
   async updateProfile(

@@ -32,6 +32,7 @@ import {
 import { useUsers } from '@/hooks/useUsers';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
+import { DateInput } from '@/components/ui/date-input';
 
 export default function SurveysPage() {
   const { user, hasPermission } = useAuth();
@@ -804,8 +805,7 @@ export default function SurveysPage() {
                 </div>
                 <div>
                   <label className="text-xs font-medium">Due Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={actionForm.due_date}
                     onChange={(e) => setActionForm({ ...actionForm, due_date: e.target.value })}
                     className="w-full border rounded-md px-3 py-2 text-sm bg-background mt-1"

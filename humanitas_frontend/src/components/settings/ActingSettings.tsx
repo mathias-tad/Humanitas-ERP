@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { API_BASE_URL } from "@/config/api.config";
+import { DateInput } from '@/components/ui/date-input';
 
 interface ActingAssignment {
     id: string;
@@ -359,18 +360,16 @@ export function ActingSettings({ disabled: _disabled = false }: ActingSettingsPr
                         <div className="grid grid-cols-2 gap-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="startDate">Start Date</Label>
-                                <Input
+                                <DateInput
                                     id="startDate"
-                                    type="date"
                                     value={formData.start_date}
                                     onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
                                 />
                             </div>
                             <div className="grid gap-2">
                                 <Label htmlFor="endDate">End Date</Label>
-                                <Input
+                                <DateInput
                                     id="endDate"
-                                    type="date"
                                     value={formData.end_date}
                                     onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
                                 />

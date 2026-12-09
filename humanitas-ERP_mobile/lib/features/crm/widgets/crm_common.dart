@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/crm_models.dart';
 import '../providers/crm_providers.dart';
+import '../../../core/widgets/dual_date_picker.dart';
 
 final _money = NumberFormat('#,##0.00');
 
@@ -279,7 +280,7 @@ class _CompleteActivitySheetState extends ConsumerState<CompleteActivitySheet> {
 /// Pick a date and a time.
 Future<DateTime?> pickDateTime(BuildContext context, DateTime initial) async {
   final now = DateTime.now();
-  final date = await showDatePicker(
+  final date = await showAppDatePicker(
     context: context,
     initialDate: initial,
     firstDate: now.subtract(const Duration(days: 366)),

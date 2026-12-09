@@ -41,6 +41,7 @@ import {
   AlertTriangle,
   ExternalLink,
 } from 'lucide-react';
+import { DateInput } from '@/components/ui/date-input';
 
 export default function OpportunitiesHub() {
   const { hasPermission } = usePermissions();
@@ -1132,8 +1133,7 @@ export default function OpportunitiesHub() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label>Opportunity Date *</Label>
-                <Input
-                  type="date"
+                <DateInput
                   value={broadcastForm.date}
                   onChange={(e) => setBroadcastForm({ ...broadcastForm, date: e.target.value })}
                   required

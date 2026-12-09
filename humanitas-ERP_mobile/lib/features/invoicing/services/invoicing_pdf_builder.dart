@@ -4,14 +4,15 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/printing/print_format.dart';
 import '../../../core/utils/amount_in_words.dart';
 import '../../../core/utils/ethiopian_date.dart';
 import '../../sales/models/sales_models.dart' show money;
 import '../models/invoicing_models.dart';
 
-/// Pure helpers (tested directly in test/features/invoicing/)
+export '../../../core/printing/print_format.dart';
 
-String naOrValue(String? value) => (value == null || value.trim().isEmpty) ? 'N/A' : value.trim();
+/// Pure helpers (tested directly in test/features/invoicing/)
 
 bool showBuyerTinRows(String? transactionType) {
   final t = (transactionType ?? 'B2C').toUpperCase().trim();
@@ -75,29 +76,6 @@ String receiptPaymentDescription(InvoicePayment payment) {
   final coverage = (payment.coverage ?? (payment.remainingAmount > 0 ? 'PARTIAL' : 'FULL')).toUpperCase();
   final mode = payment.paymentMode.isEmpty ? 'CASH' : payment.paymentMode.toUpperCase();
   return '$coverage PAYMENT - $mode';
-}
-
-String formatGregorianDate(DateTime? dt) {
-  if (dt == null) return 'N/A';
-  final d = dt.day.toString().padLeft(2, '0');
-  final m = dt.month.toString().padLeft(2, '0');
-  return '$d-$m-${dt.year} G.C';
-}
-
-String formatTimeHms(DateTime? dt) {
-  if (dt == null) return 'N/A';
-  final h = dt.hour.toString().padLeft(2, '0');
-  final m = dt.minute.toString().padLeft(2, '0');
-  final s = dt.second.toString().padLeft(2, '0');
-  return '$h:$m:$s';
-}
-
-String formatPrintedAt(DateTime dt) {
-  final d = dt.day.toString().padLeft(2, '0');
-  final mo = dt.month.toString().padLeft(2, '0');
-  final h = dt.hour.toString().padLeft(2, '0');
-  final mi = dt.minute.toString().padLeft(2, '0');
-  return '$d-$mo-${dt.year} $h:$mi';
 }
 
 Future<({pw.Font regular, pw.Font bold})> _loadFonts(pw.Font? regularFont, pw.Font? boldFont) async {

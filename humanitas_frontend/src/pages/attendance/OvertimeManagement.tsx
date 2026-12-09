@@ -21,6 +21,7 @@ import { Loader2, CheckCircle, XCircle, Edit, Calendar, ChevronDown, ChevronUp, 
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useOvertime } from "@/hooks/useOvertime";
+import { DateInput } from '@/components/ui/date-input';
 
 export function OvertimeManagement() {
     // Hooks
@@ -303,8 +304,7 @@ export function OvertimeManagement() {
                     {/* Date Range Placeholders (Using Input type date for simplicity) */}
                     <div className="space-y-1">
                         <Label>From</Label>
-                        <Input
-                            type="date"
+                        <DateInput
                             className="w-[150px]"
                             value={filters.startDate}
                             onChange={(e) => setFilters(prev => ({ ...prev, startDate: e.target.value }))}

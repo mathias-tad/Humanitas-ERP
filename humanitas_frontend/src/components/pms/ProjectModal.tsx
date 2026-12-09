@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { usePMS } from "@/hooks/usePMS";
+import { DateInput } from '@/components/ui/date-input';
 
 export interface ProjectFormData {
     id?: number;
@@ -211,9 +212,8 @@ export function ProjectModal({
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="start_date">Start Date</Label>
-                            <Input
+                            <DateInput
                                 id="start_date"
-                                type="date"
                                 value={formData.start_date}
                                 onChange={(e) =>
                                     setFormData({ ...formData, start_date: e.target.value })
@@ -223,9 +223,8 @@ export function ProjectModal({
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="target_end_date">Target End Date</Label>
-                            <Input
+                            <DateInput
                                 id="target_end_date"
-                                type="date"
                                 value={formData.target_end_date}
                                 onChange={(e) =>
                                     setFormData({ ...formData, target_end_date: e.target.value })

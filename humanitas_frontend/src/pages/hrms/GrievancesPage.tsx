@@ -36,6 +36,7 @@ import {
 import { useUsers } from '@/hooks/useUsers';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
+import { DateInput } from '@/components/ui/date-input';
 
 const CATEGORIES = [
   { value: 'harassment', label: 'Harassment' },
@@ -598,8 +599,7 @@ export default function GrievancesPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-sm font-medium mb-1.5">Incident Date (Optional)</label>
-                <input
-                  type="date"
+                <DateInput
                   value={fileForm.incident_date}
                   onChange={(e) => setFileForm({ ...fileForm, incident_date: e.target.value })}
                   className="w-full rounded-lg border border-input bg-background p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"

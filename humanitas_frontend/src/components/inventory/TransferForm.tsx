@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CheckCircle2, ListChecks, Loader2, Play, Plus, Tag, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, ListChecks, Loader2, Play, Plus, Printer, Tag, Trash2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -21,9 +24,9 @@ import type { EntityFormProps } from '@/components/platform/entityRegistry';
 import { EntityPicker } from '@/components/platform/EntityPicker';
 import { CompanyBranchSelect } from '@/components/platform/CompanyBranchSelect';
 import {
-  useCancelTransfer, useCreateTransfer, useInfiniteInventoryWarehouses, useLocations, useStartTransfer, useTransfer, useUpdateTransfer,
+  transferPrintOptions, useCancelTransfer, useCreateTransfer, useInfiniteInventoryWarehouses, useLocations, useStartTransfer, useTransfer, useUpdateTransfer,
   useValidateTransfer, TRANSFER_STATE_LABELS, TRANSFER_TYPES, TRANSFER_TYPE_LABELS,
-  type TransferMoveInput, type TransferRow, type TransferType,
+  type TransferMoveInput, type TransferPrintDoc, type TransferRow, type TransferType,
 } from '@/hooks/useInventory';
 import { lineNeedsLots, useAssignLots } from '@/hooks/useLots';
 import { MoveLotsDialog, type LotLine } from './MoveLotsDialog';
@@ -32,6 +35,7 @@ import { TransferPackages } from './TransferPackages';
 import { routeMessage, STEP_LABELS } from '@/hooks/useInventoryRoutes';
 import '@/components/products/registerProductEntities';
 import '@/components/inventory/registerInventoryEntities';
+import { DateInput } from '@/components/ui/date-input';
 
 const ALL = '__all__';
 
@@ -255,7 +259,7 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="t-date">Scheduled date</Label>
-            <Input id="t-date" type="date" value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} />
+            <DateInput id="t-date" value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -422,21 +426,38 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
         />
       </fieldset>
       <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-        {mode === 'edit' && detail && !finished && (
+        {mode === 'edit' && detail && (
           <div className="mr-auto flex flex-wrap gap-2">
-            {hasPermission('edit_transfers') && ['draft', 'waiting', 'ready'].includes(detail.state) && !(detail.state === 'waiting' && detail.previous_transfer_id) && (
+            {!finished && hasPermission('edit_transfers') && ['draft', 'waiting', 'ready'].includes(detail.state) && !(detail.state === 'waiting' && detail.previous_transfer_id) && (
               <Button type="button" variant="outline" disabled={acting} onClick={() => void act('start')}><Play className="mr-1 h-4 w-4" /> Start</Button>
             )}
-            {hasPermission('validate_transfers') && (
+            {!finished && hasPermission('validate_transfers') && (
               <Button type="button" disabled={acting || !detail.moves.length || (detail.state === 'waiting' && !!detail.previous_transfer_id)} onClick={() => void act('validate')}>
                 <CheckCircle2 className="mr-1 h-4 w-4" /> Mark done
               </Button>
             )}
-            {hasPermission('cancel_transfers') && (
+            {!finished && hasPermission('cancel_transfers') && (
               <Button type="button" variant="ghost" className="text-destructive" disabled={acting} onClick={() => setConfirmCancel(true)}>
                 <XCircle className="mr-1 h-4 w-4" /> Cancel transfer
               </Button>
             )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" disabled={acting}>
+                  <Printer className="mr-1 h-4 w-4" /> Print
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {transferPrintOptions(detail).map((doc: TransferPrintDoc) => (
+                  <DropdownMenuItem
+                    key={doc}
+                    onClick={() => window.open(`/inventory/transfers/${detail.id}/print?doc=${doc}&auto=1`, '_blank', 'noopener,noreferrer')}
+                  >
+                    {doc === 'delivery' ? 'Delivery slip' : doc === 'picking' ? 'Picking list' : 'Packing slip'}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
         {id && (

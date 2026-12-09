@@ -22,6 +22,7 @@ import {
   SCRAP_REASONS, SCRAP_REASON_LABELS, downloadScrapCsv, share, useInfiniteScrap, useReverseScrap, useScrapExpired, useScrapReport,
   type ScrapReason, type ScrapRow,
 } from '@/hooks/useScrap';
+import { DateInput } from '@/components/ui/date-input';
 
 const ALL = '__all__';
 const money = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -104,8 +105,8 @@ export default function ScrapPage() {
             {SCRAP_REASONS.map((r) => <SelectItem key={r} value={r}>{SCRAP_REASON_LABELS[r]}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Input type="date" className="w-36" aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <Input type="date" className="w-36" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} />
+        <DateInput className="w-36" aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <DateInput className="w-36" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
 
       {tab === 'list' ? (

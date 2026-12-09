@@ -31,6 +31,7 @@ import { UserCompanyAccessEditor } from "./UserCompanyAccessEditor";
 import { API_BASE_URL } from "@/config/api.config";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
+import { DateInput } from '@/components/ui/date-input';
 
 interface Role {
   id: string;
@@ -467,9 +468,8 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="birth_date">Date of Birth</Label>
-                  <Input
+                  <DateInput
                     id="birth_date"
-                    type="date"
                     value={formData.birth_date || ""}
                     onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
                   />
@@ -802,9 +802,8 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="hire_date">Hire Date</Label>
-                  <Input
+                  <DateInput
                     id="hire_date"
-                    type="date"
                     value={formData.hire_date || ""}
                     onChange={(e) => setFormData({ ...formData, hire_date: e.target.value })}
                   />

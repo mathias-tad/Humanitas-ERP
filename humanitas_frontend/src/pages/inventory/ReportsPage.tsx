@@ -19,6 +19,7 @@ import {
   type AgingReport, type ExpiringReport, type PivotDimension, type PivotMeasure, type PivotReport, type ReportFilters, type ReportTab,
   type SlowMoversReport, type ValuationGroup, type ValuationReport, type VarianceReport,
 } from '@/hooks/useInventoryReports';
+import { DateInput } from '@/components/ui/date-input';
 
 const ALL = '__all__';
 const money = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -86,8 +87,8 @@ export default function ReportsPage({ initialTab }: { initialTab?: ReportTab }) 
         )}
         {dated && (
           <>
-            <Input type="date" className="w-36" aria-label="From" value={f.from ?? ''} onChange={(e) => set({ from: e.target.value || undefined })} />
-            <Input type="date" className="w-36" aria-label="To" value={f.to ?? ''} onChange={(e) => set({ to: e.target.value || undefined })} />
+            <DateInput className="w-36" aria-label="From" value={f.from ?? ''} onChange={(e) => set({ from: e.target.value || undefined })} />
+            <DateInput className="w-36" aria-label="To" value={f.to ?? ''} onChange={(e) => set({ to: e.target.value || undefined })} />
           </>
         )}
         {tab === 'valuation' && (
@@ -101,7 +102,7 @@ export default function ReportsPage({ initialTab }: { initialTab?: ReportTab }) 
               </SelectContent>
             </Select>
             <label className="flex items-center gap-1 text-sm text-muted-foreground">At date
-              <Input type="date" className="w-36" aria-label="Valuation at date" title="Leave empty for today; a past day is worked out from the stock ledger"
+              <DateInput className="w-36" aria-label="Valuation at date" title="Leave empty for today; a past day is worked out from the stock ledger"
                 value={f.at ?? ''} onChange={(e) => set({ at: e.target.value || undefined })} />
             </label>
           </>

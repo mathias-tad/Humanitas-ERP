@@ -27,6 +27,7 @@ import {
   useLot, useLotCounts, useLotQuality, useLotTrace, useUpdateLot,
   type LotDetail, type LotFilter, type LotInput, type TraceMove,
 } from '@/hooks/useLots';
+import { DateInput } from '@/components/ui/date-input';
 import '@/components/products/registerProductEntities';
 import '@/components/inventory/registerInventoryEntities';
 
@@ -471,7 +472,7 @@ function LotFormDialog({ open, onClose, onSaved, lot, productId }: {
   const date = (k: 'manufacture_date' | 'expiry_date' | 'best_before_date' | 'removal_date' | 'alert_date', label: string) => (
     <div className="space-y-1.5">
       <Label htmlFor={`lot-${k}`}>{label}</Label>
-      <Input id={`lot-${k}`} type="date" value={String(form[k] ?? '')} onChange={(e) => set(k, e.target.value)} />
+      <DateInput id={`lot-${k}`} value={String(form[k] ?? '')} onChange={(e) => set(k, e.target.value)} />
     </div>
   );
   return (
@@ -570,7 +571,7 @@ function GenerateSerialsDialog({ open, onClose, productId }: { open: boolean; on
           ) : (
             <div className="space-y-1.5"><Label htmlFor="gen-names">Numbers, one per line *</Label><Textarea id="gen-names" rows={6} value={names} onChange={(e) => setNames(e.target.value)} /></div>
           )}
-          <div className="space-y-1.5"><Label htmlFor="gen-expiry">Expiry</Label><Input id="gen-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label htmlFor="gen-expiry">Expiry</Label><DateInput id="gen-expiry" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>

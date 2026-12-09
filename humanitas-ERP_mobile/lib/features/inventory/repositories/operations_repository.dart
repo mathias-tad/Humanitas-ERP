@@ -40,6 +40,15 @@ class OperationsRepository {
     }
   }
 
+  Future<TransferPrintData> getPrintData(String id) async {
+    try {
+      final res = await _apiClient.dio.get('/inventory/transfers/$id/print');
+      return TransferPrintData.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the printable transfer');
+    }
+  }
+
   /// Mark done; returns the server's answer so the screen can say what comes next.
   Future<Map<String, dynamic>> validate(String id) async {
     try {

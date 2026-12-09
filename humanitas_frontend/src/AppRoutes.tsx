@@ -163,6 +163,7 @@ const InventoryStockPage = lazy(() => import("./pages/inventory/StockPage"));
 const InventoryWarehousesPage = lazy(() => import("./pages/inventory/WarehousesPage"));
 const InventoryLocationsPage = lazy(() => import("./pages/inventory/LocationsPage"));
 const InventoryTransfersPage = lazy(() => import("./pages/inventory/TransfersPage"));
+const TransferPrintPage = lazy(() => import("./pages/inventory/TransferPrintPage"));
 const InventoryMovementsPage = lazy(() => import("./pages/inventory/MovementsPage"));
 const InventoryStocktakesPage = lazy(() => import("./pages/inventory/StocktakesPage"));
 const InventoryLotsPage = lazy(() => import("./pages/inventory/LotsPage"));
@@ -676,6 +677,7 @@ function AppRoutes() {
         <Route path="/inventory" element={<PermissionRoute module="inventory" permission="view_stock"><InventoryStockPage /></PermissionRoute>} />
         <Route path="/inventory/warehouses" element={<PermissionRoute module="inventory" permission="view_warehouses"><InventoryWarehousesPage /></PermissionRoute>} />
         <Route path="/inventory/locations" element={<PermissionRoute module="inventory" permission="view_inventory_locations"><InventoryLocationsPage /></PermissionRoute>} />
+        <Route path="/inventory/transfers/:id/print" element={<PermissionRoute module="inventory" permission="view_transfers"><TransferPrintPage /></PermissionRoute>} />
         <Route path="/inventory/transfers" element={<PermissionRoute module="inventory" permission="view_transfers"><InventoryTransfersPage /></PermissionRoute>} />
         <Route path="/inventory/movements" element={<PermissionRoute module="inventory" permission="view_stock"><InventoryMovementsPage /></PermissionRoute>} />
         <Route path="/inventory/stocktakes" element={<PermissionRoute module="inventory" permission="view_stocktakes"><InventoryStocktakesPage /></PermissionRoute>} />

@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -13,6 +12,7 @@ import { LoadMore } from '@/components/platform/InfiniteList';
 import { ActiveScopeBanner } from '@/components/inventory/ActiveScopeBanner';
 import '@/components/inventory/registerInventoryEntities';
 import { useInfiniteInventoryWarehouses, useInfiniteStockMovements } from '@/hooks/useInventory';
+import { DateInput } from '@/components/ui/date-input';
 
 const ALL = '__all__';
 const qty = (v: string | number | undefined) => Number(v ?? 0).toLocaleString(undefined, { maximumFractionDigits: 4 });
@@ -49,8 +49,8 @@ export default function MovementsPage() {
             {warehouses.rows.map((w) => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}
           </SelectContent>
         </Select>
-        <div className="space-y-1"><Label htmlFor="mv-from" className="text-xs">From</Label><Input id="mv-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="space-y-1"><Label htmlFor="mv-to" className="text-xs">To</Label><Input id="mv-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="mv-from" className="text-xs">From</Label><DateInput id="mv-from" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="mv-to" className="text-xs">To</Label><DateInput id="mv-to" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         {productId && (
           <Button variant="secondary" size="sm" onClick={() => setParams((p) => { p.delete('product_id'); return p; }, { replace: true })}>
             One product <X className="ml-1 h-3 w-3" />

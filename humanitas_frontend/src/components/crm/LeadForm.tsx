@@ -22,6 +22,7 @@ import {
 import { CrmListSelect, LoseDialog, UserSelect } from './CrmCommon';
 import { ActivitiesPanel } from './ActivitiesPanel';
 import { FollowUpDialog, FollowUpsPanel, lastContactText } from './FollowUps';
+import { DateInput } from '@/components/ui/date-input';
 
 interface LeadFormState {
   title: string; person_name: string; company_name: string; job_title: string; email: string; phone: string; mobile: string; city: string;
@@ -118,7 +119,7 @@ function ConvertDialog({ lead, open, onClose, onDone }: { lead: Lead; open: bool
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2 space-y-1"><Label htmlFor="cv-name">Deal name</Label><Input id="cv-name" value={dealName} onChange={(e) => setDealName(e.target.value)} /></div>
                 <div className="space-y-1"><Label htmlFor="cv-rev">Expected revenue</Label><Input id="cv-rev" inputMode="decimal" value={revenue} onChange={(e) => setRevenue(e.target.value)} /></div>
-                <div className="space-y-1"><Label htmlFor="cv-close">Expected close</Label><Input id="cv-close" type="date" value={close} onChange={(e) => setClose(e.target.value)} /></div>
+                <div className="space-y-1"><Label htmlFor="cv-close">Expected close</Label><DateInput id="cv-close" value={close} onChange={(e) => setClose(e.target.value)} /></div>
               </div>
             )}
           </div>

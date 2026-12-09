@@ -7,6 +7,7 @@ import '../models/crm_models.dart';
 import '../providers/crm_providers.dart';
 import '../widgets/contact_picker.dart';
 import '../widgets/crm_common.dart';
+import '../../../core/widgets/dual_date_picker.dart';
 
 /// Create or edit a deal: the customer, the pipeline stage, expected revenue, probability and close date.
 class DealFormScreen extends ConsumerStatefulWidget {
@@ -174,7 +175,7 @@ class _DealFormScreenState extends ConsumerState<DealFormScreen> {
               onPressed: () async {
                 final now = DateTime.now();
                 final initial = DateTime.tryParse(_close ?? '') ?? now.add(const Duration(days: 30));
-                final d = await showDatePicker(context: context, initialDate: initial, firstDate: now.subtract(const Duration(days: 366)), lastDate: now.add(const Duration(days: 3 * 365)));
+                final d = await showAppDatePicker(context: context, initialDate: initial, firstDate: now.subtract(const Duration(days: 366)), lastDate: now.add(const Duration(days: 3 * 365)));
                 if (d != null) setState(() => _close = ymd(d));
               },
               icon: const Icon(Icons.event_outlined),

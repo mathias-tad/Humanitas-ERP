@@ -26,6 +26,7 @@ import {
   useDeleteOrder, useOrder, useOrderAction, useSaveOrder,
   type InvoicePolicy, type OrderAction, type OrderDetail, type OrderLine, type OrderState, type OrderTotals, type TransactionType,
 } from '@/hooks/useSales';
+import { DateInput } from '@/components/ui/date-input';
 
 type FormLine = Partial<OrderLine> & { key: string; price_typed?: boolean };
 let seq = 0;
@@ -308,11 +309,11 @@ export default function SalesOrderPage() {
               <Label htmlFor="so-expiry">{state === 'sale' || state === 'done' ? 'Order date' : 'Expiry'}</Label>
               {state === 'sale' || state === 'done'
                 ? <Input id="so-expiry" value={o?.confirmed_at ? new Date(o.confirmed_at).toLocaleString() : ''} disabled />
-                : <Input id="so-expiry" type="date" value={header.validity_date} disabled={!editable} onChange={(e) => change({ validity_date: e.target.value })} />}
+                : <DateInput id="so-expiry" value={header.validity_date} disabled={!editable} onChange={(e) => change({ validity_date: e.target.value })} />}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="so-delivery">Delivery date</Label>
-              <Input id="so-delivery" type="date" value={header.commitment_date} disabled={!notesEditable} onChange={(e) => change({ commitment_date: e.target.value })} />
+              <DateInput id="so-delivery" value={header.commitment_date} disabled={!notesEditable} onChange={(e) => change({ commitment_date: e.target.value })} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="so-terms-days">Payment terms (days)</Label>

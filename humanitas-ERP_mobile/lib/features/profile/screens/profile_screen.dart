@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/models/user_model.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/widgets/full_screen_avatar_viewer.dart';
+import '../../../core/widgets/dual_date_picker.dart';
 import '../providers/profile_provider.dart';
 import 'edit_profile_screen.dart';
 import 'change_password_screen.dart';
@@ -491,6 +492,8 @@ class ProfileScreen extends ConsumerWidget {
                     );
                   },
                 ),
+                const Divider(height: 1, indent: 56),
+                const CalendarPreferenceTile(),
                 const Divider(height: 1, indent: 56),
                 ListTile(
                   leading: const Icon(Icons.logout, color: AppColors.error),

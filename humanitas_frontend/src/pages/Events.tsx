@@ -43,6 +43,7 @@ import {
 import { usePermissions } from '@/hooks/usePermissions';
 import { format } from 'date-fns';
 import { useEvents, type Event } from '@/hooks/useCommunication';
+import { DateInput } from '@/components/ui/date-input';
 
 export default function Events() {
     const { hasPermission } = usePermissions();
@@ -276,8 +277,7 @@ export default function Events() {
                         <div className="grid grid-cols-3 gap-4">
                             <div>
                                 <Label>Date</Label>
-                                <Input
-                                    type="date"
+                                <DateInput
                                     value={formData.event_date}
                                     onChange={e => setFormData({ ...formData, event_date: e.target.value })}
                                 />

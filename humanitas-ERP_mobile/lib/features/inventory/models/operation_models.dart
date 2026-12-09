@@ -1,5 +1,9 @@
 /// Operations to do (Home -> To do): transfers ready to do, by step, and one transfer's lines.
 /// Mirrors GET /inventory/operations and GET /inventory/transfers/:id.
+library;
+
+import '../../../core/printing/print_seller.dart';
+
 String? _str(dynamic v) {
   if (v == null) return null;
   final s = v.toString();
@@ -107,22 +111,60 @@ class OperationsPage {
 class OperationLine {
   final String id;
   final String productName;
+  final String? sku;
+  final String? barcode;
+  final String? uomName;
   final String? lotName;
   final String? tracking;
   final String? fromCode;
   final String? toCode;
   final double quantity;
+  final double? doneQuantity;
+  final String? packageId;
+  final String? packageName;
+  final double? packageWeight;
+  final String? resultPackageId;
+  final String? resultPackageName;
+  final double? resultPackageWeight;
 
-  const OperationLine({required this.id, required this.productName, this.lotName, this.tracking, this.fromCode, this.toCode, this.quantity = 0});
+  const OperationLine({
+    required this.id,
+    required this.productName,
+    this.sku,
+    this.barcode,
+    this.uomName,
+    this.lotName,
+    this.tracking,
+    this.fromCode,
+    this.toCode,
+    this.quantity = 0,
+    this.doneQuantity,
+    this.packageId,
+    this.packageName,
+    this.packageWeight,
+    this.resultPackageId,
+    this.resultPackageName,
+    this.resultPackageWeight,
+  });
 
   factory OperationLine.fromJson(Map<String, dynamic> j) => OperationLine(
         id: j['id'].toString(),
         productName: _str(j['product_name']) ?? '—',
+        sku: _str(j['sku']),
+        barcode: _str(j['barcode']),
+        uomName: _str(j['uom_name']),
         lotName: _str(j['lot_name']),
         tracking: _str(j['tracking']),
         fromCode: _str(j['from_location_code']),
         toCode: _str(j['to_location_code']),
         quantity: _num(j['quantity']),
+        doneQuantity: j['done_quantity'] == null ? null : _num(j['done_quantity']),
+        packageId: _str(j['package_id']),
+        packageName: _str(j['package_name']),
+        packageWeight: j['package_weight'] == null ? null : _num(j['package_weight']),
+        resultPackageId: _str(j['result_package_id']),
+        resultPackageName: _str(j['result_package_name']),
+        resultPackageWeight: j['result_package_weight'] == null ? null : _num(j['result_package_weight']),
       );
 
   /// A lot- or serial-tracked line without its number cannot be done yet.
@@ -191,4 +233,100 @@ String doneMessage(Map<String, dynamic> result) {
   final next = result['next'];
   if (next is Map) return 'Done. Next: ${stepLabels[next['step']] ?? 'step'} ${next['name']} is ready';
   return 'Done: the stock has moved';
+}
+
+class TransferPrintPartner {
+  final String? name;
+  final String? legalName;
+  final String? tin;
+  final String? vatNumber;
+  final String? phone;
+  final String? email;
+  final String? city;
+  final String? subcity;
+  final String? zone;
+  final String? woreda;
+
+  const TransferPrintPartner({
+    this.name,
+    this.legalName,
+    this.tin,
+    this.vatNumber,
+    this.phone,
+    this.email,
+    this.city,
+    this.subcity,
+    this.zone,
+    this.woreda,
+  });
+
+  factory TransferPrintPartner.fromJson(Map<String, dynamic> j) => TransferPrintPartner(
+        name: _str(j['name']),
+        legalName: _str(j['legal_name']),
+        tin: _str(j['tin']),
+        vatNumber: _str(j['vat_number']),
+        phone: _str(j['phone']),
+        email: _str(j['email']),
+        city: _str(j['city']),
+        subcity: _str(j['subcity']),
+        zone: _str(j['zone']),
+        woreda: _str(j['woreda']),
+      );
+}
+
+class TransferPrintData {
+  final OperationDetail detail;
+  final String? origin;
+  final String? partnerName;
+  final String? fromWarehouseName;
+  final String? toWarehouseName;
+  final DateTime? scheduledDate;
+  final DateTime? doneDate;
+  final String? responsibleName;
+  final String? notes;
+  final String? reason;
+  final List<OperationLine> pickingMoves;
+  final PrintSeller seller;
+  final TransferPrintPartner? partner;
+  final bool hasBackorder;
+
+  const TransferPrintData({
+    required this.detail,
+    this.origin,
+    this.partnerName,
+    this.fromWarehouseName,
+    this.toWarehouseName,
+    this.scheduledDate,
+    this.doneDate,
+    this.responsibleName,
+    this.notes,
+    this.reason,
+    this.pickingMoves = const [],
+    this.seller = const PrintSeller(legalName: ''),
+    this.partner,
+    this.hasBackorder = false,
+  });
+
+  factory TransferPrintData.fromJson(Map<String, dynamic> j) {
+    final sellerMap = j['seller'] is Map<String, dynamic> ? j['seller'] as Map<String, dynamic> : const <String, dynamic>{};
+    final partnerMap = j['partner'] is Map<String, dynamic> ? j['partner'] as Map<String, dynamic> : null;
+    final detail = OperationDetail.fromJson(j);
+    final picking = _list(j['picking_moves']).map(OperationLine.fromJson).toList();
+    return TransferPrintData(
+      detail: detail,
+      origin: _str(j['origin']),
+      partnerName: _str(j['partner_name']),
+      fromWarehouseName: _str(j['from_warehouse_name']),
+      toWarehouseName: _str(j['to_warehouse_name']),
+      scheduledDate: DateTime.tryParse(_str(j['scheduled_date']) ?? ''),
+      doneDate: DateTime.tryParse(_str(j['done_date']) ?? ''),
+      responsibleName: _str(j['responsible_name']),
+      notes: _str(j['notes']),
+      reason: _str(j['reason']),
+      pickingMoves: picking.isNotEmpty ? picking : detail.lines,
+      seller: PrintSeller.fromJson(sellerMap),
+      partner: partnerMap == null ? null : TransferPrintPartner.fromJson(partnerMap),
+      hasBackorder: j['has_backorder'] == true,
+    );
+  }
 }

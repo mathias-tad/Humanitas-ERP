@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/wfm_opportunity_model.dart';
 import '../providers/wfm_provider.dart';
+import '../../../core/widgets/dual_date_picker.dart';
 
 class VetVtoScreen extends ConsumerStatefulWidget {
   const VetVtoScreen({super.key});
@@ -539,7 +540,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                         const SizedBox(height: 6),
                         OutlinedButton.icon(
                           onPressed: () async {
-                            final picked = await showDatePicker(
+                            final picked = await showAppDatePicker(
                               context: context,
                               initialDate: selectedDate,
                               firstDate: DateTime.now().subtract(const Duration(days: 1)),

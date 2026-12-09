@@ -39,6 +39,7 @@ import {
 import { useUsers } from '@/hooks/useUsers';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
+import { DateInput } from '@/components/ui/date-input';
 
 export default function OnboardingPage() {
   const { hasPermission, user: currentUser } = useAuth();
@@ -895,8 +896,7 @@ export default function OnboardingPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-semibold text-foreground">Start Date *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={onbStartDate}
                     onChange={(e) => setOnbStartDate(e.target.value)}
                     required
@@ -996,8 +996,7 @@ export default function OnboardingPage() {
 
               <div className="space-y-1">
                 <label className="font-semibold text-foreground">Last Working Day *</label>
-                <input
-                  type="date"
+                <DateInput
                   value={offbLastDay}
                   onChange={(e) => setOffbLastDay(e.target.value)}
                   required
@@ -1200,8 +1199,7 @@ export default function OnboardingPage() {
                     {probationOutcome === 'extended' && (
                       <div className="space-y-1">
                         <label className="text-[11px] font-semibold text-foreground">Extend Until *</label>
-                        <input
-                          type="date"
+                        <DateInput
                           value={probationExtendedUntil}
                           onChange={(e) => setProbationExtendedUntil(e.target.value)}
                           required

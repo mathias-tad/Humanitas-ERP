@@ -55,6 +55,17 @@ export interface TransferRow {
   [k: string]: unknown;
 }
 
+/** Sort transfer moves by source location code (for picking lists), then product name/sku. */
+export function sortMovesByLocation<T extends { from_location_code?: unknown; product_name?: unknown; sku?: unknown }>(moves: T[]): T[] {
+  return [...moves].sort((a, b) => {
+    const loc = String(a.from_location_code ?? '').localeCompare(String(b.from_location_code ?? ''));
+    if (loc !== 0) return loc;
+    const prod = String(a.product_name ?? '').localeCompare(String(b.product_name ?? ''));
+    if (prod !== 0) return prod;
+    return String(a.sku ?? '').localeCompare(String(b.sku ?? ''));
+  });
+}
+
 /**
  * Transfers: receipts, deliveries, internal moves and returns (featureslist §2).
  *
@@ -142,6 +153,78 @@ export class TransfersService extends InventoryBase {
     // The whole chain (Receive -> Store, Pick -> Pack -> Ship) for the steps bar.
     const chain = this.routes ? await this.routes.chain(conn, t as Record<string, unknown>) : [];
     return { ...t, moves, chain };
+  }
+
+  /** Everything the printable delivery slip, picking list and packing slip (A4) show. */
+  async printData(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const t = await this.findVisible<TransferRow>(conn, scope, 'inventory_transfers', id, 'transfer');
+    const moves = (await conn.query(
+      `SELECT m.*, p.name AS product_name, p.sku, p.barcode,
+              COALESCE(u.name, pu.name) AS uom_name,
+              l.name AS lot_name, l.expiry_date AS lot_expiry_date,
+              COALESCE(pc.tracking, 'none') AS tracking,
+              fl.code AS from_location_code, fl.name AS from_location_name,
+              tl.code AS to_location_code, tl.name AS to_location_name,
+              pk.name AS package_name, pk.package_type AS package_type, pk.max_weight_kg AS package_weight,
+              rpk.name AS result_package_name, rpk.package_type AS result_package_type, rpk.max_weight_kg AS result_package_weight
+         FROM inventory_moves m
+         JOIN products p ON p.id = m.product_id
+         LEFT JOIN uoms u ON u.id = m.uom_id
+         LEFT JOIN uoms pu ON pu.id = p.uom_id
+         LEFT JOIN inventory_product_config pc ON pc.product_id = m.product_id
+         LEFT JOIN inventory_lots l ON l.id = m.lot_id
+         LEFT JOIN inventory_locations fl ON fl.id = m.from_location_id
+         LEFT JOIN inventory_locations tl ON tl.id = m.to_location_id
+         LEFT JOIN inventory_packages pk ON pk.id = m.package_id
+         LEFT JOIN inventory_packages rpk ON rpk.id = m.result_package_id
+        WHERE m.transfer_id = $1 AND m.state <> 'cancelled'
+        ORDER BY m.created_at, m.id`,
+      [id],
+    )) as Record<string, unknown>[];
+    const [extra] = await conn.query(
+      `SELECT fw.name AS from_warehouse_name, tw.name AS to_warehouse_name, ru.full_name AS responsible_name
+         FROM (SELECT 1) one
+         LEFT JOIN inventory_warehouses fw ON fw.id = $1
+         LEFT JOIN inventory_warehouses tw ON tw.id = $2
+         LEFT JOIN users ru ON ru.id = $3`,
+      [t.from_warehouse_id ?? null, t.to_warehouse_id ?? null, t.responsible_user_id ?? null],
+    );
+    const [c] = t.company_id ? await conn.query(`SELECT * FROM companies WHERE id = $1`, [t.company_id]).catch(() => []) : [];
+    const seller = {
+      legal_name: c?.legal_name ?? c?.name ?? null,
+      trade_name: null,
+      tin: c?.tin ?? null,
+      sub_tin: null,
+      vat_number: c?.vat_number ?? null,
+      vat_registered_on: null,
+      region: null,
+      city: c?.city ?? null,
+      zone: null,
+      subcity: null,
+      wereda: null,
+      kebele: null,
+      house_number: null,
+      phone: c?.phone ?? null,
+      email: c?.email ?? null,
+      logo_url: c?.logo_url ?? null,
+    };
+    const [partnerRow] = t.partner_contact_id
+      ? await conn.query(
+          `SELECT id, name, legal_name, tin, vat_number, phone, email, region, city, subcity, woreda, kebele, house_number, zone
+             FROM contacts WHERE id = $1`,
+          [t.partner_contact_id],
+        ).catch(() => [])
+      : [];
+    const partner = partnerRow ?? (t.partner_name ? { name: t.partner_name } : null);
+    // The notice prints only when a backorder was really created: before Mark done every line is
+    // short, and a transfer done with "No backorder" sends nothing more.
+    const has_backorder = (await conn.query(
+      `SELECT 1 FROM inventory_transfers WHERE backorder_of_id = $1 LIMIT 1`,
+      [id],
+    )).length > 0;
+    const picking_moves = sortMovesByLocation(moves);
+    return { ...t, ...(extra ?? {}), moves, picking_moves, seller, partner, has_backorder };
   }
 
   async create(ctx: CatalogContext, dto: CreateTransferDto) {

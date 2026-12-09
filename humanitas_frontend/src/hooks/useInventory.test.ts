@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import {
+  groupMovesByPackage, sortMovesByLocation, transferDocumentTitle, transferHasBackorder, transferPrintOptions,
+} from './useInventory';
+
+describe('transfer print helpers', () => {
+  it('picks bilingual titles and CANCELLED/DRAFT banners', () => {
+    expect(transferDocumentTitle('delivery', 'done')).toEqual({
+      am: 'የዕቃ ማስረከቢያ',
+      en: 'Delivery Slip',
+      label: 'የዕቃ ማስረከቢያ / Delivery Slip',
+      banner: null,
+    });
+    expect(transferDocumentTitle('picking', 'draft').banner).toBe('DRAFT');
+    expect(transferDocumentTitle('packing', 'cancelled')).toEqual({
+      am: 'የማሸጊያ ዝርዝር',
+      en: 'Packing Slip',
+      label: 'የማሸጊያ ዝርዝር / Packing Slip',
+      banner: 'CANCELLED',
+    });
+  });
+
+  it('prints the backorder notice only when a backorder transfer exists', () => {
+    expect(transferHasBackorder({ has_backorder: true })).toBe(true);
+    expect(transferHasBackorder({ has_backorder: false })).toBe(false);
+    expect(transferHasBackorder({})).toBe(false);
+  });
+
+  it('sorts picking lines by source location code then product name', () => {
+    const sorted = sortMovesByLocation([
+      { from_location_code: 'WH/B-02', product_name: 'Sugar', sku: 'S2' },
+      { from_location_code: 'WH/A-01', product_name: 'Wheat', sku: 'W1' },
+      { from_location_code: 'WH/A-01', product_name: 'Barley', sku: 'B1' },
+    ]);
+    expect(sorted.map((m) => `${m.from_location_code}:${m.product_name}`)).toEqual([
+      'WH/A-01:Barley',
+      'WH/A-01:Wheat',
+      'WH/B-02:Sugar',
+    ]);
+  });
+
+  it('groups moves by package and ignores unpackaged moves', () => {
+    const groups = groupMovesByPackage([
+      { package_id: 'pk1', package_name: 'PACK00001', package_weight: '12.5', product_name: 'Teff' },
+      { package_id: null, package_name: null, product_name: 'Loose' },
+      { result_package_id: 'pk1', result_package_name: 'PACK00001', result_package_weight: '12.5', product_name: 'Sugar' },
+      { result_package_id: 'pk2', result_package_name: 'PACK00002', result_package_weight: null, product_name: 'Oil' },
+    ]);
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({ key: 'pk1', name: 'PACK00001', weight: 12.5 });
+    expect(groups[0].moves).toHaveLength(2);
+    expect(groups[1]).toMatchObject({ key: 'pk2', name: 'PACK00002', weight: null });
+  });
+
+  it('offers Delivery slip for outgoing, Picking list always, and Packing slip when packaged', () => {
+    expect(transferPrintOptions({ transfer_type: 'receipt', moves: [] })).toEqual(['picking']);
+    expect(transferPrintOptions({ transfer_type: 'delivery', moves: [{ package_name: 'PACK1' }] })).toEqual([
+      'delivery', 'picking', 'packing',
+    ]);
+  });
+});

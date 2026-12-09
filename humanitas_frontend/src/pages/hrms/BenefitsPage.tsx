@@ -36,6 +36,7 @@ import {
 import { useUsers } from '@/hooks/useUsers';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
+import { DateInput } from '@/components/ui/date-input';
 
 const PLAN_TYPE_LABELS: Record<string, { label: string; icon: any; color: string }> = {
   medical: { label: 'Medical Health', icon: HeartPulse, color: 'text-rose-600 bg-rose-50 border-rose-200' },
@@ -952,8 +953,7 @@ export default function BenefitsPage() {
 
               <div>
                 <label className="block text-xs font-medium mb-1">Effective Start Date *</label>
-                <input
-                  type="date"
+                <DateInput
                   value={enrollForm.effective_start_date}
                   onChange={(e) => setEnrollForm({ ...enrollForm, effective_start_date: e.target.value })}
                   className="w-full rounded-lg border border-input bg-background p-2 text-xs"
@@ -1041,8 +1041,7 @@ export default function BenefitsPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="date"
+                <DateInput
                   placeholder="Date of Birth"
                   value={depForm.date_of_birth}
                   onChange={(e) => setDepForm({ ...depForm, date_of_birth: e.target.value })}
@@ -1087,8 +1086,7 @@ export default function BenefitsPage() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-xs font-medium mb-1">Start Date *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={openPeriodForm.start_date}
                     onChange={(e) => setOpenPeriodForm({ ...openPeriodForm, start_date: e.target.value })}
                     className="w-full rounded-lg border border-input bg-background p-2 text-xs"
@@ -1097,8 +1095,7 @@ export default function BenefitsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1">End Date *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={openPeriodForm.end_date}
                     onChange={(e) => setOpenPeriodForm({ ...openPeriodForm, end_date: e.target.value })}
                     className="w-full rounded-lg border border-input bg-background p-2 text-xs"

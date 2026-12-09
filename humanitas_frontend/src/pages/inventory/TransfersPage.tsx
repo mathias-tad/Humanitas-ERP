@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Camera, Download, Plus, Search } from 'lucide-react';
+import { Camera, Download, Plus, Printer, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -141,6 +144,7 @@ export default function TransfersPage() {
               <TableHead>Scheduled</TableHead>
               <TableHead className="text-right">Lines</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead className="w-10" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -154,11 +158,33 @@ export default function TransfersPage() {
                 <TableCell className="text-xs">{t.scheduled_date ? t.scheduled_date.slice(0, 10) : '—'}</TableCell>
                 <TableCell className="text-right tabular-nums">{t.move_count}</TableCell>
                 <TableCell><Badge variant={STATE_TONE[t.state]}>{TRANSFER_STATE_LABELS[t.state]}</Badge></TableCell>
+                <TableCell onClick={(e) => e.stopPropagation()}>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon-sm" aria-label={`Print ${t.name}`} title={`Print ${t.name}`}>
+                        <Printer className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {(t.transfer_type === 'delivery' || t.transfer_type === 'return_out') && (
+                        <DropdownMenuItem onClick={() => window.open(`/inventory/transfers/${t.id}/print?doc=delivery&auto=1`, '_blank', 'noopener,noreferrer')}>
+                          Delivery slip
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem onClick={() => window.open(`/inventory/transfers/${t.id}/print?doc=picking&auto=1`, '_blank', 'noopener,noreferrer')}>
+                        Picking list
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => window.open(`/inventory/transfers/${t.id}/print?doc=packing&auto=1`, '_blank', 'noopener,noreferrer')}>
+                        Packing slip
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
               </TableRow>
             ))}
             {!transfers.rows.length && (
               <TableRow>
-                <TableCell colSpan={7} className="py-12 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">
                   {transfers.isLoading ? 'Loading…' : 'No transfers yet.'}
                 </TableCell>
               </TableRow>

@@ -26,6 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { usePMS } from "@/hooks/usePMS";
+import { DateInput } from '@/components/ui/date-input';
 
 export default function AgileBacklogPage() {
   const {
@@ -573,9 +574,8 @@ export default function AgileBacklogPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <Label htmlFor="sprint-start">Start Date</Label>
-                  <Input
+                  <DateInput
                     id="sprint-start"
-                    type="date"
                     value={sprintStart}
                     onChange={(e) => setSprintStart(e.target.value)}
                     required
@@ -583,9 +583,8 @@ export default function AgileBacklogPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="sprint-end">End Date</Label>
-                  <Input
+                  <DateInput
                     id="sprint-end"
-                    type="date"
                     value={sprintEnd}
                     onChange={(e) => setSprintEnd(e.target.value)}
                     required

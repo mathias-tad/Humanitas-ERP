@@ -12,6 +12,7 @@ import '../widgets/crm_common.dart';
 import 'crm_screen.dart' show CrmPerm;
 import 'deal_detail_screen.dart';
 import 'lead_form_screen.dart';
+import '../../../core/widgets/dual_date_picker.dart';
 
 /// One lead: details and qualification, status, follow-ups and planned activities;
 /// mark it lost or convert it into a customer and a deal.
@@ -298,7 +299,7 @@ class _ConvertSheetState extends ConsumerState<_ConvertSheet> {
               TextButton.icon(
                 onPressed: () async {
                   final now = DateTime.now();
-                  final d = await showDatePicker(context: context, initialDate: _close ?? now.add(const Duration(days: 30)), firstDate: now.subtract(const Duration(days: 30)), lastDate: now.add(const Duration(days: 3 * 365)));
+                  final d = await showAppDatePicker(context: context, initialDate: _close ?? now.add(const Duration(days: 30)), firstDate: now.subtract(const Duration(days: 30)), lastDate: now.add(const Duration(days: 3 * 365)));
                   if (d != null) setState(() => _close = d);
                 },
                 icon: const Icon(Icons.event_outlined),

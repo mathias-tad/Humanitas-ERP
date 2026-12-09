@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CalendarPreferenceCard } from "@/components/settings/CalendarPreferenceCard";
 
 
 // Convert OKLCH to Hex for input[type=color] if possible, or just use text input for OKLCH
@@ -50,10 +51,11 @@ export function AppearanceSettings({ disabled }: { disabled?: boolean }) {
         { name: "Orange", value: "oklch(0.705 0.213 47.604)" },
     ];
 
-    if (isLoading) return <div>Loading settings...</div>;
+    if (isLoading) return <div className="space-y-6"><CalendarPreferenceCard /><div>Loading settings...</div></div>;
 
     return (
         <div className="space-y-6">
+            <CalendarPreferenceCard />
             <Card>
                 <CardHeader>
                     <CardTitle>Appearance</CardTitle>

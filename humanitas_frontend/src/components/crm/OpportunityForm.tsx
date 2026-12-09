@@ -19,6 +19,7 @@ import { formatMoney, isOverdue, useDeal, useDealAction, usePipelines, useSaveDe
 import { CrmListSelect, LoseDialog, UserSelect } from './CrmCommon';
 import { ActivitiesPanel } from './ActivitiesPanel';
 import { FollowUpDialog, FollowUpsPanel, lastContactText } from './FollowUps';
+import { DateInput } from '@/components/ui/date-input';
 
 interface DealFormState {
   name: string; contact_id: string | null; contact_name: string | null; person_id: string | null; person_name: string | null;
@@ -143,7 +144,7 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="d-close">Expected close</Label>
-            <Input id="d-close" type="date" value={f.expected_close_date} onChange={(e) => set('expected_close_date', e.target.value)} />
+            <DateInput id="d-close" value={f.expected_close_date} onChange={(e) => set('expected_close_date', e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="d-prob">Win probability %</Label>

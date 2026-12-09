@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../providers/pms_provider.dart';
+import '../../../core/widgets/dual_date_picker.dart';
 
 class LogTimeScreen extends ConsumerStatefulWidget {
   final String taskId;
@@ -37,7 +38,7 @@ class _LogTimeScreenState extends ConsumerState<LogTimeScreen> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
+    final picked = await showAppDatePicker(
       context: context,
       initialDate: _selectedDate,
       firstDate: DateTime.now().subtract(const Duration(days: 90)),

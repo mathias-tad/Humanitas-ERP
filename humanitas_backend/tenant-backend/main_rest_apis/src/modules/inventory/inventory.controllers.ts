@@ -238,6 +238,12 @@ export class InventoryTransfersController {
     return hideMoney(req, await this.transfers.get(catalogContext(req), id));
   }
 
+  @Get(':id/print')
+  @RequirePermissions(T.view)
+  async print(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return hideMoney(req, await this.transfers.printData(catalogContext(req), id));
+  }
+
   @Post()
   @RequirePermissions(T.create)
   async create(@Request() req: AuthenticatedRequest, @Body() dto: CreateTransferDto) {

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:printing/printing.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/operation_models.dart';
 import '../providers/operations_providers.dart';
+import '../services/transfer_pdf_builder.dart';
 
 /// To do (Home -> Quick Actions -> To do): the receipts, picks, packs, stores and deliveries that
 /// can be done now, so a picker can work from the phone. Open one, check the lines, mark it done.
@@ -149,12 +151,50 @@ class _OperationDetailScreenState extends ConsumerState<OperationDetailScreen> {
     }
   }
 
+  Future<void> _printTransfer(TransferPrintDoc doc) async {
+    setState(() => _busy = true);
+    try {
+      final printData = await ref.read(operationsRepositoryProvider).getPrintData(widget.id);
+      final bytes = await buildTransferPdfBytes(printData, doc: doc);
+      if (!mounted) return;
+      await Printing.layoutPdf(onLayout: (_) async => bytes, name: '${printData.detail.name}-${doc.name}.pdf');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
     final detail = ref.watch(operationDetailProvider(widget.id));
+    final loaded = detail.asData?.value;
     return Scaffold(
-      appBar: AppBar(title: Text(detail.asData?.value.name ?? 'Operation')),
+      appBar: AppBar(
+        title: Text(loaded?.name ?? 'Operation'),
+        actions: [
+          if (loaded != null)
+            PopupMenuButton<TransferPrintDoc>(
+              icon: const Icon(Icons.print_outlined),
+              tooltip: 'Print / Share PDF',
+              enabled: !_busy,
+              onSelected: _printTransfer,
+              itemBuilder: (_) => [
+                for (final doc in transferPrintOptions(loaded))
+                  PopupMenuItem(
+                    value: doc,
+                    child: Text(switch (doc) {
+                      TransferPrintDoc.delivery => 'Delivery slip',
+                      TransferPrintDoc.picking => 'Picking list',
+                      TransferPrintDoc.packing => 'Packing slip',
+                    }),
+                  ),
+              ],
+            ),
+        ],
+      ),
       body: detail.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(operationDetailProvider(widget.id))),

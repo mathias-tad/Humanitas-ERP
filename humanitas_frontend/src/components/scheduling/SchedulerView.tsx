@@ -63,6 +63,7 @@ import {
 } from "@/components/ui/table";
 import { API_BASE_URL } from "@/config/api.config";
 import { toast } from "sonner";
+import { DateInput } from '@/components/ui/date-input';
 
 interface Shift {
     id: string;
@@ -715,8 +716,7 @@ export function SchedulerView() {
 
                         <div className="grid gap-2">
                             <Label>Start Date (Day 1 of Cycle)</Label>
-                            <Input
-                                type="date"
+                            <DateInput
                                 value={patternForm.start_date}
                                 onChange={(e) => setPatternForm({ ...patternForm, start_date: e.target.value })}
                             />

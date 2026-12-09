@@ -42,6 +42,7 @@ interface TaskModalProps {
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TaskHistory } from "./TaskHistory";
+import { DateInput } from '@/components/ui/date-input';
 
 // ... (imports remain)
 
@@ -208,9 +209,8 @@ export function TaskModal({
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="dueDate">Due Date</Label>
-                                    <Input
+                                    <DateInput
                                         id="dueDate"
-                                        type="date"
                                         value={formData.dueDate}
                                         onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
                                         required

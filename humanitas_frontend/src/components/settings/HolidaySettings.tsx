@@ -29,6 +29,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { API_BASE_URL } from "@/config/api.config";
 import { Loader2, Plus, Pencil, Trash2, Calendar as CalendarIcon } from "lucide-react";
 import { toast } from "sonner";
+import { DateInput } from '@/components/ui/date-input';
 
 interface Holiday {
     id: string;
@@ -309,9 +310,8 @@ export function HolidaySettings({ disabled = false }: HolidaySettingsProps) {
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="date">Date</Label>
-                            <Input
+                            <DateInput
                                 id="date"
-                                type="date"
                                 required
                                 value={currentHoliday.date}
                                 onChange={(e) => setCurrentHoliday({ ...currentHoliday, date: e.target.value })}

@@ -14,6 +14,7 @@ import { useAuth } from "@/context/AuthContext";
 import { API_BASE_URL, getAvatarUrl as generateAvatarUrl, getUploadUrl } from "@/config/api.config";
 import { Camera, Loader2, Trash2, FileText, Download, File } from "lucide-react";
 import { SignatureUploader } from "@/components/shared/SignatureUploader";
+import { DateInput } from '@/components/ui/date-input';
 
 interface AccountSettingsProps {
   disabled?: boolean;
@@ -467,9 +468,8 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="birth_date">Date of Birth</Label>
-              <Input
+              <DateInput
                 id="birth_date"
-                type="date"
                 value={profile.birth_date ? profile.birth_date.split('T')[0] : ""}
                 onChange={(e) => setProfile({ ...profile, birth_date: e.target.value })}
                 disabled={disabled}

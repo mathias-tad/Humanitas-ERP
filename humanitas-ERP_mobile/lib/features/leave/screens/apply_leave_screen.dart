@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../providers/leave_provider.dart';
+import '../../../core/widgets/dual_date_picker.dart';
 
 class ApplyLeaveScreen extends ConsumerStatefulWidget {
   const ApplyLeaveScreen({super.key});
@@ -120,7 +121,7 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
                           ? 'Start Date'
                           : DateFormat('MMM dd, yyyy').format(_startDate!)),
                       onPressed: () async {
-                        final picked = await showDatePicker(
+                        final picked = await showAppDatePicker(
                           context: context,
                           initialDate: DateTime.now(),
                           firstDate: DateTime.now().subtract(const Duration(days: 30)),
@@ -138,7 +139,7 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
                           ? 'End Date'
                           : DateFormat('MMM dd, yyyy').format(_endDate!)),
                       onPressed: () async {
-                        final picked = await showDatePicker(
+                        final picked = await showAppDatePicker(
                           context: context,
                           initialDate: _startDate ?? DateTime.now(),
                           firstDate: _startDate ?? DateTime.now(),

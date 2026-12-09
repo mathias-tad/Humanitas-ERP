@@ -168,6 +168,7 @@ import {
 } from "@/hooks/useAttendance";
 
 import { useShifts, usePatterns } from "@/hooks/useScheduling";
+import { DateInput } from '@/components/ui/date-input';
 
 
 
@@ -2135,9 +2136,7 @@ export default function Attendance() {
 
                     <Calendar className="h-4 w-4 text-gray-400" />
 
-                    <Input
-
-                      type="date"
+                    <DateInput
 
                       value={selectedDate}
 
@@ -2161,9 +2160,7 @@ export default function Attendance() {
 
                     <Calendar className="h-4 w-4 text-gray-400" />
 
-                    <Input
-
-                      type="date"
+                    <DateInput
 
                       value={startDate}
 
@@ -2181,9 +2178,7 @@ export default function Attendance() {
 
                     <span className="text-muted-foreground text-xs font-semibold">to</span>
 
-                    <Input
-
-                      type="date"
+                    <DateInput
 
                       value={endDate}
 
@@ -3609,9 +3604,7 @@ export default function Attendance() {
 
                 <Label>Effective Start Date</Label>
 
-                <Input
-
-                  type="date"
+                <DateInput
 
                   value={assignmentData.start_date}
 

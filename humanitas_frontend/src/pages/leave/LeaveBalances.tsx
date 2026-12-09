@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLeave, type User } from "@/hooks/useLeave";
+import { DateInput } from '@/components/ui/date-input';
 
 export default function LeaveBalances() {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -521,8 +522,7 @@ export default function LeaveBalances() {
                         <label className="text-xs font-semibold text-foreground mb-1 block">
                           Hire / Start Date
                         </label>
-                        <Input
-                          type="date"
+                        <DateInput
                           className="h-9 text-xs"
                           value={calcHireDate}
                           onChange={(e) => setCalcHireDate(e.target.value)}
@@ -534,8 +534,7 @@ export default function LeaveBalances() {
                         <label className="text-xs font-semibold text-foreground mb-1 block">
                           Go-Live / As-Of Date
                         </label>
-                        <Input
-                          type="date"
+                        <DateInput
                           className="h-9 text-xs"
                           value={calcAsOfDate}
                           onChange={(e) => setCalcAsOfDate(e.target.value)}
