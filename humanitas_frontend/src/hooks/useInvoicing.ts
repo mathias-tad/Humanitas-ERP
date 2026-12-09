@@ -10,7 +10,17 @@ export type InvoiceState = 'draft' | 'posted' | 'cancel';
 export type DocumentType = 'INV' | 'CRE' | 'DEB';
 export type PaymentState = 'not_paid' | 'partial' | 'paid' | 'reversed';
 export type EimsStatus = 'not_required' | 'pending' | 'queued' | 'registered' | 'failed' | 'cancelled';
-export type TransactionType = 'B2C' | 'B2B' | 'B2G' | 'G2C' | 'G2B' | 'G2G' | 'EXP';
+export const TRANSACTION_TYPES = ['B2C', 'B2B', 'B2G', 'G2C', 'G2B', 'G2G', 'EXP'] as const;
+export type TransactionType = (typeof TRANSACTION_TYPES)[number];
+export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
+  B2C: 'B2C · consumer',
+  B2B: 'B2B · business',
+  B2G: 'B2G · government buyer (half the VAT withheld)',
+  G2C: 'G2C · government seller to consumer (zero-rated)',
+  G2B: 'G2B · government seller to business (zero-rated)',
+  G2G: 'G2G · government to government',
+  EXP: 'EXP · export (zero-rated)',
+};
 /** Sold to the public: the printed invoice and MoR show no buyer TIN. */
 export const RETAIL_TYPES: TransactionType[] = ['B2C', 'G2C', 'G2G'];
 

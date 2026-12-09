@@ -10,7 +10,6 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../contacts/providers/contacts_providers.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
-import '../../sales/models/sales_models.dart' show money;
 import '../models/invoicing_models.dart';
 import '../providers/invoicing_providers.dart';
 import '../services/invoicing_pdf_builder.dart';

@@ -12,7 +12,7 @@ import { LoadMore } from '@/components/platform/InfiniteList';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
-import { money } from '@/hooks/useSales';
+import { money } from '@/lib/printFormat';
 import {
   DOCUMENT_LABELS, EIMS_LABELS, INVOICE_STATE_LABELS, PAYMENT_STATE_LABELS, downloadInvoicesCsv, dueText, invoiceTitle, paymentTone,
   useInfiniteInvoices, useInvoiceCounts,

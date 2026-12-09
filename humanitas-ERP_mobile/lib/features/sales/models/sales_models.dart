@@ -2,6 +2,8 @@
 library;
 
 import '../../invoicing/models/invoicing_models.dart';
+import '../../../core/printing/print_format.dart' show money;
+export '../../../core/printing/print_format.dart' show money;
 
 double _d(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? 0);
 String? _s(dynamic v) => v == null || v.toString().isEmpty ? null : v.toString();
@@ -15,14 +17,6 @@ const orderStateLabels = {
 };
 
 const deliveryLabels = {'nothing': 'Not delivered', 'partial': 'Partly delivered', 'full': 'Delivered'};
-
-/// "1,234.50" (two decimals, thousands separators).
-String money(double v) {
-  final fixed = v.abs().toStringAsFixed(2);
-  final parts = fixed.split('.');
-  final whole = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-  return '${v < 0 ? '-' : ''}$whole.${parts[1]}';
-}
 
 class SalesOrderRow {
   final String id;

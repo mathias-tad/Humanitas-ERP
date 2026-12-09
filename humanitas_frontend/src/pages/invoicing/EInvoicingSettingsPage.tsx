@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
-import { money } from '@/hooks/useSales';
+import { money } from '@/lib/printFormat';
 import {
   EIMS_LABELS, invoiceTitle, useEimsAction, useEimsAudit, useEimsQueue, useEimsSettings, useSaveEimsSettings, type EimsSettings,
 } from '@/hooks/useInvoicing';

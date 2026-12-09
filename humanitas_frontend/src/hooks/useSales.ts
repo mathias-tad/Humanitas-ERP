@@ -13,13 +13,9 @@ export const ORDER_STATE_LABELS: Record<OrderState, string> = {
   draft: 'Quotation', sent: 'Quotation sent', sale: 'Sales order', done: 'Locked', cancel: 'Cancelled',
 };
 /** MoR transaction types, the same in Sales, Invoicing and POS. */
-export const TRANSACTION_TYPES = ['B2C', 'B2B', 'B2G', 'G2C', 'G2B', 'G2G', 'EXP'] as const;
-export type TransactionType = (typeof TRANSACTION_TYPES)[number];
-export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
-  B2C: 'B2C · consumer', B2B: 'B2B · business', B2G: 'B2G · government buyer (half the VAT withheld)',
-  G2C: 'G2C · government seller to consumer (zero-rated)', G2B: 'G2B · government seller to business (zero-rated)',
-  G2G: 'G2G · government to government', EXP: 'EXP · export (zero-rated)',
-};
+import { TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS, type TransactionType } from '@/hooks/useInvoicing';
+export { TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS, type TransactionType };
+export { money } from '@/lib/printFormat';
 export type DeliveryStatus = 'none' | 'nothing' | 'partial' | 'full';
 export const DELIVERY_LABELS: Record<DeliveryStatus, string> = { none: '', nothing: 'Not delivered', partial: 'Partly delivered', full: 'Delivered' };
 export type InvoiceStatus = 'no' | 'to_invoice' | 'invoiced';
@@ -172,12 +168,6 @@ export interface OrderFilters {
 
 // ── Pure helpers (tested) ─────────────────────────────────────────────────────────────
 /** Money as shown in Sales: 2 decimals and thousands separators. */
-export function money(v: string | number | null | undefined, currency?: string): string {
-  const n = Number(v ?? 0);
-  const s = (Number.isFinite(n) ? n : 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return currency ? `${s} ${currency}` : s;
-}
-
 /** A quotation can still be edited; a confirmed order keeps its customer, prices and lines. */
 export const isQuotation = (state: OrderState | string) => state === 'draft' || state === 'sent';
 

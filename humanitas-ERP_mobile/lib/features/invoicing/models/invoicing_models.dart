@@ -2,7 +2,7 @@
 library;
 
 import '../../../core/printing/print_seller.dart';
-import '../../sales/models/sales_models.dart' show money;
+import '../../../core/printing/print_format.dart' show money;
 
 export '../../../core/printing/print_seller.dart';
 

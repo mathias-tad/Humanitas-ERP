@@ -15,6 +15,16 @@ export const localIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)
 /** Empty values print as N/A, as MoR's layout does. */
 export const na = (v: string | number | null | undefined) => (v === null || v === undefined || String(v).trim() === '' ? 'N/A' : String(v));
 
+/** Format a number with two decimals and thousands separators, with an optional currency suffix. */
+export function money(v: string | number | null | undefined, currency?: string): string {
+  const n = Number(v ?? 0);
+  const s = (Number.isFinite(n) ? n : 0).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return currency ? `${s} ${currency}` : s;
+}
+
 /** The company block at the top of a printed document. */
 export interface PrintSeller {
   legal_name: string | null;

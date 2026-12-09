@@ -18,7 +18,8 @@ import { TimelinePanel } from '@/components/platform/TimelinePanel';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
-import { TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS, money } from '@/hooks/useSales';
+import { TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS } from '@/hooks/useInvoicing';
+import { money } from '@/lib/printFormat';
 import {
   CANCEL_REASONS, PAYMENT_MODES, PAYMENT_MODE_LABELS, PAYMENT_STATE_LABELS, dueText, invoiceActions, invoiceTitle, paymentTone, toInvoiceLineInputs,
   useCancelPayment, useCreditNote, useDeleteInvoice, useInvoice, useInvoiceAction, useRegisterPayment, useSaveInvoice,

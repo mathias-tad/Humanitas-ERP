@@ -4,7 +4,7 @@ import { ethiopianNumeric } from '@/lib/ethiopianDate';
 import { amountInWords } from '@/lib/amountInWords';
 import { gcDate, time, localIso } from '@/lib/printFormat';
 import { PRINT_CSS, Header, Party, sellerRows, Footer } from '@/components/print/documentParts';
-import { money } from '@/hooks/useSales';
+import { money } from '@/lib/printFormat';
 import {
   RETAIL_TYPES, na, printTitle, printTotals, receiptDescription,
   type InvoiceDetail, type InvoicePrint, type PaymentPrint,

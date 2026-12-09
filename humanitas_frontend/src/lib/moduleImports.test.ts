@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+
+const invoicingFiles = {
+  ...import.meta.glob('../components/invoicing/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob('../pages/invoicing/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob('../hooks/useInvoicing.ts', { query: '?raw', import: 'default', eager: true }),
+} as Record<string, string>;
+
+const inventoryFiles = {
+  ...import.meta.glob('../components/inventory/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob('../pages/inventory/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob('../hooks/useInventory*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }),
+} as Record<string, string>;
+
+const IMPORT_RE = /^\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
+
+function findDisallowedImports(files: Record<string, string>, forbidden: RegExp): string[] {
+  const violations: string[] = [];
+  for (const [file, source] of Object.entries(files)) {
+    if (file.endsWith('.test.ts') || file.endsWith('.test.tsx')) continue;
+    for (const match of source.matchAll(IMPORT_RE)) {
+      const specifier = match[1];
+      if (forbidden.test(specifier)) {
+        violations.push(`${file} -> ${specifier}`);
+      }
+    }
+  }
+  return violations;
+}
+
+describe('module import boundaries (AGENTS.md rule 30)', () => {
+  it('invoicing never imports sales', () => {
+    expect(findDisallowedImports(invoicingFiles, /(?:^|\/)(?:useSales|sales)(?:\/|$)/i)).toEqual([]);
+  });
+
+  it('inventory never imports sales or invoicing', () => {
+    expect(
+      findDisallowedImports(inventoryFiles, /(?:^|\/)(?:useSales|sales|useInvoicing|invoicing)(?:\/|$)/i),
+    ).toEqual([]);
+  });
+});

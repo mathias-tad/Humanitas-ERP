@@ -7,7 +7,6 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../../core/printing/print_format.dart';
 import '../../../core/utils/amount_in_words.dart';
 import '../../../core/utils/ethiopian_date.dart';
-import '../../sales/models/sales_models.dart' show money;
 import '../models/invoicing_models.dart';
 
 export '../../../core/printing/print_format.dart';

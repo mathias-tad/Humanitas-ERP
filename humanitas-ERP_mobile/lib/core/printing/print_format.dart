@@ -29,3 +29,11 @@ String formatPrintedAt(DateTime dt) {
   final mi = dt.minute.toString().padLeft(2, '0');
   return '$d-$mo-${dt.year} $h:$mi';
 }
+
+/// "1,234.50" (two decimals, thousands separators).
+String money(double v) {
+  final fixed = v.abs().toStringAsFixed(2);
+  final parts = fixed.split('.');
+  final whole = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+  return '${v < 0 ? '-' : ''}$whole.${parts[1]}';
+}
