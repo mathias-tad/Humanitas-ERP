@@ -6,8 +6,12 @@ import {
   InventoryLocationsController,
   InventoryStockController,
   InventoryTransfersController,
+  InventoryTransitController,
   InventoryWarehousesController,
 } from './inventory.controllers';
+import { TransitService } from './transit.service';
+import { ForecastService } from './forecast.service';
+import { InventoryForecastController } from './forecast.controller';
 import { WarehousesService } from './warehouses.service';
 import { StockService } from './stock.service';
 import { TransfersService } from './transfers.service';
@@ -45,10 +49,10 @@ import { registerInventoryHooks } from './inventory.hooks';
     InventoryStocktakesController, InventoryLotsController, InventoryTrackingController, InventoryTransferLotsController,
     InventoryReplenishmentController, InventoryScrapController, InventorySettingsController, InventoryOverviewController,
     InventoryReportsController, InventoryRoutesController, InventoryPutawayController, InventoryOperationsController,
-    InventoryPackagesController, InventoryTransferPackagesController,
+    InventoryPackagesController, InventoryTransferPackagesController, InventoryTransitController, InventoryForecastController,
   ],
   providers: [WarehousesService, StockService, TransfersService, StocktakesService, LotsService, ReplenishmentService, ScrapService, InventorySettingsService,
-    InventoryOverviewService, InventoryReportsService, InventoryRoutesService, InventoryPackagesService, ValuationClient],
+    InventoryOverviewService, InventoryReportsService, InventoryRoutesService, InventoryPackagesService, TransitService, ForecastService, ValuationClient],
   exports: [WarehousesService, StockService, TransfersService, StocktakesService, LotsService, ReplenishmentService, ScrapService],
 })
 export class InventoryModule implements OnModuleInit {

@@ -262,8 +262,9 @@ export interface TransferRow {
   to_warehouse_id: string | null;
   scheduled_date: string | null;
   move_count: number;
-  /** Routes: the step of a multi-step receipt or delivery (receive, quality, store, pick, pack, ship). */
-  step?: 'receive' | 'quality' | 'store' | 'pick' | 'pack' | 'ship' | null;
+  /** Routes: the step of a multi-step receipt or delivery (receive, quality, store, pick, pack, ship), or of a
+   *  transfer between warehouses through transit (dispatch, arrival). */
+  step?: 'receive' | 'quality' | 'store' | 'pick' | 'pack' | 'ship' | 'dispatch' | 'arrival' | null;
   previous_transfer_id?: string | null;
   company_id: string | null;
   branch_id: string | null;
@@ -596,6 +597,64 @@ export function useTransferPrint(id: string | undefined) {
     queryKey: [...inventoryKeys.transfer(id ?? ''), 'print'],
     queryFn: () => api.get<TransferPrintData>(`/inventory/transfers/${id}/print`),
     enabled: !!id,
+  });
+}
+
+export interface ForecastTimelineEntry {
+  id: string;
+  transfer_id: string;
+  date: string;
+  document_name: string;
+  transfer_type: string;
+  partner_name: string | null;
+  quantity: number;
+  balance: number;
+  warehouse_id: string | null;
+  warehouse_name: string | null;
+}
+
+export interface ForecastWarehouseRow {
+  warehouse_id: string;
+  warehouse_name: string;
+  warehouse_code: string | null;
+  on_hand: number;
+  reserved: number;
+  incoming: number;
+  outgoing: number;
+  forecast: number;
+  min_qty: number | null;
+  max_qty: number | null;
+}
+
+export interface ProductForecast {
+  product: { id: string; name: string; sku: string | null };
+  warehouse_id: string | null;
+  on_hand: number;
+  reserved: number;
+  incoming: number;
+  outgoing: number;
+  forecast: number;
+  min_qty: number | null;
+  max_qty: number | null;
+  runs_out_on: string | null;
+  warehouses: ForecastWarehouseRow[];
+  timeline: ForecastTimelineEntry[];
+}
+
+export function formatSignedQty(q: number): string {
+  const n = Number(q || 0);
+  const formatted = n.toLocaleString(undefined, { maximumFractionDigits: 4 });
+  return n > 0 ? `+${formatted}` : formatted;
+}
+
+export function useProductForecast(productId: string | undefined, warehouseId?: string) {
+  return useQuery({
+    queryKey: ['inventory', 'forecast', ...scopeKey(), productId ?? '', warehouseId ?? ''],
+    queryFn: () =>
+      api.get<ProductForecast>(
+        `/inventory/products/${productId}/forecast${toQueryString({ warehouse_id: warehouseId || undefined })}`,
+      ),
+    enabled: !!productId,
   });
 }
 

@@ -42,7 +42,8 @@ const FIGURES = `
   ) st ON true
   LEFT JOIN LATERAL (
     SELECT COALESCE(sum(m.quantity) FILTER (WHERE t.to_warehouse_id = op.warehouse_id), 0) AS incoming,
-           COALESCE(sum(m.quantity) FILTER (WHERE t.from_warehouse_id = op.warehouse_id), 0) AS outgoing
+           -- A receipt from transit left its source warehouse already (featureslist §2, transit): never outgoing there.
+           COALESCE(sum(m.quantity) FILTER (WHERE t.from_warehouse_id = op.warehouse_id AND t.step IS DISTINCT FROM 'arrival'), 0) AS outgoing
       FROM inventory_moves m JOIN inventory_transfers t ON t.id = m.transfer_id
      WHERE m.product_id = op.product_id AND m.state IN ('draft', 'confirmed', 'assigned')
        AND t.state NOT IN ('done', 'cancelled')
@@ -172,6 +173,7 @@ export class ReplenishmentService extends InventoryBase {
            FROM inventory_moves m JOIN inventory_transfers t ON t.id = m.transfer_id
           WHERE m.state IN ('draft', 'confirmed', 'assigned') AND t.state NOT IN ('done', 'cancelled')
             AND t.from_warehouse_id IS NOT NULL AND t.from_warehouse_id IS DISTINCT FROM t.to_warehouse_id
+            AND t.step IS DISTINCT FROM 'arrival'
           GROUP BY m.product_id, t.from_warehouse_id
        )
        SELECT fg.product_id, p.name AS product_name, p.sku, fg.warehouse_id, w.name AS warehouse_name,
@@ -332,7 +334,7 @@ export class ReplenishmentService extends InventoryBase {
     const f = this.scopeFilter(scope, 't', params);
     if (f) { params.push(...f.param); where.push(f.sql); }
     const open = (await conn.query(
-      `SELECT t.id AS transfer_id, t.name, t.transfer_type, t.state, t.partner_name, t.scheduled_date, t.from_warehouse_id, t.to_warehouse_id,
+      `SELECT t.id AS transfer_id, t.name, t.transfer_type, t.state, t.step, t.partner_name, t.scheduled_date, t.from_warehouse_id, t.to_warehouse_id,
               sum(m.quantity) AS quantity
          FROM inventory_moves m JOIN inventory_transfers t ON t.id = m.transfer_id
         WHERE ${where.join(' AND ')} AND m.state IN ('draft', 'confirmed', 'assigned') AND t.state NOT IN ('done', 'cancelled')
@@ -358,7 +360,7 @@ export class ReplenishmentService extends InventoryBase {
     for (const s of stock) entry(String(s.warehouse_id), s.warehouse_name).on_hand = Number(s.on_hand);
     for (const t of open) {
       if (t.to_warehouse_id) entry(String(t.to_warehouse_id)).incoming += Number(t.quantity);
-      if (t.from_warehouse_id) entry(String(t.from_warehouse_id)).outgoing += Number(t.quantity);
+      if (t.from_warehouse_id && t.step !== 'arrival') entry(String(t.from_warehouse_id)).outgoing += Number(t.quantity);
     }
     const warehouses = [...byWh.values()].map((w) => ({ ...w, forecast: forecastQty(w.on_hand, w.incoming, w.outgoing) }));
     return { product_id: productId, product_name: product.name, warehouses, open };

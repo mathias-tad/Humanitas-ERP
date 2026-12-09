@@ -43,7 +43,10 @@ export function ProductStockTab({ productId, isActive }: SlotProps['product.tabs
       </div>
       <TrackingSettings productId={productId} />
       <div className="flex items-center justify-between">
-        <Link className="text-xs text-primary underline" to={`/inventory/movements?product_id=${productId}`}>Movement history</Link>
+        <div className="flex items-center gap-3">
+          <Link className="text-xs text-primary underline" to={`/inventory/movements?product_id=${productId}`}>Movement history</Link>
+          <Link className="text-xs text-primary underline" to={`/inventory/forecast/${productId}`}>Forecast</Link>
+        </div>
         {isActive && hasPermission('adjust_stock') && (
           <Button size="sm" variant="outline" onClick={() => setAdjusting({})}>
             <SlidersHorizontal className="mr-1 h-3 w-3" /> Adjust stock

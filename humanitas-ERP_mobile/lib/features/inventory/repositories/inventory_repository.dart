@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/api/api_client.dart';
+import '../models/forecast_models.dart';
 import '../models/stock_models.dart';
 
 class InventoryApiException implements Exception {
@@ -55,4 +56,12 @@ class InventoryRepository {
           'reason': reason,
         });
       }, 'Could not adjust the stock');
+
+  Future<ProductForecast> forecast(String productId, {String? warehouseId}) => _call(() async {
+        final res = await _dio.get(
+          '/inventory/products/$productId/forecast',
+          queryParameters: {'warehouse_id': ?warehouseId},
+        );
+        return ProductForecast.fromJson(res.data is Map<String, dynamic> ? res.data as Map<String, dynamic> : {});
+      }, 'Could not load the forecast');
 }

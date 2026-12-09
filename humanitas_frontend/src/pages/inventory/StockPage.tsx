@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Camera, Download, Search, SlidersHorizontal, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
@@ -158,6 +158,7 @@ export default function StockPage() {
                 <TableCell className="text-right tabular-nums">{qty(r.free_quantity)}</TableCell>
                 {money && <TableCell className="text-right tabular-nums">{qty(r.stock_value)}</TableCell>}
                 <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                  <Button size="sm" variant="ghost" asChild><Link to={`/inventory/forecast/${r.product_id}`}>Forecast</Link></Button>
                   {hasPermission('adjust_stock') && <Button size="sm" variant="ghost" onClick={() => setAdjusting(r)}>Adjust</Button>}
                 </TableCell>
               </TableRow>

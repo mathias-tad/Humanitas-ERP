@@ -436,7 +436,7 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
                 <CheckCircle2 className="mr-1 h-4 w-4" /> Mark done
               </Button>
             )}
-            {!finished && hasPermission('cancel_transfers') && (
+            {!finished && hasPermission('cancel_transfers') && detail.step !== 'arrival' && (
               <Button type="button" variant="ghost" className="text-destructive" disabled={acting} onClick={() => setConfirmCancel(true)}>
                 <XCircle className="mr-1 h-4 w-4" /> Cancel transfer
               </Button>

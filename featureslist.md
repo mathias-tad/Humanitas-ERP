@@ -13,7 +13,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 |--------|-------|---------|-------------|-----------|
 | 0. System Architecture & Core | 75 | 75 | 0 | 100% |
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
-| 2. Inventory & Warehouse Management | 51 | 33 | 18 | 65% |
+| 2. Inventory & Warehouse Management | 54 | 37 | 17 | 69% |
 | 3. Purchasing & Vendor Management | 39 | 0 | 39 | 0% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 10 | 40 | 20% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
@@ -48,12 +48,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
 | 36. Fleet Management & GPS Telematics | 10 | 0 | 10 | 0% |
-| 37. Quality Guardrails & Regression Prevention | 22 | 4 | 18 | 18% |
+| 37. Quality Guardrails & Regression Prevention | 23 | 5 | 18 | 22% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 26 | 35 | 43% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
-| **TOTAL** | **1308** | **666** | **642** | **51%** |
+| **TOTAL** | **1312** | **671** | **641** | **51%** |
 
 ---
 
@@ -248,7 +248,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 
 - [ ] **Multi-Warehouse & Location Hierarchy**:
   - [x] Unlimited warehouses with hierarchical internal storage locations (Warehouse -> Zone -> Aisle -> Rack -> Bin).
-  - [ ] Virtual transit locations for inter-warehouse transfers.
+  - [x] Virtual transit locations for inter-warehouse transfers: each warehouse has a Transit location (created on first use for older ones); goods there are the company's and valued, but on hand nowhere, and can be scrapped if lost.
   - [ ] Scrap and adjustment staging locations.
 - [ ] **Real-Time Stock Tracking & Movements**:
   - [x] Real-time Stock Quant tracking per SKU, Warehouse, and Bin.
@@ -274,7 +274,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Count by scanning on web and mobile (location, then product barcodes, SKUs or lot/serial numbers); products found elsewhere added; posting adjusts against what is on hand at that moment, so stock moved during the count is never adjusted twice.
   - [ ] Variance discrepancy reports with multi-level approval workflows for stock adjustments.
 - [ ] **Inter-Warehouse Transfers**:
-  - [ ] Transfer requisition, pick/pack dispatch, in-transit tracking, and QR scan receiving at the destination warehouse.
+  - [x] Two steps through transit (Odoo resupply between warehouses): Mark done ships the goods into the source warehouse's Transit location and creates the Receive from transit transfer at the other warehouse, ready to do, with the same lots and packages; receiving short leaves the rest in transit; a receipt from transit cannot be cancelled; a company setting turns transit off (one-step moves) and sets after how many days goods on the road are flagged.
+  - [x] In-transit tracking: In transit page and mobile screen with every shipment to receive (from, to, shipped, days on the road, late flag, lines, quantity, value) and what each Transit location holds, including what no receipt expects any more (scrap it from there).
+  - [ ] Transfer requisition (a warehouse asks another for stock, approved before it is shipped).
+  - [ ] QR scan receiving at the destination warehouse.
 - [x] **Inventory Reports**:
   - [x] Real-time stock levels by warehouse, location, and product.
   - [x] Stock valuation report (FIFO layers / AVCO unit costs): each product at its own costing method (FIFO open layers, AVCO average, standard cost), by product, category or warehouse, today or at the end of any past day from the ledger, with a check listing products whose layers do not hold the stock; web and mobile.
@@ -290,7 +293,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Putaway rules (by product, category or anything; the most specific first; a limit per location so a full bin hands over to the next rule; a tester) and removal strategies (FIFO, FEFO, LIFO per location).
   - [x] Packages and pallets: boxes, pallets, crates, bags and containers numbered PACK00001; pack loose stock, move a whole package, unpack; Put in pack and Add package on transfers, route steps keep a package whole; stock taken out without a package uses loose stock first, then packed; the stock view shows each quant's package; scan a package label on web and mobile.
   - [ ] Batch and wave picking.
-  - [ ] Forecast view per product: on hand, reserved, incoming, outgoing, forecast date.
+  - [x] Forecast view per product: on hand, reserved, incoming, outgoing, forecast date (runs-out date, running-balance timeline of open transfers, reordering rule min/max; web page and mobile screen; receipts from transit count as incoming at the destination only).
   - [ ] Mobile barcode app for receiving, picking, packing, counting and transfers (camera or rugged scanner).
   - [ ] In-context stock popover on Sales/POS/Online Store lines (per warehouse, forecast, alternatives).
   - [x] Quick stock adjustment from the product drawer, permission-gated and logged on the timeline.
@@ -1564,6 +1567,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **Per-module Definition of Done**: manifest, migrations, granular permissions (one per action), subscription gate, timeline events, quick-create form, AI/MCP tools, reports, mobile screens, unit + end-to-end tests, Knowledge Base entries.
 - [x] **No blank screens**: app and page error boundaries in both web apps; a build test fails when a page uses a hook whose provider is not mounted where pages render.
 - [x] **Dates in both calendars**: every date field uses the shared pickers (web `DateInput`, app `showAppDatePicker`), which open in the person's calendar and show the other calendar's date on every day; a web test and an app test fail on a plain date input or `showDatePicker`. *(Owner decision, 8 Dec 2026: calendars include both dates.)*
+- [x] **On hand means storage locations**: totals, summaries, forecasts and reorder checks count only storage (internal) locations, never Transit or scrap; a test checks the product totals, the summary and the stock list. *(Lesson: per-product totals and the stock summary counted scrapped goods.)*
 
 ---
 

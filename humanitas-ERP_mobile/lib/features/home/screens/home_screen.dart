@@ -38,6 +38,7 @@ import '../../inventory/screens/scrap_screen.dart';
 import '../../inventory/screens/inventory_overview_screen.dart';
 import '../../inventory/screens/inventory_reports_screen.dart';
 import '../../inventory/screens/operations_screen.dart';
+import '../../inventory/screens/in_transit_screen.dart';
 import '../../inventory/screens/packages_screen.dart';
 import '../../invoicing/screens/invoices_screen.dart';
 import '../../sales/screens/sales_orders_screen.dart';
@@ -316,6 +317,10 @@ class HomeScreen extends ConsumerWidget {
                 if (hasToDo)
                   _QuickActionItem(icon: Icons.checklist_rtl, color: AppColors.primary, label: 'To do', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OperationsScreen()));
+                  }),
+                if (hasToDo)
+                  _QuickActionItem(icon: Icons.local_shipping_outlined, color: AppColors.primary, label: 'In transit', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InTransitScreen()));
                   }),
                 if (hasPackages)
                   _QuickActionItem(icon: Icons.inventory_2_outlined, color: AppColors.primary, label: 'Packages', onTap: () {

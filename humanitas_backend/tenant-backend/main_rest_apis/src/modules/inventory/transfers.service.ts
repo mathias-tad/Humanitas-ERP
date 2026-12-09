@@ -10,6 +10,7 @@ import { ValuationClient } from './valuation-client';
 import { ReplenishmentService } from './replenishment.service';
 import { InventoryRoutesService, locationsOf } from './routes.service';
 import { deliverySource, receiptLanding } from './routes.rules';
+import { ARRIVAL_CANCEL_MESSAGE, goesThroughTransit } from './transit.rules';
 import type {
   AddMoveDto, CreateTransferDto, ListTransfersQueryDto, TRANSFER_STATES, UpdateTransferDto,
 } from './dto/inventory.dto';
@@ -411,15 +412,28 @@ export class TransfersService extends InventoryBase {
     for (const lm of ledger) {
       if (!negative.has(lm.product_id)) negative.set(lm.product_id, await this.allowsNegative(conn, lm.product_id, lm.company_id));
     }
+    // Between two warehouses: ship into the source warehouse's Transit location now, receive later (featureslist §2).
+    const transit = !!this.routes && goesThroughTransit(t, true)
+      && goesThroughTransit(t, (await this.settingsFor(conn, (t.company_id as string | null) ?? null)).transit_between_warehouses);
     let next = null as { id: string; name: string; step: string } | null;
     await conn.transaction(async (m: Queryable) => {
+      const transitLocation = transit ? await this.routes!.transitLocation(m, String(t.from_warehouse_id), ctx.user?.sub) : null;
+      const finalDestination = new Map<string, string>();
       for (const lm of ledger) {
+        if (transitLocation) {
+          // The source side comes from the warehouse as usual; the goods go on the road, not to the other warehouse yet.
+          if (!lm.to_location_id || (await this.inWarehouse(m, lm.to_location_id, t.to_warehouse_id))) {
+            if (lm.to_location_id) finalDestination.set(lm.id, lm.to_location_id);
+            lm.to_location_id = transitLocation;
+            await m.query(`UPDATE inventory_moves SET to_location_id = $1, updated_at = now() WHERE id = $2`, [transitLocation, lm.id]);
+          }
+        }
         await this.placeMove(m, t as Record<string, unknown>, lm);
         if (!lm.from_location_id && !lm.to_location_id) {
           throw new BadRequestException('A move has neither a source nor a destination; set the warehouses on the transfer');
         }
         // Putaway rules: what arrives in a location may belong in a better one (featureslist §2).
-        if (this.routes && lm.to_location_id) {
+        if (this.routes && lm.to_location_id && lm.to_location_id !== transitLocation) {
           const put = await this.routes.putaway(m, lm);
           if (put && put.location_id !== lm.from_location_id) {
             lm.to_location_id = put.location_id;
@@ -432,11 +446,18 @@ export class TransfersService extends InventoryBase {
         `UPDATE inventory_transfers SET state = 'done', done_date = now(), updated_by = $1, updated_at = now() WHERE id = $2`,
         [ctx.user?.sub ?? null, id],
       );
-      // Routes: the next step (Store, Quality check, Pack, Ship) gets what was really moved.
-      if (this.routes) next = await this.routes.afterDone(m, t as Record<string, unknown>, ledger, ctx.user?.sub);
+      // Routes: the next step (Store, Quality check, Pack, Ship) gets what was really moved; a
+      // shipment between warehouses gets its Receive from transit step.
+      if (transitLocation) {
+        next = await this.routes!.createArrival(m, t as Record<string, unknown>,
+          ledger.filter((lm) => lm.to_location_id === transitLocation), ctx.user?.sub, finalDestination);
+      }
+      else if (this.routes) next = await this.routes.afterDone(m, t as Record<string, unknown>, ledger, ctx.user?.sub);
     });
 
-    await this.record(ctx, ENTITY.transfer, id, 'updated', `Transfer ${t.name} done; stock moved${next ? `; ${next.name} is ready` : ''}`);
+    await this.record(ctx, ENTITY.transfer, id, 'updated', transit
+      ? `Transfer ${t.name} shipped; the goods are in transit${next ? ` until ${next.name} is received` : ''}`
+      : `Transfer ${t.name} done; stock moved${next ? `; ${next.name} is ready` : ''}`);
     await this.hooks?.notify('inventory.transfer.done', {
       tenantId: ctx.tenantId, ctx, conn, transferId: id, transferType: String(t.transfer_type), step: (t.step as string | null) ?? null, name: t.name,
     });
@@ -457,6 +478,7 @@ export class TransfersService extends InventoryBase {
   async cancel(ctx: CatalogContext, id: string) {
     const { conn, scope } = await this.open(ctx);
     const t = await this.editable(ctx, conn, scope, id);
+    if (t.step === 'arrival') throw new BadRequestException(ARRIVAL_CANCEL_MESSAGE);
     await this.transition(String(t.state), 'cancelled');
     let alsoCancelled: string[] = [];
     await conn.transaction(async (m: Queryable) => {
@@ -499,6 +521,13 @@ export class TransfersService extends InventoryBase {
    * A move line without explicit locations uses the warehouse's virtual location:
    * receipts land in input, deliveries come from output, internal moves use stock.
    */
+  /** Whether a location belongs to the given warehouse (a line already pointed at the other warehouse goes on the road). */
+  private async inWarehouse(client: Queryable, locationId: string, warehouseId: unknown): Promise<boolean> {
+    if (!warehouseId) return false;
+    const [loc] = await client.query(`SELECT warehouse_id FROM inventory_locations WHERE id = $1`, [locationId]);
+    return !!loc && loc.warehouse_id === warehouseId;
+  }
+
   private async placeMove(client: Queryable, t: Record<string, unknown>, m: LedgerMove): Promise<void> {
     for (const side of SIDES[String(t.transfer_type)] ?? []) {
       if (side === 'to' ? m.to_location_id : m.from_location_id) continue;

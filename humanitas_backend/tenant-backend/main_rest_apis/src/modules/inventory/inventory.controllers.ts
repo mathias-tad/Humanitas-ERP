@@ -14,6 +14,7 @@ import {
 import { WarehousesService } from './warehouses.service';
 import { StockService } from './stock.service';
 import { TransfersService } from './transfers.service';
+import { TransitService } from './transit.service';
 import {
   AdjustStockDto, CreateLocationDto, CreateTransferDto, CreateWarehouseDto, ListLocationsQueryDto,
   ListStockQueryDto, ListTransfersQueryDto, ListWarehousesQueryDto, AddMoveDto, UpdateLocationDto,
@@ -302,5 +303,25 @@ export class InventoryTransfersController {
   @RequirePermissions(T.delete)
   archive(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.transfers.delete(catalogContext(req), id);
+  }
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** In transit (featureslist §2): shipments between warehouses still to receive and what Transit holds. */
+@Controller('inventory/transit')
+@RequireModule('inventory')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class InventoryTransitController {
+  constructor(private readonly transit: TransitService) {}
+
+  @Get()
+  @RequirePermissions(T.view)
+  async list(@Request() req: AuthenticatedRequest, @Query() q: Record<string, string | undefined>) {
+    const result = await this.transit.list(catalogContext(req), {
+      warehouse_id: q.warehouse_id && UUID_RE.test(q.warehouse_id) ? q.warehouse_id : undefined,
+      search: q.search?.trim() ? q.search.trim().slice(0, 100) : undefined,
+    });
+    return { ...hideMoney(req, result), stock: hideMoney(req, result.stock) };
   }
 }

@@ -115,7 +115,10 @@ IconData _icon(String? step, String type) {
       return Icons.shopping_basket_outlined;
     case 'pack':
       return Icons.inventory_2_outlined;
+    case 'arrival':
+      return Icons.move_down;
     case 'ship':
+    case 'dispatch':
     case 'delivery':
     case 'return_out':
       return Icons.local_shipping_outlined;

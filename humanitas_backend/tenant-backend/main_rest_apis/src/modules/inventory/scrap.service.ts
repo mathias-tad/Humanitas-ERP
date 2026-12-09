@@ -107,7 +107,8 @@ export class ScrapService extends InventoryBase {
   async create(ctx: CatalogContext, dto: CreateScrapDto) {
     const { conn, scope } = await this.open(ctx);
     const location = await this.usableLocation(conn, scope, dto.location_id);
-    if (location.usage !== 'internal') throw new BadRequestException('Scrap from a storage location of a warehouse');
+    // Transit too: goods lost on the road between warehouses are scrapped from the Transit location (featureslist §2).
+    if (location.usage !== 'internal' && location.usage !== 'transit') throw new BadRequestException('Scrap from a storage location of a warehouse');
     if (!location.warehouse_id) throw new BadRequestException('That location is not in a warehouse');
     const product = await this.visibleProduct(conn, scope, dto.product_id);
     if (dto.lot_id) await this.visibleLot(conn, scope, dto.lot_id, dto.product_id);

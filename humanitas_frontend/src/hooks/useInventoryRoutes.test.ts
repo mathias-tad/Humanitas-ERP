@@ -17,6 +17,8 @@ describe('inventory route helpers', () => {
   it('explains what Start and Mark done did on a route', () => {
     expect(routeMessage({ planned: { name: 'WH/INT/00004', step: 'pick' } }, 'start')).toBe('Pick WH/INT/00004 created; this delivery waits until it is done');
     expect(routeMessage({ next: { name: 'WH/INT/00005', step: 'store' } }, 'validate')).toBe('Done. Next step: Store WH/INT/00005 is ready');
+    expect(routeMessage({ next: { name: 'WH/INT/00006', step: 'arrival' } }, 'validate'))
+      .toBe('Shipped: the goods are in transit until WH/INT/00006 is received at the other warehouse');
     expect(routeMessage({ next: null }, 'validate')).toBeNull();
     expect(routeMessage(undefined, 'start')).toBeNull();
   });

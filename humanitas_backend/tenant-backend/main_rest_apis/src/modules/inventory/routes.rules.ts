@@ -7,7 +7,12 @@ export const RECEPTION_STEPS = ['one_step', 'two_steps', 'three_steps'] as const
 export type ReceptionSteps = (typeof RECEPTION_STEPS)[number];
 export const DELIVERY_STEPS = ['ship_only', 'pick_ship', 'pick_pack_ship'] as const;
 export type DeliverySteps = (typeof DELIVERY_STEPS)[number];
-export const STEPS = ['receive', 'quality', 'store', 'pick', 'pack', 'ship'] as const;
+/**
+ * Steps a chained transfer can be. dispatch / arrival: an internal transfer between two warehouses
+ * that goes through transit (ship into the source warehouse's Transit location, then receive at the
+ * other warehouse, featureslist §2).
+ */
+export const STEPS = ['receive', 'quality', 'store', 'pick', 'pack', 'ship', 'dispatch', 'arrival'] as const;
 export type Step = (typeof STEPS)[number];
 
 /** The warehouse locations a route goes through (ids; null when not set up). */
@@ -21,6 +26,7 @@ export interface RouteLocations {
 
 export const STEP_LABELS: Record<Step, string> = {
   receive: 'Receive', quality: 'Quality check', store: 'Store', pick: 'Pick', pack: 'Pack', ship: 'Ship',
+  dispatch: 'Ship to warehouse', arrival: 'Receive from transit',
 };
 
 /** The steps of each route, in order, for the warehouse page (Odoo's route diagrams in words). */

@@ -23,6 +23,8 @@ const stepLabels = <String, String>{
   'pick': 'Pick',
   'pack': 'Pack',
   'ship': 'Ship',
+  'dispatch': 'Ship to warehouse',
+  'arrival': 'Receive from transit',
 };
 
 const typeLabels = <String, String>{

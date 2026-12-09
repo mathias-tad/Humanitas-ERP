@@ -15,7 +15,7 @@ import type {
 type Row = Record<string, unknown>;
 
 /** The order steps are shown in, whatever order they were created in. */
-const STEP_ORDER: Record<string, number> = { receive: 0, quality: 1, store: 2, pick: 3, pack: 4, ship: 5 };
+const STEP_ORDER: Record<string, number> = { receive: 0, quality: 1, store: 2, pick: 3, pack: 4, ship: 5, dispatch: 6, arrival: 7 };
 const RECEIPT_TYPES = ['receipt'];
 
 /** The locations a route may need, created on first use like Odoo does. */
@@ -217,6 +217,67 @@ export class InventoryRoutesService extends InventoryBase {
       })));
     await conn.query(`UPDATE inventory_transfers SET next_transfer_id = $1 WHERE id = $2`, [created.id, t.id]);
     return { id: created.id, name: created.name, step: next.step };
+  }
+
+  // ── Inter-warehouse transit (featureslist §2, transit.rules.ts) ─────────────────────
+
+  /**
+   * The Transit location of the warehouse the goods leave, created on first use like the route
+   * locations (older warehouses may not have one). Runs inside the transfer's transaction.
+   */
+  async transitLocation(conn: Queryable, warehouseId: string, actorId?: string | null): Promise<string> {
+    const [wh] = (await conn.query(`SELECT * FROM inventory_warehouses WHERE id = $1`, [warehouseId])) as Row[];
+    if (!wh) throw new BadRequestException('The source warehouse no longer exists');
+    if (wh.transit_location_id) return String(wh.transit_location_id);
+    const code = `${wh.code}/TRANSIT`;
+    const [loc] = (await conn.query(
+      `INSERT INTO inventory_locations (warehouse_id, parent_id, code, name, usage, company_id, branch_id, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, 'transit', $5, $6, $7, $7)
+       ON CONFLICT DO NOTHING RETURNING id`,
+      [wh.id, wh.view_location_id ?? null, code, `${wh.name} Transit`, wh.company_id ?? null, wh.branch_id ?? null, actorId ?? null],
+    )) as Row[];
+    const id = loc?.id ?? ((await conn.query(
+      `SELECT id FROM inventory_locations WHERE warehouse_id = $1 AND lower(code) = lower($2)`, [wh.id, code],
+    )) as Row[])[0]?.id;
+    if (!id) throw new BadRequestException(`Could not set up the Transit location of ${wh.name}`);
+    await conn.query(`UPDATE inventory_warehouses SET transit_location_id = $1 WHERE id = $2`, [id, wh.id]);
+    return String(id);
+  }
+
+  /**
+   * A shipment between warehouses was just done (inside its transaction): mark it as the Ship to
+   * warehouse step and create the Receive from transit step, ready to do, with exactly what was
+   * shipped (lots and packages kept), into the bin the line named at the destination, else its stock.
+   */
+  async createArrival(
+    conn: Queryable, t: Row, shipped: LedgerMove[], actorId?: string | null, finalDestination: Map<string, string> = new Map(),
+  ): Promise<{ id: string; name: string; step: Step }> {
+    const [dest] = (await conn.query(`SELECT * FROM inventory_warehouses WHERE id = $1`, [t.to_warehouse_id])) as Row[];
+    if (!dest?.stock_location_id) throw new BadRequestException('The destination warehouse has no stock location; set it up first');
+    const company = (t.company_id as string | null) ?? null;
+    const name = await this.nextNumber(conn, 'internal', company);
+    const [row] = (await conn.query(
+      `INSERT INTO inventory_transfers
+         (name, transfer_type, state, step, origin, from_warehouse_id, to_warehouse_id, scheduled_date, responsible_user_id,
+          chain_id, previous_transfer_id, notes, company_id, branch_id, created_by, updated_by)
+       VALUES ($1, 'internal', 'ready', 'arrival', $2, $3, $4, $5, $6, $7, $7, $8, $9, $10, $11, $11)
+       RETURNING id`,
+      [name, t.name ?? null, t.from_warehouse_id, t.to_warehouse_id, t.scheduled_date ?? null, t.responsible_user_id ?? null,
+        t.id, t.notes ?? null, company, (t.branch_id as string | null) ?? null, actorId ?? null],
+    )) as Row[];
+    const arrival = { ...t, id: row.id, name, company_id: company, branch_id: t.branch_id ?? null };
+    for (const lm of shipped) {
+      const pkg = lm.result_package_id ?? null;
+      await this.insertStepMove(conn, arrival, {
+        product_id: lm.product_id, lot_id: lm.lot_id, quantity: lm.quantity, from_location_id: lm.to_location_id,
+        to_location_id: finalDestination.get(lm.id) ?? dest.stock_location_id, package_id: pkg, result_package_id: pkg,
+      }, actorId);
+    }
+    await conn.query(
+      `UPDATE inventory_transfers SET step = 'dispatch', chain_id = $1, next_transfer_id = $2, updated_at = now() WHERE id = $1`,
+      [t.id, row.id],
+    );
+    return { id: String(row.id), name, step: 'arrival' };
   }
 
   /** Cancelling one step cancels every open step of its chain (nothing waits for ever). */

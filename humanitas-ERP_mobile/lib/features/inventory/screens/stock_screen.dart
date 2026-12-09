@@ -11,6 +11,7 @@ import '../../products/widgets/products_common.dart';
 import '../models/stock_models.dart';
 import '../providers/inventory_providers.dart';
 import '../repositories/inventory_repository.dart';
+import 'product_forecast_screen.dart';
 
 /// Stock on hand (Inventory depends on Products, so it may use the product scanner, rule 30).
 /// Search or scan a product, see where it is, and adjust a line with the reason.
@@ -162,7 +163,21 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                   return ListTile(
                     title: Text(l.productName),
                     subtitle: Text([l.warehouseName, l.locationCode, if (l.lotName != null) 'Lot ${l.lotName}'].whereType<String>().join(' · ')),
-                    trailing: Text(qtyText(l.quantity), style: TextStyle(fontWeight: FontWeight.w600, color: l.quantity < 0 ? Colors.red : null)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(qtyText(l.quantity), style: TextStyle(fontWeight: FontWeight.w600, color: l.quantity < 0 ? Colors.red : null)),
+                        IconButton(
+                          icon: const Icon(Icons.timeline_outlined),
+                          tooltip: 'Forecast',
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ProductForecastScreen(productId: l.productId, productName: l.productName),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                     onTap: canAdjust ? () => _adjust(l) : null,
                   );
                 },

@@ -42,6 +42,7 @@ export default function SettingsPage() {
         default_costing_method: form.default_costing_method,
         default_removal_strategy: form.default_removal_strategy === 'closest' ? 'fefo' : form.default_removal_strategy,
         allow_negative_stock: form.allow_negative_stock, expiry_warn_days: Number(form.expiry_warn_days) || 0, low_stock_alert: form.low_stock_alert,
+        transit_between_warehouses: form.transit_between_warehouses ?? true, transit_alert_days: Number(form.transit_alert_days ?? 7) || 0,
       });
       toast.success('Settings saved');
     } catch (e) {
@@ -99,6 +100,21 @@ export default function SettingsPage() {
                 <Label htmlFor="set-alerts">Low-stock and expiry alerts</Label>
                 <p className="text-xs text-muted-foreground">Show what is below its minimum and what expires soon on the overview.</p>
               </div>
+            </div>
+          </section>
+          <section className="space-y-3 rounded-lg border p-4">
+            <h2 className="text-sm font-semibold">Transfers between warehouses</h2>
+            <div className="flex items-start gap-2">
+              <Switch id="set-transit" checked={form.transit_between_warehouses ?? true} onCheckedChange={(v: boolean) => set('transit_between_warehouses', v)} />
+              <div>
+                <Label htmlFor="set-transit">Go through transit</Label>
+                <p className="text-xs text-muted-foreground">Mark done ships the goods into the source warehouse's Transit location; the other warehouse receives them with a second transfer. Off: the stock moves in one step.</p>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="set-transit-days">Flag goods in transit after (days)</Label>
+              <Input id="set-transit-days" inputMode="numeric" className="w-32" value={String(form.transit_alert_days ?? 7)} onChange={(e) => set('transit_alert_days', Number(e.target.value.replace(/[^0-9]/g, '') || 0))} />
+              <p className="text-xs text-muted-foreground">0 never flags them.</p>
             </div>
           </section>
           <section className="flex flex-col justify-between gap-3 rounded-lg border p-4">

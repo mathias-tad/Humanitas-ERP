@@ -41,9 +41,9 @@ export function ScrapDialog({ open, onClose, productId, productLabel, locationId
     setError(null);
   }, [open, productId, locationId, lotId]);
 
-  // Only stock in storage locations can be scrapped.
+  // Only stock in storage locations can be scrapped, and goods lost on the road from a Transit location.
   const lines = useMemo(
-    () => (stock.data?.data ?? []).filter((r) => r.usage === 'internal' && Number(r.quantity) > 0),
+    () => (stock.data?.data ?? []).filter((r) => (r.usage === 'internal' || r.usage === 'transit') && Number(r.quantity) > 0),
     [stock.data],
   );
   const line = lines.find((r) => key(r.location_id, r.lot_id) === lineKey);

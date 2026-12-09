@@ -39,6 +39,10 @@ export interface InventorySettings {
   allow_negative_stock: boolean;
   expiry_warn_days: number;
   low_stock_alert: boolean;
+  /** Transfers between two warehouses ship into transit, then are received at the other warehouse. */
+  transit_between_warehouses: boolean;
+  /** Goods on the road longer than this are flagged on the In transit page (0 = never). */
+  transit_alert_days: number;
   warehouses: number;
 }
 

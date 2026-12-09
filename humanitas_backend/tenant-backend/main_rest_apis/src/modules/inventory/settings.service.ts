@@ -19,7 +19,14 @@ export const NUMBERED_KINDS: { kind: string; label: string; defaultPrefix: strin
   { kind: 'lot', label: 'Lots without a product prefix', defaultPrefix: 'LOT/' },
 ];
 
-const SETTING_COLUMNS = ['default_costing_method', 'default_removal_strategy', 'allow_negative_stock', 'expiry_warn_days', 'low_stock_alert'] as const;
+const SETTING_COLUMNS = ['default_costing_method', 'default_removal_strategy', 'allow_negative_stock', 'expiry_warn_days', 'low_stock_alert',
+  'transit_between_warehouses', 'transit_alert_days'] as const;
+
+/** What a setting is when no row says otherwise (the same as the column defaults). */
+const DEFAULTS: Record<(typeof SETTING_COLUMNS)[number], unknown> = {
+  default_costing_method: 'fifo', default_removal_strategy: 'fefo', allow_negative_stock: false, expiry_warn_days: 30,
+  low_stock_alert: true, transit_between_warehouses: true, transit_alert_days: 7,
+};
 
 /** How the next number will look: "WH/IN/00042". */
 export function sampleNumber(prefix: string, next: number): string {
@@ -49,7 +56,7 @@ export class InventorySettingsService extends InventoryBase {
     return {
       company_id: company,
       own: !!s.id && (s.company_id ?? null) === company,
-      ...Object.fromEntries(SETTING_COLUMNS.map((c) => [c, s[c]])),
+      ...Object.fromEntries(SETTING_COLUMNS.map((c) => [c, s[c] ?? DEFAULTS[c]])),
       warehouses: await this.counts(conn, company),
     };
   }
@@ -62,7 +69,7 @@ export class InventorySettingsService extends InventoryBase {
     const cols = SETTING_COLUMNS.filter((c) => (dto as Row)[c] !== undefined);
     if (!cols.length) return this.get(ctx);
     // Start from what applies today, so a company's first save keeps every setting it did not touch.
-    const values = Object.fromEntries(SETTING_COLUMNS.map((c) => [c, (dto as Row)[c] !== undefined ? (dto as Row)[c] : before[c]]));
+    const values = Object.fromEntries(SETTING_COLUMNS.map((c) => [c, (dto as Row)[c] !== undefined ? (dto as Row)[c] : before[c] ?? DEFAULTS[c]]));
     await conn.query(
       `INSERT INTO inventory_settings (company_id, ${SETTING_COLUMNS.join(', ')}, created_by, updated_by)
        VALUES ($1, ${SETTING_COLUMNS.map((_, i) => `$${i + 2}`).join(', ')}, $${SETTING_COLUMNS.length + 2}, $${SETTING_COLUMNS.length + 2})
@@ -74,7 +81,8 @@ export class InventorySettingsService extends InventoryBase {
     await this.timeline.recordChanges(ctx.tenantId, {
       entityType: ENTITY.settings, entityId: company, moduleKey: 'inventory', before, after,
       fields: { default_costing_method: 'Default costing', default_removal_strategy: 'Removal strategy', allow_negative_stock: 'Negative stock',
-        expiry_warn_days: 'Expiry alert (days)', low_stock_alert: 'Low-stock alerts' },
+        expiry_warn_days: 'Expiry alert (days)', low_stock_alert: 'Low-stock alerts',
+        transit_between_warehouses: 'Transfers between warehouses go through transit', transit_alert_days: 'In transit too long after (days)' },
       actorId: ctx.user?.sub, client: ctx.client,
     });
     return this.get(ctx);

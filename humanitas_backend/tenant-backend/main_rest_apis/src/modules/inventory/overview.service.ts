@@ -126,7 +126,7 @@ export class InventoryOverviewService extends InventoryBase {
          ) st ON true
          LEFT JOIN LATERAL (
            SELECT COALESCE(sum(m.quantity) FILTER (WHERE t.to_warehouse_id = op.warehouse_id), 0) AS incoming,
-                  COALESCE(sum(m.quantity) FILTER (WHERE t.from_warehouse_id = op.warehouse_id), 0) AS outgoing
+                  COALESCE(sum(m.quantity) FILTER (WHERE t.from_warehouse_id = op.warehouse_id AND t.step IS DISTINCT FROM 'arrival'), 0) AS outgoing
              FROM inventory_moves m JOIN inventory_transfers t ON t.id = m.transfer_id
             WHERE m.product_id = op.product_id AND m.state IN ('draft', 'confirmed', 'assigned') AND t.state NOT IN ('done', 'cancelled')
               AND t.from_warehouse_id IS DISTINCT FROM t.to_warehouse_id

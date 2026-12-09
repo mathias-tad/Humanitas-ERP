@@ -21,6 +21,14 @@ export class UpdateInventorySettingsDto {
   /** Show what is below its minimum and what expires soon on the Inventory overview. */
   @IsOptional() @IsBoolean()
   low_stock_alert?: boolean;
+
+  /** Transfers between two warehouses ship into transit first and are received at the other warehouse. */
+  @IsOptional() @IsBoolean()
+  transit_between_warehouses?: boolean;
+
+  /** Goods on the road longer than this many days are flagged on the In transit list (0 = never). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365)
+  transit_alert_days?: number;
 }
 
 /** The numbering of one kind of document (Odoo operation type sequence). */

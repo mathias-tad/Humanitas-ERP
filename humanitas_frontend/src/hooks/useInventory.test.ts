@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  groupMovesByPackage, sortMovesByLocation, transferDocumentTitle, transferHasBackorder, transferPrintOptions,
+  formatSignedQty, groupMovesByPackage, sortMovesByLocation, transferDocumentTitle, transferHasBackorder, transferPrintOptions,
 } from './useInventory';
 
 describe('transfer print helpers', () => {
@@ -57,5 +57,11 @@ describe('transfer print helpers', () => {
     expect(transferPrintOptions({ transfer_type: 'delivery', moves: [{ package_name: 'PACK1' }] })).toEqual([
       'delivery', 'picking', 'packing',
     ]);
+  });
+
+  it('formats signed forecast quantities with + for incoming and - for outgoing', () => {
+    expect(formatSignedQty(20)).toBe('+20');
+    expect(formatSignedQty(-12.5)).toBe('-12.5');
+    expect(formatSignedQty(0)).toBe('0');
   });
 });

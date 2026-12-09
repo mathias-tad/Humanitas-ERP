@@ -115,6 +115,8 @@ export default function FeaturesPage() {
                 "Putaway rules: store arriving goods by product, category or anything, with a limit per location so a full bin hands over to the next rule, and a tester that shows where a product would go",
                 "Inventory reports: stock valuation by FIFO layers, AVCO average or standard cost (today or any past day) with a check that the layers hold the stock, a moves pivot, stock aging, slow movers and dead stock, expiring lots, and a stocktake variance audit by count, product and counter; CSV export, on web and mobile",
                 "Printable delivery slips, picking lists (sorted by source location) and per-package packing slips (A4, Amharic and English, Gregorian and Ethiopian dates) on web and mobile",
+                "Product forecast view: on hand, reserved, incoming, outgoing, runs-out date and running-balance timeline per warehouse on web and mobile",
+                "Transfers between warehouses go through transit: ship into the Transit location, receive at the other warehouse, and an In transit page (web and mobile) with days on the road, late flags, value and anything left over",
                 "Multi-warehouse, multi-aisle, and bin-level location inventory tracking",
                 "Python-delegated real-time inventory costing: AVCO (Weighted Average) and FIFO queues",
                 "Serial number and batch/lot expiration tracking with quarantine capabilities",

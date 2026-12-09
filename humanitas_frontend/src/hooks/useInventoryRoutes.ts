@@ -5,10 +5,12 @@ import { scopeKey, toQueryString } from '@/hooks/useProducts';
 // ── Types (mirror /inventory/routes, /inventory/putaway-rules, /inventory/operations) ──
 export type ReceptionSteps = 'one_step' | 'two_steps' | 'three_steps';
 export type DeliverySteps = 'ship_only' | 'pick_ship' | 'pick_pack_ship';
-export type Step = 'receive' | 'quality' | 'store' | 'pick' | 'pack' | 'ship';
+/** dispatch / arrival: a transfer between two warehouses through transit (ship, then receive). */
+export type Step = 'receive' | 'quality' | 'store' | 'pick' | 'pack' | 'ship' | 'dispatch' | 'arrival';
 
 export const STEP_LABELS: Record<Step, string> = {
   receive: 'Receive', quality: 'Quality check', store: 'Store', pick: 'Pick', pack: 'Pack', ship: 'Ship',
+  dispatch: 'Ship to warehouse', arrival: 'Receive from transit',
 };
 
 export const RECEPTION_OPTIONS: { value: ReceptionSteps; label: string; hint: string }[] = [
@@ -111,6 +113,7 @@ export function capacityText(r: Pick<PutawayRule, 'held_quantity' | 'max_quantit
 /** The toast after Start / Mark done when routes are involved. */
 export function routeMessage(r: { planned?: { name: string; step: Step } | null; next?: { name: string; step: Step } | null } | undefined, action: 'start' | 'validate'): string | null {
   if (r?.planned) return `${STEP_LABELS[r.planned.step]} ${r.planned.name} created; this delivery waits until it is done`;
+  if (action === 'validate' && r?.next?.step === 'arrival') return `Shipped: the goods are in transit until ${r.next.name} is received at the other warehouse`;
   if (action === 'validate' && r?.next) return `Done. Next step: ${STEP_LABELS[r.next.step]} ${r.next.name} is ready`;
   return null;
 }
