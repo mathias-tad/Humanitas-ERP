@@ -158,7 +158,14 @@ export interface SalesSettings {
   /** Customers with overdue invoices: off, warn on the order, or block shipping their goods. */
   overdue_check?: 'off' | 'warn' | 'block';
   overdue_grace_days?: number;
+  /** When an order's delivery is done: no invoice, a draft invoice, or a posted invoice. */
+  invoice_on_delivery?: InvoiceOnDelivery;
 }
+
+export type InvoiceOnDelivery = 'off' | 'draft' | 'post';
+export const INVOICE_ON_DELIVERY_LABELS: Record<InvoiceOnDelivery, string> = {
+  off: 'Off (invoice by hand)', draft: 'Make a draft invoice', post: 'Make and post the invoice',
+};
 
 export const OVERDUE_CHECK_LABELS: Record<'off' | 'warn' | 'block', string> = {
   off: 'Off', warn: 'Warn on the order', block: 'Block shipping until paid',

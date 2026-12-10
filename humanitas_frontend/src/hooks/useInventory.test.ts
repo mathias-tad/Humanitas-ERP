@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatSignedQty, groupMovesByPackage, lineStockShortage, locationSpecialBadge, sortMovesByLocation, transferDocumentTitle, transferHasBackorder, transferPrintOptions,
+  formatKg, formatSignedQty, groupMovesByPackage, shipmentWeightLabel, lineStockShortage, locationSpecialBadge, sortMovesByLocation, transferDocumentTitle, transferHasBackorder, transferPrintOptions,
 } from './useInventory';
 
 describe('transfer print helpers', () => {
@@ -88,5 +88,15 @@ describe('transfer print helpers', () => {
     expect(locationSpecialBadge({ usage: 'scrap' })).toBe('Virtual · Scrap');
     expect(locationSpecialBadge({ usage: 'transit' })).toBe('Virtual · Transit');
     expect(locationSpecialBadge({ usage: 'internal', is_staging: false })).toBeNull();
+  });
+});
+
+describe('shipment weight (featureslist §4)', () => {
+  it('shows the total weight, or the known part when some products have none', () => {
+    expect(shipmentWeightLabel({ quantity: 5, weight_kg: 1250.5, weight_known_kg: 1250.5, volume_m3: null, packages: 0 })).toBe('1,250.5 kg');
+    expect(shipmentWeightLabel({ quantity: 5, weight_kg: null, weight_known_kg: 8, volume_m3: null, packages: 0 })).toBe('at least 8 kg (some products have no weight)');
+    expect(shipmentWeightLabel({ quantity: 5, weight_kg: null, weight_known_kg: 0, volume_m3: null, packages: 0 })).toBeNull();
+    expect(shipmentWeightLabel(undefined)).toBeNull();
+    expect(formatKg('0.1234')).toBe('0.123');
   });
 });

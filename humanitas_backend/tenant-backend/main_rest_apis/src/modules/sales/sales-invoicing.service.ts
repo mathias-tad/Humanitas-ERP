@@ -151,6 +151,36 @@ export class SalesInvoicingService implements OnModuleInit {
     return invoice;
   }
 
+  /**
+   * Invoice what a delivery made invoiceable (featureslist §4 "Automated invoice generation upon
+   * shipment"; Sales Settings): a draft, or a posted invoice when the company asks for it. Nothing
+   * happens while the order already has a draft invoice waiting (no duplicates) or when nothing is
+   * left to invoice. Posting that fails (e.g. the e-invoicing service) leaves the draft and notes why.
+   */
+  async invoiceAfterDelivery(ctx: CatalogContext, conn: Queryable, orderId: string, mode: 'draft' | 'post'): Promise<Row | null> {
+    const [draft] = await conn.query(
+      `SELECT id FROM invoices WHERE source_model = $1 AND source_id = $2 AND state = 'draft' LIMIT 1`, [SALE_ORDER_SOURCE, orderId],
+    );
+    if (draft) return null;
+    const lines = await this.lines(conn, orderId);
+    const [o] = await conn.query(`SELECT state, invoice_policy FROM sales_orders WHERE id = $1`, [orderId]);
+    if (!o || !['sale', 'done'].includes(o.state)) return null;
+    if (!lines.filter((l) => !l.display_type).some((l) => toInvoice(l, o.invoice_policy) > 0)) return null;
+    const invoice = await this.createInvoice(ctx, orderId);
+    if (mode === 'post') {
+      try {
+        return await this.invoices.post(ctx, String(invoice.id));
+      } catch (e) {
+        await this.timeline.record(ctx.tenantId, {
+          entityType: 'sale_order', entityId: orderId, eventType: 'note', moduleKey: 'sales',
+          summary: `The invoice made after delivery could not be posted and stays a draft: ${(e as Error).message}`,
+          payload: { invoice_id: invoice.id }, actorId: ctx.user?.sub, client: ctx.client,
+        });
+      }
+    }
+    return invoice;
+  }
+
   /** An order whose invoices are posted cannot be cancelled: credit them first. */
   async cancelRefusal(conn: Queryable, orderId: string): Promise<string | null> {
     const posted: Row[] = await conn.query(

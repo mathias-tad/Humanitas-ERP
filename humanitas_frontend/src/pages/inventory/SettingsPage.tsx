@@ -48,6 +48,7 @@ export default function SettingsPage() {
         transit_between_warehouses: form.transit_between_warehouses ?? true, transit_alert_days: Number(form.transit_alert_days ?? 7) || 0,
         // Empty or 0 = one approval is enough.
         count_approval_value: approvalValue(form.count_approval_value),
+        dispatch_scan_required: form.dispatch_scan_required ?? false,
       });
       toast.success('Settings saved');
     } catch (e) {
@@ -129,6 +130,13 @@ export default function SettingsPage() {
               <p className="text-xs text-muted-foreground">
                 When the gains and losses of a stocktake together are worth at least this, a second, different person must approve it before it changes stock. Leave empty for one approval.
               </p>
+            </div>
+            <div className="flex items-start gap-2">
+              <Switch id="set-dispatch-scan" checked={form.dispatch_scan_required ?? false} onCheckedChange={(v: boolean) => set('dispatch_scan_required', v)} />
+              <div>
+                <Label htmlFor="set-dispatch-scan">Scan every item before deliveries leave</Label>
+                <p className="text-xs text-muted-foreground">A delivery (its Pack step, or the delivery itself when the warehouse does not pack) can be marked done only after every line was scanned in full on the phone.</p>
+              </div>
             </div>
           </section>
           <section className="flex flex-col justify-between gap-3 rounded-lg border p-4">

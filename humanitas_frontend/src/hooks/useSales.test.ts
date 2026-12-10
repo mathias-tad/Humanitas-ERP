@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveredText, isQuotation, money, orderActions, orderDocumentTitle, orderProgress, taxTotalsByCode, toLineInputs } from './useSales';
+import { INVOICE_ON_DELIVERY_LABELS, deliveredText, isQuotation, money, orderActions, orderDocumentTitle, orderProgress, taxTotalsByCode, toLineInputs } from './useSales';
 
 describe('sales helpers', () => {
   it('shows money with two decimals', () => {
@@ -86,5 +86,11 @@ describe('orderProgress', () => {
     expect(services.steps).toEqual(['quotation', 'order', 'invoiced', 'paid']);
     expect(services.current).toBe('paid');
     expect(orderProgress({ state: 'cancel', delivery_status: 'nothing' }).current).toBeNull();
+  });
+});
+
+describe('invoice on shipment', () => {
+  it('offers off, draft and post', () => {
+    expect(Object.keys(INVOICE_ON_DELIVERY_LABELS)).toEqual(['off', 'draft', 'post']);
   });
 });

@@ -15,7 +15,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 39 | 0 | 39 | 0% |
-| 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 18 | 32 | 36% |
+| 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 22 | 28 | 44% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 65 | 1 | 64 | 2% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1447** | **689** | **758** | **48%** |
+| **TOTAL** | **1447** | **693** | **754** | **48%** |
 
 ---
 
@@ -366,14 +366,14 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Complete order state machine (`Quotation` -> `Sales Order` -> `Picking` -> `Packed` -> `Shipped` -> `Invoiced` -> `Paid`): a progress bar on the order from its delivery steps, delivered quantities, invoices and payments (steps an order skips are left out); mobile shows the same progress.
   - [x] Partial deliveries: delivered quantities flow back to the order lines, a backorder delivery is created for the rest, returns lower the delivered quantity; an order whose goods left cannot be cancelled, cancelling cancels its open deliveries.
 - [ ] **Delivery Orders (DO) & Logistics Dispatch**:
-  - [ ] Warehouse picking list and automated packing slip generation with weight/dimension calculations.
-  - [ ] QR code scan dispatch verification ensuring 100% packing accuracy.
-  - [ ] Proof of Delivery (POD) capture with recipient mobile signature and photo attachment.
+  - [x] Warehouse picking list and automated packing slip generation with weight/dimension calculations: each line shows its weight (from the product's packaging levels) and how it breaks into whole packages ("1 × Pallet of 480 + 2 × Case of 12 + 3 units"); the picking list, packing slip pages and delivery slip carry the total weight, volume and package count ("at least … kg" when some products have no weight); web and mobile PDF.
+  - [x] QR code scan dispatch verification ensuring 100% packing accuracy: with Scan every item before deliveries leave (Inventory Settings) the Pack step, or the delivery itself when the warehouse does not pack, can be marked done only after every line was scanned in full; the message lists what is missing.
+  - [x] Proof of Delivery (POD) capture with recipient mobile signature and photo attachment: on the phone the driver writes who received the goods (and phone, notes), the recipient signs on the screen and up to three photos are taken; the delivery shows the proof on the web (signature, photos, who took it, when, place when sent). GPS from the phone and OTP confirmation are next with Fleet (§36).
   - [ ] Carrier integration (DHL, FedEx, UPS, local courier tracking).
 - [ ] **Sales Invoicing & Automated Tax Calculations**:
   - [x] Create invoice from a confirmed sales order: ordered or delivered quantities (invoicing policy in Sales Settings, changeable per order; services bill what was ordered), at the order's prices, discounts and MoR snapshot; drafts count so nothing is billed twice; the order shows Nothing to invoice / To invoice / Fully invoiced, what is invoiced, paid and due, and an Orders to invoice list (web + mobile).
   - [x] Customer invoices (INV/2026/00001 per company and year): drafts with the buyer snapshotted as MoR wants it (legal name, TIN, VAT number, region code, city, sub-city, wereda, phone, email), payment terms, due date, MoR payment mode and term; Post fixes the number and figures; Reset to draft only before MoR registration and without payments; only never-posted drafts can be deleted; lists with To pay, Overdue, Drafts and Credit notes, receivable and overdue totals, search, CSV (web + mobile).
-  - [ ] Automated invoice generation upon shipment.
+  - [x] Automated invoice generation upon shipment: Sales Settings choose off, a draft invoice or a posted invoice when an order's delivery is done; it follows the invoicing policy, never makes a second invoice while a draft waits, and if posting fails (e.g. e-invoicing) the draft stays and the order notes why.
   - [x] MoR tax calculator in the Python calculation service: excise before discount, per-line discounts, VAT 15% on VAT15 lines, TOT2/TOT10 turnover tax, B2G half-VAT withholding, 3% income withholding shown; banker's rounding (MoR error 7012), line taxes add up to the document VAT; MoR's worked example is a unit test. Lines snapshot the product's MoR invoice fields.
   - [ ] Other regions' tax rules (GST, state tax, compound taxes).
   - [ ] Recurring Invoicing engine with flexible billing schedules (monthly, quarterly, annual) for subscription contracts.

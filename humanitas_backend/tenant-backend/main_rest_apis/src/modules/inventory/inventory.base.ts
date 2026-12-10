@@ -456,7 +456,7 @@ export abstract class InventoryBase {
     return s ?? {
       default_costing_method: 'fifo', default_removal_strategy: 'fefo', allow_negative_stock: false,
       auto_reserve: true, receipt_steps: 1, delivery_steps: 1, expiry_warn_days: 30, low_stock_alert: true,
-      transit_between_warehouses: true, transit_alert_days: 7, count_approval_value: null,
+      transit_between_warehouses: true, transit_alert_days: 7, count_approval_value: null, dispatch_scan_required: false,
     };
   }
 

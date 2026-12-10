@@ -78,6 +78,34 @@ class OperationsRepository {
     }
   }
 
+  /// Proof of delivery: who received the goods and their signature (PNG). Replaces an earlier one.
+  Future<void> saveProof(String id, {required String recipientName, String? recipientPhone, String? notes, required List<int> signaturePng}) async {
+    try {
+      await _apiClient.dio.post('/inventory/transfers/$id/proof',
+          data: FormData.fromMap({
+            'recipient_name': recipientName,
+            if (recipientPhone != null && recipientPhone.trim().isNotEmpty) 'recipient_phone': recipientPhone.trim(),
+            if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+            'file': MultipartFile.fromBytes(signaturePng, filename: 'signature.png', contentType: DioMediaType('image', 'png')),
+          }));
+    } on DioException catch (e) {
+      _fail(e, 'Could not save the proof of delivery');
+    }
+  }
+
+  /// A photo of the delivered goods (JPEG or PNG), after the signature; up to three.
+  Future<void> addProofPhoto(String id, List<int> bytes, {String filename = 'photo.jpg'}) async {
+    try {
+      final png = filename.toLowerCase().endsWith('.png');
+      await _apiClient.dio.post('/inventory/transfers/$id/proof/photos',
+          data: FormData.fromMap({
+            'file': MultipartFile.fromBytes(bytes, filename: filename, contentType: DioMediaType('image', png ? 'png' : 'jpeg')),
+          }));
+    } on DioException catch (e) {
+      _fail(e, 'Could not add the photo');
+    }
+  }
+
   /// Pick lots first expiry first out for the tracked lines.
   Future<void> assignLots(String id) async {
     try {

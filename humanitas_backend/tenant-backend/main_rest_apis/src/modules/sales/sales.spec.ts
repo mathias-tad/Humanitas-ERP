@@ -18,6 +18,7 @@ import { SaleStockService } from '../sale-stock/sale-stock.service';
 import { allocateDelivered, remainingMoves } from '../sale-stock/sale-stock.rules';
 import { registerSaleStockHooks } from '../sale-stock/sale-stock.hooks';
 import type { TransfersService } from '../inventory/transfers.service';
+import { SalesInvoicingService } from './sales-invoicing.service';
 import { PERMISSION_CATALOG } from '../roles/permission-catalog';
 
 /**
@@ -497,5 +498,68 @@ describe('Sales order lifecycle: reservation and overdue invoices', () => {
     expect(transfers.reserve).toHaveBeenCalledWith(admin, 'tr9');
     const notes = (timeline.record as jest.Mock).mock.calls;
     expect(notes[notes.length - 1][1].summary).toMatch(/AD\/OUT\/00001 created for 1 product; all stock reserved/);
+  });
+});
+
+describe('Invoice on shipment', () => {
+  const doneRoutes: Route[] = [
+    [/SELECT sale_order_id FROM sale_order_deliveries WHERE transfer_id = \$1/, () => [{ sale_order_id: 'o1' }]],
+    [/SELECT \* FROM sales_orders WHERE id = \$1/, () => [orderRow({ state: 'sale' })]],
+    [/SELECT name, transfer_type FROM inventory_transfers WHERE id = \$1/, () => [{ name: 'WH/OUT/00001', transfer_type: 'delivery' }]],
+    // Another delivery is still on its way, so no backorder is made here.
+    [/SELECT d\.transfer_id, d\.is_backorder/, () => [{ transfer_id: 't1', state: 'done' }, { transfer_id: 't2', state: 'ready' }]],
+  ];
+  const bridge = (mode: string, invoicing: SalesInvoicingService) => {
+    const timeline = { record: jest.fn() } as unknown as ActivityTimelineService;
+    const orders = { settingsFor: jest.fn(async () => ({ invoice_on_delivery: mode })) } as unknown as SalesOrdersService;
+    return { svc: new SaleStockService({} as DatabaseService, timeline, {} as TransfersService, orders, invoicing), timeline };
+  };
+
+  it('makes the invoice after a delivery when Sales Settings ask for it', async () => {
+    const conn = fakeConn(doneRoutes);
+    const invoicing = { invoiceAfterDelivery: jest.fn(async () => ({ id: 'i1', name: 'INV/2026/00001' })) } as unknown as SalesInvoicingService;
+    const { svc, timeline } = bridge('post', invoicing);
+    await svc.onTransferDone(admin, conn as never, 't1');
+    expect(invoicing.invoiceAfterDelivery).toHaveBeenCalledWith(admin, conn, 'o1', 'post');
+    expect((timeline.record as jest.Mock).mock.calls.some((c) => /Invoice INV\/2026\/00001 made after delivery WH\/OUT\/00001/.test(String(c[1].summary)))).toBe(true);
+  });
+
+  it('notes on the order when the invoice could not be made, and makes none when the setting is off', async () => {
+    const failing = { invoiceAfterDelivery: jest.fn(async () => { throw new Error('e-invoicing is down'); }) } as unknown as SalesInvoicingService;
+    const a = bridge('draft', failing);
+    await a.svc.onTransferDone(admin, fakeConn(doneRoutes) as never, 't1');
+    expect((a.timeline.record as jest.Mock).mock.calls.some((c) => /No invoice was made after delivery .*e-invoicing is down/.test(String(c[1].summary)))).toBe(true);
+    const unused = { invoiceAfterDelivery: jest.fn() } as unknown as SalesInvoicingService;
+    await bridge('off', unused).svc.onTransferDone(admin, fakeConn(doneRoutes) as never, 't1');
+    expect(unused.invoiceAfterDelivery).not.toHaveBeenCalled();
+  });
+
+  it('invoices what is left after a delivery, once, and keeps a draft when posting fails', async () => {
+    const make = (draftWaiting: boolean, post: () => Promise<unknown>) => {
+      const conn = fakeConn([
+        [/FROM invoices WHERE source_model = \$1 AND source_id = \$2 AND state = 'draft'/, () => (draftWaiting ? [{ id: 'd1' }] : [])],
+        [/SELECT state, invoice_policy FROM sales_orders/, () => [{ state: 'sale', invoice_policy: 'delivery' }]],
+      ]);
+      const timeline = { record: jest.fn() } as unknown as ActivityTimelineService;
+      const svc = new SalesInvoicingService({} as DatabaseService, timeline, { post: jest.fn(post) } as unknown as InvoicesService, new ModuleHooksService());
+      const inner = svc as unknown as { lines: jest.Mock; createInvoice: jest.Mock };
+      inner.lines = jest.fn(async () => [{ id: 'l1', display_type: null, quantity: '5', qty_delivered: '3', qty_invoiced: '0' }]);
+      inner.createInvoice = jest.fn(async () => ({ id: 'i1', name: null, state: 'draft' }));
+      return { svc, conn, timeline, inner };
+    };
+    const ok = make(false, async () => ({ id: 'i1', name: 'INV/2026/00001', state: 'posted' }));
+    expect(await ok.svc.invoiceAfterDelivery(admin, ok.conn as never, 'o1', 'post')).toMatchObject({ state: 'posted' });
+    const waiting = make(true, async () => ({}));
+    expect(await waiting.svc.invoiceAfterDelivery(admin, waiting.conn as never, 'o1', 'draft')).toBeNull();
+    expect(waiting.inner.createInvoice).not.toHaveBeenCalled();
+    const down = make(false, async () => { throw new Error('e-invoicing is down'); });
+    expect(await down.svc.invoiceAfterDelivery(admin, down.conn as never, 'o1', 'post')).toMatchObject({ id: 'i1', state: 'draft' });
+    expect((down.timeline.record as jest.Mock).mock.calls[0][1].summary).toMatch(/could not be posted and stays a draft: e-invoicing is down/);
+  });
+
+  it('keeps the setting in the migration', () => {
+    const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261210000062_sales_invoice_on_delivery.sql'), 'utf8');
+    expect(sql).toMatch(/invoice_on_delivery IN \('off', 'draft', 'post'\)/);
+    expect(sql).toContain('ON CONFLICT (module_key, feature_name) DO UPDATE');
   });
 });

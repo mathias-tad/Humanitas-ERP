@@ -13,6 +13,7 @@ import { deliverySource, receiptLanding } from './routes.rules';
 import { ARRIVAL_CANCEL_MESSAGE, goesThroughTransit } from './transit.rules';
 import { purchasePriceVariance } from './costing.rules';
 import { availabilityOf } from './reservations.rules';
+import { needsDispatchScan, packBreakdown, shipmentTotals, unitMeasures, unscannedLines, type Packaging } from './dispatch.rules';
 import type {
   AddMoveDto, CreateTransferDto, ListTransfersQueryDto, SetMovePickedDto, TRANSFER_STATES, UpdateTransferDto,
 } from './dto/inventory.dto';
@@ -156,7 +157,17 @@ export class TransfersService extends InventoryBase {
     );
     // The whole chain (Receive -> Store, Pick -> Pack -> Ship) for the steps bar.
     const chain = this.routes ? await this.routes.chain(conn, t as Record<string, unknown>) : [];
-    return { ...t, moves, chain, availability: availabilityOf(this.canReserve(t as Record<string, unknown>), moves as Record<string, unknown>[]) };
+    // Proof of delivery (who received it, signature, photos), when one was taken.
+    const [proof] = ((await conn.query(
+      `SELECT d.recipient_name, d.recipient_phone, d.notes, d.signature_path, d.photo_paths, d.latitude, d.longitude, d.captured_at,
+              u.full_name AS captured_by_name
+         FROM inventory_delivery_proofs d LEFT JOIN users u ON u.id = d.captured_by WHERE d.transfer_id = $1`,
+      [id],
+    )) ?? []) as Record<string, unknown>[];
+    return {
+      ...t, moves, chain, proof: proof ?? null,
+      availability: availabilityOf(this.canReserve(t as Record<string, unknown>), moves as Record<string, unknown>[]),
+    };
   }
 
   /**
@@ -173,6 +184,31 @@ export class TransfersService extends InventoryBase {
     await this.record(ctx, ENTITY.transfer, id, 'updated',
       held >= wanted ? `Transfer ${t.name}: all stock reserved` : held > 0 ? `Transfer ${t.name}: stock partly reserved (${held} of ${wanted})` : `Transfer ${t.name}: no free stock to reserve yet`);
     return this.get(ctx, id);
+  }
+
+  /**
+   * Scan verification (featureslist §4): when Inventory settings ask for it, the goods of a delivery
+   * leave only after every line was scanned in full (picked quantity = planned) on the step that
+   * packs them, or on the last step when the warehouse does not pack.
+   */
+  private async checkDispatchScan(conn: Queryable, t: Record<string, unknown>) {
+    if (t.transfer_type !== 'delivery') return;
+    const settings = await this.settingsFor(conn, (t.company_id as string | null) ?? null);
+    if (!settings.dispatch_scan_required) return;
+    const [pack] = t.chain_id ? ((await conn.query(`SELECT 1 AS x FROM inventory_transfers WHERE chain_id = $1 AND step = 'pack' LIMIT 1`, [t.chain_id])) ?? []) : [];
+    if (!needsDispatchScan({ transfer_type: String(t.transfer_type), step: (t.step as string | null) ?? null }, !!pack)) return;
+    const lines = (await conn.query(
+      `SELECT m.quantity, m.picked_quantity, m.state, p.name AS product_name
+         FROM inventory_moves m JOIN products p ON p.id = m.product_id
+        WHERE m.transfer_id = $1 ORDER BY m.created_at, m.id`,
+      [t.id],
+    )) as { quantity: string; picked_quantity: string | null; state: string; product_name: string }[];
+    const missing = unscannedLines(lines ?? []);
+    if (missing.length) {
+      throw new BadRequestException(
+        `Scan every item before it leaves (scan verification is on in Inventory settings): ${missing.slice(0, 5).join('; ')}${missing.length > 5 ? `; and ${missing.length - 5} more` : ''}`,
+      );
+    }
   }
 
   /** Give the held stock back (it becomes free for other orders). */
@@ -256,8 +292,28 @@ export class TransfersService extends InventoryBase {
           AND b.created_at >= $4 LIMIT 1`,
       [t.origin, id, t.transfer_type, t.done_date ?? t.created_at ?? null],
     )).length > 0;
+    // Weight, volume and whole packages per line from the products' packaging levels (featureslist §4).
+    const productIds = [...new Set(moves.map((m) => String(m.product_id)))];
+    const packagings = (productIds.length ? ((await conn.query(
+      `SELECT product_id, name, level, quantity, weight_kg, length_cm, width_cm, height_cm, can_sell, is_active
+         FROM product_packagings WHERE product_id = ANY($1::uuid[]) AND is_active`,
+      [productIds],
+    ).catch(() => [])) ?? []) : []) as Packaging[];
+    for (const m of moves) {
+      const own = packagings.filter((p) => String(p.product_id) === String(m.product_id));
+      const unit = unitMeasures(own);
+      const qty = Number(m.quantity);
+      m.unit_weight_kg = unit.weight_kg;
+      m.weight_kg = unit.weight_kg === null ? null : Math.round(unit.weight_kg * qty * 1000) / 1000;
+      m.volume_m3 = unit.volume_m3 === null ? null : Math.round(unit.volume_m3 * qty * 1_000_000) / 1_000_000;
+      m.pack_breakdown = packBreakdown(qty, own);
+    }
+    const totals = shipmentTotals(moves.map((m) => ({
+      quantity: Number(m.quantity), weight_kg: (m.weight_kg as number | null) ?? null, volume_m3: (m.volume_m3 as number | null) ?? null,
+      result_package_id: (m.result_package_id as string | null) ?? null,
+    })));
     const picking_moves = sortMovesByLocation(moves);
-    return { ...t, ...(extra ?? {}), qr_code: `HTR:${t.id}`, moves, picking_moves, seller, partner, has_backorder };
+    return { ...t, ...(extra ?? {}), qr_code: `HTR:${t.id}`, moves, picking_moves, seller, partner, has_backorder, totals };
   }
 
   /**
@@ -534,6 +590,7 @@ export class TransfersService extends InventoryBase {
     // A delivery at a warehouse that picks first gets its Pick (and Pack) now and waits for them.
     const planned = await this.waitOrPlan(ctx, conn, t, (fn) => conn.transaction(fn));
     if (planned) return { ...(await this.get(ctx, id)), planned };
+    await this.checkDispatchScan(conn, t as Record<string, unknown>);
     if (['draft', 'waiting', 'ready'].includes(String(t.state))) t.state = 'in_progress';
     await this.transition(t.state, 'done');
     const moves = await conn.query(

@@ -10,7 +10,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
-import { INVOICE_POLICY_LABELS, OVERDUE_CHECK_LABELS, useSalesSettings, useSaveSalesSettings, type InvoicePolicy, type SalesSettings } from '@/hooks/useSales';
+import {
+  INVOICE_ON_DELIVERY_LABELS, INVOICE_POLICY_LABELS, OVERDUE_CHECK_LABELS, useSalesSettings, useSaveSalesSettings, type InvoiceOnDelivery, type InvoicePolicy, type SalesSettings,
+} from '@/hooks/useSales';
 
 const CREDIT: Record<SalesSettings['credit_limit_check'], string> = {
   off: 'Off: no check',
@@ -32,6 +34,7 @@ export default function SalesSettingsPage() {
     quotation_validity_days: Number(form.quotation_validity_days), credit_limit_check: form.credit_limit_check,
     lock_confirmed_orders: form.lock_confirmed_orders, default_terms: form.default_terms ?? '', invoice_policy: form.invoice_policy ?? 'order',
     overdue_check: form.overdue_check ?? 'off', overdue_grace_days: Number(form.overdue_grace_days ?? 0) || 0,
+    invoice_on_delivery: form.invoice_on_delivery ?? 'off',
   }).then(() => toast.success('Sales settings saved')).catch((e) => toast.error(errorMessage(e)));
 
   return (
@@ -66,6 +69,14 @@ export default function SalesSettingsPage() {
             <SelectContent>{(Object.keys(INVOICE_POLICY_LABELS) as InvoicePolicy[]).map((k) => <SelectItem key={k} value={k}>{INVOICE_POLICY_LABELS[k]}</SelectItem>)}</SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">What new orders bill: everything ordered, or only what was delivered (services always bill what was ordered). Each order can change it.</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Invoice on shipment</Label>
+          <Select value={form.invoice_on_delivery ?? 'off'} disabled={!canEdit} onValueChange={(v) => setForm({ ...form, invoice_on_delivery: v as InvoiceOnDelivery })}>
+            <SelectTrigger className="w-72" aria-label="Invoice on shipment"><SelectValue /></SelectTrigger>
+            <SelectContent>{(Object.keys(INVOICE_ON_DELIVERY_LABELS) as InvoiceOnDelivery[]).map((k) => <SelectItem key={k} value={k}>{INVOICE_ON_DELIVERY_LABELS[k]}</SelectItem>)}</SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">When an order's delivery is marked done, invoice what can now be invoiced under the order's invoicing policy. No second invoice is made while a draft is waiting; if posting fails, the draft stays and the order notes why.</p>
         </div>
         <div className="space-y-1.5">
           <Label>Customers with overdue invoices</Label>

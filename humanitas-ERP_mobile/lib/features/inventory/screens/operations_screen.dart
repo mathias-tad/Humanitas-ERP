@@ -9,6 +9,7 @@ import '../../products/widgets/barcode_capture_screen.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/operation_models.dart';
 import '../providers/operations_providers.dart';
+import 'delivery_proof_screen.dart';
 import '../services/operation_scan_matcher.dart';
 import '../services/transfer_pdf_builder.dart';
 import '../services/transfer_scan_lookup.dart';
@@ -469,6 +470,32 @@ class _OperationDetailScreenState extends ConsumerState<OperationDetailScreen> {
                                       return 'Availability checked';
                                     }),
                             child: const Text('Check availability'),
+                          )
+                        : null,
+                  ),
+                ),
+              if (d.proof != null || (d.takesProof && auth.hasPermission('validate_transfers')))
+                Card(
+                  child: ListTile(
+                    dense: true,
+                    leading: Icon(d.proof != null ? Icons.verified : Icons.draw_outlined, color: d.proof != null ? AppColors.success : null),
+                    title: Text(d.proof?.summary ?? 'No proof of delivery yet'),
+                    subtitle: d.proof?.capturedAt == null
+                        ? const Text('At the customer: their name, signature and photos')
+                        : Text('${MaterialLocalizations.of(context).formatShortDate(d.proof!.capturedAt!)} '
+                            '${TimeOfDay.fromDateTime(d.proof!.capturedAt!).format(context)}'
+                            '${d.proof!.capturedByName != null ? ' · by ${d.proof!.capturedByName}' : ''}'),
+                    trailing: d.takesProof && auth.hasPermission('validate_transfers')
+                        ? TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () async {
+                                    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                                      builder: (_) => DeliveryProofScreen(transferId: d.id, transferName: d.name),
+                                    ));
+                                    if (saved == true && mounted) ref.invalidate(operationDetailProvider(widget.id));
+                                  },
+                            child: Text(d.proof == null ? 'Proof of delivery' : 'Take again'),
                           )
                         : null,
                   ),

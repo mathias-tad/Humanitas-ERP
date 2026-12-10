@@ -294,6 +294,20 @@ export interface TransferDetail extends TransferRow {
   next?: { id: string; name: string; step: NonNullable<TransferRow['step']> } | null;
   /** How much of the stock it takes out is held for it (featureslist §4). */
   availability?: { status: 'not_applicable' | 'available' | 'partial' | 'waiting'; reserved: number; quantity: number };
+  /** Proof of delivery taken on the phone (featureslist §4). */
+  proof?: DeliveryProof | null;
+}
+
+export interface DeliveryProof {
+  recipient_name: string;
+  recipient_phone: string | null;
+  notes: string | null;
+  signature_path: string;
+  photo_paths: string[];
+  latitude: string | number | null;
+  longitude: string | number | null;
+  captured_at: string;
+  captured_by_name: string | null;
 }
 
 export const AVAILABILITY_LABELS = { available: 'Stock reserved', partial: 'Partly reserved', waiting: 'Waiting for stock' } as const;
@@ -503,6 +517,34 @@ export interface TransferPrintMove {
   result_package_id?: string | null;
   result_package_name?: string | null;
   result_package_weight?: string | number | null;
+  /** Dispatch (featureslist §4): from the product's packaging levels. */
+  unit_weight_kg?: number | null;
+  weight_kg?: number | null;
+  volume_m3?: number | null;
+  /** Whole packages for the picker, e.g. "2 × Case of 12 + 3 units". */
+  pack_breakdown?: string | null;
+}
+
+export interface TransferShipmentTotals {
+  quantity: number;
+  /** Null when a line has no weight; weight_known_kg then adds up the lines that have one. */
+  weight_kg: number | null;
+  weight_known_kg: number;
+  volume_m3: number | null;
+  packages: number;
+}
+
+/** "12.5 kg", or "at least 8 kg (some products have no weight)" when only some lines have a weight. */
+export function shipmentWeightLabel(t: TransferShipmentTotals | null | undefined): string | null {
+  if (!t) return null;
+  if (t.weight_kg != null) return `${formatKg(t.weight_kg)} kg`;
+  if (t.weight_known_kg > 0) return `at least ${formatKg(t.weight_known_kg)} kg (some products have no weight)`;
+  return null;
+}
+
+export function formatKg(v: number | string | null | undefined): string {
+  const n = Number(v ?? 0);
+  return n.toLocaleString(undefined, { maximumFractionDigits: 3 });
 }
 
 export interface TransferPrintPartner {
@@ -544,6 +586,7 @@ export interface TransferPrintData {
   seller: PrintSeller;
   partner: TransferPrintPartner | null;
   has_backorder: boolean;
+  totals?: TransferShipmentTotals;
 }
 
 export function transferDocumentTitle(doc: TransferPrintDoc, state: TransferState | string) {

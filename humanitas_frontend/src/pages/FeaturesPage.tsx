@@ -178,6 +178,7 @@ export default function FeaturesPage() {
                 "Mark as sent, confirm (credit limit: warn, block or off, with an override permission), cancel with a reason, set back to quotation, lock and duplicate; salespeople see their own orders",
                 "Order progress from quotation to paid; confirming reserves the stock in the warehouse that has it, and deliveries to customers with overdue invoices can be warned or blocked",
                 "Sales + Inventory: confirming creates the delivery (Pick -> Pack -> Ship routes too), delivered quantities flow back to the order, backorders for what is left, cancelling cancels open deliveries",
+                "Dispatch: picking lists and packing slips with weights, volumes and whole packages; optional scan-everything check before goods leave; proof of delivery on the phone with the recipient's signature and photos; invoice drafted or posted automatically when the delivery is done",
                 "Mobile sales: quotations and orders in the app, new quotation with customer and products, confirm, mark sent or cancel on the go",
                 "Invoicing: create invoice from an order (ordered or delivered quantities), invoice status and orders to invoice, customer invoices numbered per company with the buyer and products snapshotted for MoR, post, reset before MoR registration, CSV",
                 "Payments as MoR sales receipts (never more than due, transaction or cheque number, FULL or PARTIAL) and credit notes with the MoR reason; posted and registered documents cannot be changed or deleted",

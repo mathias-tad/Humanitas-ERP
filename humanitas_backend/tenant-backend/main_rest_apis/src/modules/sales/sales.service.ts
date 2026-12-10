@@ -149,7 +149,7 @@ export class SalesOrdersService {
     if (companyId) s = (await conn.query(`SELECT * FROM sales_settings WHERE company_id = $1 LIMIT 1`, [companyId]))[0];
     if (!s) s = (await conn.query(`SELECT * FROM sales_settings WHERE company_id IS NULL LIMIT 1`))[0];
     return s ?? { quotation_validity_days: 30, credit_limit_check: 'warn', lock_confirmed_orders: false, default_terms: null, invoice_policy: 'order',
-      overdue_check: 'off', overdue_grace_days: 0 };
+      overdue_check: 'off', overdue_grace_days: 0, invoice_on_delivery: 'off' };
   }
 
   /**
@@ -766,7 +766,7 @@ export class SalesOrdersService {
     const company = defaultRecordCompany(scope);
     const before = await this.settingsFor(conn, company);
     const row: Row = {};
-    for (const c of ['quotation_validity_days', 'credit_limit_check', 'lock_confirmed_orders', 'default_terms', 'invoice_policy', 'overdue_check', 'overdue_grace_days'] as const) {
+    for (const c of ['quotation_validity_days', 'credit_limit_check', 'lock_confirmed_orders', 'default_terms', 'invoice_policy', 'overdue_check', 'overdue_grace_days', 'invoice_on_delivery'] as const) {
       if ((dto as Row)[c] !== undefined) row[c] = blank((dto as Row)[c]);
     }
     const cols = Object.keys(row);
@@ -774,20 +774,21 @@ export class SalesOrdersService {
     // A company that changes a setting gets its own row (the shared row stays for the others).
     const [saved] = await conn.query(
       `INSERT INTO sales_settings (company_id, quotation_validity_days, credit_limit_check, lock_confirmed_orders, default_terms, created_by, updated_by,
-                                   invoice_policy, overdue_check, overdue_grace_days)
-       VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9)
+                                   invoice_policy, overdue_check, overdue_grace_days, invoice_on_delivery)
+       VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9, $10)
        ON CONFLICT (COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid))
        DO UPDATE SET ${cols.map((c) => `${c} = EXCLUDED.${c}`).join(', ')}, updated_by = EXCLUDED.updated_by, updated_at = now()
        RETURNING *`,
       [company, row.quotation_validity_days ?? before.quotation_validity_days, row.credit_limit_check ?? before.credit_limit_check,
         row.lock_confirmed_orders ?? before.lock_confirmed_orders, row.default_terms !== undefined ? row.default_terms : before.default_terms ?? null,
         ctx.user?.sub ?? null, row.invoice_policy ?? before.invoice_policy ?? 'order',
-        row.overdue_check ?? before.overdue_check ?? 'off', row.overdue_grace_days ?? before.overdue_grace_days ?? 0],
+        row.overdue_check ?? before.overdue_check ?? 'off', row.overdue_grace_days ?? before.overdue_grace_days ?? 0,
+        row.invoice_on_delivery ?? before.invoice_on_delivery ?? 'off'],
     );
     await this.timeline.recordChanges(ctx.tenantId, {
       entityType: ENTITY.settings, entityId: String(saved.id), moduleKey: 'sales', before, after: saved,
       fields: { quotation_validity_days: 'Quotation validity (days)', credit_limit_check: 'Credit limit check', lock_confirmed_orders: 'Lock confirmed orders', default_terms: 'Default terms',
-        invoice_policy: 'Invoicing policy', overdue_check: 'Overdue invoices check before shipping', overdue_grace_days: 'Overdue grace days' },
+        invoice_policy: 'Invoicing policy', overdue_check: 'Overdue invoices check before shipping', overdue_grace_days: 'Overdue grace days', invoice_on_delivery: 'Invoice on shipment' },
       actorId: ctx.user?.sub, client: ctx.client,
     });
     return saved;

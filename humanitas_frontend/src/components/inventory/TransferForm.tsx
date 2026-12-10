@@ -29,6 +29,7 @@ import {
   type TransferMoveInput, type TransferPrintDoc, type TransferRow, type TransferType,
 } from '@/hooks/useInventory';
 import { lineNeedsLots, useAssignLots } from '@/hooks/useLots';
+import { DeliveryProofPanel } from './DeliveryProofPanel';
 import { MoveLotsDialog, type LotLine } from './MoveLotsDialog';
 import { TransferChain } from './TransferChain';
 import { TransferPackages } from './TransferPackages';
@@ -370,6 +371,7 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
               </Badge>
             </div>
             <TransferChain chain={detail.chain} currentId={detail.id} />
+            <DeliveryProofPanel proof={detail.proof} />
             {!finished && detail.availability && detail.availability.status !== 'not_applicable' && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <Badge variant="outline" className={detail.availability.status === 'available' ? 'border-emerald-500 text-emerald-700' : detail.availability.status === 'partial' ? 'border-amber-500 text-amber-700' : 'text-muted-foreground'}>

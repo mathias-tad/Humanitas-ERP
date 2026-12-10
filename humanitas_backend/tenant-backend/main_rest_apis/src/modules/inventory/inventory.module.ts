@@ -39,6 +39,8 @@ import { InventoryOperationsController, InventoryPutawayController, InventoryRou
 import { InventoryLotsController, InventoryTrackingController, InventoryTransferLotsController } from './lots.controller';
 import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import { registerInventoryHooks } from './inventory.hooks';
+import { DeliveryProofsService } from './proofs.service';
+import { InventoryDeliveryProofsController } from './proofs.controller';
 
 /**
  * Inventory & Warehouse Management (featureslist §2). Depends on Products (module map, rule 30):
@@ -54,9 +56,10 @@ import { registerInventoryHooks } from './inventory.hooks';
     InventoryReplenishmentController, InventoryScrapController, InventorySettingsController, InventoryOverviewController,
     InventoryReportsController, InventoryRoutesController, InventoryPutawayController, InventoryOperationsController,
     InventoryPackagesController, InventoryTransferPackagesController, InventoryTransitController, InventoryForecastController, InventoryBatchesController, InventoryStockRequestsController,
+    InventoryDeliveryProofsController,
   ],
   providers: [WarehousesService, StockService, TransfersService, StocktakesService, LotsService, ReplenishmentService, ScrapService, InventorySettingsService,
-    InventoryOverviewService, InventoryReportsService, InventoryRoutesService, InventoryPackagesService, TransitService, ForecastService, BatchesService, StockRequestsService, ValuationClient],
+    InventoryOverviewService, InventoryReportsService, InventoryRoutesService, InventoryPackagesService, TransitService, ForecastService, BatchesService, StockRequestsService, DeliveryProofsService, ValuationClient],
   exports: [WarehousesService, StockService, TransfersService, StocktakesService, LotsService, ReplenishmentService, ScrapService],
 })
 export class InventoryModule implements OnModuleInit {

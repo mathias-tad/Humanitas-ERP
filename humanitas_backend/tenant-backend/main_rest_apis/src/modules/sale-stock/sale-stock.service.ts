@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import type { CatalogContext } from '../../common/records/record-context';
@@ -6,6 +6,7 @@ import type { Queryable } from '../../common/records/record-scope';
 import type { HookConnection } from '../../common/modules/module-hooks.service';
 import { TransfersService } from '../inventory/transfers.service';
 import { SalesOrdersService } from '../sales/sales.service';
+import { SalesInvoicingService } from '../sales/sales-invoicing.service';
 import { allocateDelivered, isOpenTransfer, remainingMoves, type OrderGoodsLine } from './sale-stock.rules';
 import { allocateWarehouse } from '../inventory/reservations.rules';
 
@@ -37,6 +38,7 @@ export class SaleStockService {
     private readonly timeline: ActivityTimelineService,
     private readonly transfers: TransfersService,
     private readonly orders: SalesOrdersService,
+    @Optional() private readonly invoicing?: SalesInvoicingService,
   ) {}
 
   private note(ctx: CatalogContext, orderId: string, summary: string, payload?: Row) {
@@ -187,6 +189,19 @@ export class SaleStockService {
     const open = (await this.links(conn, orderId)).some((l) => isOpenTransfer(l.state));
     if (!open && ['sale', 'done'].includes(order.state) && t?.transfer_type === 'delivery') {
       await this.deliver(ctx, conn, order, { backorder: true });
+    }
+    // Invoice on shipment when Sales Settings ask for it (featureslist §4).
+    if (t?.transfer_type === 'delivery' && this.invoicing) {
+      const settings = await this.orders.settingsFor(conn, order.company_id ?? null);
+      const mode = String(settings.invoice_on_delivery ?? 'off');
+      if (mode === 'draft' || mode === 'post') {
+        try {
+          const invoice = await this.invoicing.invoiceAfterDelivery(ctx, conn, orderId, mode);
+          if (invoice) await this.note(ctx, orderId, `Invoice ${invoice.name ?? '(draft)'} made after delivery ${t?.name ?? ''}`, { invoice_id: invoice.id });
+        } catch (e) {
+          await this.note(ctx, orderId, `No invoice was made after delivery ${t?.name ?? ''}: ${(e as Error).message}`);
+        }
+      }
     }
   }
 

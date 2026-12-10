@@ -144,6 +144,7 @@ Future<Uint8List> buildTransferPdfBytes(
               _partiesRow(data),
               pw.SizedBox(height: 10),
               _packingTable(pkg.moves, data.detail.state),
+              if (i == groups.length - 1) _totalsBlock(data),
               _footerBlock(now),
             ],
           ),
@@ -170,6 +171,7 @@ Future<Uint8List> buildTransferPdfBytes(
           ]),
           pw.SizedBox(height: 10),
           _pickingTable(sorted, data),
+          _totalsBlock(data),
           pw.SizedBox(height: 24),
           _signaturesRow(const ['Picked by', 'Checked by']),
           _footerBlock(now),
@@ -197,6 +199,7 @@ Future<Uint8List> buildTransferPdfBytes(
         _partiesRow(data),
         pw.SizedBox(height: 10),
         _deliveryTable(data.detail.lines, data.detail.state),
+        _totalsBlock(data),
         if (backorder) ...[
           pw.SizedBox(height: 8),
           pw.Container(
@@ -403,7 +406,7 @@ pw.Widget _pickingTable(List<OperationLine> lines, TransferPrintData data) => pw
         pw.TableRow(
           decoration: const pw.BoxDecoration(color: PdfColors.grey200),
           children: [
-            for (final h in const ['#', 'Location', 'Code', 'Product', 'Barcode', 'Lot/Serial', 'Package', 'Qty', 'Unit', 'Picked'])
+            for (final h in const ['#', 'Location', 'Code', 'Product', 'Barcode', 'Lot/Serial', 'Package', 'Qty', 'Unit', 'In packages', 'kg', 'Picked'])
               _hdrCell(h),
           ],
         ),
@@ -419,6 +422,8 @@ pw.Widget _pickingTable(List<OperationLine> lines, TransferPrintData data) => pw
               _cell(lines[i].packageName ?? lines[i].resultPackageName ?? '—'),
               _cell(lines[i].quantity.toStringAsFixed(2), align: pw.TextAlign.right),
               _cell(lines[i].uomName ?? ''),
+              _cell(lines[i].packBreakdown ?? '—'),
+              _cell(_kg(lines[i].weightKg), align: pw.TextAlign.right),
               _cell('[   ]', align: pw.TextAlign.center),
             ],
           ),
@@ -431,7 +436,7 @@ pw.Widget _packingTable(List<OperationLine> lines, String state) => pw.Table(
         pw.TableRow(
           decoration: const pw.BoxDecoration(color: PdfColors.grey200),
           children: [
-            for (final h in const ['#', 'Code', 'Product', 'Lot / Serial', 'Qty', 'Unit']) _hdrCell(h),
+            for (final h in const ['#', 'Code', 'Product', 'Lot / Serial', 'Qty', 'Unit', 'kg']) _hdrCell(h),
           ],
         ),
         for (var i = 0; i < lines.length; i++)
@@ -443,10 +448,27 @@ pw.Widget _packingTable(List<OperationLine> lines, String state) => pw.Table(
               _cell(lines[i].lotName ?? '—'),
               _cell((state == 'done' ? lines[i].doneQuantity ?? lines[i].quantity : lines[i].quantity).toStringAsFixed(2), align: pw.TextAlign.right),
               _cell(lines[i].uomName ?? ''),
+              _cell(_kg(lines[i].weightKg), align: pw.TextAlign.right),
             ],
           ),
       ],
     );
+
+String _kg(double? v) => v == null ? '—' : (v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'), ''));
+
+/// Total weight, volume and packages of the shipment, under the lines.
+pw.Widget _totalsBlock(TransferPrintData data) {
+  final parts = [
+    if (data.weightLabel != null) 'Total weight: ${data.weightLabel}',
+    if (data.totalVolumeM3 != null) 'Volume: ${_kg(data.totalVolumeM3)} m³',
+    if (data.packages > 0) 'Packages: ${data.packages}',
+  ];
+  if (parts.isEmpty) return pw.SizedBox();
+  return pw.Padding(
+    padding: const pw.EdgeInsets.only(top: 6),
+    child: pw.Text(parts.join('   ·   '), style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+  );
+}
 
 pw.Widget _hdrCell(String text) => pw.Padding(
       padding: const pw.EdgeInsets.all(3.5),

@@ -36,6 +36,10 @@ export class UpdateInventorySettingsDto {
    */
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(9_999_999_999_999)
   count_approval_value?: number | null;
+
+  /** Deliveries leave only after every line was scanned in full (packing accuracy). */
+  @IsOptional() @IsBoolean()
+  dispatch_scan_required?: boolean;
 }
 
 /** The numbering of one kind of document (Odoo operation type sequence). */

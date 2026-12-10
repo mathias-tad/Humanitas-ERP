@@ -129,6 +129,10 @@ class OperationLine {
   final String? resultPackageName;
   final double? resultPackageWeight;
 
+  /// Dispatch (featureslist §4): weight of the line (kg) and how it breaks into whole packages.
+  final double? weightKg;
+  final String? packBreakdown;
+
   const OperationLine({
     required this.id,
     required this.productName,
@@ -147,6 +151,8 @@ class OperationLine {
     this.resultPackageId,
     this.resultPackageName,
     this.resultPackageWeight,
+    this.weightKg,
+    this.packBreakdown,
   });
 
   factory OperationLine.fromJson(Map<String, dynamic> j) => OperationLine(
@@ -167,6 +173,8 @@ class OperationLine {
         resultPackageId: _str(j['result_package_id']),
         resultPackageName: _str(j['result_package_name']),
         resultPackageWeight: j['result_package_weight'] == null ? null : _num(j['result_package_weight']),
+        weightKg: j['weight_kg'] == null ? null : _num(j['weight_kg']),
+        packBreakdown: _str(j['pack_breakdown']),
       );
 
   /// A lot- or serial-tracked line without its number cannot be done yet.
@@ -203,6 +211,9 @@ class OperationDetail {
   final double reserved;
   final double toReserve;
 
+  /// Proof of delivery taken at the customer, when there is one.
+  final DeliveryProofInfo? proof;
+
   const OperationDetail({
     required this.id,
     required this.name,
@@ -215,6 +226,7 @@ class OperationDetail {
     this.availability = 'not_applicable',
     this.reserved = 0,
     this.toReserve = 0,
+    this.proof,
   });
 
   /// "Stock reserved · 10 / 10", or null when it does not apply.
@@ -237,7 +249,13 @@ class OperationDetail {
         availability: j['availability'] is Map ? (_str((j['availability'] as Map)['status']) ?? 'not_applicable') : 'not_applicable',
         reserved: j['availability'] is Map ? _num((j['availability'] as Map)['reserved']) : 0,
         toReserve: j['availability'] is Map ? _num((j['availability'] as Map)['quantity']) : 0,
+        proof: j['proof'] is Map<String, dynamic> ? DeliveryProofInfo.fromJson(j['proof'] as Map<String, dynamic>) : null,
       );
+
+  /// The step whose goods are handed to the customer (a one-step delivery or the Ship step) takes a
+  /// proof of delivery once it has left draft/waiting.
+  bool get takesProof =>
+      transferType == 'delivery' && (step == null || step == 'ship') && state != 'cancelled' && state != 'draft' && state != 'waiting';
 
   String get label => operationLabel(step, transferType);
   bool get finished => state == 'done' || state == 'cancelled';
@@ -246,6 +264,28 @@ class OperationDetail {
 
   /// Receipts and customer returns bring their lots with them; everything else picks from stock.
   bool get outbound => transferType != 'receipt' && transferType != 'return_in';
+}
+
+/// Who received a delivery, when, and how many photos were taken (featureslist §4).
+class DeliveryProofInfo {
+  final String recipientName;
+  final String? recipientPhone;
+  final DateTime? capturedAt;
+  final String? capturedByName;
+  final int photos;
+
+  const DeliveryProofInfo({required this.recipientName, this.recipientPhone, this.capturedAt, this.capturedByName, this.photos = 0});
+
+  factory DeliveryProofInfo.fromJson(Map<String, dynamic> j) => DeliveryProofInfo(
+        recipientName: _str(j['recipient_name']) ?? '—',
+        recipientPhone: _str(j['recipient_phone']),
+        capturedAt: DateTime.tryParse(j['captured_at']?.toString() ?? '')?.toLocal(),
+        capturedByName: _str(j['captured_by_name']),
+        photos: j['photo_paths'] is List ? (j['photo_paths'] as List).length : 0,
+      );
+
+  /// "Received by Almaz · 2 photos".
+  String get summary => ['Received by $recipientName', if (photos > 0) '$photos photo${photos == 1 ? '' : 's'}'].join(' · ');
 }
 
 /// The message after Mark done (or after a delivery was split into a Pick first).
@@ -313,6 +353,13 @@ class TransferPrintData {
   final TransferPrintPartner? partner;
   final bool hasBackorder;
 
+  /// Shipment totals: weight (null when a line has none; [weightKnownKg] then adds up the rest),
+  /// volume (m³) and packages.
+  final double? totalWeightKg;
+  final double weightKnownKg;
+  final double? totalVolumeM3;
+  final int packages;
+
   const TransferPrintData({
     required this.detail,
     this.qrCode = '',
@@ -329,7 +376,19 @@ class TransferPrintData {
     this.seller = const PrintSeller(legalName: ''),
     this.partner,
     this.hasBackorder = false,
+    this.totalWeightKg,
+    this.weightKnownKg = 0,
+    this.totalVolumeM3,
+    this.packages = 0,
   });
+
+  /// "12.5 kg", "at least 8 kg (some products have no weight)", or null.
+  String? get weightLabel {
+    String f(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'), '');
+    if (totalWeightKg != null) return '${f(totalWeightKg!)} kg';
+    if (weightKnownKg > 0) return 'at least ${f(weightKnownKg)} kg (some products have no weight)';
+    return null;
+  }
 
   String get effectiveQrCode => qrCode.isNotEmpty ? qrCode : 'HTR:${detail.id}';
 
@@ -338,6 +397,7 @@ class TransferPrintData {
     final partnerMap = j['partner'] is Map<String, dynamic> ? j['partner'] as Map<String, dynamic> : null;
     final detail = OperationDetail.fromJson(j);
     final picking = _list(j['picking_moves']).map(OperationLine.fromJson).toList();
+    final totals = j['totals'] is Map ? j['totals'] as Map : const {};
     return TransferPrintData(
       detail: detail,
       qrCode: _str(j['qr_code']) ?? 'HTR:${detail.id}',
@@ -354,6 +414,10 @@ class TransferPrintData {
       seller: PrintSeller.fromJson(sellerMap),
       partner: partnerMap == null ? null : TransferPrintPartner.fromJson(partnerMap),
       hasBackorder: j['has_backorder'] == true,
+      totalWeightKg: totals['weight_kg'] == null ? null : _num(totals['weight_kg']),
+      weightKnownKg: _num(totals['weight_known_kg']),
+      totalVolumeM3: totals['volume_m3'] == null ? null : _num(totals['volume_m3']),
+      packages: _int(totals['packages']),
     );
   }
 }

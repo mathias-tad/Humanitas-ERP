@@ -1,7 +1,7 @@
 import { ethiopianNumeric } from '@/lib/ethiopianDate';
 import {
-  TRANSFER_TYPE_LABELS, groupMovesByPackage, sortMovesByLocation, transferDocumentTitle, transferHasBackorder,
-  type TransferPrintData, type TransferPrintPartner,
+  TRANSFER_TYPE_LABELS, formatKg, groupMovesByPackage, shipmentWeightLabel, sortMovesByLocation, transferDocumentTitle, transferHasBackorder,
+  type TransferPrintData, type TransferPrintMove, type TransferPrintPartner,
 } from '@/hooks/useInventory';
 import { gcDate, localIso, na } from '@/lib/printFormat';
 import { Footer, Header, PRINT_CSS, Party, sellerRows } from '@/components/print/documentParts';
@@ -27,6 +27,28 @@ function partnerRows(p: TransferPrintPartner | null): [string, string | null | u
     ['ስልክ ቁጥር / Phone.No', p?.phone],
     ['ኢሜይል / Email', p?.email],
   ];
+}
+
+const kg = (v: number | null | undefined) => (v != null ? formatKg(v) : '—');
+
+/** Weight, volume and package count of the shipment, under the lines. */
+function ShipmentTotals({ data, moves }: { data: TransferPrintData; moves?: TransferPrintMove[] }) {
+  const weight = moves ? weightOf(moves) : shipmentWeightLabel(data.totals);
+  const t = data.totals;
+  if (!weight && !t?.volume_m3 && !t?.packages) return null;
+  return (
+    <div className="box" style={{ padding: 6, marginTop: 6, display: 'flex', gap: 18, flexWrap: 'wrap' }}>
+      {weight && <span><span className="lbl">ጠቅላላ ክብደት / Total weight: </span><b>{weight}</b></span>}
+      {!moves && t?.volume_m3 != null && <span><span className="lbl">መጠን / Volume: </span><b>{formatKg(t.volume_m3)} m³</b></span>}
+      {!moves && !!t?.packages && <span><span className="lbl">ጥቅሎች / Packages: </span><b>{t.packages}</b></span>}
+    </div>
+  );
+}
+
+/** Weight of one package's lines (packing slip pages). */
+function weightOf(moves: TransferPrintMove[]): string | null {
+  if (!moves.length || moves.some((m) => m.weight_kg == null)) return null;
+  return `${formatKg(moves.reduce((a, m) => a + Number(m.weight_kg ?? 0), 0))} kg`;
 }
 
 function StateBanner({ banner, reason }: { banner: 'CANCELLED' | 'DRAFT' | null; reason?: string | null }) {
@@ -98,6 +120,7 @@ export function DeliverySlip({ data, printedAt = new Date() }: { data: TransferP
           })}
         </tbody>
       </table>
+      <ShipmentTotals data={data} />
       {backorder && (
         <div className="box" style={{ padding: 6, marginTop: 8, background: '#fffbeb', borderColor: '#f59e0b' }}>
           <b>Backorder notice:</b> Remaining quantities will be delivered later.
@@ -163,6 +186,8 @@ export function PickingList({ data, printedAt = new Date() }: { data: TransferPr
             <th>ጥቅል / Package</th>
             <th className="num">ብዛት / Qty</th>
             <th>መለኪያ / Unit</th>
+            <th>በጥቅል / In packages</th>
+            <th className="num">ክብደት / Weight (kg)</th>
             <th style={{ textAlign: 'center' }}>ተወስዷል / Picked</th>
           </tr>
         </thead>
@@ -178,11 +203,14 @@ export function PickingList({ data, printedAt = new Date() }: { data: TransferPr
               <td>{m.package_name ?? m.result_package_name ?? '—'}</td>
               <td className="num">{Number(m.quantity).toFixed(2)}</td>
               <td>{m.uom_name ?? ''}</td>
+              <td>{m.pack_breakdown ?? '—'}</td>
+              <td className="num">{kg(m.weight_kg)}</td>
               <td style={{ textAlign: 'center' }}>☐</td>
             </tr>
           ))}
         </tbody>
       </table>
+      <ShipmentTotals data={data} />
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 28 }}>
         <div style={{ borderTop: '1px solid #888', paddingTop: 4, textAlign: 'center', fontSize: 9 }}>Picked by</div>
         <div style={{ borderTop: '1px solid #888', paddingTop: 4, textAlign: 'center', fontSize: 9 }}>Checked by</div>
@@ -256,6 +284,7 @@ export function PackingSlip({ data, printedAt = new Date() }: { data: TransferPr
                 <th>ሎት / Lot / Serial</th>
                 <th className="num">ብዛት / Qty</th>
                 <th>መለኪያ / Unit</th>
+                <th className="num">ክብደት / Weight (kg)</th>
               </tr>
             </thead>
             <tbody>
@@ -267,10 +296,13 @@ export function PackingSlip({ data, printedAt = new Date() }: { data: TransferPr
                   <td>{m.lot_name ?? '—'}</td>
                   <td className="num">{Number(data.state === 'done' ? m.done_quantity ?? m.quantity : m.quantity).toFixed(2)}</td>
                   <td>{m.uom_name ?? ''}</td>
+                  <td className="num">{kg(m.weight_kg)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <ShipmentTotals data={data} moves={pkg.moves} />
+          {pageIdx === groups.length - 1 && groups.length > 1 && <ShipmentTotals data={data} />}
           <Footer seller={data.seller} printedAt={printedAt} note="This is not a tax invoice." />
         </div>
       ))}

@@ -45,6 +45,8 @@ export interface InventorySettings {
   transit_alert_days: number;
   /** Stocktakes whose differences are worth at least this need a second approver (null = one approval). */
   count_approval_value: string | number | null;
+  /** Deliveries leave only after every line was scanned in full (featureslist §4). */
+  dispatch_scan_required?: boolean;
   warehouses: number;
 }
 

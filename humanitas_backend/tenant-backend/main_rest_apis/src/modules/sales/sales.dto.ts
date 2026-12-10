@@ -169,6 +169,10 @@ export class UpdateSalesSettingsDto {
   /** Days after the due date before an invoice counts as overdue for the check. */
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365)
   overdue_grace_days?: number;
+
+  /** When a delivery is done: make no invoice, a draft invoice, or post it. */
+  @IsOptional() @IsIn(['off', 'draft', 'post'])
+  invoice_on_delivery?: 'off' | 'draft' | 'post';
 }
 
 export class OrderInvoiceLineDto {

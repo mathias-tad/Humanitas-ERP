@@ -19,6 +19,7 @@ import { InventoryPackagesController, InventoryTransferPackagesController } from
 import { InventoryBatchesController } from './batches.controller';
 import { InventoryForecastController } from './forecast.controller';
 import { InventoryStockRequestsController } from './requests.controller';
+import { InventoryDeliveryProofsController } from './proofs.controller';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ALL_INVENTORY_PERMISSIONS } from './inventory.permissions';
@@ -34,6 +35,7 @@ const controllers = [
   InventoryScrapController, InventorySettingsController, InventoryOverviewController, InventoryReportsController,
   InventoryRoutesController, InventoryPutawayController, InventoryOperationsController,
   InventoryPackagesController, InventoryTransferPackagesController, InventoryBatchesController, InventoryForecastController, InventoryTransitController, InventoryStockRequestsController,
+  InventoryDeliveryProofsController,
 ];
 
 function handlers(cls: new (...args: never[]) => object) {
@@ -73,7 +75,8 @@ describe('Inventory AI knowledge (rules 20, 24.27)', () => {
     '20261128000010_ai_knowledge_scrap.sql', '20261128000011_ai_knowledge_inventory_overview.sql',
     '20261129000001_ai_knowledge_inventory_reports.sql',
     '20261129000002_inventory_routes_putaway.sql', '20261129000003_inventory_packages.sql', '20261209000004_inventory_batches.sql', '20261209000007_inventory_stock_requests.sql',
-    '20261210000005_inventory_count_approval.sql', '20261210000020_inventory_cost_variances.sql']
+    '20261210000005_inventory_count_approval.sql', '20261210000020_inventory_cost_variances.sql',
+    '20261210000060_inventory_dispatch.sql']
     .map((f) => readFileSync(join(dir, f), 'utf8'))].join('\n');
   it.each(ALL_INVENTORY_PERMISSIONS)('mentions the %s permission', (p) => expect(sql).toContain(`"${p}"`));
   it('describes every Inventory page with web and mobile steps', () => {
@@ -92,7 +95,8 @@ describe('Inventory AI knowledge (rules 20, 24.27)', () => {
     expect(sql).toContain("'/inventory/batch-transfers'");
     expect(sql).toContain("'/inventory/stock-requests'");
     expect(base.match(/"mobile": \[/g)).toHaveLength(6);
-    expect(sql.match(/"mobile": \[/g)).toHaveLength(19);
+    expect(sql.match(/"mobile": \[/g)).toHaveLength(20);
+    expect(sql).toContain("'Dispatch: weights, scan verification and proof of delivery'");
   });
 
   it('uses every permission it grants on some endpoint', () => {
