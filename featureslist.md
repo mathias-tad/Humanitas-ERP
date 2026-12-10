@@ -15,7 +15,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 39 | 0 | 39 | 0% |
-| 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 10 | 40 | 20% |
+| 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 18 | 32 | 36% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 65 | 1 | 64 | 2% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1447** | **681** | **766** | **47%** |
+| **TOTAL** | **1447** | **689** | **758** | **48%** |
 
 ---
 
@@ -360,10 +360,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] One-click Confirm turns a quotation into a sales order; with Inventory the delivery is created at once (Pick -> Pack -> Ship routes too) through the Sales-Inventory bridge.
   - [ ] Optional item upsells, accessories add-ons, and bundle packages within quotes.
 - [ ] **Sales Orders (SO) Lifecycle**:
-  - [ ] Automated real-time stock reservation upon SO confirmation with warehouse allocation.
+  - [x] Automated real-time stock reservation upon SO confirmation with warehouse allocation: the delivery goes out of the warehouse that can send the most from free stock (the order's branch first on a tie) and holds that stock at once (first-expiring first, staging and lots on hold skipped); the order shows Reserved and Free per product; Check availability / Unreserve on the transfer (web and mobile); holds move to the Pick step and are released when the goods move or the transfer is cancelled.
   - [x] Credit limit check at confirmation: open confirmed orders plus this one against the customer's limit; Sales Settings says warn, block or off; override_sales_credit_limit confirms anyway.
-  - [ ] Overdue invoice check preventing dispatch.
-  - [ ] Complete order state machine (`Quotation` -> `Sales Order` -> `Picking` -> `Packed` -> `Shipped` -> `Invoiced` -> `Paid`).
+  - [x] Overdue invoice check preventing dispatch: Sales Settings off / warn / block with grace days; the order shows the customer's overdue invoices; with block the delivery (or its Ship step) cannot be marked done until they are paid, unless the person may override_overdue_dispatch (noted on the order).
+  - [x] Complete order state machine (`Quotation` -> `Sales Order` -> `Picking` -> `Packed` -> `Shipped` -> `Invoiced` -> `Paid`): a progress bar on the order from its delivery steps, delivered quantities, invoices and payments (steps an order skips are left out); mobile shows the same progress.
   - [x] Partial deliveries: delivered quantities flow back to the order lines, a backorder delivery is created for the rest, returns lower the delivered quantity; an order whose goods left cannot be cancelled, cancelling cancels its open deliveries.
 - [ ] **Delivery Orders (DO) & Logistics Dispatch**:
   - [ ] Warehouse picking list and automated packing slip generation with weight/dimension calculations.
@@ -391,11 +391,11 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Multi-tier commission plans based on gross sales, gross margin profit, or product category accelerators.
   - [ ] Split commissions across account executives, sales engineers, and territory managers.
   - [ ] Real-time sales rep leaderboard, quota attainment percentages, and payout tracking.
-- [ ] **Sales Intelligence & Executive Reports**:
-  - [ ] Period-over-period sales velocity and revenue growth trends.
-  - [ ] Quotation-to-Order conversion funnel with stage drop-off analysis.
-  - [ ] Customer Aged Receivables report (Current, 30, 60, 90+ days overdue).
-  - [ ] Top customers, top revenue-generating products, and regional sales distribution heatmaps.
+- [x] **Sales Intelligence & Executive Reports**:
+  - [x] Period-over-period sales velocity and revenue growth trends.
+  - [x] Quotation-to-Order conversion funnel with stage drop-off analysis.
+  - [x] Customer Aged Receivables report (Current, 30, 60, 90+ days overdue).
+  - [x] Top customers, top revenue-generating products, and regional sales distribution heatmaps.
 - [ ] **Odoo-Parity & In-Context Additions**:
   - [ ] Quotation templates with optional products and online signature + payment on the quote (telebirr, M-Pesa, card).
   - [x] Invoicing policy (ordered vs. delivered quantities).

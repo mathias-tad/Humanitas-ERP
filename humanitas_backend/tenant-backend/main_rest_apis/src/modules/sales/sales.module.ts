@@ -5,9 +5,11 @@ import { Tenant } from '../auth/entities/tenant.entity';
 import { ProductsModule } from '../products/products.module';
 import { InvoicingModule } from '../invoicing/invoicing.module';
 import { SalesOrdersController, SalesSettingsController } from './sales.controller';
+import { SalesReportsController } from './sales-reports.controller';
 import { SalesOrdersService } from './sales.service';
 import { SalesTaxClient } from './sales-tax.client';
 import { SalesInvoicingService } from './sales-invoicing.service';
+import { SalesReportsService } from './sales-reports.service';
 
 /**
  * Sales (featureslist §4). Depends on Products, Contacts and Invoicing (module map, rule 30): it
@@ -18,8 +20,8 @@ import { SalesInvoicingService } from './sales-invoicing.service';
  */
 @Module({
   imports: [DatabaseModule, TypeOrmModule.forFeature([Tenant]), ProductsModule, InvoicingModule],
-  controllers: [SalesOrdersController, SalesSettingsController],
-  providers: [SalesOrdersService, SalesTaxClient, SalesInvoicingService],
-  exports: [SalesOrdersService, SalesInvoicingService],
+  controllers: [SalesOrdersController, SalesSettingsController, SalesReportsController],
+  providers: [SalesOrdersService, SalesTaxClient, SalesInvoicingService, SalesReportsService],
+  exports: [SalesOrdersService, SalesInvoicingService, SalesReportsService],
 })
 export class SalesModule {}

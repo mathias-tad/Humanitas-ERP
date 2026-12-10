@@ -280,6 +280,29 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
                 Text([d.row.stateLabel, d.transactionType, ?d.priceListName, if (d.customerReference != null) 'Ref. ${d.customerReference}'].join(' · '),
                     style: const TextStyle(color: AppColors.textSecondaryLight)),
                 if (d.row.state == 'cancel' && d.cancelReason != null) Text('Cancelled: ${d.cancelReason}'),
+                const SizedBox(height: 8),
+                // Progress: Quotation -> Sales order -> Picking -> Shipped -> Invoiced.
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    for (final s in d.progress.steps)
+                      Chip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(s, style: TextStyle(fontSize: 12, fontWeight: s == d.progress.current ? FontWeight.w700 : FontWeight.w400)),
+                        backgroundColor: s == d.progress.current ? AppColors.primarySurface : null,
+                        side: BorderSide(color: s == d.progress.current ? AppColors.primary : AppColors.borderLight),
+                      ),
+                  ],
+                ),
+                if (d.overdueText != null)
+                  Card(
+                    child: ListTile(
+                      leading: Icon(Icons.warning_amber_rounded, color: d.overdue!.check == 'block' ? AppColors.error : AppColors.warning),
+                      title: const Text('Overdue invoices'),
+                      subtitle: Text(d.overdueText!),
+                    ),
+                  ),
                 if (d.row.totalsStale)
                   const Card(
                     child: ListTile(

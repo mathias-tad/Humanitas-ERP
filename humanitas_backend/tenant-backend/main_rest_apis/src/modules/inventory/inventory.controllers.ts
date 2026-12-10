@@ -313,6 +313,20 @@ export class InventoryTransfersController {
     return hideMoney(req, await this.transfers.cancel(catalogContext(req), id));
   }
 
+  /** Check availability: hold the free stock the open lines still need. */
+  @Post(':id/reserve')
+  @RequirePermissions(T.edit)
+  async reserve(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return hideMoney(req, await this.transfers.reserve(catalogContext(req), id));
+  }
+
+  /** Give the held stock back. */
+  @Post(':id/unreserve')
+  @RequirePermissions(T.edit)
+  async unreserve(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return hideMoney(req, await this.transfers.unreserve(catalogContext(req), id));
+  }
+
   /** Deletes a not-yet-posted transfer (draft/cancelled); the ledger keeps every done one. */
   @Delete(':id')
   @RequirePermissions(T.delete)

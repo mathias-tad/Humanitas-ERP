@@ -16,8 +16,8 @@ import { buyerProblem, regionCode, sellerIsGovernment } from '../invoicing/invoi
 import { ORDER_PERMISSIONS, VIEW_ALL_SALES_ORDERS } from './sales.permissions';
 import {
   INVOICE_STATUS_LABELS, STATE_LABELS, changesPrice, creditProblem, defaultTransactionType, deliveryStatus, invoiceStatus, invoiceText, isQuotation, linesProblem,
-  orderAmounts, orderDocumentTitle, statesOfKind, transitionProblem, validityDate,
-  type OrderState, type TaxResult, type TransactionType,
+  orderAmounts, orderDocumentTitle, overdueProblem, statesOfKind, transitionProblem, validityDate,
+  type OrderState, type OverdueInfo, type TaxResult, type TransactionType,
 } from './sales.rules';
 import type {
   CancelOrderDto, ConfirmOrderDto, CreateOrderDto, ListOrdersQueryDto, OrderLineDto, PreviewOrderDto, UpdateOrderDto, UpdateSalesSettingsDto,
@@ -148,7 +148,48 @@ export class SalesOrdersService {
     let s: Row | undefined;
     if (companyId) s = (await conn.query(`SELECT * FROM sales_settings WHERE company_id = $1 LIMIT 1`, [companyId]))[0];
     if (!s) s = (await conn.query(`SELECT * FROM sales_settings WHERE company_id IS NULL LIMIT 1`))[0];
-    return s ?? { quotation_validity_days: 30, credit_limit_check: 'warn', lock_confirmed_orders: false, default_terms: null, invoice_policy: 'order' };
+    return s ?? { quotation_validity_days: 30, credit_limit_check: 'warn', lock_confirmed_orders: false, default_terms: null, invoice_policy: 'order',
+      overdue_check: 'off', overdue_grace_days: 0 };
+  }
+
+  /**
+   * A customer's overdue invoices (Sales builds on Invoicing): posted, not fully paid, due more than
+   * the grace days ago; credit notes do not count.
+   */
+  async overdueFor(conn: Queryable, customerId: string, companyId: string | null, graceDays: number): Promise<OverdueInfo> {
+    const [r] = await conn.query(
+      `SELECT count(*)::int AS count, COALESCE(sum(amount_residual), 0) AS amount, min(due_date) AS oldest
+         FROM invoices
+        WHERE customer_id = $1 AND state = 'posted' AND document_type <> 'CRE' AND payment_state IN ('not_paid', 'partial')
+          AND amount_residual > 0 AND due_date < CURRENT_DATE - $2::int
+          AND ($3::uuid IS NULL OR company_id IS NULL OR company_id = $3)`,
+      [customerId, Math.max(0, Math.floor(Number(graceDays) || 0)), companyId],
+    );
+    const oldest = r?.oldest ? (r.oldest instanceof Date ? r.oldest.toISOString() : String(r.oldest)).slice(0, 10) : null;
+    const days = oldest ? Math.max(0, Math.floor((Date.now() - new Date(`${oldest}T00:00:00Z`).getTime()) / 86_400_000)) : 0;
+    return { count: Number(r?.count ?? 0), amount: Math.round(Number(r?.amount ?? 0) * 100) / 100, oldest_due_date: oldest, days };
+  }
+
+  /**
+   * Whether an order's goods may ship (the Sales <-> Inventory bridge asks before a delivery is
+   * marked done): when the company blocks dispatch to customers with overdue invoices, a refusal,
+   * unless this person may override it. Returns null to let it go.
+   */
+  async dispatchRefusal(ctx: CatalogContext, conn: Queryable, orderId: string): Promise<string | null> {
+    const [o] = await conn.query(`SELECT id, name, customer_id, company_id FROM sales_orders WHERE id = $1`, [orderId]);
+    if (!o) return null;
+    const settings = await this.settingsFor(conn, o.company_id ?? null);
+    if (settings.overdue_check !== 'block') return null;
+    const problem = overdueProblem(await this.overdueFor(conn, o.customer_id, o.company_id ?? null, Number(settings.overdue_grace_days ?? 0)));
+    if (!problem) return null;
+    if (this.can(ctx, ORDER_PERMISSIONS.overrideOverdue)) {
+      await this.timeline.record(ctx.tenantId, {
+        entityType: ENTITY.order, entityId: o.id, eventType: 'note', moduleKey: 'sales',
+        summary: `Shipped despite overdue invoices: ${problem}`, actorId: ctx.user?.sub, client: ctx.client,
+      });
+      return null;
+    }
+    return `${problem}; the goods of ${o.name} cannot ship until they are paid. Ask someone who may ship to customers with overdue invoices.`;
   }
 
   private async customer(conn: Queryable, scope: SalesScope, id: string): Promise<Row> {
@@ -417,9 +458,14 @@ export class SalesOrdersService {
       [o.salesperson_id ?? null, o.price_list_id ?? null, o.customer_id],
     );
     const invoicing = invoiceStatus(o.state, o.invoice_policy, lines);
+    // Overdue invoices of the customer, shown on the order (and, when the company blocks, stopping the dispatch).
+    const settings = await this.settingsFor(conn, o.company_id ?? null);
+    const overdue = settings.overdue_check && settings.overdue_check !== 'off'
+      ? await this.overdueFor(conn, o.customer_id, o.company_id ?? null, Number(settings.overdue_grace_days ?? 0)) : null;
     return {
       ...o, ...(extra ?? {}), lines, delivery_status: deliveryStatus(lines), state_label: STATE_LABELS[o.state as OrderState],
       invoice_status: invoicing, invoice_status_label: INVOICE_STATUS_LABELS[invoicing],
+      overdue: overdue && overdue.count > 0 ? { ...overdue, check: settings.overdue_check } : null,
     };
   }
 
@@ -720,7 +766,7 @@ export class SalesOrdersService {
     const company = defaultRecordCompany(scope);
     const before = await this.settingsFor(conn, company);
     const row: Row = {};
-    for (const c of ['quotation_validity_days', 'credit_limit_check', 'lock_confirmed_orders', 'default_terms', 'invoice_policy'] as const) {
+    for (const c of ['quotation_validity_days', 'credit_limit_check', 'lock_confirmed_orders', 'default_terms', 'invoice_policy', 'overdue_check', 'overdue_grace_days'] as const) {
       if ((dto as Row)[c] !== undefined) row[c] = blank((dto as Row)[c]);
     }
     const cols = Object.keys(row);
@@ -728,19 +774,20 @@ export class SalesOrdersService {
     // A company that changes a setting gets its own row (the shared row stays for the others).
     const [saved] = await conn.query(
       `INSERT INTO sales_settings (company_id, quotation_validity_days, credit_limit_check, lock_confirmed_orders, default_terms, created_by, updated_by,
-                                   invoice_policy)
-       VALUES ($1, $2, $3, $4, $5, $6, $6, $7)
+                                   invoice_policy, overdue_check, overdue_grace_days)
+       VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9)
        ON CONFLICT (COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid))
        DO UPDATE SET ${cols.map((c) => `${c} = EXCLUDED.${c}`).join(', ')}, updated_by = EXCLUDED.updated_by, updated_at = now()
        RETURNING *`,
       [company, row.quotation_validity_days ?? before.quotation_validity_days, row.credit_limit_check ?? before.credit_limit_check,
         row.lock_confirmed_orders ?? before.lock_confirmed_orders, row.default_terms !== undefined ? row.default_terms : before.default_terms ?? null,
-        ctx.user?.sub ?? null, row.invoice_policy ?? before.invoice_policy ?? 'order'],
+        ctx.user?.sub ?? null, row.invoice_policy ?? before.invoice_policy ?? 'order',
+        row.overdue_check ?? before.overdue_check ?? 'off', row.overdue_grace_days ?? before.overdue_grace_days ?? 0],
     );
     await this.timeline.recordChanges(ctx.tenantId, {
       entityType: ENTITY.settings, entityId: String(saved.id), moduleKey: 'sales', before, after: saved,
       fields: { quotation_validity_days: 'Quotation validity (days)', credit_limit_check: 'Credit limit check', lock_confirmed_orders: 'Lock confirmed orders', default_terms: 'Default terms',
-        invoice_policy: 'Invoicing policy' },
+        invoice_policy: 'Invoicing policy', overdue_check: 'Overdue invoices check before shipping', overdue_grace_days: 'Overdue grace days' },
       actorId: ctx.user?.sub, client: ctx.client,
     });
     return saved;

@@ -454,6 +454,25 @@ class _OperationDetailScreenState extends ConsumerState<OperationDetailScreen> {
                   ],
                 ),
               ],
+              if (d.availabilityText != null)
+                Card(
+                  child: ListTile(
+                    dense: true,
+                    leading: Icon(Icons.inventory_2_outlined, color: d.availability == 'available' ? AppColors.success : AppColors.warning),
+                    title: Text(d.availabilityText!),
+                    trailing: d.availability != 'available' && canEdit
+                        ? TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _run(() async {
+                                      await ref.read(operationsRepositoryProvider).reserve(d.id);
+                                      return 'Availability checked';
+                                    }),
+                            child: const Text('Check availability'),
+                          )
+                        : null,
+                  ),
+                ),
               if (d.waiting)
                 const Card(
                   child: ListTile(

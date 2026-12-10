@@ -94,6 +94,8 @@ export interface OrderDetail extends OrderRow {
   company_id: string | null;
   branch_id: string | null;
   warnings?: string[];
+  /** The customer's overdue invoices when Sales Settings warn or block (null when none or off). */
+  overdue?: { count: number; amount: number; oldest_due_date: string | null; days: number; check: 'warn' | 'block' } | null;
 }
 
 /** What the form sends for a line: empty price = the price list's. */
@@ -153,7 +155,14 @@ export interface SalesSettings {
   lock_confirmed_orders: boolean;
   default_terms: string | null;
   invoice_policy: InvoicePolicy;
+  /** Customers with overdue invoices: off, warn on the order, or block shipping their goods. */
+  overdue_check?: 'off' | 'warn' | 'block';
+  overdue_grace_days?: number;
 }
+
+export const OVERDUE_CHECK_LABELS: Record<'off' | 'warn' | 'block', string> = {
+  off: 'Off', warn: 'Warn on the order', block: 'Block shipping until paid',
+};
 
 export interface OrderFilters {
   kind?: 'quotations' | 'orders';
@@ -339,8 +348,67 @@ export interface OrderDeliveries {
   warehouse: { id: string; name: string | null } | null;
   deliveries: { id: string; name: string; state: string; step: string | null; transfer_type: string; scheduled_date: string | null;
     done_date: string | null; is_backorder: boolean; warehouse_name: string | null }[];
-  lines: { line_id: string; product_id: string; quantity: number; qty_delivered: number; to_deliver: number; on_hand: number }[];
+  lines: { line_id: string; product_id: string; quantity: number; qty_delivered: number; to_deliver: number; on_hand: number; free?: number; reserved?: number }[];
   can_create: boolean;
+}
+
+/** What the order's invoices add up to (Sales -> Invoicing): enough for the progress bar. */
+export interface OrderPaymentSummary {
+  invoice_status?: InvoiceStatus;
+  amount_paid?: number;
+  amount_due?: number;
+  invoices?: { id: string }[];
+}
+
+export function useOrderPaymentSummary(orderId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['sales', 'invoicing-summary', ...scopeKey(), orderId],
+    queryFn: () => api.get<OrderPaymentSummary>(`/sales/orders/${orderId}/invoices`),
+    enabled: !!orderId && enabled,
+  });
+}
+
+export const PROGRESS_STEPS = ['quotation', 'order', 'picking', 'packed', 'shipped', 'invoiced', 'paid'] as const;
+export type ProgressStep = (typeof PROGRESS_STEPS)[number];
+export const PROGRESS_LABELS: Record<ProgressStep, string> = {
+  quotation: 'Quotation', order: 'Sales order', picking: 'Picking', packed: 'Packed', shipped: 'Shipped', invoiced: 'Invoiced', paid: 'Paid',
+};
+
+/**
+ * Where an order is (pure; tested): Quotation -> Sales order -> Picking -> Packed -> Shipped ->
+ * Invoiced -> Paid. Steps an order skips (services do not ship; a one-step delivery has no Pack)
+ * are left out; `done` lists the steps reached and `current` the furthest one.
+ */
+export function orderProgress(
+  order: { state: OrderState; delivery_status?: DeliveryStatus | null; invoice_status?: InvoiceStatus },
+  deliveries?: { state: string; step: string | null; transfer_type: string }[] | null,
+  payment?: { amount_due?: number; amount_paid?: number; invoices?: unknown[] } | null,
+): { steps: ProgressStep[]; done: ProgressStep[]; current: ProgressStep | null } {
+  const ships = order.delivery_status !== 'none';
+  const outgoing = (deliveries ?? []).filter((d) => d.transfer_type === 'delivery' && d.state !== 'cancelled');
+  const hasPack = outgoing.some((d) => d.step === 'pack');
+  const steps = PROGRESS_STEPS.filter((s) => (ships || !['picking', 'packed', 'shipped'].includes(s)) && (s !== 'packed' || hasPack));
+  if (order.state === 'cancel') return { steps, done: [], current: null };
+  const done: ProgressStep[] = ['quotation'];
+  if (order.state === 'sale' || order.state === 'done') {
+    done.push('order');
+    if (ships) {
+      const picked = outgoing.some((d) => (d.step === 'pick' && d.state === 'done') || (!d.step && d.state === 'done'));
+      if (picked || outgoing.some((d) => ['in_progress', 'done'].includes(d.state)) || order.delivery_status === 'partial' || order.delivery_status === 'full') done.push('picking');
+      if (hasPack && outgoing.some((d) => d.step === 'pack' && d.state === 'done')) done.push('packed');
+      if (order.delivery_status === 'full') {
+        if (!done.includes('picking')) done.push('picking');
+        if (hasPack && !done.includes('packed')) done.push('packed');
+        done.push('shipped');
+      }
+    }
+    if (order.invoice_status === 'invoiced') {
+      done.push('invoiced');
+      if (payment && (payment.invoices?.length ?? 1) > 0 && Number(payment.amount_due ?? 1) <= 0) done.push('paid');
+    }
+  }
+  const reached = steps.filter((s) => done.includes(s));
+  return { steps, done: reached, current: reached[reached.length - 1] ?? null };
 }
 
 export function useOrderDeliveries(orderId: string, enabled = true) {

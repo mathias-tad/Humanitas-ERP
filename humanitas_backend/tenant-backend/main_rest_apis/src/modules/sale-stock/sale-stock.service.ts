@@ -7,6 +7,7 @@ import type { HookConnection } from '../../common/modules/module-hooks.service';
 import { TransfersService } from '../inventory/transfers.service';
 import { SalesOrdersService } from '../sales/sales.service';
 import { allocateDelivered, isOpenTransfer, remainingMoves, type OrderGoodsLine } from './sale-stock.rules';
+import { allocateWarehouse } from '../inventory/reservations.rules';
 
 type Row = Record<string, any>;
 
@@ -21,6 +22,11 @@ type Row = Record<string, any>;
  *    and, when part was left behind, create a backorder delivery for the rest.
  *  - `sale.cancel` (veto): an order whose goods already left cannot be cancelled.
  *  - `sale.cancelled`: cancel its open deliveries (and their Pick and Pack steps).
+ *  - `inventory.transfer.validate` (veto): the goods of an order whose customer has overdue
+ *    invoices do not ship when the company blocks it (Sales decides; override_overdue_dispatch).
+ *
+ * On confirmation the delivery goes out of the warehouse that can send the most from free stock
+ * (the order's branch first on a tie) and holds that stock at once (featureslist §4).
  */
 @Injectable()
 export class SaleStockService {
@@ -75,11 +81,41 @@ export class SaleStockService {
     );
   }
 
+  /**
+   * The warehouse that can send the most of these goods from free stock (on hand less what other
+   * transfers hold), the order's own branch first on a tie, then the usual order. Without any
+   * stock anywhere it is the usual warehouse.
+   */
+  async allocate(conn: Queryable, companyId: string | null, branchId: string | null, needs: { product_id: string; quantity: number }[]): Promise<Row | null> {
+    const fallback = await this.warehouseFor(conn, companyId, branchId);
+    if (!fallback || !needs.length) return fallback;
+    const warehouses: Row[] = await conn.query(
+      `SELECT id, name, code, branch_id FROM inventory_warehouses
+        WHERE COALESCE(is_active, true) AND ($1::uuid IS NULL OR company_id IS NULL OR company_id = $1)
+        ORDER BY (branch_id IS NOT DISTINCT FROM $2::uuid) DESC, (company_id IS NULL), created_at, code`,
+      [companyId, branchId],
+    );
+    if (warehouses.length < 2) return fallback;
+    const free: Row[] = await conn.query(
+      `SELECT loc.warehouse_id, q.product_id, COALESCE(sum(q.quantity - q.reserved_quantity), 0) AS free
+         FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
+        WHERE loc.usage = 'internal' AND NOT COALESCE(loc.is_staging, false) AND loc.warehouse_id = ANY($1::uuid[]) AND q.product_id = ANY($2::uuid[])
+        GROUP BY loc.warehouse_id, q.product_id`,
+      [warehouses.map((w) => w.id), [...new Set(needs.map((n) => n.product_id))]],
+    );
+    const byWarehouse = warehouses.map((w) => ({
+      warehouse_id: String(w.id), branch_id: (w.branch_id as string | null) ?? null,
+      free: Object.fromEntries(free.filter((f) => String(f.warehouse_id) === String(w.id)).map((f) => [String(f.product_id), Number(f.free)])),
+    }));
+    const pick = allocateWarehouse(needs, byWarehouse, branchId);
+    return warehouses.find((w) => String(w.id) === pick) ?? fallback;
+  }
+
   /** Create a delivery for what is still to go out. Returns null when nothing ships or there is no warehouse. */
   async deliver(ctx: CatalogContext, conn: HookConnection, order: Row, opts: { warehouseId?: string | null; backorder?: boolean } = {}) {
     const moves = remainingMoves(await this.goodsLines(conn, order.id));
     if (!moves.length) return null;
-    const wh = opts.warehouseId ? { id: opts.warehouseId } : await this.warehouseFor(conn, order.company_id ?? null, order.branch_id ?? null);
+    const wh = opts.warehouseId ? { id: opts.warehouseId } : await this.allocate(conn, order.company_id ?? null, order.branch_id ?? null, moves);
     if (!wh) {
       await this.note(ctx, order.id, `No warehouse to deliver ${order.name} from; add a warehouse in Inventory, then create the delivery`);
       return null;
@@ -100,7 +136,16 @@ export class SaleStockService {
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [order.id, delivery.id, !!opts.backorder, order.company_id ?? null, order.branch_id ?? null, ctx.user?.sub ?? null],
     );
-    await this.note(ctx, order.id, `${opts.backorder ? 'Backorder' : 'Delivery'} ${delivery.name} created for ${moves.length} product${moves.length === 1 ? '' : 's'}`,
+    // Hold the free stock for this order at once, so nobody else sells it.
+    let held = '';
+    try {
+      const reserved = await this.transfers.reserve(ctx, String(delivery.id)) as Row;
+      const a = reserved?.availability as Row | undefined;
+      held = a?.status === 'available' ? '; all stock reserved' : a?.status === 'partial' ? `; ${a.reserved} of ${a.quantity} reserved, the rest waits for stock` : '; waiting for stock';
+    } catch (e) {
+      this.logger.warn(`could not reserve stock for ${delivery.name}: ${(e as Error).message}`);
+    }
+    await this.note(ctx, order.id, `${opts.backorder ? 'Backorder' : 'Delivery'} ${delivery.name} created for ${moves.length} product${moves.length === 1 ? '' : 's'}${held}`,
       { transfer_id: delivery.id });
     return delivery;
   }
@@ -145,6 +190,15 @@ export class SaleStockService {
     }
   }
 
+  /** Veto: an order's goods do not ship while the customer has overdue invoices (when the company blocks it). */
+  async dispatchRefusal(ctx: CatalogContext, conn: HookConnection, transferId: string, transferType: string, step: string | null): Promise<string | null> {
+    // The step that sends the goods to the customer: a one-step delivery, or the Ship step.
+    if (transferType !== 'delivery' || (step && step !== 'ship')) return null;
+    const [link] = await conn.query(`SELECT sale_order_id FROM sale_order_deliveries WHERE transfer_id = $1`, [transferId]);
+    if (!link) return null;
+    return this.orders.dispatchRefusal(ctx, conn, String(link.sale_order_id));
+  }
+
   /** Veto: goods that left cannot be un-sold by cancelling the order. */
   async cancelRefusal(conn: Queryable, orderId: string): Promise<string | null> {
     const done = (await this.links(conn, orderId)).filter((l) => l.state === 'done' && l.transfer_type === 'delivery');
@@ -175,19 +229,30 @@ export class SaleStockService {
     const wh = open?.from_warehouse_id ? { id: open.from_warehouse_id, name: open.warehouse_name } : await this.warehouseFor(conn, order.company_id ?? null, order.branch_id ?? null);
     const productIds = [...new Set(lines.map((l) => l.product_id))];
     const stock: Row[] = wh && productIds.length ? await conn.query(
-      `SELECT q.product_id, COALESCE(sum(q.quantity), 0) AS on_hand
+      `SELECT q.product_id, COALESCE(sum(q.quantity), 0) AS on_hand,
+              COALESCE(sum(q.quantity - q.reserved_quantity) FILTER (WHERE NOT COALESCE(loc.is_staging, false)), 0) AS free
          FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
         WHERE loc.usage = 'internal' AND loc.warehouse_id = $1 AND q.product_id = ANY($2::uuid[])
         GROUP BY q.product_id`,
       [wh.id, productIds],
     ) : [];
     const onHand = Object.fromEntries(stock.map((s) => [String(s.product_id), Number(s.on_hand)]));
+    const freeStock = Object.fromEntries(stock.map((s) => [String(s.product_id), Number(s.free ?? s.on_hand)]));
+    // What the open delivery holds of each product (featureslist §4).
+    const held: Row[] = open ? await conn.query(
+      `SELECT mv.product_id, COALESCE(sum(r.quantity), 0) AS reserved
+         FROM inventory_reservations r JOIN inventory_moves mv ON mv.id = r.move_id
+        WHERE mv.transfer_id = ANY($1::uuid[]) GROUP BY mv.product_id`,
+      [deliveries.filter((d) => isOpenTransfer(d.state)).map((d) => d.transfer_id)],
+    ) : [];
+    const reservedFor = Object.fromEntries(held.map((h) => [String(h.product_id), Number(h.reserved)]));
     return {
       warehouse: wh ? { id: wh.id, name: wh.name ?? null } : null,
       deliveries: deliveries.map((d) => ({ id: d.transfer_id, name: d.name, state: d.state, step: d.step, transfer_type: d.transfer_type,
         scheduled_date: d.scheduled_date, done_date: d.done_date, is_backorder: d.is_backorder, warehouse_name: d.warehouse_name })),
       lines: lines.map((l) => ({ line_id: l.id, product_id: l.product_id, quantity: Number(l.quantity), qty_delivered: l.qty_delivered,
-        to_deliver: Math.max(0, Number(l.quantity) - l.qty_delivered), on_hand: onHand[l.product_id] ?? 0 })),
+        to_deliver: Math.max(0, Number(l.quantity) - l.qty_delivered), on_hand: onHand[l.product_id] ?? 0,
+        free: freeStock[l.product_id] ?? 0, reserved: reservedFor[l.product_id] ?? 0 })),
       can_create: ['sale', 'done'].includes(order.state) && !open && remainingMoves(lines).length > 0,
     };
   }

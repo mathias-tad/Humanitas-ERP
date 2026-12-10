@@ -13,7 +13,8 @@ const qty = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 
 /**
  * An order's deliveries (Sales <-> Inventory bridge): each delivery and backorder with its status
  * (open it in Inventory to pick and ship), what is delivered and still to deliver on every line,
- * and what the warehouse has on hand. Create delivery when nothing is on its way.
+ * how much of it is reserved for this order (confirming reserves it) and what is still free in the
+ * warehouse. Create delivery when nothing is on its way.
  */
 export function SaleDeliveriesPanel({ orderId, state }: { orderId: string; state: string }) {
   const { hasPermission } = useAuth();
@@ -49,7 +50,10 @@ export function SaleDeliveriesPanel({ orderId, state }: { orderId: string; state
           {q.data.lines.length > 0 && (
             <table className="w-full text-xs">
               <thead className="text-muted-foreground">
-                <tr><th className="text-left font-normal">Product</th><th className="text-right font-normal">Delivered</th><th className="text-right font-normal">To deliver</th><th className="text-right font-normal">On hand</th></tr>
+                <tr>
+                  <th className="text-left font-normal">Product</th><th className="text-right font-normal">Delivered</th><th className="text-right font-normal">To deliver</th>
+                  <th className="text-right font-normal">Reserved</th><th className="text-right font-normal">Free</th>
+                </tr>
               </thead>
               <tbody>
                 {q.data.lines.map((l) => (
@@ -57,7 +61,11 @@ export function SaleDeliveriesPanel({ orderId, state }: { orderId: string; state
                     <td className="truncate pr-2">{names.get(l.line_id) ?? ''}</td>
                     <td className="text-right tabular-nums">{qty(l.qty_delivered)}</td>
                     <td className="text-right tabular-nums">{qty(l.to_deliver)}</td>
-                    <td className={`text-right tabular-nums ${l.to_deliver > l.on_hand ? 'text-amber-700' : ''}`} title={l.to_deliver > l.on_hand ? 'Not enough on hand in this warehouse' : undefined}>{qty(l.on_hand)}</td>
+                    <td className={`text-right tabular-nums ${l.to_deliver > 0 && (l.reserved ?? 0) < l.to_deliver ? 'text-amber-700' : 'text-emerald-700'}`}
+                      title={l.to_deliver > 0 && (l.reserved ?? 0) < l.to_deliver ? 'Not all of it is reserved yet; Check availability on the delivery when stock arrives' : undefined}>
+                      {l.to_deliver > 0 ? qty(Math.min(l.reserved ?? 0, l.to_deliver)) : '—'}
+                    </td>
+                    <td className="text-right tabular-nums" title={`On hand ${qty(l.on_hand)}`}>{qty(l.free ?? l.on_hand)}</td>
                   </tr>
                 ))}
               </tbody>

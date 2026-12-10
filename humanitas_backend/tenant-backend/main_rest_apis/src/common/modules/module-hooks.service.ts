@@ -47,6 +47,13 @@ export interface HookEvents {
     change: 'created' | 'updated' | 'posted' | 'reset' | 'cancelled' | 'deleted' | 'paid' | 'payment_cancelled' | 'credited';
     sourceModel: string | null; sourceId: string | null;
   };
+  /**
+   * A transfer is about to be marked done (veto; Inventory). The Sales <-> Inventory bridge refuses
+   * to ship an order's goods when the customer has overdue invoices and the company blocks it.
+   */
+  'inventory.transfer.validate': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection; transferId: string; transferType: string; step: string | null; name: string;
+  };
   /** A transfer was marked done and its stock moved (Inventory). */
   'inventory.transfer.done': {
     tenantId: string; ctx: CatalogContext; conn: HookConnection; transferId: string; transferType: string; step: string | null; name: string;

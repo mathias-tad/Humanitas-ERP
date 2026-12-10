@@ -18,6 +18,8 @@ export const ORDER_PERMISSIONS = {
   changePrices: 'change_sales_prices',
   /** Confirm an order that takes a customer over their credit limit when the company blocks it. */
   overrideCredit: 'override_sales_credit_limit',
+  /** Ship an order's goods although the customer has overdue invoices and the company blocks it. */
+  overrideOverdue: 'override_overdue_dispatch',
 } as const;
 
 /** See every salesperson's quotations and orders; without it, only your own. */
@@ -28,18 +30,25 @@ export const SALES_SETTINGS_PERMISSIONS = {
   edit: 'edit_sales_settings',
 } as const;
 
+export const SALES_REPORTS_PERMISSIONS = {
+  view: 'view_sales_reports',
+  export: 'export_sales_reports',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 export const ALL_SALES_PERMISSIONS: string[] = [
   ...values(ORDER_PERMISSIONS),
   VIEW_ALL_SALES_ORDERS,
   ...values(SALES_SETTINGS_PERMISSIONS),
+  ...values(SALES_REPORTS_PERMISSIONS),
 ];
 
 /** Kept for Administrators by default. */
 export const SALES_ADMIN_ONLY_PERMISSIONS: string[] = [
   ORDER_PERMISSIONS.delete,
   ORDER_PERMISSIONS.overrideCredit,
+  ORDER_PERMISSIONS.overrideOverdue,
   SALES_SETTINGS_PERMISSIONS.edit,
 ];
 

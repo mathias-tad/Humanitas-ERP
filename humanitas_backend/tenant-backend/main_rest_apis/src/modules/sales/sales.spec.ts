@@ -11,7 +11,7 @@ import type { InvoicesService } from '../invoicing/invoices.service';
 import { SalesOrdersService } from './sales.service';
 import type { SalesTaxClient } from './sales-tax.client';
 import {
-  changesPrice, creditProblem, defaultTransactionType, deliveryStatus, linesProblem, orderDocumentTitle, statesOfKind, transitionProblem, validityDate,
+  changesPrice, creditProblem, defaultTransactionType, deliveryStatus, linesProblem, orderDocumentTitle, overdueProblem, statesOfKind, transitionProblem, validityDate,
 } from './sales.rules';
 import { ALL_SALES_PERMISSIONS, SALES_EMPLOYEE_PERMISSIONS, SALES_MANAGER_PERMISSIONS } from './sales.permissions';
 import { SaleStockService } from '../sale-stock/sale-stock.service';
@@ -173,9 +173,16 @@ describe('Sales rules', () => {
   it('lists every Sales permission in Access Control and in the AI knowledge base, with mobile steps', () => {
     const catalog = new Map(PERMISSION_CATALOG.map((p) => [p.id, p.module]));
     expect(ALL_SALES_PERMISSIONS.filter((p) => catalog.get(p) !== 'sales')).toEqual([]);
-    const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261129000007_ai_knowledge_sales.sql'), 'utf8');
-    expect(ALL_SALES_PERMISSIONS.filter((p) => !sql.includes(`"${p}"`))).toEqual([]);
+    const dir = path.join(__dirname, '..', '..', 'migrations', 'tenant');
+    const sql = fs.readFileSync(path.join(dir, '20261129000007_ai_knowledge_sales.sql'), 'utf8');
+    // Permissions added later are described with their feature.
+    const reportsSql = fs.readFileSync(path.join(dir, '20261210000030_sales_reports.sql'), 'utf8');
+    const later = fs.readFileSync(path.join(dir, '20261210000042_sales_order_lifecycle.sql'), 'utf8');
+    const combinedSql = `${sql}\n${reportsSql}\n${later}`;
+    expect(ALL_SALES_PERMISSIONS.filter((p) => !combinedSql.includes(`"${p}"`))).toEqual([]);
     expect(sql.split('"mobile": [').length - 1).toBe(3);
+    expect(reportsSql.split('"mobile": [').length - 1).toBe(1);
+    expect(later).toContain('"mobile": [');
   });
 });
 
@@ -415,5 +422,80 @@ describe('Sales order printing', () => {
     const { service } = build(conn);
     // A salesperson who may see only their own orders cannot print someone else's.
     await expect(service.printData(seller(), 'o1')).rejects.toThrow(NotFoundException);
+  });
+});
+
+describe('Sales order lifecycle: reservation and overdue invoices', () => {
+  it('describes overdue invoices, and nothing when there are none', () => {
+    expect(overdueProblem({ count: 2, amount: 15250.5, oldest_due_date: '2026-10-01', days: 70 }))
+      .toBe('The customer has 2 overdue invoices (15,250.50 due, the oldest 70 days overdue)');
+    expect(overdueProblem({ count: 0, amount: 0, oldest_due_date: null, days: 0 })).toBeNull();
+    expect(overdueProblem(null)).toBeNull();
+  });
+
+  const overdueRoutes = (check: string, count = 1): Route[] => [
+    [/SELECT id, name, customer_id, company_id FROM sales_orders WHERE id = \$1/, () => [{ id: 'o1', name: 'S00001', customer_id: 'k1', company_id: 'c1' }]],
+    [/FROM sales_settings/, () => [{ overdue_check: check, overdue_grace_days: 5 }]],
+    [/FROM invoices\s+WHERE customer_id = \$1 AND state = 'posted'/, () => [{ count, amount: count ? '4000' : '0', oldest: count ? '2026-11-01' : null }]],
+  ];
+
+  it('stops the dispatch to a customer with overdue invoices when the company blocks it', async () => {
+    const conn = fakeConn(overdueRoutes('block'));
+    const { service } = build(conn);
+    const refusal = await service.dispatchRefusal(seller(SALES_MANAGER_PERMISSIONS), conn, 'o1');
+    expect(refusal).toMatch(/1 overdue invoice \(4,000.00 due/);
+    expect(refusal).toMatch(/S00001 cannot ship until they are paid/);
+    // Grace days and credit notes: only posted, unpaid invoices due more than 5 days ago.
+    const q = conn.calls.find((c) => /FROM invoices/.test(c.sql))!;
+    expect(q.sql).toMatch(/document_type <> 'CRE'/);
+    expect(q.params).toEqual(['k1', 5, 'c1']);
+  });
+
+  it('lets people allowed to override ship anyway, and notes it on the order', async () => {
+    const conn = fakeConn(overdueRoutes('block'));
+    const { service, timeline } = build(conn);
+    expect(await service.dispatchRefusal(seller([...SALES_MANAGER_PERMISSIONS, 'override_overdue_dispatch']), conn, 'o1')).toBeNull();
+    expect((timeline.record as jest.Mock).mock.calls[0][1].summary).toMatch(/Shipped despite overdue invoices/);
+  });
+
+  it('only warns (never stops) when the company warns, and lets paid-up customers through', async () => {
+    const warn = fakeConn(overdueRoutes('warn'));
+    expect(await build(warn).service.dispatchRefusal(seller(), warn, 'o1')).toBeNull();
+    const clean = fakeConn(overdueRoutes('block', 0));
+    expect(await build(clean).service.dispatchRefusal(seller(), clean, 'o1')).toBeNull();
+  });
+
+  it('asks Sales only for the step that sends an order\'s goods to the customer', async () => {
+    const conn = fakeConn([[/FROM sale_order_deliveries WHERE transfer_id = \$1/, () => [{ sale_order_id: 'o1' }]]]);
+    const timeline = { record: jest.fn() } as unknown as ActivityTimelineService;
+    const orders = { dispatchRefusal: jest.fn(async () => 'blocked') } as unknown as SalesOrdersService;
+    const svc = new SaleStockService({} as DatabaseService, timeline, {} as TransfersService, orders);
+    expect(await svc.dispatchRefusal(admin, conn as never, 't1', 'delivery', null)).toBe('blocked');
+    expect(await svc.dispatchRefusal(admin, conn as never, 't1', 'delivery', 'ship')).toBe('blocked');
+    expect(await svc.dispatchRefusal(admin, conn as never, 't1', 'delivery', 'pick')).toBeNull();
+    expect(await svc.dispatchRefusal(admin, conn as never, 't1', 'receipt', null)).toBeNull();
+    const hooks = new ModuleHooksService();
+    registerSaleStockHooks(hooks, svc);
+    expect(hooks.handlers('inventory.transfer.validate')).toEqual(['sale_stock']);
+  });
+
+  it('creates the delivery from the warehouse with the stock and reserves it at once', async () => {
+    const conn = fakeConn([
+      [/FROM sales_order_lines l JOIN products p ON p.id = l.product_id/, () => [{ id: 'l1', product_id: 'p1', quantity: '10', qty_delivered: '0', product_type: 'goods' }]],
+      [/SELECT id, name, code FROM inventory_warehouses/, () => [{ id: 'w1', name: 'Main', code: 'WH' }]],
+      [/SELECT id, name, code, branch_id FROM inventory_warehouses/, () => [{ id: 'w1', name: 'Main', code: 'WH', branch_id: null }, { id: 'w2', name: 'Adama', code: 'AD', branch_id: 'b2' }]],
+      [/sum\(q\.quantity - q\.reserved_quantity\), 0\) AS free\s+FROM inventory_quants/, () => [{ warehouse_id: 'w1', product_id: 'p1', free: '2' }, { warehouse_id: 'w2', product_id: 'p1', free: '10' }]],
+    ]);
+    const timeline = { record: jest.fn() } as unknown as ActivityTimelineService;
+    const transfers = {
+      create: jest.fn(async () => ({ id: 'tr9', name: 'AD/OUT/00001' })),
+      reserve: jest.fn(async () => ({ availability: { status: 'available', reserved: 10, quantity: 10 } })),
+    } as unknown as TransfersService;
+    const svc = new SaleStockService({} as DatabaseService, timeline, transfers, {} as SalesOrdersService);
+    await svc.onConfirmed(admin, conn as never, orderRow({ state: 'sale' }));
+    expect((transfers.create as jest.Mock).mock.calls[0][1]).toMatchObject({ from_warehouse_id: 'w2', transfer_type: 'delivery' });
+    expect(transfers.reserve).toHaveBeenCalledWith(admin, 'tr9');
+    const notes = (timeline.record as jest.Mock).mock.calls;
+    expect(notes[notes.length - 1][1].summary).toMatch(/AD\/OUT\/00001 created for 1 product; all stock reserved/);
   });
 });

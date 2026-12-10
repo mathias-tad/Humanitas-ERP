@@ -60,6 +60,15 @@ class OperationsRepository {
   }
 
   /// Mark done; returns the server's answer so the screen can say what comes next.
+  /// Check availability: hold the free stock the open lines still need.
+  Future<void> reserve(String id) async {
+    try {
+      await _apiClient.dio.post('/inventory/transfers/$id/reserve');
+    } on DioException catch (e) {
+      _fail(e, 'Could not check availability');
+    }
+  }
+
   Future<Map<String, dynamic>> validate(String id) async {
     try {
       final res = await _apiClient.dio.post('/inventory/transfers/$id/validate');

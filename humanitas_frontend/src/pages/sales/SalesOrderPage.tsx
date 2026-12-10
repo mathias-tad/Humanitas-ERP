@@ -22,8 +22,8 @@ import { useSlot } from '@/lib/moduleSlots';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import { OrderStateBadge } from './SalesOrdersPage';
 import {
-  INVOICE_POLICY_LABELS, ORDER_STATE_LABELS, TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS, deliveredText, isQuotation, money, orderActions, previewOrder, toLineInputs,
-  useDeleteOrder, useOrder, useOrderAction, useSaveOrder,
+  INVOICE_POLICY_LABELS, ORDER_STATE_LABELS, PROGRESS_LABELS, TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS, deliveredText, isQuotation, money, orderActions, orderProgress,
+  previewOrder, toLineInputs, useDeleteOrder, useOrder, useOrderAction, useOrderDeliveries, useOrderPaymentSummary, useSaveOrder,
   type InvoicePolicy, type OrderAction, type OrderDetail, type OrderLine, type OrderState, type OrderTotals, type TransactionType,
 } from '@/hooks/useSales';
 import { DateInput } from '@/components/ui/date-input';
@@ -32,7 +32,6 @@ type FormLine = Partial<OrderLine> & { key: string; price_typed?: boolean };
 let seq = 0;
 const newKey = () => `l${++seq}`;
 const fromDetail = (lines: OrderLine[]): FormLine[] => lines.map((l) => ({ ...l, key: newKey(), price_typed: l.price_source === 'manual' }));
-const STEPS: OrderState[] = ['draft', 'sent', 'sale'];
 const dateOnly = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : '');
 
 function LineStockSlot(props: { productId: string | null; quantity: number; productType: string | null; counted: boolean }) {
@@ -119,6 +118,16 @@ export default function SalesOrderPage() {
   const notesEditable = isNew || ((state === 'draft' || state === 'sent' || state === 'sale') && hasPermission('edit_sales_orders'));
   const currency = o?.currency ?? lists.data?.find((l) => l.id === header.price_list_id)?.currency ?? 'ETB';
   const panels = useSlot('sales.order.panels', o ? { orderId: o.id, state: o.state } : undefined);
+  // Progress (featureslist §4): the delivery steps come from the Sales <-> Inventory bridge when the
+  // company has Inventory, the invoiced and paid steps from the order's invoices.
+  const confirmed = state === 'sale' || state === 'done';
+  const withStock = panels.some((p) => p.id === 'sale_stock.deliveries');
+  const deliveries = useOrderDeliveries(o?.id ?? '', !!o && confirmed && withStock);
+  const payment = useOrderPaymentSummary(o?.id, !!o && confirmed && o.invoice_status === 'invoiced' && hasPermission('view_invoices'));
+  const progress = orderProgress(
+    { state, delivery_status: withStock ? o?.delivery_status : 'none', invoice_status: o?.invoice_status },
+    deliveries.data?.deliveries ?? null, payment.data ?? null,
+  );
 
   // Live prices and taxes while a quotation is edited (nothing is saved).
   const previewKey = useMemo(() => JSON.stringify({ c: header.customer_id, p: header.price_list_id, t: header.transaction_type, l: toLineInputs(lines) }), [header.customer_id, header.price_list_id, header.transaction_type, lines]);
@@ -235,13 +244,16 @@ export default function SalesOrderPage() {
             <p className="text-xs text-muted-foreground">{isNew ? 'Pick the customer, then add products' : `${o?.customer_name} · ${ORDER_STATE_LABELS[state]}`}</p>
           </div>
         </div>
-        {/* Status bar (Odoo): Quotation -> Quotation sent -> Sales order; Locked and Cancelled as badges. */}
-        <div className="flex items-center gap-1 text-xs">
-          {STEPS.map((s, i) => {
-            const reached = STEPS.indexOf(state === 'done' ? 'sale' : state) >= i && state !== 'cancel';
+        {/* Progress: Quotation -> Sales order -> Picking -> Packed -> Shipped -> Invoiced -> Paid; Locked and Cancelled as badges. */}
+        <div className="flex flex-wrap items-center gap-1 text-xs" aria-label="Order progress">
+          {progress.steps.map((s) => {
+            const reached = progress.done.includes(s);
+            const current = progress.current === s;
+            const label = s === 'quotation' && state === 'sent' ? ORDER_STATE_LABELS.sent : PROGRESS_LABELS[s];
             return (
-              <span key={s} className={`rounded-full border px-3 py-1 ${reached ? 'border-primary bg-primary/10 font-medium text-primary' : 'text-muted-foreground'}`}>
-                {ORDER_STATE_LABELS[s]}
+              <span key={s} aria-current={current ? 'step' : undefined}
+                className={`rounded-full border px-3 py-1 ${current ? 'border-primary bg-primary text-primary-foreground font-medium' : reached ? 'border-primary bg-primary/10 font-medium text-primary' : 'text-muted-foreground'}`}>
+                {label}
               </span>
             );
           })}
@@ -284,6 +296,13 @@ export default function SalesOrderPage() {
         <div key={w} className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800"><AlertTriangle className="h-4 w-4" /> {w}</div>
       ))}
       {state === 'cancel' && o?.cancel_reason && <p className="text-sm text-muted-foreground">Cancelled: {o.cancel_reason}</p>}
+      {o?.overdue && state !== 'cancel' && (
+        <div className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm ${o.overdue.check === 'block' ? 'border-destructive/40 bg-destructive/5 text-destructive' : 'border-amber-500/30 bg-amber-500/10 text-amber-800'}`}>
+          <AlertTriangle className="h-4 w-4" />
+          {o.customer_name} has {o.overdue.count} overdue invoice{o.overdue.count === 1 ? '' : 's'} ({money(String(o.overdue.amount), currency)} due, the oldest {o.overdue.days} day{o.overdue.days === 1 ? '' : 's'} overdue).
+          {o.overdue.check === 'block' && ' Their goods cannot ship until they are paid.'}
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">

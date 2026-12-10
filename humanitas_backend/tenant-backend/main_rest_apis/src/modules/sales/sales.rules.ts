@@ -109,6 +109,25 @@ export function creditProblem(limit: number | string | null | undefined, openOrd
   return `This order takes the customer to ${fmt(exposure)} in open orders, over their credit limit of ${fmt(lim)}`;
 }
 
+export const OVERDUE_CHECKS = ['off', 'warn', 'block'] as const;
+
+export interface OverdueInfo {
+  count: number;
+  amount: number;
+  oldest_due_date: string | null;
+  days: number;
+}
+
+/**
+ * Why goods should not ship to a customer with overdue invoices, or null (pure; tested). An invoice
+ * counts when it is posted, not fully paid and its due date is more than the grace days ago.
+ */
+export function overdueProblem(info: OverdueInfo | null | undefined): string | null {
+  if (!info || info.count <= 0 || info.amount <= 0) return null;
+  const fmt = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `The customer has ${info.count} overdue invoice${info.count === 1 ? '' : 's'} (${fmt(info.amount)} due, the oldest ${info.days} day${info.days === 1 ? '' : 's'} overdue)`;
+}
+
 /** How much of an order is delivered: nothing, partly or fully (goods lines only; services do not ship). */
 export function deliveryStatus(lines: { display_type?: string | null; product_type?: string | null; quantity: number | string; qty_delivered: number | string }[]): 'nothing' | 'partial' | 'full' | 'none' {
   const goods = lines.filter((l) => !l.display_type && l.product_type !== 'service');

@@ -315,6 +315,115 @@ export abstract class InventoryBase {
     }));
   }
 
+  // ── Reservations (featureslist §4 "stock reservation upon SO confirmation") ─────────
+  //
+  // An open transfer that takes stock out of a warehouse (a delivery, or the Pick step of one, an
+  // internal transfer, a return to a vendor) can hold the free stock it needs. Each hold is one row
+  // of inventory_reservations (move, quant, quantity) and adds to the quant's reserved_quantity, so
+  // free stock (quantity − reserved) is what nobody has promised yet. Holds are released when the
+  // transfer is marked done (just before its stock moves) or cancelled.
+
+  /** Transfers whose stock leaves a warehouse and so can hold stock. */
+  protected canReserve(t: Record<string, unknown>): boolean {
+    const type = String(t.transfer_type);
+    if (!t.from_warehouse_id || ['done', 'cancelled'].includes(String(t.state))) return false;
+    if (type === 'delivery') return !t.step || t.step === 'pick';
+    if (type === 'internal') return !t.step || t.step === 'dispatch';
+    return type === 'return_out';
+  }
+
+  /**
+   * Hold the free stock each open line of the transfer still needs, in its source warehouse (or
+   * its source location and the locations under it), first-expiring then oldest first; lots on hold
+   * and staging locations are skipped. Runs inside the caller's transaction. Returns, per line, how
+   * much it needs and how much is held.
+   */
+  protected async reserveTransfer(m: Queryable, t: Record<string, unknown>): Promise<{ move_id: string; product_id: string; quantity: number; reserved: number }[]> {
+    if (!this.canReserve(t)) return [];
+    const moves = (await m.query(
+      `SELECT mv.id, mv.product_id, mv.lot_id, mv.from_location_id, mv.quantity, mv.company_id, mv.branch_id,
+              COALESCE((SELECT sum(r.quantity) FROM inventory_reservations r WHERE r.move_id = mv.id), 0) AS reserved
+         FROM inventory_moves mv
+        WHERE mv.transfer_id = $1 AND mv.state NOT IN ('done', 'cancelled')
+        ORDER BY mv.created_at, mv.id`,
+      [t.id],
+    )) as Record<string, any>[];
+    const out: { move_id: string; product_id: string; quantity: number; reserved: number }[] = [];
+    for (const mv of moves) {
+      const need = Math.round((Number(mv.quantity) - Number(mv.reserved)) * 10_000) / 10_000;
+      let held = Number(mv.reserved);
+      if (need > 0) {
+        const quants = (await m.query(
+          `WITH RECURSIVE tree AS (
+             SELECT id FROM inventory_locations WHERE id = $3
+             UNION ALL SELECT c.id FROM inventory_locations c JOIN tree ON c.parent_id = tree.id
+           )
+           SELECT q.id, q.location_id, q.lot_id, (q.quantity - q.reserved_quantity) AS free
+             FROM inventory_quants q
+             JOIN inventory_locations loc ON loc.id = q.location_id
+             LEFT JOIN inventory_lots l ON l.id = q.lot_id
+            WHERE q.product_id = $1 AND loc.warehouse_id = $2 AND loc.usage = 'internal' AND loc.is_active
+              AND NOT COALESCE(loc.is_staging, false)
+              AND ($3::uuid IS NULL OR loc.id IN (SELECT id FROM tree))
+              AND ($4::uuid IS NULL OR q.lot_id = $4)
+              AND COALESCE(l.quality_state, 'available') = 'available'
+              AND (q.quantity - q.reserved_quantity) > 0
+            ORDER BY l.expiry_date NULLS LAST, q.created_at, q.id
+            FOR UPDATE OF q`,
+          [mv.product_id, t.from_warehouse_id, mv.from_location_id ?? null, mv.lot_id ?? null],
+        )) as Record<string, any>[];
+        let left = need;
+        for (const q of quants) {
+          if (left <= 0) break;
+          const take = Math.min(left, Number(q.free));
+          if (take <= 0) continue;
+          await m.query(`UPDATE inventory_quants SET reserved_quantity = reserved_quantity + $1, updated_at = now() WHERE id = $2`, [take, q.id]);
+          await m.query(
+            `INSERT INTO inventory_reservations (move_id, quant_id, quantity, company_id, branch_id) VALUES ($1, $2, $3, $4, $5)`,
+            [mv.id, q.id, take, mv.company_id ?? null, mv.branch_id ?? null],
+          );
+          left = Math.round((left - take) * 10_000) / 10_000;
+          held = Math.round((held + take) * 10_000) / 10_000;
+        }
+      }
+      out.push({ move_id: String(mv.id), product_id: String(mv.product_id), quantity: Number(mv.quantity), reserved: held });
+    }
+    return out;
+  }
+
+  /**
+   * Release every hold of a transfer (inside the caller's transaction). Returns, for each line whose
+   * holds all sat in one location and lot, that location and lot, so the goods are taken from where
+   * they were held.
+   */
+  protected async releaseTransfer(m: Queryable, transferId: string): Promise<Map<string, { location_id: string; lot_id: string | null }>> {
+    const rows = (await m.query(
+      `SELECT r.id, r.move_id, r.quant_id, r.quantity, q.location_id, q.lot_id
+         FROM inventory_reservations r
+         JOIN inventory_moves mv ON mv.id = r.move_id
+         LEFT JOIN inventory_quants q ON q.id = r.quant_id
+        WHERE mv.transfer_id = $1`,
+      [transferId],
+    )) as Record<string, any>[];
+    const sources = new Map<string, { location_id: string; lot_id: string | null } | null>();
+    for (const r of rows) {
+      if (r.quant_id) {
+        await m.query(`UPDATE inventory_quants SET reserved_quantity = GREATEST(reserved_quantity - $1, 0), updated_at = now() WHERE id = $2`, [r.quantity, r.quant_id]);
+      }
+      const key = String(r.move_id);
+      const here = r.location_id ? { location_id: String(r.location_id), lot_id: (r.lot_id as string | null) ?? null } : null;
+      const before = sources.get(key);
+      if (before === undefined) sources.set(key, here);
+      else if (before && (!here || before.location_id !== here.location_id || before.lot_id !== here.lot_id)) sources.set(key, null);
+    }
+    if (rows.length) {
+      await m.query(`DELETE FROM inventory_reservations r USING inventory_moves mv WHERE mv.id = r.move_id AND mv.transfer_id = $1`, [transferId]);
+    }
+    const out = new Map<string, { location_id: string; lot_id: string | null }>();
+    for (const [k, v] of sources) if (v) out.set(k, v);
+    return out;
+  }
+
   /** A product's inventory configuration, created with the defaults the first time it is needed. */
   protected async config(conn: Queryable, productId: string): Promise<Record<string, unknown>> {
     const [existing] = await conn.query(`SELECT * FROM inventory_product_config WHERE product_id = $1`, [productId]);

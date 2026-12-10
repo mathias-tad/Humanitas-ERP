@@ -44,6 +44,7 @@ import '../../inventory/screens/stock_requests_screen.dart';
 import '../../inventory/screens/packages_screen.dart';
 import '../../invoicing/screens/invoices_screen.dart';
 import '../../sales/screens/sales_orders_screen.dart';
+import '../../sales/screens/sales_reports_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -65,6 +66,7 @@ class HomeScreen extends ConsumerWidget {
     final hasToDo = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_transfers');
     final hasPackages = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_packages');
     final hasSales = authState.isModuleSubscribed('sales') && authState.hasPermission('view_sales_orders');
+    final hasSalesReports = authState.isModuleSubscribed('sales') && authState.hasPermission('view_sales_reports');
     final hasInvoices = authState.isModuleSubscribed('invoicing') && authState.hasPermission('view_invoices');
     final hasLots = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_inventory_lots');
     final hasReorder = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_reorder_rules');
@@ -341,6 +343,10 @@ class HomeScreen extends ConsumerWidget {
                 if (hasSales)
                   _QuickActionItem(icon: Icons.request_quote_outlined, color: AppColors.success, label: 'Sales', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalesOrdersScreen()));
+                  }),
+                if (hasSalesReports)
+                  _QuickActionItem(icon: Icons.pie_chart_outline, color: AppColors.success, label: 'Sales reports', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalesReportsScreen()));
                   }),
                 if (hasInvoices)
                   _QuickActionItem(icon: Icons.receipt_long_outlined, color: AppColors.primary, label: 'Invoices', onTap: () {

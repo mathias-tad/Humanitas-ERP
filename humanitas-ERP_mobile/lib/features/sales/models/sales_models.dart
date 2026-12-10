@@ -166,6 +166,12 @@ class SalesOrderDetail {
   final bool everConfirmed;
   final List<SalesOrderLine> lines;
 
+  /// What the order's invoices say: 'no', 'to_invoice' or 'invoiced'.
+  final String? invoiceStatus;
+
+  /// The customer's overdue invoices (when Sales Settings warn or block), else null.
+  final ({int count, double amount, int days, String check})? overdue;
+
   const SalesOrderDetail({
     required this.row,
     this.customerId,
@@ -195,7 +201,33 @@ class SalesOrderDetail {
     this.cancelReason,
     this.everConfirmed = false,
     this.lines = const [],
+    this.invoiceStatus,
+    this.overdue,
   });
+
+  /// "Abebe Trading has 2 overdue invoices (4,000.00 due, the oldest 70 days overdue)."
+  String? get overdueText {
+    final o = overdue;
+    if (o == null || o.count <= 0) return null;
+    return '${row.customerName} has ${o.count} overdue invoice${o.count == 1 ? '' : 's'} (${money(o.amount)} due, '
+        'the oldest ${o.days} day${o.days == 1 ? '' : 's'} overdue).${o.check == 'block' ? ' Their goods cannot ship until they are paid.' : ''}';
+  }
+
+  /// Where the order is: Quotation -> Sales order -> Picking -> Shipped -> Invoiced (services skip the
+  /// shipping steps). Returns the steps and the furthest one reached (null when cancelled).
+  ({List<String> steps, String? current}) get progress {
+    final ships = row.deliveryStatus != null && row.deliveryStatus != 'none';
+    final steps = ['Quotation', 'Sales order', if (ships) 'Picking', if (ships) 'Shipped', 'Invoiced'];
+    if (row.state == 'cancel') return (steps: steps, current: null);
+    String current = 'Quotation';
+    if (row.state == 'sale' || row.state == 'done') {
+      current = 'Sales order';
+      if (ships && row.deliveryStatus == 'partial') current = 'Picking';
+      if (ships && row.deliveryStatus == 'full') current = 'Shipped';
+      if (invoiceStatus == 'invoiced') current = 'Invoiced';
+    }
+    return (steps: steps, current: current);
+  }
 
   factory SalesOrderDetail.fromJson(Map<String, dynamic> j) => SalesOrderDetail(
         row: SalesOrderRow.fromJson(j),
@@ -228,6 +260,15 @@ class SalesOrderDetail {
         cancelReason: _s(j['cancel_reason']),
         everConfirmed: j['confirmed_at'] != null,
         lines: j['lines'] is List ? (j['lines'] as List).whereType<Map<String, dynamic>>().map(SalesOrderLine.fromJson).toList() : const [],
+        invoiceStatus: _s(j['invoice_status']),
+        overdue: j['overdue'] is Map
+            ? (
+                count: _d((j['overdue'] as Map)['count']).toInt(),
+                amount: _d((j['overdue'] as Map)['amount']),
+                days: _d((j['overdue'] as Map)['days']).toInt(),
+                check: (j['overdue'] as Map)['check']?.toString() ?? 'warn',
+              )
+            : null,
       );
 
   /// The buttons the order offers for these permissions (same rules as the web).

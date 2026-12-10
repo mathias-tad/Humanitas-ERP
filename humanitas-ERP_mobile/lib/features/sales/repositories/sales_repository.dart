@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/api/api_client.dart';
 import '../models/sales_models.dart';
+import '../models/sales_report_models.dart';
 
 class SalesApiException implements Exception {
   final String message;
@@ -104,6 +105,42 @@ class SalesRepository {
       }).toList();
     } on DioException catch (e) {
       _fail(e, 'Could not search the products');
+    }
+  }
+
+  Future<SalesTrendsReport> getTrends({String granularity = 'month'}) async {
+    try {
+      final res = await _apiClient.dio.get('/sales/reports/trends', queryParameters: {'granularity': granularity});
+      return SalesTrendsReport.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load revenue trends');
+    }
+  }
+
+  Future<SalesFunnelReport> getFunnel() async {
+    try {
+      final res = await _apiClient.dio.get('/sales/reports/funnel');
+      return SalesFunnelReport.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load sales funnel');
+    }
+  }
+
+  Future<AgedReceivablesReport> getAgedReceivables() async {
+    try {
+      final res = await _apiClient.dio.get('/sales/reports/aged-receivables');
+      return AgedReceivablesReport.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load aged receivables');
+    }
+  }
+
+  Future<SalesTopReport> getTop() async {
+    try {
+      final res = await _apiClient.dio.get('/sales/reports/top');
+      return SalesTopReport.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load top performers');
     }
   }
 }

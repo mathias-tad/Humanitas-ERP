@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveredText, isQuotation, money, orderActions, orderDocumentTitle, taxTotalsByCode, toLineInputs } from './useSales';
+import { deliveredText, isQuotation, money, orderActions, orderDocumentTitle, orderProgress, taxTotalsByCode, toLineInputs } from './useSales';
 
 describe('sales helpers', () => {
   it('shows money with two decimals', () => {
@@ -62,5 +62,29 @@ describe('sales helpers', () => {
       { code: 'VAT15', amount: 45 },
       { code: 'TOT2', amount: 4.5 },
     ]);
+  });
+});
+
+describe('orderProgress', () => {
+  it('walks a goods order from quotation to paid', () => {
+    expect(orderProgress({ state: 'draft', delivery_status: 'nothing' }).current).toBe('quotation');
+    const picking = orderProgress({ state: 'sale', delivery_status: 'nothing' }, [{ state: 'in_progress', step: null, transfer_type: 'delivery' }]);
+    expect(picking.steps).toEqual(['quotation', 'order', 'picking', 'shipped', 'invoiced', 'paid']);
+    expect(picking.current).toBe('picking');
+    const packed = orderProgress({ state: 'sale', delivery_status: 'nothing' }, [
+      { state: 'done', step: 'pick', transfer_type: 'delivery' }, { state: 'done', step: 'pack', transfer_type: 'delivery' }, { state: 'waiting', step: 'ship', transfer_type: 'delivery' },
+    ]);
+    expect(packed.steps).toContain('packed');
+    expect(packed.current).toBe('packed');
+    expect(orderProgress({ state: 'sale', delivery_status: 'full', invoice_status: 'to_invoice' }, []).current).toBe('shipped');
+    expect(orderProgress({ state: 'sale', delivery_status: 'full', invoice_status: 'invoiced' }, [], { amount_due: 50, invoices: [{}] }).current).toBe('invoiced');
+    expect(orderProgress({ state: 'done', delivery_status: 'full', invoice_status: 'invoiced' }, [], { amount_due: 0, invoices: [{}] }).current).toBe('paid');
+  });
+
+  it('leaves out the shipping steps for services and shows nothing reached when cancelled', () => {
+    const services = orderProgress({ state: 'sale', delivery_status: 'none', invoice_status: 'invoiced' }, null, { amount_due: 0, invoices: [{}] });
+    expect(services.steps).toEqual(['quotation', 'order', 'invoiced', 'paid']);
+    expect(services.current).toBe('paid');
+    expect(orderProgress({ state: 'cancel', delivery_status: 'nothing' }).current).toBeNull();
   });
 });

@@ -25,7 +25,7 @@ import { EntityPicker } from '@/components/platform/EntityPicker';
 import { CompanyBranchSelect } from '@/components/platform/CompanyBranchSelect';
 import {
   transferPrintOptions, useCancelTransfer, useCreateTransfer, useInfiniteInventoryWarehouses, useLocations, useStartTransfer, useTransfer, useUpdateTransfer,
-  useValidateTransfer, TRANSFER_STATE_LABELS, TRANSFER_TYPES, TRANSFER_TYPE_LABELS,
+  useValidateTransfer, useReserveTransfer, AVAILABILITY_LABELS, TRANSFER_STATE_LABELS, TRANSFER_TYPES, TRANSFER_TYPE_LABELS,
   type TransferMoveInput, type TransferPrintDoc, type TransferRow, type TransferType,
 } from '@/hooks/useInventory';
 import { lineNeedsLots, useAssignLots } from '@/hooks/useLots';
@@ -128,6 +128,19 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
   const saving = create.isPending || update.isPending;
   const start = useStartTransfer();
   const validate = useValidateTransfer();
+  const reserve = useReserveTransfer();
+  const runReserve = async (release: boolean) => {
+    if (!id) return;
+    try {
+      const r = await reserve.mutateAsync({ id, release });
+      const a = r.availability;
+      toast.success(release ? 'Reserved stock released'
+        : a?.status === 'available' ? 'All stock reserved' : a?.status === 'partial' ? `${a.reserved} of ${a.quantity} reserved; the rest waits for stock` : 'No free stock yet');
+      void detailQ.refetch();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
   const cancelTransfer = useCancelTransfer();
   const acting = start.isPending || validate.isPending || cancelTransfer.isPending;
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -357,6 +370,19 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
               </Badge>
             </div>
             <TransferChain chain={detail.chain} currentId={detail.id} />
+            {!finished && detail.availability && detail.availability.status !== 'not_applicable' && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <Badge variant="outline" className={detail.availability.status === 'available' ? 'border-emerald-500 text-emerald-700' : detail.availability.status === 'partial' ? 'border-amber-500 text-amber-700' : 'text-muted-foreground'}>
+                  {AVAILABILITY_LABELS[detail.availability.status]} · {detail.availability.reserved} / {detail.availability.quantity}
+                </Badge>
+                {hasPermission('edit_transfers') && detail.availability.status !== 'available' && (
+                  <Button type="button" size="sm" variant="outline" disabled={reserve.isPending} onClick={() => void runReserve(false)}>Check availability</Button>
+                )}
+                {hasPermission('edit_transfers') && detail.availability.reserved > 0 && (
+                  <Button type="button" size="sm" variant="ghost" disabled={reserve.isPending} onClick={() => void runReserve(true)}>Unreserve</Button>
+                )}
+              </div>
+            )}
             {detail.state === 'waiting' && detail.previous_transfer_id && (
               <p className="rounded-md border border-dashed p-2 text-xs text-muted-foreground">
                 This step waits for the one before it; when that one is done its lines come here, lots included.
@@ -398,7 +424,12 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
                       </TableCell>
                       <TableCell className="text-xs">{m.from_location_code ?? (detail.from_warehouse_id ? 'Warehouse stock' : 'Outside')}</TableCell>
                       <TableCell className="text-xs">{m.to_location_code ?? (detail.to_warehouse_id ? 'Warehouse stock' : 'Outside')}</TableCell>
-                      <TableCell className="text-right tabular-nums">{Number(m.quantity).toLocaleString()}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {Number(m.quantity).toLocaleString()}
+                        {!finished && Number(m.reserved_quantity ?? 0) > 0 && (
+                          <div className="text-[11px] text-muted-foreground">{Number(m.reserved_quantity).toLocaleString()} reserved</div>
+                        )}
+                      </TableCell>
                       <TableCell className="w-px whitespace-nowrap text-right">
                         {!finished && lineNeedsLots(m) && hasPermission('edit_transfers') && (
                           <Button type="button" size="sm" variant="ghost" className="text-amber-700"

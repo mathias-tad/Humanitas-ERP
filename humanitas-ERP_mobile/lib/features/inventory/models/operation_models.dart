@@ -197,6 +197,12 @@ class OperationDetail {
   final List<OperationLine> lines;
   final List<ChainStep> chain;
 
+  /// How much of the stock it takes out is held for it: 'available', 'partial', 'waiting' or
+  /// 'not_applicable' (receipts), with the held and needed quantities.
+  final String availability;
+  final double reserved;
+  final double toReserve;
+
   const OperationDetail({
     required this.id,
     required this.name,
@@ -206,7 +212,18 @@ class OperationDetail {
     this.previousTransferId,
     this.lines = const [],
     this.chain = const [],
+    this.availability = 'not_applicable',
+    this.reserved = 0,
+    this.toReserve = 0,
   });
+
+  /// "Stock reserved · 10 / 10", or null when it does not apply.
+  String? get availabilityText {
+    if (finished || availability == 'not_applicable') return null;
+    String f(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+    final label = {'available': 'Stock reserved', 'partial': 'Partly reserved', 'waiting': 'Waiting for stock'}[availability] ?? availability;
+    return '$label · ${f(reserved)} / ${f(toReserve)}';
+  }
 
   factory OperationDetail.fromJson(Map<String, dynamic> j) => OperationDetail(
         id: j['id'].toString(),
@@ -217,6 +234,9 @@ class OperationDetail {
         previousTransferId: _str(j['previous_transfer_id']),
         lines: _list(j['moves']).map(OperationLine.fromJson).toList(),
         chain: _list(j['chain']).map(ChainStep.fromJson).toList(),
+        availability: j['availability'] is Map ? (_str((j['availability'] as Map)['status']) ?? 'not_applicable') : 'not_applicable',
+        reserved: j['availability'] is Map ? _num((j['availability'] as Map)['reserved']) : 0,
+        toReserve: j['availability'] is Map ? _num((j['availability'] as Map)['quantity']) : 0,
       );
 
   String get label => operationLabel(step, transferType);

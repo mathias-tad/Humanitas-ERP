@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
-import { INVOICE_POLICY_LABELS, useSalesSettings, useSaveSalesSettings, type InvoicePolicy, type SalesSettings } from '@/hooks/useSales';
+import { INVOICE_POLICY_LABELS, OVERDUE_CHECK_LABELS, useSalesSettings, useSaveSalesSettings, type InvoicePolicy, type SalesSettings } from '@/hooks/useSales';
 
 const CREDIT: Record<SalesSettings['credit_limit_check'], string> = {
   off: 'Off: no check',
@@ -31,6 +31,7 @@ export default function SalesSettingsPage() {
   const submit = () => save.mutateAsync({
     quotation_validity_days: Number(form.quotation_validity_days), credit_limit_check: form.credit_limit_check,
     lock_confirmed_orders: form.lock_confirmed_orders, default_terms: form.default_terms ?? '', invoice_policy: form.invoice_policy ?? 'order',
+    overdue_check: form.overdue_check ?? 'off', overdue_grace_days: Number(form.overdue_grace_days ?? 0) || 0,
   }).then(() => toast.success('Sales settings saved')).catch((e) => toast.error(errorMessage(e)));
 
   return (
@@ -65,6 +66,21 @@ export default function SalesSettingsPage() {
             <SelectContent>{(Object.keys(INVOICE_POLICY_LABELS) as InvoicePolicy[]).map((k) => <SelectItem key={k} value={k}>{INVOICE_POLICY_LABELS[k]}</SelectItem>)}</SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">What new orders bill: everything ordered, or only what was delivered (services always bill what was ordered). Each order can change it.</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Customers with overdue invoices</Label>
+          <div className="flex flex-wrap items-center gap-3">
+            <Select value={form.overdue_check ?? 'off'} disabled={!canEdit} onValueChange={(v) => setForm({ ...form, overdue_check: v as NonNullable<SalesSettings['overdue_check']> })}>
+              <SelectTrigger className="w-72" aria-label="Customers with overdue invoices"><SelectValue /></SelectTrigger>
+              <SelectContent>{(Object.keys(OVERDUE_CHECK_LABELS) as NonNullable<SalesSettings['overdue_check']>[]).map((k) => <SelectItem key={k} value={k}>{OVERDUE_CHECK_LABELS[k]}</SelectItem>)}</SelectContent>
+            </Select>
+            <Label htmlFor="ss-grace" className="text-xs font-normal text-muted-foreground">Grace days</Label>
+            <Input id="ss-grace" type="number" min={0} max={365} className="w-24" disabled={!canEdit || (form.overdue_check ?? 'off') === 'off'}
+              value={String(form.overdue_grace_days ?? 0)} onChange={(e) => setForm({ ...form, overdue_grace_days: Number(e.target.value) })} />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Warn shows the customer's overdue invoices on their orders. Block also stops their deliveries from being marked done until they pay; people allowed to ship to customers with overdue invoices can still ship. An invoice counts once it is this many days past its due date.
+          </p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="ss-terms">Default terms and conditions</Label>

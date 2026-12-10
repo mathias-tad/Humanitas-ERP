@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/providers.dart';
 import '../models/sales_models.dart';
+import '../models/sales_report_models.dart';
 import '../repositories/sales_repository.dart';
 
 final salesRepositoryProvider = Provider<SalesRepository>((ref) => SalesRepository(ref.watch(apiClientProvider)));
@@ -41,3 +42,19 @@ final salesOrderPagesProvider = StateNotifierProvider.autoDispose
 
 final salesOrderDetailProvider =
     FutureProvider.autoDispose.family<SalesOrderDetail, String>((ref, id) => ref.watch(salesRepositoryProvider).get(id));
+
+final salesTrendsProvider = FutureProvider.autoDispose.family<SalesTrendsReport, String>(
+  (ref, granularity) => ref.watch(salesRepositoryProvider).getTrends(granularity: granularity),
+);
+
+final salesFunnelProvider = FutureProvider.autoDispose<SalesFunnelReport>(
+  (ref) => ref.watch(salesRepositoryProvider).getFunnel(),
+);
+
+final salesAgedReceivablesProvider = FutureProvider.autoDispose<AgedReceivablesReport>(
+  (ref) => ref.watch(salesRepositoryProvider).getAgedReceivables(),
+);
+
+final salesTopProvider = FutureProvider.autoDispose<SalesTopReport>(
+  (ref) => ref.watch(salesRepositoryProvider).getTop(),
+);

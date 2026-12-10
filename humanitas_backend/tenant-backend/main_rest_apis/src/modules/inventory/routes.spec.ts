@@ -243,7 +243,8 @@ describe('Transfers with routes', () => {
     ]);
     const r = await build(conn).transfers.validate(ctx, 'd1') as unknown as { planned: { step: string } };
     expect(r.planned.step).toBe('pick');
-    expect(conn.calls.some((c) => /inventory_quants/.test(c.sql))).toBe(false);
+    // No stock moves (the Pick step may only hold stock: reservations, featureslist §4).
+    expect(conn.calls.some((c) => /UPDATE inventory_quants SET quantity|INSERT INTO inventory_quants/.test(c.sql))).toBe(false);
     expect(conn.calls.some((c) => /SET state = 'done'/.test(c.sql))).toBe(false);
   });
 

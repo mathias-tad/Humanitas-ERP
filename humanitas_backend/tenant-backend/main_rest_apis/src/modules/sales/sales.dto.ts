@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
-import { CREDIT_CHECKS, DISPLAY_TYPES, INVOICE_POLICIES, ORDER_STATES, TRANSACTION_TYPES, type TransactionType } from './sales.rules';
+import { CREDIT_CHECKS, DISPLAY_TYPES, INVOICE_POLICIES, ORDER_STATES, OVERDUE_CHECKS, TRANSACTION_TYPES, type TransactionType } from './sales.rules';
 
 export class OrderLineDto {
   /** Keep an existing line's id so its delivered quantity stays with it. */
@@ -161,6 +161,14 @@ export class UpdateSalesSettingsDto {
 
   @IsOptional() @IsIn(INVOICE_POLICIES)
   invoice_policy?: 'order' | 'delivery';
+
+  /** Customers with overdue invoices: off, warn on the order, or block shipping their goods. */
+  @IsOptional() @IsIn(OVERDUE_CHECKS)
+  overdue_check?: 'off' | 'warn' | 'block';
+
+  /** Days after the due date before an invoice counts as overdue for the check. */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365)
+  overdue_grace_days?: number;
 }
 
 export class OrderInvoiceLineDto {

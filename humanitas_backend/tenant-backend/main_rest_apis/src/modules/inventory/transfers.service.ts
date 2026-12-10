@@ -12,6 +12,7 @@ import { InventoryRoutesService, locationsOf } from './routes.service';
 import { deliverySource, receiptLanding } from './routes.rules';
 import { ARRIVAL_CANCEL_MESSAGE, goesThroughTransit } from './transit.rules';
 import { purchasePriceVariance } from './costing.rules';
+import { availabilityOf } from './reservations.rules';
 import type {
   AddMoveDto, CreateTransferDto, ListTransfersQueryDto, SetMovePickedDto, TRANSFER_STATES, UpdateTransferDto,
 } from './dto/inventory.dto';
@@ -140,7 +141,8 @@ export class TransfersService extends InventoryBase {
       `SELECT m.*, p.name AS product_name, p.sku, p.barcode, l.name AS lot_name, l.expiry_date AS lot_expiry_date,
               COALESCE(pc.tracking, 'none') AS tracking,
               fl.code AS from_location_code, tl.code AS to_location_code,
-              pk.name AS package_name, rpk.name AS result_package_name
+              pk.name AS package_name, rpk.name AS result_package_name,
+              COALESCE((SELECT sum(r.quantity) FROM inventory_reservations r WHERE r.move_id = m.id), 0) AS reserved_quantity
          FROM inventory_moves m
          JOIN products p ON p.id = m.product_id
          LEFT JOIN inventory_product_config pc ON pc.product_id = m.product_id
@@ -154,7 +156,32 @@ export class TransfersService extends InventoryBase {
     );
     // The whole chain (Receive -> Store, Pick -> Pack -> Ship) for the steps bar.
     const chain = this.routes ? await this.routes.chain(conn, t as Record<string, unknown>) : [];
-    return { ...t, moves, chain };
+    return { ...t, moves, chain, availability: availabilityOf(this.canReserve(t as Record<string, unknown>), moves as Record<string, unknown>[]) };
+  }
+
+  /**
+   * Check availability: hold the free stock the open lines still need (featureslist §4). A Sales order
+   * confirmation does this for its delivery; people can run it again when stock arrives.
+   */
+  async reserve(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const t = await this.editable(ctx, conn, scope, id);
+    if (!this.canReserve(t as Record<string, unknown>)) throw new BadRequestException(`${t.name} does not take stock out of a warehouse; nothing to reserve`);
+    const lines: { quantity: number; reserved: number }[] = await conn.transaction((m: Queryable) => this.reserveTransfer(m, t as Record<string, unknown>));
+    const held = Math.round(lines.reduce((a, l) => a + l.reserved, 0) * 10_000) / 10_000;
+    const wanted = Math.round(lines.reduce((a, l) => a + l.quantity, 0) * 10_000) / 10_000;
+    await this.record(ctx, ENTITY.transfer, id, 'updated',
+      held >= wanted ? `Transfer ${t.name}: all stock reserved` : held > 0 ? `Transfer ${t.name}: stock partly reserved (${held} of ${wanted})` : `Transfer ${t.name}: no free stock to reserve yet`);
+    return this.get(ctx, id);
+  }
+
+  /** Give the held stock back (it becomes free for other orders). */
+  async unreserve(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const t = await this.editable(ctx, conn, scope, id);
+    await conn.transaction((m: Queryable) => this.releaseTransfer(m, id));
+    await this.record(ctx, ENTITY.transfer, id, 'updated', `Transfer ${t.name}: reserved stock released`);
+    return this.get(ctx, id);
   }
 
   /** Everything the printable delivery slip, picking list and packing slip (A4) show. */
@@ -411,6 +438,7 @@ export class TransfersService extends InventoryBase {
       `UPDATE inventory_moves SET ${cols.map((c, i) => `${c} = $${i + 1}`).join(', ')}, updated_at = now() WHERE id = $${cols.length + 1}`,
       [...cols.map((c) => row[c]), moveId],
     );
+    await this.rereserve(conn, transferId);
     return this.get(ctx, transferId);
   }
 
@@ -422,7 +450,20 @@ export class TransfersService extends InventoryBase {
     if (!move) throw new BadRequestException('That move is not part of this transfer');
     if (move.state !== 'draft') throw new BadRequestException('A picked move is in the ledger; do not cancel it');
     await conn.query(`UPDATE inventory_moves SET state = 'cancelled', updated_at = now() WHERE id = $1`, [moveId]);
+    await this.rereserve(conn, transferId);
     return this.get(ctx, transferId);
+  }
+
+  /** After a line changes or goes: release the holds and take them again for what the lines now need. */
+  private async rereserve(conn: Queryable & { transaction<R>(fn: (m: Queryable) => Promise<R>): Promise<R> }, transferId: string) {
+    const [held] = ((await conn.query(
+      `SELECT 1 AS x FROM inventory_reservations r JOIN inventory_moves mv ON mv.id = r.move_id WHERE mv.transfer_id = $1 LIMIT 1`, [transferId])) ?? []) as unknown[];
+    if (!held) return;
+    await conn.transaction(async (m: Queryable) => {
+      await this.releaseTransfer(m, transferId);
+      const [t] = await m.query(`SELECT * FROM inventory_transfers WHERE id = $1`, [transferId]);
+      if (t) await this.reserveTransfer(m, t as Record<string, unknown>);
+    });
   }
 
   /**
@@ -485,6 +526,11 @@ export class TransfersService extends InventoryBase {
   async validate(ctx: CatalogContext, id: string) {
     const { conn, scope } = await this.open(ctx);
     const t = await this.editable(ctx, conn, scope, id);
+    // Modules built on Inventory may stop it (Sales: a customer with overdue invoices).
+    const refusal = await this.hooks?.veto('inventory.transfer.validate', {
+      tenantId: ctx.tenantId, ctx, conn, transferId: id, transferType: String(t.transfer_type), step: (t.step as string | null) ?? null, name: String(t.name),
+    });
+    if (refusal) throw new BadRequestException(refusal);
     // A delivery at a warehouse that picks first gets its Pick (and Pack) now and waits for them.
     const planned = await this.waitOrPlan(ctx, conn, t, (fn) => conn.transaction(fn));
     if (planned) return { ...(await this.get(ctx, id)), planned };
@@ -565,6 +611,17 @@ export class TransfersService extends InventoryBase {
       && goesThroughTransit(t, (await this.settingsFor(conn, (t.company_id as string | null) ?? null)).transit_between_warehouses);
     let next = null as { id: string; name: string; step: string } | null;
     await conn.transaction(async (m: Queryable) => {
+      // Reserved stock is released just before it moves; a line with no source of its own is taken
+      // from where it was held.
+      const heldAt = await this.releaseTransfer(m, id);
+      for (const lm of ledger) {
+        const src = heldAt.get(lm.id);
+        if (!src || lm.from_location_id || !(SIDES[String(t.transfer_type)] ?? []).includes('from') || t.step === 'ship') continue;
+        lm.from_location_id = src.location_id;
+        if (!lm.lot_id && src.lot_id) lm.lot_id = src.lot_id;
+        await m.query(`UPDATE inventory_moves SET from_location_id = $1, lot_id = COALESCE(lot_id, $2), updated_at = now() WHERE id = $3`,
+          [src.location_id, src.lot_id, lm.id]);
+      }
       for (const x of leftOut) await m.query(`UPDATE inventory_moves SET state = 'cancelled', updated_at = now() WHERE id = $1`, [x.id]);
       for (const x of shortened) await m.query(`UPDATE inventory_moves SET quantity = $1, updated_at = now() WHERE id = $2`, [x.quantity, x.id]);
       const transitLocation = transit ? await this.routes!.transitLocation(m, String(t.from_warehouse_id), ctx.user?.sub) : null;
@@ -644,8 +701,13 @@ export class TransfersService extends InventoryBase {
       await m.query(`UPDATE inventory_transfers SET state = 'cancelled', updated_by = $1, updated_at = now() WHERE id = $2`,
         [ctx.user?.sub ?? null, id]);
       await m.query(`UPDATE inventory_moves SET state = 'cancelled', updated_at = now() WHERE transfer_id = $1 AND state <> 'done'`, [id]);
+      await this.releaseTransfer(m, id);
       // A chain is cancelled as a whole: nothing is left waiting for a step that will never come.
       if (this.routes) alsoCancelled = await this.routes.cancelChain(m, t as Record<string, unknown>, ctx.user?.sub);
+      if (t.chain_id) {
+        const others = ((await m.query(`SELECT id FROM inventory_transfers WHERE chain_id = $1 AND id <> $2 AND state = 'cancelled'`, [t.chain_id, id])) ?? []) as { id: string }[];
+        for (const o of others) await this.releaseTransfer(m, o.id);
+      }
     });
     await this.record(ctx, ENTITY.transfer, id, 'note', `Transfer ${t.name} cancelled${alsoCancelled.length ? ` with ${alsoCancelled.join(', ')}` : ''}`);
     return this.get(ctx, id);
@@ -662,7 +724,11 @@ export class TransfersService extends InventoryBase {
     if (t.state === 'done') {
       throw new BadRequestException('A done transfer is in the stock ledger and cannot be deleted; cancel it instead');
     }
-    await conn.query(`DELETE FROM inventory_transfers WHERE id = $1`, [id]);
+    await conn.transaction(async (m: Queryable) => {
+      // Give held stock back before the lines (and their holds) go.
+      await this.releaseTransfer(m, id);
+      await m.query(`DELETE FROM inventory_transfers WHERE id = $1`, [id]);
+    });
     await this.record(ctx, ENTITY.transfer, id, 'deleted', `Transfer ${t.name} deleted (not yet posted)`);
     return { id, deleted: true };
   }
@@ -763,7 +829,16 @@ export class TransfersService extends InventoryBase {
       throw new BadRequestException(this.routes ? await this.routes.waitingMessage(conn, t) : `${t.name} is waiting for another operation`);
     }
     const routes = this.routes;
-    const planned = routes ? await inTransaction((m) => routes.planDelivery(m, t, ctx.user?.sub)) : null;
+    const planned = routes ? await inTransaction(async (m) => {
+      const p = await routes.planDelivery(m, t, ctx.user?.sub);
+      if (p) {
+        // The goods now leave storage on the Pick step: the holds move with them.
+        await this.releaseTransfer(m, t.id);
+        const [pick] = await m.query(`SELECT * FROM inventory_transfers WHERE id = $1`, [p.id]);
+        if (pick) await this.reserveTransfer(m, pick as Record<string, unknown>);
+      }
+      return p;
+    }) : null;
     if (planned) await this.record(ctx, ENTITY.transfer, t.id, 'updated', `Transfer ${t.name} waits for ${planned.name} (${planned.step})`);
     return planned;
   }

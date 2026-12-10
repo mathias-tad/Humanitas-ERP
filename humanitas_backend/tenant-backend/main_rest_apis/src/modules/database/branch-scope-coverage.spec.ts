@@ -30,6 +30,8 @@ const LISTS = [
   '20261209000008_inventory_stock_requests_scope.sql',
   // Humanitas-ERP only (standard-cost variances).
   '20261210000021_inventory_cost_variances_scope.sql',
+  // Humanitas-ERP only (stock reservations).
+  '20261210000041_inventory_reservations_scope.sql',
 ];
 
 const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();

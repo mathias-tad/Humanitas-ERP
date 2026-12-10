@@ -256,6 +256,8 @@ export interface TransferMoveRow {
   package_name?: string | null;
   result_package_id?: string | null;
   result_package_name?: string | null;
+  /** How much of the line is held for this transfer (reservations). */
+  reserved_quantity?: string | number;
 }
 
 export interface TransferRow {
@@ -290,6 +292,20 @@ export interface TransferDetail extends TransferRow {
   planned?: { id: string; name: string; step: NonNullable<TransferRow['step']> } | null;
   /** Mark done: the next step, now ready. */
   next?: { id: string; name: string; step: NonNullable<TransferRow['step']> } | null;
+  /** How much of the stock it takes out is held for it (featureslist §4). */
+  availability?: { status: 'not_applicable' | 'available' | 'partial' | 'waiting'; reserved: number; quantity: number };
+}
+
+export const AVAILABILITY_LABELS = { available: 'Stock reserved', partial: 'Partly reserved', waiting: 'Waiting for stock' } as const;
+
+/** Check availability (hold free stock) or give it back. */
+export function useReserveTransfer() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, release }: { id: string; release?: boolean }) =>
+      api.post<TransferDetail>(`/inventory/transfers/${id}/${release ? 'unreserve' : 'reserve'}`),
+    onSuccess: invalidate,
+  });
 }
 
 export interface TransferInput {
