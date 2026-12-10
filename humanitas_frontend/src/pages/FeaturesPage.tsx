@@ -33,7 +33,9 @@ import {
     Boxes,
     ShoppingCart,
     Store,
-    Receipt
+    Receipt,
+    Truck,
+    Sprout
 } from "lucide-react";
 import { Boxes as FeatureBoxesIcon, Command as FeatureCommandIcon } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -200,6 +202,40 @@ export default function FeaturesPage() {
                 "Cash drawer opening/closing floats with end-of-day X/Z shift reconciliation",
                 "Instant inventory deduction and automated revenue ledger postings",
                 "Multi-terminal branch management with cashier session permission locks"
+            ]
+        },
+        {
+            id: "fleet",
+            group: "erp",
+            title: "Fleet, GPS Telematics & Vehicle Rental",
+            badge: "Roadmap · Fleet Module",
+            badgeColor: "bg-sky-500/10 text-sky-600 border-sky-500/20",
+            icon: <Truck className="w-8 h-8 text-sky-600" />,
+            description: "A separate Fleet module for cars, trucks, buses, motorbikes, three-wheelers and construction equipment, electric or fuel, with live GPS tracking and rental by the hour, day, week or month.",
+            features: [
+                "Vehicle and equipment registry by type and powertrain (petrol, diesel, electric, hybrid) with documents and expiry alerts",
+                "Live GPS map, trip replay, geofences, driver safety scores and alerts from 200+ tracker models",
+                "EV battery, charging sessions and OCPP chargers; fuel level, theft detection and engine diagnostics",
+                "Maintenance plans by days, km or engine hours, whichever comes first",
+                "Rentals with hourly, daily, weekly, monthly and per-km prices, operators, timesheets, check-out/check-in photos and deposits",
+                "Safe remote immobilization only when the vehicle has stopped, fully audited"
+            ]
+        },
+        {
+            id: "agriculture",
+            group: "erp",
+            title: "Agriculture, Livestock & Smart Farming",
+            badge: "Roadmap · Agriculture Module",
+            badgeColor: "bg-lime-500/10 text-lime-700 border-lime-500/20",
+            icon: <Sprout className="w-8 h-8 text-lime-700" />,
+            description: "A separate Agriculture module for any farm: crops, greenhouses, coffee and other plantations, dairy, livestock, poultry, fish and bees, with IoT sensors and simple offline mobile apps.",
+            features: [
+                "Farm-type setup wizard that shows only the screens a dairy, crop, poultry or mixed farm needs",
+                "Mapped fields and barns, crop plans, field tasks, spraying records and harvests per lot",
+                "Animal register, breeding, health, feeding, weights and milk recording per cow",
+                "Outgrower and cooperative intake, input credit and mobile money payments",
+                "Traceability and certifications including GlobalG.A.P., organic and EUDR plot geolocation",
+                "IoT weather stations, soil moisture, irrigation control, greenhouse climate and livestock collars"
             ]
         },
 

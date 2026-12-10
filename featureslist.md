@@ -47,13 +47,15 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 33. MCP & Open AI Connectivity | 10 | 0 | 10 | 0% |
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
-| 36. Fleet Management & GPS Telematics | 10 | 0 | 10 | 0% |
+| 36. Fleet Management, GPS Telematics & Vehicle Rental | 72 | 0 | 72 | 0% |
 | 37. Quality Guardrails & Regression Prevention | 23 | 5 | 18 | 22% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 26 | 35 | 43% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
-| **TOTAL** | **1313** | **675** | **638** | **51%** |
+| 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
+| 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
+| **TOTAL** | **1443** | **675** | **768** | **47%** |
 
 ---
 
@@ -65,7 +67,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 - communications are built in — chat, voice and video calls, VoIP, an AI contact center — and every module can use them;
 - users finish any related task without leaving the page they are on.
 
-**Who it is for.** SMEs to enterprises, manufacturers and industrial-park plants, retail and restaurants (POS), distributors and wholesalers, phone- and call-center-driven sellers, field sales teams, logistics and fleet operators, multi-company groups.
+**Who it is for.** SMEs to enterprises, manufacturers and industrial-park plants, retail and restaurants (POS), distributors and wholesalers, phone- and call-center-driven sellers, field sales teams, logistics and fleet operators, car and construction-equipment rental companies, farms, dairies, plantations and agricultural cooperatives, multi-company groups.
 
 **Product principles (apply to every module):**
 1. **Sell à la carte, run anywhere** — one, two or many modules; multi-tenant SaaS, dedicated cloud or customer-owned on-prem from one codebase (§28).
@@ -85,7 +87,8 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
   - calls in Discuss with SFU, guests, screen share and camera toggling.
 - **Where we go further:**
   - VoIP and AI as standard modules (Enterprise-only in Odoo);
-  - GPS telematics (Odoo Fleet has none);
+  - GPS telematics, EV and fuel vehicles and hourly/daily vehicle and equipment rental in one Fleet module (Odoo Fleet has no telematics);
+  - an Agriculture module for any farm type with IoT built in (§42, §43);
   - an MCP server, so customers can use any AI;
   - interaction timelines with recordings and AI transcripts;
   - local telecom and payment integrations;
@@ -109,7 +112,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 
 ## 🧱 Part B — How the Modules Fit Together
 
-- **Base modules** (Products, Inventory, Sales, POS, CRM, VoIP, Fleet, …) never import each other's code or tables, except a module they declare as a dependency in the module map (Inventory → Products, CRM → Contacts; AGENTS.md rule 30). Subscribing to a module brings its dependencies.
+- **Base modules** (Products, Inventory, Sales, POS, CRM, VoIP, Fleet, Agriculture, …) never import each other's code or tables, except a module they declare as a dependency in the module map (Inventory → Products, CRM → Contacts; AGENTS.md rule 30). Subscribing to a module brings its dependencies.
 - **Extension points**: a module built on another plugs into it through the base module's hooks (server `ModuleHooksService`, e.g. Inventory refuses to archive a product with stock) and slots (web `registerSlot`, e.g. the product form's Stock tab); the base module never imports it.
 - **Bridge modules** hold the cross-module logic and switch on automatically when every module they connect is active. For example, `pos_sales` turns on with POS + Sales, and `crm_voip` with CRM + VoIP.
 - **Shared platform services** are available to every module: the timeline (§30), communications (§31–32), the quick-create/drawer framework (§29), approvals, notifications, and the AI/MCP tool registry (§33).
@@ -1527,18 +1530,82 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 
 ---
 
-## 36. 🚗 Fleet Management & GPS Telematics (`/fleet`)
+## 36. 🚗 Fleet Management, GPS Telematics & Vehicle Rental (`/fleet`)
 
-- [ ] **Fleet core** (Odoo Fleet parity): vehicle registry (models, brands, categories, plate, VIN), documents (insurance, registration, inspection) with expiry alerts, driver/department assignment history, contracts (lease, insurance, service) with costs, odometer log, fuel log (cards and receipts), preventive maintenance by km/time/engine hours, tires, accidents/incidents, traffic fines.
-- [ ] **GPS device management**: tracker registry (IMEI, SIM, model, install date) and an ingestion gateway supporting 200+ tracker protocols through Traccar (open source, Apache 2.0) or direct decoders (Teltonika, Concox/GT06, Queclink, Coban, SinoTrack, phone apps via OsmAnd).
-- [ ] **Live tracking**: live map, trip history and playback, stops, geofences with enter/exit alerts, speeding, harsh braking/acceleration, idling, after-hours use, ignition status.
-- [ ] **Sensors and commands**: fuel level, temperature (cold chain), panic button, driver ID (RFID/iButton); remote immobilizer command — permissioned, confirmed and audited.
-- [ ] Driver behaviour scores and working hours.
-- [ ] Alerts in app, by SMS, email or automated VoIP call, with escalation rules.
-- [ ] Odometer updated from GPS automatically; maintenance scheduled automatically from mileage or engine hours.
-- [ ] Cost analytics: total cost of ownership per vehicle, fuel efficiency, utilization, cost per km, fuel-theft detection.
-- [ ] Bridges: Delivery (live position, ETA), HRMS (drivers, licences), Fixed Assets/Accounting (costs, depreciation), Inventory (spare parts), Purchasing (service vendors).
-- [ ] Scale: time-series storage (TimescaleDB or partitioned tables) with retention policies; map provider choice (self-hosted OpenStreetMap for on-prem, Google/Mapbox for cloud).
+> One fleet module for every kind of vehicle and machine: cars, pickups, minibuses, buses, trucks and trailers, motorbikes, three-wheelers (Bajaj), heavy construction equipment (excavators, loaders, graders, dozers, cranes, rollers, concrete mixers), forklifts, tractors and generators. Each can be fuel (petrol/diesel), electric, hybrid or gas. It covers the fleet a company runs for itself and the vehicles and equipment it rents out by the hour, day, week, month or kilometre. Fleet is its own module like the others: sold alone or with other modules, with its own subscription, permissions, menus, web and mobile screens; it needs only Contacts, and everything else connects through bridges. Benchmark: Odoo Fleet + Rental (Odoo Fleet has no telematics) and dedicated GPS fleet platforms; the `fleet-tracker` demo (Ethiopian mock data) is the reference for screens and telemetry.
+
+- [ ] **Vehicle & equipment registry**:
+  - [ ] Types with their own fields and icons: car, SUV, pickup, minibus, bus, light/heavy truck, trailer, motorbike, three-wheeler, construction equipment, forklift, tractor, generator, other; custom types without code.
+  - [ ] Powertrain per vehicle: petrol, diesel, electric (BEV), hybrid/plug-in hybrid, CNG/LPG. Screens and maintenance plans adapt to it (fuel fields for fuel, battery fields for EV, both for hybrids).
+  - [ ] Plate (Ethiopian formats: AA/OR/AM/SN/DD … and code numbers), VIN/chassis and engine numbers (auto-uppercase, checked for duplicates), make, model, year, color, seats, payload, tank or battery capacity, tyre size.
+  - [ ] Meter type per asset: odometer (km), engine hours (construction equipment, tractors, generators) or both.
+  - [ ] Organization → branch → fleet group assignment (branch-scoped like every module), driver/operator and department assignment with history.
+  - [ ] Documents with expiry alerts: registration (libre), insurance, annual inspection (Bolo), road fund, operating licence, permits; files attached and shown on the vehicle.
+  - [ ] Add-vehicle wizard (details → registration and documents → assignment), edit, archive with reason (sold, scrapped, stolen, written off) and safe delete only when nothing refers to it.
+  - [ ] Vehicle page tabs: overview, live position, trips, fuel/energy, battery or engine health, maintenance, alerts and incidents, documents, costs, rentals; configurable list columns.
+- [ ] **Drivers & operators**:
+  - [ ] Driver/operator records linked to HRMS employees (or external), licence number, Ethiopian licence classes (Automobile, Public 1–3, Dry cargo 1–3, Liquid cargo, Motorcycle, Taxi, Special/construction machinery) with expiry alerts.
+  - [ ] Licence class checked against the vehicle type before assignment or rental check-out.
+  - [ ] Safety score (0–100) from speeding, harsh braking/acceleration/cornering, idling and night driving; trend charts and ranking; incident and fine history.
+  - [ ] Driver identification on start (RFID/iButton/driver app) and working-hours/rest tracking.
+- [ ] **GPS devices & telematics gateway**:
+  - [ ] Device registry: IMEI, serial, model, firmware, SIM (carrier, number, data plan), install date, assigned vehicle; status active/inactive/fault.
+  - [ ] Ingestion gateway for 200+ tracker protocols through Traccar (Apache 2.0) or direct decoders (Teltonika, Concox/GT06, Queclink, Coban, SinoTrack, Ruptela, phone apps via OsmAnd); shares the IoT hub (§43).
+  - [ ] Device health: network (4G/3G/2G), GNSS constellations in use (GPS/GLONASS/Galileo/BeiDou), satellites, backup battery, last message, reporting interval setting, OTA/FOTA firmware update status.
+  - [ ] Security events: GPS jamming/spoofing, device tamper or power cut, shock/crash detection.
+  - [ ] CAN bus / OBD-II data where the tracker supports it (odometer, fuel used, RPM, engine temperature, DTC codes, EV battery data from the BMS).
+- [ ] **Live tracking & trips**:
+  - [ ] Live map of all vehicles with distinct icons per type and powertrain, colour by status (moving, idle, parked, offline), clustering, search by plate/driver, filters by status, type, branch and fleet.
+  - [ ] Vehicle panel: speed, coordinates, address, last contact, ignition, fuel level or battery %, driver, current trip.
+  - [ ] Map layers (street, satellite, terrain) with self-hosted OpenStreetMap for on-prem and Google/Mapbox for cloud; geofence overlays.
+  - [ ] Trips detected automatically from ignition and movement: start/end address, distance, duration, max/avg speed, idle time, stops.
+  - [ ] Route replay with play/pause/speed, speed-coloured route, stop and idle markers, road-matched routes; speed profile chart.
+  - [ ] Route deviation against a planned route, trip comparison and CSV/PDF export.
+- [ ] **Geofences & rules**:
+  - [ ] Draw circle and polygon geofences on the map (sites, depots, customers, no-go zones), assign to vehicles or groups.
+  - [ ] Enter/exit, dwell-time and time-window rules (e.g. outside working hours, weekend use), per-geofence speed limits.
+- [ ] **Electric vehicles**:
+  - [ ] State of charge, state of health, range estimate, battery capacity, voltage, current and temperature, charging status.
+  - [ ] Charging sessions (start/end SOC, kWh, duration, location, cost in ETB per kWh); home, depot and public charging.
+  - [ ] Depot charger management over OCPP 1.6/2.0.1 (chargers, connectors, start/stop, smart charging by tariff and departure time).
+  - [ ] Battery degradation trend, cell temperature/voltage heat map where the BMS sends it, range prediction for a planned trip, low-battery alerts.
+- [ ] **Fuel vehicles**:
+  - [ ] Fuel level from sensors (single or dual tank), refuel and drain detection, fuel theft alerts matched against fuel receipts.
+  - [ ] Fuel log from fuel cards, receipts and the driver app (litres, ETB/L, station, odometer); consumption per 100 km or per engine hour against the expected rate.
+  - [ ] Engine diagnostics: RPM, engine load and temperature, DTC fault codes with descriptions.
+- [ ] **Maintenance**:
+  - [ ] Service plans per vehicle type and powertrain (fuel: oil and filters, spark plugs, timing belt, transmission; EV: HV battery check, coolant, 12 V battery, firmware; all: brakes, tyres, alignment, Bolo), triggered by whichever comes first of days, km or engine hours.
+  - [ ] Status per plan: overdue, due today, due soon, on track, never serviced, with progress bars and alerts; due list on the overview.
+  - [ ] Service log (date, meter reading, cost, workshop, technician, parts from Inventory, notes) that resets the plan and shows the next due date and meter.
+  - [ ] Work orders for the in-house workshop, tyre records (position, tread, rotation), accidents and repairs, warranty claims.
+  - [ ] Meters updated from GPS/CAN automatically.
+- [ ] **Remote commands**:
+  - [ ] Immobilize and restore engine, door lock/unlock, buzzer, request position, by GPRS or SMS fallback. Permissioned, confirmed, audited.
+  - [ ] Safe engine cut: the cut is held until the vehicle has stopped (speed 0); command history with status (pending, delivered, done, failed).
+- [ ] **Alerts & notifications**:
+  - [ ] Speeding, harsh driving, idling, geofence, after-hours use, low fuel/battery, fuel drain, offline, tamper, jamming, crash, panic button, maintenance and document expiry.
+  - [ ] Severity (critical, high, medium, low, info), acknowledge/resolve, filters, thresholds per alert type; in app, push, SMS, email or automated VoIP call, with escalation rules.
+- [ ] **Vehicle & equipment rental**:
+  - [ ] Rental catalogue of vehicles and equipment by class (economy car, SUV, minibus, truck, motorbike, excavator, loader …) with photos, specs and availability per branch.
+  - [ ] Price lists per class and customer: per hour, half day, day, week, month and per km; included km or hours with overage rates; weekend and seasonal rates; long-term lease rates.
+  - [ ] Construction equipment terms: with or without operator, minimum hours per day, standby/idle rate, engine-hour metering, mobilization/demobilization (transport) fees, fuel by owner or customer.
+  - [ ] Bookings with an availability calendar/Gantt per asset and class, overbooking prevention, buffer time for cleaning and inspection, one-way rentals between branches.
+  - [ ] Quotation → contract with terms, deposit and e-signature; customer KYC with Fayda national ID (§40) and driving licence check; blacklist.
+  - [ ] Check-out and check-in on the mobile app: meter readings, fuel/charge level, damage diagram with photos, accessories, signatures of both sides.
+  - [ ] Return charges calculated automatically: extra km/hours, late return, missing fuel/charge, damage, cleaning, traffic fines during the rental.
+  - [ ] Daily operator/equipment timesheets confirmed by the customer's site supervisor (signature or OTP) and billed from the approved hours.
+  - [ ] Invoicing through Sales/Invoicing (one-off, periodic or recurring for long rentals), deposits and refunds by telebirr, M-Pesa, bank or card; MoR e-invoice (§39).
+  - [ ] GPS on rented assets: live position for the owner, geofence alerts if the asset leaves the allowed area, and immobilization on non-payment (permissioned and only when stopped).
+  - [ ] Chauffeur-driven rentals and transfers with driver assignment.
+  - [ ] Online booking from the Online Store (§34) with deposit payment; contract renewal and return reminders.
+  - [ ] Rental reports: utilization and revenue per asset and class, idle assets, deposits held, damage cost recovery.
+- [ ] **Dashboards & reports**:
+  - [ ] Executive dashboard: total, moving, idle, parked and offline vehicles, active alerts, EV vs fuel split, distance, fuel and energy used, operating cost in ETB, maintenance due, branch distribution, 7-day activity; filters by period, powertrain, branch and fleet; mini-map.
+  - [ ] Reports: utilization, trips, fuel consumption, EV charging, driver performance, maintenance cost, total cost of ownership and cost per km/hour per vehicle; CSV/PDF export.
+- [ ] **Bridges & scale**:
+  - [ ] Bridges: Delivery (live position, ETA), HRMS (drivers, licences, hours), Accounting/Fixed Assets (costs, depreciation), Inventory (spare parts), Purchasing (service vendors, fuel), Sales (rental invoicing), Agriculture (tractors and farm machinery, §42).
+  - [ ] Time-series storage (TimescaleDB or partitioned tables) with retention policies; demo/simulation mode that moves vehicles and raises sample events for sales demos.
+  - [ ] Mobile app: driver app (trips, fuel log, inspections, check-out/check-in, alerts) and manager app (map, alerts, commands, approvals).
 
 ---
 
@@ -1752,3 +1819,85 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [ ] Auto-print on post / payment / delivery, number of copies, and a "COPY" or "REPRINT" mark on reprints (reprints logged).
   - [ ] Print queue with status (sent, printed, failed) and retry; printer health (paper out, offline).
   - [ ] Print permissions per document type (rule 27).
+
+---
+
+## 42. 🌾 Agriculture, Livestock & Smart Farming (`/agriculture`)
+
+> One simple module for any kind of farm anywhere in the world: crops, horticulture and greenhouses, flowers, coffee, tea and other plantations, dairy, beef, sheep and goats, poultry, pigs, fish, bees, forestry and mixed farms, from smallholders and cooperatives to large commercial and export farms. The setup wizard asks what the farm does and switches on only the screens it needs, so a dairy sees cows and milk and a vegetable farm sees fields and harvests. Benchmark: leading farm management systems (crop, livestock and dairy software) and Odoo community agriculture apps; Agriculture is its own module, sold alone or with others; it needs Products and Contacts, and everything else connects through bridges (§28, Part B).
+
+- [ ] **Farm setup & structure**:
+  - [ ] Farm-type wizard (crops, horticulture/greenhouse, plantation, dairy, beef, small ruminants, poultry, pigs, aquaculture, apiculture, forestry, mixed) that switches on the matching menus, templates and reports; more types can be added later.
+  - [ ] Farms → sites → fields/plots/blocks, greenhouses, barns/pens/sheds, ponds, apiaries and stores, each mapped on the map (draw boundaries, area calculated in hectares or local units).
+  - [ ] Soil records (type, pH, nutrients, lab tests), water sources and irrigation systems per field.
+  - [ ] Ownership/lease of land with lease payments, and units per country (hectare, acre, timad, kg, quintal, litre).
+- [ ] **Crops & field operations**:
+  - [ ] Crop and variety catalogue (from Products) with growing days, expected yield, spacing and seed rate; annual and perennial crops.
+  - [ ] Season planning: crop plan per field, rotation history and suggestions, planned inputs and budget per hectare.
+  - [ ] Crop cycles from land preparation to planting, growth stages, harvest and closing, with a timeline per field.
+  - [ ] Field tasks/work orders (ploughing, planting, fertilizing, spraying, weeding, irrigation, pruning, harvesting) with workers, machinery from Fleet, inputs used and time; mobile and offline.
+  - [ ] Input application records: product, rate, area, operator, weather, re-entry and pre-harvest intervals checked before harvest.
+  - [ ] Scouting: pests, diseases and weeds with photos, location and severity; AI identification from a photo and treatment suggestions.
+  - [ ] Harvest recording by field and lot (weight, grade, quality), yield per hectare against plan, post-harvest handling, storage and losses.
+- [ ] **Plantations, horticulture & specialty crops**:
+  - [ ] Tree and bush crops (coffee, tea, fruit, cocoa, enset, khat): blocks, planting year, tree counts, replanting, yield per tree.
+  - [ ] Coffee: cherry intake from own farms and outgrowers, washing/drying station processing, grades and cup scores, lots for export (ECX/direct export documents).
+  - [ ] Greenhouses and flower farms: beds and bays, stem counts, cuts per day, grading, cold-room and export packing.
+- [ ] **Livestock (all species)**:
+  - [ ] Animal register per animal or per group/herd: species, breed, tag/RFID, sex, birth date, parents, origin, photos, location/pen, status (active, sold, dead, culled).
+  - [ ] Movements: births, purchases, transfers between pens or farms, sales and deaths with reasons; head counts that always reconcile.
+  - [ ] Breeding: heat detection, AI/natural service with sire, pregnancy checks, expected calving/lambing/farrowing, birth records, genealogy and inbreeding check.
+  - [ ] Health: treatments, vaccinations and deworming schedules, vet visits, diagnoses, medicine stock from Inventory, withdrawal periods that block milk or meat sale.
+  - [ ] Weights and growth: weighing sessions (scale integration), daily gain, body condition score.
+  - [ ] Feeding: rations and feed formulas per group, feed stock and consumption, cost per head per day.
+- [ ] **Dairy**:
+  - [ ] Milk recording per cow per milking (manual, milk meter or parlour integration), lactation curves, days in milk, dry-off planning.
+  - [ ] Milk quality: fat, protein, SCC, bacteria tests; mastitis cases and discarded milk.
+  - [ ] Milk collection from smallholders and collection centres: litres per supplier per shift, quality testing, chilling, payments by quality and volume through telebirr/M-Pesa.
+  - [ ] Bulk tank level and temperature, sales to processors, processing bridge to Manufacturing (yoghurt, butter, cheese).
+- [ ] **Poultry, pigs, fish & bees**:
+  - [ ] Poultry flocks (broilers, layers, breeders): placement, daily mortality, feed and water, weights, FCR, egg production and grading, vaccination programme.
+  - [ ] Pig units: sows and litters, weaning, growing/finishing batches, FCR.
+  - [ ] Aquaculture: ponds/cages, stocking, feeding, sampling weights, water quality (oxygen, temperature, pH, ammonia), harvest.
+  - [ ] Apiculture: apiaries and hives, inspections, honey and wax harvests.
+- [ ] **Outgrowers, cooperatives & contract farming**:
+  - [ ] Farmer/member register with farm locations, household data and Fayda ID; groups and cooperatives.
+  - [ ] Input credit (seed, fertilizer, feed, services) recovered from deliveries; contract prices and quotas.
+  - [ ] Produce intake at collection points with weighing, grading and receipts; payments and dividends by mobile money.
+  - [ ] SMS/USSD and voice channels (§32) for farmers without smartphones: advisories, prices, payment notices.
+- [ ] **Traceability & compliance**:
+  - [ ] Lot traceability from field or animal to sale (with Inventory lots); recall in one click.
+  - [ ] Certifications: GlobalG.A.P., organic, Rainforest Alliance, Fairtrade; audit checklists and records.
+  - [ ] EU Deforestation Regulation (EUDR): plot geolocation and polygons for coffee and other covered products, due-diligence statements per export lot.
+  - [ ] Spray and medicine records, MRL checks, animal identification and movement records for veterinary authorities.
+- [ ] **Smart farming & IoT** (through the IoT hub, §43):
+  - [ ] Weather stations and forecasts per farm; rainfall, temperature, humidity, wind, evapotranspiration.
+  - [ ] Soil moisture, temperature and EC sensors driving irrigation advice and automatic irrigation control (valves, pumps) with schedules and manual override.
+  - [ ] Greenhouse climate monitoring and control (temperature, humidity, CO₂, light, vents, fans, misting).
+  - [ ] Livestock wearables: collars and ear tags for activity, rumination, heat and health alerts, location of grazing animals.
+  - [ ] Milk meters, scales, feed bin and water tank levels, cold rooms and milk tank temperatures, barn ventilation and poultry house climate.
+  - [ ] Satellite and drone imagery: NDVI crop health maps per field, problem zones, variable-rate prescriptions.
+  - [ ] Alerts and automation rules (e.g. frost warning, tank too warm, cow in heat, pond oxygen low) by push, SMS or voice call.
+- [ ] **Farm finance, labour & planning**:
+  - [ ] Costs and margins per field, crop, herd, flock, season and hectare/head/litre/kg; budget vs actual.
+  - [ ] Biological assets (IAS 41/IFRS) valuation and growth recorded in Accounting.
+  - [ ] Seasonal and casual workers: attendance from the mobile app, piece-rate pay (per kg picked, per row) into payroll through HRMS.
+  - [ ] AI: yield and milk forecasts, disease and pest risk from weather, feed and input planning.
+- [ ] **Experience & bridges**:
+  - [ ] Simple mobile app that works offline for field and barn staff (tasks, scanning tags, recording milk, weights, treatments, harvests), in local languages.
+  - [ ] Dashboards per farm type (crop calendar, herd and milk overview, flock performance) and reports with export.
+  - [ ] Bridges: Inventory (inputs, feed, medicine, produce stock), Purchasing, Sales (produce, milk, livestock), Accounting, HRMS, Fleet (tractors, machinery, engine hours), Manufacturing (agro-processing), Delivery.
+
+---
+
+## 43. 📡 IoT Hub & Device Integration (`/iot`)
+
+> A shared platform service that connects sensors, machines and controllers to every module (Agriculture, Fleet, Manufacturing, Inventory cold chain), on cloud or on-prem.
+
+- [ ] Device registry with types, models, location, owner module and record (field, barn, vehicle, machine, warehouse), status and last message.
+- [ ] Protocols: MQTT, HTTP/webhooks, LoRaWAN (through ChirpStack or The Things Stack), Modbus TCP/RTU and OPC UA through an edge gateway, BLE readers; secure per-device credentials.
+- [ ] Time-series storage of readings with retention policies, charts and export.
+- [ ] Rule engine: thresholds, time windows and combinations that raise alerts, create tasks or send commands, configured without code.
+- [ ] Commands to actuators (valves, pumps, relays) with permissions, confirmation and audit.
+- [ ] Edge gateway that keeps working offline and syncs when the connection returns.
+- [ ] Device health: battery, signal, firmware and offline alerts.
