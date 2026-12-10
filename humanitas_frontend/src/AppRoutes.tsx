@@ -168,6 +168,8 @@ const InventoryTransitPage = lazy(() => import("./pages/inventory/TransitPage"))
 const InventoryForecastPage = lazy(() => import("./pages/inventory/ForecastPage"));
 const InventoryBatchesPage = lazy(() => import("./pages/inventory/BatchesPage"));
 const InventoryBatchDetailPage = lazy(() => import("./pages/inventory/BatchDetailPage"));
+const InventoryStockRequestsPage = lazy(() => import("./pages/inventory/StockRequestsPage"));
+const InventoryStockRequestPage = lazy(() => import("./pages/inventory/StockRequestPage"));
 const InventoryMovementsPage = lazy(() => import("./pages/inventory/MovementsPage"));
 const InventoryStocktakesPage = lazy(() => import("./pages/inventory/StocktakesPage"));
 const InventoryLotsPage = lazy(() => import("./pages/inventory/LotsPage"));
@@ -686,6 +688,8 @@ function AppRoutes() {
         <Route path="/inventory/transit" element={<PermissionRoute module="inventory" permission="view_transfers"><InventoryTransitPage /></PermissionRoute>} />
         <Route path="/inventory/batch-transfers" element={<PermissionRoute module="inventory" permission="view_batch_transfers"><InventoryBatchesPage /></PermissionRoute>} />
         <Route path="/inventory/batch-transfers/:id" element={<PermissionRoute module="inventory" permission="view_batch_transfers"><InventoryBatchDetailPage /></PermissionRoute>} />
+        <Route path="/inventory/stock-requests" element={<PermissionRoute module="inventory" permission="view_stock_requests"><InventoryStockRequestsPage /></PermissionRoute>} />
+        <Route path="/inventory/stock-requests/:id" element={<PermissionRoute module="inventory" permission="view_stock_requests"><InventoryStockRequestPage /></PermissionRoute>} />
         <Route path="/inventory/forecast/:productId" element={<PermissionRoute module="inventory" permission="view_stock"><InventoryForecastPage /></PermissionRoute>} />
         <Route path="/inventory/movements" element={<PermissionRoute module="inventory" permission="view_stock"><InventoryMovementsPage /></PermissionRoute>} />
         <Route path="/inventory/stocktakes" element={<PermissionRoute module="inventory" permission="view_stocktakes"><InventoryStocktakesPage /></PermissionRoute>} />

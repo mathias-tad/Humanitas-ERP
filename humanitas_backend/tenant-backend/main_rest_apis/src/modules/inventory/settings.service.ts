@@ -19,6 +19,7 @@ export const NUMBERED_KINDS: { kind: string; label: string; defaultPrefix: strin
   { kind: 'lot', label: 'Lots without a product prefix', defaultPrefix: 'LOT/' },
   { kind: 'batch', label: 'Batch transfers', defaultPrefix: 'BATCH/' },
   { kind: 'wave', label: 'Wave transfers', defaultPrefix: 'WAVE/' },
+  { kind: 'request', label: 'Stock requests', defaultPrefix: 'WH/REQ/' },
 ];
 
 const SETTING_COLUMNS = ['default_costing_method', 'default_removal_strategy', 'allow_negative_stock', 'expiry_warn_days', 'low_stock_alert',
@@ -159,6 +160,7 @@ export class InventorySettingsService extends InventoryBase {
       lot: `SELECT 1 FROM inventory_lots WHERE name = $1 AND company_id IS NOT DISTINCT FROM $2 LIMIT 1`,
       batch: `SELECT 1 FROM inventory_batches WHERE name = $1 AND company_id IS NOT DISTINCT FROM $2 LIMIT 1`,
       wave: `SELECT 1 FROM inventory_batches WHERE name = $1 AND company_id IS NOT DISTINCT FROM $2 LIMIT 1`,
+      request: `SELECT 1 FROM inventory_stock_requests WHERE name = $1 AND company_id IS NOT DISTINCT FROM $2 LIMIT 1`,
     };
     const rows = await conn.query(sql[kind], [name, company]);
     return rows.length > 0;

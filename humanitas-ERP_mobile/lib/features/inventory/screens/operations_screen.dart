@@ -4,9 +4,12 @@ import 'package:printing/printing.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/scanner/scanner_settings.dart';
+import '../../products/widgets/barcode_capture_screen.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/operation_models.dart';
 import '../providers/operations_providers.dart';
+import '../services/operation_scan_matcher.dart';
 import '../services/transfer_pdf_builder.dart';
 
 /// To do (Home -> Quick Actions -> To do): the receipts, picks, packs, stores and deliveries that
@@ -138,6 +141,143 @@ class OperationDetailScreen extends ConsumerStatefulWidget {
 
 class _OperationDetailScreenState extends ConsumerState<OperationDetailScreen> {
   bool _busy = false;
+  String? _activeLocationCode;
+  final Map<String, double> _pickedByLine = {};
+  final Map<String, bool> _allowOverByLine = {};
+  final Map<String, String> _assignedLots = {};
+  final TextEditingController _wedgeCtrl = TextEditingController();
+  final FocusNode _wedgeFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _wedgeCtrl.dispose();
+    _wedgeFocus.dispose();
+    super.dispose();
+  }
+
+  void _snack(String message, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: error ? AppColors.error : null),
+    );
+  }
+
+  String _fmtQty(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  Future<void> _scanLoop(OperationDetail d, bool canEdit) async {
+    for (;;) {
+      if (!mounted) return;
+      final code = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          builder: (_) => BarcodeCaptureScreen(
+            title: _activeLocationCode == null ? 'Scan barcode' : 'Scanning from $_activeLocationCode',
+          ),
+        ),
+      );
+      if (code == null || !mounted) return;
+      await _handleScan(code, d, canEdit);
+    }
+  }
+
+  Future<bool> _savePicked(String transferId, String moveId, double qty, {bool allowOver = false, String? lotName}) async {
+    try {
+      await ref.read(operationsRepositoryProvider).setMovePicked(transferId, moveId, qty, allowOver: allowOver, lotName: lotName);
+      return true;
+    } catch (e) {
+      if (mounted) _snack(e.toString(), error: true);
+      return false;
+    }
+  }
+
+  /// Before Mark done: when something was scanned and some lines are short (or not scanned at all),
+  /// ask whether to move only what was picked (the rest is left for a backorder) or everything planned.
+  /// Returns false when the person cancels.
+  Future<bool> _confirmPicked(OperationDetail d) async {
+    if (_pickedByLine.isEmpty) return true;
+    final short = d.lines.where((l) => currentPicked(l, _pickedByLine) < l.quantity).toList();
+    if (short.isEmpty) return true;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Some lines are short'),
+        content: Text([
+          for (final l in short) '${l.productName}: ${_fmtQty(currentPicked(l, _pickedByLine))} / ${_fmtQty(l.quantity)}',
+        ].join('\n')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Keep picking')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'all'), child: const Text('Move everything planned')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'picked'), child: const Text('Move what was picked')),
+        ],
+      ),
+    );
+    if (choice == null) return false;
+    for (final l in short) {
+      // 'picked': unscanned lines are left out (0) and short ones move what was scanned; 'all': as planned.
+      final qty = choice == 'all' ? l.quantity : currentPicked(l, _pickedByLine);
+      _pickedByLine[l.id] = qty;
+    }
+    return true;
+  }
+
+  Future<void> _handleScan(String rawCode, OperationDetail d, bool canEdit) async {
+    final res = matchOperationScan(rawCode, d.lines, _pickedByLine, activeLocationCode: _activeLocationCode);
+    switch (res) {
+      case ScanMatchLocation():
+        setState(() => _activeLocationCode = res.locationCode);
+        _snack('Scanning from ${res.locationCode}');
+      case ScanMatchPackage():
+        setState(() {
+          for (final l in res.lines) {
+            _pickedByLine[l.id] = l.quantity;
+          }
+        });
+        if (canEdit) {
+          for (final l in res.lines) {
+            await _savePicked(d.id, l.id, l.quantity);
+          }
+        }
+        if (mounted) _snack('Package ${res.packageName} picked');
+      case ScanMatchLotPick():
+        setState(() => _pickedByLine[res.line.id] = res.nextPicked);
+        if (canEdit) await _savePicked(d.id, res.line.id, res.nextPicked);
+        if (mounted) _snack('${res.line.productName} (${res.line.lotName}): ${_fmtQty(res.nextPicked)} / ${_fmtQty(res.line.quantity)}');
+      case ScanMatchProductPick():
+        setState(() => _pickedByLine[res.line.id] = res.nextPicked);
+        if (canEdit) await _savePicked(d.id, res.line.id, res.nextPicked);
+        if (mounted) _snack('${res.line.productName}: ${_fmtQty(res.nextPicked)} / ${_fmtQty(res.line.quantity)}');
+      case ScanMatchAssignLot():
+        // The lot is saved on the line (it must exist for the product); one unit is picked with it.
+        final next = currentPicked(res.line, _pickedByLine) + 1;
+        final saved = !canEdit || await _savePicked(d.id, res.line.id, next > res.line.quantity ? res.line.quantity : next, lotName: res.lotCode);
+        if (!saved || !mounted) return;
+        setState(() {
+          _assignedLots[res.line.id] = res.lotCode;
+          _pickedByLine[res.line.id] = next > res.line.quantity ? res.line.quantity : next;
+        });
+        _snack('Lot ${res.lotCode} set on ${res.line.productName}');
+      case ScanMatchWrongLocation():
+        _snack('${res.productName} is not in ${res.activeLocationCode}', error: true);
+      case ScanMatchOverScan():
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Over-scan warning'),
+            content: Text('${res.line.productName} is already at ${_fmtQty(res.line.quantity)}. Pick ${_fmtQty(res.nextPicked)} anyway?'),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep planned')),
+              FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Pick anyway')),
+            ],
+          ),
+        );
+        if (confirm != true || !mounted) return;
+        setState(() {
+          _pickedByLine[res.line.id] = res.nextPicked;
+          _allowOverByLine[res.line.id] = true;
+        });
+        if (canEdit) await _savePicked(d.id, res.line.id, res.nextPicked, allowOver: true);
+      case ScanMatchUnknown():
+        _snack('Unknown barcode: ${res.code}', error: true);
+    }
+  }
 
   Future<void> _run(Future<String> Function() action) async {
     setState(() => _busy = true);
@@ -174,10 +314,18 @@ class _OperationDetailScreenState extends ConsumerState<OperationDetailScreen> {
     final auth = ref.watch(authProvider);
     final detail = ref.watch(operationDetailProvider(widget.id));
     final loaded = detail.asData?.value;
+    final scannerSettings = ref.watch(scannerSettingsProvider);
+    final canEdit = auth.hasPermission('edit_transfers');
     return Scaffold(
       appBar: AppBar(
         title: Text(loaded?.name ?? 'Operation'),
         actions: [
+          if (loaded != null && !loaded.finished && !loaded.waiting)
+            IconButton(
+              icon: const Icon(Icons.qr_code_scanner),
+              tooltip: 'Scan barcode',
+              onPressed: _busy ? null : () => _scanLoop(loaded, canEdit),
+            ),
           if (loaded != null)
             PopupMenuButton<TransferPrintDoc>(
               icon: const Icon(Icons.print_outlined),
@@ -207,6 +355,35 @@ class _OperationDetailScreenState extends ConsumerState<OperationDetailScreen> {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
             children: [
               Text('${d.label} · ${d.state.replaceAll('_', ' ')}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              if (_activeLocationCode != null) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    label: Text('Scanning from $_activeLocationCode'),
+                    onDeleted: () => setState(() => _activeLocationCode = null),
+                  ),
+                ),
+              ],
+              if (!d.finished && !d.waiting && scannerSettings.hardwareScannerMode) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _wedgeCtrl,
+                  focusNode: _wedgeFocus,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    hintText: 'Scan barcode with hardware scanner…',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.qr_code_scanner, size: 18),
+                  ),
+                  onSubmitted: (v) {
+                    _wedgeCtrl.clear();
+                    _handleScan(v, d, canEdit);
+                    _wedgeFocus.requestFocus();
+                  },
+                ),
+              ],
               if (d.chain.length > 1) ...[
                 const SizedBox(height: 8),
                 Wrap(
@@ -239,9 +416,18 @@ class _OperationDetailScreenState extends ConsumerState<OperationDetailScreen> {
                 Card(
                   child: ListTile(
                     title: Text(l.productName),
-                    subtitle: Text([l.route, if (l.lotName != null) l.lotName!, if (l.needsLot) 'needs a lot/serial'].join(' · ')),
-                    trailing: Text(l.quantity == l.quantity.roundToDouble() ? l.quantity.toStringAsFixed(0) : l.quantity.toStringAsFixed(2),
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text([
+                      l.route,
+                      ?(_assignedLots[l.id] ?? l.lotName),
+                      if (l.needsLot && !_assignedLots.containsKey(l.id)) 'needs a lot/serial',
+                    ].join(' · ')),
+                    trailing: Text(
+                      '${_fmtQty(currentPicked(l, _pickedByLine))} / ${_fmtQty(l.quantity)}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: currentPicked(l, _pickedByLine) >= l.quantity ? AppColors.success : null,
+                      ),
+                    ),
                   ),
                 ),
               if (d.lines.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No lines.'))),
@@ -281,7 +467,24 @@ class _OperationDetailScreenState extends ConsumerState<OperationDetailScreen> {
                 child: FilledButton.icon(
                   onPressed: _busy || d.lines.isEmpty
                       ? null
-                      : () => _run(() async => doneMessage(await ref.read(operationsRepositoryProvider).validate(d.id))),
+                      : () async {
+                          if (!await _confirmPicked(d)) return;
+                          await _run(() async {
+                            final repo = ref.read(operationsRepositoryProvider);
+                            for (final entry in _pickedByLine.entries) {
+                              await repo.setMovePicked(
+                                d.id,
+                                entry.key,
+                                entry.value,
+                                allowOver: _allowOverByLine[entry.key] ?? false,
+                              );
+                            }
+                            final message = doneMessage(await repo.validate(d.id));
+                            _pickedByLine.clear();
+                            _allowOverByLine.clear();
+                            return message;
+                          });
+                        },
                   icon: _busy
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.check_circle_outline),

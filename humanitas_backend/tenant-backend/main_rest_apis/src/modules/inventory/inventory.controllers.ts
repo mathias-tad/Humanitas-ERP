@@ -17,7 +17,7 @@ import { TransfersService } from './transfers.service';
 import { TransitService } from './transit.service';
 import {
   AdjustStockDto, CreateLocationDto, CreateTransferDto, CreateWarehouseDto, ListLocationsQueryDto,
-  ListStockQueryDto, ListTransfersQueryDto, ListWarehousesQueryDto, AddMoveDto, UpdateLocationDto,
+  ListStockQueryDto, ListTransfersQueryDto, ListWarehousesQueryDto, AddMoveDto, SetMovePickedDto, UpdateLocationDto,
   UpdateTransferDto, UpdateWarehouseDto,
 } from './dto/inventory.dto';
 
@@ -271,6 +271,15 @@ export class InventoryTransfersController {
     @Param('moveId', ParseUUIDPipe) moveId: string, @Body() dto: AddMoveDto,
   ) {
     return hideMoney(req, await this.transfers.updateMove(catalogContext(req), id, moveId, dto));
+  }
+
+  @Patch(':id/moves/:moveId/picked')
+  @RequirePermissions(T.edit)
+  async setMovePicked(
+    @Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string,
+    @Param('moveId', ParseUUIDPipe) moveId: string, @Body() dto: SetMovePickedDto,
+  ) {
+    return hideMoney(req, await this.transfers.setMovePicked(catalogContext(req), id, moveId, dto));
   }
 
   @Delete(':id/moves/:moveId')

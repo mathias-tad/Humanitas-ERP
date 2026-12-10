@@ -13,6 +13,8 @@ import { TransitService } from './transit.service';
 import { ForecastService } from './forecast.service';
 import { BatchesService } from './batches.service';
 import { InventoryBatchesController } from './batches.controller';
+import { StockRequestsService } from './requests.service';
+import { InventoryStockRequestsController } from './requests.controller';
 import { InventoryForecastController } from './forecast.controller';
 import { WarehousesService } from './warehouses.service';
 import { StockService } from './stock.service';
@@ -51,10 +53,10 @@ import { registerInventoryHooks } from './inventory.hooks';
     InventoryStocktakesController, InventoryLotsController, InventoryTrackingController, InventoryTransferLotsController,
     InventoryReplenishmentController, InventoryScrapController, InventorySettingsController, InventoryOverviewController,
     InventoryReportsController, InventoryRoutesController, InventoryPutawayController, InventoryOperationsController,
-    InventoryPackagesController, InventoryTransferPackagesController, InventoryTransitController, InventoryForecastController, InventoryBatchesController,
+    InventoryPackagesController, InventoryTransferPackagesController, InventoryTransitController, InventoryForecastController, InventoryBatchesController, InventoryStockRequestsController,
   ],
   providers: [WarehousesService, StockService, TransfersService, StocktakesService, LotsService, ReplenishmentService, ScrapService, InventorySettingsService,
-    InventoryOverviewService, InventoryReportsService, InventoryRoutesService, InventoryPackagesService, TransitService, ForecastService, BatchesService, ValuationClient],
+    InventoryOverviewService, InventoryReportsService, InventoryRoutesService, InventoryPackagesService, TransitService, ForecastService, BatchesService, StockRequestsService, ValuationClient],
   exports: [WarehousesService, StockService, TransfersService, StocktakesService, LotsService, ReplenishmentService, ScrapService],
 })
 export class InventoryModule implements OnModuleInit {

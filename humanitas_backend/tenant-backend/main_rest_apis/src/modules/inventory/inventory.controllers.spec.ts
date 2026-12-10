@@ -18,6 +18,7 @@ import { InventoryOperationsController, InventoryPutawayController, InventoryRou
 import { InventoryPackagesController, InventoryTransferPackagesController } from './packages.controller';
 import { InventoryBatchesController } from './batches.controller';
 import { InventoryForecastController } from './forecast.controller';
+import { InventoryStockRequestsController } from './requests.controller';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ALL_INVENTORY_PERMISSIONS } from './inventory.permissions';
@@ -32,7 +33,7 @@ const controllers = [
   InventoryLotsController, InventoryTrackingController, InventoryTransferLotsController, InventoryReplenishmentController,
   InventoryScrapController, InventorySettingsController, InventoryOverviewController, InventoryReportsController,
   InventoryRoutesController, InventoryPutawayController, InventoryOperationsController,
-  InventoryPackagesController, InventoryTransferPackagesController, InventoryBatchesController, InventoryForecastController, InventoryTransitController,
+  InventoryPackagesController, InventoryTransferPackagesController, InventoryBatchesController, InventoryForecastController, InventoryTransitController, InventoryStockRequestsController,
 ];
 
 function handlers(cls: new (...args: never[]) => object) {
@@ -71,7 +72,7 @@ describe('Inventory AI knowledge (rules 20, 24.27)', () => {
   const sql = [base, ...['20261128000004_ai_knowledge_stocktakes.sql', '20261128000006_ai_knowledge_lots.sql', '20261128000008_ai_knowledge_replenishment.sql',
     '20261128000010_ai_knowledge_scrap.sql', '20261128000011_ai_knowledge_inventory_overview.sql',
     '20261129000001_ai_knowledge_inventory_reports.sql',
-    '20261129000002_inventory_routes_putaway.sql', '20261129000003_inventory_packages.sql', '20261209000004_inventory_batches.sql']
+    '20261129000002_inventory_routes_putaway.sql', '20261129000003_inventory_packages.sql', '20261209000004_inventory_batches.sql', '20261209000007_inventory_stock_requests.sql']
     .map((f) => readFileSync(join(dir, f), 'utf8'))].join('\n');
   it.each(ALL_INVENTORY_PERMISSIONS)('mentions the %s permission', (p) => expect(sql).toContain(`"${p}"`));
   it('describes every Inventory page with web and mobile steps', () => {
@@ -88,8 +89,9 @@ describe('Inventory AI knowledge (rules 20, 24.27)', () => {
     expect(sql).toContain("'/inventory/putaway'");
     expect(sql).toContain("'/inventory/packages'");
     expect(sql).toContain("'/inventory/batch-transfers'");
+    expect(sql).toContain("'/inventory/stock-requests'");
     expect(base.match(/"mobile": \[/g)).toHaveLength(6);
-    expect(sql.match(/"mobile": \[/g)).toHaveLength(16);
+    expect(sql.match(/"mobile": \[/g)).toHaveLength(17);
   });
 
   it('uses every permission it grants on some endpoint', () => {

@@ -444,6 +444,12 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "edit_batch_transfers", label: "Edit & Start Batches", group: "Batch Transfers", module: "inventory" },
   { id: "validate_batch_transfers", label: "Mark Batches Done", group: "Batch Transfers", module: "inventory" },
   { id: "cancel_batch_transfers", label: "Cancel Batches", group: "Batch Transfers", module: "inventory" },
+  // Stock requests between warehouses
+  { id: "view_stock_requests", label: "View Stock Requests", group: "Stock Requests", module: "inventory" },
+  { id: "create_stock_requests", label: "Create Stock Requests", group: "Stock Requests", module: "inventory" },
+  { id: "edit_stock_requests", label: "Edit & Submit Stock Requests", group: "Stock Requests", module: "inventory" },
+  { id: "approve_stock_requests", label: "Approve or Reject Stock Requests", group: "Stock Requests", module: "inventory" },
+  { id: "cancel_stock_requests", label: "Cancel Stock Requests", group: "Stock Requests", module: "inventory" },
   // Sales (featureslist §4)
   { id: "view_sales_orders", label: "View Quotations & Sales Orders", group: "Sales Orders", module: "sales" },
   { id: "create_sales_orders", label: "Create Quotations (and copy them)", group: "Sales Orders", module: "sales" },

@@ -40,6 +40,7 @@ import '../../inventory/screens/inventory_reports_screen.dart';
 import '../../inventory/screens/operations_screen.dart';
 import '../../inventory/screens/in_transit_screen.dart';
 import '../../inventory/screens/batches_screen.dart';
+import '../../inventory/screens/stock_requests_screen.dart';
 import '../../inventory/screens/packages_screen.dart';
 import '../../invoicing/screens/invoices_screen.dart';
 import '../../sales/screens/sales_orders_screen.dart';
@@ -69,6 +70,7 @@ class HomeScreen extends ConsumerWidget {
     final hasReorder = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_reorder_rules');
     final hasScrap = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_scrap');
     final hasBatches = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_batch_transfers');
+    final hasRequests = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_stock_requests');
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
@@ -327,6 +329,10 @@ class HomeScreen extends ConsumerWidget {
                 if (hasBatches)
                   _QuickActionItem(icon: Icons.layers_outlined, color: AppColors.primary, label: 'Batches', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BatchesScreen()));
+                  }),
+                if (hasRequests)
+                  _QuickActionItem(icon: Icons.move_up_outlined, color: AppColors.primary, label: 'Requests', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StockRequestsScreen()));
                   }),
                 if (hasPackages)
                   _QuickActionItem(icon: Icons.inventory_2_outlined, color: AppColors.primary, label: 'Packages', onTap: () {

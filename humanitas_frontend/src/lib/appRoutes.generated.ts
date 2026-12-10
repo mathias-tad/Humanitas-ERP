@@ -81,6 +81,8 @@ export const APP_ROUTES: string[] = [
   '/inventory/reports',
   '/inventory/scrap',
   '/inventory/settings',
+  '/inventory/stock-requests',
+  '/inventory/stock-requests/:id',
   '/inventory/stocktakes',
   '/inventory/transfers',
   '/inventory/transfers/:id/print',

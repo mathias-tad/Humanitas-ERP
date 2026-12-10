@@ -125,6 +125,17 @@ export const BATCH_PERMISSIONS = {
   cancel: 'cancel_batch_transfers',
 } as const;
 
+/** Stock requests between warehouses: ask, approve (creates the transfer), cancel. */
+export const STOCK_REQUEST_PERMISSIONS = {
+  view: 'view_stock_requests',
+  create: 'create_stock_requests',
+  /** Change a draft and submit it. */
+  edit: 'edit_stock_requests',
+  /** Approve (creates the internal transfer) or reject a submitted request. */
+  approve: 'approve_stock_requests',
+  cancel: 'cancel_stock_requests',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 /** Every Inventory permission. */
@@ -143,6 +154,7 @@ export const ALL_INVENTORY_PERMISSIONS: string[] = [
   ...values(PUTAWAY_PERMISSIONS),
   ...values(PACKAGE_PERMISSIONS),
   ...values(BATCH_PERMISSIONS),
+  ...values(STOCK_REQUEST_PERMISSIONS),
 ];
 
 /** Destructive or stock-moving actions kept for Administrators by default. */
@@ -182,4 +194,7 @@ export const INVENTORY_EMPLOYEE_PERMISSIONS: string[] = [
   BATCH_PERMISSIONS.view,
   BATCH_PERMISSIONS.edit,
   BATCH_PERMISSIONS.validate,
+  STOCK_REQUEST_PERMISSIONS.view,
+  STOCK_REQUEST_PERMISSIONS.create,
+  STOCK_REQUEST_PERMISSIONS.edit,
 ];

@@ -67,4 +67,17 @@ class OperationsRepository {
       _fail(e, 'Could not pick the lots');
     }
   }
+
+  /// Record picked quantity on an open move before validating.
+  Future<void> setMovePicked(String transferId, String moveId, double pickedQuantity, {bool allowOver = false, String? lotName}) async {
+    try {
+      await _apiClient.dio.patch('/inventory/transfers/$transferId/moves/$moveId/picked', data: {
+        'picked_quantity': pickedQuantity,
+        if (allowOver) 'allow_over': true,
+        'lot_name': ?lotName,
+      });
+    } on DioException catch (e) {
+      _fail(e, 'Could not save picked quantity');
+    }
+  }
 }

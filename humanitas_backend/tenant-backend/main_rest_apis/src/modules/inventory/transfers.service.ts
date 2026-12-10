@@ -12,7 +12,7 @@ import { InventoryRoutesService, locationsOf } from './routes.service';
 import { deliverySource, receiptLanding } from './routes.rules';
 import { ARRIVAL_CANCEL_MESSAGE, goesThroughTransit } from './transit.rules';
 import type {
-  AddMoveDto, CreateTransferDto, ListTransfersQueryDto, TRANSFER_STATES, UpdateTransferDto,
+  AddMoveDto, CreateTransferDto, ListTransfersQueryDto, SetMovePickedDto, TRANSFER_STATES, UpdateTransferDto,
 } from './dto/inventory.dto';
 import type { CreateMoveDto } from './dto/inventory.dto';
 
@@ -136,7 +136,7 @@ export class TransfersService extends InventoryBase {
     const { conn, scope } = await this.open(ctx);
     const t = await this.findVisible<TransferRow>(conn, scope, 'inventory_transfers', id, 'transfer');
     const moves = await conn.query(
-      `SELECT m.*, p.name AS product_name, p.sku, l.name AS lot_name, l.expiry_date AS lot_expiry_date,
+      `SELECT m.*, p.name AS product_name, p.sku, p.barcode, l.name AS lot_name, l.expiry_date AS lot_expiry_date,
               COALESCE(pc.tracking, 'none') AS tracking,
               fl.code AS from_location_code, tl.code AS to_location_code,
               pk.name AS package_name, rpk.name AS result_package_name
@@ -218,11 +218,15 @@ export class TransfersService extends InventoryBase {
         ).catch(() => [])
       : [];
     const partner = partnerRow ?? (t.partner_name ? { name: t.partner_name } : null);
-    // The notice prints only when a backorder was really created: before Mark done every line is
-    // short, and a transfer done with "No backorder" sends nothing more.
-    const has_backorder = (await conn.query(
-      `SELECT 1 FROM inventory_transfers WHERE backorder_of_id = $1 LIMIT 1`,
-      [id],
+    // The notice prints only when the rest is really on its way: a done transfer whose source document
+    // (a sales order, a stock request) has another open transfer of the same kind made after it, as the
+    // Sales bridge does for a backorder. Inventory keeps no backorder link of its own (rule 30), so it
+    // never reads the Sales tables; before Mark done every line is short, so nothing prints then.
+    const has_backorder = t.state === 'done' && !!t.origin && (await conn.query(
+      `SELECT 1 FROM inventory_transfers b
+        WHERE b.origin = $1 AND b.id <> $2 AND b.transfer_type = $3 AND b.state NOT IN ('done', 'cancelled')
+          AND b.created_at >= $4 LIMIT 1`,
+      [t.origin, id, t.transfer_type, t.done_date ?? t.created_at ?? null],
     )).length > 0;
     const picking_moves = sortMovesByLocation(moves);
     return { ...t, ...(extra ?? {}), moves, picking_moves, seller, partner, has_backorder };
@@ -348,6 +352,40 @@ export class TransfersService extends InventoryBase {
     return this.get(ctx, transferId);
   }
 
+  /**
+   * Record what was picked on an open line before Mark done (mobile barcode scanning). Mark done then
+   * moves the picked quantity (0 leaves the line out); lines nobody picked move their full quantity.
+   * A scanned lot or serial number is set on the line when it exists for the product.
+   */
+  async setMovePicked(ctx: CatalogContext, transferId: string, moveId: string, dto: SetMovePickedDto) {
+    const { conn, scope } = await this.open(ctx);
+    this.notWaiting(await this.editable(ctx, conn, scope, transferId));
+    const [move] = await conn.query(`SELECT * FROM inventory_moves WHERE id = $1 AND transfer_id = $2`, [moveId, transferId]);
+    if (!move) throw new BadRequestException('That move is not part of this transfer');
+    if (move.state === 'done' || move.state === 'cancelled') {
+      throw new BadRequestException('A finished move cannot be changed');
+    }
+    const qty = Number(dto.picked_quantity);
+    if (!Number.isFinite(qty) || qty < 0) {
+      throw new BadRequestException('Picked quantity must be zero or greater');
+    }
+    if (qty > Number(move.quantity) && !dto.allow_over) {
+      throw new BadRequestException('Picked quantity exceeds planned quantity');
+    }
+    let lotId: string | null = null;
+    const lotName = dto.lot_name?.trim();
+    if (lotName) {
+      const [lot] = await conn.query(`SELECT * FROM inventory_lots WHERE product_id = $1 AND lower(name) = lower($2) LIMIT 1`, [move.product_id, lotName]);
+      if (!lot) throw new BadRequestException(`Lot or serial ${lotName} does not exist for this product; create it first (Assign lots on the transfer)`);
+      lotId = String((await this.visibleLot(conn, scope, String(lot.id), String(move.product_id))).id);
+    }
+    await conn.query(
+      `UPDATE inventory_moves SET picked_quantity = $1, lot_id = COALESCE($2, lot_id), updated_by = $3, updated_at = now() WHERE id = $4`,
+      [qty, lotId, ctx.user?.sub ?? null, moveId],
+    );
+    return this.get(ctx, transferId);
+  }
+
   // ── State ──────────────────────────────────────────────────────────────────────
 
   /** Picking starts: draft -> in_progress, the move lines are confirmed. */
@@ -386,6 +424,14 @@ export class TransfersService extends InventoryBase {
       [id],
     );
     if (!moves.length) throw new BadRequestException('This transfer has no moves to post');
+    // Picked on the phone (featureslist §2, scanning): a line picked short moves what was picked, a line
+    // picked 0 is left out; lines nobody picked move in full. The Sales bridge then backorders the rest.
+    const leftOut = (moves as Record<string, unknown>[]).filter((m) => m.picked_quantity !== null && m.picked_quantity !== undefined && Number(m.picked_quantity) === 0);
+    const shortened = (moves as Record<string, unknown>[]).filter((m) => m.picked_quantity !== null && m.picked_quantity !== undefined
+      && Number(m.picked_quantity) > 0 && Number(m.picked_quantity) !== Number(m.quantity));
+    if (leftOut.length === moves.length) throw new BadRequestException('Nothing was picked; pick at least one line, or cancel the transfer');
+    for (const m of shortened) m.quantity = m.picked_quantity;
+    if (leftOut.length) moves.splice(0, moves.length, ...(moves as Record<string, unknown>[]).filter((m) => !leftOut.includes(m)));
     // Lots and serials (featureslist §2): every tracked line has its number, and nothing on hold goes out.
     const lotIssues = await this.lotProblems(conn, String(t.transfer_type), moves as Record<string, unknown>[]);
     if (lotIssues.length) {
@@ -417,6 +463,8 @@ export class TransfersService extends InventoryBase {
       && goesThroughTransit(t, (await this.settingsFor(conn, (t.company_id as string | null) ?? null)).transit_between_warehouses);
     let next = null as { id: string; name: string; step: string } | null;
     await conn.transaction(async (m: Queryable) => {
+      for (const x of leftOut) await m.query(`UPDATE inventory_moves SET state = 'cancelled', updated_at = now() WHERE id = $1`, [x.id]);
+      for (const x of shortened) await m.query(`UPDATE inventory_moves SET quantity = $1, updated_at = now() WHERE id = $2`, [x.quantity, x.id]);
       const transitLocation = transit ? await this.routes!.transitLocation(m, String(t.from_warehouse_id), ctx.user?.sub) : null;
       const finalDestination = new Map<string, string>();
       for (const lm of ledger) {

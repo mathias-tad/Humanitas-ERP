@@ -722,3 +722,15 @@ export class UpdateInventorySettingsDto {
   @IsOptional() @IsBoolean()
   low_stock_alert?: boolean;
 }
+
+export class SetMovePickedDto {
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(1_000_000_000)
+  picked_quantity!: number;
+
+  @IsOptional() @IsBoolean()
+  allow_over?: boolean;
+
+  /** A scanned lot or serial number for the line (it must exist for this product). */
+  @IsOptional() @IsString() @MaxLength(100)
+  lot_name?: string;
+}

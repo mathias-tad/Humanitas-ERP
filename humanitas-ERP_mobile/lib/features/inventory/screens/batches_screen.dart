@@ -3,8 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/scanner/scanner_settings.dart';
+import '../../products/widgets/barcode_capture_screen.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
+import '../models/batch_models.dart';
 import '../providers/batch_providers.dart';
+import '../services/operation_scan_matcher.dart';
 import 'operations_screen.dart';
 
 /// Batches (Home -> Quick Actions -> Batches, featureslist §2): open batches and waves; open one to
@@ -90,6 +94,70 @@ class BatchDetailScreen extends ConsumerStatefulWidget {
 
 class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
   bool _busy = false;
+  String? _activeLocationCode;
+  final Map<int, double> _pickedByIndex = {};
+  final TextEditingController _wedgeCtrl = TextEditingController();
+  final FocusNode _wedgeFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _wedgeCtrl.dispose();
+    _wedgeFocus.dispose();
+    super.dispose();
+  }
+
+  void _snack(String message, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: error ? AppColors.error : null),
+    );
+  }
+
+  String _fmtQty(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  Future<void> _scanLoop(List<BatchPickRow> rows) async {
+    for (;;) {
+      if (!mounted) return;
+      final code = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          builder: (_) => BarcodeCaptureScreen(
+            title: _activeLocationCode == null ? 'Scan barcode' : 'Scanning from $_activeLocationCode',
+          ),
+        ),
+      );
+      if (code == null || !mounted) return;
+      await _handleScan(code, rows);
+    }
+  }
+
+  Future<void> _handleScan(String rawCode, List<BatchPickRow> rows) async {
+    final res = matchBatchPickScan(rawCode, rows, _pickedByIndex, activeLocationCode: _activeLocationCode);
+    switch (res) {
+      case BatchScanLocation():
+        setState(() => _activeLocationCode = res.locationCode);
+        _snack('Scanning from ${res.locationCode}');
+      case BatchScanPick():
+        setState(() => _pickedByIndex[res.index] = res.nextPicked);
+        _snack('${res.row.productName}: ${_fmtQty(res.nextPicked)} / ${res.row.quantityText}');
+      case BatchScanWrongLocation():
+        _snack('${res.productName} is not in ${res.activeLocationCode}', error: true);
+      case BatchScanOverScan():
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Over-scan warning'),
+            content: Text('${res.row.productName} is already at ${res.row.quantityText}. Pick ${_fmtQty(res.nextPicked)} anyway?'),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep planned')),
+              FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Pick anyway')),
+            ],
+          ),
+        );
+        if (confirm != true || !mounted) return;
+        setState(() => _pickedByIndex[res.index] = res.nextPicked);
+      case BatchScanUnknown():
+        _snack('Unknown barcode: ${res.code}', error: true);
+    }
+  }
 
   Future<void> _act(String action) async {
     setState(() => _busy = true);
@@ -116,8 +184,19 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
     final auth = ref.watch(authProvider);
     final detail = ref.watch(batchDetailProvider(widget.id));
     final b = detail.asData?.value;
+    final scannerSettings = ref.watch(scannerSettingsProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(b?.row.name ?? 'Batch')),
+      appBar: AppBar(
+        title: Text(b?.row.name ?? 'Batch'),
+        actions: [
+          if (b != null && b.row.isOpen && b.pickList.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.qr_code_scanner),
+              tooltip: 'Scan barcode',
+              onPressed: _busy ? null : () => _scanLoop(b.pickList),
+            ),
+        ],
+      ),
       body: detail.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(batchDetailProvider(widget.id))),
@@ -125,16 +204,52 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
           children: [
             Text('${d.row.operation} · ${d.row.progress}', style: const TextStyle(color: AppColors.textSecondaryLight)),
+            if (_activeLocationCode != null) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: InputChip(
+                  label: Text('Scanning from $_activeLocationCode'),
+                  onDeleted: () => setState(() => _activeLocationCode = null),
+                ),
+              ),
+            ],
+            if (d.row.isOpen && d.pickList.isNotEmpty && scannerSettings.hardwareScannerMode) ...[
+              const SizedBox(height: 8),
+              TextField(
+                controller: _wedgeCtrl,
+                focusNode: _wedgeFocus,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Scan barcode with hardware scanner…',
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.qr_code_scanner, size: 18),
+                ),
+                onSubmitted: (v) {
+                  _wedgeCtrl.clear();
+                  _handleScan(v, d.pickList);
+                  _wedgeFocus.requestFocus();
+                },
+              ),
+            ],
             const SizedBox(height: 12),
             Text('Pick list', style: Theme.of(context).textTheme.titleSmall),
             if (d.pickList.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('Nothing left to pick.')),
-            for (final p in d.pickList)
+            for (var i = 0; i < d.pickList.length; i++)
               Card(
                 child: ListTile(
-                  leading: Text(p.locationCode ?? '—', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-                  title: Text(p.productName),
-                  subtitle: Text([?p.lotName, p.transfers.join(', ')].join(' · ')),
-                  trailing: Text(p.quantityText, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  leading: Text(d.pickList[i].locationCode ?? '—', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+                  title: Text(d.pickList[i].productName),
+                  subtitle: Text([?d.pickList[i].lotName, d.pickList[i].transfers.join(', ')].join(' · ')),
+                  trailing: Text(
+                    '${_fmtQty(_pickedByIndex[i] ?? 0)} / ${d.pickList[i].quantityText}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      color: (_pickedByIndex[i] ?? 0) >= d.pickList[i].quantity ? AppColors.success : null,
+                    ),
+                  ),
                 ),
               ),
             const SizedBox(height: 12),

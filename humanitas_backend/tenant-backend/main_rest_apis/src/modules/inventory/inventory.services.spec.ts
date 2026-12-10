@@ -333,7 +333,7 @@ describe('Transfer printing', () => {
       [/FROM inventory_moves m\s+JOIN products/, () => moves],
       [/FROM \(SELECT 1\) one/, () => [{ from_warehouse_name: 'Main WH', to_warehouse_name: null, responsible_name: 'Sara' }]],
       [/FROM contacts WHERE id = \$1/, () => [{ id: 'k1', name: 'Abebe', tin: '0012345678', city: 'Addis Ababa' }]],
-      [/FROM inventory_transfers WHERE backorder_of_id/, () => [{ '?column?': 1 }]],
+      [/FROM inventory_transfers b\s+WHERE b\.origin = \$1/, () => [{ '?column?': 1 }]],
     ]);
     const out = await services(conn).transfers.printData(adminCtx, 'tf1');
     expect(out.name).toBe('WH/OUT/00001');
@@ -349,7 +349,7 @@ describe('Transfer printing', () => {
       [/FROM inventory_transfers WHERE id = \$1/, () => [{ id: 'tf3', name: 'WH/OUT/00003', transfer_type: 'delivery', state: 'ready', company_id: null, branch_id: null }]],
       [/FROM inventory_moves m\s+JOIN products/, () => [{ id: 'm1', product_id: 'p1', product_name: 'Teff', quantity: '10', done_quantity: '0' }]],
       [/FROM \(SELECT 1\) one/, () => [{}]],
-      [/FROM inventory_transfers WHERE backorder_of_id/, () => []],
+      [/FROM inventory_transfers b\s+WHERE b\.origin = \$1/, () => [{ '?column?': 1 }]],
     ]);
     const out = await services(conn).transfers.printData(adminCtx, 'tf3');
     expect(out.has_backorder).toBe(false);
@@ -365,5 +365,54 @@ describe('Transfer printing', () => {
     ]);
     const restrictedCtx = { ...adminCtx, user: { ...adminCtx.user, role: 'staff', permissions: ['view_transfers'] } } as CatalogContext;
     await expect(services(conn).transfers.printData(restrictedCtx, 'tf2')).rejects.toThrow(/not found/);
+  });
+
+  it('saves picked quantity on an open move, refuses over-pick unless allow_over, and enforces company scope', async () => {
+    const conn = fakeConn([
+      ...scopeQueries,
+      [/FROM inventory_transfers WHERE id = \$1/, () => [{ id: 'tf1', name: 'WH/OUT/00001', state: 'ready', transfer_type: 'delivery', company_id: 'c1', branch_id: null }]],
+      [/SELECT \* FROM inventory_moves WHERE id = \$1 AND transfer_id = \$2/, () => [{ id: 'm1', transfer_id: 'tf1', state: 'confirmed', quantity: '5', done_quantity: '0' }]],
+      [/FROM inventory_moves m\s+JOIN products/, () => [{ id: 'm1', product_id: 'p1', product_name: 'Teff', quantity: '5', done_quantity: '3' }]],
+    ]);
+    await services(conn).transfers.setMovePicked(adminCtx, 'tf1', 'm1', { picked_quantity: 3 });
+    expect(conn.calls.find((c) => /UPDATE inventory_moves SET picked_quantity/.test(c.sql))?.params).toEqual([3, null, 'u1', 'm1']);
+    await expect(services(conn).transfers.setMovePicked(adminCtx, 'tf1', 'm1', { picked_quantity: 6 })).rejects.toThrow(/exceeds planned/);
+    await services(conn).transfers.setMovePicked(adminCtx, 'tf1', 'm1', { picked_quantity: 6, allow_over: true });
+
+    const outOfScopeConn = fakeConn([
+      [/FROM users WHERE id = \$1/, () => [{ company_id: 'c1', branch_id: null }]],
+      [/FROM user_company_access WHERE user_id = \$1/, () => [{ company_id: 'c1', is_default: true }]],
+      [/FROM companies WHERE COALESCE\(is_active, true\) LIMIT 2/, () => [{ id: 'c1' }, { id: 'c2' }]],
+      [/FROM inventory_transfers WHERE id = \$1/, () => [{ id: 'tf2', name: 'WH/OUT/00002', state: 'ready', transfer_type: 'delivery', company_id: 'c2', branch_id: null }]],
+    ]);
+    const staffCtx = { ...adminCtx, user: { ...adminCtx.user, role: 'staff', permissions: ['edit_transfers'] } } as CatalogContext;
+    await expect(services(outOfScopeConn).transfers.setMovePicked(staffCtx, 'tf2', 'm1', { picked_quantity: 1 })).rejects.toThrow(/not found/);
+  });
+
+  it('Mark done moves what was picked: short lines shrink, lines picked 0 are left out, unpicked lines move in full', async () => {
+    const warehouse = { id: 'wh1', name: 'WH1', stock_location_id: 'stock1', company_id: null, branch_id: null };
+    const conn = fakeConn([
+      ...scopeQueries,
+      [/FROM inventory_transfers WHERE id = \$1/, () => [{ id: 'tf9', name: 'WH/OUT/9', state: 'ready', transfer_type: 'delivery', from_warehouse_id: 'wh1', to_warehouse_id: null, company_id: null, branch_id: null }]],
+      [/FROM inventory_moves m\s+JOIN products/, () => [
+        { id: 'a', product_id: 'p1', lot_id: null, from_location_id: null, to_location_id: null, quantity: '5', picked_quantity: '3', unit_cost: '0', cost_price: '7' },
+        { id: 'b', product_id: 'p2', lot_id: null, from_location_id: null, to_location_id: null, quantity: '2', picked_quantity: '0', unit_cost: '0', cost_price: '7' },
+        { id: 'c', product_id: 'p3', lot_id: null, from_location_id: null, to_location_id: null, quantity: '4', picked_quantity: null, unit_cost: '0', cost_price: '7' },
+      ]],
+      [/SELECT \* FROM inventory_warehouses WHERE id = \$1/, () => [warehouse]],
+      [/SELECT id, quantity FROM inventory_quants/, () => [{ id: 'q', quantity: '100' }]],
+    ]);
+    await services(conn).transfers.validate(adminCtx, 'tf9');
+    expect(conn.calls.some((c) => /SET state = 'cancelled'/.test(c.sql) && c.params[0] === 'b')).toBe(true);
+    expect(conn.calls.find((c) => /UPDATE inventory_moves SET quantity = \$1/.test(c.sql))!.params).toEqual(['3', 'a']);
+    const done = conn.calls.filter((c) => /SET state = 'done', done_quantity = \$1/.test(c.sql)).map((c) => c.params);
+    expect(done).toEqual([[3, 'a'], [4, 'c']]);
+
+    const none = fakeConn([
+      ...scopeQueries,
+      [/FROM inventory_transfers WHERE id = \$1/, () => [{ id: 'tf9', name: 'WH/OUT/9', state: 'ready', transfer_type: 'delivery', from_warehouse_id: 'wh1', company_id: null, branch_id: null }]],
+      [/FROM inventory_moves m\s+JOIN products/, () => [{ id: 'b', product_id: 'p2', quantity: '2', picked_quantity: '0', cost_price: '7' }]],
+    ]);
+    await expect(services(none).transfers.validate(adminCtx, 'tf9')).rejects.toThrow(/Nothing was picked/);
   });
 });
