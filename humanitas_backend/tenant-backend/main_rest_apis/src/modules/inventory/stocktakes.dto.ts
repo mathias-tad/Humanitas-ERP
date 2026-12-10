@@ -80,3 +80,12 @@ export class CountScanDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100_000)
   quantity?: number;
 }
+
+/** Sends a count back for counting (featureslist §2, variance approval): why, and which lines to count again. */
+export class RejectStocktakeDto {
+  @IsString() @Length(1, 500)
+  reason!: string;
+
+  @IsOptional() @IsArray() @ArrayMaxSize(500) @IsUUID('all', { each: true })
+  recount_line_ids?: string[];
+}

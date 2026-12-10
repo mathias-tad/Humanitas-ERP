@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { summarizeVariances } from './costing.rules';
 import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import type { CatalogContext } from '../../common/records/record-context';
@@ -459,6 +460,57 @@ export class InventoryReportsService extends InventoryBase {
     };
   }
 
+  // ── Standard costing: purchase price variances and revaluations ─────────────────────
+
+  /**
+   * Cost variances (featureslist §2): what products valued at standard cost were really bought at
+   * against their standard, by product, vendor and month, and the revaluations when the standard
+   * changed. Everything here is money: the controller only serves it with view_stock_valuation.
+   */
+  async costVariances(ctx: CatalogContext, q: ReportQuery) {
+    const { conn, scope } = await this.open(ctx);
+    await this.checkFilters(conn, scope, q);
+    const { from, to } = this.window(q, 90);
+    const params: unknown[] = [q.warehouse_id ?? null, from, to, q.product_id ?? null, q.category_id ?? null];
+    const where = [
+      '($1::uuid IS NULL OR v.warehouse_id = $1)', 'v.created_at >= $2::date', "v.created_at < $3::date + interval '1 day'",
+      '($4::uuid IS NULL OR v.product_id = $4)', '($5::uuid IS NULL OR p.category_id = $5)',
+    ];
+    const f = this.scopeFilter(scope, 'v', params);
+    if (f) { params.push(...f.param); where.push(f.sql); }
+    const rows = (await conn.query(
+      `SELECT v.id, v.kind, v.product_id, p.name AS product_name, p.sku, p.cost_price AS current_cost, v.partner_name, v.quantity,
+              v.standard_cost, v.actual_cost, v.amount, v.created_at, v.transfer_id, t.name AS transfer_name,
+              w.name AS warehouse_name, u.full_name AS created_by_name
+         FROM inventory_cost_variances v
+         JOIN products p ON p.id = v.product_id
+         LEFT JOIN inventory_transfers t ON t.id = v.transfer_id
+         LEFT JOIN inventory_warehouses w ON w.id = v.warehouse_id
+         LEFT JOIN users u ON u.id = v.created_by
+        WHERE ${where.join(' AND ')}
+        ORDER BY v.created_at DESC, v.id
+        LIMIT 20000`,
+      params,
+    )) as Row[];
+    const summary = summarizeVariances(rows as never);
+    return {
+      from, to,
+      ...summary,
+      products: summary.products.slice(0, 100),
+      vendors: summary.vendors.slice(0, 50),
+      revaluations: rows.filter((r) => r.kind === 'revaluation').slice(0, 100).map((r) => ({
+        id: r.id, product_id: r.product_id, product_name: r.product_name, sku: r.sku ?? null, warehouse_name: r.warehouse_name ?? null,
+        quantity: n(r.quantity), old_cost: n(r.actual_cost), new_cost: n(r.standard_cost), amount: n(r.amount),
+        date: isoDay(r.created_at as string), by: r.created_by_name ?? null,
+      })),
+      receipts: rows.filter((r) => r.kind === 'purchase_price').slice(0, 200).map((r) => ({
+        id: r.id, product_id: r.product_id, product_name: r.product_name, sku: r.sku ?? null, partner_name: r.partner_name ?? null,
+        transfer_id: r.transfer_id ?? null, transfer_name: r.transfer_name ?? null, warehouse_name: r.warehouse_name ?? null,
+        quantity: n(r.quantity), standard_cost: n(r.standard_cost), actual_cost: n(r.actual_cost), amount: n(r.amount), date: isoDay(r.created_at as string),
+      })),
+    };
+  }
+
   // ── CSV ────────────────────────────────────────────────────────────────────────────
 
   /** One CSV per report, the same figures as on screen (money columns only with view_stock_valuation). */
@@ -503,6 +555,19 @@ export class InventoryReportsService extends InventoryBase {
         ['Stocktake', 'Type', 'Warehouse', 'Posted', 'Lines counted', 'Lines off', 'Accuracy %', 'Net quantity', ...(money ? ['Gained', 'Lost', 'Net value'] : [])],
         r.counts.map((c) => [c.name, c.count_type, c.warehouse_name ?? '', c.posted_at ?? '', c.lines, c.with_variance, c.accuracy ?? '', c.net_quantity,
           ...(money ? [c.gain_value, c.loss_value, c.net_value] : [])]),
+      );
+    }
+    if (kind === 'cost-variances') {
+      // All money: without view_stock_valuation there is nothing to export.
+      if (!money) throw new ForbiddenException('Cost variances show stock values; you need permission to see them');
+      const r = await this.costVariances(ctx, q);
+      return csv(
+        ['Date', 'Kind', 'Product', 'SKU', 'Vendor', 'Transfer', 'Warehouse', 'Quantity', 'Standard cost', 'Paid / previous standard', 'Variance'],
+        [
+          ...r.receipts.map((x) => [x.date ?? '', 'Purchase price', x.product_name, x.sku ?? '', x.partner_name ?? '', x.transfer_name ?? '', x.warehouse_name ?? '',
+            x.quantity, x.standard_cost, x.actual_cost, x.amount]),
+          ...r.revaluations.map((x) => [x.date ?? '', 'Revaluation', x.product_name, x.sku ?? '', '', '', x.warehouse_name ?? '', x.quantity, x.new_cost, x.old_cost, x.amount]),
+        ],
       );
     }
     throw new BadRequestException('Unknown report');

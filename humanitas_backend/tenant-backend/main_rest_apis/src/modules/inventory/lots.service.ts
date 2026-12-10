@@ -557,7 +557,7 @@ export class LotsService extends InventoryBase {
   private async sources(conn: Queryable, scope: InventoryScope, productId: string, warehouseId: string | null, rootId: string | null, lotId: string | null, lotsOnly = false): Promise<PickSource[]> {
     const params: unknown[] = [productId, warehouseId, rootId, lotId];
     const where = [
-      'q.product_id = $1', "loc.usage = 'internal'", 'loc.is_active', '(q.quantity - q.reserved_quantity) > 0',
+      'q.product_id = $1', "loc.usage = 'internal'", 'NOT COALESCE(loc.is_staging, false)', 'loc.is_active', '(q.quantity - q.reserved_quantity) > 0',
       '($2::uuid IS NULL OR loc.warehouse_id = $2)',
       '($3::uuid IS NULL OR loc.id IN (SELECT id FROM tree))',
       '($4::uuid IS NULL OR q.lot_id = $4)',

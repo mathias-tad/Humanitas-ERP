@@ -11,11 +11,13 @@ import type {
 
 /** The virtual locations every warehouse gets, so receipts and deliveries work at once. */
 const VIRTUAL_LOCATIONS = [
-  { code: 'WH', name: 'Stock', usage: 'internal', key: 'stock_location_id' },
-  { code: 'WH/IN', name: 'Input', usage: 'internal', key: 'input_location_id' },
-  { code: 'WH/OUT', name: 'Output', usage: 'internal', key: 'output_location_id' },
-  { code: 'WH/TRANSIT', name: 'Transit', usage: 'transit', key: 'transit_location_id' },
-  { code: 'WH/VIEW', name: 'View', usage: 'view', key: 'view_location_id' },
+  { code: 'WH', name: 'Stock', usage: 'internal', key: 'stock_location_id', isStaging: false },
+  { code: 'WH/IN', name: 'Input', usage: 'internal', key: 'input_location_id', isStaging: false },
+  { code: 'WH/OUT', name: 'Output', usage: 'internal', key: 'output_location_id', isStaging: false },
+  { code: 'WH/TRANSIT', name: 'Transit', usage: 'transit', key: 'transit_location_id', isStaging: false },
+  { code: 'WH/VIEW', name: 'View', usage: 'view', key: 'view_location_id', isStaging: false },
+  { code: 'WH/ADJ', name: 'Inventory adjustment', usage: 'inventory', key: null, isStaging: false },
+  { code: 'WH/QUARANTINE', name: 'Damaged / Quarantine', usage: 'internal', key: null, isStaging: true },
 ] as const;
 
 const WAREHOUSE_COLUMNS = ['code', 'name', 'short_name', 'address', 'city', 'phone', 'manager_id', 'is_active'] as const;
@@ -153,12 +155,12 @@ export class WarehousesService extends InventoryBase {
     const ids: Record<string, string> = {};
     for (const v of VIRTUAL_LOCATIONS) {
       const [loc] = await conn.query(
-        `INSERT INTO inventory_locations (warehouse_id, code, name, usage, company_id, branch_id, created_by, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+        `INSERT INTO inventory_locations (warehouse_id, code, name, usage, is_staging, company_id, branch_id, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
          ON CONFLICT DO NOTHING RETURNING id`,
-        [warehouseId, `${code}/${v.code.replace(/^WH\/?/, '') || 'WH'}`, `${name} ${v.name}`, v.usage, place.company_id, place.branch_id ?? null, actorId ?? null],
+        [warehouseId, `${code}/${v.code.replace(/^WH\/?/, '') || 'WH'}`, `${name} ${v.name}`, v.usage, v.isStaging, place.company_id, place.branch_id ?? null, actorId ?? null],
       );
-      if (loc?.id) ids[v.key] = loc.id;
+      if (loc?.id && v.key) ids[v.key] = loc.id;
     }
     const keys = Object.keys(ids);
     if (!keys.length) return;

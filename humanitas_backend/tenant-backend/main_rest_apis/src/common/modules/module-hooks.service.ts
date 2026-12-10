@@ -20,6 +20,13 @@ export interface HookConnection {
 export interface HookEvents {
   /** Products about to be archived. */
   'product.archive': { tenantId: string; conn: { query(sql: string, params?: unknown[]): Promise<any> }; productIds: string[] };
+  /**
+   * A product's cost price changed (Products). Inventory revalues the stock of a product it values
+   * at standard cost and records the revaluation.
+   */
+  'product.cost_changed': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection; productId: string; productName: string; oldCost: number; newCost: number;
+  };
   /** A quotation was confirmed as a sales order (Sales). The Sales-Inventory bridge creates its delivery. */
   'sale.confirmed': {
     tenantId: string; ctx: CatalogContext; conn: HookConnection;

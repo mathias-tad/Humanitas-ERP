@@ -38,7 +38,7 @@ const FIGURES = `
   LEFT JOIN LATERAL (
     SELECT COALESCE(sum(q.quantity), 0) AS on_hand
       FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-     WHERE q.product_id = op.product_id AND loc.usage = 'internal' AND (op.warehouse_id IS NULL OR loc.warehouse_id = op.warehouse_id)
+     WHERE q.product_id = op.product_id AND loc.usage = 'internal' AND NOT COALESCE(loc.is_staging, false) AND (op.warehouse_id IS NULL OR loc.warehouse_id = op.warehouse_id)
   ) st ON true
   LEFT JOIN LATERAL (
     SELECT COALESCE(sum(m.quantity) FILTER (WHERE t.to_warehouse_id = op.warehouse_id), 0) AS incoming,
@@ -161,7 +161,7 @@ export class ReplenishmentService extends InventoryBase {
       `WITH figures AS (
          SELECT q.product_id, loc.warehouse_id, sum(q.quantity) AS on_hand, 0::numeric AS incoming, 0::numeric AS outgoing
            FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-          WHERE loc.usage = 'internal' AND loc.warehouse_id IS NOT NULL GROUP BY q.product_id, loc.warehouse_id
+          WHERE loc.usage = 'internal' AND NOT COALESCE(loc.is_staging, false) AND loc.warehouse_id IS NOT NULL GROUP BY q.product_id, loc.warehouse_id
          UNION ALL
          SELECT m.product_id, t.to_warehouse_id, 0, sum(m.quantity), 0
            FROM inventory_moves m JOIN inventory_transfers t ON t.id = m.transfer_id
@@ -343,7 +343,7 @@ export class ReplenishmentService extends InventoryBase {
       params,
     )) as Row[];
     const sp: unknown[] = [productId];
-    const sw = ['q.product_id = $1', "loc.usage = 'internal'", 'loc.warehouse_id IS NOT NULL'];
+    const sw = ['q.product_id = $1', "loc.usage = 'internal'", 'NOT COALESCE(loc.is_staging, false)', 'loc.warehouse_id IS NOT NULL'];
     const sf = this.scopeFilter(scope, 'q', sp);
     if (sf) { sp.push(...sf.param); sw.push(sf.sql); }
     const stock = (await conn.query(

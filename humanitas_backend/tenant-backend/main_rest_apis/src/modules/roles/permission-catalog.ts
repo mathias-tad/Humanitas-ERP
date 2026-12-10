@@ -401,6 +401,7 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "create_stocktakes", label: "Plan & Start Stocktakes", group: "Stocktakes", module: "inventory" },
   { id: "count_stocktakes", label: "Count Stock (Scan & Enter Quantities)", group: "Stocktakes", module: "inventory" },
   { id: "approve_stocktakes", label: "Approve & Post Stocktake Differences", group: "Stocktakes", module: "inventory" },
+  { id: "approve_large_stocktakes", label: "Second Approval of Large Stocktake Differences", group: "Stocktakes", module: "inventory" },
   { id: "cancel_stocktakes", label: "Cancel Stocktakes", group: "Stocktakes", module: "inventory" },
   { id: "export_stocktakes", label: "Export Count Sheets", group: "Stocktakes", module: "inventory" },
   // Lots & serial numbers (Inventory)

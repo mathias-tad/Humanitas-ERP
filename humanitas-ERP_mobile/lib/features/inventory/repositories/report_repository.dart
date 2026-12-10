@@ -38,4 +38,7 @@ class ReportRepository {
   Future<ExpiringReport> expiring({int within = 30}) async => ExpiringReport.fromJson(await _get('expiring', {'within': within}));
 
   Future<VarianceReport> variance() async => VarianceReport.fromJson(await _get('stocktake-variance', {}));
+
+  /// Standard costing: purchase price variances and revaluations of the last 90 days (needs view_stock_valuation).
+  Future<CostVarianceReport> costVariances() async => CostVarianceReport.fromJson(await _get('cost-variances', {}));
 }

@@ -320,13 +320,13 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
                   <div className="space-y-1">
                     <Label className="text-xs text-muted-foreground">From location</Label>
                     {fromWarehouseId
-                      ? idPicker((fromLocations.data ?? []).map((l) => ({ id: l.id, code: l.code, name: l.name })), l.from_location_id, (v) => patchLine(i, { from_location_id: v }), 'Not set', `t-from-${i}`)
+                      ? idPicker((fromLocations.data ?? []).map((l) => ({ id: l.id, code: l.code, name: l.is_staging ? `${l.name} (Staging)` : l.name })), l.from_location_id, (v) => patchLine(i, { from_location_id: v }), 'Not set', `t-from-${i}`)
                       : <span className="text-xs text-muted-foreground">Set a from warehouse first</span>}
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs text-muted-foreground">To location</Label>
                     {toWarehouseId
-                      ? idPicker((toLocations.data ?? []).map((l) => ({ id: l.id, code: l.code, name: l.name })), l.to_location_id, (v) => patchLine(i, { to_location_id: v }), 'Not set', `t-to-${i}`)
+                      ? idPicker((toLocations.data ?? []).map((l) => ({ id: l.id, code: l.code, name: l.is_staging ? `${l.name} (Staging)` : l.name })), l.to_location_id, (v) => patchLine(i, { to_location_id: v }), 'Not set', `t-to-${i}`)
                       : <span className="text-xs text-muted-foreground">Set a to warehouse first</span>}
                   </div>
                 </div>

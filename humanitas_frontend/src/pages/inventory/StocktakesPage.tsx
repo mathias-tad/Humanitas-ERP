@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Camera, CheckCircle2, ClipboardCheck, Download, Play, Plus, Search, Send, XCircle } from 'lucide-react';
+import { ArrowLeft, Camera, CheckCircle2, ClipboardCheck, Download, Play, Plus, RotateCcw, Search, Send, ShieldCheck, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -26,16 +27,16 @@ import { useBarcodeScanner } from '@/hooks/useBarcodeScanner';
 import { ActiveScopeBanner } from '@/components/inventory/ActiveScopeBanner';
 import { locationOptions, useInfiniteInventoryWarehouses, type LocationRow } from '@/hooks/useInventory';
 import {
-  COUNT_STATE_LABELS, COUNT_TYPE_LABELS, countProgress, downloadCountSheet, nextStep, useCountScan, useCreateStocktake,
-  useInfiniteCountLines, useInfiniteStocktakes, useSetCountLine, useStocktake, useStocktakeAction, varianceLabel,
+  COUNT_STATE_LABELS, COUNT_TYPE_LABELS, canApproveFinal, countProgress, downloadCountSheet, nextStep, useCountScan, useCreateStocktake,
+  useInfiniteCountLines, useInfiniteStocktakes, useRejectStocktake, useSetCountLine, useStocktake, useStocktakeAction, varianceLabel,
   type CountLine, type CountState, type CountType, type LineFilter, type StocktakeInput,
 } from '@/hooks/useStocktakes';
 import { DateInput } from '@/components/ui/date-input';
 
 const ALL = '__all__';
-const STATE_TABS: ('all' | CountState)[] = ['all', 'draft', 'counting', 'review', 'posted', 'cancelled'];
+const STATE_TABS: ('all' | CountState)[] = ['all', 'draft', 'counting', 'review', 'approval', 'posted', 'cancelled'];
 const TONE: Record<CountState, 'default' | 'secondary' | 'outline' | 'destructive'> = {
-  draft: 'outline', counting: 'secondary', review: 'secondary', posted: 'default', cancelled: 'destructive',
+  draft: 'outline', counting: 'secondary', review: 'secondary', approval: 'secondary', posted: 'default', cancelled: 'destructive',
 };
 const money = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -90,7 +91,7 @@ function StocktakeList({ onOpen }: { onOpen: (id: string) => void }) {
         </div>
         <Tabs value={state} onValueChange={(v) => setState(v as 'all' | CountState)}>
           <TabsList>
-            {STATE_TABS.map((s) => <TabsTrigger key={s} value={s}>{s === 'all' ? 'All' : COUNT_STATE_LABELS[s]}</TabsTrigger>)}
+            {STATE_TABS.map((s) => <TabsTrigger key={s} value={s}>{s === 'all' ? 'All' : s === 'approval' ? 'Second approval' : COUNT_STATE_LABELS[s]}</TabsTrigger>)}
           </TabsList>
         </Tabs>
       </div>
@@ -227,9 +228,13 @@ function NewStocktakeDialog({ open, onClose, onCreated }: { open: boolean; onClo
 }
 
 function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
   const q = useStocktake(id);
   const action = useStocktakeAction();
+  const reject = useRejectStocktake();
+  const [recount, setRecount] = useState<Set<string>>(new Set());
+  const [sendBack, setSendBack] = useState(false);
+  const [reason, setReason] = useState('');
   const scan = useCountScan();
   const setLine = useSetCountLine();
   const [filter, setFilter] = useState<LineFilter>('all');
@@ -237,7 +242,7 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [term, setTerm] = useState('');
   const [location, setLocation] = useState<{ id: string; code: string } | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
-  const [confirm, setConfirm] = useState<'post' | 'cancel' | null>(null);
+  const [confirm, setConfirm] = useState<'post' | 'approve-final' | 'cancel' | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setTerm(search.trim()), 300);
@@ -265,14 +270,37 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
   };
   useBarcodeScanner(onScanned);
 
-  const run = async (step: 'start' | 'submit' | 'post' | 'cancel') => {
+  const run = async (step: 'start' | 'submit' | 'post' | 'approve-final' | 'cancel') => {
     try {
-      await action.mutateAsync({ id, action: step });
-      toast.success({ start: 'Counting started', submit: 'Sent for review', post: 'Differences posted to stock', cancel: 'Stocktake cancelled' }[step]);
+      const after = await action.mutateAsync({ id, action: step });
+      const posted = after?.state === 'posted';
+      toast.success({
+        start: 'Counting started', submit: 'Sent for review',
+        post: posted ? 'Differences posted to stock' : 'First approval given; a second approver must post it',
+        'approve-final': 'Second approval given; differences posted to stock', cancel: 'Stocktake cancelled',
+      }[step]);
     } catch (e) {
       toast.error(errorMessage(e));
     }
   };
+
+  const doSendBack = async () => {
+    if (!reason.trim()) return toast.error('Say why it is sent back');
+    try {
+      await reject.mutateAsync({ id, reason: reason.trim(), recount_line_ids: [...recount] });
+      toast.success(recount.size ? `Sent back: ${recount.size} line${recount.size === 1 ? '' : 's'} to count again` : 'Sent back for counting');
+      setSendBack(false);
+      setReason('');
+      setRecount(new Set());
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+  const toggleRecount = (lineId: string, on: boolean) => setRecount((prev) => {
+    const next = new Set(prev);
+    if (on) next.add(lineId); else next.delete(lineId);
+    return next;
+  });
 
   const saveQty = async (line: CountLine, value: string) => {
     const v = value.trim();
@@ -301,6 +329,11 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const hidden = count.expected_hidden;
   const showMoney = hasPermission('view_stock_valuation');
   const stepAllowed = step === 'start' ? hasPermission('create_stocktakes') : step === 'submit' ? hasPermission('count_stocktakes') : step === 'post' ? hasPermission('approve_stocktakes') : false;
+  const approver = hasPermission('approve_stocktakes');
+  const finalApprover = canApproveFinal(count, user?.id, hasPermission);
+  // Reviewers can send a count back and pick lines to count again while it is in review or waiting for approval.
+  const reviewing = (count.state === 'review' || count.state === 'approval') && approver;
+  const twoStep = count.needs_second_approval && count.state !== 'approval';
 
   return (
     <div className="space-y-6 p-6">
@@ -318,8 +351,16 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
             {canCount && <Button variant="outline" onClick={() => setScanOpen(true)} title={shortcutHint('Scan with the camera', 's')}><Camera className="mr-2 h-4 w-4" /> Scan</Button>}
             {step === 'start' && stepAllowed && <Button onClick={() => run('start')} disabled={action.isPending}><Play className="mr-2 h-4 w-4" /> Start counting</Button>}
             {step === 'submit' && stepAllowed && <Button onClick={() => run('submit')} disabled={action.isPending}><Send className="mr-2 h-4 w-4" /> Send for review</Button>}
-            {(count.state === 'counting' || count.state === 'review') && hasPermission('approve_stocktakes') && (
-              <Button onClick={() => setConfirm('post')} disabled={action.isPending}><CheckCircle2 className="mr-2 h-4 w-4" /> Approve &amp; post</Button>
+            {reviewing && (
+              <Button variant="outline" onClick={() => setSendBack(true)} disabled={reject.isPending}><RotateCcw className="mr-2 h-4 w-4" /> Send back</Button>
+            )}
+            {(count.state === 'counting' || count.state === 'review') && approver && (
+              <Button onClick={() => setConfirm('post')} disabled={action.isPending}>
+                <CheckCircle2 className="mr-2 h-4 w-4" /> {twoStep ? 'Approve (1 of 2)' : <>Approve &amp; post</>}
+              </Button>
+            )}
+            {finalApprover && (
+              <Button onClick={() => setConfirm('approve-final')} disabled={action.isPending}><ShieldCheck className="mr-2 h-4 w-4" /> Second approval</Button>
             )}
             {count.state !== 'posted' && count.state !== 'cancelled' && hasPermission('cancel_stocktakes') && (
               <Button variant="outline" onClick={() => setConfirm('cancel')}><XCircle className="mr-2 h-4 w-4" /> Cancel</Button>
@@ -332,6 +373,24 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
         {count.responsible_name && <span className="text-sm text-muted-foreground">Responsible: {count.responsible_name}</span>}
         {count.category_name && <span className="text-sm text-muted-foreground">Category: {count.category_name}</span>}
       </div>
+      {count.state === 'approval' && (
+        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          First approval by <strong>{count.first_approved_by_name ?? 'an approver'}</strong>{count.first_approved_at ? ` on ${String(count.first_approved_at).slice(0, 10)}` : ''}.
+          {' '}The differences reach the limit in Inventory settings, so a second, different approver must post them.
+          {!finalApprover && ' You cannot give the second approval.'}
+        </p>
+      )}
+      {twoStep && approver && (count.state === 'review' || count.state === 'counting') && (
+        <p className="rounded-md border p-3 text-sm text-muted-foreground">
+          The differences reach the limit for a second approval: your approval sends it to a second approver instead of posting it.
+        </p>
+      )}
+      {count.state === 'counting' && count.rejection_reason && (
+        <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+          Sent back{count.rejected_by_name ? ` by ${count.rejected_by_name}` : ''}: {count.rejection_reason}
+          {' '}<button type="button" className="underline" onClick={() => setFilter('recount')}>Show lines to count again</button>
+        </p>
+      )}
 
       {count.state === 'draft' ? (
         <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
@@ -369,6 +428,7 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 <TabsTrigger value="uncounted" title={shortcutHint('Not counted', 'u')}>Not counted</TabsTrigger>
                 {!hidden && <TabsTrigger value="variance" title={shortcutHint('Differences', 'd')}>Differences</TabsTrigger>}
                 <TabsTrigger value="unexpected">Found elsewhere</TabsTrigger>
+                <TabsTrigger value="recount">Count again</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
@@ -376,6 +436,7 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <Table>
               <TableHeader>
                 <TableRow>
+                  {reviewing && <TableHead className="w-10"><span className="sr-only">Count again</span></TableHead>}
                   <TableHead>Location</TableHead>
                   <TableHead>Product</TableHead>
                   <TableHead>Lot / serial</TableHead>
@@ -389,9 +450,18 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
               <TableBody>
                 {lines.rows.map((l) => (
                   <TableRow key={l.id}>
+                    {reviewing && (
+                      <TableCell>
+                        <Checkbox checked={recount.has(l.id)} onCheckedChange={(v) => toggleRecount(l.id, v === true)}
+                          aria-label={`Count ${l.product_name} again`} title="Count this line again" />
+                      </TableCell>
+                    )}
                     <TableCell className="text-xs">{l.location_code ?? '—'}</TableCell>
                     <TableCell>
-                      <div className="font-medium">{l.product_name}</div>
+                      <div className="font-medium">
+                        {l.product_name}
+                        {l.recount_requested && <Badge variant="outline" className="ml-2 border-amber-500 text-amber-700">Count again</Badge>}
+                      </div>
                       <div className="text-xs text-muted-foreground">{l.sku ?? ''}{l.is_unexpected ? ' · found here' : ''}</div>
                     </TableCell>
                     <TableCell className="text-xs">{l.lot_name ?? '—'}{l.expiry_date ? ` · exp ${String(l.expiry_date).slice(0, 10)}` : ''}</TableCell>
@@ -414,7 +484,7 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 ))}
                 {!lines.rows.length && (
                   <TableRow>
-                    <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={9} className="py-10 text-center text-sm text-muted-foreground">
                       {lines.isLoading ? 'Loading…' : filter === 'uncounted' ? 'Everything is counted.' : 'Nothing here.'}
                     </TableCell>
                   </TableRow>
@@ -431,19 +501,46 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <AlertDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{confirm === 'post' ? `Post ${count.name}?` : `Cancel ${count.name}?`}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {confirm === 'post' ? (twoStep ? `Approve ${count.name}?` : `Post ${count.name}?`) : confirm === 'approve-final' ? `Give the second approval to ${count.name}?` : `Cancel ${count.name}?`}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {confirm === 'post'
+              {confirm === 'post' && twoStep
+                ? 'This is the first of two approvals: nothing changes in stock yet, and the stocktake can no longer be changed while it waits for a second, different approver.'
+                : confirm === 'post' || confirm === 'approve-final'
                 ? `Every counted line with a difference becomes a stock adjustment against what is on hand now${t?.uncounted ? `; the ${t.uncounted} line${t.uncounted === 1 ? '' : 's'} not counted stay as they are` : ''}. This cannot be undone; count again to correct it.`
                 : 'Nothing is adjusted; the counts are kept for reference.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Back</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { const c = confirm; setConfirm(null); if (c) run(c); }}>{confirm === 'post' ? 'Post the differences' : 'Cancel the stocktake'}</AlertDialogAction>
+            <AlertDialogAction onClick={() => { const c = confirm; setConfirm(null); if (c) run(c); }}>
+              {confirm === 'post' ? (twoStep ? 'Give the first approval' : 'Post the differences') : confirm === 'approve-final' ? 'Approve and post' : 'Cancel the stocktake'}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <Dialog open={sendBack} onOpenChange={setSendBack}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Send {count.name} back for counting</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="send-back-reason">Why</Label>
+              <Textarea id="send-back-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500}
+                placeholder="e.g. Aisle 3 looks short; count the marked lines again" />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {recount.size
+                ? `${recount.size} line${recount.size === 1 ? '' : 's'} marked to count again.`
+                : 'No lines are marked: tick the lines to count again in the table, or send it back without marking any.'}
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSendBack(false)}>Back</Button>
+            <Button onClick={doSendBack} disabled={reject.isPending}><RotateCcw className="mr-2 h-4 w-4" /> Send back</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

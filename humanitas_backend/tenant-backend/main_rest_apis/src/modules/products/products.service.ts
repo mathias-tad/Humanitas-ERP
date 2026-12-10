@@ -306,6 +306,12 @@ export class ProductsService {
       before: this.trackable(before), after: this.trackable(after), fields: PRODUCT_TRACKED_FIELDS,
       actorId: ctx.user?.sub, client: ctx.client,
     });
+    // Modules built on Products follow a new cost (Inventory revalues stock kept at standard cost).
+    const oldCost = Number(before.cost_price ?? 0);
+    const newCost = Number(after.cost_price ?? 0);
+    if (this.hooks && dto.cost_price !== undefined && Math.round(oldCost * 10_000) !== Math.round(newCost * 10_000)) {
+      await this.hooks.notify('product.cost_changed', { tenantId: ctx.tenantId, ctx, conn, productId: id, productName: String(after.name ?? ''), oldCost, newCost });
+    }
     return after;
   }
 

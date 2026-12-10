@@ -14,9 +14,9 @@ import { errorMessage } from '@/lib/errors';
 import { ActiveScopeBanner } from '@/components/inventory/ActiveScopeBanner';
 import { useInfiniteInventoryWarehouses } from '@/hooks/useInventory';
 import {
-  EXPIRY_LABELS, MOVEMENT_LABELS, PIVOT_DIMENSIONS, PIVOT_DIMENSION_LABELS, REPORT_TABS, REPORT_TAB_LABELS,
-  downloadReportCsv, heat, percent, pivotLabel, pivotMax, useInventoryReport,
-  type AgingReport, type ExpiringReport, type PivotDimension, type PivotMeasure, type PivotReport, type ReportFilters, type ReportTab,
+  EXPIRY_LABELS, MOVEMENT_LABELS, PIVOT_DIMENSIONS, PIVOT_DIMENSION_LABELS, REPORT_TAB_LABELS,
+  downloadReportCsv, heat, percent, pivotLabel, pivotMax, signedMoney, useInventoryReport, visibleReportTabs,
+  type AgingReport, type CostVarianceReport, type ExpiringReport, type PivotDimension, type PivotMeasure, type PivotReport, type ReportFilters, type ReportTab,
   type SlowMoversReport, type ValuationGroup, type ValuationReport, type VarianceReport,
 } from '@/hooks/useInventoryReports';
 import { DateInput } from '@/components/ui/date-input';
@@ -36,7 +36,8 @@ export default function ReportsPage({ initialTab }: { initialTab?: ReportTab }) 
   const canMoney = hasPermission('view_stock_valuation');
   const [params, setParams] = useSearchParams();
   const fromUrl = params.get('tab') as ReportTab | null;
-  const [tab, setTabState] = useState<ReportTab>(fromUrl && REPORT_TABS.includes(fromUrl) ? fromUrl : initialTab ?? 'valuation');
+  const tabs = visibleReportTabs(canMoney);
+  const [tab, setTabState] = useState<ReportTab>(fromUrl && tabs.includes(fromUrl) ? fromUrl : initialTab && tabs.includes(initialTab) ? initialTab : 'valuation');
   const setTab = (t: ReportTab) => {
     setTabState(t);
     setParams((p) => { p.set('tab', t); return p; }, { replace: true });
@@ -54,7 +55,7 @@ export default function ReportsPage({ initialTab }: { initialTab?: ReportTab }) 
   useEffect(() => set({ status: undefined }), [tab]);
 
   const searchable = tab === 'valuation' || tab === 'aging' || tab === 'slow-movers' || tab === 'expiring';
-  const dated = tab === 'moves' || tab === 'stocktake-variance';
+  const dated = tab === 'moves' || tab === 'stocktake-variance' || tab === 'cost-variances';
 
   return (
     <div className="space-y-4 p-6">
@@ -68,7 +69,7 @@ export default function ReportsPage({ initialTab }: { initialTab?: ReportTab }) 
       <ActiveScopeBanner />
       <Tabs value={tab} onValueChange={(v) => setTab(v as ReportTab)}>
         <TabsList className="flex-wrap">
-          {REPORT_TABS.map((t) => <TabsTrigger key={t} value={t}>{REPORT_TAB_LABELS[t]}</TabsTrigger>)}
+          {tabs.map((t) => <TabsTrigger key={t} value={t}>{REPORT_TAB_LABELS[t]}</TabsTrigger>)}
         </TabsList>
       </Tabs>
       <div className="flex flex-wrap items-center gap-2">
@@ -153,6 +154,7 @@ export default function ReportsPage({ initialTab }: { initialTab?: ReportTab }) 
       {tab === 'slow-movers' && <SlowTab filters={f} canMoney={canMoney} onStatus={(s) => set({ status: s })} />}
       {tab === 'expiring' && <ExpiringTab filters={f} canMoney={canMoney} onStatus={(s) => set({ status: s })} />}
       {tab === 'stocktake-variance' && <VarianceTab filters={f} canMoney={canMoney} />}
+      {tab === 'cost-variances' && canMoney && <CostVariancesTab filters={f} />}
     </div>
   );
 }
@@ -563,6 +565,122 @@ function VarianceTab({ filters, canMoney }: { filters: ReportFilters; canMoney: 
                   </TableRow>
                 ))}
                 {!r.counts.length && <TableRow><TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">No stocktake was posted in these dates.</TableCell></TableRow>}
+              </TableBody>
+            </Table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Standard costing: what was paid against the standard, by product, vendor and month, and the revaluations. */
+function CostVariancesTab({ filters }: { filters: ReportFilters }) {
+  const q = useInventoryReport<CostVarianceReport>('cost-variances', filters);
+  const r = q.data;
+  const sm = (v: number) => signedMoney(v, (n) => money.format(n));
+  const tone = (v: number) => (v > 0 ? 'text-destructive' : v < 0 ? 'text-emerald-600' : '');
+  return (
+    <div className="space-y-4">
+      <Loading q={q} />
+      {r && (
+        <>
+          <p className="text-xs text-muted-foreground">
+            Products valued at standard cost, {r.from} to {r.to}. They enter stock at their standard; paying more is unfavourable (+), paying less is favourable (−).
+            Changing a product's cost price revalues the stock on hand.
+          </p>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+            <Stat label="Purchase price variance" value={sm(r.totals.purchase_price_variance)} tone={r.totals.purchase_price_variance > 0 ? 'bad' : undefined} />
+            <Stat label="Paid above standard" value={money.format(r.totals.unfavourable)} tone={r.totals.unfavourable > 0 ? 'warn' : undefined} />
+            <Stat label="Paid below standard" value={money.format(r.totals.favourable)} />
+            <Stat label="Receipts with a variance" value={r.totals.receipts} />
+            <Stat label="Revaluations" value={sm(r.totals.revaluation)} />
+          </div>
+          <div className="rounded-lg border">
+            <div className="border-b px-3 py-2 text-sm font-medium">By product</div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead><TableHead className="text-right">Received</TableHead><TableHead className="text-right">Standard</TableHead>
+                  <TableHead className="text-right">Average paid</TableHead><TableHead className="text-right">Gap</TableHead><TableHead className="text-right">Variance</TableHead>
+                  <TableHead>Suggestion</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {r.products.map((p) => (
+                  <TableRow key={p.product_id}>
+                    <TableCell>{p.product_name}<div className="text-xs text-muted-foreground">{p.sku ?? ''}{p.sku ? ' · ' : ''}{p.receipts} receipt{p.receipts === 1 ? '' : 's'}</div></TableCell>
+                    <TableCell className="text-right tabular-nums">{qty(p.quantity)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{money.format(p.standard_cost)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{money.format(p.average_paid)}</TableCell>
+                    <TableCell className={`text-right tabular-nums ${tone(p.gap_percent ?? 0)}`}>{p.gap_percent === null ? '—' : `${p.gap_percent > 0 ? '+' : ''}${p.gap_percent}%`}</TableCell>
+                    <TableCell className={`text-right tabular-nums ${tone(p.variance)}`}>{sm(p.variance)}</TableCell>
+                    <TableCell className="text-xs">
+                      {p.suggested_standard !== null
+                        ? <Badge variant="outline" className="border-amber-500 text-amber-700">Set standard to {money.format(p.suggested_standard)}</Badge>
+                        : <span className="text-muted-foreground">Standard is close</span>}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {!r.products.length && <TableRow><TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">No standard-cost product was received at another price in these dates.</TableCell></TableRow>}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-lg border">
+              <div className="border-b px-3 py-2 text-sm font-medium">By vendor</div>
+              <Table>
+                <TableBody>
+                  {r.vendors.map((v) => (
+                    <TableRow key={v.partner_name}>
+                      <TableCell>{v.partner_name}<div className="text-xs text-muted-foreground">{v.receipts} receipt{v.receipts === 1 ? '' : 's'} · {qty(v.quantity)} units</div></TableCell>
+                      <TableCell className={`text-right tabular-nums ${tone(v.variance)}`}>{sm(v.variance)}</TableCell>
+                    </TableRow>
+                  ))}
+                  {!r.vendors.length && <TableRow><TableCell className="py-6 text-center text-xs text-muted-foreground">No vendor variance.</TableCell></TableRow>}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="rounded-lg border">
+              <div className="border-b px-3 py-2 text-sm font-medium">By month</div>
+              <Table>
+                <TableHeader><TableRow><TableHead>Month</TableHead><TableHead className="text-right">Purchase price</TableHead><TableHead className="text-right">Revaluation</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {r.months.map((m) => (
+                    <TableRow key={m.month}>
+                      <TableCell>{m.month}</TableCell>
+                      <TableCell className={`text-right tabular-nums ${tone(m.purchase_price)}`}>{sm(m.purchase_price)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{sm(m.revaluation)}</TableCell>
+                    </TableRow>
+                  ))}
+                  {!r.months.length && <TableRow><TableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">Nothing in these dates.</TableCell></TableRow>}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+          <div className="rounded-lg border">
+            <div className="border-b px-3 py-2 text-sm font-medium">Revaluations</div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead><TableHead>Product</TableHead><TableHead>Warehouse</TableHead><TableHead className="text-right">On hand</TableHead>
+                  <TableHead className="text-right">Old standard</TableHead><TableHead className="text-right">New standard</TableHead><TableHead className="text-right">Stock value change</TableHead><TableHead>By</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {r.revaluations.map((x) => (
+                  <TableRow key={x.id}>
+                    <TableCell className="text-xs">{x.date ?? '—'}</TableCell>
+                    <TableCell>{x.product_name}</TableCell>
+                    <TableCell className="text-xs">{x.warehouse_name ?? '—'}</TableCell>
+                    <TableCell className="text-right tabular-nums">{qty(x.quantity)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{money.format(x.old_cost)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{money.format(x.new_cost)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{sm(x.amount)}</TableCell>
+                    <TableCell className="text-xs">{x.by ?? ''}</TableCell>
+                  </TableRow>
+                ))}
+                {!r.revaluations.length && <TableRow><TableCell colSpan={8} className="py-6 text-center text-xs text-muted-foreground">No standard was changed while stock was on hand.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>

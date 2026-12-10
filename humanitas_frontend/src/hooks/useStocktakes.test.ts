@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countProgress, nextStep, varianceLabel } from './useStocktakes';
+import { canApproveFinal, countProgress, nextStep, varianceLabel } from './useStocktakes';
 
 describe('stocktake helpers', () => {
   it('shows counting progress', () => {
@@ -19,6 +19,18 @@ describe('stocktake helpers', () => {
     expect(nextStep('draft')).toBe('start');
     expect(nextStep('counting')).toBe('submit');
     expect(nextStep('review')).toBe('post');
+    expect(nextStep('approval')).toBe('approve-final');
     expect(nextStep('posted')).toBeNull();
+  });
+});
+
+describe('canApproveFinal', () => {
+  const has = (perms: string[]) => (p: string) => perms.includes(p);
+  it('needs the second-approval permission and someone other than the first approver', () => {
+    const waiting = { state: 'approval' as const, first_approved_by: 'u1' };
+    expect(canApproveFinal(waiting, 'u2', has(['approve_large_stocktakes']))).toBe(true);
+    expect(canApproveFinal(waiting, 'u1', has(['approve_large_stocktakes']))).toBe(false);
+    expect(canApproveFinal(waiting, 'u2', has(['approve_stocktakes']))).toBe(false);
+    expect(canApproveFinal({ state: 'review', first_approved_by: null }, 'u2', has(['approve_large_stocktakes']))).toBe(false);
   });
 });

@@ -45,6 +45,8 @@ export const STOCKTAKE_PERMISSIONS = {
   count: 'count_stocktakes',
   /** Post the differences as stock adjustments; also sees what a blind count expected. */
   approve: 'approve_stocktakes',
+  /** Second approval of a count whose differences are worth more than the limit in Inventory settings (four eyes). */
+  approveLarge: 'approve_large_stocktakes',
   cancel: 'cancel_stocktakes',
   export: 'export_stocktakes',
 } as const;
@@ -164,6 +166,7 @@ export const INVENTORY_ADMIN_ONLY_PERMISSIONS: string[] = [
   STOCK_PERMISSIONS.adjust,
   TRANSFER_PERMISSIONS.delete,
   STOCKTAKE_PERMISSIONS.approve,
+  STOCKTAKE_PERMISSIONS.approveLarge,
   LOT_PERMISSIONS.recall,
   REPLENISHMENT_PERMISSIONS.delete,
   SCRAP_PERMISSIONS.reverse,

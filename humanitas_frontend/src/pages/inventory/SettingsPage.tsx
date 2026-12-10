@@ -14,8 +14,9 @@ import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { ActiveScopeBanner } from '@/components/inventory/ActiveScopeBanner';
 import {
-  sampleNumber, useInventorySettings, useNumbering, useUpdateInventorySettings, useUpdateNumbering,
-  type CostingMethod, type InventorySettings, type NumberingRow, type RemovalStrategy,
+  approvalValue, sampleNumber, useInventorySettings, useNumbering, useRenameStagingLocation, useStagingLocations,
+  useUpdateInventorySettings, useUpdateNumbering,
+  type CostingMethod, type InventorySettings, type NumberingRow, type RemovalStrategy, type StagingLocationRow,
 } from '@/hooks/useInventoryOverview';
 
 const COSTING: Record<CostingMethod, string> = { fifo: 'FIFO (first in, first out)', avco: 'AVCO (average cost)', standard: 'Standard cost' };
@@ -30,9 +31,11 @@ export default function SettingsPage() {
   const canEdit = hasPermission('edit_inventory_settings');
   const settings = useInventorySettings();
   const numbering = useNumbering();
+  const staging = useStagingLocations();
   const save = useUpdateInventorySettings();
   const [form, setForm] = useState<InventorySettings | null>(null);
   const [editing, setEditing] = useState<NumberingRow | null>(null);
+  const [renaming, setRenaming] = useState<StagingLocationRow | null>(null);
   useEffect(() => { if (settings.data) setForm(settings.data); }, [settings.data]);
 
   const submit = async () => {
@@ -43,6 +46,8 @@ export default function SettingsPage() {
         default_removal_strategy: form.default_removal_strategy === 'closest' ? 'fefo' : form.default_removal_strategy,
         allow_negative_stock: form.allow_negative_stock, expiry_warn_days: Number(form.expiry_warn_days) || 0, low_stock_alert: form.low_stock_alert,
         transit_between_warehouses: form.transit_between_warehouses ?? true, transit_alert_days: Number(form.transit_alert_days ?? 7) || 0,
+        // Empty or 0 = one approval is enough.
+        count_approval_value: approvalValue(form.count_approval_value),
       });
       toast.success('Settings saved');
     } catch (e) {
@@ -116,6 +121,15 @@ export default function SettingsPage() {
               <Input id="set-transit-days" inputMode="numeric" className="w-32" value={String(form.transit_alert_days ?? 7)} onChange={(e) => set('transit_alert_days', Number(e.target.value.replace(/[^0-9]/g, '') || 0))} />
               <p className="text-xs text-muted-foreground">0 never flags them.</p>
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="set-count-approval">Second stocktake approval from (value)</Label>
+              <Input id="set-count-approval" inputMode="decimal" className="w-40" placeholder="No second approval"
+                value={form.count_approval_value == null ? '' : String(form.count_approval_value)}
+                onChange={(e) => set('count_approval_value', e.target.value.replace(/[^0-9.]/g, '') || null)} />
+              <p className="text-xs text-muted-foreground">
+                When the gains and losses of a stocktake together are worth at least this, a second, different person must approve it before it changes stock. Leave empty for one approval.
+              </p>
+            </div>
           </section>
           <section className="flex flex-col justify-between gap-3 rounded-lg border p-4">
             <div className="text-sm">
@@ -161,8 +175,74 @@ export default function SettingsPage() {
           </TableBody>
         </Table>
       </section>
+      <section aria-label="Staging locations" className="rounded-lg border">
+        <div className="border-b px-4 py-2">
+          <h2 className="text-sm font-semibold">Damaged / Quarantine staging locations</h2>
+          <p className="text-xs text-muted-foreground">Receipts and returns can land here without being picked or counted for replenishment. Rename per warehouse if needed.</p>
+        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Warehouse</TableHead>
+              <TableHead>Code</TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(staging.data?.data ?? []).map((row) => (
+              <TableRow key={row.warehouse_id}>
+                <TableCell>{row.warehouse_name}</TableCell>
+                <TableCell className="font-mono text-xs">{row.code}</TableCell>
+                <TableCell>{row.name}</TableCell>
+                <TableCell className="text-right">
+                  {canEdit && (
+                    <Button size="sm" variant="ghost" onClick={() => setRenaming(row)}>
+                      <Pencil className="mr-1 h-3.5 w-3.5" /> Rename
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </section>
       {editing && <NumberingDialog row={editing} onClose={() => setEditing(null)} />}
+      {renaming && <StagingRenameDialog row={renaming} onClose={() => setRenaming(null)} />}
     </div>
+  );
+}
+
+function StagingRenameDialog({ row, onClose }: { row: StagingLocationRow; onClose: () => void }) {
+  const rename = useRenameStagingLocation();
+  const [name, setName] = useState(row.name);
+  const valid = name.trim().length > 0 && name.trim().length <= 120;
+  const go = async () => {
+    try {
+      await rename.mutateAsync({ warehouseId: row.warehouse_id, name: name.trim() });
+      toast.success(`Staging location renamed to "${name.trim()}"`);
+      onClose();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Rename staging location ({row.warehouse_name})</DialogTitle>
+          <DialogDescription>Code {row.code} stays the same; only the display name changes.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <Label htmlFor="staging-name">Name</Label>
+          <Input id="staging-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button disabled={!valid || rename.isPending} onClick={() => void go()}>Save</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

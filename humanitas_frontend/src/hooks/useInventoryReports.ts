@@ -5,10 +5,10 @@ import { getAuthHeaders } from '@/context/AuthContext';
 import { scopeKey, toQueryString } from '@/hooks/useProducts';
 
 // ── Types (mirror /inventory/reports/*, featureslist §2) ──────────────────────────────
-export const REPORT_TABS = ['valuation', 'moves', 'aging', 'slow-movers', 'expiring', 'stocktake-variance'] as const;
+export const REPORT_TABS = ['valuation', 'moves', 'aging', 'slow-movers', 'expiring', 'stocktake-variance', 'cost-variances'] as const;
 export type ReportTab = (typeof REPORT_TABS)[number];
 export const REPORT_TAB_LABELS: Record<ReportTab, string> = {
-  valuation: 'Valuation', moves: 'Moves analysis', aging: 'Aging', 'slow-movers': 'Slow movers', expiring: 'Expiring lots', 'stocktake-variance': 'Stocktake variance',
+  valuation: 'Valuation', moves: 'Moves analysis', aging: 'Aging', 'slow-movers': 'Slow movers', expiring: 'Expiring lots', 'stocktake-variance': 'Stocktake variance', 'cost-variances': 'Cost variances',
 };
 
 export const PIVOT_DIMENSIONS = ['product', 'category', 'warehouse', 'type', 'direction', 'source', 'partner', 'day', 'week', 'month'] as const;
@@ -110,6 +110,29 @@ export interface VarianceReport {
   counters: { counted_by: string | null; name: string; lines: number; off: number; value_off?: number; accuracy: number | null }[];
 }
 
+/** Standard costing: what was paid against the standard, and the revaluations (all money). */
+export interface CostVarianceReport {
+  from: string;
+  to: string;
+  totals: { purchase_price_variance: number; unfavourable: number; favourable: number; revaluation: number; receipts: number; revaluations: number };
+  products: { product_id: string; product_name: string; sku: string | null; receipts: number; quantity: number; average_paid: number; standard_cost: number; variance: number; gap_percent: number | null; suggested_standard: number | null }[];
+  vendors: { partner_name: string; receipts: number; quantity: number; variance: number }[];
+  months: { month: string; purchase_price: number; revaluation: number }[];
+  revaluations: { id: string; product_id: string; product_name: string; sku: string | null; warehouse_name: string | null; quantity: number; old_cost: number; new_cost: number; amount: number; date: string | null; by: string | null }[];
+  receipts: { id: string; product_id: string; product_name: string; sku: string | null; partner_name: string | null; transfer_id: string | null; transfer_name: string | null; warehouse_name: string | null; quantity: number; standard_cost: number; actual_cost: number; amount: number; date: string | null }[];
+}
+
+/** The report tabs this person can open: Cost variances is all money (pure; tested). */
+export function visibleReportTabs(canMoney: boolean): ReportTab[] {
+  return REPORT_TABS.filter((t) => t !== 'cost-variances' || canMoney);
+}
+
+/** A variance as shown: "+1,250.00" (paid more, unfavourable) or "−300.00" (pure; tested). */
+export function signedMoney(v: number, format: (n: number) => string): string {
+  if (!v) return format(0);
+  return v > 0 ? `+${format(v)}` : `−${format(-v)}`;
+}
+
 export const MOVEMENT_LABELS: Record<MovementStatus, string> = { dead: 'Dead stock', slow: 'Slow', moving: 'Moving' };
 export const EXPIRY_LABELS: Record<ExpiryStatus, string> = { expired: 'Expired', week: 'Within 7 days', month: 'Within 30 days', later: 'Later' };
 export const DIRECTION_LABELS: Record<string, string> = { in: 'In', out: 'Out', internal: 'Internal' };
@@ -125,6 +148,7 @@ export function filtersFor(tab: ReportTab, f: ReportFilters): ReportFilters {
     case 'slow-movers': return { ...base, days: f.days, cover: f.cover, status: f.status };
     case 'expiring': return { warehouse_id: f.warehouse_id, search: f.search || undefined, within: f.within, status: f.status };
     case 'stocktake-variance': return { warehouse_id: f.warehouse_id, from: f.from || undefined, to: f.to || undefined };
+    case 'cost-variances': return { warehouse_id: f.warehouse_id, category_id: f.category_id, from: f.from || undefined, to: f.to || undefined };
   }
 }
 

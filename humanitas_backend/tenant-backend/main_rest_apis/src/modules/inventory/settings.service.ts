@@ -23,12 +23,12 @@ export const NUMBERED_KINDS: { kind: string; label: string; defaultPrefix: strin
 ];
 
 const SETTING_COLUMNS = ['default_costing_method', 'default_removal_strategy', 'allow_negative_stock', 'expiry_warn_days', 'low_stock_alert',
-  'transit_between_warehouses', 'transit_alert_days'] as const;
+  'transit_between_warehouses', 'transit_alert_days', 'count_approval_value'] as const;
 
 /** What a setting is when no row says otherwise (the same as the column defaults). */
 const DEFAULTS: Record<(typeof SETTING_COLUMNS)[number], unknown> = {
   default_costing_method: 'fifo', default_removal_strategy: 'fefo', allow_negative_stock: false, expiry_warn_days: 30,
-  low_stock_alert: true, transit_between_warehouses: true, transit_alert_days: 7,
+  low_stock_alert: true, transit_between_warehouses: true, transit_alert_days: 7, count_approval_value: null,
 };
 
 /** How the next number will look: "WH/IN/00042". */
@@ -85,7 +85,8 @@ export class InventorySettingsService extends InventoryBase {
       entityType: ENTITY.settings, entityId: company, moduleKey: 'inventory', before, after,
       fields: { default_costing_method: 'Default costing', default_removal_strategy: 'Removal strategy', allow_negative_stock: 'Negative stock',
         expiry_warn_days: 'Expiry alert (days)', low_stock_alert: 'Low-stock alerts',
-        transit_between_warehouses: 'Transfers between warehouses go through transit', transit_alert_days: 'In transit too long after (days)' },
+        transit_between_warehouses: 'Transfers between warehouses go through transit', transit_alert_days: 'In transit too long after (days)',
+        count_approval_value: 'Second stocktake approval from (value)' },
       actorId: ctx.user?.sub, client: ctx.client,
     });
     return this.get(ctx);
@@ -172,5 +173,46 @@ export class InventorySettingsService extends InventoryBase {
       [company],
     );
     return Number(r?.warehouses ?? 0);
+  }
+
+  /** Each visible active warehouse and its internal staging location (created on first use). */
+  async stagingLocations(ctx: CatalogContext) {
+    const { conn, scope } = await this.open(ctx);
+    const params: unknown[] = [];
+    const where = ['w.is_active'];
+    const f = this.scopeFilter(scope, 'w', params);
+    if (f) { params.push(...f.param); where.push(f.sql); }
+    const warehouses = (await conn.query(
+      `SELECT w.id, w.code, w.name FROM inventory_warehouses w WHERE ${where.join(' AND ')} ORDER BY w.code`,
+      params,
+    )) as Row[];
+    const data: { warehouse_id: string; warehouse_code: string; warehouse_name: string; location_id: string; code: string; name: string }[] = [];
+    for (const wh of warehouses) {
+      const loc = await this.stagingLocation(conn, String(wh.id), ctx.user?.sub);
+      data.push({
+        warehouse_id: String(wh.id),
+        warehouse_code: String(wh.code),
+        warehouse_name: String(wh.name),
+        location_id: loc.id,
+        code: loc.code,
+        name: loc.name,
+      });
+    }
+    return { data };
+  }
+
+  /** Rename the Damaged / Quarantine staging location of a warehouse. */
+  async renameStagingLocation(ctx: CatalogContext, warehouseId: string, name: string) {
+    const clean = name.trim();
+    if (!clean) throw new BadRequestException('Enter a name for the staging location');
+    const { conn, scope } = await this.open(ctx);
+    await this.findVisible(conn, scope, 'inventory_warehouses', warehouseId, 'warehouse');
+    const loc = await this.stagingLocation(conn, warehouseId, ctx.user?.sub);
+    await conn.query(
+      `UPDATE inventory_locations SET name = $1, updated_by = $2, updated_at = now() WHERE id = $3`,
+      [clean, ctx.user?.sub ?? null, loc.id],
+    );
+    await this.record(ctx, ENTITY.location, loc.id, 'updated', `Staging location renamed to "${clean}"`);
+    return { ...loc, warehouse_id: warehouseId, name: clean };
   }
 }

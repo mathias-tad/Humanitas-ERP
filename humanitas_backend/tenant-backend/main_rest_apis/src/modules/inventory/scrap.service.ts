@@ -294,9 +294,12 @@ export class ScrapService extends InventoryBase {
   }
 
   private async notify(ctx: CatalogContext, moves: { ledger: LedgerMove }[]) {
-    await this.valuation?.notify(ctx.tenantId, moves.map(({ ledger: l }) => ({
+    if (!this.valuation || !moves.length) return;
+    const { conn } = await this.open(ctx);
+    // The scrap location is outside the stock: scrapping consumes the layers (forValuation).
+    await this.valuation.notify(ctx.tenantId, await this.forValuation(conn, moves.map(({ ledger: l }) => ({
       move_id: l.id, product_id: l.product_id, lot_id: l.lot_id, from_location_id: l.from_location_id, to_location_id: l.to_location_id,
       quantity: l.quantity, unit_cost: l.inbound_cost ?? 0, company_id: l.company_id, branch_id: l.branch_id,
-    })));
+    }))));
   }
 }

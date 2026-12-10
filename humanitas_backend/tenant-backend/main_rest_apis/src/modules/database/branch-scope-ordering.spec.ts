@@ -33,6 +33,8 @@ const SCOPE_MIGRATIONS = [
   '20261209000006_inventory_batches_scope.sql',
   // Humanitas-ERP only (stock requests between warehouses).
   '20261209000008_inventory_stock_requests_scope.sql',
+  // Humanitas-ERP only (standard-cost variances).
+  '20261210000021_inventory_cost_variances_scope.sql',
 ];
 
 /** The hierarchy itself, the migration log and the access table that defines branch access. */

@@ -76,8 +76,8 @@ describe('Warehouses', () => {
     ]);
     const r = await services(conn).warehouses.create(adminCtx, { code: 'WH', name: 'Main' } as never);
     expect(r.id).toBe('wh1');
-    // 5 virtual locations were created with the warehouse.
-    expect(conn.calls.filter((c) => /INSERT INTO inventory_locations/.test(c.sql)).length).toBe(5);
+    // 7 virtual/staging locations were created with the warehouse.
+    expect(conn.calls.filter((c) => /INSERT INTO inventory_locations/.test(c.sql)).length).toBe(7);
   });
 
   it('refuses to archive a warehouse that still holds stock', async () => {
@@ -308,6 +308,8 @@ describe('Inventory and the modules it builds on', () => {
     expect(await hooks.veto('product.archive', { tenantId: 't', conn: withStock, productIds: ['p1'] })).toMatch(/Still in stock: Teff \(12\)/);
     const empty = { query: jest.fn().mockResolvedValue([]) };
     expect(await hooks.veto('product.archive', { tenantId: 't', conn: empty, productIds: ['p1'] })).toBeNull();
+    // A new cost price reaches Inventory through the same hooks (standard costing revalues stock).
+    expect(hooks.handlers('product.cost_changed')).toEqual(['inventory']);
   });
 
   it('hides cost and value from people without the valuation permission', () => {
@@ -480,5 +482,46 @@ describe('Transfer printing', () => {
     // Someone with neither branch learns nothing.
     const outsider = inBranch('55555555-5555-4555-8555-555555555555');
     await expect(services(fakeConn(outsider)).transfers.lookup(staff('55555555-5555-4555-8555-555555555555'), `HTR:${dispatchId}`)).rejects.toThrow(/not found/i);
+  });
+
+  it('uses the warehouse Inventory adjustment location on stock adjustments and excludes virtual locations from on hand', async () => {
+    const conn = fakeConn([
+      ...scopeQueries,
+      [/FROM inventory_locations WHERE id = \$1/, (p) => (p[0] === 'adj1'
+        ? [{ id: 'adj1', usage: 'inventory' }]
+        : [{ id: 'loc1', warehouse_id: 'wh1', usage: 'internal', company_id: 'c1', branch_id: null }])],
+      [/FROM products WHERE id = \$1/, () => [{ id: 'p1', name: 'Teff', product_type: 'storable', cost_price: '12', has_variants: false, is_active: true, company_id: 'c1', branch_id: null }]],
+      [/SELECT \* FROM inventory_product_config/, () => [{ product_id: 'p1', tracking: 'none' }]],
+      [/INSERT INTO inventory_sequences/, () => [{ prefix: 'WH/SCR/', n: 1 }]],
+      [/WHERE warehouse_id = \$1 AND usage = 'inventory'/, () => [{ id: 'adj1' }]],
+      [/INSERT INTO inventory_moves/, () => [{ id: 'mv1' }]],
+      [/FROM inventory_stock_on_hand s/, () => [
+        { location_id: 'loc1', usage: 'internal', quantity: '5', reserved_quantity: '0', free_quantity: '5', stock_value: '60', is_staging: false },
+        { location_id: 'adj1', usage: 'inventory', quantity: '-5', reserved_quantity: '0', free_quantity: '-5', stock_value: '-60', is_staging: false },
+        { location_id: 'scr1', usage: 'scrap', quantity: '2', reserved_quantity: '0', free_quantity: '2', stock_value: '24', is_staging: false },
+        { location_id: 'trn1', usage: 'transit', quantity: '3', reserved_quantity: '0', free_quantity: '3', stock_value: '36', is_staging: false },
+      ]],
+    ]);
+    const out = await services(conn).stock.adjust(adminCtx, { product_id: 'p1', location_id: 'loc1', quantity: 5, reason: 'Opening stock' });
+    const insert = conn.calls.find((c) => /INSERT INTO inventory_moves/.test(c.sql))!;
+    expect(insert.params[3]).toBe('adj1');
+    expect(insert.params[4]).toBe('loc1');
+    expect(out.totals.quantity).toBe(5);
+  });
+
+  it('refuses picking from a staging location on a customer delivery', async () => {
+    const conn = fakeConn([
+      ...scopeQueries,
+      [/FROM inventory_transfers WHERE id = \$1/, () => [{
+        id: 'del1', name: 'WH/OUT/00005', state: 'ready', transfer_type: 'delivery',
+        from_warehouse_id: 'wh1', to_warehouse_id: null, company_id: null, branch_id: null,
+      }]],
+      [/FROM inventory_moves m\s+JOIN products/, () => [{
+        id: 'm1', product_id: 'p1', product_name: 'Teff', lot_id: null,
+        from_location_id: 'stg1', to_location_id: null, quantity: '2', cost_price: '10',
+      }]],
+      [/FROM inventory_locations WHERE id = ANY\(\$1::uuid\[\]\) AND is_staging = true/, () => [{ code: 'WH/QUARANTINE' }]],
+    ]);
+    await expect(services(conn).transfers.validate(adminCtx, 'del1')).rejects.toThrow(/staging location WH\/QUARANTINE/i);
   });
 });

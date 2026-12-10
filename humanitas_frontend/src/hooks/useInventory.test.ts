@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatSignedQty, groupMovesByPackage, lineStockShortage, sortMovesByLocation, transferDocumentTitle, transferHasBackorder, transferPrintOptions,
+  formatSignedQty, groupMovesByPackage, lineStockShortage, locationSpecialBadge, sortMovesByLocation, transferDocumentTitle, transferHasBackorder, transferPrintOptions,
 } from './useInventory';
 
 describe('transfer print helpers', () => {
@@ -80,5 +80,13 @@ describe('transfer print helpers', () => {
     // A confirmed order's delivery is already in the forecast: 18 left after it means 20 were there for it.
     expect(lineStockShortage(20, forecast, null, true)).toBeNull();
     expect(lineStockShortage(20, { forecast: -3, warehouses: [] }, null, true)).toEqual({ available: 17, short: 3 });
+  });
+
+  it('labels staging and virtual locations with their special badge', () => {
+    expect(locationSpecialBadge({ usage: 'internal', is_staging: true })).toBe('Staging · Not pickable');
+    expect(locationSpecialBadge({ usage: 'inventory', is_staging: false })).toBe('Virtual · Adjustment');
+    expect(locationSpecialBadge({ usage: 'scrap' })).toBe('Virtual · Scrap');
+    expect(locationSpecialBadge({ usage: 'transit' })).toBe('Virtual · Transit');
+    expect(locationSpecialBadge({ usage: 'internal', is_staging: false })).toBeNull();
   });
 });

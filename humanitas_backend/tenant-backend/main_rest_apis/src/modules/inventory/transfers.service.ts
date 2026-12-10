@@ -11,6 +11,7 @@ import { ReplenishmentService } from './replenishment.service';
 import { InventoryRoutesService, locationsOf } from './routes.service';
 import { deliverySource, receiptLanding } from './routes.rules';
 import { ARRIVAL_CANCEL_MESSAGE, goesThroughTransit } from './transit.rules';
+import { purchasePriceVariance } from './costing.rules';
 import type {
   AddMoveDto, CreateTransferDto, ListTransfersQueryDto, SetMovePickedDto, TRANSFER_STATES, UpdateTransferDto,
 } from './dto/inventory.dto';
@@ -509,6 +510,18 @@ export class TransfersService extends InventoryBase {
     if (lotIssues.length) {
       throw new BadRequestException(lotIssues.slice(0, 5).join('; ') + (lotIssues.length > 5 ? ` (and ${lotIssues.length - 5} more)` : ''));
     }
+    if (t.transfer_type === 'delivery') {
+      const fromIds = [...new Set((moves as Record<string, unknown>[]).map((m) => m.from_location_id).filter(Boolean))];
+      if (fromIds.length) {
+        const staged = (await conn.query(
+          `SELECT code FROM inventory_locations WHERE id = ANY($1::uuid[]) AND is_staging = true LIMIT 1`,
+          [fromIds],
+        )) as { code: string }[];
+        if (staged.length) {
+          throw new BadRequestException(`Cannot pick from staging location ${staged[0].code} for a delivery; move goods to stock first`);
+        }
+      }
+    }
 
     const ledger: LedgerMove[] = (moves as Record<string, unknown>[]).map((m) => ({
       id: m.id as string,
@@ -525,6 +538,23 @@ export class TransfersService extends InventoryBase {
       company_id: (t.company_id as string | null) ?? null,
       branch_id: (t.branch_id as string | null) ?? null,
     }));
+
+    // Standard costing (featureslist §2): a product valued at standard enters stock at its standard,
+    // and what was paid differently is that receipt's purchase price variance. Only the goods
+    // arriving from the vendor count (not the later Quality/Store steps of the same receipt).
+    const variances: { lm: LedgerMove; standard: number; actual: number; amount: number }[] = [];
+    if (t.transfer_type === 'receipt') {
+      for (const [i, lm] of ledger.entries()) {
+        const mv = moves[i] as Record<string, unknown>;
+        if (mv.from_location_id) continue;
+        if (String((await this.config(conn, lm.product_id))?.costing_method ?? 'fifo') !== 'standard') continue;
+        const standard = Number(mv.cost_price ?? 0);
+        const actual = Number(mv.unit_cost ?? 0) > 0 ? Number(mv.unit_cost) : null;
+        lm.inbound_cost = standard;
+        const amount = purchasePriceVariance(Number(lm.quantity), standard, actual);
+        if (amount !== null) variances.push({ lm, standard, actual: actual as number, amount });
+      }
+    }
 
     const negative = new Map<string, boolean>();
     for (const lm of ledger) {
@@ -562,6 +592,15 @@ export class TransfersService extends InventoryBase {
         }
         await this.applyMove(m, lm, { allowNegative: negative.get(lm.product_id) ?? false, actorId: ctx.user?.sub });
       }
+      for (const v of variances) {
+        await m.query(
+          `INSERT INTO inventory_cost_variances
+             (kind, product_id, warehouse_id, move_id, transfer_id, partner_name, quantity, standard_cost, actual_cost, amount, company_id, branch_id, created_by)
+           VALUES ('purchase_price', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          [v.lm.product_id, t.to_warehouse_id ?? null, v.lm.id, id, (t.partner_name as string | null) ?? null, Number(v.lm.quantity), v.standard,
+            v.actual, v.amount, v.lm.company_id, v.lm.branch_id, ctx.user?.sub ?? null],
+        );
+      }
       await m.query(
         `UPDATE inventory_transfers SET state = 'done', done_date = now(), updated_by = $1, updated_at = now() WHERE id = $2`,
         [ctx.user?.sub ?? null, id],
@@ -581,12 +620,12 @@ export class TransfersService extends InventoryBase {
     await this.hooks?.notify('inventory.transfer.done', {
       tenantId: ctx.tenantId, ctx, conn, transferId: id, transferType: String(t.transfer_type), step: (t.step as string | null) ?? null, name: t.name,
     });
-    await this.valuation.notify(ctx.tenantId, ledger
+    await this.valuation.notify(ctx.tenantId, await this.forValuation(conn, ledger
       .map((lm) => ({
         move_id: lm.id, product_id: lm.product_id, lot_id: lm.lot_id, from_location_id: lm.from_location_id,
         to_location_id: lm.to_location_id, quantity: lm.quantity, unit_cost: lm.inbound_cost ?? 0,
         company_id: lm.company_id, branch_id: lm.branch_id,
-      })));
+      }))));
     // Stock went out of a warehouse: automatic reordering rules order what they now need (featureslist §2).
     if (t.from_warehouse_id && this.replenishment) {
       await this.replenishment.afterStockOut(ctx, [...new Set(ledger.filter((lm) => lm.from_location_id).map((lm) => lm.product_id))]);

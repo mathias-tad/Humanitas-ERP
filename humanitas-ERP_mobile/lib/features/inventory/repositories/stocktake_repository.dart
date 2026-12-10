@@ -30,10 +30,10 @@ class StocktakeRepository {
 
   Map<String, dynamic> _map(dynamic data) => data is Map<String, dynamic> ? data : <String, dynamic>{};
 
-  /// The counts people can work on: being counted or in review.
+  /// The counts people can work on: being counted, in review or waiting for a second approval.
   Future<List<Stocktake>> open() => _call(() async {
         final out = <Stocktake>[];
-        for (final state in const ['counting', 'review']) {
+        for (final state in const ['counting', 'review', 'approval']) {
           final res = await _dio.get('/inventory/counts', queryParameters: {'state': state, 'limit': 50});
           final data = _map(res.data)['data'];
           if (data is List) out.addAll(data.whereType<Map<String, dynamic>>().map(Stocktake.fromJson));
@@ -46,7 +46,7 @@ class StocktakeRepository {
         return Stocktake.fromJson(_map(res.data));
       }, 'Could not load the stocktake');
 
-  /// [filter] is null (all), 'uncounted', 'counted', 'variance' or 'unexpected'.
+  /// [filter] is null (all), 'uncounted', 'counted', 'variance', 'unexpected' or 'recount'.
   Future<CountLinePage> lines(String id, {String? filter, String? locationId, String? search, int page = 1}) => _call(() async {
         final res = await _dio.get('/inventory/counts/$id/lines', queryParameters: {
           'filter': ?filter,
@@ -72,4 +72,25 @@ class StocktakeRepository {
   Future<void> submit(String id) => _call(() async {
         await _dio.post('/inventory/counts/$id/submit');
       }, 'Could not send it for review');
+
+  /// Approves (posts it, or gives the first of two approvals when its differences reach the limit).
+  Future<Stocktake> approve(String id) => _call(() async {
+        final res = await _dio.post('/inventory/counts/$id/post');
+        return Stocktake.fromJson(_map(res.data));
+      }, 'Could not approve the stocktake');
+
+  /// The second approval of a count waiting for one; it posts the count.
+  Future<Stocktake> approveFinal(String id) => _call(() async {
+        final res = await _dio.post('/inventory/counts/$id/approve-final');
+        return Stocktake.fromJson(_map(res.data));
+      }, 'Could not give the second approval');
+
+  /// Sends it back for counting with a reason and the lines to count again.
+  Future<Stocktake> sendBack(String id, String reason, {List<String> recountLineIds = const []}) => _call(() async {
+        final res = await _dio.post('/inventory/counts/$id/reject', data: {
+          'reason': reason,
+          if (recountLineIds.isNotEmpty) 'recount_line_ids': recountLineIds,
+        });
+        return Stocktake.fromJson(_map(res.data));
+      }, 'Could not send the stocktake back');
 }

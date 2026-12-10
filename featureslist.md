@@ -13,7 +13,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 |--------|-------|---------|-------------|-----------|
 | 0. System Architecture & Core | 75 | 75 | 0 | 100% |
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
-| 2. Inventory & Warehouse Management | 55 | 44 | 11 | 80% |
+| 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 39 | 0 | 39 | 0% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 10 | 40 | 20% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1447** | **678** | **769** | **47%** |
+| **TOTAL** | **1447** | **681** | **766** | **47%** |
 
 ---
 
@@ -250,10 +250,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 
 ## 2. 🏭 Inventory & Warehouse Management (`/inventory`)
 
-- [ ] **Multi-Warehouse & Location Hierarchy**:
+- [x] **Multi-Warehouse & Location Hierarchy**:
   - [x] Unlimited warehouses with hierarchical internal storage locations (Warehouse -> Zone -> Aisle -> Rack -> Bin).
   - [x] Virtual transit locations for inter-warehouse transfers: each warehouse has a Transit location (created on first use for older ones); goods there are the company's and valued, but on hand nowhere, and can be scrapped if lost.
-  - [ ] Scrap and adjustment staging locations.
+  - [x] Scrap and adjustment staging locations: virtual Inventory adjustment (`usage = 'inventory'`) and Scrap locations per warehouse for stock adjustments, stocktakes, and opening stock; Damaged / Quarantine internal staging location (`is_staging = true`, not pickable by removal strategies, reservations, Assign lots, or replenishment, renameable in Inventory settings) with badges on web and mobile.
 - [ ] **Real-Time Stock Tracking & Movements**:
   - [x] Real-time Stock Quant tracking per SKU, Warehouse, and Bin.
   - [x] Movement ledger recording Inbound, Outbound, Internal Transfer, and Scrapped quantities with timestamp & operator ID.
@@ -264,7 +264,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **Advanced Valuation & Costing (via Python Engine)**:
   - [x] **FIFO (First-In, First-Out)** costing queue layer calculation.
   - [x] **AVCO (Weighted Average Cost)** real-time recalculation upon Goods Receipt Notes (GRN).
-  - [ ] Standard Costing with variance reporting against actual purchase prices.
+  - [x] Standard Costing with variance reporting against actual purchase prices: standard-cost products enter stock at their standard and the price paid differently is recorded as purchase price variance; changing the cost price revalues the stock on hand per warehouse (in storage and in transit); a Cost variances report by product (average paid, gap and a suggested standard beyond 5%), vendor and month, with revaluations and CSV export; values only with view_stock_valuation; web and mobile.
 - [x] **Batch, Lot & Expiration Date Management**:
   - [x] Batch/Lot number assignment during receiving (type, paste or scan the numbers per line; new numbers created with their dates; automatic numbering per product or LOT/00001).
   - [x] Expiration date tracking with automated FEFO (First-Expired-First-Out) picking logic (expiry, best before, removal and alert dates; Assign lots on deliveries splits lines into the lots and bins to pick, by FEFO, FIFO or LIFO).

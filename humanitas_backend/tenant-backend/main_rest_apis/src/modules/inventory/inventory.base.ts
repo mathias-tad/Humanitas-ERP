@@ -72,6 +72,9 @@ export interface LedgerMove {
  * Multi-company/branch (AGENTS.md rule 16): every record read goes through `findVisible`, so a
  * person can never see or move another company's or branch's stock.
  */
+/** Locations that are not stock and keep no quants (see adjustQuant). */
+export const NO_QUANT_USAGES = ['inventory', 'supplier', 'customer', 'production'];
+
 export abstract class InventoryBase {
   protected abstract readonly databaseService: DatabaseService;
   protected abstract readonly timeline: ActivityTimelineService;
@@ -231,6 +234,11 @@ export abstract class InventoryBase {
     opts: { allowNegative: boolean; actorId?: string | null },
   ): Promise<void> {
     const locationId = delta < 0 ? move.from_location_id : move.to_location_id;
+    // The other side of an adjustment (Inventory adjustment) and the supplier, customer and
+    // production locations are not stock: they keep no quants, so nothing that sums quants (archive
+    // checks, valuation, reports) ever counts them, and they never run short (rule 24.32).
+    const [where] = await conn.query(`SELECT usage FROM inventory_locations WHERE id = $1`, [locationId]);
+    if (NO_QUANT_USAGES.includes(String(where?.usage ?? ''))) return;
     // A quant is one product, lot and package in one location; loose stock has no package.
     const packageId = (delta < 0 ? move.package_id : move.result_package_id) ?? null;
     const [existing] = await conn.query(
@@ -286,6 +294,27 @@ export abstract class InventoryBase {
     );
   }
 
+  /**
+   * Moves as the valuation engine must see them. The engine reads a move's direction from which side
+   * is empty: no source = inbound (adds a layer), no destination = outbound (consumes layers), both =
+   * internal (value moves with the stock). Virtual locations (Inventory adjustment, scrap, supplier,
+   * customer, production) are outside the stock, so they are sent as empty: a loss into the
+   * adjustment or scrap location consumes layers and a gain out of it adds one. Transit stays a
+   * stock location (the goods keep their value on the road). A location that is not found keeps its id.
+   */
+  protected async forValuation<T extends { from_location_id?: string | null; to_location_id?: string | null }>(conn: Queryable, moves: T[]): Promise<T[]> {
+    const ids = [...new Set(moves.flatMap((m) => [m.from_location_id, m.to_location_id]).filter((x): x is string => !!x))];
+    if (!ids.length) return moves;
+    const rows = ((await conn.query(`SELECT id, usage FROM inventory_locations WHERE id = ANY($1::uuid[])`, [ids])) ?? []) as { id: string; usage: string }[];
+    const outside = new Set(rows.filter((r) => r.usage !== 'internal' && r.usage !== 'transit').map((r) => String(r.id)));
+    if (!outside.size) return moves;
+    return moves.map((m) => ({
+      ...m,
+      from_location_id: m.from_location_id && outside.has(m.from_location_id) ? null : (m.from_location_id ?? null),
+      to_location_id: m.to_location_id && outside.has(m.to_location_id) ? null : (m.to_location_id ?? null),
+    }));
+  }
+
   /** A product's inventory configuration, created with the defaults the first time it is needed. */
   protected async config(conn: Queryable, productId: string): Promise<Record<string, unknown>> {
     const [existing] = await conn.query(`SELECT * FROM inventory_product_config WHERE product_id = $1`, [productId]);
@@ -318,7 +347,7 @@ export abstract class InventoryBase {
     return s ?? {
       default_costing_method: 'fifo', default_removal_strategy: 'fefo', allow_negative_stock: false,
       auto_reserve: true, receipt_steps: 1, delivery_steps: 1, expiry_warn_days: 30, low_stock_alert: true,
-      transit_between_warehouses: true, transit_alert_days: 7,
+      transit_between_warehouses: true, transit_alert_days: 7, count_approval_value: null,
     };
   }
 
@@ -387,5 +416,70 @@ export abstract class InventoryBase {
     // ids themselves sent 'id'::uuid[] (a malformed array) to Postgres for anyone with a
     // company or branch picked.
     return f ? { sql: f.sql, param: [f.param] } : null;
+  }
+
+  /** The warehouse's virtual Inventory adjustment location (usage = 'inventory'), created on first use. */
+  protected async adjustmentLocation(
+    conn: Queryable,
+    warehouseId: string | null | undefined,
+    actorId?: string | null,
+  ): Promise<string | null> {
+    if (!warehouseId) return null;
+    const [found] = await conn.query(
+      `SELECT id FROM inventory_locations WHERE warehouse_id = $1 AND usage = 'inventory' AND is_active ORDER BY created_at LIMIT 1`,
+      [warehouseId],
+    );
+    if (found?.id) return String(found.id);
+    const [wh] = await conn.query(
+      `SELECT id, code, name, view_location_id, company_id, branch_id FROM inventory_warehouses WHERE id = $1`,
+      [warehouseId],
+    );
+    if (!wh) return null;
+    const code = `${wh.code}/ADJ`;
+    const [created] = await conn.query(
+      `INSERT INTO inventory_locations (warehouse_id, parent_id, code, name, usage, is_staging, company_id, branch_id, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, 'inventory', false, $5, $6, $7, $7)
+       ON CONFLICT DO NOTHING RETURNING id`,
+      [warehouseId, wh.view_location_id ?? null, code, `${wh.name} Inventory adjustment`, wh.company_id ?? null, wh.branch_id ?? null, actorId ?? null],
+    );
+    if (created?.id) return String(created.id);
+    const [again] = await conn.query(
+      `SELECT id FROM inventory_locations WHERE warehouse_id = $1 AND lower(code) = lower($2) LIMIT 1`,
+      [warehouseId, code],
+    );
+    return again?.id ? String(again.id) : null;
+  }
+
+  /** The warehouse's Damaged / Quarantine internal staging location (is_staging = true), created on first use. */
+  protected async stagingLocation(
+    conn: Queryable,
+    warehouseId: string,
+    actorId?: string | null,
+  ): Promise<{ id: string; code: string; name: string }> {
+    const [found] = await conn.query(
+      `SELECT id, code, name FROM inventory_locations WHERE warehouse_id = $1 AND is_staging = true AND is_active ORDER BY created_at LIMIT 1`,
+      [warehouseId],
+    );
+    if (found?.id) return { id: String(found.id), code: String(found.code), name: String(found.name) };
+    const [wh] = await conn.query(
+      `SELECT id, code, name, view_location_id, company_id, branch_id FROM inventory_warehouses WHERE id = $1`,
+      [warehouseId],
+    );
+    if (!wh) throw new NotFoundException('That warehouse no longer exists');
+    const code = `${wh.code}/QUARANTINE`;
+    const name = `${wh.name} Damaged / Quarantine`;
+    const [created] = await conn.query(
+      `INSERT INTO inventory_locations (warehouse_id, parent_id, code, name, usage, is_staging, company_id, branch_id, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, 'internal', true, $5, $6, $7, $7)
+       ON CONFLICT DO NOTHING RETURNING id, code, name`,
+      [warehouseId, wh.view_location_id ?? null, code, name, wh.company_id ?? null, wh.branch_id ?? null, actorId ?? null],
+    );
+    if (created?.id) return { id: String(created.id), code: String(created.code), name: String(created.name) };
+    const [again] = await conn.query(
+      `SELECT id, code, name FROM inventory_locations WHERE warehouse_id = $1 AND lower(code) = lower($2) LIMIT 1`,
+      [warehouseId, code],
+    );
+    if (!again?.id) throw new BadRequestException('Could not set up the staging location');
+    return { id: String(again.id), code: String(again.code), name: String(again.name) };
   }
 }

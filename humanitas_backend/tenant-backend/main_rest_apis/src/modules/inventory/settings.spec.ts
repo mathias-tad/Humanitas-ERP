@@ -93,6 +93,25 @@ describe('Inventory settings', () => {
     expect(conn.calls.find((c) => /INSERT INTO inventory_sequences/.test(c.sql))!.params).toEqual(['receipt', 'WH/IN/', 15, C1]);
     await expect(s.updateNumbering(adminCtx, 'nonsense', {})).rejects.toThrow(/Unknown kind/);
   });
+
+  it('lists and renames each warehouse staging location within scope', async () => {
+    const conn = fakeConn([
+      ...scopeQueries,
+      [/FROM inventory_warehouses w/, () => [{ id: 'w1', code: 'WH', name: 'Main' }]],
+      [/FROM inventory_locations WHERE warehouse_id = \$1 AND is_staging = true/, () => [{ id: 'stg1', code: 'WH/QUARANTINE', name: 'Main Damaged / Quarantine' }]],
+      [/SELECT \* FROM inventory_warehouses WHERE id = \$1/, () => [{ id: 'w1', code: 'WH', name: 'Main', company_id: C1, branch_id: null }]],
+    ]);
+    const { db, timeline } = deps(conn);
+    const s = new InventorySettingsService(db, timeline);
+    const list = await s.stagingLocations(adminCtx);
+    expect(list.data).toEqual([{
+      warehouse_id: 'w1', warehouse_code: 'WH', warehouse_name: 'Main',
+      location_id: 'stg1', code: 'WH/QUARANTINE', name: 'Main Damaged / Quarantine',
+    }]);
+    const renamed = await s.renameStagingLocation(adminCtx, 'w1', 'QC Hold Area');
+    expect(renamed.name).toBe('QC Hold Area');
+    expect(conn.calls.find((c) => /UPDATE inventory_locations SET name = \$1/.test(c.sql))!.params[0]).toBe('QC Hold Area');
+  });
 });
 
 describe('Inventory overview', () => {

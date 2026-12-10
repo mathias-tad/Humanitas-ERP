@@ -72,7 +72,8 @@ describe('Inventory AI knowledge (rules 20, 24.27)', () => {
   const sql = [base, ...['20261128000004_ai_knowledge_stocktakes.sql', '20261128000006_ai_knowledge_lots.sql', '20261128000008_ai_knowledge_replenishment.sql',
     '20261128000010_ai_knowledge_scrap.sql', '20261128000011_ai_knowledge_inventory_overview.sql',
     '20261129000001_ai_knowledge_inventory_reports.sql',
-    '20261129000002_inventory_routes_putaway.sql', '20261129000003_inventory_packages.sql', '20261209000004_inventory_batches.sql', '20261209000007_inventory_stock_requests.sql']
+    '20261129000002_inventory_routes_putaway.sql', '20261129000003_inventory_packages.sql', '20261209000004_inventory_batches.sql', '20261209000007_inventory_stock_requests.sql',
+    '20261210000005_inventory_count_approval.sql', '20261210000020_inventory_cost_variances.sql']
     .map((f) => readFileSync(join(dir, f), 'utf8'))].join('\n');
   it.each(ALL_INVENTORY_PERMISSIONS)('mentions the %s permission', (p) => expect(sql).toContain(`"${p}"`));
   it('describes every Inventory page with web and mobile steps', () => {
@@ -91,7 +92,7 @@ describe('Inventory AI knowledge (rules 20, 24.27)', () => {
     expect(sql).toContain("'/inventory/batch-transfers'");
     expect(sql).toContain("'/inventory/stock-requests'");
     expect(base.match(/"mobile": \[/g)).toHaveLength(6);
-    expect(sql.match(/"mobile": \[/g)).toHaveLength(17);
+    expect(sql.match(/"mobile": \[/g)).toHaveLength(19);
   });
 
   it('uses every permission it grants on some endpoint', () => {

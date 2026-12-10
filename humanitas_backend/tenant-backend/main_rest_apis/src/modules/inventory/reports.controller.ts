@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, Header, Param, Query, Request, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, ForbiddenException, Get, Header, Param, Query, Request, Res, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ModuleSubscriptionGuard, RequireModule } from '../auth/guards/module-subscription.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
@@ -12,7 +12,7 @@ import { PIVOT_DIMENSIONS, PIVOT_MEASURES, type PivotDimension, type PivotMeasur
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-export const REPORT_KINDS = ['valuation', 'moves', 'aging', 'slow-movers', 'expiring', 'stocktake-variance'] as const;
+export const REPORT_KINDS = ['valuation', 'moves', 'aging', 'slow-movers', 'expiring', 'stocktake-variance', 'cost-variances'] as const;
 
 const int = (v: string | undefined, name: string, min: number, max: number) => {
   if (v === undefined || v === '') return undefined;
@@ -92,6 +92,17 @@ export class InventoryReportsController {
   @RequirePermissions(R.view)
   async stocktakeVariance(@Request() req: AuthenticatedRequest, @Query() q: Record<string, string | undefined>) {
     return hideReportMoney(req, await this.reports.stocktakeVariance(catalogContext(req), parse(q, req)));
+  }
+
+  /**
+   * Standard costing: purchase price variances and revaluations (?from=&to=&warehouse_id=&product_id=&category_id=).
+   * Every figure is money, so it needs view_stock_valuation as well.
+   */
+  @Get('cost-variances')
+  @RequirePermissions(R.view)
+  async costVariances(@Request() req: AuthenticatedRequest, @Query() q: Record<string, string | undefined>) {
+    if (!canSeeMoney(req)) throw new ForbiddenException('Cost variances show stock values; you need permission to see them');
+    return this.reports.costVariances(catalogContext(req), parse(q, req));
   }
 
   /** /inventory/reports/<kind>/export.csv with the report's own filters. */

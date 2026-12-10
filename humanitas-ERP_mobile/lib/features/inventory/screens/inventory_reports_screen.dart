@@ -10,7 +10,8 @@ import '../providers/report_providers.dart';
 String _money(double v) => v.toStringAsFixed(2);
 
 /// Inventory reports (Home -> Quick Actions -> Stock reports): valuation, aging, slow movers,
-/// expiring lots and stocktake variance. Values show only with view_stock_valuation.
+/// expiring lots, stocktake variance and cost variances (standard costing). Values show only with
+/// view_stock_valuation; Cost variances is all money, so its tab shows only with it.
 class InventoryReportsScreen extends ConsumerWidget {
   const InventoryReportsScreen({super.key});
 
@@ -20,14 +21,23 @@ class InventoryReportsScreen extends ConsumerWidget {
     if (!auth.isModuleSubscribed('inventory') || !auth.hasPermission('view_inventory_reports')) {
       return Scaffold(appBar: AppBar(title: const Text('Stock reports')), body: const Center(child: Text('Access denied')));
     }
+    final tabs = visibleReportTabs(auth.hasPermission('view_stock_valuation'));
+    const pages = <String, Widget>{
+      'valuation': _ValuationTab(),
+      'aging': _AgingTab(),
+      'slow-movers': _SlowTab(),
+      'expiring': _ExpiringTab(),
+      'stocktake-variance': _VarianceTab(),
+      'cost-variances': _CostVariancesTab(),
+    };
     return DefaultTabController(
-      length: reportTabs.length,
+      length: tabs.length,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Stock reports'),
-          bottom: TabBar(isScrollable: true, tabs: [for (final t in reportTabs.values) Tab(text: t)]),
+          bottom: TabBar(isScrollable: true, tabs: [for (final t in tabs) Tab(text: reportTabs[t])]),
         ),
-        body: const TabBarView(children: [_ValuationTab(), _AgingTab(), _SlowTab(), _ExpiringTab(), _VarianceTab()]),
+        body: TabBarView(children: [for (final t in tabs) pages[t]!]),
       ),
     );
   }
@@ -299,6 +309,63 @@ class _VarianceTab extends StatelessWidget {
             ),
           ),
         if (r.stocktakes.isEmpty) const _Empty('No stocktake was posted in the last 90 days.'),
+      ],
+    );
+  }
+}
+
+// ── Cost variances (standard costing) ──────────────────────────────────────────────────
+class _CostVariancesTab extends StatelessWidget {
+  const _CostVariancesTab();
+
+  @override
+  Widget build(BuildContext context) {
+    Color? tone(double v) => v > 0 ? AppColors.error : (v < 0 ? AppColors.success : null);
+    return _ReportList<CostVarianceReport>(
+      provider: costVarianceReportProvider,
+      refresh: (ref) => ref.invalidate(costVarianceReportProvider),
+      items: (r) => [
+        Row(children: [
+          _Figure('Price variance', signedMoney(r.purchasePriceVariance), color: tone(r.purchasePriceVariance)),
+          _Figure('Above standard', _money(r.unfavourable)),
+          _Figure('Revaluations', signedMoney(r.revaluation)),
+        ]),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
+          child: Text('Last 90 days. Standard-cost products enter stock at their standard; paying more is +, paying less is −.',
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+        ),
+        if (r.products.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(4, 8, 4, 4), child: Text('By product', style: TextStyle(fontWeight: FontWeight.w600))),
+        for (final p in r.products)
+          Card(
+            child: ListTile(
+              title: Text(p.productName),
+              subtitle: Text([
+                'standard ${_money(p.standardCost)}',
+                'paid ${_money(p.averagePaid)}',
+                if (p.gapPercent != null) '${p.gapPercent! > 0 ? '+' : ''}${p.gapPercent}%',
+                if (p.suggestedStandard != null) 'suggest ${_money(p.suggestedStandard!)}',
+              ].join(' · ')),
+              trailing: Text(signedMoney(p.variance), style: TextStyle(fontWeight: FontWeight.w600, color: tone(p.variance))),
+            ),
+          ),
+        if (r.vendors.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('By vendor', style: TextStyle(fontWeight: FontWeight.w600))),
+        for (final v in r.vendors)
+          ListTile(
+            dense: true,
+            title: Text(v.vendor),
+            subtitle: Text('${v.receipts} receipt${v.receipts == 1 ? '' : 's'}'),
+            trailing: Text(signedMoney(v.variance), style: TextStyle(color: tone(v.variance))),
+          ),
+        if (r.revaluations.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('Revaluations', style: TextStyle(fontWeight: FontWeight.w600))),
+        for (final x in r.revaluations)
+          ListTile(
+            dense: true,
+            title: Text(x.product),
+            subtitle: Text([if (x.date != null) x.date!, if (x.warehouse != null) x.warehouse!, '${_money(x.oldCost)} → ${_money(x.newCost)}'].join(' · ')),
+            trailing: Text(signedMoney(x.amount)),
+          ),
+        if (r.products.isEmpty && r.revaluations.isEmpty) const _Empty('No standard-cost variance in the last 90 days.'),
       ],
     );
   }

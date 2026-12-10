@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import type { CatalogContext } from '../../common/records/record-context';
@@ -6,9 +6,9 @@ import { csvCell } from '../../common/records/csv';
 import type { Queryable } from '../../common/records/record-scope';
 import { InventoryBase, ENTITY, blankToNull, type InventoryScope, type LedgerMove } from './inventory.base';
 import { ValuationClient, type ValuationMove } from './valuation-client';
-import type { CountLineDto, CountScanDto, CreateStocktakeDto, UpdateCountLineDto } from './stocktakes.dto';
+import type { CountLineDto, CountScanDto, CreateStocktakeDto, RejectStocktakeDto, UpdateCountLineDto } from './stocktakes.dto';
 
-export type CountState = 'draft' | 'counting' | 'review' | 'posted' | 'cancelled';
+export type CountState = 'draft' | 'counting' | 'review' | 'approval' | 'posted' | 'cancelled';
 type Row = Record<string, unknown>;
 /** A connection that can open a transaction (the tenant DataSource). */
 type Tx = Queryable & { transaction<T>(fn: (m: Queryable) => Promise<T>): Promise<T> };
@@ -62,6 +62,17 @@ export function countTotals(lines: { counted_qty?: unknown; expected_qty?: unkno
   };
 }
 
+/**
+ * Whether posting a count needs a second approver (pure; tested): when Inventory settings set a
+ * limit and what the differences are worth, gains and losses together, reaches it. A gain does not
+ * hide a loss: 50,000 found and 50,000 missing is 100,000 of differences, not 0.
+ */
+export function needsSecondApproval(totals: { variance_value_gain: number; variance_value_loss: number }, limit: unknown): boolean {
+  const l = Number(limit ?? 0);
+  if (!(l > 0)) return false;
+  return Math.round((totals.variance_value_gain + totals.variance_value_loss) * 100) / 100 >= l;
+}
+
 /** A serial number is one item: it is counted as 0 or 1 (pure; tested). */
 export function countProblem(tracking: string, lotId: string | null | undefined, counted: number): string | null {
   if (tracking !== 'none' && !lotId) return `This product is tracked by ${tracking}; scan or choose its ${tracking} number`;
@@ -77,7 +88,11 @@ export function countProblem(tracking: string, lotId: string | null | undefined,
  *  - People count by scanning (location barcode, then product barcodes, SKUs or lot/serial
  *    numbers) or by typing; products found where they were not expected are added.
  *  - A blind count hides the expected quantity from the counters until it is posted.
- *  - Submit sends it for review; posting needs approve_stocktakes and writes one adjustment move
+ *  - Submit sends it for review. A reviewer (approve_stocktakes) can send it back for a recount of
+ *    chosen lines with a reason, or approve it. When the differences are worth at least the limit
+ *    in Inventory settings, the first approval only moves it to 'approval': a different person with
+ *    approve_large_stocktakes gives the second approval, which posts it (four eyes).
+ *  - Posting writes one adjustment move
  *    per line with a difference, all in one transaction, against the quantity on hand at that
  *    moment (counted − on hand), so stock that moved while counting is never adjusted twice.
  *  - Every line keeps who counted it and when, and the move it made: the variance is auditable.
@@ -134,10 +149,13 @@ export class StocktakesService extends InventoryBase {
     )) as Row[];
     const totals = countTotals(lines);
     const hidden = this.hidesExpected(count, opts.revealExpected);
+    const limit = (await this.settingsFor(conn, (count.company_id as string | null) ?? null)).count_approval_value ?? null;
     return {
       ...count,
       expected_hidden: hidden,
       totals: hidden ? { lines: totals.lines, counted: totals.counted, uncounted: totals.uncounted } : totals,
+      // Whether approving it will need a second person (shown to approvers; the value itself stays with the totals).
+      needs_second_approval: count.state === 'approval' || (!hidden && needsSecondApproval(totals, limit)),
     };
   }
 
@@ -160,6 +178,7 @@ export class StocktakesService extends InventoryBase {
     if (q.filter === 'counted') where.push('x.counted_qty IS NOT NULL');
     if (q.filter === 'variance') where.push('x.counted_qty IS NOT NULL AND x.counted_qty <> x.expected_qty');
     if (q.filter === 'unexpected') where.push('x.is_unexpected');
+    if (q.filter === 'recount') where.push('x.recount_requested');
     const limit = Math.min(q.limit ?? 100, 500);
     const page = q.page ?? 1;
     const w = `WHERE ${where.join(' AND ')}`;
@@ -283,6 +302,7 @@ export class StocktakesService extends InventoryBase {
       sets.push(`counted_qty = $${params.length}`, `is_counted = ${dto.counted_qty === null ? 'false' : 'true'}`);
       params.push(dto.counted_qty === null ? null : ctx.user?.sub ?? null);
       sets.push(`counted_by = $${params.length}`, `counted_at = ${dto.counted_qty === null ? 'NULL' : 'now()'}`);
+      if (dto.counted_qty !== null) sets.push('recount_requested = false');
     }
     if (dto.notes !== undefined) {
       params.push(blankToNull(dto.notes) ?? null);
@@ -361,23 +381,122 @@ export class StocktakesService extends InventoryBase {
   }
 
   /**
-   * Posts the count: every counted line with a difference becomes one adjustment move of
-   * (counted − on hand now), in one transaction; uncounted lines change nothing. The valuation
-   * engine then adds layers for gains and consumes layers for losses.
+   * Approves the count (approve_stocktakes). Below the limit in Inventory settings (or with no
+   * limit) it posts at once. At or above it, this is the first of two approvals: the count moves to
+   * 'approval' and can no longer be changed; a different person gives the second one (approveFinal).
    */
   async post(ctx: CatalogContext, id: string) {
     const { conn, scope } = await this.open(ctx);
     const count = await this.visibleCount(conn, scope, id);
+    if (count.state === 'approval') throw new BadRequestException('This stocktake waits for its second approval');
     if (!COUNTING.includes(count.state as CountState)) throw new BadRequestException('Only a stocktake being counted or in review can be posted');
+    const lines = await this.countedLines(conn, id);
+    const totals = countTotals(lines);
+    const limit = (await this.settingsFor(conn, (count.company_id as string | null) ?? null)).count_approval_value ?? null;
+    if (needsSecondApproval(totals, limit)) {
+      const claimed = await conn.query(
+        `UPDATE inventory_counts SET state = 'approval', first_approved_by = $2, first_approved_at = now(),
+                counted_at = COALESCE(counted_at, now()), updated_by = $2, updated_at = now()
+          WHERE id = $1 AND state IN ('counting', 'review') RETURNING id`,
+        [id, ctx.user?.sub ?? null],
+      );
+      if (!claimed.length) throw new ConflictException('Someone else has just approved or changed this stocktake; reload it');
+      const worth = Math.round((totals.variance_value_gain + totals.variance_value_loss) * 100) / 100;
+      await this.record(ctx, ENTITY.count, id, 'updated',
+        `First approval: the differences are worth ${worth.toFixed(2)}, at or above the limit of ${Number(limit).toFixed(2)}; a second approver must post it`);
+      return this.get(ctx, id, { revealExpected: true });
+    }
+    return this.postLines(ctx, conn, count, count.state as CountState);
+  }
+
+  /**
+   * The second approval of a count waiting in 'approval' (approve_large_stocktakes): it must come
+   * from someone other than the first approver, and it posts the count.
+   */
+  async approveFinal(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const count = await this.visibleCount(conn, scope, id);
+    if (count.state !== 'approval') throw new BadRequestException('Only a stocktake waiting for its second approval can be given one');
+    if (count.first_approved_by && count.first_approved_by === (ctx.user?.sub ?? null)) {
+      throw new ForbiddenException('You gave the first approval; a different person must give the second');
+    }
+    return this.postLines(ctx, conn, count, 'approval');
+  }
+
+  /**
+   * Sends a count in review or waiting for its second approval back to counting, with the reason
+   * and, optionally, the lines to count again (they show as "Recount" until someone counts them).
+   */
+  async reject(ctx: CatalogContext, id: string, dto: RejectStocktakeDto) {
+    const { conn, scope } = await this.open(ctx);
+    const count = await this.visibleCount(conn, scope, id);
+    if (count.state !== 'review' && count.state !== 'approval') {
+      throw new BadRequestException('Only a stocktake in review or waiting for approval can be sent back');
+    }
+    const reason = blankToNull(dto.reason);
+    if (!reason) throw new BadRequestException('Say why the stocktake is sent back');
+    const lineIds = [...new Set(dto.recount_line_ids ?? [])];
+    await conn.transaction(async (m: Queryable) => {
+      const back = await m.query(
+        `UPDATE inventory_counts SET state = 'counting', first_approved_by = NULL, first_approved_at = NULL,
+                rejected_by = $2, rejected_at = now(), rejection_reason = $3, updated_by = $2, updated_at = now()
+          WHERE id = $1 AND state = $4 RETURNING id`,
+        [id, ctx.user?.sub ?? null, reason, count.state],
+      );
+      if (!back.length) throw new ConflictException('Someone else has just approved or changed this stocktake; reload it');
+      if (lineIds.length) {
+        const marked = await m.query(
+          `UPDATE inventory_count_lines SET recount_requested = true, updated_at = now()
+            WHERE count_id = $1 AND id = ANY($2::uuid[]) RETURNING id`,
+          [id, lineIds],
+        );
+        if (marked.length !== lineIds.length) throw new BadRequestException('Some of those lines are not in this stocktake');
+      }
+    });
+    const recount = lineIds.length ? `; ${lineIds.length} line${lineIds.length === 1 ? '' : 's'} to count again` : '';
+    await this.record(ctx, ENTITY.count, id, 'updated', `Sent back for counting: ${reason}${recount}`);
+    return this.get(ctx, id, { revealExpected: true });
+  }
+
+  private async countedLines(conn: Queryable, id: string): Promise<Row[]> {
     const lines = (await conn.query(
       `SELECT x.*, p.name AS product_name, p.cost_price FROM inventory_count_lines x JOIN products p ON p.id = x.product_id
         WHERE x.count_id = $1 AND x.counted_qty IS NOT NULL ORDER BY x.id`,
       [id],
     )) as Row[];
     if (!lines.length) throw new BadRequestException('Nothing has been counted yet');
+    return lines;
+  }
+
+  /**
+   * Posts the count: every counted line with a difference becomes one adjustment move of
+   * (counted − on hand now), in one transaction; uncounted lines change nothing. The valuation
+   * engine then adds layers for gains and consumes layers for losses. The count is claimed first,
+   * so two approvers clicking at once cannot post it twice.
+   */
+  private async postLines(ctx: CatalogContext, conn: Tx, count: Row, from: CountState) {
+    const id = count.id as string;
     const moves: ValuationMove[] = [];
     let adjusted = 0;
+    let lines: Row[] = [];
+    const adjByWh = new Map<string, string | null>();
+    const adjForLine = async (m: Queryable, locationId: string): Promise<string | null> => {
+      let whId = (count.warehouse_id as string | null) ?? null;
+      if (!whId) {
+        const [locRow] = await m.query(`SELECT warehouse_id FROM inventory_locations WHERE id = $1`, [locationId]);
+        whId = (locRow?.warehouse_id as string | null) ?? null;
+      }
+      if (!whId) return null;
+      if (!adjByWh.has(whId)) {
+        adjByWh.set(whId, await this.adjustmentLocation(m, whId, ctx.user?.sub));
+      }
+      return adjByWh.get(whId) ?? null;
+    };
     await conn.transaction(async (m: Queryable) => {
+      const claimed = await m.query(`UPDATE inventory_counts SET updated_at = now() WHERE id = $1 AND state = $2 RETURNING id`, [id, from]);
+      if (!claimed.length) throw new ConflictException('Someone else has just posted or changed this stocktake; reload it');
+      // Read after the claim, so the lines posted are the lines as they are now.
+      lines = await this.countedLines(m, id);
       for (const l of lines) {
         const [q] = await m.query(
           // What is there, loose and in packages: a count counts everything in the location.
@@ -393,6 +512,9 @@ export class StocktakesService extends InventoryBase {
         if (diff !== 0) {
           const gain = diff > 0;
           const qty = Math.abs(diff);
+          const adjLocId = await adjForLine(m, l.location_id as string);
+          const fromLocId = gain ? adjLocId : (l.location_id as string);
+          const toLocId = gain ? (l.location_id as string) : adjLocId;
           const [row] = await m.query(
             `INSERT INTO inventory_moves
                (reference, move_type, product_id, lot_id, from_location_id, to_location_id, quantity, done_quantity, unit_cost,
@@ -400,14 +522,14 @@ export class StocktakesService extends InventoryBase {
              VALUES ($1, 'adjustment', $2, $3, $4, $5, $6, $6, $7, 'draft', 'count', $8, $9, $10, $11, $12, $10, $10)
              RETURNING id`,
             [
-              count.name, l.product_id, l.lot_id ?? null, gain ? null : l.location_id, gain ? l.location_id : null, qty, cost, id,
+              count.name, l.product_id, l.lot_id ?? null, fromLocId, toLocId, qty, cost, id,
               `Stocktake ${count.name}`, ctx.user?.sub ?? null, count.company_id ?? null, count.branch_id ?? null,
             ],
           );
           moveId = row.id as string;
           const move: LedgerMove = {
             id: moveId, product_id: l.product_id as string, lot_id: (l.lot_id as string | null) ?? null,
-            from_location_id: gain ? null : (l.location_id as string), to_location_id: gain ? (l.location_id as string) : null,
+            from_location_id: fromLocId, to_location_id: toLocId,
             quantity: qty, inbound_cost: gain ? cost : null,
             company_id: (count.company_id as string | null) ?? null, branch_id: (count.branch_id as string | null) ?? null,
           };
@@ -431,7 +553,7 @@ export class StocktakesService extends InventoryBase {
       );
     });
     await this.record(ctx, ENTITY.count, id, 'updated', `Posted: ${adjusted} adjustment${adjusted === 1 ? '' : 's'} from ${lines.length} counted line${lines.length === 1 ? '' : 's'}`);
-    await this.valuation?.notify(ctx.tenantId, moves);
+    await this.valuation?.notify(ctx.tenantId, await this.forValuation(conn, moves));
     return this.get(ctx, id, { revealExpected: true });
   }
 
@@ -476,12 +598,15 @@ export class StocktakesService extends InventoryBase {
   private async visibleCount(conn: Queryable, scope: InventoryScope, id: string): Promise<Row> {
     const count = await this.findVisible<Row>(conn, scope, 'inventory_counts', id, 'stocktake');
     const [extra] = await conn.query(
-      `SELECT w.name AS warehouse_name, l.code AS location_code, u.full_name AS responsible_name, pc.name AS category_name
+      `SELECT w.name AS warehouse_name, l.code AS location_code, u.full_name AS responsible_name, pc.name AS category_name,
+              fa.full_name AS first_approved_by_name, rj.full_name AS rejected_by_name
          FROM inventory_counts c
          LEFT JOIN inventory_warehouses w ON w.id = c.warehouse_id
          LEFT JOIN inventory_locations l ON l.id = c.location_id
          LEFT JOIN users u ON u.id = c.responsible_user_id
          LEFT JOIN product_categories pc ON pc.id = c.category_id
+         LEFT JOIN users fa ON fa.id = c.first_approved_by
+         LEFT JOIN users rj ON rj.id = c.rejected_by
         WHERE c.id = $1`,
       [id],
     );
@@ -538,7 +663,7 @@ export class StocktakesService extends InventoryBase {
       if (existing) {
         await m.query(
           `UPDATE inventory_count_lines SET counted_qty = $1, is_counted = true, counted_by = $2, counted_at = now(),
-                  notes = COALESCE($3, notes), updated_at = now() WHERE id = $4`,
+                  recount_requested = false, notes = COALESCE($3, notes), updated_at = now() WHERE id = $4`,
           [next, ctx.user?.sub ?? null, blankToNull(l.notes) ?? null, existing.id],
         );
         return existing as Row;

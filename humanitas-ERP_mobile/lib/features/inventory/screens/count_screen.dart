@@ -10,7 +10,9 @@ import '../providers/stocktake_providers.dart';
 
 /// Counting one stocktake: scan a location, then scan the products in it (each scan counts one;
 /// a lot or serial number counts that lot), or type a quantity. Scanning keeps the camera open
-/// until you go back. On a blind count the expected quantities stay hidden.
+/// until you go back. On a blind count the expected quantities stay hidden. Approvers review the
+/// differences here too: approve (or give the first of two approvals), send it back with lines to
+/// count again, or give the second approval.
 class CountScreen extends ConsumerStatefulWidget {
   final String countId;
 
@@ -152,6 +154,126 @@ class _CountScreenState extends ConsumerState<CountScreen> {
     }
   }
 
+  Future<bool> _confirm(String title, String message, String action) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _approve(Stocktake count) async {
+    final firstOfTwo = count.approvalIsFirstOfTwo;
+    final ok = await _confirm(
+      firstOfTwo ? 'Approve ${count.name}?' : 'Post ${count.name}?',
+      firstOfTwo
+          ? 'This is the first of two approvals: nothing changes in stock yet, and a second, different approver must post it.'
+          : 'Every counted line with a difference becomes a stock adjustment against what is on hand now. This cannot be undone.',
+      firstOfTwo ? 'Approve' : 'Post',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final after = await ref.read(stocktakeRepositoryProvider).approve(widget.countId);
+      _refresh();
+      ref.invalidate(openStocktakesProvider);
+      if (mounted) _snack(after.state == 'posted' ? 'Differences posted to stock' : 'First approval given; a second approver must post it');
+    } catch (e) {
+      if (mounted) _snack(e.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _approveFinal(Stocktake count) async {
+    final ok = await _confirm('Give the second approval?', 'This posts the differences of ${count.name} to stock. It cannot be undone.', 'Approve and post');
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(stocktakeRepositoryProvider).approveFinal(widget.countId);
+      _refresh();
+      ref.invalidate(openStocktakesProvider);
+      if (mounted) _snack('Second approval given; differences posted to stock');
+    } catch (e) {
+      if (mounted) _snack(e.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Send back: a reason, and the lines with a difference to count again.
+  Future<void> _sendBack(Stocktake count) async {
+    List<CountLine> diffs = const [];
+    try {
+      diffs = (await ref.read(stocktakeRepositoryProvider).lines(widget.countId, filter: 'variance')).items;
+    } catch (_) {
+      // The reason alone is enough to send it back.
+    }
+    if (!mounted) return;
+    final result = await showDialog<(String, List<String>)>(
+      context: context,
+      builder: (ctx) => _SendBackDialog(countName: count.name, lines: diffs),
+    );
+    if (result == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(stocktakeRepositoryProvider).sendBack(widget.countId, result.$1, recountLineIds: result.$2);
+      _refresh();
+      ref.invalidate(openStocktakesProvider);
+      if (mounted) _snack(result.$2.isEmpty ? 'Sent back for counting' : 'Sent back: ${result.$2.length} line${result.$2.length == 1 ? '' : 's'} to count again');
+    } catch (e) {
+      if (mounted) _snack(e.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget? _approvalBar(Stocktake? count, bool canApprove, bool canFinal) {
+    if (count == null) return null;
+    final sendBack = canApprove && (count.state == 'review' || count.state == 'approval');
+    final approve = canApprove && count.inReview;
+    if (!sendBack && !approve && !canFinal) return null;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: Row(children: [
+          if (sendBack)
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : () => _sendBack(count),
+                icon: const Icon(Icons.undo),
+                label: const Text('Send back'),
+              ),
+            ),
+          if (sendBack && (approve || canFinal)) const SizedBox(width: 8),
+          if (approve)
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _busy ? null : () => _approve(count),
+                icon: const Icon(Icons.check_circle_outline),
+                label: Text(count.approvalIsFirstOfTwo ? 'Approve (1 of 2)' : 'Approve & post'),
+              ),
+            ),
+          if (canFinal)
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _busy ? null : () => _approveFinal(count),
+                icon: const Icon(Icons.verified_user_outlined),
+                label: const Text('Second approval'),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
@@ -159,7 +281,10 @@ class _CountScreenState extends ConsumerState<CountScreen> {
     final count = countAsync.asData?.value;
     final canCount = count != null && count.isOpenForCounting && auth.hasPermission('count_stocktakes');
     final lines = ref.watch(countLinesProvider(_query));
+    final canApprove = auth.hasPermission('approve_stocktakes');
+    final canFinal = count != null && count.canApproveFinal(auth.user?.id, auth.hasPermission);
     return Scaffold(
+      bottomNavigationBar: _approvalBar(count, canApprove, canFinal),
       appBar: AppBar(
         title: Text(count?.name ?? 'Stocktake'),
         actions: [
@@ -188,6 +313,16 @@ class _CountScreenState extends ConsumerState<CountScreen> {
                   LinearProgressIndicator(value: count.progress, minHeight: 6),
                   const SizedBox(height: 4),
                   Text(count.progressLabel, style: const TextStyle(color: AppColors.textSecondaryLight)),
+                  if (count.state == 'approval')
+                    _Note(
+                      color: AppColors.warning,
+                      text: 'First approval by ${count.firstApprovedByName ?? 'an approver'}. A second, different approver must post it.'
+                          '${canFinal ? '' : ' You cannot give the second approval.'}',
+                    ),
+                  if (count.inReview && count.approvalIsFirstOfTwo && canApprove)
+                    const _Note(text: 'The differences reach the limit for a second approval: your approval sends it to a second approver.'),
+                  if (count.state == 'counting' && count.rejectionReason != null)
+                    _Note(color: AppColors.error, text: 'Sent back${count.rejectedByName != null ? ' by ${count.rejectedByName}' : ''}: ${count.rejectionReason}'),
                 ],
               ),
             ),
@@ -207,7 +342,12 @@ class _CountScreenState extends ConsumerState<CountScreen> {
                     }),
                   ),
                 ),
-              for (final f in [(null, 'All'), ('uncounted', 'Not counted'), if (count?.expectedHidden == false) ('variance', 'Differences')])
+              for (final f in [
+                (null, 'All'),
+                ('uncounted', 'Not counted'),
+                if (count?.expectedHidden == false) ('variance', 'Differences'),
+                ('recount', 'Count again'),
+              ])
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: ChoiceChip(label: Text(f.$2), selected: _filter == f.$1, onSelected: (_) => setState(() => _filter = f.$1)),
@@ -250,6 +390,7 @@ class _CountScreenState extends ConsumerState<CountScreen> {
                           if (l.sku != null) l.sku!,
                           if (l.expected != null) 'expected ${qtyText(l.expected)}',
                           if (l.isUnexpected) 'found here',
+                          if (l.recountRequested) 'count again',
                         ].join(' · ')),
                         trailing: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -270,6 +411,101 @@ class _CountScreenState extends ConsumerState<CountScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  final String text;
+  final Color? color;
+
+  const _Note({required this.text, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? AppColors.textSecondaryLight;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.08),
+        border: Border.all(color: c.withValues(alpha: 0.4)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(text, style: const TextStyle(fontSize: 13)),
+    );
+  }
+}
+
+/// The reason for sending a count back and the lines with a difference to count again.
+class _SendBackDialog extends StatefulWidget {
+  final String countName;
+  final List<CountLine> lines;
+
+  const _SendBackDialog({required this.countName, required this.lines});
+
+  @override
+  State<_SendBackDialog> createState() => _SendBackDialogState();
+}
+
+class _SendBackDialogState extends State<_SendBackDialog> {
+  final _reason = TextEditingController();
+  final Set<String> _recount = {};
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Send ${widget.countName} back'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _reason,
+              autofocus: true,
+              maxLength: 500,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Why', border: OutlineInputBorder()),
+              onChanged: (_) => setState(() {}),
+            ),
+            if (widget.lines.isNotEmpty) ...[
+              const Text('Count again:', style: TextStyle(fontWeight: FontWeight.w600)),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final l in widget.lines)
+                      CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: _recount.contains(l.id),
+                        onChanged: (v) => setState(() => v == true ? _recount.add(l.id) : _recount.remove(l.id)),
+                        title: Text(l.productName, overflow: TextOverflow.ellipsis),
+                        subtitle: Text([if (l.locationCode != null) l.locationCode!, if (l.lotName != null) l.lotName!, varianceText(l.variance)].join(' · ')),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Back')),
+        FilledButton(
+          onPressed: _reason.text.trim().isEmpty ? null : () => Navigator.pop(context, (_reason.text.trim(), _recount.toList())),
+          child: const Text('Send back'),
+        ),
+      ],
     );
   }
 }

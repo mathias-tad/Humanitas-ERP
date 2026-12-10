@@ -11,7 +11,7 @@ import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import { LocationForm } from '@/components/inventory/LocationForm';
 import { ActiveScopeBanner } from '@/components/inventory/ActiveScopeBanner';
 import {
-  useInfiniteInventoryWarehouses, useLocationsTree, LOCATION_USAGE_LABELS,
+  locationSpecialBadge, useInfiniteInventoryWarehouses, useLocationsTree, LOCATION_USAGE_LABELS,
   type LocationTreeNode,
 } from '@/hooks/useInventory';
 
@@ -34,6 +34,7 @@ function LocationNode({ node, depth, onEdit, onAddChild }: {
 }) {
   const { hasPermission } = useAuth();
   const usage = LOCATION_USAGE_LABELS[node.usage as keyof typeof LOCATION_USAGE_LABELS] ?? node.usage;
+  const special = locationSpecialBadge(node);
   return (
     <div>
       <div className="flex items-center justify-between gap-2 px-4 py-2" style={{ paddingLeft: `${16 + depth * 24}px` }}>
@@ -42,6 +43,7 @@ function LocationNode({ node, depth, onEdit, onAddChild }: {
           <span className="font-medium">{node.name}</span>
           <span className="text-xs text-muted-foreground">{node.code}</span>
           <Badge variant="outline">{usage}</Badge>
+          {special && <Badge variant="secondary">{special}</Badge>}
           {node.barcode && <span className="font-mono text-xs text-muted-foreground">{node.barcode}</span>}
           {!node.is_active && <Badge variant="outline">Archived</Badge>}
           {typeof node.product_count === 'number' && node.product_count > 0 && (

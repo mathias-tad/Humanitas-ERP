@@ -73,6 +73,7 @@ export interface LocationRow {
   code: string;
   name: string;
   usage: LocationUsage | string;
+  is_staging?: boolean;
   barcode: string | null;
   removal_strategy: string;
   is_active: boolean;
@@ -87,6 +88,14 @@ export interface LocationRow {
 }
 
 export type LocationTreeNode = LocationRow & { children?: LocationTreeNode[] };
+
+export function locationSpecialBadge(loc: { usage: string; is_staging?: boolean }): string | null {
+  if (loc.is_staging) return 'Staging · Not pickable';
+  if (loc.usage === 'inventory') return 'Virtual · Adjustment';
+  if (loc.usage === 'scrap') return 'Virtual · Scrap';
+  if (loc.usage === 'transit') return 'Virtual · Transit';
+  return null;
+}
 
 export interface LocationInput {
   warehouse_id?: string | null;

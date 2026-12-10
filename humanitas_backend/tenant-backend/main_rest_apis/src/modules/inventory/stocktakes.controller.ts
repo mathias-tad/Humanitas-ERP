@@ -7,7 +7,7 @@ import type { AuthenticatedRequest } from '../../common/types/authenticated-requ
 import { catalogContext } from '../../common/records/record-context';
 import { STOCK_PERMISSIONS, STOCKTAKE_PERMISSIONS as C } from './inventory.permissions';
 import { StocktakesService } from './stocktakes.service';
-import { CountLineDto, CountScanDto, CreateStocktakeDto, UpdateCountLineDto } from './stocktakes.dto';
+import { CountLineDto, CountScanDto, CreateStocktakeDto, RejectStocktakeDto, UpdateCountLineDto } from './stocktakes.dto';
 
 const has = (req: AuthenticatedRequest, permission: string) => {
   const u = req.user;
@@ -17,8 +17,8 @@ const has = (req: AuthenticatedRequest, permission: string) => {
   return perms.includes('*') || perms.includes(permission);
 };
 
-/** Whoever approves a count may see what was expected, also on a blind count. */
-const reveals = (req: AuthenticatedRequest) => has(req, C.approve);
+/** Whoever approves a count (first or second approval) may see what was expected, also on a blind count. */
+const reveals = (req: AuthenticatedRequest) => has(req, C.approve) || has(req, C.approveLarge);
 
 const MONEY = ['unit_cost', 'variance_value', 'variance_value_gain', 'variance_value_loss'] as const;
 
@@ -137,11 +137,28 @@ export class InventoryStocktakesController {
     return hideCountMoney(req, await this.counts.submit(catalogContext(req), id));
   }
 
-  /** Approve and post: the differences become stock adjustments. */
+  /**
+   * Approve and post: the differences become stock adjustments. When they are worth at least the
+   * limit in Inventory settings, this is the first approval and the count waits for a second one.
+   */
   @Post(':id/post')
   @RequirePermissions(C.approve)
   async post(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return hideCountMoney(req, await this.counts.post(catalogContext(req), id));
+  }
+
+  /** The second approval of a count above the limit, by someone other than the first approver; it posts the count. */
+  @Post(':id/approve-final')
+  @RequirePermissions(C.approveLarge)
+  async approveFinal(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return hideCountMoney(req, await this.counts.approveFinal(catalogContext(req), id));
+  }
+
+  /** Send back for counting with a reason, optionally marking lines to count again. */
+  @Post(':id/reject')
+  @RequirePermissions(C.approve)
+  async reject(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RejectStocktakeDto) {
+    return hideCountMoney(req, await this.counts.reject(catalogContext(req), id, dto));
   }
 
   @Post(':id/cancel')

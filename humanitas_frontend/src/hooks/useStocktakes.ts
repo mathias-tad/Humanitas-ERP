@@ -6,11 +6,11 @@ import { scopeKey, toQueryString, type Paged } from '@/hooks/useProducts';
 import { useInfiniteList } from '@/components/platform/InfiniteList';
 
 // ── Types (mirror /inventory/counts, featureslist §2) ───────────────────────────────────
-export type CountState = 'draft' | 'counting' | 'review' | 'posted' | 'cancelled';
+export type CountState = 'draft' | 'counting' | 'review' | 'approval' | 'posted' | 'cancelled';
 export type CountType = 'cycle' | 'full' | 'blind' | 'spot';
 
 export const COUNT_STATE_LABELS: Record<CountState, string> = {
-  draft: 'Planned', counting: 'Counting', review: 'In review', posted: 'Posted', cancelled: 'Cancelled',
+  draft: 'Planned', counting: 'Counting', review: 'In review', approval: 'Waiting for second approval', posted: 'Posted', cancelled: 'Cancelled',
 };
 export const COUNT_TYPE_LABELS: Record<CountType, string> = {
   cycle: 'Cycle count', full: 'Full count', blind: 'Blind count', spot: 'Spot check',
@@ -52,6 +52,14 @@ export interface Stocktake {
   counted_count?: number;
   expected_hidden?: boolean;
   totals?: CountTotals;
+  /** Approving needs a second, different approver (the differences reach the limit in Inventory settings). */
+  needs_second_approval?: boolean;
+  first_approved_by?: string | null;
+  first_approved_by_name?: string | null;
+  first_approved_at?: string | null;
+  rejection_reason?: string | null;
+  rejected_by_name?: string | null;
+  rejected_at?: string | null;
 }
 
 export interface CountLine {
@@ -74,9 +82,11 @@ export interface CountLine {
   counted_at: string | null;
   notes: string | null;
   adjustment_move_id: string | null;
+  /** A reviewer asked for this line to be counted again; cleared when it is counted. */
+  recount_requested?: boolean;
 }
 
-export type LineFilter = 'all' | 'uncounted' | 'counted' | 'variance' | 'unexpected';
+export type LineFilter = 'all' | 'uncounted' | 'counted' | 'variance' | 'unexpected' | 'recount';
 
 export interface StocktakeInput {
   warehouse_id: string;
@@ -111,11 +121,20 @@ export function varianceLabel(line: Pick<CountLine, 'counted_qty' | 'variance'>)
 const trim = (n: number) => String(Math.round(n * 10_000) / 10_000);
 
 /** What the next step of a count is called, for its main button. */
-export function nextStep(state: CountState): 'start' | 'submit' | 'post' | null {
+export function nextStep(state: CountState): 'start' | 'submit' | 'post' | 'approve-final' | null {
   if (state === 'draft') return 'start';
   if (state === 'counting') return 'submit';
   if (state === 'review') return 'post';
+  if (state === 'approval') return 'approve-final';
   return null;
+}
+
+/**
+ * Whether this person may give the second approval (pure; tested): the count waits for it, they
+ * hold approve_large_stocktakes and they did not give the first approval.
+ */
+export function canApproveFinal(count: Pick<Stocktake, 'state' | 'first_approved_by'>, userId: string | undefined, hasPermission: (p: string) => boolean): boolean {
+  return count.state === 'approval' && hasPermission('approve_large_stocktakes') && !!userId && count.first_approved_by !== userId;
 }
 
 // ── Queries ───────────────────────────────────────────────────────────────────────────
@@ -157,7 +176,17 @@ export function useCreateStocktake() {
 export function useStocktakeAction() {
   const invalidate = useInvalidateCounts();
   return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: 'start' | 'submit' | 'post' | 'cancel' }) => api.post<Stocktake>(`/inventory/counts/${id}/${action}`, {}),
+    mutationFn: ({ id, action }: { id: string; action: 'start' | 'submit' | 'post' | 'approve-final' | 'cancel' }) => api.post<Stocktake>(`/inventory/counts/${id}/${action}`, {}),
+    onSuccess: invalidate,
+  });
+}
+
+/** Sends a count back for counting with a reason and the lines to count again. */
+export function useRejectStocktake() {
+  const invalidate = useInvalidateCounts();
+  return useMutation({
+    mutationFn: ({ id, reason, recount_line_ids }: { id: string; reason: string; recount_line_ids?: string[] }) =>
+      api.post<Stocktake>(`/inventory/counts/${id}/reject`, { reason, ...(recount_line_ids?.length ? { recount_line_ids } : {}) }),
     onSuccess: invalidate,
   });
 }

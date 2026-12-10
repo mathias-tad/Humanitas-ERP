@@ -180,6 +180,26 @@ describe('ProductsService', () => {
       expect(arg.before.barcodes).toEqual(['6290000000017']);
       expect(arg.after.barcodes).toEqual(['999']);
     });
+
+    it('tells the modules built on Products when the cost changes, and only then', async () => {
+      let n = 0;
+      const conn = fakeConn([userCompany(CO_A), [/WHERE p.id = \$1/, () => [n++ === 0 ? product() : product({ cost_price: '95.0000' })]]]);
+      const hooks = { notify: jest.fn(), veto: jest.fn() };
+      const service = new ProductsService(
+        { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService,
+        timeline as unknown as ActivityTimelineService, undefined, hooks as never,
+      );
+      await service.update(ctx(), P1, { cost_price: 95 });
+      expect(hooks.notify).toHaveBeenCalledWith('product.cost_changed', expect.objectContaining({ productId: P1, oldCost: 90, newCost: 95, productName: 'Teff flour 1kg' }));
+      hooks.notify.mockClear();
+      n = 0;
+      const same = fakeConn([userCompany(CO_A), [/WHERE p.id = \$1/, () => [product()]]]);
+      await new ProductsService(
+        { getTenantConnectionById: jest.fn().mockResolvedValue(same) } as unknown as DatabaseService,
+        timeline as unknown as ActivityTimelineService, undefined, hooks as never,
+      ).update(ctx(), P1, { sales_price: 130 });
+      expect(hooks.notify).not.toHaveBeenCalled();
+    });
   });
 
   describe('archive() / restore()', () => {

@@ -8,7 +8,7 @@ import { catalogContext } from '../../common/records/record-context';
 import { INVENTORY_SETTINGS_PERMISSIONS as P, STOCK_PERMISSIONS } from './inventory.permissions';
 import { InventorySettingsService } from './settings.service';
 import { InventoryOverviewService } from './overview.service';
-import { UpdateInventorySettingsDto, UpdateNumberingDto } from './settings.dto';
+import { RenameStagingLocationDto, UpdateInventorySettingsDto, UpdateNumberingDto } from './settings.dto';
 
 const canSeeMoney = (req: AuthenticatedRequest) => {
   const u = req.user;
@@ -48,6 +48,22 @@ export class InventorySettingsController {
   @RequirePermissions(P.edit)
   updateNumbering(@Request() req: AuthenticatedRequest, @Param('kind') kind: string, @Body() dto: UpdateNumberingDto) {
     return this.settings.updateNumbering(catalogContext(req), kind, dto);
+  }
+
+  @Get('staging-locations')
+  @RequirePermissions(P.view)
+  stagingLocations(@Request() req: AuthenticatedRequest) {
+    return this.settings.stagingLocations(catalogContext(req));
+  }
+
+  @Patch('staging-locations/:warehouseId')
+  @RequirePermissions(P.edit)
+  renameStagingLocation(
+    @Request() req: AuthenticatedRequest,
+    @Param('warehouseId', ParseUUIDPipe) warehouseId: string,
+    @Body() dto: RenameStagingLocationDto,
+  ) {
+    return this.settings.renameStagingLocation(catalogContext(req), warehouseId, dto.name);
   }
 }
 

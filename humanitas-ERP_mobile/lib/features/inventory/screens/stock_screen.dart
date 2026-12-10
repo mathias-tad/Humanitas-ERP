@@ -162,7 +162,22 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                   final l = _lines[i];
                   return ListTile(
                     title: Text(l.productName),
-                    subtitle: Text([l.warehouseName, l.locationCode, if (l.lotName != null) 'Lot ${l.lotName}'].whereType<String>().join(' · ')),
+                    subtitle: Wrap(
+                      spacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text([l.warehouseName, l.locationCode, if (l.lotName != null) 'Lot ${l.lotName}'].whereType<String>().join(' · ')),
+                        if (l.isStaging)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: Colors.amber.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text('Staging', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                          ),
+                      ],
+                    ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

@@ -14,6 +14,7 @@ class StockLine {
   final String? lotName;
   final double quantity;
   final double free;
+  final bool isStaging;
   /// Null without the valuation permission.
   final double? value;
 
@@ -29,6 +30,7 @@ class StockLine {
     this.lotName,
     required this.quantity,
     required this.free,
+    this.isStaging = false,
     this.value,
   });
 
@@ -44,6 +46,7 @@ class StockLine {
         lotName: _str(j['lot_name']),
         quantity: _num(j['quantity']),
         free: _num(j['free_quantity']),
+        isStaging: j['is_staging'] == true,
         value: j.containsKey('stock_value') ? _num(j['stock_value']) : null,
       );
 }

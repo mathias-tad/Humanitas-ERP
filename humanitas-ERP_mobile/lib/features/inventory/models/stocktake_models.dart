@@ -19,6 +19,7 @@ const countStateLabel = <String, String>{
   'draft': 'Planned',
   'counting': 'Counting',
   'review': 'In review',
+  'approval': 'Waiting for second approval',
   'posted': 'Posted',
   'cancelled': 'Cancelled',
 };
@@ -46,6 +47,13 @@ class Stocktake {
   final int withVariance;
   final double? accuracy;
 
+  /// Approving needs a second, different approver (the differences reach the limit in Inventory settings).
+  final bool needsSecondApproval;
+  final String? firstApprovedBy;
+  final String? firstApprovedByName;
+  final String? rejectionReason;
+  final String? rejectedByName;
+
   const Stocktake({
     required this.id,
     required this.name,
@@ -61,7 +69,23 @@ class Stocktake {
     this.counted = 0,
     this.withVariance = 0,
     this.accuracy,
+    this.needsSecondApproval = false,
+    this.firstApprovedBy,
+    this.firstApprovedByName,
+    this.rejectionReason,
+    this.rejectedByName,
   });
+
+  /// A reviewer can approve it or send it back.
+  bool get inReview => state == 'counting' || state == 'review';
+
+  /// The first approval only sends it to a second approver.
+  bool get approvalIsFirstOfTwo => needsSecondApproval && state != 'approval';
+
+  /// Whether [userId] may give the second approval: it waits for it, they hold the permission and
+  /// they did not give the first one.
+  bool canApproveFinal(String? userId, bool Function(String) hasPermission) =>
+      state == 'approval' && hasPermission('approve_large_stocktakes') && userId != null && firstApprovedBy != userId;
 
   /// People may still count (until it is posted or cancelled).
   bool get isOpenForCounting => state == 'counting' || state == 'review';
@@ -93,6 +117,11 @@ class Stocktake {
       counted: _num(t['counted'] ?? j['counted_count']).toInt(),
       withVariance: _num(t['with_variance']).toInt(),
       accuracy: _numOrNull(t['accuracy']),
+      needsSecondApproval: j['needs_second_approval'] == true,
+      firstApprovedBy: _str(j['first_approved_by']),
+      firstApprovedByName: _str(j['first_approved_by_name']),
+      rejectionReason: _str(j['rejection_reason']),
+      rejectedByName: _str(j['rejected_by_name']),
     );
   }
 }
@@ -113,6 +142,9 @@ class CountLine {
   final bool isUnexpected;
   final String? countedByName;
 
+  /// A reviewer asked for this line to be counted again.
+  final bool recountRequested;
+
   const CountLine({
     required this.id,
     required this.productId,
@@ -126,6 +158,7 @@ class CountLine {
     this.variance,
     this.isUnexpected = false,
     this.countedByName,
+    this.recountRequested = false,
   });
 
   bool get isCounted => counted != null;
@@ -143,6 +176,7 @@ class CountLine {
         variance: j.containsKey('expected_qty') && j['counted_qty'] != null ? _numOrNull(j['variance']) : null,
         isUnexpected: j['is_unexpected'] == true,
         countedByName: _str(j['counted_by_name']),
+        recountRequested: j['recount_requested'] == true,
       );
 }
 

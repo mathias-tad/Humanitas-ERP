@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activityMax, dayLabel, sampleNumber } from './useInventoryOverview';
+import { activityMax, approvalValue, dayLabel, sampleNumber } from './useInventoryOverview';
 
 describe('inventory overview helpers', () => {
   it('shows the next number like the server makes it', () => {
@@ -15,5 +15,16 @@ describe('inventory overview helpers', () => {
 
   it('labels a day with its date', () => {
     expect(dayLabel('2026-11-28')).toMatch(/28$/);
+  });
+});
+
+describe('approvalValue', () => {
+  it('saves a positive value, and nothing (one approval) for empty, 0 or junk', () => {
+    expect(approvalValue('1500.555')).toBe(1500.56);
+    expect(approvalValue(2000)).toBe(2000);
+    expect(approvalValue('')).toBeNull();
+    expect(approvalValue('0')).toBeNull();
+    expect(approvalValue(null)).toBeNull();
+    expect(approvalValue('.')).toBeNull();
   });
 });

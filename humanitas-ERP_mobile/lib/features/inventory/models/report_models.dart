@@ -30,7 +30,14 @@ const reportTabs = <String, String>{
   'slow-movers': 'Slow movers',
   'expiring': 'Expiring',
   'stocktake-variance': 'Variance',
+  'cost-variances': 'Cost variances',
 };
+
+/// The report tabs this person can open: Cost variances is all money, so it needs view_stock_valuation.
+List<String> visibleReportTabs(bool canMoney) => [for (final k in reportTabs.keys) if (k != 'cost-variances' || canMoney) k];
+
+/// "+1250.00" (paid more than standard), "−300.00" (paid less) or "0.00".
+String signedMoney(double v) => v == 0 ? '0.00' : (v > 0 ? '+${v.toStringAsFixed(2)}' : '−${(-v).toStringAsFixed(2)}');
 
 const movementLabels = <String, String>{'dead': 'Dead stock', 'slow': 'Slow', 'moving': 'Moving'};
 const expiryLabels = <String, String>{'expired': 'Expired', 'week': 'Within 7 days', 'month': 'Within 30 days', 'later': 'Later'};
@@ -305,6 +312,89 @@ class VarianceReport {
       stocktakes: _list(j['counts']).map(VarianceCount.fromJson).toList(),
       counters: _list(j['counters']).map(ReportCounter.fromJson).toList(),
       repeatProducts: _list(j['products']).where((p) => p['repeat'] == true).length,
+    );
+  }
+}
+
+/// One product on the cost variances report (standard costing).
+class CostVarianceProduct {
+  final String productId;
+  final String productName;
+  final double quantity;
+  final double standardCost;
+  final double averagePaid;
+  final double variance;
+  final double? gapPercent;
+  final double? suggestedStandard;
+
+  const CostVarianceProduct({
+    required this.productId,
+    required this.productName,
+    this.quantity = 0,
+    this.standardCost = 0,
+    this.averagePaid = 0,
+    this.variance = 0,
+    this.gapPercent,
+    this.suggestedStandard,
+  });
+
+  factory CostVarianceProduct.fromJson(Map<String, dynamic> j) => CostVarianceProduct(
+        productId: j['product_id']?.toString() ?? '',
+        productName: j['product_name']?.toString() ?? '',
+        quantity: _num(j['quantity']),
+        standardCost: _num(j['standard_cost']),
+        averagePaid: _num(j['average_paid']),
+        variance: _num(j['variance']),
+        gapPercent: _numOrNull(j['gap_percent']),
+        suggestedStandard: _numOrNull(j['suggested_standard']),
+      );
+}
+
+/// Standard costing: purchase price variance (paid against standard) and revaluations, all money.
+class CostVarianceReport {
+  final double purchasePriceVariance;
+  final double unfavourable;
+  final double favourable;
+  final double revaluation;
+  final int receipts;
+  final List<CostVarianceProduct> products;
+  final List<({String vendor, int receipts, double variance})> vendors;
+  final List<({String product, String? warehouse, double oldCost, double newCost, double amount, String? date})> revaluations;
+
+  const CostVarianceReport({
+    this.purchasePriceVariance = 0,
+    this.unfavourable = 0,
+    this.favourable = 0,
+    this.revaluation = 0,
+    this.receipts = 0,
+    this.products = const [],
+    this.vendors = const [],
+    this.revaluations = const [],
+  });
+
+  factory CostVarianceReport.fromJson(Map<String, dynamic> j) {
+    final t = _map(j['totals']);
+    return CostVarianceReport(
+      purchasePriceVariance: _num(t['purchase_price_variance']),
+      unfavourable: _num(t['unfavourable']),
+      favourable: _num(t['favourable']),
+      revaluation: _num(t['revaluation']),
+      receipts: _int(t['receipts']),
+      products: _list(j['products']).map(CostVarianceProduct.fromJson).toList(),
+      vendors: [
+        for (final v in _list(j['vendors'])) (vendor: v['partner_name']?.toString() ?? 'No vendor', receipts: _int(v['receipts']), variance: _num(v['variance'])),
+      ],
+      revaluations: [
+        for (final r in _list(j['revaluations']))
+          (
+            product: r['product_name']?.toString() ?? '',
+            warehouse: _str(r['warehouse_name']),
+            oldCost: _num(r['old_cost']),
+            newCost: _num(r['new_cost']),
+            amount: _num(r['amount']),
+            date: _str(r['date']),
+          ),
+      ],
     );
   }
 }

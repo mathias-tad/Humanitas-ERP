@@ -17,3 +17,5 @@ final slowMoversReportProvider = FutureProvider.autoDispose<SlowMoversReport>((r
 final expiringReportProvider = FutureProvider.autoDispose<ExpiringReport>((ref) => ref.watch(reportRepositoryProvider).expiring());
 
 final varianceReportProvider = FutureProvider.autoDispose<VarianceReport>((ref) => ref.watch(reportRepositoryProvider).variance());
+
+final costVarianceReportProvider = FutureProvider.autoDispose<CostVarianceReport>((ref) => ref.watch(reportRepositoryProvider).costVariances());

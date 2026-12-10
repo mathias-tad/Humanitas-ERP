@@ -8,8 +8,9 @@ import '../models/stocktake_models.dart';
 import '../providers/stocktake_providers.dart';
 import 'count_screen.dart';
 
-/// Stocktakes being counted or in review (Home -> Quick Actions -> Count). Counts are planned and
-/// posted on the web; the app is where people walk the shelves and scan.
+/// Stocktakes being counted, in review or waiting for a second approval (Home -> Quick Actions ->
+/// Count). Counts are planned on the web; the app is where people walk the shelves and scan, and
+/// where approvers approve, send back or give the second approval.
 class StocktakesScreen extends ConsumerWidget {
   const StocktakesScreen({super.key});
 

@@ -43,6 +43,8 @@ export interface InventorySettings {
   transit_between_warehouses: boolean;
   /** Goods on the road longer than this are flagged on the In transit page (0 = never). */
   transit_alert_days: number;
+  /** Stocktakes whose differences are worth at least this need a second approver (null = one approval). */
+  count_approval_value: string | number | null;
   warehouses: number;
 }
 
@@ -57,6 +59,12 @@ export interface NumberingRow {
 }
 
 // ── Pure helpers (tested) ─────────────────────────────────────────────────────────────
+/** The second-approval value to save: a positive number, or null for one approval (pure). */
+export function approvalValue(v: string | number | null | undefined): number | null {
+  const n = Number(v ?? '');
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+}
+
 /** How the next number will look: "WH/IN/00042" (the server's rule). */
 export function sampleNumber(prefix: string, next: number): string {
   const p = (prefix ?? '').trim();
@@ -105,5 +113,30 @@ export function useUpdateNumbering() {
     mutationFn: ({ kind, prefix, next_number }: { kind: string; prefix?: string; next_number?: number }) =>
       api.patch<{ data: NumberingRow[] }>(`/inventory/settings/numbering/${kind}`, { ...(prefix !== undefined ? { prefix } : {}), ...(next_number !== undefined ? { next_number } : {}) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['inventory', 'settings'] }),
+  });
+}
+
+export interface StagingLocationRow {
+  warehouse_id: string;
+  warehouse_code: string;
+  warehouse_name: string;
+  location_id: string;
+  code: string;
+  name: string;
+}
+
+export function useStagingLocations() {
+  return useQuery({
+    queryKey: ['inventory', 'settings', 'staging-locations', ...scopeKey()],
+    queryFn: () => api.get<{ data: StagingLocationRow[] }>('/inventory/settings/staging-locations'),
+  });
+}
+
+export function useRenameStagingLocation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ warehouseId, name }: { warehouseId: string; name: string }) =>
+      api.patch<StagingLocationRow>(`/inventory/settings/staging-locations/${warehouseId}`, { name }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['inventory'] }),
   });
 }

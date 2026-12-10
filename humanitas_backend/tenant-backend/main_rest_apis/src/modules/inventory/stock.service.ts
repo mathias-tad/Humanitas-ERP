@@ -150,6 +150,11 @@ export class StockService extends InventoryBase {
     };
 
     await conn.transaction(async (m: Queryable) => {
+      const adjLocId = await this.adjustmentLocation(m, (location.warehouse_id as string | null) ?? null, ctx.user?.sub);
+      const fromLocationId = outbound ? dto.location_id : adjLocId;
+      const toLocationId = outbound ? adjLocId : dto.location_id;
+      move.from_location_id = fromLocationId;
+      move.to_location_id = toLocationId;
       const name = await this.nextNumber(m, 'scrap', companyId);
       const [row] = await m.query(
         `INSERT INTO inventory_moves
@@ -159,7 +164,7 @@ export class StockService extends InventoryBase {
          RETURNING id`,
         [
           name, dto.product_id, dto.lot_id ?? null,
-          outbound ? dto.location_id : null, outbound ? null : dto.location_id,
+          fromLocationId, toLocationId,
           quantity, inboundCost ?? 0, blankToNull(dto.reason) ?? null, dto.notes ?? null,
           ctx.user?.sub ?? null, companyId, move.branch_id, ctx.user?.sub ?? null,
         ],
@@ -171,10 +176,10 @@ export class StockService extends InventoryBase {
     await this.record(ctx, ENTITY.move, dto.product_id, 'updated',
       `Stock adjusted ${dto.quantity > 0 ? '+' : ''}${dto.quantity} of "${product.name}" — ${dto.reason}`);
     // The valuation layers follow (rule 8): an inbound adjustment adds a layer, an outbound one consumes.
-    await this.valuation?.notify(ctx.tenantId, [{
+    await this.valuation?.notify(ctx.tenantId, await this.forValuation(conn, [{
       move_id: move.id, product_id: move.product_id, lot_id: move.lot_id, from_location_id: move.from_location_id,
       to_location_id: move.to_location_id, quantity, unit_cost: inboundCost ?? 0, company_id: move.company_id, branch_id: move.branch_id,
-    }]);
+    }]));
     return this.forProduct(ctx, dto.product_id);
   }
 
