@@ -252,6 +252,7 @@ export interface TransferMoveRow {
 export interface TransferRow {
   id: string;
   name: string;
+  qr_code?: string | null;
   transfer_type: TransferType;
   state: TransferState;
   origin: string | null;
@@ -499,6 +500,7 @@ export interface TransferPrintPartner {
 export interface TransferPrintData {
   id: string;
   name: string;
+  qr_code?: string | null;
   transfer_type: TransferType;
   state: TransferState;
   origin: string | null;

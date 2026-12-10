@@ -49,6 +49,16 @@ class OperationsRepository {
     }
   }
 
+  /// Look up a transfer by QR code (`HTR:<id>`) or plain reference (e.g. WH/INT/00012).
+  Future<TransferLookupResult> lookupTransfer(String code) async {
+    try {
+      final res = await _apiClient.dio.get('/inventory/transfers/lookup', queryParameters: {'code': code.trim()});
+      return TransferLookupResult.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Transfer not found');
+    }
+  }
+
   /// Mark done; returns the server's answer so the screen can say what comes next.
   Future<Map<String, dynamic>> validate(String id) async {
     try {

@@ -1,11 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import { csvCell } from '../../common/records/csv';
-import { InventoryBase, ENTITY, blankToNull, type LedgerMove } from './inventory.base';
-import type { Queryable } from '../../common/records/record-scope';
+import { InventoryBase, ENTITY, blankToNull, type InventoryScope, type LedgerMove } from './inventory.base';
+import { isVisible, type Queryable } from '../../common/records/record-scope';
 import { ValuationClient } from './valuation-client';
 import { ReplenishmentService } from './replenishment.service';
 import { InventoryRoutesService, locationsOf } from './routes.service';
@@ -229,7 +229,79 @@ export class TransfersService extends InventoryBase {
       [t.origin, id, t.transfer_type, t.done_date ?? t.created_at ?? null],
     )).length > 0;
     const picking_moves = sortMovesByLocation(moves);
-    return { ...t, ...(extra ?? {}), moves, picking_moves, seller, partner, has_backorder };
+    return { ...t, ...(extra ?? {}), qr_code: `HTR:${t.id}`, moves, picking_moves, seller, partner, has_backorder };
+  }
+
+  /**
+   * Look up a transfer by its printed QR code ("HTR:<id>"), UUID or reference (WH/INT/00012) and
+   * return the step to receive: the arrival of a shipment between warehouses, else the transfer.
+   *
+   * The slip is printed where the goods leave, and the receiving branch often cannot see that
+   * transfer. So the code is resolved first and only the transfer to open is checked against the
+   * person's company/branch scope; nothing about a transfer they may not see is revealed, except
+   * that goods coming to a warehouse they can see have not been dispatched yet.
+   */
+  async lookup(ctx: CatalogContext, rawCode: string) {
+    const parsed = parseTransferLookupCode(rawCode);
+    if (!parsed) throw new BadRequestException('Enter or scan a transfer code or reference');
+    const { conn, scope } = await this.open(ctx);
+    const cols = `t.id, t.name, t.state, t.step, t.transfer_type, t.next_transfer_id, t.previous_transfer_id,
+                  t.chain_id, t.from_warehouse_id, t.to_warehouse_id, t.company_id, t.branch_id`;
+    // A reference is numbered per company, so the same name can exist in two companies: try each.
+    const candidates = (await conn.query(
+      `SELECT ${cols} FROM inventory_transfers t
+        WHERE ${parsed.kind === 'id' ? 't.id = $1' : 'LOWER(t.name) = LOWER($1)'}
+        ORDER BY t.created_at DESC LIMIT 10`,
+      [parsed.value],
+    )) as TransferRow[];
+    const visible = (r: TransferRow) => isVisible(scope, (r.company_id as string | null) ?? null, (r.branch_id as string | null) ?? null);
+    const pick = (row: TransferRow) => ({
+      id: row.id, name: row.name, state: row.state, step: row.step ?? null, transfer_type: row.transfer_type,
+      from_warehouse_id: row.from_warehouse_id ?? null, to_warehouse_id: row.to_warehouse_id ?? null,
+    });
+    const crossWarehouse = (r: TransferRow) =>
+      r.transfer_type === 'internal' && !!r.from_warehouse_id && !!r.to_warehouse_id && r.from_warehouse_id !== r.to_warehouse_id;
+    let otherBranch = false;
+    for (const scanned of candidates) {
+      const arrival = scanned.step === 'arrival' ? scanned : await this.arrivalOf(conn, scanned);
+      const target = arrival ?? scanned;
+      if (!visible(target)) {
+        // Goods on their way to a warehouse this person sees, not shipped yet: say so.
+        if (!arrival && crossWarehouse(scanned) && !['done', 'cancelled'].includes(String(scanned.state))
+          && (await this.warehouseVisible(conn, scope, scanned.to_warehouse_id as string))) {
+          throw new BadRequestException(`Transfer ${scanned.name} is still not dispatched`);
+        }
+        // They can see the shipment but another branch receives it.
+        if (arrival && visible(scanned)) otherBranch = true;
+        continue;
+      }
+      if (target.state === 'done') throw new BadRequestException(`Transfer ${target.name} has already been received`);
+      if (target.state === 'cancelled') throw new BadRequestException(`Transfer ${target.name} was cancelled`);
+      if (target.step === 'arrival' && target.state === 'waiting') throw new BadRequestException(`Transfer ${scanned.name} is still not dispatched`);
+      // A shipment between warehouses that has not been marked done has no arrival yet.
+      if (!arrival && crossWarehouse(scanned)) throw new BadRequestException(`Transfer ${scanned.name} is still not dispatched`);
+      return pick(target);
+    }
+    if (otherBranch) throw new ForbiddenException('Another branch receives that transfer');
+    throw new NotFoundException('Transfer not found or not in your branch');
+  }
+
+  /** The arrival step of a shipment between warehouses (through its chain or its next step), if made. */
+  private async arrivalOf(conn: Queryable, t: TransferRow): Promise<TransferRow | null> {
+    if (!t.chain_id && !t.next_transfer_id) return null;
+    const [row] = (await conn.query(
+      `SELECT id, name, state, step, transfer_type, previous_transfer_id, from_warehouse_id, to_warehouse_id, company_id, branch_id
+         FROM inventory_transfers
+        WHERE step = 'arrival' AND (chain_id = $1 OR id = $2)
+        ORDER BY created_at DESC LIMIT 1`,
+      [t.chain_id ?? null, t.next_transfer_id ?? null],
+    )) as TransferRow[];
+    return row ?? null;
+  }
+
+  private async warehouseVisible(conn: Queryable, scope: InventoryScope, warehouseId: string): Promise<boolean> {
+    const [w] = (await conn.query(`SELECT company_id, branch_id FROM inventory_warehouses WHERE id = $1`, [warehouseId])) as TransferRow[];
+    return !!w && isVisible(scope, (w.company_id as string | null) ?? null, (w.branch_id as string | null) ?? null);
   }
 
   async create(ctx: CatalogContext, dto: CreateTransferDto) {
@@ -680,4 +752,16 @@ export class TransfersService extends InventoryBase {
     const [u] = await conn.query(`SELECT id FROM users WHERE id = $1 AND COALESCE(is_active, true)`, [id]);
     if (!u) throw new BadRequestException('That responsible user is not an active user');
   }
+}
+
+/** A scanned or typed transfer code: "HTR:<id>" from a printed QR, a bare id, or a reference (pure; tested). */
+export function parseTransferLookupCode(raw: string): { kind: 'id' | 'name'; value: string } | null {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return null;
+  const stripped = /^HTR:/i.test(trimmed) ? trimmed.replace(/^HTR:/i, '').trim() : trimmed;
+  if (!stripped) return null;
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(stripped)) {
+    return { kind: 'id', value: stripped };
+  }
+  return { kind: 'name', value: stripped };
 }

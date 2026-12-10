@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLabel, sortShipments, type TransitShipment } from './useInventoryTransit';
+import { daysLabel, normalizeTransferLookupCode, sortShipments, type TransitShipment } from './useInventoryTransit';
 
 const row = (o: Partial<TransitShipment>): TransitShipment => ({
   id: 'x', name: 'WH/INT/00001', origin: null, previous_transfer_id: null, state: 'ready', from_warehouse_id: 'w1',
@@ -23,5 +23,10 @@ describe('in transit helpers', () => {
       row({ name: 'D', days: 8, overdue: true }),
     ]);
     expect(sorted.map((r) => r.name)).toEqual(['B', 'D', 'C', 'A']);
+  });
+
+  it('trims scanned QR and reference codes', () => {
+    expect(normalizeTransferLookupCode('  HTR:11111111-1111-1111-1111-111111111111 \n')).toBe('HTR:11111111-1111-1111-1111-111111111111');
+    expect(normalizeTransferLookupCode(' WH/INT/00012 ')).toBe('WH/INT/00012');
   });
 });

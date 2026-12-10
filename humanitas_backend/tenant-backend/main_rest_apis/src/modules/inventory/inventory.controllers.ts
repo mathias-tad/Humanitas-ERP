@@ -233,6 +233,12 @@ export class InventoryTransfersController {
     return this.transfers.exportCsv(catalogContext(req), q);
   }
 
+  @Get('lookup')
+  @RequirePermissions(T.view)
+  lookup(@Request() req: AuthenticatedRequest, @Query('code') code = '') {
+    return this.transfers.lookup(catalogContext(req), code);
+  }
+
   @Get(':id')
   @RequirePermissions(T.view)
   async get(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {

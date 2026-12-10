@@ -66,6 +66,25 @@ export function sortShipments(rows: TransitShipment[]): TransitShipment[] {
   return [...rows].sort((a, b) => Number(b.overdue) - Number(a.overdue) || (b.days ?? -1) - (a.days ?? -1) || a.name.localeCompare(b.name));
 }
 
+export interface TransferLookupResult {
+  id: string;
+  name: string;
+  state: string;
+  step: string | null;
+  transfer_type: string;
+  from_warehouse_id: string | null;
+  to_warehouse_id: string | null;
+}
+
+export function normalizeTransferLookupCode(raw: string): string {
+  return raw.trim();
+}
+
+export function lookupTransferByCode(code: string): Promise<TransferLookupResult> {
+  const clean = normalizeTransferLookupCode(code);
+  return api.get<TransferLookupResult>(`/inventory/transfers/lookup?code=${encodeURIComponent(clean)}`);
+}
+
 export function useInventoryTransit(filters: TransitFilters) {
   return useQuery({
     queryKey: ['inventory', 'transit', ...scopeKey(), filters],

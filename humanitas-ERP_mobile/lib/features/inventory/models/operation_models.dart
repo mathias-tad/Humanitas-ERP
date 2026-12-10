@@ -278,6 +278,7 @@ class TransferPrintPartner {
 
 class TransferPrintData {
   final OperationDetail detail;
+  final String qrCode;
   final String? origin;
   final String? partnerName;
   final String? fromWarehouseName;
@@ -294,6 +295,7 @@ class TransferPrintData {
 
   const TransferPrintData({
     required this.detail,
+    this.qrCode = '',
     this.origin,
     this.partnerName,
     this.fromWarehouseName,
@@ -309,6 +311,8 @@ class TransferPrintData {
     this.hasBackorder = false,
   });
 
+  String get effectiveQrCode => qrCode.isNotEmpty ? qrCode : 'HTR:${detail.id}';
+
   factory TransferPrintData.fromJson(Map<String, dynamic> j) {
     final sellerMap = j['seller'] is Map<String, dynamic> ? j['seller'] as Map<String, dynamic> : const <String, dynamic>{};
     final partnerMap = j['partner'] is Map<String, dynamic> ? j['partner'] as Map<String, dynamic> : null;
@@ -316,6 +320,7 @@ class TransferPrintData {
     final picking = _list(j['picking_moves']).map(OperationLine.fromJson).toList();
     return TransferPrintData(
       detail: detail,
+      qrCode: _str(j['qr_code']) ?? 'HTR:${detail.id}',
       origin: _str(j['origin']),
       partnerName: _str(j['partner_name']),
       fromWarehouseName: _str(j['from_warehouse_name']),
@@ -331,4 +336,28 @@ class TransferPrintData {
       hasBackorder: j['has_backorder'] == true,
     );
   }
+}
+
+class TransferLookupResult {
+  final String id;
+  final String name;
+  final String state;
+  final String? step;
+  final String transferType;
+
+  const TransferLookupResult({
+    required this.id,
+    required this.name,
+    required this.state,
+    this.step,
+    required this.transferType,
+  });
+
+  factory TransferLookupResult.fromJson(Map<String, dynamic> j) => TransferLookupResult(
+        id: _str(j['id']) ?? '',
+        name: _str(j['name']) ?? '',
+        state: _str(j['state']) ?? '',
+        step: _str(j['step']),
+        transferType: _str(j['transfer_type']) ?? '',
+      );
 }

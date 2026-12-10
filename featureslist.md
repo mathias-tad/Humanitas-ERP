@@ -13,12 +13,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 |--------|-------|---------|-------------|-----------|
 | 0. System Architecture & Core | 75 | 75 | 0 | 100% |
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
-| 2. Inventory & Warehouse Management | 55 | 41 | 14 | 75% |
+| 2. Inventory & Warehouse Management | 55 | 44 | 11 | 80% |
 | 3. Purchasing & Vendor Management | 39 | 0 | 39 | 0% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 10 | 40 | 20% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 61 | 1 | 60 | 2% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 65 | 1 | 64 | 2% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 64 | 64 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1443** | **675** | **768** | **47%** |
+| **TOTAL** | **1447** | **678** | **769** | **47%** |
 
 ---
 
@@ -115,6 +115,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - **Base modules** (Products, Inventory, Sales, POS, CRM, VoIP, Fleet, Agriculture, …) never import each other's code or tables, except a module they declare as a dependency in the module map (Inventory → Products, CRM → Contacts; AGENTS.md rule 30). Subscribing to a module brings its dependencies.
 - **Extension points**: a module built on another plugs into it through the base module's hooks (server `ModuleHooksService`, e.g. Inventory refuses to archive a product with stock) and slots (web `registerSlot`, e.g. the product form's Stock tab); the base module never imports it.
 - **Bridge modules** hold the cross-module logic and switch on automatically when every module they connect is active. For example, `pos_sales` turns on with POS + Sales, and `crm_voip` with CRM + VoIP.
+- **Accounting is the financial centre**: every module that creates money effects (stock valuation and adjustments, sales and purchase invoices, POS sessions, payroll, expenses, fleet costs and rentals, farm costs, manufacturing) records them as financial events; when the company also subscribes to Accounting, that module's accounting bridge (e.g. `stock_account`, `pos_account`, `fleet_account`) posts the journal entries automatically with the right accounts, analytic tags, company and branch, so all financial analysis happens in one ledger. Without Accounting the module keeps its own figures and reports; turning Accounting on later can post the history from a chosen date (§6).
 - **Shared platform services** are available to every module: the timeline (§30), communications (§31–32), the quick-create/drawer framework (§29), approvals, notifications, and the AI/MCP tool registry (§33).
 - **Events and contracts** connect modules asynchronously, so a module can be removed, sold alone or deployed on-prem without breaking the others (§28).
 
@@ -275,12 +276,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Cycle counting and annual physical stocktake sessions.
   - [x] Blind counts vs. system expected counts.
   - [x] Count by scanning on web and mobile (location, then product barcodes, SKUs or lot/serial numbers); products found elsewhere added; posting adjusts against what is on hand at that moment, so stock moved during the count is never adjusted twice.
-  - [ ] Variance discrepancy reports with multi-level approval workflows for stock adjustments.
-- [ ] **Inter-Warehouse Transfers**:
+  - [x] Variance discrepancy reports with multi-level approval workflows for stock adjustments: reviewers approve or send a count back with a reason and the lines to count again; from a value set in Inventory settings (gains plus losses), a second, different approver (approve_large_stocktakes) must post it; web and mobile.
+- [x] **Inter-Warehouse Transfers**:
   - [x] Two steps through transit (Odoo resupply between warehouses): Mark done ships the goods into the source warehouse's Transit location and creates the Receive from transit transfer at the other warehouse, ready to do, with the same lots and packages; receiving short leaves the rest in transit; a receipt from transit cannot be cancelled; a company setting turns transit off (one-step moves) and sets after how many days goods on the road are flagged.
   - [x] In-transit tracking: In transit page and mobile screen with every shipment to receive (from, to, shipped, days on the road, late flag, lines, quantity, value) and what each Transit location holds, including what no receipt expects any more (scrap it from there).
   - [x] Transfer requisition (a warehouse asks another for stock, approved before it is shipped): stock requests WH/REQ/00001 with products, quantities, needed-by date and reason; submitted for approval; an approver who did not ask chooses the supplying warehouse and what to send of each line (seeing on hand at both warehouses) and approves, which creates the internal transfer (through transit), or rejects with a reason; the request shows to ship / on the road / received; web, and on mobile list, submit, approve and reject.
-  - [ ] QR scan receiving at the destination warehouse.
+  - [x] QR scan receiving at the destination warehouse: printed delivery slips, picking lists and packing slips carry an `HTR:<id>` QR code next to the reference; scanning it or typing the reference on In transit (web and mobile) or To do (mobile) opens the arrival for line-by-line confirmation and Mark done, also for the receiving branch when another branch printed the slip; clear messages for not found, received by another branch, already received or not yet dispatched.
 - [x] **Inventory Reports**:
   - [x] Real-time stock levels by warehouse, location, and product.
   - [x] Stock valuation report (FIFO layers / AVCO unit costs): each product at its own costing method (FIFO open layers, AVCO average, standard cost), by product, category or warehouse, today or at the end of any past day from the ledger, with a check listing products whose layers do not hold the stock; web and mobile.
@@ -625,6 +626,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
     - [ ] POS Daily Z-Reports (Debit Cash / Bank / Payment Clearing, Credit POS Revenue)
     - [ ] Payroll Pay Runs (Debit Salary Expense, Credit Bank, Credit Tax / Pension Payable)
     - [ ] Fixed Asset Depreciation (Debit Depreciation Expense, Credit Accumulated Depreciation)
+    - [ ] Inventory valuation moves: receipts, stocktake and manual adjustments (Debit/Credit Inventory Asset against Inventory Gain/Loss), scrap (Scrap Expense), goods in transit (Inventory in Transit), standard-cost and landed-cost variances
+    - [ ] Fleet costs and rentals: fuel, charging, maintenance and fines (Vehicle Expense per vehicle as an analytic account), rental invoices and deposits (Rental Revenue, Customer Deposits)
+    - [ ] Agriculture: input and feed consumption per field, herd or flock (Work in Progress / Biological Assets), harvests and milk to stock, biological-asset fair-value changes (IAS 41)
+    - [ ] Expenses, purchase receipts, manufacturing orders (WIP, overhead absorption) and every future module through the same bridge rule (Part B)
 - [ ] **Fixed Asset Management & Depreciation Engine (`/accounting/assets`)**:
   - [ ] Fixed Asset Registry (Machinery, Vehicles, IT Hardware, Buildings, Furniture) with QR asset tagging.
   - [ ] Depreciation methods computed via Python Calculation Engine:

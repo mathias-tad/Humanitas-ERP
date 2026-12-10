@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle, PackageCheck, Search, Trash2, Truck } from 'lucide-react';
+import { AlertTriangle, PackageCheck, QrCode, Search, Trash2, Truck } from 'lucide-react';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,7 @@ import { ActiveScopeBanner } from '@/components/inventory/ActiveScopeBanner';
 import { ScrapDialog } from '@/components/inventory/ScrapDialog';
 import '@/components/inventory/registerInventoryEntities';
 import { useInfiniteInventoryWarehouses } from '@/hooks/useInventory';
-import { daysLabel, sortShipments, useInventoryTransit, type TransitStockRow } from '@/hooks/useInventoryTransit';
+import { daysLabel, lookupTransferByCode, sortShipments, useInventoryTransit, type TransitStockRow } from '@/hooks/useInventoryTransit';
 
 const ALL = '__all__';
 const money = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -31,6 +31,9 @@ export default function TransitPage() {
   const drawer = useRecordDrawer();
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
+  const [scanCode, setScanCode] = useState('');
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [warehouseId, setWarehouseId] = useState<string | undefined>(undefined);
   const [scrapping, setScrapping] = useState<TransitStockRow | null>(null);
   const warehouses = useInfiniteInventoryWarehouses({});
@@ -45,6 +48,22 @@ export default function TransitPage() {
   const stock = q.data?.stock ?? [];
   const totals = q.data?.totals;
   const open = (id: string, name: string) => drawer.open({ type: 'transfer', mode: 'edit', id, title: `Transfer ${name}` });
+
+  const handleLookup = async () => {
+    const trimmed = scanCode.trim();
+    if (!trimmed || scanBusy) return;
+    setScanBusy(true);
+    setScanError(null);
+    try {
+      const found = await lookupTransferByCode(trimmed);
+      setScanCode('');
+      open(found.id, found.name);
+    } catch (err) {
+      setScanError(errorMessage(err));
+    } finally {
+      setScanBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-4 p-6">
@@ -62,6 +81,28 @@ export default function TransitPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        <form
+          className="flex items-center gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleLookup();
+          }}
+        >
+          <div className="relative w-64">
+            <QrCode className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
+            <Input
+              className="pl-8"
+              placeholder="Scan or type reference"
+              aria-label="Scan or type reference"
+              value={scanCode}
+              disabled={scanBusy}
+              onChange={(e) => { setScanCode(e.target.value); if (scanError) setScanError(null); }}
+            />
+          </div>
+          <Button type="submit" size="sm" variant="secondary" disabled={scanBusy || !scanCode.trim()}>
+            {scanBusy ? 'Finding…' : 'Receive'}
+          </Button>
+        </form>
         <div className="relative w-full max-w-xs">
           <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
           <Input className="pl-8" placeholder="Transfer, product or lot" aria-label="Search in transit" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -74,6 +115,7 @@ export default function TransitPage() {
           </SelectContent>
         </Select>
       </div>
+      {scanError && <p role="alert" className="text-sm text-destructive">{scanError}</p>}
       {q.isError && <p className="text-sm text-destructive">{errorMessage(q.error)}</p>}
 
       <section aria-label="Shipments to receive" className="rounded-lg border">

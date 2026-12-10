@@ -285,6 +285,17 @@ pw.Widget _headerBlock(
               ],
             ),
           ),
+          pw.SizedBox(width: 6),
+          pw.Container(
+            padding: const pw.EdgeInsets.all(2),
+            decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400)),
+            child: pw.BarcodeWidget(
+              barcode: pw.Barcode.qrCode(),
+              data: data.effectiveQrCode,
+              width: 50,
+              height: 50,
+            ),
+          ),
         ],
       ),
       pw.SizedBox(height: 8),

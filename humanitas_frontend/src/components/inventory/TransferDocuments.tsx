@@ -62,6 +62,7 @@ export function DeliverySlip({ data, printedAt = new Date() }: { data: TransferP
         title={{ am: title.am, en: title.en }}
         subtitle={title.banner ?? undefined}
         rows={rows}
+        qr={data.qr_code ?? `HTR:${data.id}`}
       />
       <StateBanner banner={title.banner} reason={data.reason} />
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
@@ -147,6 +148,7 @@ export function PickingList({ data, printedAt = new Date() }: { data: TransferPr
         title={{ am: title.am, en: title.en }}
         subtitle={title.banner ?? undefined}
         rows={rows}
+        qr={data.qr_code ?? `HTR:${data.id}`}
       />
       <StateBanner banner={title.banner} reason={data.reason} />
       <table style={{ marginTop: 8 }}>
@@ -206,6 +208,7 @@ export function PackingSlip({ data, printedAt = new Date() }: { data: TransferPr
           typeLabel="የዝውውር አይነት / Operation Type"
           title={{ am: title.am, en: title.en }}
           rows={[['ሰነድ ቁጥር / Transfer No', data.name]]}
+          qr={data.qr_code ?? `HTR:${data.id}`}
         />
         <div className="box" style={{ padding: 12, marginTop: 12, textAlign: 'center' }}>
           No packages are assigned to this transfer.
@@ -237,6 +240,7 @@ export function PackingSlip({ data, printedAt = new Date() }: { data: TransferPr
               ...(pkg.weight != null ? [['ክብደት / Max Weight', `${pkg.weight} kg`] as [string, string]] : []),
               ['ገጽ / Page', `${pageIdx + 1} / ${groups.length}`],
             ]}
+            qr={data.qr_code ?? `HTR:${data.id}`}
           />
           <StateBanner banner={title.banner} reason={data.reason} />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>

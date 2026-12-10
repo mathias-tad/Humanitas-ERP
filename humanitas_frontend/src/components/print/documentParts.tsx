@@ -1,3 +1,4 @@
+import { QRCodeSVG } from 'qrcode.react';
 import { gcDate, na, time, type PrintSeller } from '@/lib/printFormat';
 
 /**
@@ -26,13 +27,13 @@ export const PRINT_CSS = `
 }`;
 
 export function Header({
-  seller, rows, title, subtitle, type, typeLabel = 'የሽያጭ አይነት / Sales Receipt Type',
+  seller, rows, title, subtitle, type, typeLabel = 'የሽያጭ አይነት / Sales Receipt Type', qr,
 }: {
-  seller: PrintSeller; rows: [string, string][]; title: { am: string; en: string }; subtitle?: string; type: string; typeLabel?: string;
+  seller: PrintSeller; rows: [string, string][]; title: { am: string; en: string }; subtitle?: string; type: string; typeLabel?: string; qr?: string | null;
 }) {
   return (
     <>
-      <div className="box" style={{ display: 'grid', gridTemplateColumns: '1fr 62mm' }}>
+      <div className="box" style={{ display: 'grid', gridTemplateColumns: qr ? '1fr 62mm auto' : '1fr 62mm' }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '10px', borderRight: '1px solid #cfcfcf' }}>
           {seller.logo_url && <img src={seller.logo_url} alt="" style={{ maxHeight: '14mm', marginBottom: 4 }} />}
           <div style={{ fontSize: 17, fontWeight: 700 }}>{na(seller.legal_name)}</div>
@@ -45,6 +46,11 @@ export function Header({
             ))}
           </tbody>
         </table>
+        {qr ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6px', borderLeft: '1px solid #cfcfcf' }}>
+            <QRCodeSVG value={qr} size={58} level="M" />
+          </div>
+        ) : null}
       </div>
       <div style={{ textAlign: 'center', margin: '8px 0 4px' }}>
         <div style={{ fontWeight: 700, fontSize: 11 }}>{title.am}</div>

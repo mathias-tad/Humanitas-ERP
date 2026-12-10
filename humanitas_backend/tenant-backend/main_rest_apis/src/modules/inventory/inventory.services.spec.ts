@@ -354,6 +354,7 @@ describe('Transfer printing', () => {
     const out = await services(conn).transfers.printData(adminCtx, 'tf3');
     expect(out.has_backorder).toBe(false);
     expect(out.partner).toBeNull();
+    expect((out as { qr_code?: string }).qr_code).toBe('HTR:tf3');
   });
 
   it('refuses printing a transfer outside the user company scope', async () => {
@@ -414,5 +415,70 @@ describe('Transfer printing', () => {
       [/FROM inventory_moves m\s+JOIN products/, () => [{ id: 'b', product_id: 'p2', quantity: '2', picked_quantity: '0', cost_price: '7' }]],
     ]);
     await expect(services(none).transfers.validate(adminCtx, 'tf9')).rejects.toThrow(/Nothing was picked/);
+  });
+
+  it('lookup resolves HTR:<id> and plain references to the arrival step and gives clear status errors', async () => {
+    const dispatchId = '11111111-1111-1111-1111-111111111111';
+    const arrivalId = '22222222-2222-2222-2222-222222222222';
+    const dispatch = {
+      id: dispatchId, name: 'WH/INT/00001', state: 'done', step: 'dispatch', transfer_type: 'internal',
+      chain_id: dispatchId, next_transfer_id: arrivalId, from_warehouse_id: 'w1', to_warehouse_id: 'w2', company_id: 'c1', branch_id: 'b1',
+    };
+    const arrival = {
+      id: arrivalId, name: 'WH/INT/00002', state: 'ready', step: 'arrival', transfer_type: 'internal',
+      previous_transfer_id: dispatchId, from_warehouse_id: 'w1', to_warehouse_id: 'w2', company_id: 'c1', branch_id: 'b2',
+    };
+    const conn = fakeConn([
+      ...scopeQueries,
+      [/FROM inventory_transfers t\s+WHERE t\.id = \$1/, () => [dispatch]],
+      [/WHERE step = 'arrival' AND \(chain_id = \$1 OR id = \$2\)/, () => [arrival]],
+    ]);
+    const res = await services(conn).transfers.lookup(adminCtx, `htr:${dispatchId}`);
+    expect(res).toMatchObject({ id: arrivalId, name: 'WH/INT/00002', step: 'arrival', state: 'ready' });
+
+    const byName = fakeConn([...scopeQueries, [/WHERE LOWER\(t\.name\) = LOWER\(\$1\)/, () => [arrival]]]);
+    expect((await services(byName).transfers.lookup(adminCtx, ' WH/INT/00002 ')).id).toBe(arrivalId);
+    expect(byName.calls.find((c) => /LOWER\(t\.name\)/.test(c.sql))?.params).toEqual(['WH/INT/00002']);
+
+    const notFound = fakeConn([...scopeQueries, [/FROM inventory_transfers t/, () => []]]);
+    await expect(services(notFound).transfers.lookup(adminCtx, 'WH/INT/99999')).rejects.toThrow(/not found/i);
+    await expect(services(notFound).transfers.lookup(adminCtx, 'HTR:')).rejects.toThrow(/Enter or scan/);
+
+    const done = fakeConn([...scopeQueries, [/FROM inventory_transfers t/, () => [{ ...arrival, state: 'done' }]]]);
+    await expect(services(done).transfers.lookup(adminCtx, arrivalId)).rejects.toThrow(/already been received/i);
+
+    const notDispatched = fakeConn([...scopeQueries, [/FROM inventory_transfers t/, () => [{ ...dispatch, state: 'ready', step: null, chain_id: null, next_transfer_id: null }]]]);
+    await expect(services(notDispatched).transfers.lookup(adminCtx, 'WH/INT/00001')).rejects.toThrow(/still not dispatched/i);
+  });
+
+  it('lookup lets the receiving branch open the arrival of a slip printed by the sending branch', async () => {
+    const b1 = '33333333-3333-4333-8333-333333333333';
+    const b2 = '44444444-4444-4444-8444-444444444444';
+    const dispatchId = '11111111-1111-4111-8111-111111111111';
+    const dispatch = {
+      id: dispatchId, name: 'WH/INT/00001', state: 'done', step: 'dispatch', transfer_type: 'internal',
+      chain_id: dispatchId, next_transfer_id: 'a1', from_warehouse_id: 'w1', to_warehouse_id: 'w2', company_id: 'c1', branch_id: b1,
+    };
+    const arrival = { id: 'a1', name: 'WH/INT/00002', state: 'ready', step: 'arrival', transfer_type: 'internal', company_id: 'c1', branch_id: b2 };
+    const inBranch = (branch: string): Route[] => [
+      [/FROM users WHERE id = \$1/, () => [{ company_id: 'c1', branch_id: branch }]],
+      [/FROM user_company_access WHERE user_id = \$1/, () => [{ company_id: 'c1', is_default: true }]],
+      [/FROM companies WHERE COALESCE\(is_active, true\) LIMIT 2/, () => [{ id: 'c1' }]],
+      [/FROM inventory_transfers t/, () => [dispatch]],
+      [/WHERE step = 'arrival'/, () => [arrival]],
+      [/FROM inventory_warehouses WHERE id = \$1/, () => [{ company_id: 'c1', branch_id: b2 }]],
+    ];
+    const staff = (branch: string) => ({ ...adminCtx, branchHeader: branch, user: { ...adminCtx.user, role: 'staff', permissions: ['view_transfers'] } }) as CatalogContext;
+    // The receiving branch cannot see the dispatch, but it opens its own arrival.
+    expect(await services(fakeConn(inBranch(b2))).transfers.lookup(staff(b2), `HTR:${dispatchId}`)).toMatchObject({ id: 'a1' });
+    // The sending branch sees the dispatch, but another branch receives it.
+    await expect(services(fakeConn(inBranch(b1))).transfers.lookup(staff(b1), `HTR:${dispatchId}`)).rejects.toThrow(/Another branch receives/);
+    // Not shipped yet: the receiving branch is told so, without opening the other branch's transfer.
+    const waiting = inBranch(b2).map(([re, fn]) => (re.source.includes('FROM inventory_transfers t')
+      ? [re, () => [{ ...dispatch, state: 'ready', step: null, chain_id: null, next_transfer_id: null }]] : [re, fn]) as Route);
+    await expect(services(fakeConn(waiting)).transfers.lookup(staff(b2), `HTR:${dispatchId}`)).rejects.toThrow(/still not dispatched/);
+    // Someone with neither branch learns nothing.
+    const outsider = inBranch('55555555-5555-4555-8555-555555555555');
+    await expect(services(fakeConn(outsider)).transfers.lookup(staff('55555555-5555-4555-8555-555555555555'), `HTR:${dispatchId}`)).rejects.toThrow(/not found/i);
   });
 });

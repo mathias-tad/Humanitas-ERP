@@ -11,6 +11,7 @@ import '../models/operation_models.dart';
 import '../providers/operations_providers.dart';
 import '../services/operation_scan_matcher.dart';
 import '../services/transfer_pdf_builder.dart';
+import '../services/transfer_scan_lookup.dart';
 
 /// To do (Home -> Quick Actions -> To do): the receipts, picks, packs, stores and deliveries that
 /// can be done now, so a picker can work from the phone. Open one, check the lines, mark it done.
@@ -23,6 +24,40 @@ class OperationsScreen extends ConsumerStatefulWidget {
 
 class _OperationsScreenState extends ConsumerState<OperationsScreen> {
   String _step = '';
+  final TextEditingController _scanCtrl = TextEditingController();
+  final FocusNode _scanFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _scanCtrl.dispose();
+    _scanFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openByCode(String code) async {
+    final opened = await openTransferFromScanCode(
+      context: context,
+      ref: ref,
+      rawCode: code,
+      buildDetail: (id) => OperationDetailScreen(id: id),
+    );
+    if (opened && mounted) {
+      ref.invalidate(operationsProvider(_step));
+      ref.invalidate(operationsProvider(''));
+    }
+  }
+
+  Future<void> _scanTransferQr() async {
+    final opened = await scanTransferQrWithCamera(
+      context: context,
+      ref: ref,
+      buildDetail: (id) => OperationDetailScreen(id: id),
+    );
+    if (opened && mounted) {
+      ref.invalidate(operationsProvider(_step));
+      ref.invalidate(operationsProvider(''));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,10 +67,26 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen> {
     }
     final page = ref.watch(operationsProvider(_step));
     final all = ref.watch(operationsProvider('')).asData?.value.counts ?? const <String, int>{};
+    final scannerSettings = ref.watch(scannerSettingsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('To do')),
+      appBar: AppBar(
+        title: const Text('To do'),
+        actions: [
+          IconButton(
+            tooltip: 'Scan transfer QR',
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: _scanTransferQr,
+          ),
+        ],
+      ),
       body: Column(
         children: [
+          if (scannerSettings.hardwareScannerMode)
+            TransferScanField(
+              controller: _scanCtrl,
+              focusNode: _scanFocus,
+              onSubmitted: _openByCode,
+            ),
           SizedBox(
             height: 48,
             child: ListView(

@@ -3,27 +3,69 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/scanner/scanner_settings.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../providers/transit_providers.dart';
+import '../services/transfer_scan_lookup.dart';
 import 'operations_screen.dart';
 
 /// In transit (Home -> Quick Actions -> In transit, featureslist §2): goods on the road between
 /// warehouses. Tap a shipment to receive it (change any quantity that did not arrive, then
 /// Validate); below, what each Transit location holds and what no receipt expects any more.
-class InTransitScreen extends ConsumerWidget {
+class InTransitScreen extends ConsumerStatefulWidget {
   const InTransitScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<InTransitScreen> createState() => _InTransitScreenState();
+}
+
+class _InTransitScreenState extends ConsumerState<InTransitScreen> {
+  final TextEditingController _scanCtrl = TextEditingController();
+  final FocusNode _scanFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _scanCtrl.dispose();
+    _scanFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openByCode(String code) async {
+    final opened = await openTransferFromScanCode(
+      context: context,
+      ref: ref,
+      rawCode: code,
+      buildDetail: (id) => OperationDetailScreen(id: id),
+    );
+    if (opened && mounted) ref.invalidate(transitListProvider);
+  }
+
+  Future<void> _scanTransferQr() async {
+    final opened = await scanTransferQrWithCamera(
+      context: context,
+      ref: ref,
+      buildDetail: (id) => OperationDetailScreen(id: id),
+    );
+    if (opened && mounted) ref.invalidate(transitListProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
     if (!auth.isModuleSubscribed('inventory') || !auth.hasPermission('view_transfers')) {
       return Scaffold(appBar: AppBar(title: const Text('In transit')), body: const Center(child: Text('Access denied')));
     }
     final list = ref.watch(transitListProvider);
+    final scannerSettings = ref.watch(scannerSettingsProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text('In transit'),
         actions: [
+          IconButton(
+            tooltip: 'Scan transfer QR',
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: _scanTransferQr,
+          ),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
@@ -31,12 +73,21 @@ class InTransitScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: list.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(transitListProvider)),
-        data: (t) => RefreshIndicator(
-          onRefresh: () async => ref.invalidate(transitListProvider),
-          child: ListView(
+      body: Column(
+        children: [
+          if (scannerSettings.hardwareScannerMode)
+            TransferScanField(
+              controller: _scanCtrl,
+              focusNode: _scanFocus,
+              onSubmitted: _openByCode,
+            ),
+          Expanded(
+            child: list.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(transitListProvider)),
+              data: (t) => RefreshIndicator(
+                onRefresh: () async => ref.invalidate(transitListProvider),
+                child: ListView(
             padding: const EdgeInsets.all(12),
             children: [
               Row(children: [
@@ -92,9 +143,12 @@ class InTransitScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-            ],
+                ],
+              ),
+            ),
           ),
-        ),
+          ),
+        ],
       ),
     );
   }
