@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { EntityPicker } from '@/components/platform/EntityPicker';
 import { CustomerField } from '@/components/invoicing/CustomerField';
 import { TimelinePanel } from '@/components/platform/TimelinePanel';
+import { OrderCommissionSplitsCard } from '@/components/sales/OrderCommissionSplitsCard';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -446,6 +447,7 @@ export default function SalesOrderPage() {
                 <TabsTrigger value="notes">Notes</TabsTrigger>
                 <TabsTrigger value="terms">Terms &amp; conditions</TabsTrigger>
                 {o && <TabsTrigger value="history">History</TabsTrigger>}
+                {o && <TabsTrigger value="commission">Commission split</TabsTrigger>}
               </TabsList>
               <TabsContent value="notes" className="pt-2">
                 <Textarea rows={4} value={header.notes} disabled={!notesEditable} placeholder="Internal notes" onChange={(e) => change({ notes: e.target.value })} />
@@ -454,6 +456,7 @@ export default function SalesOrderPage() {
                 <Textarea rows={4} value={header.terms} disabled={!notesEditable} placeholder="Printed on the quotation" onChange={(e) => change({ terms: e.target.value })} />
               </TabsContent>
               {o && <TabsContent value="history" className="pt-2"><TimelinePanel path={`/sales/orders/${o.id}/timeline`} /></TabsContent>}
+              {o && <TabsContent value="commission" className="pt-2"><OrderCommissionSplitsCard orderId={o.id} /></TabsContent>}
             </Tabs>
 
             <div className="w-full space-y-1 rounded-lg border p-4 text-sm md:w-80">

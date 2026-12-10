@@ -32,6 +32,8 @@ const LISTS = [
   '20261210000021_inventory_cost_variances_scope.sql',
   // Humanitas-ERP only (stock reservations).
   '20261210000041_inventory_reservations_scope.sql',
+  // Humanitas-ERP only (sales commissions).
+  '20261210000051_sales_commissions_scope.sql',
   // Humanitas-ERP only (proofs of delivery).
   '20261210000061_inventory_delivery_proofs_scope.sql',
 ];

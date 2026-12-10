@@ -15,7 +15,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 39 | 0 | 39 | 0% |
-| 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 22 | 28 | 44% |
+| 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 26 | 24 | 52% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 65 | 1 | 64 | 2% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1447** | **693** | **754** | **48%** |
+| **TOTAL** | **1447** | **697** | **750** | **48%** |
 
 ---
 
@@ -387,10 +387,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Credit notes (RINV/2026/00001) from a posted invoice: all or part of each line, never more than was invoiced less earlier credit notes, with the reason MoR prints; posting takes it off what the customer owes (Reversed when it covers the whole invoice); what is left is refunded; an invoiced order cannot be cancelled before its invoices are credited.
   - [x] Payments (PAY/2026/00001) as MoR sales receipts state them: amount never more than what is due, date, payment mode, transaction / cheque / CPO number, bank, collector, balance before, remaining and FULL/PARTIAL coverage; partially paid and paid states; payments are cancelled with a reason, never edited or deleted, and never once MoR gave a receipt number (web + mobile).
   - [ ] Instant customer refund processing via original payment method or store credit voucher.
-- [ ] **Sales Commission & Representative Performance**:
-  - [ ] Multi-tier commission plans based on gross sales, gross margin profit, or product category accelerators.
-  - [ ] Split commissions across account executives, sales engineers, and territory managers.
-  - [ ] Real-time sales rep leaderboard, quota attainment percentages, and payout tracking.
+- [x] **Sales Commission & Representative Performance**:
+  - [x] Multi-tier commission plans based on gross sales, gross margin profit, or product category accelerators: plans pay on invoiced revenue, on payments received in the period, or on gross margin; progressive tiers (from 0, no gaps, only the last open-ended) with per-invoice tier crossings that add up to the period total; product-category multipliers; monthly or quarterly; quotas per salesperson. Debit notes add, credit notes take back.
+  - [x] Split commissions across account executives, sales engineers, and territory managers: up to 5 active users of the order's company per order, adding up to 100%; without a split the invoice's salesperson gets 100%; salespeople see the splits of their own orders.
+  - [x] Real-time sales rep leaderboard, quota attainment percentages, and payout tracking: Compute an open period from posted invoices and payments, Close it to freeze its lines, then mark each payout paid with date and reference; CSV export; salespeople see their own figures (web and mobile My commissions). Posting payouts to Accounting comes with the Accounting module.
 - [x] **Sales Intelligence & Executive Reports**:
   - [x] Period-over-period sales velocity and revenue growth trends.
   - [x] Quotation-to-Order conversion funnel with stage drop-off analysis.

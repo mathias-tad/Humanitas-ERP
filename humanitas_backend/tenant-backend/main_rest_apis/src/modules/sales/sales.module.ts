@@ -6,10 +6,12 @@ import { ProductsModule } from '../products/products.module';
 import { InvoicingModule } from '../invoicing/invoicing.module';
 import { SalesOrdersController, SalesSettingsController } from './sales.controller';
 import { SalesReportsController } from './sales-reports.controller';
+import { SalesCommissionsController } from './sales-commissions.controller';
 import { SalesOrdersService } from './sales.service';
 import { SalesTaxClient } from './sales-tax.client';
 import { SalesInvoicingService } from './sales-invoicing.service';
 import { SalesReportsService } from './sales-reports.service';
+import { SalesCommissionsService } from './sales-commissions.service';
 
 /**
  * Sales (featureslist §4). Depends on Products, Contacts and Invoicing (module map, rule 30): it
@@ -20,8 +22,8 @@ import { SalesReportsService } from './sales-reports.service';
  */
 @Module({
   imports: [DatabaseModule, TypeOrmModule.forFeature([Tenant]), ProductsModule, InvoicingModule],
-  controllers: [SalesOrdersController, SalesSettingsController, SalesReportsController],
-  providers: [SalesOrdersService, SalesTaxClient, SalesInvoicingService, SalesReportsService],
-  exports: [SalesOrdersService, SalesInvoicingService, SalesReportsService],
+  controllers: [SalesOrdersController, SalesSettingsController, SalesReportsController, SalesCommissionsController],
+  providers: [SalesOrdersService, SalesTaxClient, SalesInvoicingService, SalesReportsService, SalesCommissionsService],
+  exports: [SalesOrdersService, SalesInvoicingService, SalesReportsService, SalesCommissionsService],
 })
 export class SalesModule {}

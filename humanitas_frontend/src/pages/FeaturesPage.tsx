@@ -188,6 +188,7 @@ export default function FeaturesPage() {
                 "Pick or create the customer without leaving the order or invoice, and fill in the TIN, region or city the sales type needs right there",
                 "Printable quotations and sales orders (A4, Amharic and English, Gregorian and Ethiopian dates, amount in words) on web and mobile",
                 "Sales Intelligence & Executive Reports (web + mobile): period-over-period revenue trends, quotation-to-order conversion funnel, aged receivables (Current, 1-30, 31-60, 61-90, 90+ days), top customers, top products with margin, and regional revenue breakdown with CSV export",
+                "Sales Commission & Representative Performance (web + mobile): multi-tier plans (invoiced, paid, or gross margin with category accelerators), order commission splits (up to 5 reps totaling 100%), period freeze & payouts, and live quota-attainment leaderboard",
                 "Credit limit validation and customer account aging receivables reports",
                 "Statutory electronic invoice generation with QR code and tax compliance",
                 "Delivery note dispatch and automated billing integration with General Ledger"

@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../core/api/api_client.dart';
 import '../models/sales_models.dart';
 import '../models/sales_report_models.dart';
+import '../models/sales_commission_models.dart';
 
 class SalesApiException implements Exception {
   final String message;
@@ -141,6 +142,18 @@ class SalesRepository {
       return SalesTopReport.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       _fail(e, 'Could not load top performers');
+    }
+  }
+
+  Future<CommissionLeaderboardResponse> getCommissionLeaderboard({String? periodKey, String periodType = 'monthly'}) async {
+    try {
+      final res = await _apiClient.dio.get('/sales/commissions/leaderboard', queryParameters: {
+        'period_key': ?periodKey,
+        'period_type': periodType,
+      });
+      return CommissionLeaderboardResponse.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load commissions');
     }
   }
 }

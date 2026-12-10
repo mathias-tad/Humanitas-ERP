@@ -35,6 +35,15 @@ export const SALES_REPORTS_PERMISSIONS = {
   export: 'export_sales_reports',
 } as const;
 
+export const COMMISSION_PERMISSIONS = {
+  view: 'view_commissions',
+  viewAll: 'view_all_commissions',
+  editPlans: 'edit_commission_plans',
+  editSplits: 'edit_commission_splits',
+  approve: 'approve_commissions',
+  export: 'export_commissions',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 export const ALL_SALES_PERMISSIONS: string[] = [
@@ -42,6 +51,7 @@ export const ALL_SALES_PERMISSIONS: string[] = [
   VIEW_ALL_SALES_ORDERS,
   ...values(SALES_SETTINGS_PERMISSIONS),
   ...values(SALES_REPORTS_PERMISSIONS),
+  ...values(COMMISSION_PERMISSIONS),
 ];
 
 /** Kept for Administrators by default. */
@@ -50,6 +60,8 @@ export const SALES_ADMIN_ONLY_PERMISSIONS: string[] = [
   ORDER_PERMISSIONS.overrideCredit,
   ORDER_PERMISSIONS.overrideOverdue,
   SALES_SETTINGS_PERMISSIONS.edit,
+  COMMISSION_PERMISSIONS.editPlans,
+  COMMISSION_PERMISSIONS.approve,
 ];
 
 /** Sales managers: everything except the admin-only list. */
@@ -64,4 +76,5 @@ export const SALES_EMPLOYEE_PERMISSIONS: string[] = [
   ORDER_PERMISSIONS.cancel,
   ORDER_PERMISSIONS.export,
   SALES_SETTINGS_PERMISSIONS.view,
+  COMMISSION_PERMISSIONS.view,
 ];

@@ -179,11 +179,13 @@ describe('Sales rules', () => {
     // Permissions added later are described with their feature.
     const reportsSql = fs.readFileSync(path.join(dir, '20261210000030_sales_reports.sql'), 'utf8');
     const later = fs.readFileSync(path.join(dir, '20261210000042_sales_order_lifecycle.sql'), 'utf8');
-    const combinedSql = `${sql}\n${reportsSql}\n${later}`;
+    const commissionsSql = fs.readFileSync(path.join(dir, '20261210000052_ai_knowledge_sales_commissions.sql'), 'utf8');
+    const combinedSql = `${sql}\n${reportsSql}\n${later}\n${commissionsSql}`;
     expect(ALL_SALES_PERMISSIONS.filter((p) => !combinedSql.includes(`"${p}"`))).toEqual([]);
     expect(sql.split('"mobile": [').length - 1).toBe(3);
     expect(reportsSql.split('"mobile": [').length - 1).toBe(1);
     expect(later).toContain('"mobile": [');
+    expect(commissionsSql).toContain('"mobile": [');
   });
 });
 
