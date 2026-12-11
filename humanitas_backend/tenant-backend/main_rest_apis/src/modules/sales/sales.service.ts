@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import { ModuleHooksService, type HookConnection } from '../../common/modules/module-hooks.service';
@@ -13,14 +13,16 @@ import { customerListId } from '../products/price-list-customers.service';
 import { SalesTaxClient } from './sales-tax.client';
 import { InvoicesService } from '../invoicing/invoices.service';
 import { buyerProblem, regionCode, sellerIsGovernment } from '../invoicing/invoicing.rules';
-import { ORDER_PERMISSIONS, VIEW_ALL_SALES_ORDERS } from './sales.permissions';
+import { ORDER_PERMISSIONS, VIEW_ALL_SALES_ORDERS, VIEW_SALES_MARGINS } from './sales.permissions';
+import { SalesTemplatesService } from './sales-templates.service';
 import {
-  INVOICE_STATUS_LABELS, STATE_LABELS, changesPrice, creditProblem, defaultTransactionType, deliveryStatus, invoiceStatus, invoiceText, isQuotation, linesProblem,
+  INVOICE_STATUS_LABELS, STATE_LABELS,
+  changesPrice, creditProblem, defaultTransactionType, lineMargin, optionsProblem, orderMargin, templateToOrder, deliveryStatus, invoiceStatus, invoiceText, isQuotation, linesProblem,
   orderAmounts, orderDocumentTitle, overdueProblem, statesOfKind, transitionProblem, validityDate,
   type OrderState, type OverdueInfo, type TaxResult, type TransactionType,
 } from './sales.rules';
 import type {
-  CancelOrderDto, ConfirmOrderDto, CreateOrderDto, ListOrdersQueryDto, OrderLineDto, PreviewOrderDto, UpdateOrderDto, UpdateSalesSettingsDto,
+  CancelOrderDto, ConfirmOrderDto, CreateOrderDto, ListOrdersQueryDto, OrderLineDto, OrderOptionDto, PreviewOrderDto, UpdateOrderDto, UpdateSalesSettingsDto,
 } from './sales.dto';
 
 type Row = Record<string, any>;
@@ -96,6 +98,7 @@ export class SalesOrdersService {
     private readonly taxes: SalesTaxClient,
     private readonly hooks: ModuleHooksService,
     private readonly invoices: InvoicesService,
+    @Optional() private readonly templates?: SalesTemplatesService,
   ) {}
 
   // ── Plumbing ───────────────────────────────────────────────────────────────────
@@ -343,6 +346,61 @@ export class SalesOrdersService {
           ...(l.price_source === 'manual' ? { unit_price: Number(l.unit_price) } : {}), discount_percent: Number(l.discount_percent) }));
   }
 
+  // ── Optional products and margins (featureslist §4) ───────────────────────────
+
+  /** Price optional products like lines (same price list and price rules); they stay outside the totals. */
+  private async priceOptions(
+    ctx: CatalogContext, conn: Queryable, scope: SalesScope, header: { price_list_id: string; customer_id: string | null; day: string },
+    options: OrderOptionDto[], existing: Row[] = [],
+  ): Promise<PricedLine[]> {
+    const problem = optionsProblem(options);
+    if (problem) throw new BadRequestException(problem);
+    if (!options.length) return [];
+    try {
+      return await this.priceLines(ctx, conn, scope, header,
+        options.map((o) => ({ id: o.id, product_id: o.product_id, name: o.name, quantity: Number(o.quantity ?? 1), unit_price: o.unit_price, discount_percent: o.discount_percent })),
+        existing);
+    } catch (e) {
+      // Name the optional product, not "line", in the message.
+      if (e instanceof BadRequestException || e instanceof ForbiddenException) {
+        const msg = (e as Error).message.replace(/^Line (\d+):/, 'Optional product $1:');
+        throw e instanceof ForbiddenException ? new ForbiddenException(msg) : new BadRequestException(msg);
+      }
+      throw e;
+    }
+  }
+
+  private async writeOptions(m: Queryable, orderId: string, options: PricedLine[]) {
+    await m.query(`DELETE FROM sales_order_options WHERE order_id = $1`, [orderId]);
+    for (const [i, o] of options.entries()) {
+      await m.query(
+        `INSERT INTO sales_order_options (order_id, sequence, product_id, name, quantity, unit_price, price_source, discount_percent)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [orderId, (i + 1) * 10, o.product_id, o.name, o.quantity, o.unit_price, o.price_source, o.discount_percent],
+      );
+    }
+  }
+
+  private async storedOptions(conn: Queryable, orderId: string): Promise<Row[]> {
+    return conn.query(`SELECT * FROM sales_order_options WHERE order_id = $1 ORDER BY sequence, created_at`, [orderId]);
+  }
+
+  private optionsAsInput(options: Row[]): OrderOptionDto[] {
+    return options.map((o) => ({ id: o.id, product_id: o.product_id, name: o.name, quantity: Number(o.quantity),
+      ...(o.price_source === 'manual' ? { unit_price: Number(o.unit_price) } : {}), discount_percent: Number(o.discount_percent) }));
+  }
+
+  /** Cost, margin and margin % per product line and for the order, from the products' cost. */
+  private async withMargins(conn: Queryable, lines: Row[]): Promise<{ lines: Row[]; margin: ReturnType<typeof orderMargin> }> {
+    const ids = [...new Set(lines.filter((l) => !l.display_type && l.product_id).map((l) => String(l.product_id)))];
+    const costs: Row[] = ids.length ? await conn.query(`SELECT id, cost_price FROM products WHERE id = ANY($1::uuid[])`, [ids]) : [];
+    const byId = new Map(costs.map((c) => [String(c.id), c.cost_price]));
+    const out: Row[] = lines.map((l: Row) => ({
+      ...l, margin: l.display_type || !l.product_id ? null : lineMargin(l.pre_tax_value ?? 0, byId.get(String(l.product_id)), l.quantity),
+    }));
+    return { lines: out, margin: orderMargin(out.filter((l) => !l.display_type)) };
+  }
+
   /** Price and tax an order's stored lines again (after a header change, or when its figures are stale). */
   private async refigure(ctx: CatalogContext, conn: HookConnection, scope: SalesScope, o: Row): Promise<boolean> {
     const stored = await this.storedLines(conn, o.id);
@@ -423,7 +481,7 @@ export class SalesOrdersService {
     if (o.totals_stale && isQuotation(o.state)) {
       if (await this.refigure(ctx, conn, scope, o)) o = await this.findOrder(conn, scope, id);
     }
-    return this.detail(conn, o);
+    return this.detail(conn, o, this.can(ctx, VIEW_SALES_MARGINS));
   }
 
   /** Everything the printable quotation / sales order (A4) shows: order, lines, seller and title. */
@@ -438,8 +496,8 @@ export class SalesOrdersService {
     return { ...detail, seller, document_title: orderDocumentTitle(o.state, o.confirmed_at) };
   }
 
-  private async detail(conn: Queryable, o: Row) {
-    const lines = await conn.query(
+  private async detail(conn: Queryable, o: Row, margins = false) {
+    let lines: Row[] = await conn.query(
       `SELECT l.*, p.name AS product_name, p.sku, p.product_type, u.name AS uom_name
          FROM sales_order_lines l
          LEFT JOIN products p ON p.id = l.product_id
@@ -457,13 +515,27 @@ export class SalesOrdersService {
          LEFT JOIN contacts c ON c.id = $3`,
       [o.salesperson_id ?? null, o.price_list_id ?? null, o.customer_id],
     );
-    const invoicing = invoiceStatus(o.state, o.invoice_policy, lines);
+    const invoicing = invoiceStatus(o.state, o.invoice_policy, lines as never);
+    const options = await conn.query(
+      `SELECT op.id, op.product_id, op.name, op.quantity, op.unit_price, op.price_source, op.discount_percent, p.name AS product_name, p.sku, u.name AS uom_name
+         FROM sales_order_options op
+         LEFT JOIN products p ON p.id = op.product_id
+         LEFT JOIN uoms u ON u.id = p.uom_id
+        WHERE op.order_id = $1 ORDER BY op.sequence, op.created_at`,
+      [o.id],
+    );
+    let margin: ReturnType<typeof orderMargin> | null = null;
+    if (margins) {
+      const m = await this.withMargins(conn, lines);
+      lines = m.lines;
+      margin = m.margin;
+    }
     // Overdue invoices of the customer, shown on the order (and, when the company blocks, stopping the dispatch).
     const settings = await this.settingsFor(conn, o.company_id ?? null);
     const overdue = settings.overdue_check && settings.overdue_check !== 'off'
       ? await this.overdueFor(conn, o.customer_id, o.company_id ?? null, Number(settings.overdue_grace_days ?? 0)) : null;
     return {
-      ...o, ...(extra ?? {}), lines, delivery_status: deliveryStatus(lines), state_label: STATE_LABELS[o.state as OrderState],
+      ...o, ...(extra ?? {}), lines, options, ...(margins ? { margin } : {}), delivery_status: deliveryStatus(lines as never), state_label: STATE_LABELS[o.state as OrderState],
       invoice_status: invoicing, invoice_status_label: INVOICE_STATUS_LABELS[invoicing],
       overdue: overdue && overdue.count > 0 ? { ...overdue, check: settings.overdue_check } : null,
     };
@@ -485,9 +557,15 @@ export class SalesOrdersService {
     const gov = await sellerIsGovernment(conn, defaultRecordCompany(scope) ?? null);
     const transactionType = (dto.transaction_type ?? defaultTransactionType(customer ?? {}, gov)) as TransactionType;
     const res = await this.tax(ctx, transactionType, priced);
+    const lines: Row[] = priced.map((l) => ({ ...l, ...(l.figures ?? {}) }));
+    if (this.can(ctx, VIEW_SALES_MARGINS)) {
+      const m = await this.withMargins(conn, lines);
+      return { price_list_id: list.id, currency: list.currency, transaction_type: transactionType, totals_stale: !res,
+        lines: m.lines, totals: res?.totals ?? null, margin: m.margin };
+    }
     return {
       price_list_id: list.id, currency: list.currency, transaction_type: transactionType, totals_stale: !res,
-      lines: priced.map((l) => ({ ...l, ...(l.figures ?? {}) })), totals: res?.totals ?? null,
+      lines, totals: res?.totals ?? null,
     };
   }
 
@@ -496,6 +574,22 @@ export class SalesOrdersService {
   async create(ctx: CatalogContext, dto: CreateOrderDto) {
     const { conn, scope } = await this.open(ctx);
     const customer = await this.customer(conn, scope, dto.customer_id);
+    // A template fills what the person did not send: lines, optional products, validity, notes and terms.
+    let template: Row | null = null;
+    if (dto.template_id) {
+      if (!this.templates) throw new BadRequestException('Quotation templates are not available');
+      template = await this.templates.find(conn, scope, dto.template_id);
+      if (template.is_active === false) throw new BadRequestException(`The template ${template.name} is archived`);
+      const fill = templateToOrder(template.lines);
+      dto = {
+        ...dto,
+        lines: dto.lines ?? fill.lines,
+        options: dto.options ?? fill.options,
+        notes: dto.notes ?? template.notes ?? undefined,
+        terms: dto.terms ?? template.terms ?? undefined,
+        validity_date: dto.validity_date ?? (template.validity_days != null ? validityDate(today(), Number(template.validity_days)) ?? undefined : undefined),
+      };
+    }
     await this.checkUser(conn, dto.salesperson_id);
     const company = dto.company_id !== undefined ? dto.company_id : defaultRecordCompany(scope);
     assertCompanyAssignable(scope, company);
@@ -505,6 +599,7 @@ export class SalesOrdersService {
     const settings = await this.settingsFor(conn, company ?? null);
     const transactionType = (dto.transaction_type ?? defaultTransactionType(customer, await sellerIsGovernment(conn, company ?? null))) as TransactionType;
     const priced = await this.priceLines(ctx, conn, scope, { price_list_id: list.id, customer_id: customer.id, day: today() }, dto.lines ?? []);
+    const pricedOptions = await this.priceOptions(ctx, conn, scope, { price_list_id: list.id, customer_id: customer.id, day: today() }, dto.options ?? []);
     const res = await this.tax(ctx, transactionType, priced);
     const actor = ctx.user?.sub ?? null;
     const created = await conn.transaction(async (m: Queryable) => {
@@ -513,22 +608,24 @@ export class SalesOrdersService {
         `INSERT INTO sales_orders
            (name, customer_id, customer_name, customer_tin, customer_vat_number, transaction_type, price_list_id, currency, validity_date,
             commitment_date, salesperson_id, customer_reference, origin, payment_terms_days, notes, terms, company_id, branch_id,
-            created_by, updated_by, invoice_policy)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $19, $20)
+            created_by, updated_by, invoice_policy, template_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $19, $20, $21)
          RETURNING id, name`,
         [name, customer.id, customer.legal_name || customer.name, customer.tin ?? null, customer.vat_number ?? null, transactionType, list.id,
           list.currency, dto.validity_date ?? validityDate(today(), Number(settings.quotation_validity_days ?? 30)),
           dto.commitment_date ?? null, dto.salesperson_id ?? actor, blank(dto.customer_reference), blank(dto.origin),
           dto.payment_terms_days ?? Number(customer.payment_terms_days ?? 0), blank(dto.notes), blank(dto.terms) ?? settings.default_terms ?? null,
-          company ?? null, branch ?? null, actor, dto.invoice_policy ?? settings.invoice_policy ?? 'order'],
+          company ?? null, branch ?? null, actor, dto.invoice_policy ?? settings.invoice_policy ?? 'order', template?.id ?? null],
       );
       await this.writeLines(m, o.id, priced);
+      await this.writeOptions(m, o.id, pricedOptions);
       await this.writeTotals(m, o.id, res, actor);
       // Selling to a contact makes it a customer (Odoo does the same).
       if (!customer.is_customer) await m.query(`UPDATE contacts SET is_customer = true, updated_at = now() WHERE id = $1`, [customer.id]);
       return o as { id: string; name: string };
     }).catch((e: unknown) => this.rethrow(e));
-    await this.record(ctx, created.id, 'created', `Quotation ${created.name} created for ${customer.name}`, { lines: priced.length });
+    await this.record(ctx, created.id, 'created', `Quotation ${created.name} created for ${customer.name}${template ? ` from the template ${template.name}` : ''}`,
+      { lines: priced.length, options: pricedOptions.length });
     return this.get(ctx, created.id);
   }
 
@@ -539,7 +636,7 @@ export class SalesOrdersService {
     if (before.state === 'cancel') throw new BadRequestException(`${before.name} is cancelled; set it back to quotation to change it`);
     const quotation = isQuotation(before.state);
     if (!quotation) {
-      const locked = [...HEADER.filter((c) => !(AFTER_CONFIRM as readonly string[]).includes(c)), 'customer_id', 'lines']
+      const locked = [...HEADER.filter((c) => !(AFTER_CONFIRM as readonly string[]).includes(c)), 'customer_id', 'lines', 'options']
         .filter((c) => (dto as Row)[c] !== undefined);
       if (locked.length) {
         throw new BadRequestException(`A confirmed order keeps its customer, prices and lines (${locked.join(', ')}); cancel it and set it back to quotation to change them`);
@@ -566,12 +663,17 @@ export class SalesOrdersService {
     const merged = { ...before, ...row };
     const reprice = quotation && (dto.lines !== undefined || ['customer_id', 'price_list_id', 'transaction_type'].some((c) => row[c] !== undefined && row[c] !== before[c]));
     let priced: PricedLine[] | null = null;
+    let pricedOptions: PricedLine[] | null = null;
     let res: TaxResult | null = null;
+    const header = { price_list_id: merged.price_list_id, customer_id: merged.customer_id, day: today() };
     if (reprice) {
       const stored = await this.storedLines(conn, id);
-      priced = await this.priceLines(ctx, conn, scope, { price_list_id: merged.price_list_id, customer_id: merged.customer_id, day: today() },
-        dto.lines ?? this.asInput(stored), stored);
+      priced = await this.priceLines(ctx, conn, scope, header, dto.lines ?? this.asInput(stored), stored);
       res = await this.tax(ctx, merged.transaction_type, priced);
+    }
+    if (quotation && (reprice || dto.options !== undefined)) {
+      const storedOpts = await this.storedOptions(conn, id);
+      pricedOptions = await this.priceOptions(ctx, conn, scope, header, dto.options ?? this.optionsAsInput(storedOpts), storedOpts);
     }
     const cols = Object.keys(row);
     await conn.transaction(async (m: Queryable) => {
@@ -586,13 +688,14 @@ export class SalesOrdersService {
         await this.writeLines(m, id, priced);
         await this.writeTotals(m, id, res, ctx.user?.sub ?? null);
       }
+      if (pricedOptions) await this.writeOptions(m, id, pricedOptions);
     });
     const after = await this.findOrder(conn, scope, id);
     await this.timeline.recordChanges(ctx.tenantId, {
       entityType: ENTITY.order, entityId: id, moduleKey: 'sales', before, after, fields: LABELS, actorId: ctx.user?.sub, client: ctx.client,
     });
     if (priced) await this.record(ctx, id, 'updated', `Lines of ${after.name} updated (${priced.filter((l) => !l.display_type).length} products)`);
-    return this.detail(conn, after);
+    return this.detail(conn, after, this.can(ctx, VIEW_SALES_MARGINS));
   }
 
   async remove(ctx: CatalogContext, id: string) {
@@ -610,6 +713,7 @@ export class SalesOrdersService {
     const { conn, scope } = await this.open(ctx);
     const o = await this.findOrder(conn, scope, id);
     const lines = this.asInput(await this.storedLines(conn, id)).map(({ id: _id, ...l }) => l);
+    const options = this.optionsAsInput(await this.storedOptions(conn, id)).map(({ id: _id, ...op }) => op);
     // Someone who may not change prices gets list prices on the copy.
     const keepPrices = this.can(ctx, ORDER_PERMISSIONS.changePrices);
     const copy = await this.create(ctx, {
@@ -617,9 +721,29 @@ export class SalesOrdersService {
       origin: o.name, payment_terms_days: o.payment_terms_days, notes: o.notes ?? undefined, terms: o.terms ?? undefined,
       company_id: o.company_id ?? undefined, branch_id: o.branch_id ?? undefined,
       lines: lines.map((l) => (keepPrices ? l : { ...l, unit_price: undefined, discount_percent: 0 })),
+      options: options.map((op) => (keepPrices ? op : { ...op, unit_price: undefined, discount_percent: 0 })),
     });
     await this.record(ctx, id, 'note', `Copied to ${copy.name}`);
     return copy;
+  }
+
+  /** The customer takes an optional product: it becomes a line of the quotation and the totals change. */
+  async addOption(ctx: CatalogContext, id: string, optionId: string) {
+    const { conn, scope } = await this.open(ctx);
+    const o = await this.findOrder(conn, scope, id);
+    if (!isQuotation(o.state)) throw new BadRequestException(`${o.name} is confirmed; optional products are added while it is a quotation`);
+    const options = await this.storedOptions(conn, id);
+    const chosen = options.find((x) => String(x.id) === optionId);
+    if (!chosen) throw new NotFoundException('That optional product is not on this quotation');
+    const lines = this.asInput(await this.storedLines(conn, id));
+    const [taken] = this.optionsAsInput([chosen]);
+    const { id: _id, ...line } = taken;
+    const result = await this.update(ctx, id, {
+      lines: [...lines, line],
+      options: this.optionsAsInput(options.filter((x) => String(x.id) !== optionId)),
+    });
+    await this.record(ctx, id, 'note', `Optional product ${chosen.name} added to ${o.name}`);
+    return result;
   }
 
   // ── State ──────────────────────────────────────────────────────────────────────

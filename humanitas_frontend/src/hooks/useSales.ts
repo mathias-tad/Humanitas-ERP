@@ -68,6 +68,71 @@ export interface OrderLine {
   tax_amount?: string;
   total?: string;
   qty_delivered?: string | number;
+  /** Cost and margin from the product's cost, for people who may see margins (null: the product has no cost). */
+  margin?: LineMargin | null;
+}
+
+export interface LineMargin {
+  cost: number;
+  margin: number;
+  margin_percent: number | null;
+}
+
+export interface OrderMargin extends LineMargin {
+  lines_without_cost: number;
+}
+
+/** An optional product offered on a quotation: outside the totals until the customer takes it. */
+export interface OrderOption {
+  id?: string;
+  product_id: string | null;
+  product_name?: string | null;
+  sku?: string | null;
+  name: string;
+  quantity: string | number;
+  unit_price?: string | number;
+  price_source?: 'rule' | 'base' | 'manual';
+  discount_percent: string | number;
+  uom_name?: string | null;
+}
+
+export interface OptionInput {
+  id?: string;
+  product_id: string;
+  name?: string;
+  quantity: number;
+  unit_price?: number;
+  discount_percent?: number;
+}
+
+/** What the form sends for optional products: rows without a product or quantity are left out. */
+export function toOptionInputs(options: (Partial<OrderOption> & { price_typed?: boolean })[]): OptionInput[] {
+  const out: OptionInput[] = [];
+  for (const o of options) {
+    if (!o.product_id || !(Number(o.quantity) > 0)) continue;
+    const typed = o.price_typed || o.price_source === 'manual';
+    out.push({
+      ...(o.id ? { id: o.id } : {}),
+      product_id: o.product_id,
+      ...(String(o.name ?? '').trim() ? { name: String(o.name).trim() } : {}),
+      quantity: Number(o.quantity),
+      ...(typed && o.unit_price !== '' && o.unit_price !== undefined ? { unit_price: Number(o.unit_price) } : {}),
+      discount_percent: Number(o.discount_percent || 0),
+    });
+  }
+  return out;
+}
+
+/** Value of an optional product before tax: quantity × price less the discount. */
+export function optionAmount(o: { quantity: string | number; unit_price?: string | number; discount_percent?: string | number }): number | null {
+  if (o.unit_price === undefined || o.unit_price === '') return null;
+  const gross = Number(o.quantity) * Number(o.unit_price);
+  return Math.round(gross * (1 - Number(o.discount_percent || 0) / 100) * 100) / 100;
+}
+
+/** "40.0%" or "—" when a product has no cost. */
+export function marginText(m: { margin_percent: number | null } | null | undefined): string {
+  return m && m.margin_percent !== null ? `${m.margin_percent.toFixed(1)}%` : '—';
 }
 
 export interface OrderDetail extends OrderRow {
@@ -91,6 +156,10 @@ export interface OrderDetail extends OrderRow {
   cancel_reason: string | null;
   state_label: string;
   lines: OrderLine[];
+  options?: OrderOption[];
+  /** Only for people who may see margins. */
+  margin?: OrderMargin | null;
+  template_id?: string | null;
   company_id: string | null;
   branch_id: string | null;
   warnings?: string[];
@@ -122,6 +191,8 @@ export interface OrderInput {
   notes?: string;
   terms?: string;
   lines?: LineInput[];
+  options?: OptionInput[];
+  template_id?: string;
   company_id?: string;
   branch_id?: string;
 }
@@ -147,6 +218,7 @@ export interface PreviewResult {
   totals_stale: boolean;
   lines: (OrderLine & { unit_price: number })[];
   totals: OrderTotals | null;
+  margin?: OrderMargin;
 }
 
 export interface SalesSettings {
@@ -321,6 +393,112 @@ export function useOrderAction() {
   return useMutation({
     mutationFn: ({ id, action, body }: { id: string; action: OrderAction; body?: Record<string, unknown> }) =>
       api.post<OrderDetail>(`/sales/orders/${id}/${action}`, body ?? {}),
+    onSuccess: invalidate,
+  });
+}
+
+/** The customer takes an optional product: it becomes a line of the quotation. */
+export function useAddOption() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ orderId, optionId }: { orderId: string; optionId: string }) =>
+      api.post<OrderDetail>(`/sales/orders/${orderId}/options/${optionId}/add`, {}),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Quotation templates ─────────────────────────────────────────────────────────
+
+export interface TemplateLine {
+  id?: string;
+  display_type: 'section' | 'note' | null;
+  is_optional: boolean;
+  product_id: string | null;
+  product_name?: string | null;
+  name: string | null;
+  quantity: string | number;
+  discount_percent: string | number;
+}
+
+export interface QuotationTemplateRow {
+  id: string;
+  name: string;
+  validity_days: number | null;
+  is_active: boolean;
+  products: number;
+  options: number;
+  updated_at?: string;
+}
+
+export interface QuotationTemplate {
+  id: string;
+  name: string;
+  validity_days: number | null;
+  notes: string | null;
+  terms: string | null;
+  is_active: boolean;
+  lines: TemplateLine[];
+}
+
+export interface TemplateInput {
+  name: string;
+  validity_days?: number | null;
+  notes?: string;
+  terms?: string;
+  is_active?: boolean;
+  lines: { display_type?: 'section' | 'note'; is_optional?: boolean; product_id?: string; name?: string; quantity?: number; discount_percent?: number }[];
+}
+
+/** What the template form sends: empty rows are left out, sections and notes keep only their text. */
+export function toTemplateInput(t: { name: string; validity_days: string; notes: string; terms: string; is_active: boolean; lines: TemplateLine[] }): TemplateInput {
+  return {
+    name: t.name.trim(),
+    validity_days: t.validity_days.trim() === '' ? null : Number(t.validity_days),
+    notes: t.notes,
+    terms: t.terms,
+    is_active: t.is_active,
+    lines: t.lines.flatMap((l): TemplateInput['lines'] => {
+      if (l.display_type) return String(l.name ?? '').trim() ? [{ display_type: l.display_type, name: String(l.name).trim() }] : [];
+      if (!l.product_id || !(Number(l.quantity) > 0)) return [];
+      return [{ product_id: l.product_id, is_optional: l.is_optional, ...(String(l.name ?? '').trim() ? { name: String(l.name).trim() } : {}),
+        quantity: Number(l.quantity), discount_percent: Number(l.discount_percent || 0) }];
+    }),
+  };
+}
+
+const templateKeys = {
+  list: (archived: boolean) => ['sales', 'templates', ...scopeKey(), archived] as const,
+  one: (id: string) => ['sales', 'template', ...scopeKey(), id] as const,
+};
+
+export function useQuotationTemplates(archived = false) {
+  return useQuery({
+    queryKey: templateKeys.list(archived),
+    queryFn: () => api.get<QuotationTemplateRow[]>(`/sales/templates${archived ? '?archived=true' : ''}`),
+  });
+}
+
+export function useQuotationTemplate(id: string | undefined) {
+  return useQuery({ queryKey: templateKeys.one(id ?? ''), queryFn: () => api.get<QuotationTemplate>(`/sales/templates/${id}`), enabled: !!id });
+}
+
+export function fetchQuotationTemplate(id: string) {
+  return api.get<QuotationTemplate>(`/sales/templates/${id}`);
+}
+
+export function useSaveQuotationTemplate() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: TemplateInput }) =>
+      id ? api.put<QuotationTemplate>(`/sales/templates/${id}`, input) : api.post<QuotationTemplate>('/sales/templates', input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteQuotationTemplate() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<{ id: string; archived?: boolean; deleted?: boolean }>(`/sales/templates/${id}`),
     onSuccess: invalidate,
   });
 }

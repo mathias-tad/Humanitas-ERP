@@ -41,6 +41,10 @@ const SCOPE_MIGRATIONS = [
   '20261210000051_sales_commissions_scope.sql',
   // Humanitas-ERP only (proofs of delivery).
   '20261210000061_inventory_delivery_proofs_scope.sql',
+  // Humanitas-ERP only (quotation templates and optional products).
+  '20261211000002_sales_quotation_templates_scope.sql',
+  // Humanitas-ERP only (subscriptions).
+  '20261211000201_subscriptions_scope.sql',
 ];
 
 /** The hierarchy itself, the migration log and the access table that defines branch access. */

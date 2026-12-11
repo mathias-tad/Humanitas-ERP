@@ -35,6 +35,14 @@ export const SALES_REPORTS_PERMISSIONS = {
   export: 'export_sales_reports',
 } as const;
 
+/** Quotation templates (create, change, archive); using a template only needs create_sales_orders. */
+export const QUOTATION_TEMPLATE_PERMISSIONS = {
+  manage: 'manage_quotation_templates',
+} as const;
+
+/** See the cost, margin and margin % of quotation and order lines. */
+export const VIEW_SALES_MARGINS = 'view_sales_margins';
+
 export const COMMISSION_PERMISSIONS = {
   view: 'view_commissions',
   viewAll: 'view_all_commissions',
@@ -42,6 +50,14 @@ export const COMMISSION_PERMISSIONS = {
   editSplits: 'edit_commission_splits',
   approve: 'approve_commissions',
   export: 'export_commissions',
+} as const;
+
+export const SUBSCRIPTION_PERMISSIONS = {
+  view: 'view_subscriptions',
+  edit: 'edit_subscriptions',
+  close: 'close_subscriptions',
+  invoice: 'invoice_subscriptions',
+  export: 'export_subscriptions',
 } as const;
 
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
@@ -52,6 +68,9 @@ export const ALL_SALES_PERMISSIONS: string[] = [
   ...values(SALES_SETTINGS_PERMISSIONS),
   ...values(SALES_REPORTS_PERMISSIONS),
   ...values(COMMISSION_PERMISSIONS),
+  ...values(QUOTATION_TEMPLATE_PERMISSIONS),
+  VIEW_SALES_MARGINS,
+  ...values(SUBSCRIPTION_PERMISSIONS),
 ];
 
 /** Kept for Administrators by default. */
@@ -62,6 +81,7 @@ export const SALES_ADMIN_ONLY_PERMISSIONS: string[] = [
   SALES_SETTINGS_PERMISSIONS.edit,
   COMMISSION_PERMISSIONS.editPlans,
   COMMISSION_PERMISSIONS.approve,
+  SUBSCRIPTION_PERMISSIONS.close,
 ];
 
 /** Sales managers: everything except the admin-only list. */
@@ -77,4 +97,5 @@ export const SALES_EMPLOYEE_PERMISSIONS: string[] = [
   ORDER_PERMISSIONS.export,
   SALES_SETTINGS_PERMISSIONS.view,
   COMMISSION_PERMISSIONS.view,
+  SUBSCRIPTION_PERMISSIONS.view,
 ];

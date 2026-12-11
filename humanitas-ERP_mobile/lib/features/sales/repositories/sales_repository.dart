@@ -65,17 +65,45 @@ class SalesRepository {
   }
 
   /// A new quotation at list prices.
-  Future<SalesOrderDetail> create({required String customerId, required List<DraftLine> lines, String? customerReference, String? transactionType}) async {
+  /// With a template and no lines, the template's lines and optional products fill the quotation.
+  Future<SalesOrderDetail> create({
+    required String customerId,
+    required List<DraftLine> lines,
+    String? customerReference,
+    String? transactionType,
+    String? templateId,
+  }) async {
     try {
       final res = await _apiClient.dio.post('/sales/orders', data: {
         'customer_id': customerId,
         'transaction_type': ?transactionType,
         'customer_reference': ?(customerReference == null || customerReference.trim().isEmpty ? null : customerReference.trim()),
-        'lines': lines.map((l) => l.toJson()).toList(),
+        'template_id': ?templateId,
+        if (templateId == null || lines.isNotEmpty) 'lines': lines.map((l) => l.toJson()).toList(),
       });
       return SalesOrderDetail.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       _fail(e, 'Could not create the quotation');
+    }
+  }
+
+  /// The customer takes an optional product: it becomes a line of the quotation.
+  Future<SalesOrderDetail> addOption(String orderId, String optionId) async {
+    try {
+      final res = await _apiClient.dio.post('/sales/orders/$orderId/options/$optionId/add', data: const <String, dynamic>{});
+      return SalesOrderDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not add the optional product');
+    }
+  }
+
+  /// Active quotation templates.
+  Future<List<QuotationTemplateRow>> templates() async {
+    try {
+      final res = await _apiClient.dio.get('/sales/templates');
+      return res.data is List ? (res.data as List).whereType<Map<String, dynamic>>().map(QuotationTemplateRow.fromJson).toList() : const [];
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the quotation templates');
     }
   }
 

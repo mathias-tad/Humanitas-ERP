@@ -208,6 +208,12 @@ Future<Uint8List> buildSalesOrderPdfBytes(
             ],
           ),
         ),
+        if (!isOrder && o.options.isNotEmpty) ...[
+          pw.SizedBox(height: 8),
+          pw.Text('አማራጭ ምርቶች / Optional products (not in the total)', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 2),
+          _optionsTable(o.options),
+        ],
         pw.SizedBox(height: 6),
         pw.Row(
           children: [
@@ -401,6 +407,36 @@ pw.Widget _linesTable(List<SalesOrderLine> lines) {
     children: rows,
   );
 }
+
+/// Optional products of a quotation, printed under the total.
+pw.Widget _optionsTable(List<SalesOrderOption> options) => pw.Table(
+      border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+      columnWidths: const {
+        0: pw.FlexColumnWidth(2.2),
+        1: pw.FlexColumnWidth(2.5),
+        2: pw.FixedColumnWidth(34),
+        3: pw.FixedColumnWidth(50),
+        4: pw.FixedColumnWidth(38),
+        5: pw.FixedColumnWidth(54),
+      },
+      children: [
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+          children: [
+            for (final h in const ['ምርት / Product', 'መግለጫ / Description', 'Qty', 'Unit Price', 'Disc. %', 'Amount']) _cell(h),
+          ],
+        ),
+        for (final op in options)
+          pw.TableRow(children: [
+            _cell(op.productName.isNotEmpty ? op.productName : op.name),
+            _cell(op.name),
+            _cell(op.quantity.toStringAsFixed(2), align: pw.TextAlign.right),
+            _cell(money(op.unitPrice), align: pw.TextAlign.right),
+            _cell('${op.discountPercent.toStringAsFixed(2)}%', align: pw.TextAlign.right),
+            _cell(money(op.amount), align: pw.TextAlign.right),
+          ]),
+      ],
+    );
 
 pw.Widget _cell(String text, {pw.TextAlign align = pw.TextAlign.left}) => pw.Padding(
       padding: const pw.EdgeInsets.all(3.5),

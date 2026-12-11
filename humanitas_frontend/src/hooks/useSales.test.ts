@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INVOICE_ON_DELIVERY_LABELS, deliveredText, isQuotation, money, orderActions, orderDocumentTitle, orderProgress, taxTotalsByCode, toLineInputs } from './useSales';
+import { INVOICE_ON_DELIVERY_LABELS, marginText, optionAmount, toOptionInputs, toTemplateInput, deliveredText, isQuotation, money, orderActions, orderDocumentTitle, orderProgress, taxTotalsByCode, toLineInputs } from './useSales';
 
 describe('sales helpers', () => {
   it('shows money with two decimals', () => {
@@ -94,3 +94,46 @@ describe('invoice on shipment', () => {
     expect(Object.keys(INVOICE_ON_DELIVERY_LABELS)).toEqual(['off', 'draft', 'post']);
   });
 });
+
+describe('optional products, margins and templates', () => {
+  it('sends optional products with a product and a quantity, typed prices only when typed', () => {
+    expect(toOptionInputs([
+      { id: 'o1', product_id: 'p1', name: ' Setup ', quantity: '2', unit_price: '100', price_source: 'base', discount_percent: '5' },
+      { product_id: 'p2', quantity: 1, unit_price: '80', price_typed: true, discount_percent: 0 },
+      { product_id: null, quantity: 1, discount_percent: 0 },
+      { product_id: 'p3', quantity: 0, discount_percent: 0 },
+    ])).toEqual([
+      { id: 'o1', product_id: 'p1', name: 'Setup', quantity: 2, discount_percent: 5 },
+      { product_id: 'p2', quantity: 1, unit_price: 80, discount_percent: 0 },
+    ]);
+  });
+
+  it('shows the amount of an optional product and the margin %', () => {
+    expect(optionAmount({ quantity: 2, unit_price: '100', discount_percent: '10' })).toBe(180);
+    expect(optionAmount({ quantity: 2, unit_price: '' })).toBeNull();
+    expect(marginText({ margin_percent: 40 })).toBe('40.0%');
+    expect(marginText(null)).toBe('—');
+    expect(marginText({ margin_percent: null })).toBe('—');
+  });
+
+  it('turns the template form into what the API takes', () => {
+    expect(toTemplateInput({
+      name: ' Kit ', validity_days: '', notes: '', terms: 'T', is_active: true,
+      lines: [
+        { display_type: 'section', is_optional: false, product_id: null, name: 'Panels', quantity: 0, discount_percent: 0 },
+        { display_type: 'note', is_optional: false, product_id: null, name: ' ', quantity: 0, discount_percent: 0 },
+        { display_type: null, is_optional: false, product_id: 'p1', name: '', quantity: '2', discount_percent: '0' },
+        { display_type: null, is_optional: true, product_id: 'p2', name: 'Battery', quantity: '1', discount_percent: '5' },
+        { display_type: null, is_optional: false, product_id: null, name: '', quantity: '1', discount_percent: '0' },
+      ],
+    })).toEqual({
+      name: 'Kit', validity_days: null, notes: '', terms: 'T', is_active: true,
+      lines: [
+        { display_type: 'section', name: 'Panels' },
+        { product_id: 'p1', is_optional: false, quantity: 2, discount_percent: 0 },
+        { product_id: 'p2', is_optional: true, name: 'Battery', quantity: 1, discount_percent: 5 },
+      ],
+    });
+  });
+});
+

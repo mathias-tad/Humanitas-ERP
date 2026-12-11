@@ -90,3 +90,12 @@ export function buildForecastTimeline(
 }
 
 export { forecastQty };
+
+/**
+ * Stock a new order can take now: on hand, less damaged / quarantine (staging) stock and less what
+ * is already held for other deliveries; never below zero.
+ */
+export function freeQty(onHand: number, staging: number, held: number): number {
+  return Math.max(0, round4(Number(onHand) - Number(staging) - Number(held)));
+}
+

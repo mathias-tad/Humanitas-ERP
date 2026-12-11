@@ -7,6 +7,7 @@ import { CompanyBranchSwitcher } from "./CompanyBranchSwitcher";
 import { isNavItemActive, navUrlsOf } from "@/lib/navActive";
 import {
   Award,
+  FileStack,
   Users,
   Package,
   Boxes,
@@ -54,7 +55,7 @@ import {
   Building2,
   GitBranch,
   X,
-  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw,
+  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw,
 } from "lucide-react";
 
 export interface NavItem {
@@ -278,8 +279,10 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Contact Categories", url: "/contacts/categories", icon: Tag, permissions: ["view_contact_categories"] },
         { title: "Quotations", url: "/sales/quotations", icon: FileText, permissions: ["view_sales_orders"] },
         { title: "Sales Orders (SO)", url: "/sales/orders", icon: TrendingUp, permissions: ["view_sales_orders"] },
+        { title: "Quotation Templates", url: "/sales/templates", icon: FileStack, permissions: ["view_sales_orders"] },
         { title: "Delivery Orders", url: "/inventory/transfers?type=delivery", icon: Truck, permissions: ["view_transfers"] },
         { title: "Orders to Invoice", url: "/sales/to-invoice", icon: ClipboardList, permissions: ["view_sales_orders"] },
+        { title: "Subscriptions", url: "/sales/subscriptions", icon: RefreshCw, permissions: ["view_subscriptions"] },
         { title: "Invoices", url: "/invoicing/invoices", icon: Receipt, permissions: ["view_invoices"] },
         { title: "Credit Notes", url: "/invoicing/credit-notes", icon: RotateCcw, permissions: ["view_invoices"] },
       ],

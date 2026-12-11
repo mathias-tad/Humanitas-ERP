@@ -60,7 +60,8 @@ export function SalesLineStockPopover({ productId, quantity, warehouseId, counte
                     >
                       <span className="truncate">{w.warehouse_name}</span>
                       <span className="tabular-nums text-muted-foreground">
-                        On hand {fmt(w.on_hand)} · Fcst <strong className={w.forecast < 0 ? 'text-destructive' : 'text-foreground'}>{fmt(w.forecast)}</strong>
+                        On hand {fmt(w.on_hand)}{w.free !== undefined ? <> · Free {fmt(w.free)}</> : null} · Fcst <strong className={w.forecast < 0 ? 'text-destructive' : 'text-foreground'}>{fmt(w.forecast)}</strong>
+                        {Number(w.staging ?? 0) > 0 && <span className="block text-[10px]">{fmt(Number(w.staging))} damaged / quarantine, not counted</span>}
                       </span>
                     </div>
                   );

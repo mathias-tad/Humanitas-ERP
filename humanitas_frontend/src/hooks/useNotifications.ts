@@ -66,6 +66,9 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<string, string> = {
   attendance_day_close_warning:     'Pre-Midnight Day Close Warning',
   attendance_correction_request:    'Attendance Regularization Requests',
   attendance_correction_status:     'Attendance Correction Decision',
+  subscription_invoice_generated:   'Subscription Invoice Generated',
+  subscription_renewal_due:         'Subscription Renewal Due',
+  subscription_expired:             'Subscription Expired',
 };
 
 export const NOTIFICATION_CATEGORY_DESCRIPTIONS: Record<string, string> = {
@@ -115,6 +118,9 @@ export const NOTIFICATION_CATEGORY_DESCRIPTIONS: Record<string, string> = {
   attendance_day_close_warning:     'Notice at 23:15 before open attendance sessions are auto-closed at midnight',
   attendance_correction_request:    'Alerts managers when an employee requests punch correction or regularization',
   attendance_correction_status:     'Notifies employees when their punch regularization request is approved or rejected',
+  subscription_invoice_generated:   'When a recurring subscription invoice is automatically generated',
+  subscription_renewal_due:         'Alert when a subscription is approaching its end date and due for renewal',
+  subscription_expired:             'When a subscription reaches its end date and is closed',
 };
 
 export const CATEGORY_GROUPS: Record<string, string[]> = {
@@ -139,6 +145,7 @@ export const CATEGORY_GROUPS: Record<string, string[]> = {
     'wfm_claim_submitted',
     'absence_threshold_alert',
     'delegation_assigned',
+    'subscription_invoice_generated', 'subscription_renewal_due', 'subscription_expired',
   ],
   'Admin & System': [
     'payroll_run_completed', 'device_offline_alert',

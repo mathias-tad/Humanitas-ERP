@@ -1,6 +1,6 @@
 import { ethiopianNumeric } from '@/lib/ethiopianDate';
 import { na } from '@/hooks/useInvoicing';
-import { money, orderDocumentTitle, taxTotalsByCode, type OrderPrintData } from '@/hooks/useSales';
+import { money, optionAmount, orderDocumentTitle, taxTotalsByCode, type OrderPrintData } from '@/hooks/useSales';
 import {
   Footer, Header, PRINT_CSS, Party, TotalRow, gcDate, localIso, sellerRows, words,
 } from '@/components/invoicing/MorDocument';
@@ -126,6 +126,35 @@ export function SalesDocument({ data, printedAt = new Date() }: { data: OrderPri
         <div className="lbl">ጠቅላላ መጠን በፊደል / Total (in words)</div>
         <div style={{ fontWeight: 700, fontSize: 11 }}>{words(Number(o.amount_total), o.currency)}</div>
       </div>
+      {title.en === 'Quotation' && (o.options ?? []).length > 0 && (
+        <>
+          <div className="lbl" style={{ marginTop: 8, fontWeight: 700 }}>አማራጭ ምርቶች / Optional products (not in the total)</div>
+          <table style={{ marginTop: 2 }}>
+            <thead>
+              <tr>
+                <th>ምርት / Product</th>
+                <th style={{ width: '34%' }}>መግለጫ / Description</th>
+                <th className="num">ብዛት / Qty</th>
+                <th className="num">የአንዱ ዋጋ / Unit Price</th>
+                <th className="num">ቅናሽ % / Disc. %</th>
+                <th className="num">መጠን / Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(o.options ?? []).map((op, i) => (
+                <tr key={op.id ?? i}>
+                  <td>{op.product_name || op.name}</td>
+                  <td>{op.name}</td>
+                  <td className="num">{Number(op.quantity).toFixed(2)}</td>
+                  <td className="num">{money(op.unit_price ?? 0)}</td>
+                  <td className="num">{Number(op.discount_percent ?? 0).toFixed(2)}%</td>
+                  <td className="num">{money(optionAmount({ quantity: op.quantity, unit_price: op.unit_price ?? 0, discount_percent: op.discount_percent }) ?? 0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
         <div className="box" style={{ padding: 6 }}>
           <div className="lbl">የክፍያ ውል / Payment Terms</div>

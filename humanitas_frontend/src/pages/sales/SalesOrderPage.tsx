@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Check, Copy, Heading, Loader2, Lock, LockOpen, Plus, Printer, Save, Send, StickyNote, Trash2, Undo2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Copy, Heading, ListPlus, Loader2, Lock, LockOpen, Plus, Printer, Save, Send, StickyNote, Trash2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,7 +25,9 @@ import { OrderStateBadge } from './SalesOrdersPage';
 import {
   INVOICE_POLICY_LABELS, ORDER_STATE_LABELS, PROGRESS_LABELS, TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS, deliveredText, isQuotation, money, orderActions, orderProgress,
   previewOrder, toLineInputs, useDeleteOrder, useOrder, useOrderAction, useOrderDeliveries, useOrderPaymentSummary, useSaveOrder,
-  type InvoicePolicy, type OrderAction, type OrderDetail, type OrderLine, type OrderState, type OrderTotals, type TransactionType,
+  fetchQuotationTemplate, marginText, optionAmount, toOptionInputs, useQuotationTemplates,
+  type InvoicePolicy, type OrderAction, type OrderDetail, type OrderLine, type OrderMargin, type OrderOption, type OrderState, type OrderTotals,
+  type QuotationTemplate, type TransactionType,
 } from '@/hooks/useSales';
 import { DateInput } from '@/components/ui/date-input';
 
@@ -33,6 +35,9 @@ type FormLine = Partial<OrderLine> & { key: string; price_typed?: boolean };
 let seq = 0;
 const newKey = () => `l${++seq}`;
 const fromDetail = (lines: OrderLine[]): FormLine[] => lines.map((l) => ({ ...l, key: newKey(), price_typed: l.price_source === 'manual' }));
+type FormOption = Partial<OrderOption> & { key: string; price_typed?: boolean };
+const fromOptions = (options: OrderOption[] | undefined): FormOption[] =>
+  (options ?? []).map((o) => ({ ...o, key: newKey(), price_typed: o.price_source === 'manual' }));
 const dateOnly = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : '');
 
 function LineStockSlot(props: { productId: string | null; quantity: number; productType: string | null; counted: boolean }) {
@@ -93,6 +98,9 @@ export default function SalesOrderPage() {
 
   const [header, setHeader] = useState<Header>(emptyHeader);
   const [lines, setLines] = useState<FormLine[]>([]);
+  const [options, setOptions] = useState<FormOption[]>([]);
+  const [templateId, setTemplateId] = useState<string>('');
+  const [margin, setMargin] = useState<OrderMargin | null>(null);
   const [dirty, setDirty] = useState(false);
   const [totals, setTotals] = useState<OrderTotals | null>(null);
   const [stale, setStale] = useState(false);
@@ -108,6 +116,8 @@ export default function SalesOrderPage() {
     if (!order.data) return;
     setHeader(headerOf(order.data));
     setLines(fromDetail(order.data.lines));
+    setOptions(fromOptions(order.data.options));
+    setMargin(order.data.margin ?? null);
     setStale(order.data.totals_stale);
     setTotals(null);
     setDirty(false);
@@ -116,6 +126,8 @@ export default function SalesOrderPage() {
   const o = order.data;
   const state: OrderState = o?.state ?? 'draft';
   const editable = isNew ? hasPermission('create_sales_orders') : isQuotation(state) && hasPermission('edit_sales_orders');
+  const showMargins = hasPermission('view_sales_margins');
+  const templates = useQuotationTemplates();
   const notesEditable = isNew || ((state === 'draft' || state === 'sent' || state === 'sale') && hasPermission('edit_sales_orders'));
   const currency = o?.currency ?? lists.data?.find((l) => l.id === header.price_list_id)?.currency ?? 'ETB';
   const panels = useSlot('sales.order.panels', o ? { orderId: o.id, state: o.state } : undefined);
@@ -144,6 +156,7 @@ export default function SalesOrderPage() {
         .then((r) => {
           setStale(r.totals_stale);
           setTotals(r.totals);
+          setMargin(r.margin ?? null);
           if (!header.price_list_id) setHeader((h) => ({ ...h, price_list_id: r.price_list_id }));
           // Fill the list price and the figures into the product lines (typed prices stay as typed).
           setLines((cur) => {
@@ -153,7 +166,7 @@ export default function SalesOrderPage() {
               const p = r.lines.filter((x) => !x.display_type)[i++];
               if (!p) return l;
               return { ...l, unit_price: l.price_typed ? l.unit_price : p.unit_price, tax_code: p.tax_code, pre_tax_value: p.pre_tax_value,
-                tax_amount: p.tax_amount, total: p.total, name: l.name || p.name };
+                tax_amount: p.tax_amount, total: p.total, name: l.name || p.name, margin: p.margin };
             });
           });
         })
@@ -170,6 +183,41 @@ export default function SalesOrderPage() {
     setDirty(true);
   };
   const removeLine = (key: string) => { setLines((ls) => ls.filter((l) => l.key !== key)); setDirty(true); };
+  const patchOption = (key: string, patch: Partial<FormOption>) => { setOptions((os) => os.map((o) => (o.key === key ? { ...o, ...patch } : o))); setDirty(true); };
+  const addOption = () => {
+    setOptions((os) => [...os, { key: newKey(), product_id: null, name: '', quantity: 1, discount_percent: 0, unit_price: '' }]);
+    setDirty(true);
+  };
+  const removeOption = (key: string) => { setOptions((os) => os.filter((o) => o.key !== key)); setDirty(true); };
+  /** The customer takes an optional product: it becomes a line (and counts in the totals once priced). */
+  const takeOption = (key: string) => {
+    const o = options.find((x) => x.key === key);
+    if (!o || !o.product_id) return;
+    setLines((ls) => [...ls, { key: newKey(), display_type: null, product_id: o.product_id ?? null, product_name: o.product_name ?? null, name: o.name ?? '',
+      quantity: o.quantity ?? 1, unit_price: o.price_typed ? o.unit_price : '', price_typed: !!o.price_typed, discount_percent: o.discount_percent ?? 0, tax_code: null }]);
+    setOptions((os) => os.filter((x) => x.key !== key));
+    setDirty(true);
+  };
+  /** A template fills the new quotation: its lines, optional products, validity, notes and terms. */
+  const applyTemplate = async (tid: string) => {
+    setTemplateId(tid);
+    if (!tid) return;
+    try {
+      const tpl: QuotationTemplate = await fetchQuotationTemplate(tid);
+      const products = tpl.lines.filter((l) => !l.is_optional);
+      setLines(products.map((l) => ({ key: newKey(), display_type: l.display_type, product_id: l.product_id, product_name: l.product_name ?? null,
+        name: l.name ?? '', quantity: l.display_type ? 0 : l.quantity, unit_price: '', discount_percent: l.discount_percent ?? 0, tax_code: null })));
+      setOptions(tpl.lines.filter((l) => l.is_optional).map((l) => ({ key: newKey(), product_id: l.product_id, product_name: l.product_name ?? null,
+        name: l.name ?? '', quantity: l.quantity, discount_percent: l.discount_percent ?? 0, unit_price: '' })));
+      const validity = tpl.validity_days != null
+        ? new Date(Date.now() + tpl.validity_days * 86_400_000).toISOString().slice(0, 10) : null;
+      setHeader((h) => ({ ...h, notes: tpl.notes ?? h.notes, terms: tpl.terms ?? h.terms, ...(validity ? { validity_date: validity } : {}) }));
+      setDirty(true);
+      toast.success(`Filled from ${tpl.name}`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
 
   const doSave = async () => {
     if (!header.customer_id) { toast.error('Choose a customer'); return null; }
@@ -179,6 +227,8 @@ export default function SalesOrderPage() {
         ...(header.validity_date ? { validity_date: header.validity_date } : {}),
         ...(header.payment_terms_days !== '' ? { payment_terms_days: Number(header.payment_terms_days) } : {}),
         lines: toLineInputs(lines),
+        options: toOptionInputs(options),
+        ...(isNew && templateId ? { template_id: templateId } : {}),
       } : {}),
       ...(header.commitment_date ? { commitment_date: header.commitment_date } : {}),
       ...(header.invoice_policy ? { invoice_policy: header.invoice_policy } : {}),
@@ -364,6 +414,17 @@ export default function SalesOrderPage() {
             )}
           </div>
 
+          {isNew && editable && (templates.data ?? []).length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
+              <Label className="text-sm">Template</Label>
+              <Select value={templateId || undefined} onValueChange={(v) => { void applyTemplate(v); }}>
+                <SelectTrigger className="w-72" aria-label="Quotation template"><SelectValue placeholder="Start from a quotation template" /></SelectTrigger>
+                <SelectContent>{(templates.data ?? []).map((tpl) => <SelectItem key={tpl.id} value={tpl.id}>{tpl.name}</SelectItem>)}</SelectContent>
+              </Select>
+              <span className="text-xs text-muted-foreground">Replaces the lines below; prices come from the customer's price list.</span>
+            </div>
+          )}
+
           <div className="rounded-lg border">
             <Table>
               <TableHeader>
@@ -375,16 +436,17 @@ export default function SalesOrderPage() {
                   <TableHead className="w-20 text-right">Disc. %</TableHead>
                   <TableHead className="w-20">Tax</TableHead>
                   <TableHead className="w-28 text-right">Subtotal</TableHead>
+                  {showMargins && <TableHead className="w-20 text-right" title="Margin on the product's cost">Margin</TableHead>}
                   {editable && <TableHead className="w-10" />}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {lines.length === 0 && (
-                  <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">No lines yet. Add a product to price the quotation.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={showMargins ? 9 : 8} className="py-8 text-center text-sm text-muted-foreground">No lines yet. Add a product to price the quotation.</TableCell></TableRow>
                 )}
                 {lines.map((l) => (l.display_type ? (
                   <TableRow key={l.key} className={l.display_type === 'section' ? 'bg-muted/40' : ''}>
-                    <TableCell colSpan={7}>
+                    <TableCell colSpan={showMargins ? 8 : 7}>
                       {editable
                         ? <Input value={l.name ?? ''} onChange={(e) => patchLine(l.key, { name: e.target.value })} aria-label={l.display_type === 'section' ? 'Section title' : 'Note'}
                             placeholder={l.display_type === 'section' ? 'Section title' : 'Note for the customer'} className={l.display_type === 'section' ? 'font-semibold' : 'italic'} />
@@ -427,6 +489,12 @@ export default function SalesOrderPage() {
                     </TableCell>
                     <TableCell><span className="text-xs">{l.tax_code ?? ''}</span></TableCell>
                     <TableCell className="text-right tabular-nums">{l.pre_tax_value !== undefined ? money(l.pre_tax_value) : pricing ? '…' : ''}</TableCell>
+                    {showMargins && (
+                      <TableCell className={`text-right text-xs tabular-nums ${l.margin && l.margin.margin < 0 ? 'text-destructive' : ''}`}
+                        title={l.margin ? `Cost ${money(String(l.margin.cost))} · margin ${money(String(l.margin.margin))}` : 'The product has no cost'}>
+                        {marginText(l.margin)}
+                      </TableCell>
+                    )}
                     {editable && <TableCell><Button variant="ghost" size="icon-sm" aria-label="Remove this line" onClick={() => removeLine(l.key)}><Trash2 className="h-4 w-4" /></Button></TableCell>}
                   </TableRow>
                 )))}
@@ -440,6 +508,78 @@ export default function SalesOrderPage() {
               </div>
             )}
           </div>
+
+          {(options.length > 0 || (editable && isQuotation(state))) && (
+            <div className="rounded-lg border">
+              <div className="flex items-center justify-between border-b px-4 py-2">
+                <div>
+                  <p className="text-sm font-medium">Optional products</p>
+                  <p className="text-xs text-muted-foreground">Offered on the quotation, outside the total until the customer takes one.</p>
+                </div>
+                {editable && <Button variant="ghost" size="sm" onClick={addOption}><Plus className="mr-1 h-4 w-4" /> Add an optional product</Button>}
+              </div>
+              {options.length > 0 && (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[30%]">Product</TableHead>
+                      <TableHead>Description</TableHead>
+                      <TableHead className="w-24 text-right">Quantity</TableHead>
+                      <TableHead className="w-28 text-right">Unit price</TableHead>
+                      <TableHead className="w-20 text-right">Disc. %</TableHead>
+                      <TableHead className="w-28 text-right">Amount</TableHead>
+                      {editable && <TableHead className="w-40" />}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {options.map((op) => {
+                      const amount = optionAmount({ quantity: op.quantity ?? 0, unit_price: op.unit_price, discount_percent: op.discount_percent });
+                      return (
+                        <TableRow key={op.key}>
+                          <TableCell>
+                            {editable
+                              ? <EntityPicker type="product" value={op.product_id ?? null} valueLabel={op.product_name ?? null} placeholder="Product…"
+                                  onChange={(pid, rec) => patchOption(op.key, { product_id: pid, product_name: rec ? ((rec as { name?: string }).name ?? null) : null, name: '', price_typed: false, unit_price: '' })} />
+                              : <span className="font-medium">{op.product_name}</span>}
+                          </TableCell>
+                          <TableCell>
+                            {editable ? <Input value={op.name ?? ''} onChange={(e) => patchOption(op.key, { name: e.target.value })} aria-label="Optional product description" placeholder="Product's sales description" /> : op.name}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {editable ? <Input type="number" min={0} step="any" className="text-right" value={String(op.quantity ?? '')} aria-label="Optional product quantity"
+                              onChange={(e) => patchOption(op.key, { quantity: e.target.value })} /> : Number(op.quantity).toLocaleString()}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {editable && hasPermission('change_sales_prices')
+                              ? <Input type="number" min={0} step="0.01" className="text-right" value={String(op.unit_price ?? '')} aria-label="Optional product unit price" placeholder="List price"
+                                  onChange={(e) => patchOption(op.key, { unit_price: e.target.value, price_typed: e.target.value !== '' })} />
+                              : <span className="tabular-nums">{op.unit_price === '' || op.unit_price === undefined ? 'List price' : money(op.unit_price)}</span>}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {editable && hasPermission('change_sales_prices')
+                              ? <Input type="number" min={0} max={100} step="any" className="text-right" value={String(op.discount_percent ?? 0)} aria-label="Optional product discount %"
+                                  onChange={(e) => patchOption(op.key, { discount_percent: e.target.value })} />
+                              : Number(op.discount_percent ?? 0) ? `${Number(op.discount_percent)}%` : ''}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">{amount !== null ? money(String(amount)) : <span className="text-xs text-muted-foreground">After saving</span>}</TableCell>
+                          {editable && (
+                            <TableCell>
+                              <div className="flex items-center justify-end gap-1">
+                                <Button variant="outline" size="sm" disabled={!op.product_id} onClick={() => takeOption(op.key)} title="The customer takes it: move it into the lines">
+                                  <ListPlus className="mr-1 h-4 w-4" /> Add to order
+                                </Button>
+                                <Button variant="ghost" size="icon-sm" aria-label="Remove this optional product" title="Remove this optional product" onClick={() => removeOption(op.key)}><Trash2 className="h-4 w-4" /></Button>
+                              </div>
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <Tabs defaultValue="notes" className="flex-1">
@@ -477,6 +617,15 @@ export default function SalesOrderPage() {
                   )}
                   {Number(shown.income_withholding) > 0 && (
                     <p className="pt-1 text-xs text-muted-foreground">3% income withholding the buyer may keep: {money(shown.income_withholding)} (shown only, not deducted)</p>
+                  )}
+                  {showMargins && margin && (
+                    <div className="mt-2 border-t pt-2 text-xs">
+                      <Row label="Cost" value={money(String(margin.cost))} />
+                      <Row label="Margin" value={`${money(String(margin.margin))} (${marginText(margin)})`} strong />
+                      {margin.lines_without_cost > 0 && (
+                        <p className="text-muted-foreground">{margin.lines_without_cost} line{margin.lines_without_cost === 1 ? ' has' : 's have'} no product cost and {margin.lines_without_cost === 1 ? 'is' : 'are'} left out.</p>
+                      )}
+                    </div>
                   )}
                 </>
               )}

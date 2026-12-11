@@ -44,6 +44,11 @@ final salesOrderPagesProvider = StateNotifierProvider.autoDispose
 final salesOrderDetailProvider =
     FutureProvider.autoDispose.family<SalesOrderDetail, String>((ref, id) => ref.watch(salesRepositoryProvider).get(id));
 
+/// Active quotation templates (to start a new quotation from).
+final quotationTemplatesProvider = FutureProvider.autoDispose<List<QuotationTemplateRow>>(
+  (ref) => ref.watch(salesRepositoryProvider).templates(),
+);
+
 final salesTrendsProvider = FutureProvider.autoDispose.family<SalesTrendsReport, String>(
   (ref, granularity) => ref.watch(salesRepositoryProvider).getTrends(granularity: granularity),
 );

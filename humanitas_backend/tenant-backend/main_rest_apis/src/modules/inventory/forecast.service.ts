@@ -3,7 +3,7 @@ import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import { InventoryBase } from './inventory.base';
-import { buildForecastTimeline, forecastQty, moveDateIso, type ForecastMoveInput } from './forecast.rules';
+import { buildForecastTimeline, forecastQty, freeQty, moveDateIso, type ForecastMoveInput } from './forecast.rules';
 
 type Row = Record<string, unknown>;
 
@@ -52,6 +52,9 @@ export class ForecastService extends InventoryBase {
         warehouse_id: q.warehouse_id ?? null,
         on_hand: 0,
         reserved: 0,
+        staging: 0,
+        held: 0,
+        free: 0,
         incoming: 0,
         outgoing: 0,
         forecast: 0,
@@ -64,7 +67,9 @@ export class ForecastService extends InventoryBase {
     }
 
     const stockRows = (await conn.query(
-      `SELECT loc.warehouse_id, COALESCE(sum(q.quantity), 0) AS on_hand
+      `SELECT loc.warehouse_id, COALESCE(sum(q.quantity), 0) AS on_hand,
+              COALESCE(sum(q.quantity) FILTER (WHERE loc.is_staging), 0) AS staging,
+              COALESCE(sum(q.reserved_quantity) FILTER (WHERE NOT loc.is_staging), 0) AS held
          FROM inventory_quants q
          JOIN inventory_locations loc ON loc.id = q.location_id
         WHERE q.product_id = $1 AND loc.usage = 'internal' AND loc.warehouse_id = ANY($2::uuid[])
@@ -97,8 +102,13 @@ export class ForecastService extends InventoryBase {
     )) as Row[];
 
     const onHandByWh = new Map<string, number>();
+    // Damaged / quarantine (staging) stock cannot go to customers, and held stock is promised to deliveries.
+    const stagingByWh = new Map<string, number>();
+    const heldByWh = new Map<string, number>();
     for (const r of stockRows) {
       onHandByWh.set(String(r.warehouse_id), Number(r.on_hand ?? 0));
+      stagingByWh.set(String(r.warehouse_id), Number(r.staging ?? 0));
+      heldByWh.set(String(r.warehouse_id), Number(r.held ?? 0));
     }
     const ruleByWh = new Map<string, { min_qty: number; max_qty: number }>();
     for (const r of ruleRows) {
@@ -114,6 +124,8 @@ export class ForecastService extends InventoryBase {
     const perWh = warehouses.map((w) => {
       const id = String(w.id);
       const onHand = onHandByWh.get(id) ?? 0;
+      const staging = stagingByWh.get(id) ?? 0;
+      const held = heldByWh.get(id) ?? 0;
       let reserved = 0;
       let incoming = 0;
       let outgoing = 0;
@@ -133,9 +145,12 @@ export class ForecastService extends InventoryBase {
         warehouse_code: (w.code as string | null) ?? null,
         on_hand: onHand,
         reserved,
+        staging,
+        held,
+        free: freeQty(onHand, staging, held),
         incoming,
         outgoing,
-        forecast: forecastQty(onHand, incoming, outgoing),
+        forecast: forecastQty(onHand - staging, incoming, outgoing),
         min_qty: rule?.min_qty ?? null,
         max_qty: rule?.max_qty ?? null,
       };
@@ -182,10 +197,12 @@ export class ForecastService extends InventoryBase {
     }
 
     const totalOnHand = perWh.reduce((s, w) => s + w.on_hand, 0);
+    const totalStaging = perWh.reduce((s, w) => s + w.staging, 0);
+    const totalHeld = perWh.reduce((s, w) => s + w.held, 0);
     const totalReserved = perWh.reduce((s, w) => s + w.reserved, 0);
     const totalIncoming = perWh.reduce((s, w) => s + w.incoming, 0);
     const totalOutgoing = perWh.reduce((s, w) => s + w.outgoing, 0);
-    const { timeline, runs_out_on } = buildForecastTimeline(totalOnHand, timelineInputs);
+    const { timeline, runs_out_on } = buildForecastTimeline(totalOnHand - totalStaging, timelineInputs);
     const singleRule = q.warehouse_id ? ruleByWh.get(q.warehouse_id) : perWh.length === 1 ? ruleByWh.get(perWh[0].warehouse_id) : null;
 
     return {
@@ -193,9 +210,12 @@ export class ForecastService extends InventoryBase {
       warehouse_id: q.warehouse_id ?? null,
       on_hand: totalOnHand,
       reserved: totalReserved,
+      staging: totalStaging,
+      held: totalHeld,
+      free: freeQty(totalOnHand, totalStaging, totalHeld),
       incoming: totalIncoming,
       outgoing: totalOutgoing,
-      forecast: forecastQty(totalOnHand, totalIncoming, totalOutgoing),
+      forecast: forecastQty(totalOnHand - totalStaging, totalIncoming, totalOutgoing),
       min_qty: singleRule?.min_qty ?? null,
       max_qty: singleRule?.max_qty ?? null,
       runs_out_on,

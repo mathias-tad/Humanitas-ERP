@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Save } from 'lucide-react';
+import { Loader2, Plus, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -8,11 +8,17 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import {
   INVOICE_ON_DELIVERY_LABELS, INVOICE_POLICY_LABELS, OVERDUE_CHECK_LABELS, useSalesSettings, useSaveSalesSettings, type InvoiceOnDelivery, type InvoicePolicy, type SalesSettings,
 } from '@/hooks/useSales';
+import {
+  BILLING_MODES, BILLING_MODE_LABELS, RECURRENCE_LABELS, RECURRENCE_UNITS, recurrenceLabel, useSavePlan, useSubscriptionPlans,
+  type BillingMode, type RecurrenceUnit, type SubscriptionPlan,
+} from '@/hooks/useSubscriptions';
 
 const CREDIT: Record<SalesSettings['credit_limit_check'], string> = {
   off: 'Off: no check',
@@ -104,6 +110,117 @@ export default function SalesSettingsPage() {
           </Button>
         )}
       </div>
+
+      <SubscriptionPlansSection canEdit={canEdit} />
+    </div>
+  );
+}
+
+function SubscriptionPlansSection({ canEdit }: { canEdit: boolean }) {
+  const plans = useSubscriptionPlans();
+  const savePlan = useSavePlan();
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Partial<SubscriptionPlan> & { id?: string }>({});
+
+  const openNew = () => { setEditing({ recurrence_unit: 'month', recurrence_interval: 1, billing_mode: 'advance', auto_renew: true, renewal_lead_days: 30, min_term_months: 0 }); setOpen(true); };
+  const openEdit = (p: SubscriptionPlan) => { setEditing({ ...p }); setOpen(true); };
+  const doSave = async () => {
+    try {
+      await savePlan.mutateAsync({ id: editing.id, input: editing });
+      toast.success(editing.id ? 'Plan updated' : 'Plan created');
+      setOpen(false);
+    } catch (e) { toast.error(errorMessage(e)); }
+  };
+
+  return (
+    <div className="space-y-3 rounded-lg border p-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-base font-semibold">Subscription Plans</h2>
+          <p className="text-xs text-muted-foreground">Recurring billing templates; each subscription picks one.</p>
+        </div>
+        {canEdit && <Button size="sm" onClick={openNew}><Plus className="mr-1 h-4 w-4" /> Add plan</Button>}
+      </div>
+
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Recurrence</TableHead>
+            <TableHead>Billing</TableHead>
+            <TableHead>Min term</TableHead>
+            <TableHead>Auto-renew</TableHead>
+            <TableHead>Lead days</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {(plans.data ?? []).map((p) => (
+            <TableRow key={p.id} className={canEdit ? 'cursor-pointer' : ''} onClick={() => canEdit && openEdit(p)}>
+              <TableCell className="font-medium">{p.name}</TableCell>
+              <TableCell>{recurrenceLabel(p.recurrence_unit, p.recurrence_interval)}</TableCell>
+              <TableCell>{BILLING_MODE_LABELS[p.billing_mode]}</TableCell>
+              <TableCell>{p.min_term_months ? `${p.min_term_months} months` : '—'}</TableCell>
+              <TableCell>{p.auto_renew ? 'Yes' : 'No'}</TableCell>
+              <TableCell>{p.renewal_lead_days}</TableCell>
+            </TableRow>
+          ))}
+          {plans.data?.length === 0 && (
+            <TableRow><TableCell colSpan={6} className="py-6 text-center text-muted-foreground">No plans yet</TableCell></TableRow>
+          )}
+        </TableBody>
+      </Table>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{editing.id ? 'Edit plan' : 'New subscription plan'}</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label>Name</Label>
+              <Input value={editing.name ?? ''} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>Recurrence</Label>
+                <Select value={editing.recurrence_unit ?? 'month'} onValueChange={(v) => setEditing({ ...editing, recurrence_unit: v as RecurrenceUnit })}>
+                  <SelectTrigger aria-label="Recurrence unit"><SelectValue /></SelectTrigger>
+                  <SelectContent>{RECURRENCE_UNITS.map((u) => <SelectItem key={u} value={u}>{RECURRENCE_LABELS[u]}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label>Interval</Label>
+                <Input type="number" min={1} max={99} value={String(editing.recurrence_interval ?? 1)} onChange={(e) => setEditing({ ...editing, recurrence_interval: Number(e.target.value) })} />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label>Billing mode</Label>
+              <Select value={editing.billing_mode ?? 'advance'} onValueChange={(v) => setEditing({ ...editing, billing_mode: v as BillingMode })}>
+                <SelectTrigger aria-label="Billing mode"><SelectValue /></SelectTrigger>
+                <SelectContent>{BILLING_MODES.map((m) => <SelectItem key={m} value={m}>{BILLING_MODE_LABELS[m]}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>Min term (months)</Label>
+                <Input type="number" min={0} value={String(editing.min_term_months ?? 0)} onChange={(e) => setEditing({ ...editing, min_term_months: Number(e.target.value) || null })} />
+              </div>
+              <div className="space-y-1">
+                <Label>Renewal lead days</Label>
+                <Input type="number" min={0} value={String(editing.renewal_lead_days ?? 30)} onChange={(e) => setEditing({ ...editing, renewal_lead_days: Number(e.target.value) })} />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch checked={editing.auto_renew ?? true} onCheckedChange={(v) => setEditing({ ...editing, auto_renew: v })} id="plan-renew" />
+              <Label htmlFor="plan-renew">Auto-renew</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button onClick={() => { void doSave(); }} disabled={savePlan.isPending || !editing.name?.trim()}>
+              {savePlan.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />} {editing.id ? 'Update' : 'Create'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

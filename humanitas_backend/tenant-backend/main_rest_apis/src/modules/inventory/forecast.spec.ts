@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import type { DatabaseService } from '../database/database.service';
 import type { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import type { CatalogContext } from '../../common/records/record-context';
-import { buildForecastTimeline } from './forecast.rules';
+import { buildForecastTimeline, freeQty } from './forecast.rules';
 import { ForecastService } from './forecast.service';
 
 type Route = [RegExp, (params: unknown[]) => unknown];
@@ -105,6 +105,25 @@ describe('ForecastService', () => {
     expect([dire.incoming, dire.forecast]).toEqual([4, 4]);
     expect(res.timeline).toHaveLength(1);
     expect(conn.calls.some((c) => /FROM inventory_orderpoints/.test(c.sql))).toBe(true);
+  });
+
+  it('leaves damaged / quarantine stock out of the forecast and shows the stock free for a new order', async () => {
+    const conn = fakeConn([
+      ...scopeQueries,
+      [/SELECT \* FROM products WHERE id = \$1/, () => [{ id: 'p1', name: 'Teff', sku: null, company_id: null, branch_id: null }]],
+      [/FROM inventory_warehouses w WHERE/, () => [{ id: 'w1', name: 'Addis', code: 'ADD' }]],
+      // 10 on hand: 2 in the quarantine location, 5 held for another delivery.
+      [/FROM inventory_quants q/, () => [{ warehouse_id: 'w1', on_hand: '10', staging: '2', held: '5' }]],
+      [/FROM inventory_moves m\s+JOIN inventory_transfers t/, () => [
+        { id: 'm1', transfer_id: 'tf1', document_name: 'WH/OUT/001', transfer_type: 'delivery', transfer_state: 'ready', move_state: 'assigned', scheduled_date: '2026-12-10', quantity: '5', from_warehouse_id: 'w1', to_warehouse_id: null },
+      ]],
+    ]);
+    const res = await svc(conn).productForecast(adminCtx, 'p1');
+    expect(res).toMatchObject({ on_hand: 10, staging: 2, held: 5, free: 3, outgoing: 5, forecast: 3 });
+    expect(res.warehouses[0]).toMatchObject({ staging: 2, held: 5, free: 3, forecast: 3 });
+    expect(res.timeline[0]).toMatchObject({ quantity: -5, balance: 3 });
+    expect(conn.calls.find((c) => /FROM inventory_quants q/.test(c.sql))!.sql).toMatch(/is_staging/);
+    expect(freeQty(4, 2, 5)).toBe(0);
   });
 
   it('refuses a product outside the non-admin company scope', async () => {

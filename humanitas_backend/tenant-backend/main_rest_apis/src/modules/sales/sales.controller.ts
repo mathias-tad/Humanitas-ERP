@@ -71,6 +71,13 @@ export class SalesOrdersController {
     return this.orders.update(catalogContext(req), id, dto);
   }
 
+  /** The customer takes an optional product: it becomes a line of the quotation. */
+  @Post(':id/options/:optionId/add')
+  @RequirePermissions(K.edit)
+  addOption(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Param('optionId', ParseUUIDPipe) optionId: string) {
+    return this.orders.addOption(catalogContext(req), id, optionId);
+  }
+
   @Delete(':id')
   @RequirePermissions(K.delete)
   remove(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {

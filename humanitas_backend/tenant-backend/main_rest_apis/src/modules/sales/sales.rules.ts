@@ -212,3 +212,97 @@ export function orderDocumentTitle(state: string, confirmedAt?: unknown): OrderD
   const en = isOrder ? 'Sales Order' : 'Quotation';
   return { am, en, label: `${am} / ${en}`, cancelled: state === 'cancel' };
 }
+
+// ── Margins, optional products and templates (featureslist §4) ─────────────────────
+
+const r2 = (v: number) => Math.round((v + (v >= 0 ? 1e-9 : -1e-9)) * 100) / 100;
+
+/**
+ * A line's cost and margin from the product's cost: null when the product has no cost (a cost of 0
+ * would show a 100% margin that nobody earned).
+ */
+export function lineMargin(preTax: number | string, unitCost: number | string | null | undefined, quantity: number | string):
+  { cost: number; margin: number; margin_percent: number | null } | null {
+  const c = Number(unitCost ?? 0);
+  if (!Number.isFinite(c) || c <= 0) return null;
+  const cost = r2(c * Number(quantity));
+  const value = Number(preTax);
+  const margin = r2(value - cost);
+  return { cost, margin, margin_percent: value > 0 ? r2((margin / value) * 100) : null };
+}
+
+/** The margin of the whole order: lines without a cost are left out of both sides. */
+export function orderMargin(lines: { pre_tax_value?: number | string; margin?: { cost: number; margin: number } | null }[]):
+  { cost: number; margin: number; margin_percent: number | null; lines_without_cost: number } {
+  let cost = 0;
+  let value = 0;
+  let without = 0;
+  for (const l of lines) {
+    if (!l.margin) { if (l.pre_tax_value !== undefined) without += 1; continue; }
+    cost += l.margin.cost;
+    value += Number(l.pre_tax_value ?? 0);
+  }
+  const margin = r2(value - cost);
+  return { cost: r2(cost), margin, margin_percent: value > 0 ? r2((margin / value) * 100) : null, lines_without_cost: without };
+}
+
+/** Optional products on a quotation: at most 50, each a product with a quantity above zero. */
+export function optionsProblem(options: { product_id?: string | null; quantity?: number | string; discount_percent?: number | string }[]): string | null {
+  if (options.length > 50) return 'A quotation has at most 50 optional products';
+  for (const [i, o] of options.entries()) {
+    if (!o.product_id) return `Optional product ${i + 1}: choose a product`;
+    const q = Number(o.quantity ?? 1);
+    if (!Number.isFinite(q) || q <= 0) return `Optional product ${i + 1}: the quantity must be more than zero`;
+    const d = Number(o.discount_percent ?? 0);
+    if (!Number.isFinite(d) || d < 0 || d > 100) return `Optional product ${i + 1}: the discount is between 0 and 100%`;
+  }
+  return null;
+}
+
+export interface TemplateLine {
+  display_type: 'section' | 'note' | null;
+  is_optional: boolean;
+  product_id: string | null;
+  name: string | null;
+  quantity: number | string;
+  discount_percent: number | string;
+}
+
+/** A template's lines as a new quotation's lines and optional products (prices from the price list). */
+export function templateToOrder(lines: TemplateLine[]): {
+  lines: { display_type?: 'section' | 'note'; product_id?: string; name?: string; quantity?: number; discount_percent?: number }[];
+  options: { product_id: string; name?: string; quantity: number; discount_percent: number }[];
+} {
+  const out = { lines: [] as ReturnType<typeof templateToOrder>['lines'], options: [] as ReturnType<typeof templateToOrder>['options'] };
+  for (const l of lines) {
+    if (l.display_type) {
+      if (String(l.name ?? '').trim()) out.lines.push({ display_type: l.display_type, name: String(l.name).trim() });
+      continue;
+    }
+    if (!l.product_id) continue;
+    const item = { product_id: l.product_id, ...(String(l.name ?? '').trim() ? { name: String(l.name).trim() } : {}),
+      quantity: Number(l.quantity) > 0 ? Number(l.quantity) : 1, discount_percent: Number(l.discount_percent ?? 0) };
+    if (l.is_optional) out.options.push(item);
+    else out.lines.push(item);
+  }
+  return out;
+}
+
+/** A template's lines: products need a product, sections and notes a text; at most 200. */
+export function templateLinesProblem(lines: Partial<TemplateLine>[]): string | null {
+  if (lines.length > 200) return 'A template has at most 200 lines';
+  for (const [i, l] of lines.entries()) {
+    if (l.display_type) {
+      if (l.is_optional) return `Line ${i + 1}: sections and notes cannot be optional`;
+      if (!String(l.name ?? '').trim()) return `Line ${i + 1}: a ${l.display_type} needs a text`;
+      continue;
+    }
+    if (!l.product_id) return `Line ${i + 1}: choose a product`;
+    const q = Number(l.quantity ?? 1);
+    if (!Number.isFinite(q) || q <= 0) return `Line ${i + 1}: the quantity must be more than zero`;
+    const d = Number(l.discount_percent ?? 0);
+    if (!Number.isFinite(d) || d < 0 || d > 100) return `Line ${i + 1}: the discount is between 0 and 100%`;
+  }
+  return null;
+}
+

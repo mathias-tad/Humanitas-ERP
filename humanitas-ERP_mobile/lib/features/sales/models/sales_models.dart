@@ -82,6 +82,10 @@ class SalesOrderLine {
   final double qtyDelivered;
   final String? uomName;
 
+  /// Margin from the product's cost, only for people who may see margins (null: hidden or no cost).
+  final double? margin;
+  final double? marginPercent;
+
   const SalesOrderLine({
     this.id,
     this.displayType,
@@ -97,6 +101,8 @@ class SalesOrderLine {
     this.preTaxValue = 0,
     this.qtyDelivered = 0,
     this.uomName,
+    this.margin,
+    this.marginPercent,
   });
 
   factory SalesOrderLine.fromJson(Map<String, dynamic> j) => SalesOrderLine(
@@ -114,9 +120,14 @@ class SalesOrderLine {
         preTaxValue: _d(j['pre_tax_value']),
         qtyDelivered: _d(j['qty_delivered']),
         uomName: _s(j['uom_name']),
+        margin: j['margin'] is Map ? _d((j['margin'] as Map)['margin']) : null,
+        marginPercent: j['margin'] is Map && (j['margin'] as Map)['margin_percent'] != null ? _d((j['margin'] as Map)['margin_percent']) : null,
       );
 
   bool get isProduct => displayType == null;
+
+  /// "Margin 80.00 (40.0%)", or null when margins are hidden or the product has no cost.
+  String? get marginText => margin == null ? null : 'Margin ${money(margin!)}${marginPercent == null ? '' : ' (${marginPercent!.toStringAsFixed(1)}%)'}';
 
   /// "2 x 100.00 · VAT15" (and the discount when there is one).
   String get detail {
@@ -166,6 +177,12 @@ class SalesOrderDetail {
   final bool everConfirmed;
   final List<SalesOrderLine> lines;
 
+  /// Optional products offered on the quotation (outside the totals).
+  final List<SalesOrderOption> options;
+
+  /// The order's margin, only for people who may see margins.
+  final ({double cost, double margin, double? percent, int withoutCost})? margin;
+
   /// What the order's invoices say: 'no', 'to_invoice' or 'invoiced'.
   final String? invoiceStatus;
 
@@ -201,6 +218,8 @@ class SalesOrderDetail {
     this.cancelReason,
     this.everConfirmed = false,
     this.lines = const [],
+    this.options = const [],
+    this.margin,
     this.invoiceStatus,
     this.overdue,
   });
@@ -260,6 +279,15 @@ class SalesOrderDetail {
         cancelReason: _s(j['cancel_reason']),
         everConfirmed: j['confirmed_at'] != null,
         lines: j['lines'] is List ? (j['lines'] as List).whereType<Map<String, dynamic>>().map(SalesOrderLine.fromJson).toList() : const [],
+        options: j['options'] is List ? (j['options'] as List).whereType<Map<String, dynamic>>().map(SalesOrderOption.fromJson).toList() : const [],
+        margin: j['margin'] is Map
+            ? (
+                cost: _d((j['margin'] as Map)['cost']),
+                margin: _d((j['margin'] as Map)['margin']),
+                percent: (j['margin'] as Map)['margin_percent'] == null ? null : _d((j['margin'] as Map)['margin_percent']),
+                withoutCost: _d((j['margin'] as Map)['lines_without_cost']).toInt(),
+              )
+            : null,
         invoiceStatus: _s(j['invoice_status']),
         overdue: j['overdue'] is Map
             ? (
@@ -278,6 +306,55 @@ class SalesOrderDetail {
         if (row.state == 'cancel' && can('edit_sales_orders')) 'draft',
         if (row.state != 'cancel' && row.state != 'done' && can('cancel_sales_orders')) 'cancel',
       ];
+}
+
+/// An optional product on a quotation: outside the totals until the customer takes it.
+class SalesOrderOption {
+  final String id;
+  final String productName;
+  final String name;
+  final double quantity;
+  final double unitPrice;
+  final double discountPercent;
+
+  const SalesOrderOption({required this.id, this.productName = '', this.name = '', this.quantity = 1, this.unitPrice = 0, this.discountPercent = 0});
+
+  factory SalesOrderOption.fromJson(Map<String, dynamic> j) => SalesOrderOption(
+        id: j['id'].toString(),
+        productName: j['product_name']?.toString() ?? '',
+        name: j['name']?.toString() ?? '',
+        quantity: _d(j['quantity']),
+        unitPrice: _d(j['unit_price']),
+        discountPercent: _d(j['discount_percent']),
+      );
+
+  /// Before tax: quantity x price less the discount.
+  double get amount => (quantity * unitPrice * (1 - discountPercent / 100) * 100).roundToDouble() / 100;
+
+  String get detail {
+    String q(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+    return ['${q(quantity)} x ${money(unitPrice)}', if (discountPercent > 0) '-${q(discountPercent)}%'].join(' · ');
+  }
+}
+
+/// A quotation template to start a new quotation from.
+class QuotationTemplateRow {
+  final String id;
+  final String name;
+  final int products;
+  final int options;
+
+  const QuotationTemplateRow({required this.id, required this.name, this.products = 0, this.options = 0});
+
+  factory QuotationTemplateRow.fromJson(Map<String, dynamic> j) => QuotationTemplateRow(
+        id: j['id'].toString(),
+        name: j['name']?.toString() ?? '',
+        products: _d(j['products']).toInt(),
+        options: _d(j['options']).toInt(),
+      );
+
+  /// "3 products · 2 optional".
+  String get summary => ['$products product${products == 1 ? '' : 's'}', if (options > 0) '$options optional'].join(' · ');
 }
 
 class SalesOrderPrintData {

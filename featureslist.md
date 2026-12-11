@@ -15,7 +15,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 39 | 0 | 39 | 0% |
-| 4. Enterprise Sales, Quotations & E-Invoicing | 50 | 26 | 24 | 52% |
+| 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 30 | 21 | 59% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 65 | 1 | 64 | 2% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1447** | **697** | **750** | **48%** |
+| **TOTAL** | **1448** | **701** | **747** | **48%** |
 
 ---
 
@@ -358,7 +358,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Quotations and sales orders in one record (S00001…): the customer's price list with quantity breaks and dates, per-line discounts (change_sales_prices), sections and notes, expiry from Sales Settings, delivery date, salesperson, PO reference, payment terms; mark as sent, duplicate, history (web + mobile).
   - [ ] Customer quote acceptance web portal with client digital signature.
   - [x] One-click Confirm turns a quotation into a sales order; with Inventory the delivery is created at once (Pick -> Pack -> Ship routes too) through the Sales-Inventory bridge.
-  - [ ] Optional item upsells, accessories add-ons, and bundle packages within quotes.
+  - [x] Optional item upsells, accessories add-ons, and bundle packages within quotes: optional products under the lines, priced on the customer's price list (typed prices and discounts with change_sales_prices), printed under the total and left out of it, deliveries and invoices; Add to order moves one into the lines (web and mobile); copied with Duplicate; bundles as quotation templates that fill products, sections, notes and optional products at once.
 - [ ] **Sales Orders (SO) Lifecycle**:
   - [x] Automated real-time stock reservation upon SO confirmation with warehouse allocation: the delivery goes out of the warehouse that can send the most from free stock (the order's branch first on a tie) and holds that stock at once (first-expiring first, staging and lots on hold skipped); the order shows Reserved and Free per product; Check availability / Unreserve on the transfer (web and mobile); holds move to the Pick step and are released when the goods move or the transfer is cancelled.
   - [x] Credit limit check at confirmation: open confirmed orders plus this one against the customer's limit; Sales Settings says warn, block or off; override_sales_credit_limit confirms anyway.
@@ -376,7 +376,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Automated invoice generation upon shipment: Sales Settings choose off, a draft invoice or a posted invoice when an order's delivery is done; it follows the invoicing policy, never makes a second invoice while a draft waits, and if posting fails (e.g. e-invoicing) the draft stays and the order notes why.
   - [x] MoR tax calculator in the Python calculation service: excise before discount, per-line discounts, VAT 15% on VAT15 lines, TOT2/TOT10 turnover tax, B2G half-VAT withholding, 3% income withholding shown; banker's rounding (MoR error 7012), line taxes add up to the document VAT; MoR's worked example is a unit test. Lines snapshot the product's MoR invoice fields.
   - [ ] Other regions' tax rules (GST, state tax, compound taxes).
-  - [ ] Recurring Invoicing engine with flexible billing schedules (monthly, quarterly, annual) for subscription contracts.
+  - [x] Recurring Invoicing engine with flexible billing schedules (weekly, monthly, quarterly, semi-annual, annual, every N months) for subscription contracts: subscription plans with recurrence, billing mode (advance/arrears), minimum term, auto-renewal and invoice mode; subscriptions (SUB/YYYY/NNNNN per company and year) with draft→active→paused/to_renew→closed lifecycle; daily cron invoice generation through Invoicing (MoR fields snapshotted, never twice for the same period, prorated first/last period, failures noted and retried); upsell/downsell with prorated MRR movements; pause/resume; renewal N days before end; MRR/ARR dashboard (new, expansion, contraction, churn per month); web list+form+settings and mobile list+detail with generate invoice/pause/resume/close (with tests).
   - [ ] Multi-currency billing with live exchange rate conversion and FX gain/loss tracking.
 - [ ] **Regulatory E-Invoicing & Fiscalization Compliance**:
   - [ ] Cryptographic hash generation and QR code fiscalization complying with global tax authorities (Ethiopian ERCA / Ministry of Revenues, Saudi ZATCA Phase 2, European PEPPOL / Factur-X, Latin America CFDI).
@@ -397,11 +397,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Customer Aged Receivables report (Current, 30, 60, 90+ days overdue).
   - [x] Top customers, top revenue-generating products, and regional sales distribution heatmaps.
 - [ ] **Odoo-Parity & In-Context Additions**:
-  - [ ] Quotation templates with optional products and online signature + payment on the quote (telebirr, M-Pesa, card).
+  - [x] Quotation templates with optional products: Sales -> Quotation templates (products, sections, notes, optional products, validity days, notes and terms; prices never stored, taken from the customer's price list when used); a Template picker on new quotations (web and mobile); a used template is archived instead of deleted; manage_quotation_templates.
+  - [ ] Online signature + payment on the quote (telebirr, M-Pesa, card).
   - [x] Invoicing policy (ordered vs. delivered quantities).
-  - [ ] Down payments, recurring/subscription orders.
+  - [ ] Down payments on sales orders (fixed amount or percentage, deducted on the final invoice).
   - [ ] One-click quote from a CRM opportunity; deal value updated from the quote.
-  - [ ] Per-line stock and margin indicators; quick-create customer with credit-limit check (§29).
+  - [x] Per-line stock and margin indicators; quick-create customer with credit-limit check (§29): the stock popover shows on hand, free (less damaged / quarantine and held stock) and forecast per warehouse, with quarantine stock left out of the forecast; with view_sales_margins each line shows its margin % (cost and margin on hover) and the totals show cost and margin (lines whose product has no cost are left out and counted), live while typing (web) and on the phone.
   - [ ] Smart buttons for deliveries, invoices, payments and calls (§29).
   - [ ] Phone-order capture through the softphone panel; AI drafts quotes from an email or call transcript (§32).
 

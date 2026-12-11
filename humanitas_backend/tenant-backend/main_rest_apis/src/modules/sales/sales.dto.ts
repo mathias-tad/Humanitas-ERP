@@ -30,6 +30,28 @@ export class OrderLineDto {
   discount_percent?: number;
 }
 
+/** An optional product offered on a quotation (outside the totals until the customer takes it). */
+export class OrderOptionDto {
+  @IsOptional() @IsUUID()
+  id?: string;
+
+  @IsUUID()
+  product_id!: string;
+
+  @IsOptional() @IsString() @MaxLength(2000)
+  name?: string;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(9_999_999_999)
+  quantity?: number;
+
+  /** Empty = the price list's price. Changing it needs change_sales_prices. */
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999)
+  unit_price?: number;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(100)
+  discount_percent?: number;
+}
+
 class OrderHeaderDto {
   @IsOptional() @IsIn(TRANSACTION_TYPES)
   transaction_type?: TransactionType;
@@ -67,11 +89,19 @@ class OrderHeaderDto {
 
   @IsOptional() @ValidateNested({ each: true }) @Type(() => OrderLineDto) @ArrayMaxSize(999)
   lines?: OrderLineDto[];
+
+  /** Optional products (quotations only). */
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => OrderOptionDto) @ArrayMaxSize(50)
+  options?: OrderOptionDto[];
 }
 
 export class CreateOrderDto extends OrderHeaderDto {
   @IsUUID()
   customer_id!: string;
+
+  /** Start from a quotation template: its lines, optional products, validity, notes and terms fill what is not sent. */
+  @IsOptional() @IsUUID()
+  template_id?: string;
 
   @IsOptional() @IsUUID()
   company_id?: string;
@@ -188,3 +218,45 @@ export class CreateOrderInvoiceDto {
   @IsOptional() @ValidateNested({ each: true }) @Type(() => OrderInvoiceLineDto) @ArrayMaxSize(999)
   lines?: OrderInvoiceLineDto[];
 }
+
+export class TemplateLineDto {
+  @IsOptional() @IsIn(DISPLAY_TYPES)
+  display_type?: 'section' | 'note';
+
+  @IsOptional() @IsBoolean()
+  is_optional?: boolean;
+
+  @IsOptional() @IsUUID()
+  product_id?: string;
+
+  @IsOptional() @IsString() @MaxLength(2000)
+  name?: string;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(9_999_999_999)
+  quantity?: number;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(100)
+  discount_percent?: number;
+}
+
+export class SaveQuotationTemplateDto {
+  @IsString() @MaxLength(150)
+  name!: string;
+
+  /** Days a quotation from this template stays valid; empty = Sales Settings. */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365)
+  validity_days?: number | null;
+
+  @IsOptional() @IsString() @MaxLength(5000)
+  notes?: string;
+
+  @IsOptional() @IsString() @MaxLength(10000)
+  terms?: string;
+
+  @IsOptional() @IsBoolean()
+  is_active?: boolean;
+
+  @ValidateNested({ each: true }) @Type(() => TemplateLineDto) @ArrayMaxSize(200)
+  lines!: TemplateLineDto[];
+}
+

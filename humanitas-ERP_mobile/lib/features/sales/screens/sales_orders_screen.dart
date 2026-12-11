@@ -198,6 +198,21 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
     }
   }
 
+  Future<void> _addOption(SalesOrderOption op) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(salesRepositoryProvider).addOption(widget.id, op.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${op.name} added to the quotation')));
+      ref.invalidate(salesOrderDetailProvider(widget.id));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _cancel() async {
     final reason = TextEditingController();
     final ok = await showDialog<bool>(
@@ -317,7 +332,7 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
                       ? Card(
                           child: ListTile(
                             title: Text(l.productName.isEmpty ? l.name : l.productName),
-                            subtitle: Text([l.detail, ?l.delivered].join('\n')),
+                            subtitle: Text([l.detail, ?l.delivered, ?l.marginText].join('\n')),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -359,6 +374,24 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
                 _Total('Taxes', money(d.tax)),
                 _Total('Total', '${money(d.row.amountTotal)} ${d.row.currency}', strong: true),
                 if (d.vatWithheld > 0) _Total('VAT withheld (government buyer)', '-${money(d.vatWithheld)}'),
+                if (d.margin != null)
+                  _Total('Margin${d.margin!.percent == null ? '' : ' (${d.margin!.percent!.toStringAsFixed(1)}%)'}', money(d.margin!.margin)),
+                if (d.options.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text('Optional products', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const Text('Offered on the quotation, outside the total until the customer takes one.',
+                      style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+                  for (final op in d.options)
+                    Card(
+                      child: ListTile(
+                        title: Text(op.productName.isEmpty ? op.name : op.productName),
+                        subtitle: Text('${op.detail} · ${money(op.amount)}'),
+                        trailing: d.row.isQuotation && auth.hasPermission('edit_sales_orders')
+                            ? TextButton(onPressed: _busy ? null : () => _addOption(op), child: const Text('Add to order'))
+                            : null,
+                      ),
+                    ),
+                ],
                 if (d.incomeWithholding > 0)
                   Text('3% withholding the buyer may keep: ${money(d.incomeWithholding)} (not deducted)',
                       style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
@@ -501,6 +534,7 @@ class _NewQuotationScreenState extends ConsumerState<NewQuotationScreen> {
   String _transactionType = 'B2C';
   final List<DraftLine> _lines = [];
   final _reference = TextEditingController();
+  String? _templateId;
   bool _saving = false;
 
   @override
@@ -541,11 +575,11 @@ class _NewQuotationScreenState extends ConsumerState<NewQuotationScreen> {
   }
 
   Future<void> _save() async {
-    if (_customer == null || _lines.isEmpty) return;
+    if (_customer == null || (_lines.isEmpty && _templateId == null)) return;
     setState(() => _saving = true);
     try {
       final o = await ref.read(salesRepositoryProvider).create(
-          customerId: _customer!.id, lines: _lines, customerReference: _reference.text, transactionType: _transactionType);
+          customerId: _customer!.id, lines: _lines, customerReference: _reference.text, transactionType: _transactionType, templateId: _templateId);
       if (!mounted) return;
       Navigator.of(context).pop(o.row.id);
     } catch (e) {
@@ -562,7 +596,7 @@ class _NewQuotationScreenState extends ConsumerState<NewQuotationScreen> {
       appBar: AppBar(
         title: const Text('New quotation'),
         actions: [
-          TextButton(onPressed: _saving || _customer == null || _lines.isEmpty ? null : _save, child: const Text('Save')),
+          TextButton(onPressed: _saving || _customer == null || (_lines.isEmpty && _templateId == null) ? null : _save, child: const Text('Save')),
         ],
       ),
       body: ListView(
@@ -595,6 +629,29 @@ class _NewQuotationScreenState extends ConsumerState<NewQuotationScreen> {
               onUpdated: (c) => setState(() => _customer = c),
             ),
           TextField(controller: _reference, maxLength: 100, decoration: const InputDecoration(labelText: 'Customer reference (their PO number)')),
+          ...ref.watch(quotationTemplatesProvider).maybeWhen(
+                data: (templates) => templates.isEmpty
+                    ? const <Widget>[]
+                    : [
+                        DropdownButtonFormField<String?>(
+                          initialValue: _templateId,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'Template', border: OutlineInputBorder(), isDense: true),
+                          items: [
+                            const DropdownMenuItem<String?>(value: null, child: Text('No template')),
+                            for (final tpl in templates) DropdownMenuItem<String?>(value: tpl.id, child: Text('${tpl.name} (${tpl.summary})')),
+                          ],
+                          onChanged: (v) => setState(() => _templateId = v),
+                        ),
+                        if (_templateId != null)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 4),
+                            child: Text('The template fills the lines and optional products; products you add here replace them.',
+                                style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+                          ),
+                      ],
+                orElse: () => const <Widget>[],
+              ),
           const SizedBox(height: 8),
           for (final (i, l) in _lines.indexed)
             Card(

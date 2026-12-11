@@ -65,6 +65,11 @@ export const NOTIFICATION_CATEGORY_PERMISSION_MAP: Record<string, string | null>
   pms_milestone_due:         'view_projects',
   pms_project_status_update: 'view_projects',
 
+  // Sales Subscriptions
+  subscription_invoice_generated: 'view_subscriptions',
+  subscription_renewal_due:       'view_subscriptions',
+  subscription_expired:           'view_subscriptions',
+
   // Admin level
   payroll_run_completed:   'run_payroll',
   device_offline_alert:    'authorize_devices',
@@ -119,6 +124,11 @@ export const NOTIFICATION_CATEGORY_MODULE_MAP: Record<string, string> = {
   wfm_claim_submitted:             'hrms',
   absence_threshold_alert:         'hrms',
   delegation_assigned:             'core',
+
+  // Sales
+  subscription_invoice_generated: 'sales',
+  subscription_renewal_due:       'sales',
+  subscription_expired:           'sales',
 
   // PMS
   task_assignment_alerts:    'pms',

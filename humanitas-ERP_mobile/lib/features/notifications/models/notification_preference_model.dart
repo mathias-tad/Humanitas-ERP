@@ -86,6 +86,9 @@ const Map<String, String> kNotificationCategoryLabels = {
   'attendance_day_close_warning': 'Pre-Midnight Day Close Warning',
   'attendance_correction_request': 'Attendance Regularization Requests',
   'attendance_correction_status': 'Attendance Correction Decision',
+  'subscription_invoice_generated': 'Subscription Invoice Generated',
+  'subscription_renewal_due': 'Subscription Renewal Due',
+  'subscription_expired': 'Subscription Expired',
 };
 
 const Map<String, String> kNotificationCategoryGroups = {
@@ -129,6 +132,9 @@ const Map<String, String> kNotificationCategoryGroups = {
   'pms_sprint_completed': 'Approvals & Management',
   'pms_milestone_due': 'Approvals & Management',
   'pms_project_status_update': 'Approvals & Management',
+  'subscription_invoice_generated': 'Approvals & Management',
+  'subscription_renewal_due': 'Approvals & Management',
+  'subscription_expired': 'Approvals & Management',
   'payroll_run_completed': 'Admin & System',
   'device_offline_alert': 'Admin & System',
   'import_export_completed': 'Admin & System',
@@ -176,6 +182,11 @@ const Map<String, String?> kNotificationCategoryPermissionMap = {
   'pms_milestone_due': 'view_projects',
   'pms_project_status_update': 'view_projects',
 
+  // Sales Subscriptions
+  'subscription_invoice_generated': 'view_subscriptions',
+  'subscription_renewal_due': 'view_subscriptions',
+  'subscription_expired': 'view_subscriptions',
+
   // Admin level
   'payroll_run_completed': 'run_payroll',
   'device_offline_alert': 'authorize_devices',
@@ -222,6 +233,11 @@ const Map<String, String> kNotificationCategoryModuleMap = {
   'recruitment_candidate_hired': 'hrms',
   'birthday_greeting': 'hrms',
   'colleague_birthday_alert': 'hrms',
+
+  // Sales
+  'subscription_invoice_generated': 'sales',
+  'subscription_renewal_due': 'sales',
+  'subscription_expired': 'sales',
 
   // PMS
   'task_assignment_alerts': 'pms',

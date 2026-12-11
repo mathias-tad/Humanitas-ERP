@@ -185,7 +185,11 @@ const SalesOrderPage = lazy(() => import("./pages/sales/SalesOrderPage"));
 const SalesOrderPrintPage = lazy(() => import("./pages/sales/SalesOrderPrintPage"));
 const SalesReportsPage = lazy(() => import("./pages/sales/SalesReportsPage"));
 const SalesCommissionsPage = lazy(() => import("./pages/sales/SalesCommissionsPage"));
+const QuotationTemplatesPage = lazy(() => import("./pages/sales/QuotationTemplatesPage"));
+const QuotationTemplatePage = lazy(() => import("./pages/sales/QuotationTemplatePage"));
 const SalesSettingsPage = lazy(() => import("./pages/sales/SalesSettingsPage"));
+const SubscriptionsPage = lazy(() => import("./pages/sales/SubscriptionsPage"));
+const SubscriptionPage = lazy(() => import("./pages/sales/SubscriptionPage"));
 const InvoicesPage = lazy(() => import("./pages/invoicing/InvoicesPage"));
 const InvoicePage = lazy(() => import("./pages/invoicing/InvoicePage"));
 const InvoicingSettingsPage = lazy(() => import("./pages/invoicing/InvoicingSettingsPage"));
@@ -716,7 +720,12 @@ function AppRoutes() {
         <Route path="/sales/orders/new" element={<PermissionRoute module="sales" permission="create_sales_orders"><SalesOrderPage /></PermissionRoute>} />
         <Route path="/sales/orders/:id/print" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrderPrintPage /></PermissionRoute>} />
         <Route path="/sales/orders/:id" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrderPage /></PermissionRoute>} />
+        <Route path="/sales/subscriptions" element={<PermissionRoute module="sales" permission="view_subscriptions"><SubscriptionsPage /></PermissionRoute>} />
+        <Route path="/sales/subscriptions/new" element={<PermissionRoute module="sales" permission="edit_subscriptions"><SubscriptionPage /></PermissionRoute>} />
+        <Route path="/sales/subscriptions/:id" element={<PermissionRoute module="sales" permission="view_subscriptions"><SubscriptionPage /></PermissionRoute>} />
         <Route path="/sales/reports" element={<PermissionRoute module="sales" permission="view_sales_reports"><SalesReportsPage /></PermissionRoute>} />
+        <Route path="/sales/templates" element={<PermissionRoute module="sales" permission="view_sales_orders"><QuotationTemplatesPage /></PermissionRoute>} />
+        <Route path="/sales/templates/:id" element={<PermissionRoute module="sales" permission="view_sales_orders"><QuotationTemplatePage /></PermissionRoute>} />
         <Route path="/sales/commissions" element={<PermissionRoute module="sales" permission="view_commissions"><SalesCommissionsPage /></PermissionRoute>} />
         <Route path="/sales/settings" element={<PermissionRoute module="sales" permission="view_sales_settings"><SalesSettingsPage /></PermissionRoute>} />
         <Route path="/sales/invoices" element={<Navigate to="/invoicing/invoices" replace />} />

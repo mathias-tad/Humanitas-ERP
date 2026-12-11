@@ -178,6 +178,7 @@ export default function FeaturesPage() {
                 "Mark as sent, confirm (credit limit: warn, block or off, with an override permission), cancel with a reason, set back to quotation, lock and duplicate; salespeople see their own orders",
                 "Order progress from quotation to paid; confirming reserves the stock in the warehouse that has it, and deliveries to customers with overdue invoices can be warned or blocked",
                 "Sales + Inventory: confirming creates the delivery (Pick -> Pack -> Ship routes too), delivered quantities flow back to the order, backorders for what is left, cancelling cancels open deliveries",
+                "Quotation templates and optional products: start a quotation from a template, offer optional products the customer can add with one click, and see the margin of every line and of the quotation (for people allowed to)",
                 "Dispatch: picking lists and packing slips with weights, volumes and whole packages; optional scan-everything check before goods leave; proof of delivery on the phone with the recipient's signature and photos; invoice drafted or posted automatically when the delivery is done",
                 "Mobile sales: quotations and orders in the app, new quotation with customer and products, confirm, mark sent or cancel on the go",
                 "Invoicing: create invoice from an order (ordered or delivered quantities), invoice status and orders to invoice, customer invoices numbered per company with the buyer and products snapshotted for MoR, post, reset before MoR registration, CSV",
@@ -189,6 +190,7 @@ export default function FeaturesPage() {
                 "Printable quotations and sales orders (A4, Amharic and English, Gregorian and Ethiopian dates, amount in words) on web and mobile",
                 "Sales Intelligence & Executive Reports (web + mobile): period-over-period revenue trends, quotation-to-order conversion funnel, aged receivables (Current, 1-30, 31-60, 61-90, 90+ days), top customers, top products with margin, and regional revenue breakdown with CSV export",
                 "Sales Commission & Representative Performance (web + mobile): multi-tier plans (invoiced, paid, or gross margin with category accelerators), order commission splits (up to 5 reps totaling 100%), period freeze & payouts, and live quota-attainment leaderboard",
+                "Subscriptions & Recurring Invoicing (web + mobile): subscription plans (weekly/monthly/quarterly/annual), automatic invoice generation on schedule, upsell/downsell with prorated MRR tracking, pause/resume/renew lifecycle, MRR/ARR dashboard with charts and CSV export",
                 "Credit limit validation and customer account aging receivables reports",
                 "Statutory electronic invoice generation with QR code and tax compliance",
                 "Delivery note dispatch and automated billing integration with General Ledger"

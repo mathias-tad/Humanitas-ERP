@@ -689,6 +689,12 @@ export interface ForecastWarehouseRow {
   warehouse_code: string | null;
   on_hand: number;
   reserved: number;
+  /** Damaged / quarantine stock: on hand but not for customers (left out of the forecast). */
+  staging?: number;
+  /** Held for deliveries (reservations). */
+  held?: number;
+  /** On hand less staging and held: what a new order can take now. */
+  free?: number;
   incoming: number;
   outgoing: number;
   forecast: number;
@@ -701,6 +707,12 @@ export interface ProductForecast {
   warehouse_id: string | null;
   on_hand: number;
   reserved: number;
+  /** Damaged / quarantine stock: on hand but not for customers (left out of the forecast). */
+  staging?: number;
+  /** Held for deliveries (reservations). */
+  held?: number;
+  /** On hand less staging and held: what a new order can take now. */
+  free?: number;
   incoming: number;
   outgoing: number;
   forecast: number;
