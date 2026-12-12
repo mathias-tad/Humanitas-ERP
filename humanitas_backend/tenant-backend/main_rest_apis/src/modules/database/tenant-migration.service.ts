@@ -40,9 +40,21 @@ export class TenantMigrationService {
 
   constructor(private readonly configService: ConfigService) {}
 
+  // Runs in progress in this process, per database: a second caller waits for the first run
+  // instead of applying the same files at the same time (boot sweep + first request + permission
+  // migrations all start together on boot).
+  private readonly running = new Map<string, Promise<string[]>>();
+
   /**
    * Run all pending tenant migrations against the given DataSource.
    * Safe to call multiple times — only new migrations are applied.
+   * - One run at a time per database: in this process (shared promise) and across processes and
+   *   containers (a Postgres advisory lock), and the applied list is read after taking the lock.
+   * - Every file runs in a real transaction on one connection (BEGIN/COMMIT through the pool could
+   *   land on different connections and leave half a migration applied).
+   * - AI knowledge base files (name contains "ai_knowledge") are help text: if one fails it is
+   *   logged, left unapplied so it is tried again on the next sweep, and never stops the tenant
+   *   from opening.
    */
   async runMigrations(
     dataSource: DataSource,
@@ -50,10 +62,24 @@ export class TenantMigrationService {
   ): Promise<string[]> {
     // Skip if already migrated in this process (hot path optimisation)
     if (this.migratedDbs.has(databaseName)) return [];
+    const inFlight = this.running.get(databaseName);
+    if (inFlight) return inFlight;
+    const run = this.applyPending(dataSource, databaseName).finally(() => this.running.delete(databaseName));
+    this.running.set(databaseName, run);
+    return run;
+  }
+
+  private async applyPending(dataSource: DataSource, databaseName: string): Promise<string[]> {
+    const runner: any = typeof (dataSource as any).createQueryRunner === 'function' ? (dataSource as any).createQueryRunner() : null;
+    const query = (sql: string, params?: unknown[]): Promise<any> =>
+      runner ? runner.query(sql, params) : dataSource.query(sql, params as any[]);
+    let locked = false;
 
     try {
+      if (runner) await runner.connect();
+
       // 1. Ensure the migration tracking table exists
-      await dataSource.query(`
+      await query(`
         CREATE TABLE IF NOT EXISTS schema_migrations (
           id SERIAL PRIMARY KEY,
           filename VARCHAR(255) NOT NULL UNIQUE,
@@ -61,13 +87,20 @@ export class TenantMigrationService {
         )
       `);
 
-      // 2. Load all migration filenames already applied in this DB
-      const applied: { filename: string }[] = await dataSource.query(
+      // 2. One migration run per database at a time, also across processes (API and worker).
+      if (runner) {
+        await query(`SELECT pg_advisory_lock(hashtext('humanitas_tenant_migrations'))`);
+        locked = true;
+      }
+
+      // 3. Load all migration filenames already applied in this DB (after the lock, so a run
+      //    that finished while we waited is seen)
+      const applied: { filename: string }[] = await query(
         `SELECT filename FROM schema_migrations ORDER BY filename ASC`,
       );
       const appliedSet = new Set(applied.map((r) => r.filename));
 
-      // 3. Read migration files from disk
+      // 4. Read migration files from disk
       const migrationsDir = this.getMigrationsDir();
       if (!fs.existsSync(migrationsDir)) {
         this.logger.warn(`Migrations directory not found: ${migrationsDir}`);
@@ -92,27 +125,29 @@ export class TenantMigrationService {
 
       const newlyApplied: string[] = [];
 
-      // 4. Apply each pending migration in a transaction
+      // 5. Apply each pending migration in a transaction
       for (const filename of pending) {
         const filePath = path.join(migrationsDir, filename);
         const sql = fs.readFileSync(filePath, 'utf8');
 
         // Seed/data migrations are "soft": failures are logged but never block login.
+        // AI knowledge migrations are "soft" too, but stay pending so the next sweep retries them.
         // Schema migrations (tables, indexes) are "hard": failures throw and stop startup.
         const isSeedMigration = filename.includes('seed');
+        const isKnowledgeMigration = filename.includes('ai_knowledge');
 
-        await dataSource.query('BEGIN');
+        await query('BEGIN');
         try {
-          await dataSource.query(sql);
-          await dataSource.query(
+          await query(sql);
+          await query(
             `INSERT INTO schema_migrations (filename) VALUES ($1)`,
             [filename],
           );
-          await dataSource.query('COMMIT');
+          await query('COMMIT');
           newlyApplied.push(filename);
           this.logger.log(`[${databaseName}] ✅ Applied: ${filename}`);
         } catch (err) {
-          await dataSource.query('ROLLBACK');
+          await query('ROLLBACK');
 
           if (isSeedMigration) {
             // Soft failure: mark as applied so we never retry, but do NOT throw.
@@ -121,13 +156,18 @@ export class TenantMigrationService {
                 `Marking as applied to prevent login blocks.`,
             );
             try {
-              await dataSource.query(
+              await query(
                 `INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING`,
                 [filename],
               );
             } catch (_) {
               /* ignore — tracking table write failure is harmless */
             }
+          } else if (isKnowledgeMigration) {
+            // Help text only: never block the tenant; left pending so the next sweep retries it.
+            this.logger.error(
+              `[${databaseName}] ⚠️ AI knowledge migration failed (non-fatal, retried on the next sweep): ${filename} — ${err.message}`,
+            );
           } else {
             // Hard failure: schema migrations must succeed.
             this.logger.error(
@@ -146,6 +186,13 @@ export class TenantMigrationService {
     } catch (err) {
       this.logger.error(`[${databaseName}] Migration error: ${err.message}`);
       throw err;
+    } finally {
+      if (runner) {
+        if (locked) {
+          await runner.query(`SELECT pg_advisory_unlock(hashtext('humanitas_tenant_migrations'))`).catch(() => undefined);
+        }
+        await runner.release().catch(() => undefined);
+      }
     }
   }
 

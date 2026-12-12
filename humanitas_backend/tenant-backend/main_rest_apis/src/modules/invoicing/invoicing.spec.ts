@@ -265,6 +265,22 @@ describe('Invoicing rules', () => {
     expect(eimsManual).toContain('"mobile": [');
   });
 
+  it('writes every AI knowledge migration with the real ai_knowledge_entries columns (a wrong column stops the tenant from opening)', () => {
+    const allowed = new Set(['module_key', 'feature_name', 'route_path', 'mobile_screen_name', 'mobile_nav_path', 'platform', 'page_purpose',
+      'available_actions', 'button_locations', 'required_permissions', 'step_by_step_instructions']);
+    const dir = path.join(__dirname, '..', '..', 'migrations', 'tenant');
+    const bad: string[] = [];
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.sql'))) {
+      const sql = fs.readFileSync(path.join(dir, f), 'utf8');
+      for (const m of sql.matchAll(/INSERT INTO ai_knowledge_entries\s*\(([^)]*)\)/g)) {
+        const cols = m[1].split(',').map((c) => c.trim()).filter(Boolean);
+        const unknown = cols.filter((c) => !allowed.has(c));
+        if (unknown.length) bad.push(`${f}: ${unknown.join(', ')}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
   it('protects registered invoices and payments in the database itself', () => {
     const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261129000009_invoicing.sql'), 'utf8');
     expect(sql).toMatch(/CREATE TRIGGER trg_invoices_guard BEFORE UPDATE OR DELETE ON invoices/);

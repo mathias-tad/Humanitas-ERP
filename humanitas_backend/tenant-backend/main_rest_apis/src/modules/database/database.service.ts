@@ -152,8 +152,15 @@ export class DatabaseService implements OnModuleDestroy, OnApplicationBootstrap 
         const dataSource = new DataSource(this.buildConnectionOptions(databaseName));
         await dataSource.initialize();
 
-        // Run any pending migrations before returning the connection
-        await this.migrationService.runMigrations(dataSource, databaseName);
+        // Run any pending migrations before returning the connection. If they fail, close this
+        // pool: the next request opens a new one, and a failing tenant must not leak a pool of
+        // connections on every request (a terminal polling every 15 seconds would exhaust Postgres).
+        try {
+          await this.migrationService.runMigrations(dataSource, databaseName);
+        } catch (err) {
+          await dataSource.destroy().catch(() => undefined);
+          throw err;
+        }
 
         // Remove from pool if the underlying pool emits an error (e.g. DB restart)
         const driver = dataSource.driver as any;
