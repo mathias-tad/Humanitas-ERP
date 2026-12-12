@@ -100,6 +100,14 @@ async function bootstrap() {
     fastifyInstance.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req: any, body: any, done: any) => {
       done(null, body ? body.toString('utf-8') : '');
     });
+    // Terminals also post form-encoded or untyped bodies (e.g. POST /iclock/registry). Read those as
+    // text on /iclock only; every other route keeps refusing a content type it does not know (415).
+    fastifyInstance.addContentTypeParser('*', { parseAs: 'string' }, (req: any, body: any, done: any) => {
+      if (String(req.url ?? '').startsWith('/iclock')) return done(null, body ?? '');
+      const err: any = new Error('Unsupported Media Type');
+      err.statusCode = 415;
+      return done(err, undefined);
+    });
   }
 
   // Global prefix (excluding /iclock routes so firmware root requests connect directly)

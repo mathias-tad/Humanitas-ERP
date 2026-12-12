@@ -264,6 +264,7 @@ export default function FeaturesPage() {
             description: "Direct ZKTeco & Hikvision ADMS hardware integration over port 80 with multi-tenant domain routing and automated punch sync.",
             features: [
                 "Real-Time ZKTeco ADMS & HTTP Push Protocol integration",
+                "ZKTeco access-control terminals (Security PUSH 3.x): registry, configuration download and real-time access events as punches",
                 "Port 80 ADMS support with tenant-specific domain routing",
                 "Live device heartbeat telemetry & online/offline status monitoring",
                 "Automated punch-log synchronization & attendance reconciliation",

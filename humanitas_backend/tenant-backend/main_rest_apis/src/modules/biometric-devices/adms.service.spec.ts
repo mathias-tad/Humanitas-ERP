@@ -1,4 +1,4 @@
-import { AdmsService, ResolvedTenantInfo } from './adms.service';
+import { AdmsService, ResolvedTenantInfo, parseRtlog, isSecurityPush } from './adms.service';
 import { BiometricDevicesService } from './biometric-devices.service';
 import { DatabaseService } from '../database/database.service';
 import { ConfigService } from '@nestjs/config';
@@ -253,6 +253,94 @@ describe('AdmsService', () => {
         'SN123',
         'ID=101&Return=0',
       );
+    });
+  });
+
+  describe('Security PUSH (access-control firmware, DeviceType=acc)', () => {
+    const acc = { pushver: '3.1.2', deviceType: 'acc' };
+
+    it('tells access-control firmware from attendance firmware', () => {
+      expect(isSecurityPush(acc)).toBe(true);
+      expect(isSecurityPush({ pushver: '2.4.1', deviceType: 'att' })).toBe(false);
+      expect(isSecurityPush(undefined)).toBe(false);
+    });
+
+    it('answers OK to the handshake until the device is authorized, then registry=ok with its code and configuration', async () => {
+      devicesService.registerOrUpdateFromAdms.mockResolvedValueOnce({ device: { id: 'dev-1', is_authorized: false }, isNew: true });
+      expect(await service.handleHandshake('PYA8251300181', '102.213.71.242', tenantInfo, 'all', acc)).toBe('OK');
+
+      devicesService.registerOrUpdateFromAdms.mockResolvedValueOnce({ device: { id: 'dev-1', is_authorized: true }, isNew: false });
+      const res = await service.handleHandshake('PYA8251300181', '102.213.71.242', tenantInfo, 'all', acc);
+      const lines = res.split('\n');
+      expect(lines[0]).toBe('registry=ok');
+      expect(lines[1]).toBe(`RegistryCode=${service.registryCode(tenantInfo.tenantId, 'PYA8251300181')}`);
+      expect(res).toContain('TransTables=User Transaction');
+      expect(res).toContain('Realtime=1');
+      expect(res).not.toContain('GET OPTION FROM');
+    });
+
+    it('registers a device on POST /iclock/registry: 406 while pending, the registry code once authorized', async () => {
+      devicesService.registerOrUpdateFromAdms.mockResolvedValueOnce({ device: { id: 'dev-1', is_authorized: false }, isNew: true });
+      expect(await service.registry('PYA8251300181', '102.213.71.242', tenantInfo, '~DeviceName=SpeedFace-V5L,FirmVer=ZAM180')).toBe('406');
+
+      devicesService.registerOrUpdateFromAdms.mockResolvedValueOnce({ device: { id: 'dev-1', is_authorized: true }, isNew: false });
+      const code = await service.registry('PYA8251300181', '102.213.71.242', tenantInfo, '');
+      expect(code).toMatch(/^RegistryCode=[0-9A-F]{16}$/);
+      // Stable across calls, different per tenant.
+      expect(code).toBe(`RegistryCode=${service.registryCode(tenantInfo.tenantId, 'PYA8251300181')}`);
+      expect(service.registryCode('another-tenant', 'PYA8251300181')).not.toBe(service.registryCode(tenantInfo.tenantId, 'PYA8251300181'));
+
+      expect(await service.registry('PYA8251300181', '1.1.1.1', null, '')).toBe('406');
+    });
+
+    it('gives an authorized device its configuration on /iclock/push and marks it Online', async () => {
+      mockConnection.query.mockResolvedValueOnce([{ id: 'dev-1', is_authorized: true, status: 'Offline', last_heartbeat_at: null }]);
+      const cfg = await service.push('PYA8251300181', '102.213.71.242', tenantInfo);
+      expect(cfg).toContain('ServerVersion=');
+      expect(cfg).toContain('RequestDelay=');
+      expect(cfg).toMatch(/SessionID=[0-9A-F]{32}/);
+      expect(devicesService.updateDeviceStatus).toHaveBeenCalledWith(tenantInfo.tenantId, 'dev-1', expect.objectContaining({ status: 'Online' }));
+
+      mockConnection.query.mockResolvedValueOnce([{ id: 'dev-2', is_authorized: false }]);
+      expect(await service.push('OTHER', '1.1.1.1', tenantInfo)).toBe('406');
+    });
+
+    it('keeps a polling device Online without writing on every poll', async () => {
+      mockConnection.query.mockResolvedValueOnce([{ id: 'dev-1', is_authorized: true, status: 'Online', last_heartbeat_at: new Date() }]);
+      await service.getCommands('PYA8251300181', tenantInfo, '102.213.71.242');
+      expect(devicesService.updateDeviceStatus).not.toHaveBeenCalled();
+      expect(devicesService.getPendingCommands).toHaveBeenCalledWith(tenantInfo.tenantId, 'PYA8251300181');
+
+      mockConnection.query.mockResolvedValueOnce([{ id: 'dev-1', is_authorized: true, status: 'Online', last_heartbeat_at: new Date(Date.now() - 120_000) }]);
+      await service.getCommands('PYA8251300181', tenantInfo, '102.213.71.242');
+      expect(devicesService.updateDeviceStatus).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads granted access events (rtlog) as punches and skips denied, alarm and unknown-person events', () => {
+      const body = [
+        'time=2026-12-12 08:01:15\tpin=1001\tcardno=0\teventaddr=1\tevent=0\tinoutstatus=0\tverifytype=15\tindex=12',
+        'time=2026-12-12 08:02:00\tpin=1002\tcardno=0\teventaddr=1\tevent=23\tinoutstatus=0\tverifytype=15\tindex=13',
+        'time=2026-12-12 08:03:00\tpin=0\tcardno=0\teventaddr=1\tevent=27\tinoutstatus=0\tverifytype=15\tindex=14',
+        'time=2026-12-12 08:04:00\tpin=1003\tcardno=0\teventaddr=1\tevent=14\tinoutstatus=1\tverifytype=1\tindex=15',
+      ].join('\r\n');
+      expect(parseRtlog(body).map((p) => [p.pin, p.time])).toEqual([['1001', '2026-12-12 08:01:15'], ['1003', '2026-12-12 08:04:00']]);
+    });
+
+    it('ingests rtlog uploads as attendance and acknowledges table uploads with their record count', async () => {
+      mockConnection.query.mockImplementation(async (sql: string) => {
+        if (/FROM biometric_devices/.test(sql)) return [{ id: 'dev-1', serial_number: 'PYA8251300181', is_authorized: true }];
+        if (/FROM settings/.test(sql)) return [];
+        if (/FROM device_users/.test(sql)) return [{ user_id: 'u-1' }];
+        return [];
+      });
+      const ack = await service.receiveData('PYA8251300181', 'rtlog',
+        'time=2026-12-12 08:01:15\tpin=1001\tcardno=0\teventaddr=1\tevent=0\tinoutstatus=0\tverifytype=15\tindex=12', '102.213.71.242', tenantInfo);
+      expect(ack).toBe('OK');
+      expect(attendanceService.processBiometricPunchesBatch).toHaveBeenCalledWith(tenantInfo.tenantId, [
+        expect.objectContaining({ userId: 'u-1', pin: '1001', deviceId: 'dev-1' }),
+      ]);
+      const users = await service.receiveData('PYA8251300181', 'tabledata', 'user uid=1\tpin=1001\tcardno=0\nuser uid=2\tpin=1002\tcardno=0', '102.213.71.242', tenantInfo, 'user');
+      expect(users).toBe('user=2');
     });
   });
 });

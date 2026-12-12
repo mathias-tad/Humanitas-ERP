@@ -1,3 +1,4 @@
+import { createHmac } from 'crypto';
 import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -11,6 +12,75 @@ export interface ResolvedTenantInfo {
   tenantId: string;
   tenantSlug: string;
   databaseName: string;
+}
+
+/** What the device says about itself on the handshake (/iclock/cdata?options=all&pushver=...&DeviceType=...). */
+export interface HandshakeInfo {
+  pushver?: string;
+  deviceType?: string;
+}
+
+/** A recognised punch read from a device upload, before it is matched to an employee. */
+interface RawPunch {
+  pin: string;
+  time: string;
+  raw: string;
+}
+
+/**
+ * Access-control events (Security PUSH rtlog "event" codes) that mean the person was verified and
+ * let through. Everything else (alarms, door states, denied, unregistered, expired...) is not a punch.
+ */
+export const ACCESS_GRANTED_EVENTS = new Set(['0', '1', '2', '3', '4', '5', '14', '15', '16', '17', '18', '19']);
+
+/**
+ * True for devices speaking ZKTeco's Security PUSH protocol (access-control firmware, e.g.
+ * SpeedFace / ProFace / InBio, DeviceType=acc): they register through /iclock/registry and read
+ * their configuration from /iclock/push. Attendance devices (DeviceType=att, PUSH 2.x) take the
+ * classic "GET OPTION FROM" handshake.
+ */
+export function isSecurityPush(info?: HandshakeInfo): boolean {
+  return String(info?.deviceType ?? '').toLowerCase() === 'acc';
+}
+
+/** Splits "key=value<TAB>key=value" (one record per line) into lower-case keys. */
+export function parseKeyValueLine(line: string): Record<string, string> {
+  const kv: Record<string, string> = {};
+  for (const part of line.split('\t')) {
+    const eq = part.indexOf('=');
+    if (eq > 0) kv[part.slice(0, eq).trim().toLowerCase()] = part.slice(eq + 1).trim();
+  }
+  return kv;
+}
+
+/**
+ * Access-control event log (POST /iclock/cdata?table=rtlog): one event per line, e.g.
+ * "time=2026-12-12 08:01:15<TAB>pin=1001<TAB>cardno=0<TAB>eventaddr=1<TAB>event=0<TAB>inoutstatus=0<TAB>verifytype=15<TAB>index=12".
+ * Only granted events of a known person count as punches.
+ */
+export function parseRtlog(body: string): RawPunch[] {
+  const out: RawPunch[] = [];
+  for (const line of body.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const kv = parseKeyValueLine(line);
+    const pin = kv['pin'] ?? '';
+    if (!pin || pin === '0' || !kv['time']) continue;
+    if (kv['event'] !== undefined && !ACCESS_GRANTED_EVENTS.has(kv['event'])) continue;
+    out.push({ pin, time: kv['time'], raw: line.trim() });
+  }
+  return out;
+}
+
+/** Attendance log (POST /iclock/cdata?table=ATTLOG): "PIN<TAB>yyyy-mm-dd hh:mm:ss<TAB>status<TAB>verify...". */
+export function parseAttlog(body: string): RawPunch[] {
+  const out: RawPunch[] = [];
+  for (const line of body.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const parts = line.split('\t').map((p) => p.trim());
+    if (parts.length < 2 || !parts[0]) continue;
+    out.push({ pin: parts[0], time: parts[1], raw: line });
+  }
+  return out;
 }
 
 /** The parts of an incoming device request that tenant resolution reads. */
@@ -131,6 +201,7 @@ export class AdmsService {
     clientIp: string,
     tenantInfo: ResolvedTenantInfo | null,
     options?: string,
+    info?: HandshakeInfo,
   ): Promise<string> {
     if (!sn) {
       this.logger.warn('ADMS handshake missing serial number');
@@ -161,6 +232,12 @@ export class AdmsService {
       return 'OK';
     }
 
+    // Security PUSH (access-control firmware): a registered device gets its registry code and
+    // configuration here; one that has none yet goes on to POST /iclock/registry.
+    if (isSecurityPush(info)) {
+      return `registry=ok\nRegistryCode=${this.registryCode(tenantInfo.tenantId, sn)}\n${this.pushConfig(tenantInfo.tenantId, sn)}`;
+    }
+
     // Device is authorized — return full ADMS push parameters
     const serverTime = Math.floor(Date.now() / 1000);
     return `GET OPTION FROM: ${sn}
@@ -177,6 +254,93 @@ Encrypt=0`;
   }
 
   /**
+   * The device's registry code (Security PUSH): derived from a server secret, the tenant and the
+   * serial number, so it is stable across restarts without being stored, and different per tenant.
+   */
+  registryCode(tenantId: string, sn: string): string {
+    const secret = this.configService.get<string>('ADMS_REGISTRY_SECRET') || this.configService.get<string>('JWT_SECRET') || 'humanitas-adms';
+    return createHmac('sha256', secret).update(`registry:${tenantId}:${sn}`).digest('hex').slice(0, 16).toUpperCase();
+  }
+
+  private sessionId(tenantId: string, sn: string): string {
+    const secret = this.configService.get<string>('ADMS_REGISTRY_SECRET') || this.configService.get<string>('JWT_SECRET') || 'humanitas-adms';
+    const day = new Date().toISOString().slice(0, 10);
+    return createHmac('sha256', secret).update(`session:${tenantId}:${sn}:${day}`).digest('hex').slice(0, 32).toUpperCase();
+  }
+
+  /**
+   * Security PUSH configuration (GET/POST /iclock/push, and after "registry=ok" on the handshake):
+   * how often to poll for commands, retry after errors, and upload users and events in real time.
+   */
+  pushConfig(tenantId: string, sn: string): string {
+    return [
+      'ServerVersion=3.1.2',
+      'ServerName=HumanitasADMS',
+      'PushVersion=3.1.2',
+      'PushProtVer=3.1.2',
+      'ErrorDelay=30',
+      'RequestDelay=5',
+      'TransTimes=00:00;14:00',
+      'TransInterval=1',
+      'TransTables=User Transaction',
+      'Realtime=1',
+      `SessionID=${this.sessionId(tenantId, sn)}`,
+      'TimeoutSec=10',
+    ].join('\n');
+  }
+
+  /**
+   * POST /iclock/registry (Security PUSH): the device asks to be registered. An unknown device is
+   * added as pending authorization (zero-trust); it gets its registry code only once an
+   * administrator authorizes it, and 406 until then, so it keeps asking.
+   */
+  async registry(sn: string, clientIp: string, tenantInfo: ResolvedTenantInfo | null, body: string): Promise<string> {
+    if (!sn || !tenantInfo) {
+      this.logger.warn(`ADMS registry from SN=${sn || '?'} could not resolve tenant`);
+      return '406';
+    }
+    const { device, isNew } = await this.devicesService.registerOrUpdateFromAdms(tenantInfo.tenantId, sn, clientIp);
+    const name = /~?DeviceName=([^,\r\n]+)/i.exec(body)?.[1]?.trim();
+    if (isNew) this.logger.log(`Device ${sn}${name ? ` (${name})` : ''} registered for tenant ${tenantInfo.tenantSlug} (pending authorization)`);
+    if (!device?.is_authorized) {
+      this.logger.warn(`Device ${sn} asked to register but is pending authorization by an administrator`);
+      return '406';
+    }
+    return `RegistryCode=${this.registryCode(tenantInfo.tenantId, sn)}`;
+  }
+
+  /** GET/POST /iclock/push (Security PUSH): configuration for an authorized device. */
+  async push(sn: string, clientIp: string, tenantInfo: ResolvedTenantInfo | null): Promise<string> {
+    if (!sn || !tenantInfo) return '406';
+    const device = await this.heartbeat(sn, clientIp, tenantInfo, true);
+    if (!device?.is_authorized) return '406';
+    return this.pushConfig(tenantInfo.tenantId, sn);
+  }
+
+  /**
+   * Keeps the device Online while it polls (getrequest / ping): updates the heartbeat at most every
+   * 30 seconds so a device polling every few seconds does not write on every request.
+   */
+  async heartbeat(sn: string, clientIp: string, tenantInfo: ResolvedTenantInfo | null, force = false): Promise<any | null> {
+    if (!sn || !tenantInfo) return null;
+    const connection = await this.databaseService.getTenantConnection(tenantInfo.databaseName);
+    const [device] = await connection.query(
+      `SELECT id, is_authorized, status, last_heartbeat_at FROM biometric_devices WHERE tenant_id = $1 AND serial_number = $2`,
+      [tenantInfo.tenantId, sn],
+    );
+    if (!device || !device.is_authorized) return device ?? null;
+    const last = device.last_heartbeat_at ? new Date(device.last_heartbeat_at).getTime() : 0;
+    if (force || device.status !== 'Online' || Date.now() - last > 30_000) {
+      await this.devicesService.updateDeviceStatus(tenantInfo.tenantId, device.id, {
+        status: 'Online',
+        last_heartbeat_at: new Date(),
+        last_seen_ip: clientIp,
+      });
+    }
+    return device;
+  }
+
+  /**
    * Handles data pushed from device (ATTLOG, OPERLOG, etc.)
    * Path: /iclock/cdata?SN={sn}&table=ATTLOG
    */
@@ -186,10 +350,14 @@ Encrypt=0`;
     body: string,
     clientIp: string,
     tenantInfo: ResolvedTenantInfo | null,
+    tablename?: string,
   ): Promise<string> {
+    // Security PUSH acknowledges a table upload with "<tablename>=<records received>".
+    const records = body.split(/\r?\n/).filter((l) => l.trim()).length;
+    const ack = table === 'tabledata' && tablename ? `${tablename}=${records}` : 'OK';
     if (!sn || !tenantInfo) {
       this.logger.warn(`ADMS Data Push rejected: Unknown tenant or SN=${sn}`);
-      return 'OK';
+      return ack;
     }
 
     this.logger.log(`Received ${table} from ${sn} (Tenant: ${tenantInfo.tenantSlug})`);
@@ -204,7 +372,7 @@ Encrypt=0`;
 
     if (!devices || devices.length === 0) {
       this.logger.warn(`Device ${sn} not found in tenant DB`);
-      return 'OK';
+      return ack;
     }
 
     const device = devices[0];
@@ -212,7 +380,7 @@ Encrypt=0`;
     // Authorization Gate: Discard data if device is not authorized
     if (!device.is_authorized) {
       this.logger.warn(`Discarded ${table} from unauthorized device ${sn}`);
-      return 'OK';
+      return ack;
     }
 
     // Update device status and heartbeat
@@ -224,7 +392,14 @@ Encrypt=0`;
     });
 
     if (table === 'ATTLOG') {
-      await this.processAttendanceLogs(tenantInfo, device, body, connection);
+      await this.processAttendanceLogs(tenantInfo, device, parseAttlog(body), connection);
+    } else if (table === 'rtlog') {
+      // Access-control firmware reports each verification as a real-time event.
+      await this.processAttendanceLogs(tenantInfo, device, parseRtlog(body), connection);
+    } else if (table === 'rtstate' || table === 'options' || table === 'OPERLOG') {
+      // Door/device state and option reports: the heartbeat above is all they need.
+    } else if (table === 'tabledata' && String(tablename ?? '').toLowerCase() === 'user') {
+      await this.processUserInfo(tenantInfo, body, connection);
     } else if (
       table === 'BIODATA' ||
       table === 'TEMPLATEV10' ||
@@ -236,7 +411,7 @@ Encrypt=0`;
       await this.processUserInfo(tenantInfo, body, connection);
     }
 
-    return 'OK';
+    return ack;
   }
 
   /**
@@ -246,9 +421,10 @@ Encrypt=0`;
   private async processAttendanceLogs(
     tenantInfo: ResolvedTenantInfo,
     device: any,
-    data: string,
+    punches: RawPunch[],
     connection: DataSource,
   ) {
+    if (!punches.length) return;
     // 1. Check HR Settings: is 'biometric' accepted?
     const hrSettingsResult = await connection.query(
       `SELECT data FROM settings WHERE category = 'hr'`,
@@ -270,18 +446,14 @@ Encrypt=0`;
     }
 
     const verificationMode = parsedSettings.biometric_verification_mode || 'optional';
-    const lines = data.split(/\r?\n/).filter((l) => l.trim().length > 0);
-    this.logger.log(`Received ${lines.length} punches from device ${device.serial_number}`);
+    this.logger.log(`Received ${punches.length} punches from device ${device.serial_number}`);
 
     const validPunches: any[] = [];
 
-    for (const line of lines) {
-      const parts = line.split('\t').map((p) => p.trim());
-      if (parts.length < 2) continue;
-
-      const pin = parts[0];
-      const punchTimeStr = parts[1];
-      const punchDateTime = new Date(punchTimeStr);
+    for (const punch of punches) {
+      const pin = punch.pin;
+      const line = punch.raw;
+      const punchDateTime = new Date(punch.time);
       if (isNaN(punchDateTime.getTime())) continue;
 
       // Find user matching PIN
@@ -440,6 +612,12 @@ Encrypt=0`;
         }
       }
 
+      // ATTLOG firmware writes "PIN=1 CardNo=...", Security PUSH "user pin=1 cardno=..." (key case varies).
+      if (!kv['PIN']) {
+        const first = parts[0]?.trim() ?? '';
+        const m = /(?:^|\s)pin=(\S+)/i.exec(first);
+        if (m) kv['PIN'] = m[1];
+      }
       const pin = kv['PIN'] || kv['USER_PIN'] || kv['ENROLLNUMBER'];
       const cardNo = kv['CARDNO'] || kv['CARD'];
 
@@ -456,8 +634,10 @@ Encrypt=0`;
     }
   }
 
-  async getCommands(sn: string, tenantInfo: ResolvedTenantInfo | null): Promise<string> {
+  async getCommands(sn: string, tenantInfo: ResolvedTenantInfo | null, clientIp = ''): Promise<string> {
     if (!sn || !tenantInfo) return 'OK';
+    // The device polls here every few seconds: that is its heartbeat (kept Online without a write per poll).
+    await this.heartbeat(sn, clientIp, tenantInfo);
     return this.devicesService.getPendingCommands(tenantInfo.tenantId, sn);
   }
 

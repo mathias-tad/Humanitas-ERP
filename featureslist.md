@@ -19,7 +19,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 65 | 1 | 64 | 2% |
-| 7. Decoupled Human Resource Management & Recruitment (HRMS) | 64 | 64 | 0 | 100% |
+| 7. Decoupled Human Resource Management & Recruitment (HRMS) | 65 | 65 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
 | 10. Webhooks & Developer API Portal | 16 | 16 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1453** | **710** | **743** | **49%** |
+| **TOTAL** | **1454** | **711** | **743** | **49%** |
 
 ---
 
@@ -708,6 +708,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
     - [x] Open vs. filled positions summary.
 - [x] **Biometric & Mobile Attendance**:
   - [x] Integration with ZKTeco & Hikvision hardware biometric devices.
+  - [x] ZKTeco access-control firmware (Security PUSH 3.x, e.g. SpeedFace / ProFace, DeviceType=acc): registration through /iclock/registry with a per-tenant registry code once an administrator authorizes the device, configuration on /iclock/push, polling kept as the heartbeat, granted access events (rtlog) taken as attendance punches, user table uploads acknowledged.
   - [x] Mobile Geofenced & QR Code Clock-In / Clock-Out with anti-spoofing checks.
   - [x] Shift pattern assignment, night shift allowances, and grace-period management.
   - [x] Cursor-based batch pagination for instant absent processing across 100,000+ employees.
