@@ -28,6 +28,8 @@ class _TestAuthNotifier extends AuthNotifier {
 class _FakeInvoicingRepo implements InvoicingRepository {
   InvoiceDetail detail;
   int retryCalls = 0;
+  int sendCalls = 0;
+  int sendPaymentCalls = 0;
 
   _FakeInvoicingRepo(this.detail);
 
@@ -42,13 +44,25 @@ class _FakeInvoicingRepo implements InvoicingRepository {
     retryCalls++;
     return detail;
   }
+
+  @override
+  Future<InvoiceDetail> sendEinvoice(String id) async {
+    sendCalls++;
+    return detail;
+  }
+
+  @override
+  Future<InvoiceDetail> sendPaymentEinvoice(String paymentId) async {
+    sendPaymentCalls++;
+    return detail;
+  }
 }
 
 Widget _buildApp(_FakeInvoicingRepo repo) {
   final auth = AuthState(
     status: AuthStatus.authenticated,
     enabledFeatures: const ['invoicing'],
-    permissions: const ['view_invoices', 'retry_einvoices'],
+    permissions: const ['view_invoices', 'retry_einvoices', 'send_einvoices'],
   );
   return ProviderScope(
     overrides: [
@@ -127,5 +141,43 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Cancelled at MoR'), findsOneWidget);
+  });
+
+  testWidgets('E-invoice card shows Waiting for MoR and Send to MoR triggers sendEinvoice', (tester) async {
+    final repo = _FakeInvoicingRepo(const InvoiceDetail(
+      row: InvoiceRow(id: 'inv-1', name: 'INV/2026/0005', state: 'posted', customerName: 'Abebe'),
+      stateLabel: 'Posted',
+      eimsStatus: 'ready',
+    ));
+
+    await tester.pumpWidget(_buildApp(repo));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Waiting for MoR'), findsAtLeastNWidgets(1));
+    expect(find.text('Send to MoR'), findsOneWidget);
+    await tester.tap(find.text('Send to MoR'));
+    await tester.pumpAndSettle();
+    expect(repo.sendCalls, 1);
+  });
+
+  testWidgets('Payment send receipt button shows for Telebirr ready payment and never for Store Credit', (tester) async {
+    final repo = _FakeInvoicingRepo(const InvoiceDetail(
+      row: InvoiceRow(id: 'inv-1', name: 'INV/2026/0006', state: 'posted', customerName: 'Abebe'),
+      stateLabel: 'Posted',
+      irn: 'ET-IRN-999',
+      eimsStatus: 'registered',
+      payments: [
+        InvoicePayment(id: 'p1', name: 'PAY/2026/0001', state: 'posted', amount: 100, paymentMode: 'Telebirr', eimsStatus: 'ready'),
+        InvoicePayment(id: 'p2', name: 'PAY/2026/0002', state: 'posted', amount: 50, paymentMode: 'Store Credit', eimsStatus: 'not_required'),
+      ],
+    ));
+
+    await tester.pumpWidget(_buildApp(repo));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Send receipt to MoR'), findsOneWidget);
+    await tester.tap(find.byTooltip('Send receipt to MoR'));
+    await tester.pumpAndSettle();
+    expect(repo.sendPaymentCalls, 1);
   });
 }

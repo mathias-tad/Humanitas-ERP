@@ -18,6 +18,7 @@ import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/sales_models.dart';
 import '../providers/sales_providers.dart';
 import '../services/sales_order_pdf_builder.dart';
+import 'returns_screen.dart';
 
 /// Sales (Home -> Quick Actions -> Sales): quotations and sales orders, search, open one, and
 /// create a quotation at list prices. Prices and taxes are worked out by the server.
@@ -409,6 +410,35 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
                       OutlinedButton.icon(onPressed: _busy ? null : () => _act('draft', 'Back to quotation'), icon: const Icon(Icons.undo), label: const Text('Set to quotation')),
                     if (actions.contains('cancel'))
                       OutlinedButton.icon(onPressed: _busy ? null : _cancel, icon: const Icon(Icons.close), label: const Text('Cancel')),
+                    if ((d.row.state == 'sale' || d.row.state == 'done') && auth.hasPermission('create_returns'))
+                      OutlinedButton.icon(
+                        onPressed: _busy
+                            ? null
+                            : () async {
+                                final lines = d.lines
+                                    .where((l) => l.isProduct && l.productId != null)
+                                    .map((l) => {'sale_order_line_id': l.id, 'product_id': l.productId, 'quantity': l.quantity})
+                                    .toList();
+                                if (lines.isEmpty || (d.row.customerId ?? '').isEmpty) return;
+                                setState(() => _busy = true);
+                                try {
+                                  final created = await ref.read(salesRepositoryProvider).createReturn(
+                                        customerId: d.row.customerId!,
+                                        saleOrderId: d.row.id,
+                                        reason: 'damaged',
+                                        lines: lines,
+                                      );
+                                  if (!context.mounted) return;
+                                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReturnDetailScreen(id: created.id)));
+                                } catch (e) {
+                                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                                } finally {
+                                  if (mounted) setState(() => _busy = false);
+                                }
+                              },
+                        icon: const Icon(Icons.assignment_return_outlined),
+                        label: const Text('Return'),
+                      ),
                   ],
                 ),
                 if (d.row.isQuotation)

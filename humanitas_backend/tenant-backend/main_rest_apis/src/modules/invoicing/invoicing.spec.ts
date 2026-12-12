@@ -166,6 +166,8 @@ describe('Invoicing rules', () => {
     expect(postProblem({ state: 'posted', document_type: 'INV', amount_total: 100 }, 1)).toMatch(/Only a draft/);
     const posted = { state: 'posted', irn: null, amount_paid: 0, amount_credited: 0 };
     expect(resetProblem(posted)).toBeNull();
+    expect(resetProblem({ ...posted, eims_status: 'ready' })).toBeNull();
+    expect(resetProblem({ ...posted, eims_status: 'refused' })).toBeNull();
     expect(resetProblem({ ...posted, irn: 'abc' })).toMatch(/registered with MoR; issue a credit note/);
     expect(resetProblem({ ...posted, eims_status: 'queued' })).toMatch(/being sent to MoR/);
     expect(resetProblem({ ...posted, amount_paid: 10 })).toMatch(/has payments/);
@@ -256,9 +258,11 @@ describe('Invoicing rules', () => {
     expect(ALL_INVOICING_PERMISSIONS.filter((p) => catalog.get(p) !== 'invoicing')).toEqual([]);
     const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261129000011_ai_knowledge_invoicing.sql'), 'utf8');
     const eims = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261129000015_ai_knowledge_einvoicing.sql'), 'utf8');
-    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims).includes(`"${p}"`))).toEqual([]);
+    const eimsManual = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261211000204_ai_knowledge_eims_manual_sending.sql'), 'utf8');
+    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims + eimsManual).includes(`"${p}"`))).toEqual([]);
     expect(sql.split('"mobile": [').length - 1).toBe(3);
     expect(eims.split('"mobile": [').length - 1).toBe(2);
+    expect(eimsManual).toContain('"mobile": [');
   });
 
   it('protects registered invoices and payments in the database itself', () => {
@@ -317,9 +321,21 @@ describe('Invoices service', () => {
     expect(seen).toEqual(['posted']);
   });
 
-  it('with e-invoicing, MoR\'s refusal stops the posting: the error shows MoR\'s code, nothing is announced or queued', async () => {
-    const conn = fakeConn(common(invoiceRow(), [LINE]));
-    const ready = { s: { company_id: 'c1' }, c: {} };
+  it('with e-invoicing, normal invoices post as ready without calling MoR; POS orders auto-send when enabled and roll back on refusal', async () => {
+    // 1. Normal invoice posts as 'ready' and does not call registerNow
+    const connNormal = fakeConn(common(invoiceRow({ source_model: 'sale_order' }), [LINE]));
+    const readyNormal = { s: { company_id: 'c1', auto_send_pos: true }, c: {} };
+    const eimsNormal = { beforePost: jest.fn(async () => []), ready: jest.fn(async () => readyNormal), registerNow: jest.fn() };
+    const { service: svcNormal } = build(connNormal, { eims: eimsNormal });
+    await svcNormal.post(admin, 'i1');
+    expect(eimsNormal.beforePost).toHaveBeenCalled();
+    expect(eimsNormal.ready).toHaveBeenCalled();
+    expect(eimsNormal.registerNow).not.toHaveBeenCalled();
+    expect(connNormal.calls.some((c) => /UPDATE invoices SET eims_status = 'ready'/.test(c.sql))).toBe(true);
+
+    // 2. POS order with auto_send_pos calls registerNow and rolls back on MoR refusal
+    const conn = fakeConn(common(invoiceRow({ source_model: 'pos_order' }), [LINE]));
+    const ready = { s: { company_id: 'c1', auto_send_pos: true }, c: {} };
     const eims = {
       beforePost: jest.fn(async () => []),
       ready: jest.fn(async () => ready),
@@ -336,6 +352,45 @@ describe('Invoices service', () => {
     expect((eims.registerNow.mock.calls[0] as unknown[])[2]).toBe(ready);
     expect(seen).toEqual([]);
     expect((timeline.record as jest.Mock).mock.calls.some((c) => /posted/.test(JSON.stringify(c)))).toBe(false);
+  });
+
+  it('Store Credit payments lock per customer+company, record note, and cancelPayment reverses the ledger', async () => {
+    const conn = fakeConn([
+      ...common(invoiceRow({ state: 'posted', name: 'INV/2026/00001', amount_due: '100.00', amount_residual: '100.00', payment_state: 'not_paid', company_id: 'c1' }), [LINE]),
+      [/SELECT COALESCE\(SUM\(sc\.amount\), 0\)/, () => [{ balance: 150 }]],
+      [/SELECT name, amount, payment_mode FROM invoice_payments WHERE id = \$1/, () => [{ name: 'PAY/2026/00001', amount: '60.00', payment_mode: 'Store Credit' }]],
+    ]);
+    const { service } = build(conn);
+    await service.registerPayment(admin, 'i1', { amount: 60, payment_mode: 'Store Credit' } as never);
+    expect(conn.calls.some((c) => /pg_advisory_xact_lock\(hashtext\('store_credit:'/.test(c.sql))).toBe(true);
+    const balQuery = conn.calls.find((c) => /COALESCE\(SUM\(sc\.amount\), 0\)/.test(c.sql))!;
+    expect(balQuery.sql).toContain('sc.company_id IS NOT DISTINCT FROM $2');
+    expect(balQuery.params).toEqual(['k1', 'c1']);
+    const payInsert = conn.calls.find((c) => /INSERT INTO invoice_payments/.test(c.sql))!;
+    expect(payInsert.params[11]).toBe('applied from store credit; no MoR receipt');
+
+    // cancelPayment writes opposite ledger row (+60 for invoice payment)
+    const connCancel = fakeConn([
+      [/SELECT \* FROM invoice_payments WHERE id = \$1/, () => [{ id: 'p1', name: 'PAY/2026/00001', invoice_id: 'i1', state: 'posted', payment_mode: 'Store Credit', amount: '60.00', rrn: null, company_id: 'c1', branch_id: null }]],
+      [/UPDATE invoice_payments SET state = 'cancelled'/, () => [{ id: 'p1' }]],
+      [/SELECT document_type, customer_id, company_id, branch_id FROM invoices WHERE id = \$1/, () => [{ document_type: 'INV', customer_id: 'k1', company_id: 'c1', branch_id: null }]],
+      ...common(invoiceRow({ state: 'posted', name: 'INV/2026/00001', company_id: 'c1' }), [LINE]),
+    ]);
+    const { service: svcCancel } = build(connCancel);
+    await svcCancel.cancelPayment(admin, 'p1', { reason: 'mistake' });
+    const rev = connCancel.calls.find((c) => /INSERT INTO customer_store_credits/.test(c.sql))!;
+    expect(rev.params[1]).toBe(60);
+    expect(rev.params[2]).toBe('p1');
+
+    // cancelPayment on a CRE payment refuses if credit was already spent
+    const connSpent = fakeConn([
+      [/SELECT \* FROM invoice_payments WHERE id = \$1/, () => [{ id: 'p2', name: 'PAY/2026/00002', invoice_id: 'cre1', state: 'posted', payment_mode: 'Store Credit', amount: '60.00', rrn: null, company_id: 'c1', branch_id: null }]],
+      [/UPDATE invoice_payments SET state = 'cancelled'/, () => [{ id: 'p2' }]],
+      [/SELECT document_type, customer_id, company_id, branch_id FROM invoices WHERE id = \$1/, () => [{ document_type: 'CRE', customer_id: 'k1', company_id: 'c1', branch_id: null }]],
+      [/SELECT COALESCE\(SUM\(sc\.amount\), 0\)/, () => [{ balance: 20 }]],
+    ]);
+    const { service: svcSpent } = build(connSpent);
+    await expect(svcSpent.cancelPayment(admin, 'p2', {})).rejects.toThrow(/already spent the credit/);
   });
 
   it('with e-invoicing not ready, nothing is posted', async () => {
@@ -400,7 +455,10 @@ describe('Invoices service', () => {
   it('cancels a payment, but never one MoR gave a receipt number', async () => {
     const pay = { id: 'pay1', name: 'PAY/2026/00001', invoice_id: 'i1', amount: '500', state: 'posted', rrn: null, company_id: 'c1', branch_id: null };
     const conn = fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001', amount_paid: '500' }), [LINE],
-      [[/SELECT \* FROM invoice_payments WHERE id = \$1/, () => [pay]]]));
+      [
+        [/SELECT \* FROM invoice_payments WHERE id = \$1/, () => [pay]],
+        [/UPDATE invoice_payments SET state = 'cancelled'/, () => [{ id: 'pay1' }]],
+      ]));
     const { service } = build(conn);
     await service.cancelPayment(admin, 'pay1', { reason: 'Bounced cheque' });
     expect(conn.calls.some((c) => /UPDATE invoices SET amount_paid = GREATEST\(0, amount_paid - \$1\)/.test(c.sql))).toBe(true);
@@ -415,6 +473,17 @@ describe('Invoices service', () => {
     const { service: ok } = build(conn);
     await ok.resetToDraft(admin, 'i1');
     expect(conn.calls.some((c) => /SET state = 'draft', posted_at = NULL/.test(c.sql))).toBe(true);
+  });
+
+  it('a document MoR refused, or never sent, leaves the waiting-for-MoR list when reset or cancelled', async () => {
+    const conn = fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001', eims_status: 'refused' }), [LINE]));
+    await build(conn).service.resetToDraft(admin, 'i1');
+    const reset = conn.calls.find((c) => /SET state = 'draft', posted_at = NULL/.test(c.sql))!;
+    expect(reset.sql).toContain("eims_status = CASE WHEN eims_status IN ('ready', 'refused') THEN 'not_required'");
+    const conn2 = fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00002', eims_status: 'ready' }), [LINE]));
+    await build(conn2).service.cancel(admin, 'i1', { reason: 'Wrong customer' });
+    const cancel = conn2.calls.find((c) => /SET state = 'cancel'/.test(c.sql))!;
+    expect(cancel.sql).toContain("eims_status = CASE WHEN eims_status IN ('ready', 'refused') THEN 'not_required'");
   });
 
   it('drafts a credit note for what is still creditable, with the invoice as MoR related document', async () => {

@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, IsArray, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { DOCUMENT_TYPES, INVOICE_STATES, PAYMENT_MODES, PAYMENT_STATES, TRANSACTION_TYPES, type TransactionType } from './invoicing.rules';
 
@@ -92,8 +92,8 @@ export class ListInvoicesQueryDto {
   @IsOptional() @IsIn(PAYMENT_STATES)
   payment_state?: string;
 
-  /** to_pay = posted and not fully paid; overdue = to_pay and past the due date. */
-  @IsOptional() @IsIn(['to_pay', 'overdue'])
+  /** to_pay = posted and not fully paid; overdue = to_pay and past the due date; waiting_mor = posted and waiting to be sent or refused. */
+  @IsOptional() @IsIn(['to_pay', 'overdue', 'waiting_mor'])
   filter?: string;
 
   @IsOptional() @IsUUID()
@@ -227,4 +227,9 @@ export interface DraftFromSource {
     discount_percent: number;
     source_line_id: string | null;
   }[];
+}
+
+export class BulkSendEinvoiceDto {
+  @IsArray() @ArrayMaxSize(200) @IsUUID('4', { each: true })
+  ids!: string[];
 }

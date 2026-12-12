@@ -22,6 +22,7 @@ class SalesOrderRow {
   final String id;
   final String name;
   final String state;
+  final String? customerId;
   final String customerName;
   final DateTime? orderDate;
   final DateTime? validityDate;
@@ -35,6 +36,7 @@ class SalesOrderRow {
     required this.id,
     required this.name,
     required this.state,
+    this.customerId,
     required this.customerName,
     this.orderDate,
     this.validityDate,
@@ -45,10 +47,11 @@ class SalesOrderRow {
     this.deliveryStatus,
   });
 
-  factory SalesOrderRow.fromJson(Map<String, dynamic> j) => SalesOrderRow(
+      factory SalesOrderRow.fromJson(Map<String, dynamic> j) => SalesOrderRow(
         id: j['id'].toString(),
         name: j['name']?.toString() ?? '',
         state: j['state']?.toString() ?? 'draft',
+        customerId: _s(j['customer_id']),
         customerName: j['customer_name']?.toString() ?? '',
         orderDate: DateTime.tryParse(j['order_date']?.toString() ?? ''),
         validityDate: DateTime.tryParse(j['validity_date']?.toString() ?? ''),

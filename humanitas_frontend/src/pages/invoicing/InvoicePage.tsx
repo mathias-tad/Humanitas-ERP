@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, Heading, Loader2, Plus, Printer, ReceiptText, RefreshCw, Save, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, Heading, Loader2, Plus, Printer, ReceiptText, RefreshCw, RotateCcw, Save, Send, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -22,7 +22,7 @@ import { TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS } from '@/hooks/useInvoicing
 import { money } from '@/lib/printFormat';
 import {
   CANCEL_REASONS, PAYMENT_MODES, PAYMENT_MODE_LABELS, PAYMENT_STATE_LABELS, dueText, invoiceActions, invoiceTitle, paymentTone, toInvoiceLineInputs,
-  useCancelPayment, useCreditNote, useDeleteInvoice, useInvoice, useInvoiceAction, useRegisterPayment, useSaveInvoice,
+  useCancelPayment, useCreditNote, useCustomerStoreCredit, useDeleteInvoice, useInvoice, useInvoiceAction, useRegisterPayment, useSaveInvoice, useSendPaymentEinvoice,
   type InvoiceAction, type InvoiceDetail, type InvoiceLine, type InvoicePayment, type TransactionType,
 } from '@/hooks/useInvoicing';
 import { EimsBadge, InvoiceStateBadge } from './InvoicesPage';
@@ -79,6 +79,7 @@ export default function InvoicePage() {
   const pay = useRegisterPayment();
   const cancelPay = useCancelPayment();
   const credit = useCreditNote();
+  const sendPay = useSendPaymentEinvoice();
 
   const [header, setHeader] = useState<Header>(emptyHeader);
   const [lines, setLines] = useState<FormLine[]>([]);
@@ -150,16 +151,17 @@ export default function InvoicePage() {
     try {
       const res = await act.mutateAsync({ id: inv.id, action, body });
       const done: Record<InvoiceAction, string> = {
-        post: res.eims_status === 'registered' ? `${invoiceTitle(res)} posted and registered with MoR` : res.eims_status === 'failed' ? `${invoiceTitle(res)} posted; MoR refused it (see the message)` : res.eims_status === 'queued' ? `${invoiceTitle(res)} posted; MoR did not answer, so it waits in the WORM queue` : `${invoiceTitle(res)} posted`,
+        post: res.eims_status === 'registered' ? `${invoiceTitle(res)} posted and registered with MoR` : res.eims_status === 'ready' ? `${invoiceTitle(res)} posted (ready to send to MoR)` : (res.eims_status === 'failed' || res.eims_status === 'refused') ? `${invoiceTitle(res)} posted; MoR refused it (see the message)` : res.eims_status === 'queued' ? `${invoiceTitle(res)} posted; MoR did not answer, so it waits in the WORM queue` : `${invoiceTitle(res)} posted`,
         draft: 'Back to draft', cancel: 'Cancelled',
-        'einvoice/retry': res.eims_status === 'registered' ? 'Registered with MoR' : res.eims_status === 'failed' ? 'MoR refused it again (see the message)' : 'MoR still did not answer; it stays in the WORM queue',
+        'einvoice/send': res.eims_status === 'registered' ? 'Registered with MoR' : (res.eims_status === 'failed' || res.eims_status === 'refused') ? 'MoR refused it (see the message)' : 'MoR did not answer; it waits in the WORM queue',
+        'einvoice/retry': res.eims_status === 'registered' ? 'Registered with MoR' : (res.eims_status === 'failed' || res.eims_status === 'refused') ? 'MoR refused it again (see the message)' : 'MoR still did not answer; it stays in the WORM queue',
         'einvoice/cancel': 'Cancelled at MoR',
       };
-      if (res.eims_status === 'failed') toast.error(done[action]); else if (res.eims_status === 'queued') toast.warning(done[action]); else toast.success(done[action]);
+      if (res.eims_status === 'failed' || res.eims_status === 'refused') toast.error(done[action]); else if (res.eims_status === 'queued') toast.warning(done[action]); else toast.success(done[action]);
     } catch (e) {
       const msg = errorMessage(e);
       // MoR's refusal (its code and detail) or a fault on our side: kept on screen until the next try.
-      if ((action === 'post' || action === 'einvoice/retry') && /^(MoR |E-invoicing |The document could not|The MoR |Not sent to MoR)/.test(msg)) setMorError(msg);
+      if ((action === 'post' || action === 'einvoice/send' || action === 'einvoice/retry') && /^(MoR |E-invoicing |The document could not|The MoR |Not sent to MoR)/.test(msg)) setMorError(msg);
       toast.error(msg);
     }
   };
@@ -210,9 +212,15 @@ export default function InvoicePage() {
         {actions.includes('post') && <Button onClick={() => run('post')} disabled={busy} title={shortcutHint('Post', 'p')}><Check className="mr-1 h-4 w-4" /> Post</Button>}
         {actions.includes('pay') && <Button onClick={() => setPayOpen(true)} disabled={busy} title={shortcutHint('Register payment', 'r')}><Wallet className="mr-1 h-4 w-4" /> {isCredit ? 'Refund' : 'Register payment'}</Button>}
         {actions.includes('credit') && <Button variant="outline" onClick={() => setCreditOpen(true)} disabled={busy}><ReceiptText className="mr-1 h-4 w-4" /> Credit note</Button>}
+        {inv && state === 'posted' && !isCredit && hasPermission('view_returns') && (
+          <Button asChild variant="outline">
+            <Link to={`/sales/returns?invoice_id=${inv.id}&customer_id=${inv.customer_id}`}><RotateCcw className="mr-1 h-4 w-4" /> Returns</Link>
+          </Button>
+        )}
         {actions.includes('draft') && <Button variant="outline" onClick={() => run('draft')} disabled={busy}><Undo2 className="mr-1 h-4 w-4" /> Reset to draft</Button>}
         {actions.includes('cancel') && <Button variant="outline" onClick={() => setCancelOpen(true)} disabled={busy}><X className="mr-1 h-4 w-4" /> Cancel</Button>}
         {actions.includes('print') && inv && <Button variant="outline" onClick={() => openPrint(`/invoicing/invoices/${inv.id}/print`)}><Printer className="mr-1 h-4 w-4" /> Print</Button>}
+        {actions.includes('send') && <Button onClick={() => run('einvoice/send')} disabled={busy}><Send className="mr-1 h-4 w-4" /> Send to MoR</Button>}
         {actions.includes('retry') && <Button variant="outline" onClick={() => run('einvoice/retry')} disabled={busy}><RefreshCw className="mr-1 h-4 w-4" /> Send to MoR again</Button>}
         {actions.includes('cancel_mor') && <Button variant="outline" onClick={() => setMorCancelOpen(true)} disabled={busy}><Ban className="mr-1 h-4 w-4" /> Cancel at MoR</Button>}
         {actions.includes('delete') && (
@@ -236,7 +244,7 @@ export default function InvoicePage() {
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span><b>In the WORM queue</b> (MoR did not answer). {inv.eims_error_message}</span>
         </div>
       )}
-      {inv?.eims_error_message && inv.eims_status === 'failed' && (
+      {inv?.eims_error_message && (inv.eims_status === 'failed' || inv.eims_status === 'refused') && (
         <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span><b>Not registered with MoR.</b> {inv.eims_error_message}</span>
         </div>
@@ -442,6 +450,13 @@ export default function InvoicePage() {
                     <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span>{new Date(`${dateOnly(p.payment_date)}T00:00:00`).toLocaleDateString()} · {PAYMENT_MODE_LABELS[p.payment_mode] ?? p.payment_mode}{p.transaction_number ? ` · ${p.transaction_number}` : ''}{p.rrn ? ` · RRN ${p.rrn}` : ''}</span>
                       <span className="flex items-center">
+                      {p.state === 'posted' && !!inv.irn && (p.eims_status === 'ready' || p.eims_status === 'refused' || p.eims_status === 'failed') && p.payment_mode !== 'Store Credit' && hasPermission('send_einvoices') && (
+                        <Button variant="ghost" size="icon-sm" disabled={sendPay.isPending}
+                          aria-label={`Send receipt ${p.name} to MoR`} title={`Send receipt ${p.name} to MoR`}
+                          onClick={() => sendPay.mutateAsync(p.id).then(() => toast.success(`Receipt ${p.name} sent to MoR`)).catch((e) => toast.error(errorMessage(e)))}>
+                          <Send className="h-3 w-3" />
+                        </Button>
+                      )}
                       <Button variant="ghost" size="icon-sm" aria-label={`Print receipt ${p.name}`} title={`Print receipt ${p.name}`} onClick={() => openPrint(`/invoicing/payments/${p.id}/print`)}><Printer className="h-3 w-3" /></Button>
                       {p.state === 'posted' && !p.rrn && hasPermission('cancel_invoice_payments') && (
                         <Button variant="ghost" size="icon-sm" aria-label={`Cancel payment ${p.name}`} title={`Cancel payment ${p.name}`} onClick={() => setPaymentToCancel(p)}><Ban className="h-3 w-3" /></Button>
@@ -449,8 +464,9 @@ export default function InvoicePage() {
                       </span>
                     </div>
                     {p.state === 'cancelled' && p.cancel_reason && <p className="text-xs">Cancelled: {p.cancel_reason}</p>}
+                    {p.eims_status === 'ready' && <p className="text-xs text-blue-700">Receipt ready to send to MoR</p>}
                     {p.eims_status === 'pending' && <p className="text-xs text-amber-700">Receipt waiting for MoR</p>}
-                    {p.eims_status === 'failed' && <p className="text-xs text-destructive">MoR refused the receipt{p.eims_error_message ? `: ${p.eims_error_message}` : ''}</p>}
+                    {(p.eims_status === 'failed' || p.eims_status === 'refused') && <p className="text-xs text-destructive">MoR refused the receipt{p.eims_error_message ? `: ${p.eims_error_message}` : ''}</p>}
                   </li>
                 ))}
               </ul>
@@ -581,7 +597,15 @@ function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
   }, [open, invoice.amount_residual, invoice.payment_mode]);
   const due = Number(invoice.amount_residual);
   const value = Number(amount);
-  const problem = !(value > 0) ? 'Enter an amount' : value > due + 1e-9 ? `At most ${money(due)} is due` : null;
+  const storeCredit = useCustomerStoreCredit(invoice.customer_id, open);
+  const creditAvail = Number(storeCredit.data?.balance ?? 0);
+  const problem = !(value > 0)
+    ? 'Enter an amount'
+    : value > due + 1e-9
+      ? `At most ${money(due)} is due`
+      : mode === 'Store Credit' && invoice.document_type !== 'CRE' && value > creditAvail + 1e-9
+        ? `Only ${money(creditAvail)} store credit available`
+        : null;
   const cheque = mode === 'CHEQUE' || mode === 'CPO';
 
   return (
@@ -604,6 +628,9 @@ function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
               <SelectTrigger aria-label="Payment mode"><SelectValue /></SelectTrigger>
               <SelectContent>{PAYMENT_MODES.map((m) => <SelectItem key={m} value={m}>{PAYMENT_MODE_LABELS[m]}</SelectItem>)}</SelectContent>
             </Select>
+            {creditAvail > 0 && (
+              <p className="text-xs text-emerald-700">Store credit available: {money(creditAvail, invoice.currency)}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="pay-ref">{cheque ? `${mode === 'CPO' ? 'CPO' : 'Cheque'} number` : mode === 'CASH' ? 'Receipt reference' : 'Transaction number'}</Label>

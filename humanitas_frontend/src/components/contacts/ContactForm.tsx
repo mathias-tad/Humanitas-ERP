@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Archive, Building2, Loader2, Plus, RotateCcw, Star, Trash2, TriangleAlert, User } from 'lucide-react';
 import { toast } from 'sonner';
+import { api } from '@/lib/api';
+import { useERPModules } from '@/context/ModuleContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -250,6 +253,7 @@ function DetailsForm({ contact, initial, onSaved, onCancel }: { contact?: Contac
             )}
             {field('credit_limit', 'Credit limit (ETB)', { inputMode: 'decimal', placeholder: 'No limit' })}
             {field('payment_terms_days', 'Payment terms (days)', { inputMode: 'numeric' })}
+            {contact?.id && <CustomerStoreCreditLine customerId={contact.id} />}
           </>
         )}
         <div className="col-span-2 space-y-1">
@@ -314,6 +318,24 @@ function DetailsForm({ contact, initial, onSaved, onCancel }: { contact?: Contac
 }
 
 /** People tab of a company: each person is a contact of their own. */
+function CustomerStoreCreditLine({ customerId }: { customerId: string }) {
+  const { isModuleSubscribed } = useERPModules();
+  const { hasPermission } = useAuth();
+  const enabled = isModuleSubscribed('invoicing') && hasPermission('view_invoices');
+  const q = useQuery<{ balance: number }>({
+    queryKey: ['store-credit', customerId],
+    queryFn: () => api.get(`/invoicing/store-credit/${customerId}`),
+    enabled,
+  });
+  if (!enabled || !q.data) return null;
+  return (
+    <div className="space-y-1">
+      <Label>Store credit balance (ETB)</Label>
+      <Input value={Number(q.data.balance ?? 0).toFixed(2)} disabled />
+    </div>
+  );
+}
+
 function People({ company, canEdit, canCreate }: { company: Contact; canEdit: boolean; canCreate: boolean }) {
   const drawer = useRecordDrawer();
   const save = useSaveContact();

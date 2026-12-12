@@ -11,6 +11,7 @@ describe('invoicing helpers', () => {
     expect(tabQuery({ tab: 'to_pay', search: 'abebe' })).toMatchObject({ filter: 'to_pay', document_type: 'INV', search: 'abebe' });
     expect(tabQuery({ tab: 'overdue' })).toMatchObject({ filter: 'overdue' });
     expect(tabQuery({ tab: 'credit_notes' })).toMatchObject({ document_type: 'CRE' });
+    expect(tabQuery({ tab: 'waiting_mor' })).toMatchObject({ filter: 'waiting_mor' });
     expect(tabQuery({ tab: 'all' })).toEqual({ search: undefined, customer_id: undefined });
   });
 
@@ -26,6 +27,9 @@ describe('invoicing helpers', () => {
     expect(invoiceActions(posted, all)).toEqual(['pay', 'credit', 'draft', 'cancel', 'print']);
     // Registered with MoR: no reset, no cancel here; credit notes instead.
     expect(invoiceActions({ ...posted, irn: 'irn-1', eims_status: 'registered' }, all)).toEqual(['pay', 'credit', 'cancel_mor', 'print']);
+    expect(invoiceActions({ ...posted, eims_status: 'ready' }, all)).toContain('send');
+    expect(invoiceActions({ ...posted, eims_status: 'ready' }, (p) => p !== 'send_einvoices')).not.toContain('send');
+    expect(invoiceActions({ ...posted, eims_status: 'refused' }, all)).toContain('send');
     expect(invoiceActions({ ...posted, eims_status: 'failed' }, all)).toContain('retry');
     expect(invoiceActions({ ...posted, amount_paid: '100' }, all)).toEqual(['pay', 'credit', 'print']);
     expect(invoiceActions({ ...posted, amount_residual: '0', amount_paid: '1150' }, all)).toEqual(['credit', 'print']);

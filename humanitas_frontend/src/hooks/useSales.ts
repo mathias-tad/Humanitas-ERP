@@ -232,6 +232,10 @@ export interface SalesSettings {
   overdue_grace_days?: number;
   /** When an order's delivery is done: no invoice, a draft invoice, or a posted invoice. */
   invoice_on_delivery?: InvoiceOnDelivery;
+  /** Days from delivery/invoice date a customer may request a return (0 = no limit). */
+  return_window_days?: number;
+  /** Whether a new RMA requires manager approval before creating the return transfer. */
+  return_approval_required?: boolean;
 }
 
 export type InvoiceOnDelivery = 'off' | 'draft' | 'post';

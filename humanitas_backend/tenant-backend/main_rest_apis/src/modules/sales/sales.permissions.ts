@@ -60,6 +60,15 @@ export const SUBSCRIPTION_PERMISSIONS = {
   export: 'export_subscriptions',
 } as const;
 
+export const RETURN_PERMISSIONS = {
+  view: 'view_returns',
+  create: 'create_returns',
+  approve: 'approve_returns',
+  inspect: 'inspect_returns',
+  refund: 'refund_customers',
+  export: 'export_returns',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 export const ALL_SALES_PERMISSIONS: string[] = [
@@ -71,6 +80,7 @@ export const ALL_SALES_PERMISSIONS: string[] = [
   ...values(QUOTATION_TEMPLATE_PERMISSIONS),
   VIEW_SALES_MARGINS,
   ...values(SUBSCRIPTION_PERMISSIONS),
+  ...values(RETURN_PERMISSIONS),
 ];
 
 /** Kept for Administrators by default. */
@@ -82,6 +92,8 @@ export const SALES_ADMIN_ONLY_PERMISSIONS: string[] = [
   COMMISSION_PERMISSIONS.editPlans,
   COMMISSION_PERMISSIONS.approve,
   SUBSCRIPTION_PERMISSIONS.close,
+  RETURN_PERMISSIONS.approve,
+  RETURN_PERMISSIONS.refund,
 ];
 
 /** Sales managers: everything except the admin-only list. */
@@ -98,4 +110,7 @@ export const SALES_EMPLOYEE_PERMISSIONS: string[] = [
   SALES_SETTINGS_PERMISSIONS.view,
   COMMISSION_PERMISSIONS.view,
   SUBSCRIPTION_PERMISSIONS.view,
+  RETURN_PERMISSIONS.view,
+  RETURN_PERMISSIONS.create,
+  RETURN_PERMISSIONS.export,
 ];

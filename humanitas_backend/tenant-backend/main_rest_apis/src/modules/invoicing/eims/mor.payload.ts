@@ -50,7 +50,7 @@ export function morPaymentMode(mode: string | null | undefined, term?: 'IMMIDIAT
   switch (mode) {
     case 'CHEQUE': case 'CPO': return 'CHEQUE';
     case 'Local Bank Transfer': case 'SWIFT': case 'Wire Transfer': case 'Letter of Credit': case 'Card': return 'BANK';
-    case 'Mobile Money': return 'MOBILE';
+    case 'Mobile Money': case 'Telebirr': case 'M-Pesa': return 'MOBILE';
     default: return 'CASH';
   }
 }

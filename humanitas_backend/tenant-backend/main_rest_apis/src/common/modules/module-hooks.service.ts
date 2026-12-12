@@ -70,6 +70,30 @@ export interface HookEvents {
   'inventory.transfer.done': {
     tenantId: string; ctx: CatalogContext; conn: HookConnection; transferId: string; transferType: string; step: string | null; name: string;
   };
+  /** An RMA was approved (Sales). The Sales-Inventory bridge creates the return_in transfer. */
+  'sale.return_approved': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    rma: { id: string; name: string; customer_id: string; customer_name: string; sale_order_id: string | null; company_id: string | null; branch_id: string | null };
+    lines: { id: string; product_id: string; quantity: number }[];
+  };
+  /** An RMA was inspected (Sales). The Sales-Inventory bridge scraps damaged goods (must succeed). */
+  'sale.return_inspected': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    rma: { id: string; name: string; customer_id: string; customer_name: string; sale_order_id: string | null; return_transfer_id: string | null; company_id: string | null; branch_id: string | null };
+    lines: { id: string; product_id: string; restock_qty: number; scrap_qty: number; replace_qty: number }[];
+    reason: string;
+  };
+  /** An RMA was resolved with replacement (Sales). The Sales-Inventory bridge creates a replacement delivery. */
+  'sale.return_resolved': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    rma: { id: string; name: string; customer_id: string; customer_name: string; sale_order_id: string | null; company_id: string | null; branch_id: string | null };
+    lines: { id: string; product_id: string; replace_qty: number }[];
+  };
+  /** An RMA is about to be cancelled (Sales). The Sales-Inventory bridge cancels open return transfers or refuses if done. */
+  'sale.return_cancelled': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    rma: { id: string; name: string; return_transfer_id: string | null };
+  };
 }
 
 type VetoHandler<E extends keyof HookEvents> = (payload: HookEvents[E]) => Promise<string | null>;

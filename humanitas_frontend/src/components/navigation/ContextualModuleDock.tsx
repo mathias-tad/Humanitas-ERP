@@ -287,6 +287,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Delivery Orders", url: "/inventory/transfers?type=delivery", icon: Truck, permissions: ["view_transfers"] },
         { title: "Orders to Invoice", url: "/sales/to-invoice", icon: ClipboardList, permissions: ["view_sales_orders"] },
         { title: "Subscriptions", url: "/sales/subscriptions", icon: RefreshCw, permissions: ["view_subscriptions"] },
+        { title: "Returns (RMA)", url: "/sales/returns", icon: RotateCcw, permissions: ["view_returns"] },
         { title: "Invoices", url: "/invoicing/invoices", icon: Receipt, permissions: ["view_invoices"] },
         { title: "Credit Notes", url: "/invoicing/credit-notes", icon: RotateCcw, permissions: ["view_invoices"] },
       ],

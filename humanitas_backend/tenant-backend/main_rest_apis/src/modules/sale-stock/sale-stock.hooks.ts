@@ -9,4 +9,12 @@ export function registerSaleStockHooks(hooks: ModuleHooksService, saleStock: Sal
   hooks.on('inventory.transfer.done', 'sale_stock', ({ ctx, conn, transferId }) => saleStock.onTransferDone(ctx, conn, transferId));
   hooks.onVeto('inventory.transfer.validate', 'sale_stock', ({ ctx, conn, transferId, transferType, step }) =>
     saleStock.dispatchRefusal(ctx, conn, transferId, transferType, step));
+  hooks.on('sale.return_approved', 'sale_stock', ({ ctx, conn, rma, lines }) =>
+    saleStock.onReturnApproved(ctx, conn, rma, lines).then(() => undefined));
+  hooks.onVeto('sale.return_inspected', 'sale_stock', ({ ctx, conn, rma, lines, reason }) =>
+    saleStock.onReturnInspected(ctx, conn, rma, lines, reason));
+  hooks.on('sale.return_resolved', 'sale_stock', ({ ctx, conn, rma, lines }) =>
+    saleStock.onReturnResolved(ctx, conn, rma, lines).then(() => undefined));
+  hooks.onVeto('sale.return_cancelled', 'sale_stock', ({ ctx, conn, rma }) =>
+    saleStock.onReturnCancelled(ctx, conn, rma));
 }

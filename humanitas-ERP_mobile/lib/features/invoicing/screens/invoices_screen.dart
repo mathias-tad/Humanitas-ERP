@@ -175,6 +175,32 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                                       style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.success),
                                     ),
                                   ),
+                                ] else if (inv.eimsStatus == 'ready') ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text(
+                                      'Waiting MoR',
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primary),
+                                    ),
+                                  ),
+                                ] else if (inv.eimsStatus == 'refused' || inv.eimsStatus == 'failed') ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.error.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text(
+                                      'MoR refused',
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.error),
+                                    ),
+                                  ),
                                 ],
                               ],
                             ),
@@ -293,6 +319,44 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
       await ref.read(invoicingRepositoryProvider).retryEinvoice(widget.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('E-invoice retry submitted')));
+      ref.invalidate(invoiceDetailProvider(widget.id));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _sendEinvoice() async {
+    setState(() => _busy = true);
+    try {
+      final res = await ref.read(invoicingRepositoryProvider).sendEinvoice(widget.id);
+      if (!mounted) return;
+      final msg = res.eimsStatus == 'registered'
+          ? 'Registered with MoR'
+          : (res.eimsStatus == 'refused' || res.eimsStatus == 'failed')
+              ? (res.eimsErrorMessage ?? 'MoR refused the document')
+              : 'Submitted to MoR';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(msg),
+        backgroundColor: (res.eimsStatus == 'refused' || res.eimsStatus == 'failed') ? AppColors.error : null,
+      ));
+      ref.invalidate(invoiceDetailProvider(widget.id));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _sendPaymentEinvoice(String paymentId) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(invoicingRepositoryProvider).sendPaymentEinvoice(paymentId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Receipt sent to MoR')));
       ref.invalidate(invoiceDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
@@ -501,8 +565,10 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                 if ((d.eimsStatus != null && d.eimsStatus != 'not_required') || d.hasIrn || d.eimsErrorMessage != null)
                   _EinvoiceCard(
                     detail: d,
+                    canSend: auth.hasPermission('send_einvoices'),
                     canRetry: auth.hasPermission('retry_einvoices'),
                     busy: _busy,
+                    onSend: _sendEinvoice,
                     onRetry: _retryEinvoice,
                   ),
                 const SizedBox(height: 8),
@@ -547,11 +613,20 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                         subtitle: Text([
                           if (p.paymentDate != null) p.paymentDate!.toIso8601String().split('T').first,
                           if (p.rrn != null) 'RRN ${p.rrn}',
+                          if (p.eimsStatus == 'ready') 'Waiting for MoR',
+                          if (p.eimsStatus == 'refused' || p.eimsStatus == 'failed')
+                            'MoR refused${p.eimsErrorMessage != null ? ': ${p.eimsErrorMessage}' : ''}',
                         ].join(' · ')),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(money(p.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+                            if (p.canSendEinvoice && d.hasIrn && auth.hasPermission('send_einvoices'))
+                              IconButton(
+                                tooltip: 'Send receipt to MoR',
+                                icon: const Icon(Icons.send_outlined),
+                                onPressed: _busy ? null : () => _sendPaymentEinvoice(p.id),
+                              ),
                             IconButton(
                               tooltip: 'Print receipt',
                               icon: const Icon(Icons.print_outlined),
@@ -609,14 +684,18 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
 
 class _EinvoiceCard extends StatelessWidget {
   final InvoiceDetail detail;
+  final bool canSend;
   final bool canRetry;
   final bool busy;
+  final VoidCallback onSend;
   final VoidCallback onRetry;
 
   const _EinvoiceCard({
     required this.detail,
+    required this.canSend,
     required this.canRetry,
     required this.busy,
+    required this.onSend,
     required this.onRetry,
   });
 
@@ -624,9 +703,10 @@ class _EinvoiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final (statusLabel, color, icon) = switch (detail.eimsStatus) {
       'registered' => ('Registered with MoR', AppColors.success, Icons.verified_outlined),
+      'ready' => ('Waiting for MoR', AppColors.primary, Icons.schedule_send_outlined),
       'queued' => ('In WORM queue (MoR did not answer)', AppColors.warning, Icons.schedule),
       'pending' => ('Sending to MoR', AppColors.warning, Icons.schedule),
-      'failed' => ('MoR refused', AppColors.error, Icons.error_outline),
+      'refused' || 'failed' => ('MoR refused', AppColors.error, Icons.error_outline),
       'cancelled' => ('Cancelled at MoR', AppColors.error, Icons.cancel_outlined),
       _ => (detail.hasIrn ? 'Registered with MoR' : 'E-Invoice', AppColors.primary, Icons.receipt_long_outlined),
     };
@@ -682,6 +762,14 @@ class _EinvoiceCard extends StatelessWidget {
               // A queued document waits for MoR (amber); a refused one shows MoR's code and detail (red).
               Text(detail.eimsErrorMessage!,
                   style: TextStyle(color: detail.eimsStatus == 'queued' ? AppColors.warning : AppColors.error, fontSize: 13)),
+            ],
+            if (detail.canSendEinvoice && canSend) ...[
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: busy ? null : onSend,
+                icon: const Icon(Icons.send_outlined),
+                label: const Text('Send to MoR'),
+              ),
             ],
             if (detail.canRetryEinvoice && canRetry) ...[
               const SizedBox(height: 8),

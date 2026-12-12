@@ -182,7 +182,8 @@ describe('Sales rules', () => {
     const commissionsSql = fs.readFileSync(path.join(dir, '20261210000052_ai_knowledge_sales_commissions.sql'), 'utf8');
     const templatesSql = fs.readFileSync(path.join(dir, '20261211000001_sales_quotation_templates.sql'), 'utf8');
     const subscriptionsSql = fs.readFileSync(path.join(dir, '20261211000202_ai_knowledge_subscriptions.sql'), 'utf8');
-    const combinedSql = `${sql}\n${reportsSql}\n${later}\n${commissionsSql}\n${templatesSql}\n${subscriptionsSql}`;
+    const returnsSql = fs.readFileSync(path.join(dir, '20261211000102_ai_knowledge_sales_returns.sql'), 'utf8');
+    const combinedSql = `${sql}\n${reportsSql}\n${later}\n${commissionsSql}\n${templatesSql}\n${subscriptionsSql}\n${returnsSql}`;
     expect(ALL_SALES_PERMISSIONS.filter((p) => !combinedSql.includes(`"${p}"`))).toEqual([]);
     expect(sql.split('"mobile": [').length - 1).toBe(3);
     expect(reportsSql.split('"mobile": [').length - 1).toBe(1);
@@ -190,6 +191,7 @@ describe('Sales rules', () => {
     expect(commissionsSql).toContain('"mobile": [');
     expect(templatesSql).toContain('"mobile": [');
     expect(subscriptionsSql).toContain('"mobile": [');
+    expect(returnsSql).toContain('"mobile": [');
   });
 });
 

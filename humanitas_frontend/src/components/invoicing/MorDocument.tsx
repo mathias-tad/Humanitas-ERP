@@ -37,7 +37,7 @@ function Irn({ label, irn, system, internal, qr }: { label: string; irn: string 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 30mm', alignItems: 'center', gap: 8, margin: '4px 0 8px' }}>
       <div>
-        <div><b>{label}:</b> {irn ? <span style={{ fontFamily: 'monospace' }}>{irn}</span> : <span style={{ color: '#c00', fontWeight: 700 }}>NOT REGISTERED WITH MoR</span>}</div>
+        <div><b>{label}:</b> {irn ? <span style={{ fontFamily: 'monospace' }}>{irn}</span> : <span style={{ color: '#c00', fontWeight: 700 }}>{label === 'IRN' ? 'Not registered with MoR – not a valid tax invoice' : 'Not registered with MoR'}</span>}</div>
         <div><b>System Number:</b> {na(system)}</div>
         <div><b>Internal Ref.:</b> {internal}</div>
       </div>

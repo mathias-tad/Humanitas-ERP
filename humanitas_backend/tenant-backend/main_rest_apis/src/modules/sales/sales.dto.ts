@@ -203,6 +203,14 @@ export class UpdateSalesSettingsDto {
   /** When a delivery is done: make no invoice, a draft invoice, or post it. */
   @IsOptional() @IsIn(['off', 'draft', 'post'])
   invoice_on_delivery?: 'off' | 'draft' | 'post';
+
+  /** Days from delivery/invoice date a customer may request a return (0 = no limit). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(3650)
+  return_window_days?: number;
+
+  /** Whether a new RMA requires manager approval before creating the return transfer. */
+  @IsOptional() @IsBoolean()
+  return_approval_required?: boolean;
 }
 
 export class OrderInvoiceLineDto {

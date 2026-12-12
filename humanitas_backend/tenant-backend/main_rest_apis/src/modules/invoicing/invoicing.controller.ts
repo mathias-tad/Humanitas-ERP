@@ -10,8 +10,8 @@ import { EimsService } from './eims/eims.service';
 import { AuditQueryDto, CancelAtMorDto, ReopenOnboardingDto, UpdateEimsSettingsDto } from './eims/eims.dto';
 import { InvoicesService } from './invoices.service';
 import {
-  CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, RegisterPaymentDto, UpdateInvoiceDto,
-  UpdateInvoicingSettingsDto,
+  BulkSendEinvoiceDto, CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, RegisterPaymentDto,
+  UpdateInvoiceDto, UpdateInvoicingSettingsDto,
 } from './invoicing.dto';
 
 /** Customer invoices and credit notes. One permission per endpoint (rule 27). */
@@ -96,6 +96,18 @@ export class InvoicesController {
     return this.invoices.printData(catalogContext(req), id);
   }
 
+  @Post('einvoice/send-bulk')
+  @RequirePermissions(E.send)
+  sendEinvoiceBulk(@Request() req: AuthenticatedRequest, @Body() dto: BulkSendEinvoiceDto) {
+    return this.invoices.sendEinvoiceBulk(catalogContext(req), dto.ids);
+  }
+
+  @Post(':id/einvoice/send')
+  @RequirePermissions(E.send)
+  sendEinvoice(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoices.sendEinvoice(catalogContext(req), id);
+  }
+
   @Post(':id/einvoice/retry')
   @RequirePermissions(E.retry)
   retryEinvoice(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
@@ -134,6 +146,12 @@ export class InvoicePaymentsController {
   cancel(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelPaymentDto) {
     return this.invoices.cancelPayment(catalogContext(req), id, dto);
   }
+
+  @Post(':id/einvoice/send')
+  @RequirePermissions(E.send)
+  sendEinvoice(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoices.sendPaymentEinvoice(catalogContext(req), id);
+  }
 }
 
 @Controller('invoicing/settings')
@@ -152,6 +170,19 @@ export class InvoicingSettingsController {
   @RequirePermissions(S.edit)
   update(@Request() req: AuthenticatedRequest, @Body() dto: UpdateInvoicingSettingsDto) {
     return this.invoices.updateSettings(catalogContext(req), dto);
+  }
+}
+
+@Controller('invoicing/store-credit')
+@RequireModule('invoicing')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class CustomerStoreCreditController {
+  constructor(private readonly invoices: InvoicesService) {}
+
+  @Get(':customerId')
+  @RequirePermissions(K.view)
+  forCustomer(@Request() req: AuthenticatedRequest, @Param('customerId', ParseUUIDPipe) customerId: string) {
+    return this.invoices.getCustomerStoreCredit(catalogContext(req), customerId);
   }
 }
 

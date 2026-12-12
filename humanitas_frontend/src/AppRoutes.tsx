@@ -187,6 +187,8 @@ const SalesReportsPage = lazy(() => import("./pages/sales/SalesReportsPage"));
 const SalesCommissionsPage = lazy(() => import("./pages/sales/SalesCommissionsPage"));
 const QuotationTemplatesPage = lazy(() => import("./pages/sales/QuotationTemplatesPage"));
 const QuotationTemplatePage = lazy(() => import("./pages/sales/QuotationTemplatePage"));
+const SalesReturnsPage = lazy(() => import("./pages/sales/SalesReturnsPage"));
+const SalesReturnPage = lazy(() => import("./pages/sales/SalesReturnPage"));
 const SalesSettingsPage = lazy(() => import("./pages/sales/SalesSettingsPage"));
 const SubscriptionsPage = lazy(() => import("./pages/sales/SubscriptionsPage"));
 const SubscriptionPage = lazy(() => import("./pages/sales/SubscriptionPage"));
@@ -743,6 +745,8 @@ function AppRoutes() {
         <Route path="/sales/templates" element={<PermissionRoute module="sales" permission="view_sales_orders"><QuotationTemplatesPage /></PermissionRoute>} />
         <Route path="/sales/templates/:id" element={<PermissionRoute module="sales" permission="view_sales_orders"><QuotationTemplatePage /></PermissionRoute>} />
         <Route path="/sales/commissions" element={<PermissionRoute module="sales" permission="view_commissions"><SalesCommissionsPage /></PermissionRoute>} />
+        <Route path="/sales/returns" element={<PermissionRoute module="sales" permission="view_returns"><SalesReturnsPage /></PermissionRoute>} />
+        <Route path="/sales/returns/:id" element={<PermissionRoute module="sales" permission="view_returns"><SalesReturnPage /></PermissionRoute>} />
         <Route path="/sales/settings" element={<PermissionRoute module="sales" permission="view_sales_settings"><SalesSettingsPage /></PermissionRoute>} />
         <Route path="/sales/invoices" element={<Navigate to="/invoicing/invoices" replace />} />
         <Route path="/sales/*" element={<ComingSoonModulePage moduleKey="sales" />} />

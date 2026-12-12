@@ -48,6 +48,7 @@ import '../../sales/screens/sales_reports_screen.dart';
 import '../../sales/screens/my_commissions_screen.dart';
 import '../../sales/screens/subscriptions_screen.dart';
 import '../../purchasing/screens/purchase_orders_screen.dart';
+import '../../sales/screens/returns_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -73,6 +74,7 @@ class HomeScreen extends ConsumerWidget {
     final hasCommissions = authState.isModuleSubscribed('sales') && authState.hasPermission('view_commissions');
     final hasSubscriptions = authState.isModuleSubscribed('sales') && authState.hasPermission('view_subscriptions');
     final hasPurchasing = authState.isModuleSubscribed('purchasing') && authState.hasPermission('view_purchase_orders');
+    final hasReturns = authState.isModuleSubscribed('sales') && authState.hasPermission('view_returns');
     final hasInvoices = authState.isModuleSubscribed('invoicing') && authState.hasPermission('view_invoices');
     final hasLots = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_inventory_lots');
     final hasReorder = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_reorder_rules');
@@ -365,6 +367,10 @@ class HomeScreen extends ConsumerWidget {
                 if (hasPurchasing)
                   _QuickActionItem(icon: Icons.shopping_cart_outlined, color: AppColors.warning, label: 'Purchasing', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PurchaseOrdersScreen()));
+                  }),
+                if (hasReturns)
+                  _QuickActionItem(icon: Icons.assignment_return_outlined, color: AppColors.error, label: 'Returns', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReturnsScreen()));
                   }),
                 if (hasInvoices)
                   _QuickActionItem(icon: Icons.receipt_long_outlined, color: AppColors.primary, label: 'Invoices', onTap: () {

@@ -4,6 +4,7 @@ import '../../../core/api/api_client.dart';
 import '../models/sales_models.dart';
 import '../models/sales_report_models.dart';
 import '../models/sales_commission_models.dart';
+import '../models/sales_return_models.dart';
 
 class SalesApiException implements Exception {
   final String message;
@@ -182,6 +183,79 @@ class SalesRepository {
       return CommissionLeaderboardResponse.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       _fail(e, 'Could not load commissions');
+    }
+  }
+
+  Future<List<SalesReturnRow>> listReturns({String? state, String? saleOrderId}) async {
+    try {
+      final res = await _apiClient.dio.get('/sales/returns', queryParameters: {
+        'state': ?state,
+        'sale_order_id': ?saleOrderId,
+      });
+      final data = res.data is Map ? (res.data as Map)['data'] : null;
+      if (data is! List) return const [];
+      return data.whereType<Map<String, dynamic>>().map(SalesReturnRow.fromJson).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load returns');
+    }
+  }
+
+  Future<SalesReturnRow> getReturn(String id) async {
+    try {
+      final res = await _apiClient.dio.get('/sales/returns/$id');
+      return SalesReturnRow.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load return details');
+    }
+  }
+
+  Future<SalesReturnRow> createReturn({
+    required String customerId,
+    String? saleOrderId,
+    String? invoiceId,
+    required String reason,
+    String? reasonNote,
+    required List<Map<String, dynamic>> lines,
+  }) async {
+    try {
+      final res = await _apiClient.dio.post('/sales/returns', data: {
+        'customer_id': customerId,
+        'sale_order_id': ?saleOrderId,
+        'invoice_id': ?invoiceId,
+        'reason': reason,
+        'reason_note': ?reasonNote,
+        'lines': lines,
+      });
+      return SalesReturnRow.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not create return');
+    }
+  }
+
+  Future<SalesReturnRow> approveReturn(String id) async {
+    try {
+      final res = await _apiClient.dio.post('/sales/returns/$id/approve', data: const <String, dynamic>{});
+      return SalesReturnRow.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not approve return');
+    }
+  }
+
+  Future<SalesReturnRow> receiveReturn(String id) async {
+    try {
+      final res = await _apiClient.dio.post('/sales/returns/$id/receive', data: const <String, dynamic>{});
+      return SalesReturnRow.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not receive return');
+    }
+  }
+
+  Future<SalesReturnRow> inspectReturn(String id, List<Map<String, dynamic>> lines) async {
+    try {
+      final res = await _apiClient.dio.post('/sales/returns/$id/inspect', data: {'lines': lines});
+      return SalesReturnRow.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not record inspection');
     }
   }
 }

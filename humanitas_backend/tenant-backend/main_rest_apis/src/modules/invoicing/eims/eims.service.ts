@@ -33,7 +33,11 @@ type Conn = Queryable & { transaction: <T>(fn: (m: Queryable) => Promise<T>) => 
 export const SELLER_FIELDS = ['seller_tin', 'seller_legal_name', 'seller_trade_name', 'seller_sub_tin', 'seller_vat_number', 'seller_vat_registered_on',
   'seller_region', 'seller_city', 'seller_zone', 'seller_subcity', 'seller_wereda', 'seller_kebele', 'seller_house_number', 'seller_locality',
   'seller_phone', 'seller_email', 'business_size', 'tax_account', 'seller_is_government', 'system_type', 'system_number', 'tax_center'] as const;
-const CONNECTION_FIELDS = ['enabled', 'environment', 'base_url', 'sandbox_url', 'api_timeout_seconds'] as const;
+const CONNECTION_FIELDS = ['enabled', 'auto_send_pos', 'environment', 'base_url', 'sandbox_url', 'api_timeout_seconds'] as const;
+
+/** Only Point of Sale documents (when enabled in settings) are sent to MoR automatically. */
+export const shouldAutoSend = (settings: { auto_send_pos?: boolean } | null | undefined, sourceModel: string | null | undefined): boolean =>
+  settings?.auto_send_pos === true && sourceModel === 'pos_order';
 const SECRET_FIELDS = { client_id: 'client_id_enc', client_secret: 'client_secret_enc', api_key: 'api_key_enc', private_key_pem: 'private_key_enc', key_passphrase: 'key_passphrase_enc' } as const;
 const REQUIRED_TO_LOCK: [string, string][] = [['seller_tin', 'Seller TIN'], ['seller_legal_name', 'Legal name'], ['seller_region', 'Region code'],
   ['seller_city', 'City'], ['system_number', 'System number']];
@@ -94,7 +98,7 @@ export class EimsService {
 
   /** What the browser may see: never a secret, only whether it is set. */
   view(s: Row | null) {
-    const base = s ?? { enabled: false, environment: 'sandbox', base_url: 'https://core.mor.gov.et', onboarding_state: 'draft', tax_account: 'VAT', system_type: 'ERP', api_timeout_seconds: 15, seller_is_government: false };
+    const base = s ?? { enabled: false, auto_send_pos: false, environment: 'sandbox', base_url: 'https://core.mor.gov.et', onboarding_state: 'draft', tax_account: 'VAT', system_type: 'ERP', api_timeout_seconds: 15, seller_is_government: false };
     const out: Row = {};
     for (const [k, v] of Object.entries(base)) if (!k.endsWith('_enc')) out[k] = v;
     const days = s?.certificate_expires_at ? Math.floor((Date.parse(s.certificate_expires_at) - Date.now()) / 86_400_000) : null;
@@ -289,7 +293,10 @@ export class EimsService {
   async queue(ctx: CatalogContext) {
     const { conn, company } = await this.open(ctx);
     const [counts] = await conn.query(
-      `SELECT count(*) FILTER (WHERE eims_status = 'queued')::int AS queued, count(*) FILTER (WHERE eims_status = 'failed')::int AS failed,
+      `SELECT count(*) FILTER (WHERE eims_status = 'ready')::int AS ready,
+              count(*) FILTER (WHERE eims_status = 'refused')::int AS refused,
+              count(*) FILTER (WHERE eims_status = 'queued')::int AS queued,
+              count(*) FILTER (WHERE eims_status = 'failed')::int AS failed,
               count(*) FILTER (WHERE eims_status = 'registered')::int AS registered
          FROM invoices WHERE company_id IS NOT DISTINCT FROM $1 AND state <> 'draft'`,
       [company],
@@ -300,7 +307,7 @@ export class EimsService {
          FROM invoices i
          LEFT JOIN LATERAL (SELECT attempts, next_attempt_at, status FROM eims_outbox x WHERE x.invoice_id = i.id AND x.kind = 'register'
                              ORDER BY x.created_at DESC LIMIT 1) o ON true
-        WHERE i.company_id IS NOT DISTINCT FROM $1 AND i.eims_status IN ('queued', 'pending', 'failed')
+        WHERE i.company_id IS NOT DISTINCT FROM $1 AND i.eims_status IN ('ready', 'refused', 'queued', 'pending', 'failed')
         ORDER BY i.posted_at LIMIT 200`,
       [company],
     );
@@ -501,16 +508,129 @@ export class EimsService {
     return { status: 'queued', irn: null, message };
   }
 
-  /** A payment against a registered invoice is sent at once as a MoR sales receipt (CRV). */
+  /**
+   * A payment against a registered invoice becomes ready to send (unless Store Credit, which never
+   * gets a MoR receipt). Only POS payments (when auto_send_pos is on) are sent automatically.
+   */
   async afterPayment(tenantId: string, conn: Conn, paymentId: string): Promise<void> {
     const [p] = await conn.query(
-      `SELECT p.id, p.company_id, i.irn, i.eims_status FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.id = $1`, [paymentId],
+      `SELECT p.id, p.company_id, p.payment_mode, i.irn, i.eims_status, i.source_model
+         FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.id = $1`,
+      [paymentId],
     );
-    if (!p || !(await this.active(conn, p.company_id ?? null))) return;
+    if (!p || p.payment_mode === 'Store Credit') return;
+    const s = await this.active(conn, p.company_id ?? null);
+    if (!s) return;
     if (p.irn && p.eims_status === 'registered') {
-      await conn.query(`UPDATE invoice_payments SET eims_status = 'pending' WHERE id = $1 AND eims_status = 'not_required'`, [paymentId]);
+      if (shouldAutoSend(s, p.source_model)) {
+        await conn.query(`UPDATE invoice_payments SET eims_status = 'pending' WHERE id = $1 AND eims_status = 'not_required' AND payment_mode <> 'Store Credit'`, [paymentId]);
+        await this.process(tenantId, conn, p.company_id ?? null);
+      } else {
+        await conn.query(`UPDATE invoice_payments SET eims_status = 'ready' WHERE id = $1 AND eims_status = 'not_required' AND payment_mode <> 'Store Credit'`, [paymentId]);
+      }
     }
-    await this.process(tenantId, conn, p.company_id ?? null);
+  }
+
+  /** Manually send one posted invoice or credit/debit note to MoR. */
+  async sendInvoice(ctx: CatalogContext, invoiceId: string): Promise<RegisterOutcome> {
+    const { conn, scope } = await this.open(ctx);
+    const [inv] = await conn.query(`SELECT * FROM invoices WHERE id = $1`, [invoiceId]);
+    if (!inv || !isVisible(scope, inv.company_id, inv.branch_id)) throw new NotFoundException('That invoice was not found');
+    if (inv.state !== 'posted') throw new BadRequestException('Only a posted document can be sent to MoR');
+    if (inv.irn || inv.eims_status === 'registered') throw new BadRequestException('This document is already registered with MoR');
+    if (inv.eims_status === 'queued' || inv.eims_status === 'pending') {
+      throw new BadRequestException('This document is already queued for MoR and will retry automatically');
+    }
+    if ((inv.document_type === 'CRE' || inv.document_type === 'DEB') && inv.reversed_invoice_id) {
+      const [orig] = await conn.query(`SELECT irn, eims_status FROM invoices WHERE id = $1`, [inv.reversed_invoice_id]);
+      if (!orig?.irn || orig.eims_status !== 'registered') {
+        throw new BadRequestException('Send the original invoice to MoR before sending its credit or debit note');
+      }
+    }
+    const ready = await this.ready(ctx.tenantId, conn, inv.company_id ?? null);
+    if (!ready) throw new BadRequestException('E-invoicing is not switched on for this company');
+    const [u] = ctx.user?.sub ? await conn.query(`SELECT full_name FROM users WHERE id = $1`, [ctx.user.sub]).catch(() => []) : [];
+    const cashier = u?.full_name ? String(u.full_name) : null;
+    try {
+      const res = await conn.transaction((m: Queryable) => this.registerNow(conn, m, ready, invoiceId, cashier));
+      return res ?? { status: 'registered', irn: inv.irn ?? null, message: null };
+    } catch (e) {
+      const code = e instanceof EimsRefusal ? e.morCode : 'LOCAL';
+      const detail = e instanceof Error ? e.message : 'MoR refused the document';
+      await conn.query(
+        `UPDATE invoices SET eims_status = 'refused', eims_error_code = $1, eims_error_message = $2, updated_at = now() WHERE id = $3`,
+        [code ? String(code).slice(0, 10) : null, detail.slice(0, 500), invoiceId],
+      );
+      throw e;
+    }
+  }
+
+  /** Manually send one posted payment's MoR sales receipt (CRV). */
+  async sendPayment(ctx: CatalogContext, paymentId: string): Promise<RegisterOutcome> {
+    const { conn, scope } = await this.open(ctx);
+    const [p] = await conn.query(
+      `SELECT p.*, i.irn, i.eims_status AS invoice_eims_status
+         FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.id = $1`,
+      [paymentId],
+    );
+    if (!p || !isVisible(scope, p.company_id, p.branch_id)) throw new NotFoundException('That payment was not found');
+    if (p.state !== 'posted') throw new BadRequestException('Only a posted payment can be sent to MoR');
+    if (p.payment_mode === 'Store Credit') throw new BadRequestException('Store credit payments do not get a MoR sales receipt');
+    if (p.rrn || p.eims_status === 'registered') throw new BadRequestException('This payment receipt is already registered with MoR');
+    if (p.eims_status === 'pending' || p.eims_status === 'queued') {
+      throw new BadRequestException('This payment receipt is already queued for MoR and will retry automatically');
+    }
+    if (!p.irn || p.invoice_eims_status !== 'registered') {
+      throw new BadRequestException('Send the invoice to MoR before sending its payment receipt');
+    }
+    const ready = await this.ready(ctx.tenantId, conn, p.company_id ?? null);
+    if (!ready) throw new BadRequestException('E-invoicing is not switched on for this company');
+    try {
+      const res = await conn.transaction((m: Queryable) => this.receiptNow(conn, m, ready, paymentId));
+      return res ?? { status: 'registered', irn: p.rrn ?? null, message: null };
+    } catch (e) {
+      const code = e instanceof EimsRefusal ? e.morCode : 'LOCAL';
+      const detail = e instanceof Error ? e.message : 'MoR refused the receipt';
+      await conn.query(
+        `UPDATE invoice_payments SET eims_status = 'refused', eims_error_code = $1, eims_error_message = $2, updated_at = now() WHERE id = $3`,
+        [code ? String(code).slice(0, 10) : null, detail.slice(0, 500), paymentId],
+      );
+      throw e;
+    }
+  }
+
+  /** Send selected invoices in posting order, stopping at the first refusal. */
+  async sendBulk(ctx: CatalogContext, ids: string[]) {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return { sent_count: 0, total: 0, sent_ids: [], stopped_at: null };
+    const { conn, scope } = await this.open(ctx);
+    const rows: Row[] = await conn.query(
+      `SELECT id, name, company_id, branch_id FROM invoices
+        WHERE id = ANY($1::uuid[]) AND state = 'posted' AND eims_status IN ('ready', 'refused', 'failed')
+        ORDER BY posted_at ASC NULLS LAST, created_at ASC`,
+      [unique],
+    );
+    const visible = rows.filter((r) => isVisible(scope, r.company_id, r.branch_id));
+    const sentIds: string[] = [];
+    for (const r of visible) {
+      try {
+        await this.sendInvoice(ctx, String(r.id));
+        sentIds.push(String(r.id));
+      } catch (e) {
+        return {
+          sent_count: sentIds.length,
+          total: visible.length,
+          sent_ids: sentIds,
+          stopped_at: {
+            id: String(r.id),
+            name: String(r.name ?? r.id),
+            code: e instanceof EimsRefusal ? e.morCode : null,
+            message: e instanceof Error ? e.message : 'MoR refused the document',
+          },
+        };
+      }
+    }
+    return { sent_count: sentIds.length, total: visible.length, sent_ids: sentIds, stopped_at: null };
   }
 
   /**
@@ -554,7 +674,8 @@ export class EimsService {
         }
         const [receipt] = await conn.query(
           `SELECT p.id FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id
-            WHERE p.company_id IS NOT DISTINCT FROM $1 AND p.state = 'posted' AND p.eims_status = 'pending' AND i.irn IS NOT NULL
+            WHERE p.company_id IS NOT DISTINCT FROM $1 AND p.state = 'posted' AND p.eims_status = 'pending'
+              AND p.payment_mode <> 'Store Credit' AND i.irn IS NOT NULL
               AND NOT EXISTS (SELECT 1 FROM eims_outbox x WHERE x.payment_id = p.id AND x.status IN ('pending', 'sent'))
             ORDER BY p.created_at LIMIT 1`,
           [companyId],
@@ -696,9 +817,13 @@ export class EimsService {
         `UPDATE eims_chain_state SET last_irn = $1, updated_at = now() WHERE company_id IS NOT DISTINCT FROM $2 AND system_number = $3`,
         [a.irn, s.company_id ?? null, s.system_number],
       );
-      // Payments made while it waited become receipts now.
-      await conn.query(`UPDATE invoice_payments SET eims_status = 'pending' WHERE invoice_id = $1 AND state = 'posted' AND eims_status = 'not_required'`,
-        [row.invoice_id]);
+      // Payments made while it waited become ready to send (or pending for POS auto-send), except Store Credit.
+      const [invRow] = await conn.query(`SELECT source_model FROM invoices WHERE id = $1`, [row.invoice_id]);
+      const nextPayStatus = shouldAutoSend(s, invRow?.source_model) ? 'pending' : 'ready';
+      await conn.query(
+        `UPDATE invoice_payments SET eims_status = $2 WHERE invoice_id = $1 AND state = 'posted' AND eims_status = 'not_required' AND payment_mode <> 'Store Credit'`,
+        [row.invoice_id, nextPayStatus],
+      );
     } else if (row.payment_id) {
       if (!a.rrn) throw new Error('markAccepted without an RRN from MoR');
       await conn.query(
@@ -762,7 +887,7 @@ export class EimsService {
       `SELECT DISTINCT company_id FROM (
          SELECT company_id FROM eims_outbox WHERE status = 'pending' AND next_attempt_at <= now()
          UNION SELECT company_id FROM invoices WHERE state = 'posted' AND eims_status = 'queued'
-         UNION SELECT company_id FROM invoice_payments WHERE state = 'posted' AND eims_status = 'pending') x`,
+         UNION SELECT company_id FROM invoice_payments WHERE state = 'posted' AND eims_status = 'pending' AND payment_mode <> 'Store Credit') x`,
     ).catch(() => []);
     for (const { company_id } of companies) {
       await this.process(tenantId, conn, company_id ?? null).catch((e: unknown) => this.logger.error(`E-invoicing queue failed for ${tenantId}: ${(e as Error).message}`));

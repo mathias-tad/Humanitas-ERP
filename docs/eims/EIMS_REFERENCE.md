@@ -22,23 +22,20 @@ sales receipts (CRV), cancellation and the exchange log. POS, the online store, 
 - `Date` is `DD-MM-YYYYTHH:MM:SS` in Ethiopian time (UTC+3); `LineNumber` starts at 0; `NatureOfSupplies` is lowercase;
   `PaymentTerm` is spelt `IMMIDIATE`; `IdType` is `KID`; `Reason` (≤100) only on CRE / DEB.
 - `PaymentDetails.Mode` takes `CASH`, `BANK`, `CREDIT`, `MOBILE`, `CHEQUE`: CHEQUE / CPO → CHEQUE, bank transfers, SWIFT, wire,
-  letters of credit and cards → BANK, an invoice on credit → CREDIT.
+  letters of credit and cards → BANK, Telebirr and M-Pesa → MOBILE, an invoice on credit → CREDIT. `Store Credit` is never sent to MoR (`not_required`, no CRV).
 - Login fields: `clientId`, `clientSecret`, lowercase `apikey`, `tin` (+ `systemNumber`, `systemType`, `taxCenter`). Over https the body is
   `{request, signature, certificate}`: RSA-SHA256 (PKCS#1 v1.5) over the sorted compact JSON of `request`, the PEM certificate base64-encoded.
 - Receipts: `POST /v1/receipt/sales` `{InvoiceIRN, CollectedAmount, RemainingAmount, PaymentCoverage, ModeOfPayment, TransactionNumber}` → `rrn`.
   Cancel: `POST /v1/cancel` `{Irn, ReasonCode, ReasonNote}`; blocked once a receipt exists.
 - Transaction types EXP, G2B and G2C are zero-rated (taxed lines go to VAT0); B2B, B2G, G2B and EXP need the buyer's TIN.
 
-### When a document enters the WORM queue (and when it never does)
-- Posting sends the document to MoR inside the posting transaction. **MoR accepts with an IRN** → registered; the IRN and QR stored are MoR's.
-- **MoR does not answer** (network error, timeout, HTTP 5xx / 408 / 429) or **accepts without an IRN/RRN** → the document stays posted and its exact
-  payload goes to `eims_outbox` (append-only, HMAC-signed); it is re-sent unchanged with backoff. Later documents wait behind it, without a counter,
-  so the counter / previous-IRN chain keeps its order.
-- **MoR refuses** (HTTP 4xx, a non-SUCCESS status, an error code), **the sign-in is refused**, **the settings are not ready**, or **our side fails** to build
-  or sign the request → nothing is queued; the posting rolls back (number and counter given back) and the user sees
-  `MoR error <code>: <MoR's detail> — <fix from §5.8>`. The exchange log keeps the attempt. A document refused later, while it waited in the queue,
-  is marked refused with the same message; it is reset to draft, fixed and posted again.
-- Our system never generates an IRN, an RRN or a QR: the QR is MoR's signed QR, or encodes MoR's IRN, and nothing is printed as an IRN before MoR returns one.
+### When a document is sent and when it enters the WORM queue
+- **Manual sending is the default (`ready`):** Posting an invoice or credit/debit note runs `beforePost` and `ready` checks, then sets `eims_status = 'ready'` (posted, waiting to be sent). Registering a non-Store-Credit payment on an invoice sets `eims_status = 'ready'`. Users with `send_einvoices` send documents manually (`POST invoicing/invoices/:id/einvoice/send`, bulk `POST invoicing/invoices/einvoice/send-bulk`, or `POST invoicing/payments/:id/einvoice/send`).
+- **Point of Sale exception:** When `eims_settings.auto_send_pos` is `true` and `source_model = 'pos_order'`, posting and payment registration send to MoR immediately inside the transaction.
+- **MoR accepts with an IRN / RRN** → `registered`; the IRN/RRN and QR stored are MoR's.
+- **MoR does not answer** (network error, timeout, HTTP 5xx / 408 / 429) or **accepts without an IRN/RRN** → once a user starts sending (or POS auto-sends), its exact payload goes to `eims_outbox` (append-only, HMAC-signed) and is re-sent unchanged with backoff. `EimsCron` and `process` never pick up `ready` or `refused` documents.
+- **MoR refuses** (HTTP 4xx, a non-SUCCESS status, an error code): on manual send, the invoice stays posted with `eims_status = 'refused'` and MoR's code/detail shown (`resetProblem` allows resetting `ready`/`refused` unpaid documents back to draft); on POS auto-send inside posting, posting rolls back.
+- Our system never generates an IRN, an RRN or a QR: the QR is MoR's signed QR, or encodes MoR's IRN, and a posted invoice without an IRN prints `"Not registered with MoR – not a valid tax invoice"` with no QR code.
 
 ---
 

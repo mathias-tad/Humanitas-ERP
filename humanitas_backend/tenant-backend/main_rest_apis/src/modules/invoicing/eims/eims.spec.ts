@@ -7,7 +7,7 @@ import { morMessage } from './mor.errors';
 import {
   buyerDetails, cancelPayload, documentNumber, hsCode, morDate, morPaymentMode, readAnswer, receiptPayload, registerPayload, registerProblems,
 } from './mor.payload';
-import { EimsRefusal, EimsService, MAX_ATTEMPTS, backoffMinutes, redact } from './eims.service';
+import { EimsRefusal, EimsService, MAX_ATTEMPTS, backoffMinutes, redact, shouldAutoSend } from './eims.service';
 
 /**
  * E-invoicing with MoR (featureslist §39): the payload exactly as the live gateway wants it, the
@@ -46,6 +46,8 @@ describe('MoR payload', () => {
     expect(hsCode('8471.30')).toBe('847130');
     expect(hsCode('84713')).toBeNull();
     expect(morPaymentMode('Local Bank Transfer')).toBe('BANK');
+    expect(morPaymentMode('Telebirr')).toBe('MOBILE');
+    expect(morPaymentMode('M-Pesa')).toBe('MOBILE');
     expect(morPaymentMode('CPO')).toBe('CHEQUE');
     expect(morPaymentMode('CASH', 'CREDIT')).toBe('CREDIT');
   });
@@ -249,7 +251,7 @@ describe('E-invoicing queue', () => {
     expect(reg.params[2]).toBe('QRDATA');
     expect(conn.calls.find((c) => /UPDATE eims_chain_state SET last_irn/.test(c.sql))!.params[0]).toBe('irn-136');
     expect(conn.calls.some((c) => /INSERT INTO eims_audit_log/.test(c.sql) && c.params[8] === true)).toBe(true);
-    expect(conn.calls.some((c) => /UPDATE invoice_payments SET eims_status = 'pending' WHERE invoice_id/.test(c.sql))).toBe(true);
+    expect(conn.calls.some((c) => /UPDATE invoice_payments SET eims_status = \$2 WHERE invoice_id/.test(c.sql) && c.params[1] === 'ready')).toBe(true);
   });
 
   it('a refusal is never queued: MoR\'s code and detail are stored and the counter goes back with the rollback', async () => {
@@ -362,5 +364,83 @@ describe('E-invoicing queue', () => {
     expect(Object.keys(v).some((k) => k.endsWith('_enc'))).toBe(false);
     expect(v).toMatchObject({ has_client_id: true, has_private_key: false, certificate_expiring: true, missing_to_lock: [], active_url: 'http://sandbox.mor.test' });
     expect((svc.view(null) as { missing_to_lock: string[] }).missing_to_lock).toEqual(['Seller TIN', 'Legal name', 'Region code', 'City', 'System number', 'MoR credentials']);
+  });
+
+  it('shouldAutoSend only allows POS orders when auto_send_pos is enabled', () => {
+    expect(shouldAutoSend({ auto_send_pos: true }, 'pos_order')).toBe(true);
+    expect(shouldAutoSend({ auto_send_pos: false }, 'pos_order')).toBe(false);
+    expect(shouldAutoSend({ auto_send_pos: true }, 'sale_order')).toBe(false);
+    expect(shouldAutoSend({ auto_send_pos: true }, null)).toBe(false);
+    expect(shouldAutoSend(null, 'pos_order')).toBe(false);
+  });
+
+  it('sendInvoice registers, keeps posted with refused on MoR refusal, and blocks credit notes before original IRN', async () => {
+    const ctx = { tenantId: 't1', user: { sub: 'u1', permissions: ['send_einvoices'] } } as never;
+    // 1. Success registers
+    const connOk = fakeConn([
+      [/SELECT \* FROM invoices WHERE id = \$1(?! FOR)/, () => [{ ...INVOICE, state: 'posted', eims_status: 'ready', company_id: null, branch_id: null, posted_at: '2026-08-11T20:53:19Z' }]],
+      ...queued(),
+    ]);
+    const { svc: svcOk } = service(connOk, () => ({ httpStatus: 200, body: { status: 'SUCCESS', body: { irn: 'irn-999' } }, durationMs: 4 }));
+    const ok = await svcOk.sendInvoice(ctx, 'i1');
+    expect(ok).toMatchObject({ status: 'registered', irn: 'irn-999' });
+
+    // 2. Refusal keeps document posted with eims_status = 'refused'
+    const connRef = fakeConn([
+      [/SELECT \* FROM invoices WHERE id = \$1(?! FOR)/, () => [{ ...INVOICE, state: 'posted', eims_status: 'ready', company_id: null, branch_id: null, posted_at: '2026-08-11T20:53:19Z' }]],
+      ...queued(),
+    ]);
+    const { svc: svcRef } = service(connRef, () => ({ httpStatus: 400, body: { status: 'VALIDATION_ERROR', code: '7012', details: [{ errorMessage: 'Rounding' }] }, durationMs: 4 }));
+    await expect(svcRef.sendInvoice(ctx, 'i1')).rejects.toBeInstanceOf(EimsRefusal);
+    expect(connRef.calls.some((c) => /UPDATE invoices SET eims_status = 'refused'/.test(c.sql) && c.params[0] === '7012')).toBe(true);
+
+    // 3. Credit note blocked before original invoice is registered
+    const connCre = fakeConn([
+      [/SELECT \* FROM invoices WHERE id = \$1(?! FOR)/, () => [{ ...INVOICE, document_type: 'CRE', reversed_invoice_id: 'orig-1', state: 'posted', eims_status: 'ready', company_id: null, branch_id: null }]],
+      [/SELECT irn, eims_status FROM invoices WHERE id = \$1/, () => [{ irn: null, eims_status: 'ready' }]],
+    ]);
+    const { svc: svcCre } = service(connCre, () => null);
+    await expect(svcCre.sendInvoice(ctx, 'i1')).rejects.toThrow(/Send the original invoice to MoR before sending its credit or debit note/);
+  });
+
+  it('sendPayment requires registered invoice and refuses Store Credit; afterPayment does not auto-send ERP payments', async () => {
+    const ctx = { tenantId: 't1', user: { sub: 'u1', permissions: ['send_einvoices'] } } as never;
+    // Store Credit refused
+    const connSc = fakeConn([
+      [/FROM invoice_payments p JOIN invoices i/, () => [{ id: 'p1', state: 'posted', payment_mode: 'Store Credit', irn: 'irn-1', invoice_eims_status: 'registered', company_id: null, branch_id: null }]],
+    ]);
+    const { svc: svcSc } = service(connSc, () => null);
+    await expect(svcSc.sendPayment(ctx, 'p1')).rejects.toThrow(/Store credit payments do not get a MoR sales receipt/);
+
+    // Unregistered invoice refused
+    const connUnreg = fakeConn([
+      [/FROM invoice_payments p JOIN invoices i/, () => [{ id: 'p1', state: 'posted', payment_mode: 'CASH', irn: null, invoice_eims_status: 'ready', company_id: null, branch_id: null }]],
+    ]);
+    const { svc: svcUnreg } = service(connUnreg, () => null);
+    await expect(svcUnreg.sendPayment(ctx, 'p1')).rejects.toThrow(/Send the invoice to MoR before sending its payment receipt/);
+
+    // afterPayment marks ERP payment as ready without calling MoR
+    let morCalls = 0;
+    const connAfter = fakeConn([
+      [/FROM invoice_payments p JOIN invoices i/, () => [{ id: 'p1', company_id: null, payment_mode: 'CASH', irn: 'irn-1', eims_status: 'registered', source_model: 'sale_order' }]],
+      [/FROM eims_settings WHERE company_id IS NOT DISTINCT FROM/, () => [settings]],
+    ]);
+    const { svc: svcAfter } = service(connAfter, () => { morCalls++; return null; });
+    await svcAfter.afterPayment('t1', connAfter as never, 'p1');
+    expect(morCalls).toBe(0);
+    expect(connAfter.calls.some((c) => /UPDATE invoice_payments SET eims_status = 'ready'/.test(c.sql))).toBe(true);
+  });
+
+  it('cron process ignores ready documents', async () => {
+    let morCalls = 0;
+    const conn = fakeConn([
+      [/FROM eims_settings WHERE company_id IS NOT DISTINCT FROM/, () => [settings]],
+      // Ready documents are NOT returned by the queued query
+      [/eims_status = 'queued'/, () => []],
+    ]);
+    const { svc } = service(conn, () => { morCalls++; return null; });
+    await svc.process('t1', conn as never, null);
+    expect(morCalls).toBe(0);
+    expect(conn.calls.some((c) => /eims_status = 'queued'/.test(c.sql))).toBe(true);
   });
 });

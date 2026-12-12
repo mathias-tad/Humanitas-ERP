@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, BadgeCheck, Download, Loader2, Plus, Search } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Download, Loader2, Plus, Search, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import { money } from '@/lib/printFormat';
 import {
   DOCUMENT_LABELS, EIMS_LABELS, INVOICE_STATE_LABELS, PAYMENT_STATE_LABELS, downloadInvoicesCsv, dueText, invoiceTitle, paymentTone,
-  useInfiniteInvoices, useInvoiceCounts,
+  useInfiniteInvoices, useInvoiceCounts, useSendEinvoiceBulk,
   type EimsStatus, type InvoiceFilters, type InvoiceRow, type InvoiceState,
 } from '@/hooks/useInvoicing';
 
@@ -34,7 +34,7 @@ export function InvoiceStateBadge({ state }: { state: InvoiceState }) {
 /** The e-invoice status: registered (IRN), waiting, refused. Nothing when the company has no e-invoicing. */
 export function EimsBadge({ status, irn }: { status: EimsStatus; irn?: string | null }) {
   if (status === 'not_required') return null;
-  const tone = status === 'registered' ? 'text-emerald-700' : status === 'failed' ? 'text-destructive' : status === 'cancelled' ? 'text-muted-foreground' : 'text-amber-700';
+  const tone = status === 'registered' ? 'text-emerald-700' : (status === 'failed' || status === 'refused') ? 'text-destructive' : status === 'cancelled' ? 'text-muted-foreground' : status === 'ready' ? 'text-blue-700 border-blue-500/30' : 'text-amber-700';
   return (
     <Badge variant="outline" className={`gap-1 ${tone}`} title={irn ? `IRN ${irn}` : undefined}>
       {status === 'registered' && <BadgeCheck className="h-3 w-3" />} {EIMS_LABELS[status]}
@@ -57,8 +57,10 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
   const [tab, setTab] = useState<Tab>(initialTab);
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
-  useEffect(() => setTab(initialTab), [initialTab]);
+  useEffect(() => { setTab(initialTab); setSelected([]); }, [initialTab]);
+  useEffect(() => { setSelected([]); }, [tab]);
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim()), 300);
     return () => clearTimeout(t);
@@ -67,7 +69,26 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
   const filters: InvoiceFilters = { tab, ...(debounced ? { search: debounced } : {}) };
   const list = useInfiniteInvoices(filters);
   const counts = useInvoiceCounts();
+  const bulkSend = useSendEinvoiceBulk();
   const today = todayIso();
+  const canSend = hasPermission('send_einvoices');
+  const sendableRows = list.rows.filter((r) => r.state === 'posted' && (r.eims_status === 'ready' || r.eims_status === 'refused'));
+  const toggleRow = (id: string) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const toggleAll = () => {
+    const ids = sendableRows.map((r) => r.id);
+    setSelected((prev) => (ids.length > 0 && ids.every((id) => prev.includes(id)) ? [] : ids));
+  };
+  const runBulkSend = () => {
+    if (!selected.length) return;
+    bulkSend.mutateAsync(selected).then((res) => {
+      if (res.stopped_on) {
+        toast.error(`Sent ${res.sent} to MoR; stopped on ${res.stopped_on}${res.detail ? `: ${res.detail}` : ''}`);
+      } else {
+        toast.success(`Sent ${res.sent} document${res.sent === 1 ? '' : 's'} to MoR`);
+      }
+      setSelected([]);
+    }).catch((e) => toast.error(errorMessage(e)));
+  };
 
   const create = () => navigate('/invoicing/invoices/new');
   const exportCsv = () => downloadInvoicesCsv(filters).catch((e) => toast.error(errorMessage(e)));
@@ -84,6 +105,11 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
         description="Customer invoices and credit notes. Posting numbers them; with e-invoicing they are registered with MoR and cannot change afterwards."
         actions={(
           <div className="flex gap-2">
+            {canSend && selected.length > 0 && (
+              <Button variant="default" onClick={runBulkSend} disabled={bulkSend.isPending}>
+                {bulkSend.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Send to MoR ({selected.length})
+              </Button>
+            )}
             {hasPermission('export_invoices') && (
               <Button variant="outline" onClick={exportCsv} title={shortcutHint('Export to CSV', 'e')}><Download className="mr-2 h-4 w-4" /> Export</Button>
             )}
@@ -114,6 +140,15 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
         </div>
       )}
 
+      {(counts.data?.waiting_mor ?? 0) > 0 && tab !== 'waiting_mor' && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-blue-500/30 bg-blue-500/5 px-4 py-2.5 text-sm">
+          <span>
+            <b>{counts.data?.waiting_mor}</b> document{counts.data?.waiting_mor === 1 ? ' is' : 's are'} posted but not sent to MoR.
+          </span>
+          <Button variant="outline" size="sm" onClick={() => setTab('waiting_mor')}>Review &amp; send</Button>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full max-w-sm">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -125,6 +160,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
             <TabsTrigger value="to_pay">To pay{counts.data ? ` (${counts.data.to_pay})` : ''}</TabsTrigger>
             <TabsTrigger value="overdue">Overdue{counts.data ? ` (${counts.data.overdue})` : ''}</TabsTrigger>
             <TabsTrigger value="drafts">Drafts{counts.data ? ` (${counts.data.drafts})` : ''}</TabsTrigger>
+            <TabsTrigger value="waiting_mor">Waiting for MoR{counts.data?.waiting_mor ? ` (${counts.data.waiting_mor})` : ''}</TabsTrigger>
             <TabsTrigger value="credit_notes">Credit notes</TabsTrigger>
             <TabsTrigger value="all">All</TabsTrigger>
           </TabsList>
@@ -135,6 +171,14 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
         <Table>
           <TableHeader>
             <TableRow>
+              {canSend && (
+                <TableHead className="w-9">
+                  <input type="checkbox" aria-label="Select all documents waiting for MoR"
+                    checked={sendableRows.length > 0 && sendableRows.every((r) => selected.includes(r.id))}
+                    disabled={sendableRows.length === 0}
+                    onChange={toggleAll} />
+                </TableHead>
+              )}
               <TableHead>Number</TableHead>
               <TableHead>Date</TableHead>
               <TableHead>Customer</TableHead>
@@ -146,18 +190,29 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
           </TableHeader>
           <TableBody>
             {list.isLoading && (
-              <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></TableCell></TableRow>
+              <TableRow><TableCell colSpan={canSend ? 8 : 7} className="py-10 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></TableCell></TableRow>
             )}
             {!list.isLoading && list.rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
+                <TableCell colSpan={canSend ? 8 : 7} className="py-12 text-center text-muted-foreground">
                   {debounced ? 'Nothing matches this search.' : tab === 'to_pay' ? 'Nothing to be paid. Posted invoices that are not fully paid show here.'
-                    : tab === 'overdue' ? 'Nothing overdue.' : tab === 'drafts' ? 'No drafts. Create an invoice, or invoice a confirmed sales order.' : 'No invoices yet.'}
+                    : tab === 'overdue' ? 'Nothing overdue.' : tab === 'drafts' ? 'No drafts. Create an invoice, or invoice a confirmed sales order.'
+                    : tab === 'waiting_mor' ? 'No posted documents waiting to be sent to MoR.' : 'No invoices yet.'}
                 </TableCell>
               </TableRow>
             )}
-            {list.rows.map((r) => (
+            {list.rows.map((r) => {
+              const sendable = r.state === 'posted' && (r.eims_status === 'ready' || r.eims_status === 'refused');
+              return (
               <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(`/invoicing/invoices/${r.id}`)}>
+                {canSend && (
+                  <TableCell onClick={(e) => e.stopPropagation()}>
+                    {sendable && (
+                      <input type="checkbox" aria-label={`Select ${invoiceTitle(r)}`}
+                        checked={selected.includes(r.id)} onChange={() => toggleRow(r.id)} />
+                    )}
+                  </TableCell>
+                )}
                 <TableCell className="font-medium">
                   {invoiceTitle(r)}
                   {r.document_type !== 'INV' && <span className="block text-xs text-muted-foreground">{DOCUMENT_LABELS[r.document_type]}</span>}
@@ -183,7 +238,8 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
                   </div>
                 </TableCell>
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         </Table>
       </div>

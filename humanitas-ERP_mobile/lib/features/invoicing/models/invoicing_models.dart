@@ -33,6 +33,8 @@ const morPaymentModes = <String>[
   'CHEQUE',
   'CPO',
   'Local Bank Transfer',
+  'Telebirr',
+  'M-Pesa',
   'SWIFT',
   'Wire Transfer',
   'Letter of Credit',
@@ -254,6 +256,8 @@ class InvoicePayment {
   final double remainingAmount;
   final String? coverage;
   final String? rrn;
+  final String? eimsStatus;
+  final String? eimsErrorMessage;
 
   const InvoicePayment({
     required this.id,
@@ -267,6 +271,8 @@ class InvoicePayment {
     this.remainingAmount = 0,
     this.coverage,
     this.rrn,
+    this.eimsStatus,
+    this.eimsErrorMessage,
   });
 
   factory InvoicePayment.fromJson(Map<String, dynamic> j) => InvoicePayment(
@@ -281,7 +287,14 @@ class InvoicePayment {
         remainingAmount: _d(j['remaining_amount']),
         coverage: _s(j['coverage']),
         rrn: _s(j['rrn']),
+        eimsStatus: _s(j['eims_status']),
+        eimsErrorMessage: _s(j['eims_error_message']),
       );
+
+  bool get canSendEinvoice =>
+      state == 'posted' &&
+      paymentMode != 'Store Credit' &&
+      (eimsStatus == 'ready' || eimsStatus == 'refused' || eimsStatus == 'failed');
 }
 
 class InvoiceCreditNote {
@@ -438,6 +451,7 @@ class InvoiceDetail {
   bool get hasIrn => irn != null && irn!.isNotEmpty;
   String? get qrContent => (eimsSignedQr != null && eimsSignedQr!.isNotEmpty) ? eimsSignedQr : (hasIrn ? irn : null);
   bool get canRetryEinvoice => eimsStatus == 'failed' || eimsStatus == 'queued';
+  bool get canSendEinvoice => row.state == 'posted' && (eimsStatus == 'ready' || eimsStatus == 'refused');
 }
 
 /// The seller block on printed documents now lives in the shared platform (core/printing), so

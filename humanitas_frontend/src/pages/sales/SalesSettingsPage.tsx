@@ -41,6 +41,8 @@ export default function SalesSettingsPage() {
     lock_confirmed_orders: form.lock_confirmed_orders, default_terms: form.default_terms ?? '', invoice_policy: form.invoice_policy ?? 'order',
     overdue_check: form.overdue_check ?? 'off', overdue_grace_days: Number(form.overdue_grace_days ?? 0) || 0,
     invoice_on_delivery: form.invoice_on_delivery ?? 'off',
+    return_window_days: Number(form.return_window_days ?? 0) || 0,
+    return_approval_required: form.return_approval_required ?? true,
   }).then(() => toast.success('Sales settings saved')).catch((e) => toast.error(errorMessage(e)));
 
   return (
@@ -98,6 +100,19 @@ export default function SalesSettingsPage() {
           <p className="text-xs text-muted-foreground">
             Warn shows the customer's overdue invoices on their orders. Block also stops their deliveries from being marked done until they pay; people allowed to ship to customers with overdue invoices can still ship. An invoice counts once it is this many days past its due date.
           </p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="ss-ret-win">Customer return window (days)</Label>
+          <Input id="ss-ret-win" type="number" min={0} max={3650} className="w-32" disabled={!canEdit} value={String(form.return_window_days ?? 0)}
+            onChange={(e) => setForm({ ...form, return_window_days: Number(e.target.value) })} />
+          <p className="text-xs text-muted-foreground">Days after delivery or invoice a customer can open an RMA. 0 = no limit.</p>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <Label htmlFor="ss-ret-app">Require manager approval for customer returns</Label>
+            <p className="text-xs text-muted-foreground">When off, a new RMA is approved at once and creates the return transfer immediately.</p>
+          </div>
+          <Switch id="ss-ret-app" checked={form.return_approval_required ?? true} disabled={!canEdit} onCheckedChange={(v) => setForm({ ...form, return_approval_required: v })} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="ss-terms">Default terms and conditions</Label>

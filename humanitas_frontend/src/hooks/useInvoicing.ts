@@ -9,7 +9,7 @@ import { useInfiniteList } from '@/components/platform/InfiniteList';
 export type InvoiceState = 'draft' | 'posted' | 'cancel';
 export type DocumentType = 'INV' | 'CRE' | 'DEB';
 export type PaymentState = 'not_paid' | 'partial' | 'paid' | 'reversed';
-export type EimsStatus = 'not_required' | 'pending' | 'queued' | 'registered' | 'failed' | 'cancelled';
+export type EimsStatus = 'not_required' | 'ready' | 'pending' | 'queued' | 'registered' | 'refused' | 'failed' | 'cancelled';
 export const TRANSACTION_TYPES = ['B2C', 'B2B', 'B2G', 'G2C', 'G2B', 'G2G', 'EXP'] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
@@ -80,12 +80,14 @@ export const INVOICE_STATE_LABELS: Record<InvoiceState, string> = { draft: 'Draf
 export const DOCUMENT_LABELS: Record<DocumentType, string> = { INV: 'Invoice', CRE: 'Credit note', DEB: 'Debit note' };
 export const PAYMENT_STATE_LABELS: Record<PaymentState, string> = { not_paid: 'Not paid', partial: 'Partially paid', paid: 'Paid', reversed: 'Reversed' };
 export const EIMS_LABELS: Record<EimsStatus, string> = {
-  not_required: '', pending: 'Sending to MoR', queued: 'In WORM queue (MoR did not answer)', registered: 'Registered with MoR', failed: 'MoR refused', cancelled: 'Cancelled at MoR',
+  not_required: '', ready: 'Waiting for MoR', pending: 'Sending to MoR', queued: 'In WORM queue (MoR did not answer)', registered: 'Registered with MoR', refused: 'MoR refused', failed: 'MoR refused', cancelled: 'Cancelled at MoR',
 };
 /** MoR payment modes (master data 'payment_mode'). */
-export const PAYMENT_MODES = ['CASH', 'CHEQUE', 'CPO', 'Local Bank Transfer', 'SWIFT', 'Wire Transfer', 'Letter of Credit', 'Card'] as const;
+export const PAYMENT_MODES = ['CASH', 'CHEQUE', 'CPO', 'Local Bank Transfer', 'Telebirr', 'M-Pesa', 'Store Credit', 'SWIFT', 'Wire Transfer', 'Letter of Credit', 'Card'] as const;
 export const PAYMENT_MODE_LABELS: Record<string, string> = {
-  CASH: 'Cash', CHEQUE: 'Cheque', CPO: 'CPO', 'Local Bank Transfer': 'Bank transfer', SWIFT: 'SWIFT', 'Wire Transfer': 'Wire transfer',
+  CASH: 'Cash', CHEQUE: 'Cheque', CPO: 'CPO', 'Local Bank Transfer': 'Bank transfer',
+  Telebirr: 'Telebirr', 'M-Pesa': 'M-Pesa', 'Store Credit': 'Store credit',
+  SWIFT: 'SWIFT', 'Wire Transfer': 'Wire transfer',
   'Letter of Credit': 'Letter of credit', Card: 'Card',
 };
 
@@ -250,12 +252,12 @@ export interface PaymentInput {
 }
 
 export interface InvoiceFilters {
-  tab?: 'drafts' | 'to_pay' | 'overdue' | 'credit_notes' | 'all';
+  tab?: 'drafts' | 'to_pay' | 'overdue' | 'credit_notes' | 'waiting_mor' | 'all';
   search?: string;
   customer_id?: string;
 }
 
-export interface InvoiceCounts { drafts: number; to_pay: number; overdue: number; receivable: string; overdue_amount: string }
+export interface InvoiceCounts { drafts: number; to_pay: number; overdue: number; waiting_mor?: number; receivable: string; overdue_amount: string }
 
 export interface InvoicingSettings { default_payment_mode: string; default_terms: string | null; payment_instructions: string | null }
 
@@ -279,6 +281,7 @@ export function tabQuery(f: InvoiceFilters): Record<string, string | undefined> 
     case 'to_pay': return { ...base, filter: 'to_pay', document_type: 'INV' };
     case 'overdue': return { ...base, filter: 'overdue', document_type: 'INV' };
     case 'credit_notes': return { ...base, document_type: 'CRE' };
+    case 'waiting_mor': return { ...base, filter: 'waiting_mor' };
     default: return base;
   }
 }
@@ -298,6 +301,7 @@ export function invoiceActions(i: Pick<InvoiceDetail, 'state' | 'document_type' 
   if (i.state === 'posted' && !registered && Number(i.amount_paid) === 0 && Number(i.amount_credited) === 0 && can('reset_invoices')) a.push('draft');
   if ((i.state === 'draft' || (i.state === 'posted' && !registered && Number(i.amount_paid) === 0 && Number(i.amount_credited) === 0)) && can('cancel_invoices')) a.push('cancel');
   if (i.state === 'draft' && !i.name && can('delete_invoices')) a.push('delete');
+  if (i.state === 'posted' && (i.eims_status === 'ready' || i.eims_status === 'refused') && can('send_einvoices')) a.push('send');
   if (i.state === 'posted' && (i.eims_status === 'failed' || i.eims_status === 'queued') && can('retry_einvoices')) a.push('retry');
   if (i.state === 'posted' && i.eims_status === 'registered' && !!i.irn && Number(i.amount_paid) === 0 && Number(i.amount_credited) === 0 && can('cancel_einvoices')) a.push('cancel_mor');
   if (i.state !== 'draft') a.push('print');
@@ -364,6 +368,7 @@ export interface EimsSettings {
   onboarding_state: 'draft' | 'locked'; locked_at: string | null; last_test_at: string | null; last_test_ok: boolean | null; last_test_message: string | null;
   has_client_id: boolean; has_client_secret: boolean; has_api_key: boolean; has_private_key: boolean; has_certificate: boolean;
   certificate_days_left: number | null; certificate_expiring: boolean; missing_to_lock: string[]; active_url: string | null;
+  auto_send_pos?: boolean;
 }
 export interface EimsQueue {
   counts: { queued: number; failed: number; registered: number };
@@ -450,13 +455,29 @@ export function useSaveInvoice() {
   });
 }
 
-export type InvoiceAction = 'post' | 'draft' | 'cancel' | 'einvoice/retry' | 'einvoice/cancel';
+export type InvoiceAction = 'post' | 'draft' | 'cancel' | 'einvoice/send' | 'einvoice/retry' | 'einvoice/cancel';
 
 export function useInvoiceAction() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: ({ id, action, body }: { id: string; action: InvoiceAction; body?: Record<string, unknown> }) =>
       api.post<InvoiceDetail>(`/invoicing/invoices/${id}/${action}`, body ?? {}),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSendEinvoiceBulk() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (ids: string[]) => api.post<{ sent: number; stopped_on?: string; detail?: string }>('/invoicing/invoices/einvoice/send-bulk', { ids }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSendPaymentEinvoice() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (paymentId: string) => api.post<InvoiceDetail>(`/invoicing/payments/${paymentId}/einvoice/send`, {}),
     onSuccess: invalidate,
   });
 }
@@ -567,5 +588,19 @@ export function useEimsAudit(invoiceId?: string, enabled = true) {
     queryKey: ['invoicing', 'eims-audit', ...scopeKey(), invoiceId ?? ''],
     queryFn: () => api.get<EimsAuditRow[]>(`/invoicing/e-invoicing/audit${toQueryString({ invoice_id: invoiceId, limit: 100 })}`),
     enabled,
+  });
+}
+
+export interface CustomerStoreCredit {
+  customer_id: string;
+  balance: number;
+  entries: Array<{ id: string; amount: number; source_type: string; reference?: string | null; note?: string | null; created_at: string }>;
+}
+
+export function useCustomerStoreCredit(customerId?: string | null, enabled = true) {
+  return useQuery<CustomerStoreCredit>({
+    queryKey: ['store-credit', ...scopeKey(), customerId ?? ''],
+    queryFn: () => api.get<CustomerStoreCredit>(`/invoicing/store-credit/${customerId}`),
+    enabled: Boolean(customerId) && enabled,
   });
 }

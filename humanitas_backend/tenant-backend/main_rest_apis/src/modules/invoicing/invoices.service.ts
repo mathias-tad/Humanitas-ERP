@@ -9,7 +9,7 @@ import {
   resolveCompanyScope, type CompanyScope, type Queryable,
 } from '../../common/records/record-scope';
 import { TaxClient } from './tax.client';
-import { EimsService } from './eims/eims.service';
+import { EimsService, shouldAutoSend } from './eims/eims.service';
 import {
   CANCEL_REASONS, DOCUMENT_LABELS, PAYMENT_STATE_LABELS, STATE_LABELS, buyerSnapshot, cancelProblem, coverage, creditNoteProblem, creditableQuantities,
   daysOverdue, defaultTransactionType, dueDate, formatNumber, invoiceAmounts, linesProblem, paymentProblem, paymentState, paymentTerm,
@@ -340,6 +340,7 @@ export class InvoicesService {
     ];
     if (q.filter === 'to_pay' || q.filter === 'overdue') where.push(`i.state = 'posted' AND i.payment_state IN ('not_paid', 'partial')`);
     if (q.filter === 'overdue') where.push('i.due_date < CURRENT_DATE');
+    if (q.filter === 'waiting_mor') where.push(`i.state = 'posted' AND i.eims_status IN ('ready', 'refused')`);
     const f = companyFilter(scope, 'i', params.length + 1);
     if (f) { params.push(f.param); where.push(f.sql); }
     const w = `WHERE ${where.join(' AND ')}`;
@@ -360,6 +361,7 @@ export class InvoicesService {
       `SELECT count(*) FILTER (WHERE state = 'draft')::int AS drafts,
               count(*) FILTER (WHERE state = 'posted' AND payment_state IN ('not_paid', 'partial'))::int AS to_pay,
               count(*) FILTER (WHERE state = 'posted' AND payment_state IN ('not_paid', 'partial') AND due_date < CURRENT_DATE)::int AS overdue,
+              count(*) FILTER (WHERE state = 'posted' AND eims_status IN ('ready', 'refused'))::int AS waiting_mor,
               COALESCE(sum(amount_residual) FILTER (WHERE state = 'posted' AND document_type <> 'CRE'), 0) AS receivable,
               COALESCE(sum(amount_residual) FILTER (WHERE state = 'posted' AND document_type <> 'CRE' AND due_date < CURRENT_DATE), 0) AS overdue_amount
          FROM invoices i ${cf ? `WHERE ${cf.sql}` : ''}`,
@@ -643,10 +645,17 @@ export class InvoicesService {
         }
       }
       await this.settle(m, id);
-      // Registered with MoR inside the posting: MoR's refusal (shown with its code and detail) or a
-      // fault on our side rolls the whole posting back, so the draft can be fixed and posted again.
-      // Only when MoR does not answer does the posted document wait in the WORM queue.
-      if (morReady) await this.eims!.registerNow(conn, m, morReady, id, cashier);
+      // Only POS documents (when auto_send_pos is on) are sent at posting; all other documents wait as 'ready'.
+      if (morReady) {
+        if (shouldAutoSend(morReady.s, locked.source_model)) {
+          await this.eims!.registerNow(conn, m, morReady, id, cashier);
+        } else {
+          await m.query(
+            `UPDATE invoices SET eims_status = 'ready', eims_error_code = NULL, eims_error_message = NULL WHERE id = $1`,
+            [id],
+          );
+        }
+      }
       return number;
     }).catch((e: unknown) => this.rethrow(e));
     const posted = await this.findInvoice(conn, scope, id);
@@ -681,7 +690,11 @@ export class InvoicesService {
     await conn.transaction(async (m: Queryable) => {
       await this.unapplyCredit(m, inv);
       await m.query(
-        `UPDATE invoices SET state = 'draft', posted_at = NULL, posted_by = NULL, payment_state = 'not_paid', updated_by = $1, updated_at = now()
+        // A document never sent to MoR (ready) or refused by it goes back to not sent; posting again checks it again.
+        `UPDATE invoices SET state = 'draft', posted_at = NULL, posted_by = NULL, payment_state = 'not_paid', updated_by = $1, updated_at = now(),
+                eims_status = CASE WHEN eims_status IN ('ready', 'refused') THEN 'not_required' ELSE eims_status END,
+                eims_error_code = CASE WHEN eims_status IN ('ready', 'refused') THEN NULL ELSE eims_error_code END,
+                eims_error_message = CASE WHEN eims_status IN ('ready', 'refused') THEN NULL ELSE eims_error_message END
           WHERE id = $2`,
         [ctx.user?.sub ?? null, id],
       );
@@ -700,7 +713,9 @@ export class InvoicesService {
     await conn.transaction(async (m: Queryable) => {
       await this.unapplyCredit(m, inv);
       await m.query(
-        `UPDATE invoices SET state = 'cancel', cancelled_at = now(), cancel_reason = $1, amount_residual = 0, updated_by = $2, updated_at = now()
+        // A cancelled document that was never sent leaves the "waiting for MoR" list.
+        `UPDATE invoices SET state = 'cancel', cancelled_at = now(), cancel_reason = $1, amount_residual = 0, updated_by = $2, updated_at = now(),
+                eims_status = CASE WHEN eims_status IN ('ready', 'refused') THEN 'not_required' ELSE eims_status END
           WHERE id = $3`,
         [blank(dto.reason), ctx.user?.sub ?? null, id],
       );
@@ -777,8 +792,30 @@ export class InvoicesService {
       const day = dto.payment_date?.slice(0, 10) ?? today();
       if (day < String(inv.invoice_date).slice(0, 10)) throw new BadRequestException('A payment cannot be dated before its invoice');
       const amount = n2(dto.amount);
+      const mode = dto.payment_mode ?? inv.payment_mode ?? 'CASH';
       const before = n2(inv.amount_residual);
       const remaining = n2(before - amount);
+      if (mode === 'Store Credit') {
+        await m.query(
+          `SELECT pg_advisory_xact_lock(hashtext('store_credit:' || $1 || ':' || COALESCE($2::text, '')))`,
+          [inv.customer_id, inv.company_id ?? null],
+        );
+        if (inv.document_type !== 'CRE') {
+          const [bal] = await m.query(
+            `SELECT COALESCE(SUM(sc.amount), 0)::float8 AS balance
+               FROM customer_store_credits sc
+              WHERE sc.customer_id = $1 AND sc.company_id IS NOT DISTINCT FROM $2`,
+            [inv.customer_id, inv.company_id ?? null],
+          );
+          if (n2(Number(bal?.balance ?? 0)) < amount) {
+            throw new BadRequestException(`Insufficient store credit balance (${n2(Number(bal?.balance ?? 0)).toFixed(2)} available)`);
+          }
+        }
+      }
+      const rawMemo = blank(dto.memo);
+      const memoText = mode === 'Store Credit'
+        ? (rawMemo ? `${rawMemo} (applied from store credit; no MoR receipt)` : 'applied from store credit; no MoR receipt')
+        : rawMemo;
       const name = await this.nextNumber(m, inv.company_id ?? null, 'PAY', day);
       const [p] = await m.query(
         `INSERT INTO invoice_payments
@@ -786,17 +823,27 @@ export class InvoicesService {
             collector_name, memo, balance_before, remaining_amount, coverage, company_id, branch_id, created_by, updated_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18)
          RETURNING id`,
-        [name, id, day, amount, inv.currency, dto.payment_mode ?? inv.payment_mode ?? 'CASH', blank(dto.transaction_number), blank(dto.cheque_number),
-          blank(dto.bank_name), blank(dto.account_number), blank(dto.collector_name), blank(dto.memo), before, Math.max(0, remaining),
+        [name, id, day, amount, inv.currency, mode, blank(dto.transaction_number), blank(dto.cheque_number),
+          blank(dto.bank_name), blank(dto.account_number), blank(dto.collector_name), memoText, before, Math.max(0, remaining),
           coverage(remaining), inv.company_id ?? null, inv.branch_id ?? null, actor],
       );
+      if (mode === 'Store Credit') {
+        const delta = inv.document_type === 'CRE' ? amount : -amount;
+        const sourceType = inv.document_type === 'CRE' ? 'credit_note' : 'invoice_payment';
+        await m.query(
+          `INSERT INTO customer_store_credits (customer_id, amount, source_type, source_id, reference, note, company_id, branch_id, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [inv.customer_id, delta, sourceType, p.id, blank(dto.transaction_number) ?? name, blank(dto.memo), inv.company_id ?? null, inv.branch_id ?? null, actor],
+        );
+      }
       await m.query(`UPDATE invoices SET amount_paid = amount_paid + $1, updated_by = $2, updated_at = now() WHERE id = $3`, [amount, actor, id]);
       await this.settle(m, id);
       return String(p.id);
     }).catch((e: unknown) => this.rethrow(e));
     const inv = await this.findInvoice(conn, scope, id);
     const [p] = await conn.query(`SELECT name, amount, payment_mode FROM invoice_payments WHERE id = $1`, [paymentId]);
-    await this.record(ctx, id, 'note', `Payment ${p.name} of ${n2(p.amount).toFixed(2)} ${inv.currency} registered (${p.payment_mode}); ${PAYMENT_STATE_LABELS[inv.payment_state as PaymentState]}`);
+    const noteSuffix = p.payment_mode === 'Store Credit' ? ' — applied from store credit; no MoR receipt' : '';
+    await this.record(ctx, id, 'note', `Payment ${p.name} of ${n2(p.amount).toFixed(2)} ${inv.currency} registered (${p.payment_mode}); ${PAYMENT_STATE_LABELS[inv.payment_state as PaymentState]}${noteSuffix}`);
     await this.changed(ctx, conn, inv, 'paid');
     if (this.eims) {
       await this.eims.afterPayment(ctx.tenantId, conn, paymentId)
@@ -812,10 +859,37 @@ export class InvoicesService {
     if (p.state === 'cancelled') throw new BadRequestException('This payment is already cancelled');
     if (p.rrn) throw new BadRequestException(`Payment ${p.name} has a MoR receipt (RRN ${p.rrn}) and cannot be cancelled`);
     await conn.transaction(async (m: Queryable) => {
-      await m.query(
-        `UPDATE invoice_payments SET state = 'cancelled', cancelled_at = now(), cancel_reason = $1, updated_by = $2, updated_at = now() WHERE id = $3`,
+      const [cancelled] = await m.query(
+        `UPDATE invoice_payments SET state = 'cancelled', cancelled_at = now(), cancel_reason = $1, updated_by = $2, updated_at = now()
+          WHERE id = $3 AND state = 'posted' RETURNING id`,
         [blank(dto.reason), ctx.user?.sub ?? null, paymentId],
       );
+      if (!cancelled) throw new ConflictException('This payment was already cancelled');
+      if (p.payment_mode === 'Store Credit') {
+        const [invRow] = await m.query(`SELECT document_type, customer_id, company_id, branch_id FROM invoices WHERE id = $1`, [p.invoice_id]);
+        await m.query(
+          `SELECT pg_advisory_xact_lock(hashtext('store_credit:' || $1 || ':' || COALESCE($2::text, '')))`,
+          [invRow.customer_id, invRow.company_id ?? null],
+        );
+        const amt = n2(p.amount);
+        const delta = invRow.document_type === 'CRE' ? -amt : amt;
+        if (delta < 0) {
+          const [bal] = await m.query(
+            `SELECT COALESCE(SUM(sc.amount), 0)::float8 AS balance
+               FROM customer_store_credits sc
+              WHERE sc.customer_id = $1 AND sc.company_id IS NOT DISTINCT FROM $2`,
+            [invRow.customer_id, invRow.company_id ?? null],
+          );
+          if (n2(Number(bal?.balance ?? 0)) + delta < -1e-6) {
+            throw new BadRequestException('Cannot cancel store credit refund: customer has already spent the credit');
+          }
+        }
+        await m.query(
+          `INSERT INTO customer_store_credits (customer_id, amount, source_type, source_id, reference, note, company_id, branch_id, created_by)
+           VALUES ($1, $2, 'payment_cancelled', $3, $4, $5, $6, $7, $8)`,
+          [invRow.customer_id, delta, p.id, p.name, blank(dto.reason) ?? `Cancelled ${p.name}`, invRow.company_id ?? null, invRow.branch_id ?? null, ctx.user?.sub ?? null],
+        );
+      }
       await m.query(`UPDATE invoices SET amount_paid = GREATEST(0, amount_paid - $1), updated_at = now() WHERE id = $2`, [n2(p.amount), p.invoice_id]);
       await this.settle(m, p.invoice_id);
     });
@@ -862,6 +936,36 @@ export class InvoicesService {
     if (!this.eims) throw new BadRequestException('E-invoicing is not available');
     await this.eims.retry(ctx, id);
     return this.get(ctx, id);
+  }
+
+  /** Manually send a posted invoice or credit/debit note to MoR. */
+  async sendEinvoice(ctx: CatalogContext, id: string) {
+    if (!this.eims) throw new BadRequestException('E-invoicing is not available');
+    const out = await this.eims.sendInvoice(ctx, id);
+    if (out.status === 'registered' && out.irn) {
+      await this.record(ctx, id, 'note', `Registered with MoR, IRN ${out.irn}`);
+    } else if (out.status === 'queued') {
+      await this.record(ctx, id, 'note', `MoR did not answer; kept in the WORM queue and sent again automatically`);
+    }
+    return this.get(ctx, id);
+  }
+
+  /** Manually send selected invoices to MoR in posting order, stopping at first refusal. */
+  async sendEinvoiceBulk(ctx: CatalogContext, ids: string[]) {
+    if (!this.eims) throw new BadRequestException('E-invoicing is not available');
+    return this.eims.sendBulk(ctx, ids);
+  }
+
+  /** Manually send a payment's MoR sales receipt (CRV). */
+  async sendPaymentEinvoice(ctx: CatalogContext, paymentId: string) {
+    if (!this.eims) throw new BadRequestException('E-invoicing is not available');
+    const out = await this.eims.sendPayment(ctx, paymentId);
+    const { conn, scope } = await this.open(ctx);
+    const [p] = await conn.query(`SELECT invoice_id, name, rrn FROM invoice_payments WHERE id = $1`, [paymentId]);
+    if (p && out.status === 'registered') {
+      await this.record(ctx, p.invoice_id, 'note', `Payment ${p.name} registered with MoR${p.rrn ? `, RRN ${p.rrn}` : ''}`);
+    }
+    return p ? this.get(ctx, p.invoice_id) : out;
   }
 
   /**
@@ -958,6 +1062,29 @@ export class InvoicesService {
       actorId: ctx.user?.sub, client: ctx.client,
     });
     return saved;
+  }
+
+  async getCustomerStoreCredit(ctx: CatalogContext, customerId: string) {
+    const { conn, scope } = await this.open(ctx);
+    const [c] = await conn.query(`SELECT id, company_id, branch_id FROM contacts WHERE id = $1`, [customerId]);
+    if (!c || !isVisible(scope, c.company_id, c.branch_id)) throw new NotFoundException('That customer was not found');
+    const params: unknown[] = [customerId];
+    const where = ['sc.customer_id = $1'];
+    const f = companyFilter(scope, 'sc', 2);
+    if (f) { params.push(f.param); where.push(f.sql); }
+    const [sum] = await conn.query(
+      `SELECT COALESCE(SUM(sc.amount), 0)::float8 AS balance FROM customer_store_credits sc WHERE ${where.join(' AND ')}`,
+      params,
+    );
+    const entries = await conn.query(
+      `SELECT sc.id, sc.amount::float8 AS amount, sc.source_type, sc.source_id, sc.reference, sc.note, sc.created_at
+       FROM customer_store_credits sc
+       WHERE ${where.join(' AND ')}
+       ORDER BY sc.created_at DESC
+       LIMIT 50`,
+      params,
+    );
+    return { customer_id: customerId, balance: n2(Number(sum?.balance ?? 0)), entries };
   }
 
   private rethrow(e: unknown): never {

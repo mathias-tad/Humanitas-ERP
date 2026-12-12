@@ -15,7 +15,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 44 | 6 | 38 | 14% |
-| 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 30 | 21 | 59% |
+| 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 65 | 1 | 64 | 2% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1453** | **707** | **746** | **49%** |
+| **TOTAL** | **1453** | **710** | **743** | **49%** |
 
 ---
 
@@ -387,11 +387,11 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Cryptographic hash generation and QR code fiscalization complying with global tax authorities (Ethiopian ERCA / Ministry of Revenues, Saudi ZATCA Phase 2, European PEPPOL / Factur-X, Latin America CFDI).
   - [ ] Tamper-proof digital invoice signature (UBL 2.1 XML / PDF-A3) with digital certificates.
   - [ ] Automated background transmission to government tax clearance portals with retry queues.
-- [ ] **Credit Notes, Customer Returns & Refunds**:
-  - [ ] Return Merchandise Authorization (RMA) workflow with inspection, restock, or scrap routing.
+- [x] **Credit Notes, Customer Returns & Refunds**:
+  - [x] Return Merchandise Authorization (RMA/2026/00001 per company and year) workflow with inspection, restock, scrap (via ScrapService), or replacement delivery routing, return window and optional approval in Sales Settings, and Inventory `return_in` transfer on approval (web + mobile).
   - [x] Credit notes (RINV/2026/00001) from a posted invoice: all or part of each line, never more than was invoiced less earlier credit notes, with the reason MoR prints; posting takes it off what the customer owes (Reversed when it covers the whole invoice); what is left is refunded; an invoiced order cannot be cancelled before its invoices are credited.
   - [x] Payments (PAY/2026/00001) as MoR sales receipts state them: amount never more than what is due, date, payment mode, transaction / cheque / CPO number, bank, collector, balance before, remaining and FULL/PARTIAL coverage; partially paid and paid states; payments are cancelled with a reason, never edited or deleted, and never once MoR gave a receipt number (web + mobile).
-  - [ ] Instant customer refund processing via original payment method or store credit voucher.
+  - [x] Instant customer refund processing via original payment method (Cash, Bank Transfer, Telebirr, M-Pesa, Cheque/CPO) or store credit voucher (customer credit balance shown on customer & invoice payment form, redeemable on later invoices via Invoicing).
 - [x] **Sales Commission & Representative Performance**:
   - [x] Multi-tier commission plans based on gross sales, gross margin profit, or product category accelerators: plans pay on invoiced revenue, on payments received in the period, or on gross margin; progressive tiers (from 0, no gaps, only the last open-ended) with per-invoice tier crossings that add up to the period total; product-category multipliers; monthly or quarterly; quotas per salesperson. Debit notes add, credit notes take back.
   - [x] Split commissions across account executives, sales engineers, and territory managers: up to 5 active users of the order's company per order, adding up to 100%; without a split the invoice's salesperson gets 100%; salespeople see the splits of their own orders.
@@ -1711,7 +1711,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 
 ## 39. 🧾 Ethiopian MoR E-Invoicing (EIMS) Compliance (`/settings/e-invoicing`)
 
-> Real-time registration of every invoice, memo and receipt with the Ministry of Revenues, built to pass MoR accreditation (Directive No. 1142) and the INSA cybersecurity audit. Shared by Sales, POS, Invoicing, Online Store and Accounting. Design reference: `docs/eims/EIMS_REFERENCE.md` (AGENTS.md rule 28).
+> Registration of every invoice, memo and receipt with the Ministry of Revenues (sent by a user with Send to MoR; only Point of Sale may send automatically, when switched on), built to pass MoR accreditation (Directive No. 1142) and the INSA cybersecurity audit. Shared by Sales, POS, Invoicing, Online Store and Accounting. Design reference: `docs/eims/EIMS_REFERENCE.md` (AGENTS.md rule 28).
 
 - [ ] **Master Data & Catalog Fields**:
   - [x] MoR master data code lists (units, tax codes, withholding codes, transaction and document types, cancellation reasons, currencies, regions, source types, payment modes, business sizes) stored as data so MoR additions need no code change.
@@ -1745,9 +1745,9 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] MoR worked examples as unit tests; banker's rounding (half to even), which MoR requires (error 7012, confirmed by a live integration).
   - [ ] Line-tax spreading confirmed against the MoR sandbox (EIMS_REFERENCE.md §8 Q3).
 - [ ] **Receipts & Withholding**:
-  - [x] Sales receipts (CRV) for full and partial payments, several per invoice, rejecting overpayment; every CRV references the IRN and stores MoR's RRN; payments made while the invoice waited are sent once it is registered.
+  - [x] Sales receipts (CRV) for full and partial payments, several per invoice, rejecting overpayment; every CRV references the IRN and stores MoR's RRN; `Telebirr` and `M-Pesa` map to `MOBILE`; `Store Credit` payments stay `not_required` and never raise a MoR receipt.
   - [ ] Withholding receipts and withholding certificates.
-  - [x] Receipts raised automatically when a payment is registered on an invoice (Sales and Invoicing).
+  - [x] Payments on an invoice wait in `ready` until sent to MoR via `send_einvoices` (once the invoice has an IRN), or auto-send for POS when `auto_send_pos` is enabled.
   - [ ] Receipts from POS payments.
 - [ ] **Cancellation & Corrections**:
   - [x] Cancellation at MoR with the reason code (1-4; 4 needs a remark), refused while the invoice has payments or credit notes (cancel_einvoices).
@@ -1755,10 +1755,10 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Registered documents are immutable (database triggers on invoices, lines and payments); posted lines never change; corrections only by credit memo or cancellation.
 - [ ] **Offline Resilience**:
   - [x] WORM outbox: append-only (no delete, payload never changes — database trigger), HMAC-SHA256 over each queued document with its own key and checked before every send, automatic retry with backoff (1, 2, 4… up to 60 minutes, 10 tries) every minute on the worker, a queue tab with MoR's answers and Retry.
-  - [x] Sent to MoR the moment it is posted; the WORM queue only when MoR itself fails (no answer, 5xx, timeout, or no IRN returned). A MoR refusal or a fault on our side is never queued: posting rolls back and shows MoR's error code, MoR's own detail and the fix; IRN and QR only ever come from MoR.
+  - [x] Manual sending (`ready` on post → single/bulk `Send to MoR` with `send_einvoices`, or automatic for POS when `auto_send_pos` is enabled); the WORM queue only receives documents a user started sending (or POS auto-sent) when MoR does not answer. Refused documents stay posted as `refused` with MoR's code and detail (and can be reset to draft if unpaid); IRN and QR only ever come from MoR.
   - [ ] POS keeps selling while MoR is unreachable, shows pending documents clearly, and prints the final receipt only after the IRN arrives.
 - [ ] **Printing & Delivery to Buyers**:
-  - [x] A4 invoice, credit note and cash receipt voucher in the MoR layout (Amharic and English labels, Gregorian and Ethiopian dates, IRN/RRN, system number, QR code, seller and buyer blocks, 10-column lines, MoR totals block, total in words, payment method; NOT REGISTERED WITH MoR until registered); print or save as PDF (web).
+  - [x] A4 invoice, credit note and cash receipt voucher in the MoR layout (Amharic and English labels, Gregorian and Ethiopian dates, IRN/RRN, system number, QR code, seller and buyer blocks, 10-column lines, MoR totals block, total in words, payment method; "Not registered with MoR – not a valid tax invoice" and no QR code until registered); print or save as PDF (web).
   - [ ] Thermal (58/80 mm) layout.
   - [ ] Registered documents sent to the buyer by email, SMS or WhatsApp, and printed on request.
 - [ ] **Error Handling**:

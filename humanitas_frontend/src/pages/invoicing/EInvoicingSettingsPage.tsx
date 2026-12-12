@@ -57,6 +57,7 @@ export default function EInvoicingSettingsPage() {
       tax_account: settings.data.tax_account, seller_is_government: settings.data.seller_is_government, business_size: settings.data.business_size ?? '',
       system_type: settings.data.system_type, environment: settings.data.environment, base_url: settings.data.base_url, sandbox_url: settings.data.sandbox_url ?? '',
       api_timeout_seconds: settings.data.api_timeout_seconds,
+      auto_send_pos: !!settings.data.auto_send_pos,
     });
     setForm(f);
     setSecrets({});
@@ -75,7 +76,7 @@ export default function EInvoicingSettingsPage() {
       Object.assign(body, { seller_vat_registered_on: form.seller_vat_registered_on || null, tax_account: form.tax_account, seller_is_government: form.seller_is_government,
         business_size: form.business_size || null, system_type: form.system_type });
     } else {
-      Object.assign(body, { environment: form.environment, base_url: form.base_url, sandbox_url: form.sandbox_url || null, api_timeout_seconds: Number(form.api_timeout_seconds) });
+      Object.assign(body, { environment: form.environment, base_url: form.base_url, sandbox_url: form.sandbox_url || null, api_timeout_seconds: Number(form.api_timeout_seconds), auto_send_pos: !!form.auto_send_pos });
       for (const [k, v] of Object.entries(secrets)) if (v !== '' && v !== null) body[k] = v;
     }
     save.mutateAsync(body).then(() => toast.success('Saved')).catch((e) => toast.error(errorMessage(e)));
@@ -95,7 +96,7 @@ export default function EInvoicingSettingsPage() {
           <div className="ml-auto flex items-center gap-2">
             <Label htmlFor="eims-enabled">E-invoicing</Label>
             <Switch id="eims-enabled" checked={s.enabled} disabled={save.isPending}
-              onCheckedChange={(v) => save.mutateAsync({ enabled: v }).then(() => toast.success(v ? 'E-invoicing is on: posted invoices go to MoR' : 'E-invoicing is off')).catch((e) => toast.error(errorMessage(e)))} />
+              onCheckedChange={(v) => save.mutateAsync({ enabled: v }).then(() => toast.success(v ? 'E-invoicing is on: posted documents are ready to send to MoR' : 'E-invoicing is off')).catch((e) => toast.error(errorMessage(e)))} />
           </div>
         )}
       </div>
@@ -181,6 +182,13 @@ export default function EInvoicingSettingsPage() {
               <Label htmlFor="eims-sandbox">Sandbox address</Label>
               <Input id="eims-sandbox" value={String(form.sandbox_url ?? '')} disabled={!canManage} placeholder="Given by MoR for testing" onChange={(e) => set('sandbox_url', e.target.value)} />
             </div>
+            <div className="flex items-center justify-between gap-3 rounded-md border p-3 md:col-span-2">
+              <div>
+                <Label htmlFor="eims-auto-send-pos">Send Point of Sale receipts and invoices to MoR automatically</Label>
+                <p className="text-xs text-muted-foreground">When off, POS orders wait like regular invoices until a user clicks Send to MoR. Turn on only for live Point of Sale checkouts.</p>
+              </div>
+              <Switch id="eims-auto-send-pos" checked={!!form.auto_send_pos} disabled={!canManage} onCheckedChange={(v) => set('auto_send_pos', v)} />
+            </div>
             <div className="md:col-span-2">
               <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><KeyRound className="h-4 w-4" /> MoR credentials</h3>
               <p className="mb-2 text-xs text-muted-foreground">Stored encrypted and never shown again. Leave a field empty to keep the saved value.</p>
@@ -246,7 +254,7 @@ export default function EInvoicingSettingsPage() {
                         <TableCell><Link className="font-medium text-primary hover:underline" to={`/invoicing/invoices/${w.id}`}>{invoiceTitle(w)}</Link></TableCell>
                         <TableCell>{w.customer_name}</TableCell>
                         <TableCell className="text-right tabular-nums">{money(w.amount_total)}</TableCell>
-                        <TableCell><Badge variant="outline" className={w.eims_status === 'failed' ? 'text-destructive' : 'text-amber-700'}>{EIMS_LABELS[w.eims_status]}</Badge></TableCell>
+                        <TableCell><Badge variant="outline" className={(w.eims_status === 'failed' || w.eims_status === 'refused') ? 'text-destructive' : 'text-amber-700'}>{EIMS_LABELS[w.eims_status]}</Badge></TableCell>
                         <TableCell className="text-xs">
                           {w.eims_error_message}
                           {w.next_attempt_at && w.outbox_status === 'pending' && <span className="block text-muted-foreground">Try {(w.attempts ?? 0) + 1} at {new Date(w.next_attempt_at).toLocaleTimeString()}</span>}

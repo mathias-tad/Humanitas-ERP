@@ -143,6 +143,24 @@ class InvoicingRepository {
     }
   }
 
+  Future<InvoiceDetail> sendEinvoice(String id) async {
+    try {
+      final res = await _apiClient.dio.post('/invoicing/invoices/$id/einvoice/send', data: const <String, dynamic>{});
+      return InvoiceDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not send e-invoice to MoR');
+    }
+  }
+
+  Future<InvoiceDetail> sendPaymentEinvoice(String paymentId) async {
+    try {
+      final res = await _apiClient.dio.post('/invoicing/payments/$paymentId/einvoice/send', data: const <String, dynamic>{});
+      return InvoiceDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not send receipt to MoR');
+    }
+  }
+
   Future<PaymentPrintData> getPaymentPrintData(String paymentId) async {
     try {
       final res = await _apiClient.dio.get('/invoicing/payments/$paymentId/print');

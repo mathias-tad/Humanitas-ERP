@@ -4,6 +4,7 @@ import '../../../core/providers/providers.dart';
 import '../models/sales_models.dart';
 import '../models/sales_report_models.dart';
 import '../models/sales_commission_models.dart';
+import '../models/sales_return_models.dart';
 import '../repositories/sales_repository.dart';
 
 final salesRepositoryProvider = Provider<SalesRepository>((ref) => SalesRepository(ref.watch(apiClientProvider)));
@@ -67,4 +68,12 @@ final salesTopProvider = FutureProvider.autoDispose<SalesTopReport>(
 
 final salesCommissionLeaderboardProvider = FutureProvider.autoDispose.family<CommissionLeaderboardResponse, ({String? periodKey, String periodType})>(
   (ref, q) => ref.watch(salesRepositoryProvider).getCommissionLeaderboard(periodKey: q.periodKey, periodType: q.periodType),
+);
+
+final salesReturnsProvider = FutureProvider.autoDispose.family<List<SalesReturnRow>, String?>(
+  (ref, state) => ref.watch(salesRepositoryProvider).listReturns(state: state),
+);
+
+final salesReturnDetailProvider = FutureProvider.autoDispose.family<SalesReturnRow, String>(
+  (ref, id) => ref.watch(salesRepositoryProvider).getReturn(id),
 );

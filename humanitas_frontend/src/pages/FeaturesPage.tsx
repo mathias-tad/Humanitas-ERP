@@ -195,8 +195,9 @@ export default function FeaturesPage() {
                 "Sales Intelligence & Executive Reports (web + mobile): period-over-period revenue trends, quotation-to-order conversion funnel, aged receivables (Current, 1-30, 31-60, 61-90, 90+ days), top customers, top products with margin, and regional revenue breakdown with CSV export",
                 "Sales Commission & Representative Performance (web + mobile): multi-tier plans (invoiced, paid, or gross margin with category accelerators), order commission splits (up to 5 reps totaling 100%), period freeze & payouts, and live quota-attainment leaderboard",
                 "Subscriptions & Recurring Invoicing (web + mobile): subscription plans (weekly/monthly/quarterly/annual), automatic invoice generation on schedule, upsell/downsell with prorated MRR tracking, pause/resume/renew lifecycle, MRR/ARR dashboard with charts and CSV export",
+                "Customer Returns (RMA/2026/00001), Inspection & Store Credit (web + mobile): return window & approval settings, Inventory return transfer, line-level inspection (restock, scrap, replacement), credit notes, instant refunds (Cash, Bank Transfer, Telebirr, M-Pesa, Cheque/CPO), and redeemable customer store credit",
                 "Credit limit validation and customer account aging receivables reports",
-                "Statutory electronic invoice generation with QR code and tax compliance",
+                "Statutory Ethiopian MoR e-invoicing with manual Send to MoR (single & bulk), POS auto-send toggle, WORM outbox, QR code (hidden until registered) and Store Credit exclusion",
                 "Delivery note dispatch and automated billing integration with General Ledger"
             ]
         },

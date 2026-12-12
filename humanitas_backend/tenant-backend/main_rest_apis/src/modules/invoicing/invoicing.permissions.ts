@@ -37,6 +37,8 @@ export const EIMS_PERMISSIONS = {
   view: 'view_einvoicing',
   /** Onboarding, credentials, certificate, lock / re-open, test connection. */
   manage: 'manage_einvoicing',
+  /** Manually send posted invoices, credit notes, and payment receipts to MoR. */
+  send: 'send_einvoices',
   /** Re-send a document MoR refused (after fixing it) or did not answer. */
   retry: 'retry_einvoices',
   /** Cancel a registered document at MoR with a reason code. */

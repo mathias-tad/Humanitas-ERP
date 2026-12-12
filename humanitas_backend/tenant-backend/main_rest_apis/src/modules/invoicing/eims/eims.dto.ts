@@ -6,6 +6,9 @@ export class UpdateEimsSettingsDto {
   @IsOptional() @IsBoolean()
   enabled?: boolean;
 
+  @IsOptional() @IsBoolean()
+  auto_send_pos?: boolean;
+
   @IsOptional() @IsIn(['sandbox', 'production'])
   environment?: 'sandbox' | 'production';
 

@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DatabaseModule } from '../database/database.module';
 import { Tenant } from '../auth/entities/tenant.entity';
-import { EimsController, InvoicePaymentsController, InvoicesController, InvoicingSettingsController } from './invoicing.controller';
+import { CustomerStoreCreditController, EimsController, InvoicePaymentsController, InvoicesController, InvoicingSettingsController } from './invoicing.controller';
 import { InvoicesService } from './invoices.service';
 import { TaxClient } from './tax.client';
 import { EimsService } from './eims/eims.service';
@@ -19,7 +19,7 @@ import { EimsCron } from './eims/eims.cron';
  */
 @Module({
   imports: [DatabaseModule, TypeOrmModule.forFeature([Tenant])],
-  controllers: [InvoicesController, InvoicePaymentsController, InvoicingSettingsController, EimsController],
+  controllers: [InvoicesController, InvoicePaymentsController, InvoicingSettingsController, CustomerStoreCreditController, EimsController],
   providers: [
     InvoicesService, TaxClient, EimsService, EimsCron,
     { provide: EimsSecrets, useFactory: () => new EimsSecrets(process.env) },

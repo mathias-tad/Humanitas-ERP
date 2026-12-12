@@ -5,6 +5,7 @@ import type { CatalogContext } from '../../common/records/record-context';
 import type { Queryable } from '../../common/records/record-scope';
 import type { HookConnection } from '../../common/modules/module-hooks.service';
 import { TransfersService } from '../inventory/transfers.service';
+import { ScrapService } from '../inventory/scrap.service';
 import { SalesOrdersService } from '../sales/sales.service';
 import { SalesInvoicingService } from '../sales/sales-invoicing.service';
 import { allocateDelivered, isOpenTransfer, remainingMoves, type OrderGoodsLine } from './sale-stock.rules';
@@ -39,6 +40,7 @@ export class SaleStockService {
     private readonly transfers: TransfersService,
     private readonly orders: SalesOrdersService,
     @Optional() private readonly invoicing?: SalesInvoicingService,
+    @Optional() private readonly scrap?: ScrapService,
   ) {}
 
   private note(ctx: CatalogContext, orderId: string, summary: string, payload?: Row) {
@@ -161,6 +163,24 @@ export class SaleStockService {
 
   /** A delivery or a return of an order is done: delivered quantities, then a backorder for the rest. */
   async onTransferDone(ctx: CatalogContext, conn: HookConnection, transferId: string) {
+    // Also mark any linked RMA as received when its return_in transfer finishes.
+    const [rma] = await conn.query(
+      `SELECT id, state FROM sales_returns WHERE return_transfer_id = $1 LIMIT 1`,
+      [transferId],
+    );
+    if (rma && rma.state === 'approved') {
+      const doneMoves: Row[] = await conn.query(
+        `SELECT product_id, COALESCE(SUM(quantity), 0)::float8 AS qty FROM inventory_moves WHERE transfer_id = $1 AND state = 'done' GROUP BY product_id`,
+        [transferId],
+      );
+      const qtyByProd = new Map(doneMoves.map((m) => [String(m.product_id), Number(m.qty)]));
+      const rLines: Row[] = await conn.query(`SELECT id, product_id, quantity FROM sales_return_lines WHERE return_id = $1`, [rma.id]);
+      for (const rl of rLines) {
+        const rec = Math.min(Number(rl.quantity), qtyByProd.get(String(rl.product_id)) ?? Number(rl.quantity));
+        await conn.query(`UPDATE sales_return_lines SET received_qty = $2 WHERE id = $1`, [rl.id, rec]);
+      }
+      await conn.query(`UPDATE sales_returns SET state = 'received', received_at = now(), updated_at = now() WHERE id = $1`, [rma.id]);
+    }
     const [link] = await conn.query(`SELECT sale_order_id FROM sale_order_deliveries WHERE transfer_id = $1`, [transferId]);
     if (!link) return;
     const orderId = String(link.sale_order_id);
@@ -283,5 +303,133 @@ export class SaleStockService {
     const delivery = await this.deliver(ctx, conn, order, { warehouseId: warehouseId ?? null });
     if (!delivery) throw new BadRequestException('Everything on this order is delivered (or it only has services)');
     return this.forOrder(ctx, orderId);
+  }
+
+  /** RMA approved -> create return_in transfer into the company/branch warehouse. */
+  async onReturnApproved(
+    ctx: CatalogContext,
+    conn: HookConnection,
+    rma: { id: string; name: string; customer_id: string; customer_name: string; sale_order_id: string | null; company_id: string | null; branch_id: string | null },
+    lines: { id: string; product_id: string; quantity: number }[],
+  ) {
+    if (!lines.length) return;
+    const wh = await this.warehouseFor(conn, rma.company_id, rma.branch_id);
+    if (!wh) return;
+    const tr = (await this.transfers.create(ctx, {
+      transfer_type: 'return_in',
+      origin: rma.name,
+      partner_contact_id: rma.customer_id,
+      partner_name: rma.customer_name,
+      to_warehouse_id: wh.id,
+      company_id: rma.company_id ?? undefined,
+      branch_id: rma.branch_id ?? undefined,
+      moves: lines.map((l) => ({ product_id: l.product_id, quantity: l.quantity })),
+    } as never)) as Row;
+    await conn.query(`UPDATE sales_returns SET return_transfer_id = $2, updated_at = now() WHERE id = $1`, [rma.id, tr.id]);
+    if (rma.sale_order_id) {
+      await conn.query(
+        `INSERT INTO sale_order_deliveries (sale_order_id, transfer_id, is_backorder, company_id, branch_id, created_by)
+         VALUES ($1, $2, false, $3, $4, $5) ON CONFLICT DO NOTHING`,
+        [rma.sale_order_id, tr.id, rma.company_id, rma.branch_id, ctx.user?.sub ?? null],
+      );
+    }
+  }
+
+  /** RMA inspected -> scrap damaged lines via ScrapService only once the return transfer is done. */
+  async onReturnInspected(
+    ctx: CatalogContext,
+    conn: HookConnection,
+    rma: { id: string; name: string; customer_id: string; customer_name: string; sale_order_id: string | null; return_transfer_id: string | null; company_id: string | null; branch_id: string | null },
+    lines: { id: string; product_id: string; restock_qty: number; scrap_qty: number; replace_qty: number }[],
+    reason: string,
+  ): Promise<string | null> {
+    const scrapLines = lines.filter((l) => l.scrap_qty > 0);
+    if (!scrapLines.length || !this.scrap) return null;
+    // Without a return transfer the goods never came into stock (no warehouse at approval): nothing to scrap,
+    // and scrapping from a stock location would remove other goods.
+    if (!rma.return_transfer_id) return null;
+
+    const [tr] = await conn.query(`SELECT name, state FROM inventory_transfers WHERE id = $1`, [rma.return_transfer_id]);
+    if (!tr || tr.state !== 'done') {
+      return `Cannot scrap returned goods before return transfer ${tr?.name ?? rma.return_transfer_id} is done`;
+    }
+
+    // Scrap from where the returned goods were put away.
+    const [mv] = await conn.query(
+      `SELECT to_location_id FROM inventory_moves WHERE transfer_id = $1 AND to_location_id IS NOT NULL LIMIT 1`,
+      [rma.return_transfer_id],
+    );
+    let locId: string | null = mv?.to_location_id ? String(mv.to_location_id) : null;
+    if (!locId) {
+      const wh = await this.warehouseFor(conn, rma.company_id, rma.branch_id);
+      if (wh) {
+        const [loc] = await conn.query(
+          `SELECT id FROM inventory_locations WHERE warehouse_id = $1 AND usage = 'internal' AND NOT COALESCE(is_staging, false) ORDER BY created_at LIMIT 1`,
+          [wh.id],
+        );
+        locId = loc?.id ? String(loc.id) : null;
+      }
+    }
+    if (!locId) return 'No internal stock location found to scrap returned goods';
+
+    for (const l of scrapLines) {
+      await this.scrap.create(ctx, {
+        product_id: l.product_id,
+        location_id: locId,
+        quantity: l.scrap_qty,
+        reason: reason === 'damaged' ? 'damaged' : 'defective',
+        notes: `RMA ${rma.name}`,
+      } as never);
+    }
+    return null;
+  }
+
+  /** RMA resolved as replacement -> create replacement delivery and link to order if present. */
+  async onReturnResolved(
+    ctx: CatalogContext,
+    conn: HookConnection,
+    rma: { id: string; name: string; customer_id: string; customer_name: string; sale_order_id: string | null; company_id: string | null; branch_id: string | null },
+    lines: { id: string; product_id: string; replace_qty: number }[],
+  ) {
+    const replaceLines = lines.filter((l) => l.replace_qty > 0);
+    if (!replaceLines.length) return;
+    const wh = await this.warehouseFor(conn, rma.company_id, rma.branch_id);
+    if (!wh) return;
+    const rep = (await this.transfers.create(ctx, {
+      transfer_type: 'delivery',
+      origin: `${rma.name} (Replacement)`,
+      partner_contact_id: rma.customer_id,
+      partner_name: rma.customer_name,
+      from_warehouse_id: wh.id,
+      company_id: rma.company_id ?? undefined,
+      branch_id: rma.branch_id ?? undefined,
+      moves: replaceLines.map((l) => ({ product_id: l.product_id, quantity: l.replace_qty })),
+    } as never)) as Row;
+    await conn.query(`UPDATE sales_returns SET replacement_transfer_id = $2, updated_at = now() WHERE id = $1`, [rma.id, rep.id]);
+    if (rma.sale_order_id) {
+      await conn.query(
+        `INSERT INTO sale_order_deliveries (sale_order_id, transfer_id, is_backorder, company_id, branch_id, created_by)
+         VALUES ($1, $2, false, $3, $4, $5) ON CONFLICT DO NOTHING`,
+        [rma.sale_order_id, rep.id, rma.company_id, rma.branch_id, ctx.user?.sub ?? null],
+      );
+    }
+  }
+
+  /** RMA cancelled after approve -> cancel open return transfer, or refuse if already done. */
+  async onReturnCancelled(
+    ctx: CatalogContext,
+    conn: HookConnection,
+    rma: { id: string; name: string; return_transfer_id: string | null },
+  ): Promise<string | null> {
+    if (!rma.return_transfer_id) return null;
+    const [tr] = await conn.query(`SELECT id, name, state FROM inventory_transfers WHERE id = $1`, [rma.return_transfer_id]);
+    if (!tr) return null;
+    if (tr.state === 'done') {
+      return `Cannot cancel RMA: return transfer ${tr.name} is already done`;
+    }
+    if (tr.state !== 'cancel') {
+      await this.transfers.cancel(ctx, String(tr.id));
+    }
+    return null;
   }
 }

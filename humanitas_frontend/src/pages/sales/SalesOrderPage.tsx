@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Check, Copy, Heading, ListPlus, Loader2, Lock, LockOpen, Plus, Printer, Save, Send, StickyNote, Trash2, Undo2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Copy, Heading, ListPlus, Loader2, Lock, LockOpen, Plus, Printer, RotateCcw, Save, Send, StickyNote, Trash2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -331,6 +331,11 @@ export default function SalesOrderPage() {
           <Button variant="outline" onClick={() => window.open(`/sales/orders/${o.id}/print?auto=1`, '_blank', 'noopener,noreferrer')} disabled={busy || dirty}
             title={dirty ? 'Save your changes first: the printout shows the saved order' : 'Print or save as PDF'}>
             <Printer className="mr-1 h-4 w-4" /> Print
+          </Button>
+        )}
+        {!isNew && o && confirmed && hasPermission('view_returns') && (
+          <Button asChild variant="outline">
+            <Link to={`/sales/returns?sale_order_id=${o.id}&customer_id=${o.customer_id}`}><RotateCcw className="mr-1 h-4 w-4" /> Returns</Link>
           </Button>
         )}
         {o && (state === 'draft' || state === 'cancel') && !o.confirmed_at && hasPermission('delete_sales_orders') && (

@@ -10,6 +10,7 @@ import { SalesReportsController } from './sales-reports.controller';
 import { SalesCommissionsController } from './sales-commissions.controller';
 import { SalesTemplatesController } from './sales-templates.controller';
 import { SubscriptionsController, SubscriptionPlansController } from './subscriptions.controller';
+import { SalesReturnsController } from './sales-returns.controller';
 import { SalesOrdersService } from './sales.service';
 import { SalesTaxClient } from './sales-tax.client';
 import { SalesInvoicingService } from './sales-invoicing.service';
@@ -18,6 +19,7 @@ import { SalesCommissionsService } from './sales-commissions.service';
 import { SalesTemplatesService } from './sales-templates.service';
 import { SubscriptionsService } from './subscriptions.service';
 import { SubscriptionsScheduler } from './subscriptions.scheduler';
+import { SalesReturnsService } from './sales-returns.service';
 
 /**
  * Sales (featureslist §4). Depends on Products, Contacts and Invoicing (module map, rule 30): it
@@ -30,12 +32,12 @@ import { SubscriptionsScheduler } from './subscriptions.scheduler';
   imports: [DatabaseModule, TypeOrmModule.forFeature([Tenant]), ProductsModule, InvoicingModule, forwardRef(() => NotificationsModule)],
   controllers: [
     SalesOrdersController, SalesSettingsController, SalesReportsController, SalesCommissionsController, SalesTemplatesController,
-    SubscriptionsController, SubscriptionPlansController,
+    SubscriptionsController, SubscriptionPlansController, SalesReturnsController,
   ],
   providers: [
     SalesOrdersService, SalesTaxClient, SalesInvoicingService, SalesReportsService, SalesCommissionsService, SalesTemplatesService,
-    SubscriptionsService, SubscriptionsScheduler,
+    SubscriptionsService, SubscriptionsScheduler, SalesReturnsService,
   ],
-  exports: [SalesOrdersService, SalesInvoicingService, SalesReportsService, SalesCommissionsService, SubscriptionsService],
+  exports: [SalesOrdersService, SalesInvoicingService, SalesReportsService, SalesCommissionsService, SubscriptionsService, SalesReturnsService],
 })
 export class SalesModule {}

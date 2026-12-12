@@ -86,7 +86,7 @@ export function transactionTypeProblem(tt: string, sellerIsGovernment: boolean, 
 export const TAX_CODES = ['VAT15', 'VAT0', 'VATEX', 'TOT2', 'TOT10'] as const;
 
 /** MoR payment modes (master data 'payment_mode', EIMS_REFERENCE.md §2). */
-export const PAYMENT_MODES = ['CASH', 'CHEQUE', 'CPO', 'Local Bank Transfer', 'SWIFT', 'Wire Transfer', 'Letter of Credit', 'Card'] as const;
+export const PAYMENT_MODES = ['CASH', 'CHEQUE', 'CPO', 'Local Bank Transfer', 'Telebirr', 'M-Pesa', 'Store Credit', 'SWIFT', 'Wire Transfer', 'Letter of Credit', 'Card'] as const;
 /** MoR cancellation reasons (master data 'cancellation_reason'); 4 needs a remark. */
 export const CANCEL_REASONS: Record<number, string> = { 1: 'Duplicate', 2: 'Data entry mistake', 3: 'Order cancelled', 4: 'Other' };
 
