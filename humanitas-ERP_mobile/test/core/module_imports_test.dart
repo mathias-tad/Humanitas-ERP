@@ -43,6 +43,26 @@ void main() {
       );
     });
 
+    test('purchasing never imports inventory, sales or invoicing', () {
+      expect(
+        _findDisallowedDirectives(
+          'lib/features/purchasing',
+          RegExp(r'(?:^|/)(?:features/)?(?:inventory|sales|invoicing)(?:/|$)'),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('inventory never imports purchasing', () {
+      expect(
+        _findDisallowedDirectives(
+          'lib/features/inventory',
+          RegExp(r'(?:^|/)(?:features/)?purchasing(?:/|$)'),
+        ),
+        isEmpty,
+      );
+    });
+
     test('sales never imports inventory', () {
       expect(
         _findDisallowedDirectives(

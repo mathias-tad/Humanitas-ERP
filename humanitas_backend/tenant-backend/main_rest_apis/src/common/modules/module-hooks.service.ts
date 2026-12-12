@@ -37,6 +37,18 @@ export interface HookEvents {
   'sale.cancel': { tenantId: string; conn: HookConnection; orderId: string; orderName: string };
   /** A sales order was cancelled. */
   'sale.cancelled': { tenantId: string; ctx: CatalogContext; conn: HookConnection; orderId: string; orderName: string };
+  /** A request for quotation was confirmed as a purchase order (Purchasing). The Purchasing-Inventory bridge creates its receipt. */
+  'purchase.confirmed': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    order: { id: string; name: string; vendor_id: string; vendor_name: string; date_planned: string | null; warehouse_id: string | null;
+      company_id: string | null; branch_id: string | null };
+    lines: { id: string; product_id: string; name: string; quantity: number; qty_received: number; unit_price: number; discount_percent: number;
+      product_type: string | null }[];
+  };
+  /** A purchase order is about to be cancelled (veto: e.g. its goods already arrived). */
+  'purchase.cancel': { tenantId: string; conn: HookConnection; orderId: string; orderName: string };
+  /** A purchase order was cancelled. */
+  'purchase.cancelled': { tenantId: string; ctx: CatalogContext; conn: HookConnection; orderId: string; orderName: string };
   /**
    * An invoice or credit note was created, changed, posted, reset, cancelled, deleted, paid or
    * credited (Invoicing). sourceModel/sourceId name the document it was made from (Sales: an

@@ -190,6 +190,11 @@ const QuotationTemplatePage = lazy(() => import("./pages/sales/QuotationTemplate
 const SalesSettingsPage = lazy(() => import("./pages/sales/SalesSettingsPage"));
 const SubscriptionsPage = lazy(() => import("./pages/sales/SubscriptionsPage"));
 const SubscriptionPage = lazy(() => import("./pages/sales/SubscriptionPage"));
+const PurchaseOrdersPage = lazy(() => import("./pages/purchasing/PurchaseOrdersPage"));
+const PurchaseOrderPage = lazy(() => import("./pages/purchasing/PurchaseOrderPage"));
+const PurchaseOrderPrintPage = lazy(() => import("./pages/purchasing/PurchaseOrderPrintPage"));
+const VendorPricesPage = lazy(() => import("./pages/purchasing/VendorPricesPage"));
+const PurchaseSettingsPage = lazy(() => import("./pages/purchasing/PurchaseSettingsPage"));
 const InvoicesPage = lazy(() => import("./pages/invoicing/InvoicesPage"));
 const InvoicePage = lazy(() => import("./pages/invoicing/InvoicePage"));
 const InvoicingSettingsPage = lazy(() => import("./pages/invoicing/InvoicingSettingsPage"));
@@ -677,6 +682,7 @@ function AppRoutes() {
         <Route path="/products/settings" element={<PermissionRoute module="products" permission="view_product_settings"><ProductSettingsPage /></PermissionRoute>} />
         <Route path="/contacts" element={<PermissionRoute module="contacts" permission="view_contacts"><ContactsPage /></PermissionRoute>} />
         <Route path="/customers" element={<PermissionRoute module="contacts" permission="view_contacts"><CustomersPage /></PermissionRoute>} />
+        <Route path="/vendors" element={<PermissionRoute module="contacts" permission="view_contacts"><ContactsPage role="vendor" /></PermissionRoute>} />
         <Route path="/contacts/categories" element={<PermissionRoute module="contacts" permission="view_contact_categories"><ContactCategoriesPage /></PermissionRoute>} />
         <Route path="/crm" element={<Navigate to="/crm/opportunities" replace />} />
         <Route path="/crm/leads" element={<PermissionRoute module="crm" permission="view_crm_leads"><CrmLeadsPage /></PermissionRoute>} />
@@ -710,7 +716,17 @@ function AppRoutes() {
         <Route path="/inventory/valuation" element={<PermissionRoute module="inventory" permission="view_inventory_reports"><InventoryReportsPage initialTab="valuation" /></PermissionRoute>} />
         <Route path="/inventory/*" element={<ComingSoonModulePage moduleKey="inventory" />} />
 
-        <Route path="/purchasing" element={<ComingSoonModulePage moduleKey="purchasing" />} />
+        {/* Purchasing (featureslist §3): requests for quotation, purchase orders, vendor prices. */}
+        <Route path="/purchasing" element={<PermissionRoute module="purchasing" permission="view_purchase_orders"><PurchaseOrdersPage kind="rfqs" /></PermissionRoute>} />
+        <Route path="/purchasing/rfqs" element={<PermissionRoute module="purchasing" permission="view_purchase_orders"><PurchaseOrdersPage kind="rfqs" /></PermissionRoute>} />
+        <Route path="/purchasing/to-approve" element={<PermissionRoute module="purchasing" permission="view_purchase_orders"><PurchaseOrdersPage kind="to_approve" /></PermissionRoute>} />
+        <Route path="/purchasing/orders" element={<PermissionRoute module="purchasing" permission="view_purchase_orders"><PurchaseOrdersPage kind="orders" /></PermissionRoute>} />
+        <Route path="/purchasing/to-receive" element={<PermissionRoute module="purchasing" permission="view_purchase_orders"><PurchaseOrdersPage kind="to_receive" /></PermissionRoute>} />
+        <Route path="/purchasing/orders/new" element={<PermissionRoute module="purchasing" permission="create_purchase_orders"><PurchaseOrderPage /></PermissionRoute>} />
+        <Route path="/purchasing/orders/:id/print" element={<PermissionRoute module="purchasing" permission="view_purchase_orders"><PurchaseOrderPrintPage /></PermissionRoute>} />
+        <Route path="/purchasing/orders/:id" element={<PermissionRoute module="purchasing" permission="view_purchase_orders"><PurchaseOrderPage /></PermissionRoute>} />
+        <Route path="/purchasing/vendor-prices" element={<PermissionRoute module="purchasing" permission="view_vendor_prices"><VendorPricesPage /></PermissionRoute>} />
+        <Route path="/purchasing/settings" element={<PermissionRoute module="purchasing" permission="view_purchase_settings"><PurchaseSettingsPage /></PermissionRoute>} />
         <Route path="/purchasing/*" element={<ComingSoonModulePage moduleKey="purchasing" />} />
 
         <Route path="/sales" element={<PermissionRoute module="sales" permission="view_sales_orders"><SalesOrdersPage kind="quotations" /></PermissionRoute>} />

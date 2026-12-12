@@ -14,7 +14,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 0. System Architecture & Core | 75 | 75 | 0 | 100% |
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
-| 3. Purchasing & Vendor Management | 39 | 0 | 39 | 0% |
+| 3. Purchasing & Vendor Management | 44 | 6 | 38 | 14% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 30 | 21 | 59% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1448** | **701** | **747** | **48%** |
+| **TOTAL** | **1453** | **707** | **746** | **49%** |
 
 ---
 
@@ -312,6 +312,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 
 - [ ] **Vendor Directory & Portal**:
   - [ ] Vendor profiles, tax registration numbers, payment terms, contact directories, and bank accounts.
+  - [x] Vendor price lists (Odoo supplierinfo): price per vendor from a minimum quantity, vendor product code and name, lead time, validity dates and priority; requests for quotation are priced from them, else from the product cost (web; vendor marked automatically).
   - [ ] Vendor performance scorecard (on-time delivery rate, price competitiveness, quality pass rate).
 - [ ] **Purchase Requisitions (PR)**:
   - [ ] Internal employee/department purchase requests.
@@ -323,10 +324,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **Purchase Orders (PO)**:
   - [ ] 1-Click generation from approved PRs or winning RFQs.
   - [ ] Multi-currency POs with fixed exchange rates.
-  - [ ] Automated purchase order PDF generation and status lifecycle (`Draft` -> `Sent` -> `Confirmed` -> `Received` -> `Billed` -> `Closed`).
+  - [x] Purchase order / request PDF (A4, Amharic and English) and lifecycle `Draft` -> `Sent` -> (`To approve`) -> `Confirmed` -> `Received` -> `Locked`, on web and mobile.
+  - [ ] `Billed` status and closing from vendor bills (needs Vendor Bills).
+  - [x] Order approval from an amount (Purchasing Settings) with a To approve queue; Ethiopian VAT / turnover tax per line; payment terms from the vendor.
 - [ ] **Goods Receipt Notes (GRN)**:
   - [ ] Warehouse receipt recording with barcode/QR verification.
-  - [ ] Partial receipt support with back-order tracking.
+  - [x] Partial receipt support with back-order tracking (receipt made on confirmation through the Purchasing-Inventory bridge, received quantities on the order).
   - [ ] Quality inspection check before stock is moved to available inventory.
 - [ ] **Vendor Bills & Automated 3-Way Matching**:
   - [ ] **3-Way Matching Engine**: Validates quantities and prices across `PO` == `GRN` == `Vendor Bill`.
@@ -343,11 +346,13 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Vendor performance scorecard report (on-time delivery, price accuracy, quality).
   - [ ] Outstanding PO and back-order tracking report.
 - [ ] **Odoo-Parity & In-Context Additions**:
-  - [ ] Automatic RFQs from replenishment rules and make-to-order sales.
+  - [x] RFQs from replenishment rules: select the products to buy on the Replenishment page and get one request per preferred vendor.
+  - [ ] RFQs from make-to-order sales.
   - [ ] Purchase agreements: blanket orders and calls for tender; alternative RFQ comparison.
   - [ ] Vendor portal: vendors confirm POs, update delivery dates and upload invoices.
   - [ ] AI bill capture: OCR of vendor bills into draft bills matched to PO and receipt.
-  - [ ] Quick-create vendor and product from a PO line (§29); vendor call/email from the PO (§32).
+  - [x] Quick-create vendor and product from a PO line (§29).
+  - [ ] Vendor call/email from the PO (§32).
   - [ ] Automatic reminders to vendors before expected receipt dates; late-delivery alerts.
 
 ---

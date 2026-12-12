@@ -17,6 +17,10 @@ export interface SlotProps {
   /** Stock availability popover on each sales order product line (Inventory plugs into Sales). */
   /** counted: the order is confirmed, so its delivery already takes this quantity out of the forecast. */
   'sales.order.line.stock': { productId: string | null; quantity: number; warehouseId?: string | null; productType?: string | null; counted?: boolean };
+  /** Panels beside a purchase order's lines (the Purchasing-Inventory bridge adds Receipts). */
+  'purchasing.order.panels': { orderId: string; state: string };
+  /** Buttons for the products selected on the Replenishment page (Purchasing adds "Create requests for quotation"). */
+  'inventory.replenishment.actions': { needs: { product_id: string; quantity: number; warehouse_id?: string | null }[]; onDone?: () => void };
 }
 
 export interface SlotEntry<S extends keyof SlotProps> {

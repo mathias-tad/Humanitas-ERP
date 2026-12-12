@@ -22,6 +22,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
+import { useSlot } from '@/lib/moduleSlots';
 import { LoadMore } from '@/components/platform/InfiniteList';
 import { EntityPicker } from '@/components/platform/EntityPicker';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
@@ -80,6 +81,7 @@ export default function ReplenishmentPage() {
   const snooze = useSnoozeRule();
   const update = useUpdateRule();
   const remove = useDeleteRule();
+  const selectionActions = useSlot('inventory.replenishment.actions');
   const canOrder = hasPermission('order_replenishment');
   const canEdit = hasPermission('edit_reorder_rules');
 
@@ -132,6 +134,10 @@ export default function ReplenishmentPage() {
   ]);
 
   const rows = rules.rows;
+  const selectedNeeds = rows.filter((r) => selected.has(r.id) && r.route === 'buy').map((r) => ({
+    product_id: r.product_id, warehouse_id: r.warehouse_id,
+    quantity: quantities[r.id] && Number(quantities[r.id]) > 0 ? Number(quantities[r.id]) : Number(r.qty_to_order),
+  }));
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
   const toggle = (id: string) => setSelected((s) => {
     const next = new Set(s);
@@ -183,6 +189,10 @@ export default function ReplenishmentPage() {
         {canOrder && selected.size > 0 && (
           <Button size="sm" disabled={order.isPending} onClick={() => void orderLines([...selected])}><ShoppingCart className="mr-1 h-4 w-4" /> Order selected ({selected.size})</Button>
         )}
+        {/* Modules built on Inventory add their buttons here (Purchasing: requests for quotation for the selected "buy" rules). */}
+        {selected.size > 0 && selectionActions.map(({ id, Component }) => (
+          <Component key={id} needs={selectedNeeds} onDone={() => { setSelected(new Set()); setQuantities({}); }} />
+        ))}
       </div>
 
       {tab === 'suggestions' ? (

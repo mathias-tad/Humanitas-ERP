@@ -56,5 +56,6 @@ function missing(): string[] {
 describe('icon-only buttons (rule 24.28)', () => {
   it('every icon-only button has a hover description', () => {
     expect(missing()).toEqual([]);
-  });
+    // Reads every .tsx in src: on a slow disk this takes longer than the default 5 seconds.
+  }, 120_000);
 });

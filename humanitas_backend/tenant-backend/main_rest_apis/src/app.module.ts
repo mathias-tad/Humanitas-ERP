@@ -60,6 +60,8 @@ import { InventoryModule } from './modules/inventory/inventory.module';
 import { InvoicingModule } from './modules/invoicing/invoicing.module';
 import { SalesModule } from './modules/sales/sales.module';
 import { SaleStockModule } from './modules/sale-stock/sale-stock.module';
+import { PurchasingModule } from './modules/purchasing/purchasing.module';
+import { PurchaseStockModule } from './modules/purchase-stock/purchase-stock.module';
 import { ModuleHooksModule } from './common/modules/module-hooks.service';
 import { HrmsSurveysModule } from './modules/hrms-surveys/hrms-surveys.module';
 import { HrmsImportExportModule } from './modules/hrms-import-export/hrms-import-export.module';
@@ -197,6 +199,10 @@ dns.setDefaultResultOrder('ipv4first');
     SalesModule,
     // Sales <-> Inventory bridge (featureslist §28)
     SaleStockModule,
+    // Purchasing: requests for quotation, purchase orders, vendor prices (featureslist §3)
+    PurchasingModule,
+    // Purchasing <-> Inventory bridge: receipts (featureslist §3)
+    PurchaseStockModule,
     HrmsSurveysModule,
     HrmsImportExportModule,
     ApprovalsModule,

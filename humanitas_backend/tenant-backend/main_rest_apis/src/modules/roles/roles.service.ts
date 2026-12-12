@@ -38,6 +38,12 @@ import {
   SALES_MANAGER_PERMISSIONS,
 } from '../sales/sales.permissions';
 import {
+  ALL_PURCHASE_PERMISSIONS,
+  PURCHASE_ADMIN_ONLY_PERMISSIONS,
+  PURCHASE_EMPLOYEE_PERMISSIONS,
+  PURCHASE_MANAGER_PERMISSIONS,
+} from '../purchasing/purchasing.permissions';
+import {
   ALL_INVOICING_PERMISSIONS,
   INVOICING_ADMIN_ONLY_PERMISSIONS,
   INVOICING_EMPLOYEE_PERMISSIONS,
@@ -110,6 +116,7 @@ export class RolesService {
       ...CRM_SCOPE_PERMISSIONS,
       ...ALL_INVENTORY_PERMISSIONS,
       ...ALL_SALES_PERMISSIONS,
+      ...ALL_PURCHASE_PERMISSIONS,
       ...ALL_INVOICING_PERMISSIONS,
       'correct_attendance', 'view_holidays', 'manage_holidays',
       'view_announcements', 'create_announcements', 'edit_announcements', 'delete_announcements',
@@ -298,6 +305,7 @@ export class RolesService {
       ...CRM_ADMIN_ONLY_PERMISSIONS,
       ...INVENTORY_ADMIN_ONLY_PERMISSIONS,
       ...SALES_ADMIN_ONLY_PERMISSIONS,
+      ...PURCHASE_ADMIN_ONLY_PERMISSIONS,
       ...INVOICING_ADMIN_ONLY_PERMISSIONS,
       'delete_any_message', 'bypass_privacy_mode', 'export_chat_history',
       'manage_channels', 'manage_any_group', 'broadcast_messages', 'manage_chat_settings',
@@ -347,6 +355,7 @@ export class RolesService {
       ...CRM_EMPLOYEE_PERMISSIONS,
       ...INVENTORY_EMPLOYEE_PERMISSIONS,
       ...SALES_EMPLOYEE_PERMISSIONS,
+      ...PURCHASE_EMPLOYEE_PERMISSIONS,
       ...INVOICING_EMPLOYEE_PERMISSIONS,
       'view_my_tasks', 'view_pms_dashboard', 'log_time', 'view_own_kpis',
       'view_my_attendance', 'view_my_leave', 'view_my_payslip', 'edit_own_tasks',
@@ -507,6 +516,7 @@ export class RolesService {
       ...CRM_SCOPE_PERMISSIONS,
       ...ALL_INVENTORY_PERMISSIONS,
       ...ALL_SALES_PERMISSIONS,
+      ...ALL_PURCHASE_PERMISSIONS,
       ...ALL_INVOICING_PERMISSIONS,
       // Dashboard
       'view_dashboard',
@@ -733,6 +743,7 @@ export class RolesService {
       ...CRM_SCOPE_PERMISSIONS,
       ...INVENTORY_MANAGER_PERMISSIONS,
       ...SALES_MANAGER_PERMISSIONS,
+      ...PURCHASE_MANAGER_PERMISSIONS,
       ...INVOICING_MANAGER_PERMISSIONS,
       'view_dashboard',
       'view_hrms_reports',
@@ -820,6 +831,7 @@ export class RolesService {
       ...CRM_EMPLOYEE_PERMISSIONS,
       ...INVENTORY_EMPLOYEE_PERMISSIONS,
       ...SALES_EMPLOYEE_PERMISSIONS,
+      ...PURCHASE_EMPLOYEE_PERMISSIONS,
       ...INVOICING_EMPLOYEE_PERMISSIONS,
       'view_dashboard',
       'view_my_attendance',

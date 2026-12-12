@@ -231,21 +231,25 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
 
   purchasing: [
     {
-      title: "Procurement",
+      title: "Purchase",
       items: [
-        { title: "Purchasing Dashboard", url: "/purchasing", icon: BarChart3 },
-        { title: "Vendors Directory", url: "/purchasing/vendors", icon: Users },
-        { title: "Requisitions (PR)", url: "/purchasing/requisitions", icon: FileText },
-        { title: "Purchase Orders (PO)", url: "/purchasing/orders", icon: ShoppingCart },
-        { title: "Goods Receipts (GRN)", url: "/purchasing/receipts", icon: Boxes },
-        { title: "3-Way Match Bills", url: "/purchasing/bills", icon: Receipt },
+        { title: "Requests for Quotation", url: "/purchasing/rfqs", icon: FileText },
+        { title: "Purchase Orders", url: "/purchasing/orders", icon: ShoppingCart },
+        { title: "To Approve", url: "/purchasing/to-approve", icon: Shield, permissions: ["approve_purchase_orders"] },
+        { title: "To Receive", url: "/purchasing/to-receive", icon: Boxes },
       ],
     },
     {
-      title: "Vendor Intelligence",
+      title: "Products",
       items: [
-        { title: "Purchasing Reports", url: "/purchasing/reports", icon: PieChart },
-        { title: "Purchasing Settings", url: "/purchasing/settings", icon: Settings },
+        { title: "Vendor Prices", url: "/purchasing/vendor-prices", icon: Tag, permissions: ["view_vendor_prices"] },
+        { title: "Vendors", url: "/vendors", icon: Users, permissions: ["view_contacts"] },
+      ],
+    },
+    {
+      title: "Configuration",
+      items: [
+        { title: "Purchasing Settings", url: "/purchasing/settings", icon: Settings, permissions: ["view_purchase_settings"] },
       ],
     },
   ],

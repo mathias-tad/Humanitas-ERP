@@ -40,6 +40,23 @@ registerEntity<Contact>({
   inCommandPalette: false,
 });
 
+/**
+ * Vendor pickers (Purchasing, vendor prices): contacts with the Vendor role. A buyer adds a new
+ * vendor in place: in one step from the typed name (marked as a vendor), or with "Create and edit…".
+ */
+registerEntity<Contact>({
+  type: 'vendor',
+  label: 'vendor',
+  module: 'contacts',
+  permissions: { view: 'view_contacts', create: 'create_contacts' },
+  search: (q) => searchContacts(q, { role: 'vendor' }),
+  toOption: (c) => ({ id: c.id, label: contactLabel(c), description: describe(c) }),
+  quickCreate: (name) => api.post<Contact>('/contacts', { name, contact_type: 'company', is_vendor: true }),
+  Form: ContactForm,
+  // Vendors are contacts: Ctrl+K finds them once, as contacts.
+  inCommandPalette: false,
+});
+
 /** "Works at" picker for a person: companies only. */
 registerEntity<Contact>({
   type: 'contact_company',

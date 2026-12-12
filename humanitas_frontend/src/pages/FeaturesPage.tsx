@@ -143,6 +143,10 @@ export default function FeaturesPage() {
             icon: <ShoppingCart className="w-8 h-8 text-amber-600" />,
             description: "End-to-end purchasing lifecycle from purchase requisitions and RFQs to PO issuance, Goods Received Notes (GRN), and 3-way invoice matching.",
             features: [
+                "Requests for quotation and purchase orders (web + mobile): vendor picker with one-step vendor creation, lines priced from the vendor price list (quantity breaks, lead times, validity, vendor codes) or the product cost, Ethiopian VAT 15% / 0% / exempt or turnover tax 2% / 10% per line, sections and notes, live totals, history",
+                "Order approval above an amount set in Purchasing Settings, with a To approve queue for managers; Mark as sent, Confirm, Cancel, Lock and Duplicate; printable A4 request / purchase order in Amharic and English; CSV export",
+                "Receipts with Inventory: confirming an order creates the receipt into the chosen warehouse, partial receipts make backorders, received quantities show on every line and fully received orders can lock themselves",
+                "Replenishment to purchasing in one click: select the products to buy and get one request for quotation per preferred vendor, with the products that have no vendor price named",
                 "Purchase requisition workflow with tiered managerial approval routing",
                 "Request for Quotation (RFQ) comparison matrix across competing suppliers",
                 "Automated Purchase Order (PO) dispatch with vendor contract pricing",
