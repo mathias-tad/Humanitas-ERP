@@ -1,6 +1,8 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/config/api.config";
+import { useAuth } from "@/context/AuthContext";
+import { useERPModules } from "@/context/ModuleContext";
 
 async function fetcher<T>(url: string): Promise<T> {
     const res = await fetch(url, {
@@ -25,6 +27,11 @@ async function fetcher<T>(url: string): Promise<T> {
  */
 export function useGlobalPrefetch() {
     const queryClient = useQueryClient();
+    const { hasPermission } = useAuth();
+    const { isModuleSubscribed } = useERPModules();
+    // Payroll history needs the payroll module and view_payroll: asking without them answered 403
+    // on every page load (e.g. an ERP company without payroll). A boolean, so the callback stays stable.
+    const canSeePayroll = isModuleSubscribed('payroll') && hasPermission('view_payroll');
 
     const prefetchAll = useCallback(async () => {
         const staleTime = 60 * 1000; // 1 minute (60s)
@@ -93,12 +100,14 @@ export function useGlobalPrefetch() {
             staleTime,
         });
 
-        await queryClient.prefetchQuery({
-            queryKey: ['payroll-history'],
-            queryFn: () => fetcher(`${API_BASE_URL}/payroll/history`),
-            staleTime,
-        });
-    }, [queryClient]);
+        if (canSeePayroll) {
+            await queryClient.prefetchQuery({
+                queryKey: ['payroll-history'],
+                queryFn: () => fetcher(`${API_BASE_URL}/payroll/history`),
+                staleTime,
+            });
+        }
+    }, [queryClient, canSeePayroll]);
 
     return prefetchAll;
 }

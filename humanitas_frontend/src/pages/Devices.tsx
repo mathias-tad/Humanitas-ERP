@@ -762,7 +762,12 @@ export default function Devices() {
                         {device.last_seen_ip || device.ip_address || "—"}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {device.last_sync_at ? new Date(device.last_sync_at).toLocaleString() : 'Never'}
+                        {/* Heartbeat: every check-in (getrequest / registry), saved at most every 30 s.
+                            Sync: the last upload of punches or users, which only happens when someone uses the device. */}
+                        <div className="flex flex-col">
+                          <span>Seen {device.last_heartbeat_at ? new Date(device.last_heartbeat_at).toLocaleString() : 'never'}</span>
+                          <span className="text-xs">Synced {device.last_sync_at ? new Date(device.last_sync_at).toLocaleString() : 'never'}</span>
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
