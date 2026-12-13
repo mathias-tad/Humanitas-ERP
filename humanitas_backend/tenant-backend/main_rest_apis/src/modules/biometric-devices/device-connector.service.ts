@@ -20,6 +20,22 @@ export class DeviceConnectorService {
             throw new NotFoundException(`Device with ID ${deviceId} not found`);
         }
 
+        // ADMS devices call our server over HTTP; the server cannot open TCP 4370 to a device behind
+        // a router, so the connection is judged from its last check-in.
+        if (String(device.protocol).toLowerCase() === 'adms') {
+            const last = device.last_heartbeat_at ? new Date(device.last_heartbeat_at).getTime() : 0;
+            const ago = last ? Math.round((Date.now() - last) / 1000) : null;
+            const online = ago !== null && ago < 120;
+            return {
+                success: online,
+                message: ago === null
+                    ? 'The device has not checked in yet: set its Cloud/ADMS server address and port'
+                    : online
+                        ? `Connected: the device checked in ${ago} s ago (ADMS)`
+                        : `No check-in for ${Math.round(ago / 60)} min: check the device's network and ADMS server address`,
+            };
+        }
+
         const adapter = this.protocolService.getProtocolAdapter(device.protocol);
 
         try {
@@ -54,6 +70,9 @@ export class DeviceConnectorService {
     async syncDeviceLogs(tenantId: string, deviceId: string): Promise<{ success: boolean; logsCount: number }> {
         const device = await this.devicesService.getDeviceById(tenantId, deviceId);
         if (!device) throw new NotFoundException('Device not found');
+
+        // ADMS devices upload their logs by themselves as they happen.
+        if (String(device.protocol).toLowerCase() === 'adms') return { success: true, logsCount: 0 };
 
         const adapter = this.protocolService.getProtocolAdapter(device.protocol);
 

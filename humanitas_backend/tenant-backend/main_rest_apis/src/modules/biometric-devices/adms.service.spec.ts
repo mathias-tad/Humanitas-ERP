@@ -31,6 +31,7 @@ describe('AdmsService', () => {
       registerOrUpdateFromAdms: jest.fn(),
       updateDeviceStatus: jest.fn(),
       getPendingCommands: jest.fn().mockResolvedValue('OK'),
+      recordPushProtocol: jest.fn().mockResolvedValue(undefined),
       markCommandResult: jest.fn().mockResolvedValue('OK'),
       saveBiometricTemplate: jest.fn().mockResolvedValue(true),
     } as unknown as jest.Mocked<BiometricDevicesService>;
@@ -273,6 +274,7 @@ describe('AdmsService', () => {
       const res = await service.handleHandshake('PYA8251300181', '102.213.71.242', tenantInfo, 'all', acc);
       const lines = res.split('\r\n');
       expect(lines[0]).toBe('GET OPTION FROM: PYA8251300181');
+      expect(devicesService.recordPushProtocol).toHaveBeenCalledWith(tenantInfo.tenantId, 'dev-1', acc);
       expect(lines).toContain('ATTLOGStamp=0');
       expect(lines).toContain('Realtime=1');
       expect(lines).toContain('TimeZone=3');

@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { TenantMigrationService, TenantMigrationStatus } from './tenant-migration.service';
+import { installReturningRows } from '../../common/database/returning-rows';
 
 // TypeORM entities (used by the tenant connection pool for type-safe queries in
 // modules that opt in to repository injection via getTenantConnection())
@@ -69,6 +70,9 @@ const TENANT_ENTITIES = [
   PayrollRun, PayrollItem, Loan, IncomeType, UserIncome, ActingAssignment,
   Role, Department, AttendanceRecord, LeaveRequest, OvertimeEntry,
 ];
+
+// Raw UPDATE/DELETE ... RETURNING answer with their rows in every module (see returning-rows.ts).
+installReturningRows();
 
 @Injectable()
 export class DatabaseService implements OnModuleDestroy, OnApplicationBootstrap {

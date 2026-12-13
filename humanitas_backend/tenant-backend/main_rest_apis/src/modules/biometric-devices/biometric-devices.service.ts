@@ -382,7 +382,7 @@ export class BiometricDevicesService {
         ip_address, registered_ip, last_seen_ip, port, protocol,
         status, is_authorized, pending_since, last_heartbeat_at
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $6, $6, 4370, 'zkteco', 'pending_authorization', false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      VALUES ($1, $2, $3, $4, $5, $6, $6, $6, 4370, 'adms', 'pending_authorization', false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       RETURNING *
     `, [
       tenantId,
@@ -741,6 +741,30 @@ export class BiometricDevicesService {
       device: { id: device.id, name: device.name, serialNumber: device.serial_number, status: device.status, lastHeartbeatAt: device.last_heartbeat_at ?? null },
       ...summarizeSyncQueue(employees, commands),
     };
+  }
+
+  /**
+   * A device that registered itself talks ZKTeco ADMS (it calls us over HTTP): PUSH 2.x on
+   * attendance firmware, Security PUSH 3.x on access-control firmware (DeviceType=acc). "zkteco"
+   * is the other way, our server calling the device on TCP port 4370, which ADMS devices behind a
+   * router cannot answer. Recorded from each handshake.
+   */
+  async recordPushProtocol(tenantId: string, deviceId: string | undefined, info?: { pushver?: string; deviceType?: string }) {
+    if (!deviceId) return;
+    const connection = await this.databaseService.getTenantConnectionById(tenantId);
+    const pushVersion = info?.pushver ? String(info.pushver).slice(0, 20) : null;
+    const deviceType = info?.deviceType ? String(info.deviceType).toLowerCase().slice(0, 10) : null;
+    await connection.query(
+      `UPDATE biometric_devices
+       SET protocol = 'adms',
+           push_version = COALESCE($2, push_version),
+           push_device_type = COALESCE($3, push_device_type)
+       WHERE id = $1
+         AND (protocol IS DISTINCT FROM 'adms'
+              OR push_version IS DISTINCT FROM COALESCE($2, push_version)
+              OR push_device_type IS DISTINCT FROM COALESCE($3, push_device_type))`,
+      [deviceId, pushVersion, deviceType],
+    );
   }
 
   /** Sync summary of every terminal (Devices list column): counts and the access schedule. */

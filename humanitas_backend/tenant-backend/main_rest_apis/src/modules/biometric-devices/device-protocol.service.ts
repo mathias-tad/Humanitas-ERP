@@ -32,6 +32,6 @@ export class DeviceProtocolService {
      * Get list of supported protocols
      */
     getSupportedProtocols(): string[] {
-        return ['zkteco', 'anviz', 'hkv'];
+        return ['adms', 'zkteco', 'anviz', 'hkv'];
     }
 }

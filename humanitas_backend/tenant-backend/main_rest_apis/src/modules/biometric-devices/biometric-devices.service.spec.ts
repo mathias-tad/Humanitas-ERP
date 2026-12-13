@@ -385,4 +385,32 @@ describe('BiometricDevicesService', () => {
       expect(res.d2.summary).toEqual(expect.objectContaining({ total: 1, waiting: 1 }));
     });
   });
+  describe('the protocol a self-registered device speaks', () => {
+    it('records ADMS with the push version and device type from the handshake', async () => {
+      const calls: Array<[string, unknown[]]> = [];
+      mockConnection.query.mockImplementation((sql: string, params: unknown[]) => {
+        calls.push([sql, params]);
+        return [];
+      });
+      await service.recordPushProtocol(tenantId, deviceId, { pushver: '3.1.2', deviceType: 'ACC' });
+      const [sql, params] = calls.find(([q]) => q.includes('UPDATE biometric_devices'))!;
+      expect(sql).toContain("protocol = 'adms'");
+      expect(params).toEqual([deviceId, '3.1.2', 'acc']);
+      calls.length = 0;
+      await service.recordPushProtocol(tenantId, undefined, { pushver: '3.1.2' });
+      expect(calls).toHaveLength(0);
+    });
+
+    it('registers a new device as ADMS, not as the TCP protocol', async () => {
+      const sqls: string[] = [];
+      mockConnection.query.mockImplementation((sql: string) => {
+        sqls.push(sql);
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('INSERT INTO biometric_devices')) return [{ id: 'new', serial_number: 'SN9' }];
+        return [];
+      });
+      await service.registerOrUpdateFromAdms(tenantId, 'SN9', '1.1.1.1');
+      expect(sqls.find((q) => q.includes('INSERT INTO biometric_devices'))).toContain("'adms'");
+    });
+  });
 });

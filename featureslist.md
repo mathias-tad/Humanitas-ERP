@@ -48,14 +48,14 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 72 | 0 | 72 | 0% |
-| 37. Quality Guardrails & Regression Prevention | 23 | 5 | 18 | 22% |
+| 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 26 | 35 | 43% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1459** | **716** | **743** | **49%** |
+| **TOTAL** | **1460** | **717** | **743** | **49%** |
 
 ---
 
@@ -1637,6 +1637,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **Schema drift check**: every entity change ships with a tenant migration; CI compares entities against migrations.
 - [ ] **Time zones**: containers pinned to `TZ=UTC`; the test suite runs in a non-UTC zone to catch wall-clock bugs. *(Lesson: clock-in times depended on the server zone.)*
 - [ ] **Money and tax math**: continuous tax brackets (no gaps), half-up rounding once per component, totals from rounded parts, boundary tests (e.g. 600.50, 1650.50). *(Lesson: bracket gaps taxed some incomes at 0.)*
+- [x] **Database results read the way they are written**: a raw `UPDATE`/`DELETE ... RETURNING` answers with its rows in every module (TypeORM answered `[rows, count]`, so saved records came back wrong and "claim once" guards never stopped a second payment cancel, return or stock-count approval or subscription invoice); statements without RETURNING keep their affected count. *(Lesson: biometric terminals stayed "not connected" for the same reason.)*
 - [ ] **Encryption keys are versioned** (current + previous) with re-encryption tooling before any rotation.
 - [ ] **Deploy safety**: deploys never run in parallel, tests gate every deploy, stale-container recovery, health checks and rollback. *(Lesson: overlapping deploys collided on container names.)*
 - [ ] **Refactors start with characterization (golden-master) tests**, as done for the attendance split.

@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { queueSummaryText, type SyncQueue } from "@/lib/deviceSyncQueue";
 import { DeviceSyncQueueDialog } from "@/components/devices/DeviceSyncQueueDialog";
+import { biometricProtocolLabel } from "@/lib/biometricProtocol";
 import { useState, useEffect, useRef } from "react";
 import { io, Socket } from "socket.io-client";
 import {
@@ -758,8 +759,8 @@ export default function Devices() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="font-mono text-xs border-border">
-                          {device.protocol}
+                        <Badge variant="outline" className="font-mono text-xs border-border" title="How the device talks to the server">
+                          {biometricProtocolLabel(device as any)}
                         </Badge>
                       </TableCell>
                       <TableCell>

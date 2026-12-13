@@ -221,6 +221,9 @@ export class AdmsService {
       sn,
       clientIp,
     );
+    // The protocol the device really speaks: ADMS, as PUSH 2.x (attendance) or Security PUSH 3.x
+    // (access control), from the handshake (pushver, DeviceType).
+    await this.devicesService.recordPushProtocol(tenantInfo.tenantId, device?.id, info);
 
     if (isNew) {
       this.logger.log(`Device ${sn} auto-registered for tenant ${tenantInfo.tenantSlug} (Pending Authorization)`);
