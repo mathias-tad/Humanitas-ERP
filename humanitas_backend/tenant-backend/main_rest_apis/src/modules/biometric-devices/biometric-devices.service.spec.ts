@@ -1,4 +1,4 @@
-import { BiometricDevicesService } from './biometric-devices.service';
+import { BiometricDevicesService, returnedRows } from './biometric-devices.service';
 import { DatabaseService } from '../database/database.service';
 import { BiometricDevicesGateway } from './biometric-devices.gateway';
 import { ConfigService } from '@nestjs/config';
@@ -248,6 +248,47 @@ describe('BiometricDevicesService', () => {
           templateType: 'fingerprint',
         }),
       );
+    });
+  });
+  // TypeORM's Postgres driver answers UPDATE ... RETURNING with [rows, affectedCount], not the rows.
+  // Reading result[0] gave the row list, so an authorized terminal still looked unauthorized and
+  // kept showing "not connected".
+  describe('UPDATE ... RETURNING as the real driver answers it', () => {
+    const asDriver = (rows: unknown[]) => [rows, rows.length];
+
+    it('reads the rows out of [rows, affectedCount], and keeps plain row lists as they are', () => {
+      expect(returnedRows([[{ id: 'a' }], 1])).toEqual([{ id: 'a' }]);
+      expect(returnedRows([[], 0])).toEqual([]);
+      expect(returnedRows([{ id: 'a' }])).toEqual([{ id: 'a' }]);
+      expect(returnedRows(undefined)).toEqual([]);
+    });
+
+    it('sees an authorized terminal as authorized on its next handshake', async () => {
+      const dev = { id: deviceId, serial_number: 'PYA8251300181', is_authorized: true, status: 'Online' };
+      mockConnection.query.mockImplementation((sql: string) => {
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('SELECT * FROM biometric_devices')) return [dev];
+        if (sql.includes('UPDATE biometric_devices')) return asDriver([dev]);
+        return [];
+      });
+
+      const { device, isNew } = await service.registerOrUpdateFromAdms(tenantId, 'PYA8251300181', '102.213.71.242');
+
+      expect(isNew).toBe(false);
+      expect(device.is_authorized).toBe(true);
+      expect(gateway.emitDeviceStatusChanged).toHaveBeenCalledWith(tenantId, dev);
+    });
+
+    it('returns the authorized device, and says when the device does not exist', async () => {
+      const dev = { id: deviceId, is_authorized: true, status: 'Online' };
+      mockConnection.query.mockImplementation((sql: string) => {
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('UPDATE biometric_devices')) return asDriver(sql.includes('is_authorized = true') ? [dev] : []);
+        return [];
+      });
+      await expect(service.authorizeDevice(tenantId, deviceId, 'admin')).resolves.toEqual(dev);
+      expect(gateway.emitDeviceAuthorized).toHaveBeenCalledWith(tenantId, dev);
+      await expect(service.revokeDevice(tenantId, 'missing')).rejects.toThrow(NotFoundException);
     });
   });
 });

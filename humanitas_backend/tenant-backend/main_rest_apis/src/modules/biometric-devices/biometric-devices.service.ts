@@ -5,6 +5,17 @@ import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../database/database.service';
 import { BiometricDevicesGateway } from './biometric-devices.gateway';
 
+/**
+ * Rows of an UPDATE/DELETE ... RETURNING. TypeORM's Postgres driver answers those with
+ * [rows, affectedCount] (SELECT and INSERT answer with the rows alone), so reading result[0]
+ * gave the whole row list: a device authorized by an administrator still looked unauthorized to
+ * the terminal ("not connected"), and "device not found" was never raised.
+ */
+export function returnedRows(result: any): any[] {
+  if (Array.isArray(result) && result.length === 2 && Array.isArray(result[0]) && typeof result[1] === 'number') return result[0];
+  return Array.isArray(result) ? result : [];
+}
+
 @Injectable()
 export class BiometricDevicesService {
   constructor(
@@ -133,7 +144,7 @@ export class BiometricDevicesService {
     const connection = await this.databaseService.getTenantConnectionById(tenantId);
     await this.ensureBiometricTables(connection);
 
-    const result = await connection.query(`
+    const result = returnedRows(await connection.query(`
       UPDATE biometric_devices
       SET is_authorized = true,
           status = 'Online',
@@ -142,7 +153,7 @@ export class BiometricDevicesService {
           updated_at = CURRENT_TIMESTAMP
       WHERE tenant_id = $1 AND id = $2
       RETURNING *
-    `, [tenantId, deviceId, authorizedByUserId || null]);
+    `, [tenantId, deviceId, authorizedByUserId || null]));
 
     if (!result || result.length === 0) {
       throw new NotFoundException('Device not found or does not belong to this tenant');
@@ -157,14 +168,14 @@ export class BiometricDevicesService {
     const connection = await this.databaseService.getTenantConnectionById(tenantId);
     await this.ensureBiometricTables(connection);
 
-    const result = await connection.query(`
+    const result = returnedRows(await connection.query(`
       UPDATE biometric_devices
       SET is_authorized = false,
           status = 'unauthorized',
           updated_at = CURRENT_TIMESTAMP
       WHERE tenant_id = $1 AND id = $2
       RETURNING *
-    `, [tenantId, deviceId]);
+    `, [tenantId, deviceId]));
 
     if (!result || result.length === 0) {
       throw new NotFoundException('Device not found or does not belong to this tenant');
@@ -202,12 +213,12 @@ export class BiometricDevicesService {
     values.push(tenantId);
     values.push(deviceId);
 
-    const result = await connection.query(`
+    const result = returnedRows(await connection.query(`
       UPDATE biometric_devices
       SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP
       WHERE tenant_id = $${idx} AND id = $${idx + 1}
       RETURNING *
-    `, values);
+    `, values));
 
     const updated = result[0];
     if (updated) {
@@ -276,12 +287,12 @@ export class BiometricDevicesService {
     values.push(tenantId);
     values.push(deviceId);
 
-    const result = await connection.query(`
+    const result = returnedRows(await connection.query(`
       UPDATE biometric_devices
       SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP
       WHERE tenant_id = $${idx} AND id = $${idx + 1}
       RETURNING *
-    `, values);
+    `, values));
 
     const updated = result[0];
     if (updated) {
@@ -348,7 +359,7 @@ export class BiometricDevicesService {
       const dev = existing[0];
       const newStatus = dev.is_authorized ? 'Online' : 'pending_authorization';
 
-      const updated = await connection.query(`
+      const updated = returnedRows(await connection.query(`
         UPDATE biometric_devices
         SET last_heartbeat_at = CURRENT_TIMESTAMP,
             last_seen_ip = $3,
@@ -356,7 +367,7 @@ export class BiometricDevicesService {
             updated_at = CURRENT_TIMESTAMP
         WHERE id = $1 AND tenant_id = $2
         RETURNING *
-      `, [dev.id, tenantId, clientIp, newStatus]);
+      `, [dev.id, tenantId, clientIp, newStatus]));
 
       const updatedDev = updated[0];
       this.devicesGateway.emitDeviceStatusChanged(tenantId, updatedDev);
