@@ -32,6 +32,7 @@ import { useRoles } from "@/hooks/useUsers";
 import { formatBoth } from "@/lib/dualCalendar";
 import { useCalendarPreference } from "@/lib/calendarPreference";
 import { cleanBiometricId, enrollmentMethods, type BiometricStatus, type EnrollmentKey } from "@/lib/employeeBiometrics";
+import { deviceSyncLabel } from "@/lib/deviceSyncQueue";
 
 /**
  * Employee detail (opened from Employees): everything about one employee, by category, with the
@@ -387,7 +388,7 @@ export default function EmployeeDetailPage() {
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : devices.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  Not on any terminal yet. Use Sync Users on the Devices page, or the employee's first punch on an authorized terminal links them.
+                  Not on any device yet. Use Sync Users on the Devices page (its Queue shows what the device accepted), or the employee's first punch on an authorized device links them.
                 </p>
               ) : (
                 <div className="divide-y">
@@ -397,7 +398,17 @@ export default function EmployeeDetailPage() {
                         <p className="font-medium">{label(d.device_name)}</p>
                         <p className="text-xs text-muted-foreground font-mono">SN {label(d.serial_number)} · ID {label(d.enrollment_number ?? d.device_user_id)}</p>
                       </div>
-                      <Badge variant="outline" className="capitalize">{label(d.sync_status)}</Badge>
+                      <div className="text-right">
+                        {(() => {
+                          const st = deviceSyncLabel(d.sync_status);
+                          const tone = st.tone === "ok" ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" : st.tone === "bad" ? "bg-red-500/10 text-red-600 border-red-500/20" : "bg-amber-500/10 text-amber-600 border-amber-500/20";
+                          return <Badge variant="outline" className={tone}>{st.label}</Badge>;
+                        })()}
+                        {d.sync_error && <p className="text-xs text-red-600 mt-0.5">{String(d.sync_error)}</p>}
+                        {d.sync_status === "synced" && d.last_synced_at && (
+                          <p className="text-xs text-muted-foreground mt-0.5">{new Date(d.last_synced_at).toLocaleString()}</p>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>

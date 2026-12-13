@@ -7,6 +7,7 @@ import '../providers/devices_provider.dart';
 import '../models/device_model.dart';
 
 import '../services/devices_socket_service.dart';
+import 'device_sync_queue_screen.dart';
 
 class DevicesScreen extends ConsumerStatefulWidget {
   const DevicesScreen({super.key});
@@ -692,10 +693,13 @@ class _DeviceCard extends ConsumerWidget {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('User sync triggered successfully'),
+                        content: Text('Employees queued: the device collects them on its next check-in'),
                         backgroundColor: AppColors.success,
                       ),
                     );
+                    Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => DeviceSyncQueueScreen(deviceId: device.id, deviceName: device.alias ?? device.serialNumber ?? 'Device'),
+                    ));
                   }
                 } catch (e) {
                   if (context.mounted) {
@@ -707,6 +711,12 @@ class _DeviceCard extends ConsumerWidget {
                     );
                   }
                 }
+                break;
+
+              case 'queue':
+                Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => DeviceSyncQueueScreen(deviceId: device.id, deviceName: device.alias ?? device.serialNumber ?? 'Device'),
+                ));
                 break;
 
               case 'revoke':
@@ -780,6 +790,16 @@ class _DeviceCard extends ConsumerWidget {
                   Icon(Icons.sync_rounded, size: 18),
                   SizedBox(width: 8),
                   Text('Sync Users'),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 'queue',
+              child: Row(
+                children: [
+                  Icon(Icons.checklist_rounded, size: 18),
+                  SizedBox(width: 8),
+                  Text('Sync Queue'),
                 ],
               ),
             ),

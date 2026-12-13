@@ -1,0 +1,172 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../../../core/constants/app_colors.dart';
+import '../providers/devices_provider.dart';
+
+/// Labels for an employee's state in a device's sync queue.
+const syncQueueLabels = <String, String>{
+  'waiting': 'Waiting',
+  'sent': 'Sent',
+  'done': 'On device',
+  'failed': 'Failed',
+  'not_queued': 'Not sent',
+};
+
+/// "12 on device · 2 failed · 1 waiting" for the queue summary.
+String syncQueueSummary(Map<String, dynamic>? summary) {
+  final s = summary ?? const <String, dynamic>{};
+  int n(String k) => (s[k] as num?)?.toInt() ?? 0;
+  final parts = <String>[
+    if (n('done') > 0) '${n('done')} on device',
+    if (n('failed') > 0) '${n('failed')} failed',
+    if (n('sent') > 0) '${n('sent')} sent',
+    if (n('waiting') > 0) '${n('waiting')} waiting',
+    if (n('notQueued') > 0) '${n('notQueued')} not sent',
+  ];
+  return parts.isEmpty ? 'No employees sent to this device yet' : parts.join(' · ');
+}
+
+/// Sync queue of one device: every employee "Sync Users" sent and whether the device accepted
+/// them. Refreshes every 5 seconds.
+class DeviceSyncQueueScreen extends ConsumerStatefulWidget {
+  final String deviceId;
+  final String deviceName;
+
+  const DeviceSyncQueueScreen({super.key, required this.deviceId, required this.deviceName});
+
+  @override
+  ConsumerState<DeviceSyncQueueScreen> createState() => _DeviceSyncQueueScreenState();
+}
+
+class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
+  Map<String, dynamic>? _queue;
+  Object? _error;
+  bool _retrying = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final q = await ref.read(devicesRepositoryProvider).getSyncQueue(widget.deviceId);
+      if (mounted) setState(() { _queue = q; _error = null; });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  Future<void> _retry() async {
+    setState(() => _retrying = true);
+    try {
+      final msg = await ref.read(devicesRepositoryProvider).retryFailedSync(widget.deviceId);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Retry failed: $e'), backgroundColor: AppColors.error));
+      }
+    } finally {
+      if (mounted) setState(() => _retrying = false);
+    }
+  }
+
+  Color _color(String state) {
+    switch (state) {
+      case 'done': return AppColors.success;
+      case 'failed': return AppColors.error;
+      case 'sent': return AppColors.info;
+      case 'waiting': return AppColors.warning;
+      default: return Colors.grey;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _queue;
+    final summary = q?['summary'] is Map ? Map<String, dynamic>.from(q!['summary'] as Map) : null;
+    final items = q?['items'] is List
+        ? (q!['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList()
+        : <Map<String, dynamic>>[];
+    final failed = (summary?['failed'] as num?)?.toInt() ?? 0;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Sync queue · ${widget.deviceName}', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 16)),
+        actions: [
+          IconButton(icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh', onPressed: _load),
+        ],
+      ),
+      body: q == null
+          ? Center(
+              child: _error == null
+                  ? const CircularProgressIndicator()
+                  : Text('Could not load the queue', style: GoogleFonts.inter(color: Colors.grey)),
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(syncQueueSummary(summary), style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
+                  const SizedBox(height: 4),
+                  Text('The device collects waiting employees on its next check-in.',
+                      style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
+                  if (failed > 0) ...[
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: _retrying ? null : _retry,
+                      icon: const Icon(Icons.replay_rounded),
+                      label: Text('Retry $failed failed'),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  if (items.isEmpty)
+                    Text('No employees sent to this device yet. Use Sync Users.',
+                        style: GoogleFonts.inter(fontSize: 13, color: Colors.grey))
+                  else
+                    ...items.map((i) {
+                      final state = i['state']?.toString() ?? 'not_queued';
+                      final color = _color(state);
+                      final reason = i['reason']?.toString();
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        child: ListTile(
+                          title: Text(i['fullName']?.toString() ?? '—', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
+                          subtitle: Text(
+                            'ID ${i['biometricId'] ?? '—'}${reason != null && reason.isNotEmpty ? '\n$reason' : ''}',
+                            style: GoogleFonts.inter(fontSize: 12, color: reason != null ? AppColors.error : null),
+                          ),
+                          isThreeLine: reason != null && reason.isNotEmpty,
+                          trailing: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(syncQueueLabels[state] ?? state,
+                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+                          ),
+                        ),
+                      );
+                    }),
+                ],
+              ),
+            ),
+    );
+  }
+}

@@ -317,4 +317,48 @@ describe('BiometricDevicesService', () => {
       expect(userCommands.some((p) => p.includes('Pin=2\\t'))).toBe(false);
     });
   });
+  describe('sync queue: the terminal\'s answers reach the employee', () => {
+    it('replaces what was still waiting and sends the access schedule before the employees', async () => {
+      const calls: string[] = [];
+      mockConnection.query.mockImplementation((sql: string) => {
+        calls.push(sql);
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('FROM biometric_devices')) return [{ id: deviceId, name: 'Door', serial_number: 'SN1' }];
+        if (sql.includes('FROM users WHERE is_active = true AND is_employee = true')) return [{ id: 'u-1', full_name: 'Abebe', biometric_pin: '12' }];
+        return [];
+      });
+      await service.syncUsersToDevice(tenantId, deviceId);
+      const replaced = calls.findIndex((q) => q.includes("SET status = 'replaced'"));
+      const inserts = calls.map((q, i) => [q, i] as const).filter(([q]) => q.includes('INSERT INTO device_commands'));
+      expect(replaced).toBeGreaterThan(-1);
+      expect(inserts[0][1]).toBeGreaterThan(replaced);
+      expect(inserts).toHaveLength(3); // access schedule, user, door permission
+    });
+
+    it('marks the employee synced when the terminal accepts, and failed with the reason when it refuses', async () => {
+      const updates: Array<[string, unknown[]]> = [];
+      let commands: any[] = [];
+      mockConnection.query.mockImplementation((sql: string, params: unknown[]) => {
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('UPDATE device_commands')) return [[{ device_id: deviceId, user_id: 'u-1' }], 1];
+        if (sql.includes('FROM device_commands')) return commands;
+        if (sql.includes('UPDATE device_users')) updates.push([sql, params]);
+        return [];
+      });
+
+      commands = [
+        { user_id: 'u-1', command_type: 'SYNC_USER', status: 'completed', return_code: 0, created_at: '2026-12-13T08:00:00Z' },
+        { user_id: 'u-1', command_type: 'AUTHORIZE_USER', status: 'completed', return_code: 0, created_at: '2026-12-13T08:00:00Z' },
+      ];
+      await service.markCommandResult(tenantId, 'SN1', 'ID=501&Return=0&CMD=DATA');
+      expect(updates[0][1].slice(0, 2)).toEqual(['synced', null]);
+
+      commands = [
+        { user_id: 'u-1', command_type: 'SYNC_USER', status: 'failed', return_code: -1001, created_at: '2026-12-13T09:00:00Z' },
+        { user_id: 'u-1', command_type: 'AUTHORIZE_USER', status: 'sent', return_code: null, created_at: '2026-12-13T09:00:00Z' },
+      ];
+      await service.markCommandResult(tenantId, 'SN1', 'ID=502&Return=-1001&CMD=DATA');
+      expect(updates[1][1].slice(0, 2)).toEqual(['failed', 'User: The terminal is full']);
+    });
+  });
 });

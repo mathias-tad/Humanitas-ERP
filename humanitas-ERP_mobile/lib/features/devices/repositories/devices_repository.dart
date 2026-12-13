@@ -19,14 +19,26 @@ class DevicesRepository {
     return [];
   }
 
-  /// Authorizes a pending device by ID.
+  /// Authorizes a pending device by ID (PATCH, as the API declares it).
   Future<void> authorizeDevice(String id) async {
-    await _apiClient.dio.post(ApiConstants.biometricDeviceAuthorize(id));
+    await _apiClient.dio.patch(ApiConstants.biometricDeviceAuthorize(id));
   }
 
-  /// Revokes authorization from a device by ID.
+  /// Revokes authorization from a device by ID (PATCH /:id/revoke, as the API declares it).
   Future<void> revokeDevice(String id) async {
-    await _apiClient.dio.delete(ApiConstants.biometricDeviceAuthorize(id));
+    await _apiClient.dio.patch('/biometric-devices/$id/revoke');
+  }
+
+  /// Sync queue: every employee sent to the device and whether the device accepted them.
+  Future<Map<String, dynamic>> getSyncQueue(String id) async {
+    final res = await _apiClient.dio.get('/biometric-devices/$id/sync-queue');
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  /// Sends again only the employees the device refused.
+  Future<String> retryFailedSync(String id) async {
+    final res = await _apiClient.dio.post('/biometric-devices/$id/sync-queue/retry');
+    return (res.data is Map ? (res.data as Map)['message']?.toString() : null) ?? 'Sent again';
   }
 
   /// Triggers a user sync on the device.

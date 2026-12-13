@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../database/database.service';
 import { BiometricDevicesGateway } from './biometric-devices.gateway';
+import { ALL_DAY_TIMEZONE_COMMAND, summarizeSyncQueue } from './sync-queue';
 
 /**
  * Rows of an UPDATE/DELETE ... RETURNING. TypeORM's Postgres driver answers those with
@@ -449,7 +450,34 @@ export class BiometricDevicesService {
       return { success: true, count: 0, message: 'No active employees found to sync' };
     }
 
+    // A new sync replaces what is still waiting for this terminal (no duplicate commands), and
+    // starts with the access schedule access-control terminals need before a user can open the door.
+    await connection.query(
+      `UPDATE device_commands SET status = 'replaced' WHERE device_id = $1 AND status IN ('pending', 'sent')`,
+      [deviceId],
+    );
+    await this.queueCommand(tenantId, deviceId, device.serial_number, 'TIMEZONE', ALL_DAY_TIMEZONE_COMMAND);
+
+    const queuedCount = await this.queueEmployees(connection, tenantId, device, users);
+
+    this.devicesGateway.emitDeviceSync(tenantId, {
+      deviceId,
+      device_name: device.name,
+      synced_users: queuedCount,
+      timestamp: new Date(),
+    });
+
+    return {
+      success: true,
+      count: queuedCount,
+      message: `Queued ${queuedCount} employee(s) for hardware synchronization to ${device.name}`,
+    };
+  }
+
+  /** Queues each employee (user + door permission) on the terminal; returns how many. */
+  private async queueEmployees(connection: DataSource, tenantId: string, device: any, users: any[]): Promise<number> {
     let queuedCount = 0;
+    const deviceId = device.id;
 
     for (let i = 0; i < users.length; i++) {
       const user = users[i];
@@ -472,6 +500,8 @@ export class BiometricDevicesService {
           enrollment_number = $4,
           device_user_id = $4,
           sync_status = 'pending',
+          sync_error = NULL,
+          is_active = true,
           updated_at = CURRENT_TIMESTAMP
       `, [tenantId, deviceId, user.id, pin]);
 
@@ -480,27 +510,16 @@ export class BiometricDevicesService {
 
       // ZKTeco Push ADMS Protocol command: create user on device
       const userCmdContent = `DATA UPDATE user Pin=${pin}\tName=${cleanName}\tPri=0\tPasswd=\tGrp=1\tTZ=0001000100000000`;
-      await this.queueCommand(tenantId, deviceId, device.serial_number, 'SYNC_USER', userCmdContent, cmdId);
+      await this.queueCommand(tenantId, deviceId, device.serial_number, 'SYNC_USER', userCmdContent, cmdId, user.id);
 
       const authCmdId = Math.floor(Math.random() * 900000) + 100000;
       const authCmdContent = `DATA UPDATE userauthorize Pin=${pin}\tAuthorizeTimezoneId=1\tAuthorizeDoorId=1`;
-      await this.queueCommand(tenantId, deviceId, device.serial_number, 'AUTHORIZE_USER', authCmdContent, authCmdId);
+      await this.queueCommand(tenantId, deviceId, device.serial_number, 'AUTHORIZE_USER', authCmdContent, authCmdId, user.id);
 
       queuedCount++;
     }
 
-    this.devicesGateway.emitDeviceSync(tenantId, {
-      deviceId,
-      device_name: device.name,
-      synced_users: queuedCount,
-      timestamp: new Date(),
-    });
-
-    return {
-      success: true,
-      count: queuedCount,
-      message: `Queued ${queuedCount} employee(s) for hardware synchronization to ${device.name}`,
-    };
+    return queuedCount;
   }
 
   /**
@@ -566,14 +585,15 @@ export class BiometricDevicesService {
     commandType: string,
     commandContent: string,
     cmdId?: number,
+    userId: string | null = null,
   ) {
     const connection = await this.databaseService.getTenantConnectionById(tenantId);
     const id = cmdId || Math.floor(Math.random() * 900000) + 100000;
 
     await connection.query(`
-      INSERT INTO device_commands (tenant_id, device_id, device_sn, cmd_id, command_type, command_content, status)
-      VALUES ($1, $2, $3, $4, $5, $6, 'pending')
-    `, [tenantId, deviceId, deviceSn, id, commandType, commandContent]);
+      INSERT INTO device_commands (tenant_id, device_id, device_sn, cmd_id, command_type, command_content, status, user_id)
+      VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7)
+    `, [tenantId, deviceId, deviceSn, id, commandType, commandContent, userId]);
 
     return id;
   }
@@ -631,10 +651,11 @@ export class BiometricDevicesService {
       const returnCode = parseInt(params['RETURN'] || '-1', 10);
 
       if (cmdId) {
-        await connection.query(`
+        const updated = returnedRows(await connection.query(`
           UPDATE device_commands
           SET status = $1, return_code = $2, response_text = $3, executed_at = CURRENT_TIMESTAMP
-          WHERE tenant_id = $4 AND device_sn = $5 AND cmd_id = $6
+          WHERE tenant_id = $4 AND device_sn = $5 AND cmd_id = $6 AND status IN ('pending', 'sent')
+          RETURNING device_id, user_id
         `, [
           returnCode === 0 ? 'completed' : 'failed',
           returnCode,
@@ -642,11 +663,85 @@ export class BiometricDevicesService {
           tenantId,
           deviceSn,
           parseInt(cmdId, 10),
-        ]);
+        ]));
+        for (const row of updated) {
+          if (row.user_id) await this.refreshEmployeeSyncStatus(connection, row.device_id, row.user_id);
+        }
       }
     }
 
     return 'OK';
+  }
+
+  /**
+   * The employee's state on a terminal (device_users.sync_status) follows the terminal's answers:
+   * synced when the user and the door permission were accepted, failed (with the reason) when one
+   * was refused, pending while waiting.
+   */
+  private async refreshEmployeeSyncStatus(connection: DataSource, deviceId: string, userId: string): Promise<void> {
+    const commands = await connection.query(
+      `SELECT user_id, command_type, status, return_code, created_at, executed_at FROM device_commands
+       WHERE device_id = $1 AND user_id = $2 AND status <> 'replaced' ORDER BY created_at DESC LIMIT 10`,
+      [deviceId, userId],
+    );
+    const [item] = summarizeSyncQueue([{ user_id: userId, full_name: '', biometric_pin: null }], commands).items;
+    const status = item.state === 'done' ? 'synced' : item.state === 'failed' ? 'failed' : 'pending';
+    await connection.query(
+      `UPDATE device_users SET sync_status = $1, sync_error = $2,
+         last_synced_at = CASE WHEN $1 = 'synced' THEN CURRENT_TIMESTAMP ELSE last_synced_at END,
+         updated_at = CURRENT_TIMESTAMP
+       WHERE device_id = $3 AND user_id = $4`,
+      [status, item.reason, deviceId, userId],
+    );
+  }
+
+  /** Sync queue of a terminal: every employee on it and whether the terminal accepted them. */
+  async getSyncQueue(tenantId: string, deviceId: string) {
+    const connection = await this.databaseService.getTenantConnectionById(tenantId);
+    await this.ensureBiometricTables(connection);
+    const device = await this.getDeviceById(tenantId, deviceId);
+    if (!device) throw new NotFoundException('Device not found');
+
+    const employees = await connection.query(
+      `SELECT du.user_id, u.full_name, u.biometric_pin
+       FROM device_users du JOIN users u ON u.id = du.user_id
+       WHERE du.device_id = $1 AND du.is_active = true
+       ORDER BY u.full_name`,
+      [deviceId],
+    );
+    const commands = await connection.query(
+      `SELECT user_id, command_type, status, return_code, created_at, executed_at FROM device_commands
+       WHERE device_id = $1 AND status <> 'replaced'
+       ORDER BY created_at DESC LIMIT 2000`,
+      [deviceId],
+    );
+    return {
+      device: { id: device.id, name: device.name, serialNumber: device.serial_number, status: device.status, lastHeartbeatAt: device.last_heartbeat_at ?? null },
+      ...summarizeSyncQueue(employees, commands),
+    };
+  }
+
+  /** Sends again only the employees the terminal refused. */
+  async retryFailedSync(tenantId: string, deviceId: string) {
+    const queue = await this.getSyncQueue(tenantId, deviceId);
+    const failedIds = queue.items.filter((i) => i.state === 'failed').map((i) => i.userId);
+    if (failedIds.length === 0) return { success: true, count: 0, message: 'Nothing failed on this device' };
+
+    const connection = await this.databaseService.getTenantConnectionById(tenantId);
+    const device = await this.getDeviceById(tenantId, deviceId);
+    const users = await connection.query(
+      `SELECT id, full_name, email, phone, biometric_pin FROM users WHERE id = ANY($1::uuid[]) AND is_active = true AND is_employee = true`,
+      [failedIds],
+    );
+    await connection.query(
+      `UPDATE device_commands SET status = 'replaced' WHERE device_id = $1 AND user_id = ANY($2::uuid[]) AND status IN ('pending', 'sent', 'failed')`,
+      [deviceId, failedIds],
+    );
+    if (queue.schedule?.state === 'failed') {
+      await this.queueCommand(tenantId, deviceId, device.serial_number, 'TIMEZONE', ALL_DAY_TIMEZONE_COMMAND);
+    }
+    const count = await this.queueEmployees(connection, tenantId, device, users);
+    return { success: true, count, message: `Sending ${count} employee(s) to ${device.name} again` };
   }
 
   /**

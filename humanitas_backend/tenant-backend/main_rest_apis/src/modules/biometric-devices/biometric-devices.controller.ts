@@ -57,6 +57,18 @@ export class BiometricDevicesController {
         return this.biometricDevicesService.getUserBiometricStatus(tenantId, userId);
     }
 
+    @Get(':id/sync-queue')
+    @RequirePermissions('view_devices', 'sync_devices', 'manage_devices')
+    async getSyncQueue(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+        return this.biometricDevicesService.getSyncQueue(req.user.tenantId, id);
+    }
+
+    @Post(':id/sync-queue/retry')
+    @RequirePermissions('sync_devices', 'manage_devices')
+    async retryFailedSync(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+        return this.biometricDevicesService.retryFailedSync(req.user.tenantId, id);
+    }
+
     @Get('protocols')
     @RequirePermissions('view_devices', 'manage_devices')
     async getProtocols(@Req() req: AuthenticatedRequest) {

@@ -30,6 +30,8 @@ import {
   Server,
   Radio,
 } from "lucide-react";
+import { ListChecks } from "lucide-react";
+import { DeviceSyncQueueDialog } from "@/components/devices/DeviceSyncQueueDialog";
 import { useState, useEffect, useRef } from "react";
 import { io, Socket } from "socket.io-client";
 import {
@@ -126,6 +128,7 @@ export default function Devices() {
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [copiedPort, setCopiedPort] = useState(false);
   const [syncingDeviceId, setSyncingDeviceId] = useState<string | null>(null);
+  const [queueDevice, setQueueDevice] = useState<{ id: string; name: string } | null>(null);
   const [authorizingId, setAuthorizingId] = useState<string | null>(null);
   const [editingDevice, setEditingDevice] = useState<DeviceData | undefined>(undefined);
   const socketRef = useRef<Socket | null>(null);
@@ -308,6 +311,7 @@ export default function Devices() {
       if (res.ok) {
         const data = await res.json();
         toast.success(data.message || `Employees queued for synchronization to ${deviceName}`);
+        setQueueDevice({ id: deviceId, name: deviceName });
       } else {
         const err = await res.json();
         toast.error(err.message || "Failed to sync users");
@@ -784,6 +788,16 @@ export default function Devices() {
                               Sync Users
                             </Button>
                           )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1 text-xs"
+                            onClick={() => setQueueDevice({ id: device.id, name: device.name })}
+                            title="Sync queue: what was sent to this device and whether it was accepted"
+                          >
+                            <ListChecks className="h-3.5 w-3.5" />
+                            Queue
+                          </Button>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
@@ -832,6 +846,8 @@ export default function Devices() {
           </CardContent>
         </Card>
       </div>
+
+      <DeviceSyncQueueDialog device={queueDevice} onClose={() => setQueueDevice(null)} />
 
       {/* Add Device Modal */}
       <AddDeviceModal
