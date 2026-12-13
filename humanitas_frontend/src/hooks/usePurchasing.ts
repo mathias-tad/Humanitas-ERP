@@ -414,3 +414,63 @@ export function useCreateReceipt() {
     },
   });
 }
+
+// ── Alternative requests for quotation (Odoo "Alternatives") ────────────────────────────
+
+export interface PurchaseAlternative {
+  id: string;
+  name: string;
+  vendor_id: string;
+  vendor_name: string;
+  state: PurchaseState;
+  state_label: string;
+  amount_untaxed: number;
+  amount_total: number;
+  currency: string;
+  date_planned: string | null;
+}
+
+export interface CompareCell {
+  orderId: string;
+  quantity: number;
+  unitPrice: number;
+  netUnitPrice: number;
+  subtotal: number;
+  datePlanned: string | null;
+  best: boolean;
+}
+
+export interface PurchaseComparison {
+  orders: { orderId: string; name: string; vendorName: string; state: PurchaseState; currency: string; amountUntaxed: number; amountTotal: number;
+    datePlanned: string | null; productsOffered: number; complete: boolean }[];
+  rows: { key: string; productId: string | null; name: string; cells: Record<string, CompareCell | null> }[];
+  cheapestOrderId: string | null;
+  earliestOrderId: string | null;
+}
+
+export function usePurchaseAlternatives(id: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [...keys.one(id ?? ''), 'alternatives'],
+    queryFn: () => api.get<PurchaseAlternative[]>(`/purchasing/orders/${id}/alternatives`),
+    enabled: !!id && enabled,
+  });
+}
+
+export function usePurchaseComparison(id: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: [...keys.one(id ?? ''), 'compare'],
+    queryFn: () => api.get<PurchaseComparison>(`/purchasing/orders/${id}/compare`),
+    enabled: !!id && enabled,
+  });
+}
+
+export function useAlternativeAction() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, action, vendorId }: { id: string; action: 'create' | 'choose' | 'unlink'; vendorId?: string }) =>
+      action === 'create'
+        ? api.post<PurchaseDetail>(`/purchasing/orders/${id}/alternatives`, { vendor_id: vendorId })
+        : api.post<unknown>(`/purchasing/orders/${id}/${action === 'choose' ? 'choose' : 'unlink-alternative'}`, {}),
+    onSuccess: invalidate,
+  });
+}

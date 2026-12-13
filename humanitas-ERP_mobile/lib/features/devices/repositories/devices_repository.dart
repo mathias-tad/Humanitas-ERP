@@ -41,6 +41,12 @@ class DevicesRepository {
     return Map<String, dynamic>.from(res.data as Map);
   }
 
+  /// Asks the device which employees it still has; the ones deleted on it are sent again.
+  Future<String> checkDeviceUsers(String id) async {
+    final res = await _apiClient.dio.post('/biometric-devices/$id/sync-queue/check');
+    return (res.data is Map ? (res.data as Map)['message']?.toString() : null) ?? 'Checking the device';
+  }
+
   /// Sends again only the employees the device refused.
   Future<String> retryFailedSync(String id) async {
     final res = await _apiClient.dio.post('/biometric-devices/$id/sync-queue/retry');

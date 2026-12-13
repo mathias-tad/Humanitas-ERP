@@ -4,7 +4,10 @@ import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../database/database.service';
 import { BiometricDevicesGateway } from './biometric-devices.gateway';
-import { ALL_DAY_TIMEZONE_COMMAND, summarizeSyncQueue } from './sync-queue';
+import {
+  ALL_DAY_TIMEZONE_COMMAND, CHECK_USERS_COMMAND, USER_CHECK_INTERVAL_MS, USER_CHECK_MIN_GAP_MS, checkAnswerComplete, missingFromDevice,
+  summarizeSyncQueue, userCheckState,
+} from './sync-queue';
 
 /**
  * Rows of an UPDATE/DELETE ... RETURNING. TypeORM's Postgres driver answers those with
@@ -26,6 +29,9 @@ export class BiometricDevicesService {
     @Inject(forwardRef(() => BiometricDevicesGateway))
     private readonly devicesGateway: BiometricDevicesGateway,
   ) {}
+
+  /** When each terminal (tenant:serial) was last looked at for a due user check: at most once per 10 minutes per terminal. */
+  private readonly checkProbes = new Map<string, number>();
 
   private async ensureGlobalRegistry() {
     await this.masterDataSource.query(`
@@ -476,7 +482,9 @@ export class BiometricDevicesService {
   }
 
   /** Queues each employee (user + door permission) on the terminal; returns how many. */
-  private async queueEmployees(connection: DataSource, tenantId: string, device: any, users: any[]): Promise<number> {
+  private async queueEmployees(
+    connection: DataSource, tenantId: string, device: any, users: any[], userCommandType: 'SYNC_USER' | 'RESYNC_USER' = 'SYNC_USER',
+  ): Promise<number> {
     let queuedCount = 0;
     const deviceId = device.id;
 
@@ -511,7 +519,7 @@ export class BiometricDevicesService {
 
       // ZKTeco Push ADMS Protocol command: create user on device
       const userCmdContent = `DATA UPDATE user Pin=${pin}\tName=${cleanName}\tPri=0\tPasswd=\tGrp=1\tTZ=0001000100000000`;
-      await this.queueCommand(tenantId, deviceId, device.serial_number, 'SYNC_USER', userCmdContent, cmdId, user.id);
+      await this.queueCommand(tenantId, deviceId, device.serial_number, userCommandType, userCmdContent, cmdId, user.id);
 
       const authCmdId = Math.floor(Math.random() * 900000) + 100000;
       const authCmdContent = `DATA UPDATE userauthorize Pin=${pin}\tAuthorizeTimezoneId=1\tAuthorizeDoorId=1`;
@@ -613,7 +621,11 @@ export class BiometricDevicesService {
       LIMIT 10
     `, [tenantId, deviceSn]);
 
-    if (!commands || commands.length === 0) return 'OK';
+    if (!commands || commands.length === 0) {
+      // Idle terminal: time for its periodic check for employees deleted on it?
+      await this.scheduleUserCheckIfDue(tenantId, deviceSn).catch(() => undefined);
+      return 'OK';
+    }
 
     const commandLines: string[] = [];
     const commandIds: string[] = [];
@@ -666,9 +678,10 @@ export class BiometricDevicesService {
       if (cmdId) {
         const updated = returnedRows(await connection.query(`
           UPDATE device_commands
-          SET status = $1, return_code = $2, response_text = $3, executed_at = CURRENT_TIMESTAMP
+          SET status = CASE WHEN command_type = 'CHECK_USERS' AND $2::int >= 0 THEN 'completed' ELSE $1 END,
+              return_code = $2, response_text = $3, executed_at = CURRENT_TIMESTAMP
           WHERE tenant_id = $4 AND device_sn = $5 AND cmd_id = $6 AND status IN ('pending', 'sent')
-          RETURNING device_id, user_id
+          RETURNING id, device_id, user_id, command_type, reported_pins
         `, [
           returnCode === 0 ? 'completed' : 'failed',
           returnCode,
@@ -678,6 +691,11 @@ export class BiometricDevicesService {
           parseInt(cmdId, 10),
         ]));
         for (const row of updated) {
+          if (row.command_type === 'CHECK_USERS') {
+            // The terminal's user list is complete: send again the employees deleted on it.
+            await this.reconcileDeviceUsers(connection, tenantId, row, returnCode);
+            continue;
+          }
           if (row.user_id) await this.refreshEmployeeSyncStatus(connection, row.device_id, row.user_id);
           answered.push(row);
         }
@@ -737,9 +755,16 @@ export class BiometricDevicesService {
        ORDER BY created_at DESC LIMIT 2000`,
       [deviceId],
     );
+    const [lastCheck] = await connection.query(
+      `SELECT status, return_code, missing_count, created_at, executed_at FROM device_commands
+       WHERE device_id = $1 AND command_type = 'CHECK_USERS' AND status <> 'replaced'
+       ORDER BY created_at DESC LIMIT 1`,
+      [deviceId],
+    );
     return {
       device: { id: device.id, name: device.name, serialNumber: device.serial_number, status: device.status, lastHeartbeatAt: device.last_heartbeat_at ?? null },
       ...summarizeSyncQueue(employees, commands),
+      check: lastCheck && lastCheck.status ? userCheckState(lastCheck) : null,
     };
   }
 
@@ -817,6 +842,138 @@ export class BiometricDevicesService {
     const count = await this.queueEmployees(connection, tenantId, device, users);
     this.devicesGateway.emitSyncQueueChanged(tenantId, { deviceId, userIds: failedIds });
     return { success: true, count, message: `Sending ${count} employee(s) to ${device.name} again` };
+  }
+
+  // ── Employees deleted on the terminal ─────────────────────────────────────────
+
+  /**
+   * Asks the terminal for its user list (CHECK_USERS); employees we synced that it no longer has
+   * are sent again when it answers (markCommandResult -> reconcileDeviceUsers). Access-control
+   * terminals (Security PUSH) only: attendance terminals report deletions in their operation log.
+   * Skipped when a check is already waiting or ran in the last 10 minutes, unless [force].
+   */
+  async checkDeviceUsers(tenantId: string, deviceId: string, opts: { force?: boolean } = {}) {
+    const connection = await this.databaseService.getTenantConnectionById(tenantId);
+    await this.ensureBiometricTables(connection);
+    const device = await this.getDeviceById(tenantId, deviceId);
+    if (!device) throw new NotFoundException('Device not found');
+    if (!device.is_authorized) throw new BadRequestException('Authorize the device first');
+    if (String(device.push_device_type ?? '').toLowerCase() !== 'acc') {
+      return { success: true, queued: false, message: 'This device reports deleted users itself; nothing to check' };
+    }
+    const [open] = await connection.query(
+      `SELECT id, status, created_at FROM device_commands
+       WHERE device_id = $1 AND command_type = 'CHECK_USERS' AND status IN ('pending', 'sent') ORDER BY created_at DESC LIMIT 1`,
+      [deviceId],
+    );
+    if (open && open.id) return { success: true, queued: false, message: 'A check is already waiting for the device' };
+    if (!opts.force) {
+      const [last] = await connection.query(
+        `SELECT created_at FROM device_commands WHERE device_id = $1 AND command_type = 'CHECK_USERS' ORDER BY created_at DESC LIMIT 1`,
+        [deviceId],
+      );
+      if (last?.created_at && Date.now() - new Date(last.created_at).getTime() < USER_CHECK_MIN_GAP_MS) {
+        return { success: true, queued: false, message: 'The device was checked a few minutes ago' };
+      }
+    }
+    await this.queueCommand(tenantId, deviceId, device.serial_number, 'CHECK_USERS', CHECK_USERS_COMMAND);
+    this.devicesGateway.emitSyncQueueChanged(tenantId, { deviceId, userIds: [] });
+    return { success: true, queued: true, message: `Checking which employees are still on ${device.name}` };
+  }
+
+  /**
+   * Called on each idle command poll: a terminal not checked for 6 hours gets a check (looked at
+   * at most every 10 minutes per terminal, so the 5-second polls stay one query).
+   */
+  async scheduleUserCheckIfDue(tenantId: string, deviceSn: string, now = Date.now()): Promise<void> {
+    const key = `${tenantId}:${deviceSn}`;
+    const probed = this.checkProbes.get(key) ?? 0;
+    if (now - probed < USER_CHECK_MIN_GAP_MS) return;
+    this.checkProbes.set(key, now);
+    const connection = await this.databaseService.getTenantConnectionById(tenantId);
+    const [device] = await connection.query(
+      `SELECT d.id, d.is_authorized, d.push_device_type,
+              (SELECT max(c.created_at) FROM device_commands c WHERE c.device_id = d.id AND c.command_type = 'CHECK_USERS') AS last_check,
+              (SELECT count(*)::int FROM device_users du WHERE du.device_id = d.id AND du.is_active = true AND du.sync_status = 'synced') AS synced
+         FROM biometric_devices d WHERE d.tenant_id = $1 AND d.serial_number = $2`,
+      [tenantId, deviceSn],
+    );
+    if (!device || !device.id || !device.is_authorized || String(device.push_device_type ?? '').toLowerCase() !== 'acc') return;
+    if (!Number(device.synced)) return;
+    if (device.last_check && now - new Date(device.last_check).getTime() < USER_CHECK_INTERVAL_MS) return;
+    await this.checkDeviceUsers(tenantId, device.id);
+  }
+
+  /** A terminal that reconnects (restart, power cut, reset) is checked at once. */
+  async checkUsersOnReconnect(tenantId: string, deviceId: string | undefined): Promise<void> {
+    if (!deviceId) return;
+    try {
+      await this.checkDeviceUsers(tenantId, deviceId);
+    } catch {
+      // An unauthorized or unknown device is not checked.
+    }
+  }
+
+  /**
+   * PINs from the terminal's answer to CHECK_USERS (POST /iclock/querydata, one or more packets),
+   * kept on the check command until the terminal reports how many users it sent.
+   */
+  async recordQueriedUsers(tenantId: string, deviceSn: string, cmdId: string | null | undefined, pins: string[]): Promise<void> {
+    if (!pins.length) return;
+    const connection = await this.databaseService.getTenantConnectionById(tenantId);
+    const id = cmdId && /^\d+$/.test(cmdId) ? parseInt(cmdId, 10) : null;
+    await connection.query(
+      `UPDATE device_commands SET reported_pins = ARRAY(SELECT DISTINCT unnest(COALESCE(reported_pins, '{}'::text[]) || $3::text[]))
+        WHERE id = (SELECT id FROM device_commands
+                     WHERE tenant_id = $1 AND device_sn = $2 AND command_type = 'CHECK_USERS' AND status IN ('pending', 'sent')
+                       AND ($4::int IS NULL OR cmd_id = $4::int)
+                     ORDER BY created_at DESC LIMIT 1)`,
+      [tenantId, deviceSn, pins, id],
+    );
+  }
+
+  /** The check's answer is in: employees synced to the terminal but missing from it are sent again. */
+  private async reconcileDeviceUsers(connection: DataSource, tenantId: string, cmd: any, count: number): Promise<void> {
+    const deviceId = cmd.device_id;
+    const reported: string[] = Array.isArray(cmd.reported_pins) ? cmd.reported_pins.map(String) : [];
+    if (!checkAnswerComplete(reported, count)) {
+      // Failed or incomplete answer (a lost packet): nobody is treated as deleted.
+      this.devicesGateway.emitSyncQueueChanged(tenantId, { deviceId, userIds: [] });
+      return;
+    }
+    const synced = await connection.query(
+      `SELECT u.id, u.full_name, u.email, u.phone, u.biometric_pin
+         FROM device_users du JOIN users u ON u.id = du.user_id
+        WHERE du.device_id = $1 AND du.is_active = true AND du.sync_status = 'synced'
+          AND u.is_active = true AND u.is_employee = true`,
+      [deviceId],
+    );
+    const missing = missingFromDevice(synced ?? [], reported);
+    await connection.query(`UPDATE device_commands SET missing_count = $2 WHERE id = $1`, [cmd.id, missing.length]);
+    if (missing.length) {
+      const device = await this.getDeviceById(tenantId, deviceId);
+      if (device) await this.queueEmployees(connection, tenantId, device, missing, 'RESYNC_USER');
+    }
+    this.devicesGateway.emitSyncQueueChanged(tenantId, { deviceId, userIds: missing.map((u: any) => u.id) });
+  }
+
+  /** Attendance terminals (PUSH 2.x) log a deleted user (OPLOG 9): that employee is sent again. */
+  async resyncDeletedPins(tenantId: string, deviceId: string, pins: string[]): Promise<number> {
+    if (!pins.length) return 0;
+    const connection = await this.databaseService.getTenantConnectionById(tenantId);
+    const users = await connection.query(
+      `SELECT u.id, u.full_name, u.email, u.phone, u.biometric_pin
+         FROM device_users du JOIN users u ON u.id = du.user_id
+        WHERE du.device_id = $1 AND du.is_active = true AND u.is_active = true AND u.is_employee = true
+          AND u.biometric_pin = ANY($2::text[])`,
+      [deviceId, pins],
+    );
+    if (!users?.length) return 0;
+    const device = await this.getDeviceById(tenantId, deviceId);
+    if (!device) return 0;
+    const count = await this.queueEmployees(connection, tenantId, device, users, 'RESYNC_USER');
+    this.devicesGateway.emitSyncQueueChanged(tenantId, { deviceId, userIds: users.map((u: any) => u.id) });
+    return count;
   }
 
   /**

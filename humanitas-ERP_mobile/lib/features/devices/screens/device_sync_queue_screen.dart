@@ -30,6 +30,19 @@ String syncQueueSummary(Map<String, dynamic>? summary) {
   return parts.isEmpty ? 'No employees sent to this device yet' : parts.join(' · ');
 }
 
+/// Last check of the device's users (employees deleted on it are sent again), as one line.
+String userCheckText(Map<String, dynamic>? check) {
+  if (check == null) return 'Not checked yet';
+  final state = check['state']?.toString() ?? '';
+  final missing = (check['missing'] as num?)?.toInt();
+  final reason = check['reason']?.toString();
+  if (state == 'waiting' || state == 'sent') return 'Checking the employees on the device';
+  if (state == 'failed') return 'Check failed: ${reason ?? 'no answer'}';
+  if (missing == null) return reason ?? 'Checked';
+  if (missing == 0) return 'All synced employees are on the device';
+  return '$missing deleted on the device, sent again';
+}
+
 /// Sync queue of one device: every employee "Sync Users" sent and whether the device accepted
 /// them. Live over the /devices websocket; a 30-second refresh covers a dropped connection.
 class DeviceSyncQueueScreen extends ConsumerStatefulWidget {
@@ -46,6 +59,7 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
   Map<String, dynamic>? _queue;
   Object? _error;
   bool _retrying = false;
+  bool _checking = false;
   Timer? _timer;
   StreamSubscription<String>? _live;
 
@@ -92,6 +106,21 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
     }
   }
 
+  Future<void> _check() async {
+    setState(() => _checking = true);
+    try {
+      final msg = await ref.read(devicesRepositoryProvider).checkDeviceUsers(widget.deviceId);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Check failed: $e'), backgroundColor: AppColors.error));
+      }
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
   Color _color(String state) {
     switch (state) {
       case 'done': return AppColors.success;
@@ -110,6 +139,9 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
         ? (q!['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList()
         : <Map<String, dynamic>>[];
     final failed = (summary?['failed'] as num?)?.toInt() ?? 0;
+    final total = (summary?['total'] as num?)?.toInt() ?? 0;
+    final hasCheck = q != null && q.containsKey('check');
+    final check = q?['check'] is Map ? Map<String, dynamic>.from(q!['check'] as Map) : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -133,6 +165,19 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
                   const SizedBox(height: 4),
                   Text('The device collects waiting employees on its next check-in.',
                       style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
+                  if (hasCheck) ...[
+                    const SizedBox(height: 8),
+                    Text('Deleted on the device: ${userCheckText(check)}',
+                        style: GoogleFonts.inter(fontSize: 12, color: check?['state'] == 'failed' ? AppColors.error : null)),
+                  ],
+                  if (total > 0) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _checking ? null : _check,
+                      icon: const Icon(Icons.manage_search_rounded),
+                      label: const Text('Check device'),
+                    ),
+                  ],
                   if (failed > 0) ...[
                     const SizedBox(height: 12),
                     ElevatedButton.icon(

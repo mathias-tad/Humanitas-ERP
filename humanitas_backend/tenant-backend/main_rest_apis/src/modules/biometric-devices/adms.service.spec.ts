@@ -32,6 +32,9 @@ describe('AdmsService', () => {
       updateDeviceStatus: jest.fn(),
       getPendingCommands: jest.fn().mockResolvedValue('OK'),
       recordPushProtocol: jest.fn().mockResolvedValue(undefined),
+      checkUsersOnReconnect: jest.fn().mockResolvedValue(undefined),
+      recordQueriedUsers: jest.fn().mockResolvedValue(undefined),
+      resyncDeletedPins: jest.fn().mockResolvedValue(0),
       markCommandResult: jest.fn().mockResolvedValue('OK'),
       saveBiometricTemplate: jest.fn().mockResolvedValue(true),
     } as unknown as jest.Mocked<BiometricDevicesService>;
@@ -275,6 +278,9 @@ describe('AdmsService', () => {
       const lines = res.split('\r\n');
       expect(lines[0]).toBe('GET OPTION FROM: PYA8251300181');
       expect(devicesService.recordPushProtocol).toHaveBeenCalledWith(tenantInfo.tenantId, 'dev-1', acc);
+      // A reconnecting terminal is checked for employees deleted on it (only once authorized).
+      expect(devicesService.checkUsersOnReconnect).toHaveBeenCalledTimes(1);
+      expect(devicesService.checkUsersOnReconnect).toHaveBeenCalledWith(tenantInfo.tenantId, 'dev-1');
       expect(lines).toContain('ATTLOGStamp=0');
       expect(lines).toContain('Realtime=1');
       expect(lines).toContain('TimeZone=3');
@@ -387,6 +393,31 @@ describe('AdmsService', () => {
       expect(attendanceService.processBiometricPunchesBatch).toHaveBeenCalledWith(tenantInfo.tenantId, [
         expect.objectContaining({ pin: '1001', deviceId: 'dev-1' }),
       ]);
+    });
+  });
+
+  describe('employees deleted on the terminal', () => {
+    beforeEach(() => {
+      mockConnection.query.mockImplementation(async (sql: string) => {
+        if (/FROM biometric_devices/.test(sql)) return [{ id: 'dev-1', serial_number: 'PYA8251300181', is_authorized: true }];
+        return [];
+      });
+    });
+
+    it('keeps the PINs of the answer to our user check, with the command it answers', async () => {
+      const ack = await service.receiveData('PYA8251300181', 'tabledata', 'user uid=1\tpin=203\nuser uid=2\tpin=204', '1.2.3.4', tenantInfo, 'user', { cmdId: '555' });
+      expect(ack).toBe('user=2');
+      expect(devicesService.recordQueriedUsers).toHaveBeenCalledWith(tenantInfo.tenantId, 'PYA8251300181', '555', ['203', '204']);
+    });
+
+    it('does not take a user upload the terminal sent by itself for an answer', async () => {
+      await service.receiveData('PYA8251300181', 'tabledata', 'user uid=1\tpin=203', '1.2.3.4', tenantInfo, 'user');
+      expect(devicesService.recordQueriedUsers).not.toHaveBeenCalled();
+    });
+
+    it('sends again a user an attendance terminal logs as deleted', async () => {
+      await service.receiveData('PYA8251300181', 'OPERLOG', 'OPLOG 9\t0\t2026-12-13 10:00:00\t205\t0\t0\t0', '1.2.3.4', tenantInfo);
+      expect(devicesService.resyncDeletedPins).toHaveBeenCalledWith(tenantInfo.tenantId, 'dev-1', ['205']);
     });
   });
 });

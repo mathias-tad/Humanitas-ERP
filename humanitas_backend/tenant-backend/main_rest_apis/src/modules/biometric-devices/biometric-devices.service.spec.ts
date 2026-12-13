@@ -413,4 +413,81 @@ describe('BiometricDevicesService', () => {
       expect(sqls.find((q) => q.includes('INSERT INTO biometric_devices'))).toContain("'adms'");
     });
   });
+
+  describe('employees deleted on the device', () => {
+    const acc = { id: deviceId, name: 'Door', serial_number: 'SN1', is_authorized: true, push_device_type: 'acc' };
+
+    it('asks an access-control device for its users, once at a time', async () => {
+      const sqls: string[] = [];
+      let open: any[] = [];
+      mockConnection.query.mockImplementation((sql: string) => {
+        sqls.push(sql);
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('FROM biometric_devices')) return [acc];
+        if (sql.includes("status IN ('pending', 'sent') ORDER BY")) return open;
+        return [];
+      });
+      const first = await service.checkDeviceUsers(tenantId, deviceId);
+      expect(first.queued).toBe(true);
+      const insert = sqls.findIndex((q) => q.includes('INSERT INTO device_commands'));
+      expect(mockConnection.query.mock.calls[insert][1]).toEqual(expect.arrayContaining(['CHECK_USERS', 'DATA QUERY tablename=user,fielddesc=*,filter=*']));
+      open = [{ id: 'c1', status: 'sent' }];
+      expect((await service.checkDeviceUsers(tenantId, deviceId)).queued).toBe(false);
+    });
+
+    it('sends again, as RESYNC_USER, the synced employees the device no longer has', async () => {
+      const inserts: unknown[][] = [];
+      mockConnection.query.mockImplementation((sql: string, params: unknown[]) => {
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('UPDATE device_commands') && sql.includes('RETURNING')) {
+          return [[{ id: 'chk', device_id: deviceId, user_id: null, command_type: 'CHECK_USERS', reported_pins: ['203'] }], 1];
+        }
+        if (sql.includes("du.sync_status = 'synced'")) {
+          return [{ id: 'u-1', full_name: 'Abebe', biometric_pin: '203' }, { id: 'u-2', full_name: 'Sara', biometric_pin: '204' }];
+        }
+        if (sql.includes('FROM biometric_devices')) return [acc];
+        if (sql.includes('INSERT INTO device_commands')) inserts.push(params);
+        return [];
+      });
+      await service.markCommandResult(tenantId, 'SN1', 'ID=777&Return=1&CMD=DATA');
+      expect(inserts.map((p) => p[4])).toEqual(['RESYNC_USER', 'AUTHORIZE_USER']);
+      expect(inserts[0][5]).toContain('Pin=204');
+      expect(gateway.emitSyncQueueChanged).toHaveBeenCalledWith(tenantId, { deviceId, userIds: ['u-2'] });
+    });
+
+    it('treats nobody as deleted when the answer is incomplete', async () => {
+      const inserts: unknown[][] = [];
+      mockConnection.query.mockImplementation((sql: string, params: unknown[]) => {
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('UPDATE device_commands') && sql.includes('RETURNING')) {
+          return [[{ id: 'chk', device_id: deviceId, user_id: null, command_type: 'CHECK_USERS', reported_pins: ['203'] }], 1];
+        }
+        if (sql.includes("du.sync_status = 'synced'")) return [{ id: 'u-2', full_name: 'Sara', biometric_pin: '204' }];
+        if (sql.includes('INSERT INTO device_commands')) inserts.push(params);
+        return [];
+      });
+      await service.markCommandResult(tenantId, 'SN1', 'ID=777&Return=5&CMD=DATA');
+      expect(inserts).toHaveLength(0);
+    });
+
+    it('checks an idle device every 6 hours, looking at most every 10 minutes', async () => {
+      let lastCheck: string | null = new Date(Date.now() - 7 * 3600_000).toISOString();
+      const sqls: string[] = [];
+      mockConnection.query.mockImplementation((sql: string) => {
+        sqls.push(sql);
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('AS last_check')) return [{ ...acc, last_check: lastCheck, synced: 3 }];
+        if (sql.includes('FROM biometric_devices')) return [acc];
+        return [];
+      });
+      const now = Date.now();
+      await service.scheduleUserCheckIfDue(tenantId, 'SN1', now);
+      expect(sqls.filter((q) => q.includes('INSERT INTO device_commands'))).toHaveLength(1);
+      await service.scheduleUserCheckIfDue(tenantId, 'SN1', now + 60_000); // within 10 minutes: not even looked at
+      expect(sqls.filter((q) => q.includes('AS last_check'))).toHaveLength(1);
+      lastCheck = new Date(now).toISOString();
+      await service.scheduleUserCheckIfDue(tenantId, 'SN1', now + 11 * 60_000);
+      expect(sqls.filter((q) => q.includes('INSERT INTO device_commands'))).toHaveLength(1);
+    });
+  });
 });

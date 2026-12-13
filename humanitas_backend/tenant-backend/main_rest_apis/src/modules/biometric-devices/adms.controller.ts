@@ -104,13 +104,15 @@ export class AdmsController {
     async queryData(
         @Query('SN') sn: string,
         @Query('tablename') tablename: string,
+        @Query('cmdid') cmdId: string,
         @Body() body: string | Record<string, any>,
         @Req() req: Request,
         @Res() res: Response
     ) {
         const tenantInfo = await this.admsService.resolveTenant(req, sn);
         const rawData = typeof body === 'object' ? JSON.stringify(body) : String(body || '');
-        const result = await this.admsService.receiveData(sn, 'tabledata', rawData, this.ip(req), tenantInfo, tablename || 'data');
+        // cmdid names the DATA QUERY command this answers (the check of the terminal's users).
+        const result = await this.admsService.receiveData(sn, 'tabledata', rawData, this.ip(req), tenantInfo, tablename || 'data', { cmdId: cmdId || null });
         return this.text(res, result);
     }
 

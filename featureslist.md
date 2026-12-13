@@ -14,12 +14,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 0. System Architecture & Core | 75 | 75 | 0 | 100% |
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
-| 3. Purchasing & Vendor Management | 44 | 6 | 38 | 14% |
+| 3. Purchasing & Vendor Management | 45 | 8 | 37 | 18% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 65 | 1 | 64 | 2% |
-| 7. Decoupled Human Resource Management & Recruitment (HRMS) | 70 | 70 | 0 | 100% |
+| 7. Decoupled Human Resource Management & Recruitment (HRMS) | 71 | 71 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
 | 10. Webhooks & Developer API Portal | 16 | 16 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1460** | **717** | **743** | **49%** |
+| **TOTAL** | **1462** | **720** | **742** | **49%** |
 
 ---
 
@@ -320,7 +320,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Multi-level approval hierarchy (Department Manager -> Procurement -> Finance).
 - [ ] **Request for Quotation (RFQ)**:
   - [ ] Send RFQs to multiple vendors simultaneously via email.
-  - [ ] Side-by-side vendor quotation comparison matrix for bid selection.
+  - [x] Side-by-side vendor quotation comparison matrix for bid selection (Compare on alternative requests; best price per product, cheapest and earliest offer, Choose).
 - [ ] **Purchase Orders (PO)**:
   - [ ] 1-Click generation from approved PRs or winning RFQs.
   - [ ] Multi-currency POs with fixed exchange rates.
@@ -348,7 +348,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **Odoo-Parity & In-Context Additions**:
   - [x] RFQs from replenishment rules: select the products to buy on the Replenishment page and get one request per preferred vendor.
   - [ ] RFQs from make-to-order sales.
-  - [ ] Purchase agreements: blanket orders and calls for tender; alternative RFQ comparison.
+  - [x] Alternative RFQs and comparison (web + mobile): Create alternative copies the products to another vendor's request, Compare shows price after discount, subtotal and date per product with the best price, missing products, the cheapest complete and earliest offer marked; Choose confirms one and cancels the others with the reason; Unlink.
+  - [ ] Purchase agreements: blanket orders and calls for tender.
   - [ ] Vendor portal: vendors confirm POs, update delivery dates and upload invoices.
   - [ ] AI bill capture: OCR of vendor bills into draft bills matched to PO and receipt.
   - [x] Quick-create vendor and product from a PO line (§29).
@@ -712,6 +713,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [x] **Biometric & Mobile Attendance**:
   - [x] Integration with ZKTeco & Hikvision hardware biometric devices.
   - [x] A punch is matched by the employee's Biometric ID on any authorized terminal, before "Sync Users" has run on it; Sync Users sends employees only.
+  - [x] **Employees deleted on the device are sent again**: access-control devices are asked for their user list on reconnect, every 6 hours and with Check device (web queue dialog, mobile Sync Queue); synced employees missing from a complete answer are queued again ("Deleted on the device: sending again"), an incomplete answer never re-sends anyone; attendance devices report a deleted user in their operation log and that employee is sent again.
   - [x] **Sync queue** per device (web Devices -> Queue, mobile device menu -> Sync Queue): every employee sent to the device as Waiting, Sent, On device or Failed with the device's reason, live over the devices websocket (the employee page too), with Retry failed. A new sync replaces what was still waiting and first sends the all-day access schedule access-control terminals need; the employee page shows each device as On device / Failed (reason) / Waiting from the device's real answer.
   - [x] ZKTeco access-control firmware (Security PUSH 3.x, e.g. SpeedFace / ProFace, DeviceType=acc): option block with PushProtVer/TableNameList and registration through /iclock/registry (RegistryCode=200) once an administrator authorizes the device, configuration on /iclock/push, polling kept as the heartbeat, granted access events (rtlog) taken as attendance punches, user table uploads acknowledged.
   - [x] Mobile Geofenced & QR Code Clock-In / Clock-Out with anti-spoofing checks.

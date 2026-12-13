@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/providers.dart';
+import '../models/purchase_alternatives.dart';
 import '../models/purchase_models.dart';
 import '../repositories/purchasing_repository.dart';
 
@@ -46,4 +47,12 @@ final purchaseDetailProvider = FutureProvider.autoDispose.family<PurchaseDetail,
 
 final purchaseReceiptsProvider = FutureProvider.autoDispose.family<List<OrderReceipt>, String>(
   (ref, id) => ref.watch(purchasingRepositoryProvider).receipts(id),
+);
+
+final purchaseAlternativesProvider = FutureProvider.autoDispose.family<List<PurchaseAlternative>, String>(
+  (ref, id) => ref.watch(purchasingRepositoryProvider).alternatives(id),
+);
+
+final purchaseComparisonProvider = FutureProvider.autoDispose.family<PurchaseComparison, String>(
+  (ref, id) => ref.watch(purchasingRepositoryProvider).compare(id),
 );

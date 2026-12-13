@@ -20,6 +20,7 @@ import { errorMessage } from '@/lib/errors';
 import { useSlot } from '@/lib/moduleSlots';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import { PurchaseStateBadge } from './PurchaseOrdersPage';
+import { PurchaseAlternativesPanel } from './PurchaseAlternativesPanel';
 import {
   PROGRESS_LABELS, PURCHASE_STATE_LABELS, PURCHASE_TAX_CODES, PURCHASE_TAX_LABELS, defaultPurchaseTax, fetchVendorQuote, isPurchaseConfirmed, isRfq, money,
   purchaseLineAmounts, purchaseProgress, purchaseTotals, receivedText, toPurchaseLineInputs, useDeletePurchaseOrder, usePurchaseAction, usePurchaseOrder,
@@ -428,6 +429,7 @@ export default function PurchaseOrderPage() {
         </div>
 
         <div className="space-y-4">
+          {o && <PurchaseAlternativesPanel orderId={o.id} state={o.state} vendorId={o.vendor_id ?? null} />}
           {o && panels.map((p) => <p.Component key={p.id} orderId={o.id} state={o.state} />)}
           {o && confirmed && !panels.length && (
             <div className="rounded-lg border p-4 text-sm text-muted-foreground">Receipts appear here when the company uses Inventory.</div>

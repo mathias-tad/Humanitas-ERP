@@ -1,4 +1,7 @@
-import { ALL_DAY_TIMEZONE_COMMAND, deviceReturnReason, employeeQueueState, summarizeSyncQueue } from './sync-queue';
+import {
+  ALL_DAY_TIMEZONE_COMMAND, checkAnswerComplete, deletedPinsFromOperlog, deviceReturnReason, employeeQueueState, missingFromDevice, pinsFromUserTable,
+  summarizeSyncQueue, userCheckState,
+} from './sync-queue';
 
 const at = (s: number) => new Date(Date.UTC(2026, 11, 13, 8, 0, s)).toISOString();
 
@@ -55,5 +58,43 @@ describe('device sync queue', () => {
     expect(deviceReturnReason(0)).toBe('Accepted');
     expect(deviceReturnReason(null)).toBe('No answer from the terminal');
     expect(deviceReturnReason(-77)).toBe('The terminal answered code -77');
+  });
+
+  describe('employees deleted on the device', () => {
+    it('reads the PINs of a Security PUSH user table answer', () => {
+      const body = 'user uid=1\tcardno=\tpin=203\tpassword=\tgroup=1\tname=Abebe\r\nuser uid=2\tcardno=123\tpin=204\tname=Sara\n\n';
+      expect(pinsFromUserTable(body)).toEqual(['203', '204']);
+      expect(pinsFromUserTable('')).toEqual([]);
+    });
+
+    it('finds the synced employees the device no longer has (leading zeros ignored)', () => {
+      const synced = [{ user_id: 'a', biometric_pin: '203' }, { user_id: 'b', biometric_pin: '204' }, { user_id: 'c', biometric_pin: '7' }];
+      expect(missingFromDevice(synced, ['203', '007']).map((e) => e.user_id)).toEqual(['b']);
+    });
+
+    it('trusts only a complete answer, so a lost packet never re-sends everyone', () => {
+      expect(checkAnswerComplete(['1', '2'], 2)).toBe(true);
+      expect(checkAnswerComplete(['1'], 2)).toBe(false);
+      expect(checkAnswerComplete([], 0)).toBe(true);
+      expect(checkAnswerComplete(null, -1)).toBe(false);
+    });
+
+    it('reads users deleted on an attendance device from its operation log', () => {
+      expect(deletedPinsFromOperlog('OPLOG 9\t0\t2026-12-13 10:00:00\t205\t0\t0\t0\nOPLOG 4\t0\t2026-12-13 10:00:01\t0\t0\t0\t0')).toEqual(['205']);
+    });
+
+    it('says why an employee is sent again, and what the last check found', () => {
+      const resent = [
+        { user_id: 'u', command_type: 'RESYNC_USER', status: 'pending', return_code: null, created_at: at(0) },
+        { user_id: 'u', command_type: 'AUTHORIZE_USER', status: 'pending', return_code: null, created_at: at(0) },
+      ];
+      expect(employeeQueueState(resent)).toEqual(expect.objectContaining({ state: 'waiting', reason: 'Deleted on the device: sending again' }));
+      expect(employeeQueueState(resent.map((c) => ({ ...c, status: 'completed', return_code: 0 })))).toEqual(
+        expect.objectContaining({ state: 'done', reason: 'Restored after it was deleted on the device' }));
+      expect(userCheckState({ status: 'completed', return_code: 12, missing_count: 1, created_at: at(0), executed_at: at(5) }))
+        .toEqual({ state: 'done', at: at(5), missing: 1, reason: null });
+      expect(userCheckState({ status: 'completed', return_code: 12, missing_count: null, created_at: at(0) })?.reason).toMatch(/incomplete/);
+      expect(userCheckState(null)).toBeNull();
+    });
   });
 });

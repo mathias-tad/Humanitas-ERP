@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/api/api_client.dart';
+import '../models/purchase_alternatives.dart';
 import '../models/purchase_models.dart';
 
 class PurchasingApiException implements Exception {
@@ -116,6 +117,47 @@ class PurchasingRepository {
           )).toList();
     } on DioException catch (e) {
       _fail(e, 'Could not search vendors');
+    }
+  }
+
+  /// Requests for the same products from other vendors (the order itself first).
+  Future<List<PurchaseAlternative>> alternatives(String id) async {
+    try {
+      final res = await _apiClient.dio.get('/purchasing/orders/$id/alternatives');
+      final list = res.data is List ? res.data as List : const [];
+      return list.whereType<Map<String, dynamic>>().map(PurchaseAlternative.fromJson).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the alternatives');
+    }
+  }
+
+  /// Ask [vendorId] for the same products; returns the new request's number.
+  Future<String> createAlternative(String id, String vendorId) async {
+    try {
+      final res = await _apiClient.dio.post('/purchasing/orders/$id/alternatives', data: {'vendor_id': vendorId});
+      return (res.data is Map ? (res.data as Map)['name'] : null)?.toString() ?? '';
+    } on DioException catch (e) {
+      _fail(e, 'Could not create the alternative');
+    }
+  }
+
+  Future<PurchaseComparison> compare(String id) async {
+    try {
+      final res = await _apiClient.dio.get('/purchasing/orders/$id/compare');
+      return PurchaseComparison.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not compare the offers');
+    }
+  }
+
+  /// Confirm this request and cancel the other open ones; returns the cancelled numbers.
+  Future<List<String>> chooseAlternative(String id) async {
+    try {
+      final res = await _apiClient.dio.post('/purchasing/orders/$id/choose', data: const <String, dynamic>{});
+      final list = res.data is Map ? (res.data as Map)['cancelled'] : null;
+      return list is List ? list.map((e) => e.toString()).toList() : const [];
+    } on DioException catch (e) {
+      _fail(e, 'Could not choose this offer');
     }
   }
 

@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { BiometricDevicesService } from './biometric-devices.service';
+import { deletedPinsFromOperlog, pinsFromUserTable } from './sync-queue';
 import { DatabaseService } from '../database/database.service';
 import { AttendanceGateway } from '../attendance/attendance.gateway';
 import { AttendanceService } from '../attendance/attendance.service';
@@ -239,6 +240,8 @@ export class AdmsService {
     // option block in the format these terminals accept (as in the Tewos ZKTeco module that runs
     // them), plus PushProtVer and TableNameList; without those two the terminal keeps registering.
     if (isSecurityPush(info)) {
+      // A terminal that reconnects (restart, reset) is checked for employees deleted on it.
+      await this.devicesService.checkUsersOnReconnect(tenantInfo.tenantId, device.id);
       return this.accHandshake(sn, device);
     }
 
@@ -381,6 +384,7 @@ Encrypt=0`;
     clientIp: string,
     tenantInfo: ResolvedTenantInfo | null,
     tablename?: string,
+    query?: { cmdId?: string | null },
   ): Promise<string> {
     // Security PUSH acknowledges a table upload with "<tablename>=<records received>".
     const records = body.split(/\r?\n/).filter((l) => l.trim()).length;
@@ -427,10 +431,16 @@ Encrypt=0`;
     } else if (kind === 'RTLOG') {
       // Access-control firmware reports each verification as a real-time event.
       await this.processAttendanceLogs(tenantInfo, device, parseRtlog(body), connection);
-    } else if (table === 'rtstate' || table === 'options' || table === 'OPERLOG') {
+    } else if (table === 'OPERLOG') {
+      // Attendance firmware logs a user deleted on the terminal (OPLOG 9): send that employee again.
+      const deleted = deletedPinsFromOperlog(body);
+      if (deleted.length) await this.devicesService.resyncDeletedPins(tenantInfo.tenantId, device.id, deleted);
+    } else if (table === 'rtstate' || table === 'options') {
       // Door/device state and option reports: the heartbeat above is all they need.
     } else if (table === 'tabledata' && String(tablename ?? '').toLowerCase() === 'user') {
       await this.processUserInfo(tenantInfo, body, connection);
+      // The answer to our check of the terminal's users (POST /iclock/querydata).
+      if (query) await this.devicesService.recordQueriedUsers(tenantInfo.tenantId, sn, query.cmdId ?? null, pinsFromUserTable(body));
     } else if (
       table === 'BIODATA' ||
       table === 'TEMPLATEV10' ||

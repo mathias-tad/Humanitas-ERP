@@ -69,6 +69,13 @@ export class BiometricDevicesController {
         return this.biometricDevicesService.getSyncQueue(req.user.tenantId, id);
     }
 
+    /** Ask the device which employees it still has; the ones deleted on it are sent again. */
+    @Post(':id/sync-queue/check')
+    @RequirePermissions('sync_devices', 'manage_devices')
+    async checkDeviceUsers(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+        return this.biometricDevicesService.checkDeviceUsers(req.user.tenantId, id, { force: true });
+    }
+
     @Post(':id/sync-queue/retry')
     @RequirePermissions('sync_devices', 'manage_devices')
     async retryFailedSync(@Req() req: AuthenticatedRequest, @Param('id') id: string) {

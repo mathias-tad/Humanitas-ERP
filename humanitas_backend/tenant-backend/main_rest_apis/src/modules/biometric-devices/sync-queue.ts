@@ -67,6 +67,70 @@ export function deviceReturnReason(code: number | null | undefined): string {
 
 const iso = (v: string | Date | null | undefined) => (v ? new Date(v).toISOString() : null);
 
+/**
+ * Asks an access-control terminal (Security PUSH) for every user it holds. It answers on
+ * POST /iclock/querydata (one "user ... pin=.." line per user, possibly in several packets) and then
+ * reports the number of users on /iclock/devicecmd. Employees we synced that are not in the answer
+ * were deleted on the terminal and are sent again.
+ */
+export const CHECK_USERS_COMMAND = 'DATA QUERY tablename=user,fielddesc=*,filter=*';
+
+/** How often an online terminal is checked for employees deleted on it, and the shortest gap between two checks. */
+export const USER_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+export const USER_CHECK_MIN_GAP_MS = 10 * 60 * 1000;
+
+/** User ids (PINs) in a terminal's user table upload: "user uid=1<TAB>pin=203<TAB>name=..". */
+export function pinsFromUserTable(body: string): string[] {
+  const pins: string[] = [];
+  for (const line of String(body ?? '').split(/\r?\n/)) {
+    const m = /(?:^|[\s\t])pin=([^\t\s]+)/i.exec(line);
+    if (m && m[1]) pins.push(m[1].trim());
+  }
+  return [...new Set(pins)];
+}
+
+/**
+ * Users deleted on an attendance terminal (PUSH 2.x operation log): "OPLOG 9<TAB>admin<TAB>time<TAB>pin".
+ * Operation 9 = delete user.
+ */
+export function deletedPinsFromOperlog(body: string): string[] {
+  const pins: string[] = [];
+  for (const line of String(body ?? '').split(/\r?\n/)) {
+    const parts = line.trim().split('\t');
+    const head = /^OPLOG\s+(\d+)$/i.exec(parts[0] ?? '');
+    if (head && head[1] === '9' && parts[3] && parts[3].trim() && parts[3].trim() !== '0') pins.push(parts[3].trim());
+  }
+  return [...new Set(pins)];
+}
+
+/**
+ * Whether a check's answer can be trusted: the terminal said it holds [count] users and every one
+ * of them reached us. A shorter answer (a lost packet) must not make anyone look deleted.
+ */
+export function checkAnswerComplete(reported: string[] | null | undefined, count: number): boolean {
+  return count >= 0 && (reported ?? []).length >= count;
+}
+
+/** The employees synced to a terminal that its user table no longer has. */
+export function missingFromDevice<T extends { biometric_pin: string | null }>(synced: T[], reported: string[]): T[] {
+  const have = new Set(reported.map((p) => String(p).replace(/^0+(?=\d)/, '')));
+  return synced.filter((e) => e.biometric_pin && !have.has(String(e.biometric_pin).replace(/^0+(?=\d)/, '')));
+}
+
+/** Last check of a terminal's users, for the sync queue. */
+export function userCheckState(cmd: { status: string; return_code: number | null; missing_count?: number | null; created_at: string | Date; executed_at?: string | Date | null } | null | undefined) {
+  if (!cmd) return null;
+  const at = iso(cmd.executed_at ?? cmd.created_at);
+  if (cmd.status === 'pending') return { state: 'waiting' as QueueState, at, missing: null, reason: null };
+  if (cmd.status === 'sent') return { state: 'sent' as QueueState, at, missing: null, reason: null };
+  if (cmd.status === 'failed') return { state: 'failed' as QueueState, at, missing: null, reason: deviceReturnReason(cmd.return_code) };
+  if (cmd.status === 'completed') {
+    const missing = cmd.missing_count ?? null;
+    return { state: 'done' as QueueState, at, missing, reason: missing === null ? 'The answer was incomplete; checked again later' : null };
+  }
+  return null;
+}
+
 /** State of one employee on one terminal, from the latest sync of that employee. */
 export function employeeQueueState(commands: QueueCommand[]): { state: QueueState; reason: string | null; updatedAt: string | null } {
   const live = commands.filter((c) => c.status !== 'replaced');
@@ -76,14 +140,17 @@ export function employeeQueueState(commands: QueueCommand[]): { state: QueueStat
   const latest = new Date(sorted[0].created_at).getTime();
   const batch = sorted.filter((c) => latest - new Date(c.created_at).getTime() < 60_000);
   const updatedAt = iso(batch.map((c) => c.executed_at).filter(Boolean).sort().pop() ?? sorted[0].created_at);
+  // Sent again because a check found the employee deleted on the terminal.
+  const resent = batch.some((c) => c.command_type === 'RESYNC_USER');
   const failed = batch.find((c) => c.status === 'failed');
   if (failed) {
     const what = failed.command_type === 'AUTHORIZE_USER' ? 'Door permission' : failed.command_type === 'TIMEZONE' ? 'Access schedule' : 'User';
     return { state: 'failed', reason: `${what}: ${deviceReturnReason(failed.return_code)}`, updatedAt };
   }
-  if (batch.every((c) => c.status === 'completed')) return { state: 'done', reason: null, updatedAt };
-  if (batch.some((c) => c.status === 'pending')) return { state: 'waiting', reason: null, updatedAt };
-  return { state: 'sent', reason: null, updatedAt };
+  if (batch.every((c) => c.status === 'completed')) return { state: 'done', reason: resent ? 'Restored after it was deleted on the device' : null, updatedAt };
+  const why = resent ? 'Deleted on the device: sending again' : null;
+  if (batch.some((c) => c.status === 'pending')) return { state: 'waiting', reason: why, updatedAt };
+  return { state: 'sent', reason: why, updatedAt };
 }
 
 export function summarizeSyncQueue(employees: QueueEmployee[], commands: QueueCommand[]) {

@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, Clock, Loader2, RefreshCw, Send, XCircle, CalendarClock } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, RefreshCw, Send, XCircle, CalendarClock, ScanSearch } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL } from "@/config/api.config";
 import { getAuthHeaders, useAuth } from "@/context/AuthContext";
-import { QUEUE_STATE_LABEL, queueSummaryText, type QueueState, type SyncQueue } from "@/lib/deviceSyncQueue";
+import { QUEUE_STATE_LABEL, queueSummaryText, userCheckText, type QueueState, type SyncQueue } from "@/lib/deviceSyncQueue";
 import { useDeviceSyncEvents } from "@/hooks/useDeviceSyncEvents";
 
 /**
@@ -64,6 +64,15 @@ export function DeviceSyncQueueDialog({ device, onClose }: { device: { id: strin
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const check = useMutation({
+    mutationFn: () => call<{ message: string }>(`${API_BASE_URL}/biometric-devices/${device!.id}/sync-queue/check`, "POST"),
+    onSuccess: (r) => {
+      toast.success(r.message);
+      queryClient.invalidateQueries({ queryKey: ["device-sync-queue", device?.id] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const q = queue.data;
   const lastSeen = q?.device.lastHeartbeatAt ? new Date(q.device.lastHeartbeatAt).toLocaleString() : "never";
 
@@ -91,6 +100,12 @@ export function DeviceSyncQueueDialog({ device, onClose }: { device: { id: strin
                   <RefreshCw className={`h-3.5 w-3.5 ${queue.isFetching ? "animate-spin" : ""}`} />
                   Refresh
                 </Button>
+                {canSync && q.summary.total > 0 && (
+                  <Button variant="outline" size="sm" onClick={() => check.mutate()} disabled={check.isPending}>
+                    {check.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ScanSearch className="h-3.5 w-3.5" />}
+                    Check device
+                  </Button>
+                )}
                 {canSync && q.summary.failed > 0 && (
                   <Button size="sm" onClick={() => retry.mutate()} disabled={retry.isPending}>
                     {retry.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -106,6 +121,16 @@ export function DeviceSyncQueueDialog({ device, onClose }: { device: { id: strin
                 Access schedule (all day):
                 <Badge variant="outline" className={STATE_STYLE[q.schedule.state]}>{QUEUE_STATE_LABEL[q.schedule.state]}</Badge>
                 {q.schedule.reason && <span className="text-red-600">{q.schedule.reason}</span>}
+              </div>
+            )}
+
+            {q.check !== undefined && (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <ScanSearch className="h-3.5 w-3.5" />
+                <span>
+                  Employees deleted on the device are found and sent again (on reconnect and every 6 hours):{" "}
+                  <span className={q.check?.state === "failed" ? "text-red-600" : "text-foreground"}>{userCheckText(q.check)}</span>
+                </span>
               </div>
             )}
 

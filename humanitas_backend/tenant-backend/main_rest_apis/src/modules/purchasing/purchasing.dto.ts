@@ -193,3 +193,13 @@ export class RfqsFromNeedsDto {
   @ValidateNested({ each: true }) @Type(() => ReplenishmentNeedDto) @ArrayMinSize(1) @ArrayMaxSize(500)
   needs!: ReplenishmentNeedDto[];
 }
+
+/** Ask another vendor for the same products (alternative request for quotation). */
+export class CreateAlternativeDto {
+  @IsUUID()
+  vendor_id!: string;
+
+  /** false = an empty request in the same group. */
+  @IsOptional() @IsBoolean()
+  copy_lines?: boolean;
+}

@@ -11,6 +11,7 @@ import '../../../core/providers/auth_provider.dart';
 import '../models/purchase_models.dart';
 import '../providers/purchasing_providers.dart';
 import '../services/purchase_order_pdf_builder.dart';
+import 'purchase_alternatives_section.dart';
 
 final _dateFmt = DateFormat('d MMM y');
 
@@ -236,6 +237,24 @@ class _PurchaseOrderDetailScreenState extends ConsumerState<PurchaseOrderDetailS
     }
   }
 
+  Future<({String id, String name})?> _pickVendor() async {
+    final v = await showModalBottomSheet<({String id, String name, String? vatNumber})>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.85,
+        child: _SearchPicker(
+          hint: 'Another vendor: name, code or phone',
+          empty: 'No vendor found. Mark a contact as a vendor to buy from them.',
+          search: (q) => ref.read(purchasingRepositoryProvider).searchVendors(q),
+          title: (v) => v.name,
+          subtitle: (v) => v.vatNumber == null ? 'Not VAT-registered' : 'VAT ${v.vatNumber}',
+        ),
+      ),
+    );
+    return v == null ? null : (id: v.id, name: v.name);
+  }
+
   Future<void> _print() async {
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -332,6 +351,13 @@ class _PurchaseOrderDetailScreenState extends ConsumerState<PurchaseOrderDetailS
                 _TotalRow('Untaxed amount', money(o.amountUntaxed)),
                 for (final t in taxes) _TotalRow(purchaseTaxLabels[t.code] ?? t.code, money(t.amount)),
                 _TotalRow('Total', '${money(o.amountTotal)} ${o.currency}', bold: true),
+                PurchaseAlternativesSection(
+                  orderId: widget.id,
+                  state: o.state,
+                  vendorId: o.vendorId,
+                  pickVendor: _pickVendor,
+                  onChanged: () => ref.invalidate(purchaseDetailProvider(widget.id)),
+                ),
                 if (showReceipts) ...[
                   const SizedBox(height: 16),
                   Text('Receipts', style: Theme.of(context).textTheme.titleMedium),

@@ -18,6 +18,8 @@ export interface SyncQueue {
   summary: { total: number; done: number; failed: number; waiting: number; sent: number; notQueued: number };
   schedule: { state: QueueState; reason: string | null; updatedAt: string | null } | null;
   items: QueueItem[];
+  /** Last check of the employees on the device (access-control devices). */
+  check?: UserCheck | null;
 }
 
 export const QUEUE_STATE_LABEL: Record<QueueState, string> = {
@@ -52,4 +54,22 @@ export function deviceSyncLabel(status: string | null | undefined): { label: str
     default:
       return { label: "Waiting for the device", tone: "wait" };
   }
+}
+
+/** Last check of the device's users (deleted employees are sent again), as one line. */
+export interface UserCheck {
+  state: QueueState;
+  at: string | null;
+  missing: number | null;
+  reason: string | null;
+}
+
+export function userCheckText(check: UserCheck | null | undefined): string {
+  if (!check) return "Not checked yet";
+  const when = check.at ? ` · ${new Date(check.at).toLocaleString()}` : "";
+  if (check.state === "waiting" || check.state === "sent") return `Checking the employees on the device${when}`;
+  if (check.state === "failed") return `Check failed: ${check.reason ?? "no answer"}${when}`;
+  if (check.missing === null) return `${check.reason ?? "Checked"}${when}`;
+  if (check.missing === 0) return `All synced employees are on the device${when}`;
+  return `${check.missing} deleted on the device, sent again${when}`;
 }

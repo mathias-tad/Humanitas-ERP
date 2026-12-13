@@ -9,9 +9,10 @@ import type { AuthenticatedRequest } from '../../common/types/authenticated-requ
 import { catalogContext } from '../../common/records/record-context';
 import { PURCHASE_PERMISSIONS as P, PURCHASE_SETTINGS_PERMISSIONS as S, VENDOR_PRICE_PERMISSIONS as V } from './purchasing.permissions';
 import { PurchaseOrdersService } from './purchasing.service';
+import { PurchaseAlternativesService } from './purchasing-alternatives.service';
 import { VendorPricesService } from './vendor-prices.service';
 import {
-  CancelPurchaseOrderDto, CreatePurchaseOrderDto, ListPurchaseOrdersQueryDto, ListVendorPricesQueryDto, RfqsFromNeedsDto, UpdatePurchaseOrderDto,
+  CancelPurchaseOrderDto, CreateAlternativeDto, CreatePurchaseOrderDto, ListPurchaseOrdersQueryDto, ListVendorPricesQueryDto, RfqsFromNeedsDto, UpdatePurchaseOrderDto,
   UpdatePurchaseSettingsDto, VendorPriceDto,
 } from './purchasing.dto';
 
@@ -31,7 +32,7 @@ export class VendorQuoteQueryDto {
 @RequireModule('purchasing')
 @UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
 export class PurchaseOrdersController {
-  constructor(private readonly orders: PurchaseOrdersService) {}
+  constructor(private readonly orders: PurchaseOrdersService, private readonly alternatives: PurchaseAlternativesService) {}
 
   @Get()
   @RequirePermissions(P.view)
@@ -118,6 +119,39 @@ export class PurchaseOrdersController {
   @RequirePermissions(P.cancel)
   cancel(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelPurchaseOrderDto) {
     return this.orders.cancel(catalogContext(req), id, dto);
+  }
+
+  /** Requests for the same products from other vendors (Odoo "Alternatives"). */
+  @Get(':id/alternatives')
+  @RequirePermissions(P.view)
+  listAlternatives(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.alternatives.list(catalogContext(req), id);
+  }
+
+  @Post(':id/alternatives')
+  @RequirePermissions(P.create)
+  createAlternative(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateAlternativeDto) {
+    return this.alternatives.create(catalogContext(req), id, dto);
+  }
+
+  /** The alternatives side by side: price and date per product, best price and cheapest request. */
+  @Get(':id/compare')
+  @RequirePermissions(P.view)
+  compare(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.alternatives.compare(catalogContext(req), id);
+  }
+
+  /** Confirm this request and cancel its other open alternatives. */
+  @Post(':id/choose')
+  @RequirePermissions(P.confirm)
+  choose(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.alternatives.choose(catalogContext(req), id);
+  }
+
+  @Post(':id/unlink-alternative')
+  @RequirePermissions(P.edit)
+  unlinkAlternative(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.alternatives.unlink(catalogContext(req), id);
   }
 
   @Post(':id/draft')
