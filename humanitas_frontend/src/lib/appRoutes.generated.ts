@@ -42,6 +42,8 @@ export const APP_ROUTES: string[] = [
   '/developer-api',
   '/devices',
   '/documents',
+  '/employees',
+  '/employees/:id',
   '/events',
   '/expenses',
   '/features',

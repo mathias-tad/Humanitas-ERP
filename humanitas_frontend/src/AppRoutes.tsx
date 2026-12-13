@@ -9,6 +9,7 @@ const SetupAccount = lazy(() => import("./pages/SetupAccount"));
 const Signup = lazy(() => import("./pages/Signup"));
 const Home = lazy(() => import("./pages/Home"));
 const Accounts = lazy(() => import("./pages/Accounts"));
+const EmployeeDetailPage = lazy(() => import("./pages/employees/EmployeeDetailPage"));
 const AccessControl = lazy(() => import("./pages/AccessControl"));
 const Attendance = lazy(() => import("./pages/attendance/Attendance"));
 const QRDisplay = lazy(() => import("./pages/attendance/QRDisplay"));
@@ -283,6 +284,16 @@ function AppRoutes() {
         <Route path="/accounts" element={
           <PermissionRoute module="users" permissions={["view_users", "edit_users", "create_users", "delete_users"]}>
             <Accounts />
+          </PermissionRoute>
+        } />
+        <Route path="/employees" element={
+          <PermissionRoute module="hrms" permissions={["view_users", "edit_users", "create_users", "delete_users"]}>
+            <Accounts mode="employees" />
+          </PermissionRoute>
+        } />
+        <Route path="/employees/:id" element={
+          <PermissionRoute module="hrms" permissions={["view_users"]}>
+            <EmployeeDetailPage />
           </PermissionRoute>
         } />
         <Route path="/hrms/org-chart" element={

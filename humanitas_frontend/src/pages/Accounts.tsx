@@ -42,6 +42,8 @@ import {
   Upload,
 } from "lucide-react";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useERPModules } from "@/context/ModuleContext";
 import { toast } from "sonner";
 import { useQueryClient, useMutation, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
@@ -77,9 +79,18 @@ const getStatusIcon = (isActive: boolean) => {
   );
 };
 
-function Accounts() {
+/**
+ * Users (System -> Users): every login account. Employees (HRMS -> Employees): the people HR
+ * manages, who may have no login. One page, two lists.
+ */
+function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
+  const employeesMode = mode === "employees";
+  const noun = employeesMode ? "Employees" : "Users";
   const { hasPermission } = useAuth();
   const { isUserOnline } = usePresence();
+  const navigate = useNavigate();
+  const { isModuleSubscribed } = useERPModules();
+  const hasHrms = isModuleSubscribed("hrms");
 
   // Permission checks
   const canCreate = hasPermission("create_users");
@@ -95,14 +106,14 @@ function Accounts() {
   };
 
   const queryClient = useQueryClient();
-  const { data: users = [], isLoading: isLoadingUsers } = useUsers();
+  const { data: allUsers = [], isLoading: isLoadingUsers } = useUsers();
+  const users = employeesMode ? allUsers.filter((u) => (u as any).is_employee) : allUsers;
   const { data: roles = [] } = useRoles();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [deleteUserId, setDeleteUserId] = useState<string | null>(null);
-  const [viewingUser, setViewingUser] = useState<User | null>(null);
   const [actionType, setActionType] = useState<"delete" | "suspend" | "activate" | null>(null);
 
   const [attachmentsUser, setAttachmentsUser] = useState<User | null>(null);
@@ -185,6 +196,16 @@ function Accounts() {
       console.error(error);
     }
   });
+
+  // An employee opens the employee page; any other account opens its form.
+  const openRow = (user: User) => {
+    if ((user as any).is_employee && hasHrms) {
+      navigate(`/employees/${user.id}`);
+    } else if (canEdit) {
+      setEditingUser(user);
+      setIsModalOpen(true);
+    }
+  };
 
   const handleUserAction = () => {
     if (!deleteUserId || !actionType) return;
@@ -294,11 +315,12 @@ function Accounts() {
     <div className="p-6 max-w-7xl mx-auto space-y-6 animate-fadeIn">
       {/* Executive Page Header */}
       <PageHeader
-        title="Workforce Directory"
-        description="Manage employee profiles, role assignments, department structures, and account credentials."
+        title={noun}
+        description={employeesMode
+          ? "The people HR manages: profiles, departments, biometric IDs. An employee may have no login."
+          : "Every login account, its role and access. Employees are managed under HRMS -> Employees."}
         breadcrumbs={[
-          { label: "HRMS", href: "/dashboard" },
-          { label: "Directory" },
+          ...(employeesMode ? [{ label: "HRMS", href: "/dashboard" }, { label: "Employees" }] : [{ label: "Users" }]),
         ]}
         actions={
           <Button
@@ -310,7 +332,7 @@ function Accounts() {
             className="gap-2 h-9 px-3.5 text-xs font-bold gold-gradient gold-glow border-none text-slate-950 transition-transform hover:scale-105"
           >
             <UserPlus className="h-4 w-4 stroke-[2.5]" />
-            Add Employee
+            {employeesMode ? "Add Employee" : "Add User"}
           </Button>
         }
       />
@@ -318,7 +340,7 @@ function Accounts() {
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <KPITile
-          title="Total Employees"
+          title={`Total ${noun}`}
           value={stats.total}
           subtitle="All registered accounts"
           icon={Users}
@@ -326,7 +348,7 @@ function Accounts() {
           iconBg="bg-primary/10"
         />
         <KPITile
-          title="Active Employees"
+          title={`Active ${noun}`}
           value={stats.active}
           subtitle="Currently active in directory"
           icon={UserCheck}
@@ -364,7 +386,7 @@ function Accounts() {
         <Card>
           <CardHeader className="border-b">
             <CardTitle className="text-lg">
-              All Users ({filteredUsers.length})
+              All {noun} ({filteredUsers.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -383,7 +405,11 @@ function Accounts() {
                 </TableHeader>
                 <TableBody>
                   {filteredUsers.map((user) => (
-                    <TableRow key={user.id} className="hover:bg-surface-1 transition-colors">
+                    <TableRow
+                      key={user.id}
+                      className="hover:bg-surface-1 transition-colors cursor-pointer"
+                      onClick={() => openRow(user)}
+                    >
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <div className="relative">
@@ -426,6 +452,14 @@ function Accounts() {
                           <p className="font-medium text-foreground">
                             {user.role_name || "No Role"}
                           </p>
+                          <div className="flex gap-1 mt-0.5">
+                            {!employeesMode && (user as any).is_employee && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0">Employee</Badge>
+                            )}
+                            {(user as any).login_enabled === false && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0">No login</Badge>
+                            )}
+                          </div>
                           <p className="text-sm text-muted-foreground">
                             {user.department || "-"}
                           </p>
@@ -481,7 +515,7 @@ function Accounts() {
                           <span>{user.is_active ? "Active" : "Inactive"}</span>
                         </Badge>
                       </TableCell>
-                      <TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
@@ -493,7 +527,7 @@ function Accounts() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setViewingUser(user)}>
+                            <DropdownMenuItem onClick={() => openRow(user)}>
                               <Eye className="h-4 w-4 mr-2" />
                               View Details
                             </DropdownMenuItem>
@@ -579,135 +613,8 @@ function Accounts() {
         onSave={handleSaveUser}
         user={editingUser}
         roles={roles}
+        defaultEmployee={employeesMode}
       />
-
-      {/* View Details Modal */}
-      <Dialog open={!!viewingUser} onOpenChange={() => setViewingUser(null)}>
-        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>User Details</DialogTitle>
-          </DialogHeader>
-          {viewingUser && (
-            <div className="space-y-6">
-              <div className="flex items-center gap-4">
-                {viewingUser.avatar_url ? (
-                  <img
-                    src={getUploadUrl(viewingUser.avatar_url)}
-                    alt={viewingUser.full_name}
-                    className="w-20 h-20 rounded-full object-cover border-2 border-gray-100"
-                  />
-                ) : (
-                  <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center text-2xl text-primary font-bold">
-                    {viewingUser.full_name.charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <div>
-                  <h3 className="text-xl font-bold text-foreground">{viewingUser.full_name}</h3>
-                  <p className="text-gray-500 flex items-center gap-1">
-                    <Mail className="h-4 w-4" /> {viewingUser.email}
-                  </p>
-                  <div className="flex items-center gap-2 mt-2">
-                    <Badge variant="outline">{viewingUser.role_name}</Badge>
-                    <Badge className={getStatusColor(viewingUser.is_active)}>
-                      {viewingUser.is_active ? "Active" : "Suspended"}
-                    </Badge>
-                  </div>
-                </div>
-              </div>
-
-              {/* Employment Info */}
-              <div className="grid grid-cols-2 gap-4 border-t pt-4">
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Department</p>
-                  <p className="text-foreground">{viewingUser.department || "-"}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Position</p>
-                  <p className="text-foreground">{viewingUser.position || "-"}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Employment Type</p>
-                  <p className="text-gray-900 capitalize">{viewingUser.employment_type?.replace('_', '-') || "-"}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Hire Date</p>
-                  <p className="text-foreground">
-                    {viewingUser.hire_date ? new Date(viewingUser.hire_date).toLocaleDateString() : "-"}
-                  </p>
-                </div>
-              </div>
-
-              {/* Contact Info */}
-              <div className="grid grid-cols-2 gap-4 border-t pt-4">
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Phone</p>
-                  <p className="text-foreground">{viewingUser.phone || "-"}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Date of Birth</p>
-                  <p className="text-foreground">
-                    {viewingUser.birth_date ? new Date(viewingUser.birth_date).toLocaleDateString() : "-"}
-                  </p>
-                </div>
-                <div className="col-span-2">
-                  <p className="text-sm font-medium text-gray-500">Address</p>
-                  <p className="text-foreground">
-                    {[viewingUser.address, viewingUser.city, viewingUser.state, viewingUser.country, viewingUser.postal_code]
-                      .filter(Boolean).join(', ') || "-"}
-                  </p>
-                </div>
-              </div>
-
-              {/* Emergency Contact */}
-              {viewingUser.emergency_contact_name && (
-                <div className="grid grid-cols-2 gap-4 border-t pt-4">
-                  <div className="col-span-2">
-                    <p className="text-sm font-medium text-gray-500 mb-2">Emergency Contact</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Name</p>
-                    <p className="text-foreground">{viewingUser.emergency_contact_name}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Phone</p>
-                    <p className="text-foreground">{viewingUser.emergency_contact_phone || "-"}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Relationship</p>
-                    <p className="text-gray-900 capitalize">{viewingUser.emergency_contact_relationship || "-"}</p>
-                  </div>
-                </div>
-              )}
-
-              {/* System Info */}
-              <div className="grid grid-cols-2 gap-4 border-t pt-4">
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Join Date</p>
-                  <p className="text-foreground">
-                    {viewingUser.hire_date
-                      ? new Date(viewingUser.hire_date).toLocaleDateString()
-                      : "-"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Account Created</p>
-                  <p className="text-foreground">
-                    {new Date(viewingUser.created_at).toLocaleDateString()}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Last Login</p>
-                  <p className="text-foreground">
-                    {viewingUser.last_login
-                      ? new Date(viewingUser.last_login).toLocaleString()
-                      : "Never logged in"}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
 
       {/* Action Confirmation Dialog */}
       <AlertDialog open={!!deleteUserId} onOpenChange={() => setDeleteUserId(null)}>

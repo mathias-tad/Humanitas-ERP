@@ -127,13 +127,29 @@ export class ChangePasswordDto {
 }
 
 export class CreateUserDto {
+  @ApiPropertyOptional({ description: 'Employee (HRMS). Default on create: true when the company has HRMS.' })
+  @IsOptional()
+  @IsBoolean()
+  is_employee?: boolean;
+
+  @ApiPropertyOptional({ description: 'Can log in. False: an employee without a login (no email, no password).' })
+  @IsOptional()
+  @IsBoolean()
+  login_enabled?: boolean;
+
+  @ApiPropertyOptional({ description: 'Biometric ID: the number on biometric terminals (1 to 9 digits). Blank on create: the next free number.' })
+  @IsOptional()
+  @IsString()
+  biometric_pin?: string;
+
   @ApiProperty()
   @IsString()
   full_name: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional({ description: 'Needed to log in' })
+  @IsOptional()
   @IsEmail()
-  email: string;
+  email?: string;
 
   @ApiPropertyOptional({
     description: 'Optional - if not provided, a setup email will be sent',
@@ -297,6 +313,21 @@ export class CreateUserDto {
 }
 
 export class UpdateUserDto {
+  @ApiPropertyOptional({ description: 'Biometric ID: the number on biometric terminals (1 to 9 digits). Blank on create: the next free number.' })
+  @IsOptional()
+  @IsString()
+  biometric_pin?: string;
+
+  @ApiPropertyOptional({ description: 'Employee (HRMS). Default on create: true when the company has HRMS.' })
+  @IsOptional()
+  @IsBoolean()
+  is_employee?: boolean;
+
+  @ApiPropertyOptional({ description: 'Can log in. False: an employee without a login (no email, no password).' })
+  @IsOptional()
+  @IsBoolean()
+  login_enabled?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

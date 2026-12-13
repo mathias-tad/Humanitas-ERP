@@ -32,6 +32,8 @@ import { API_BASE_URL } from "@/config/api.config";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 import { DateInput } from '@/components/ui/date-input';
+import { Switch } from "@/components/ui/switch";
+import { useERPModules } from "@/context/ModuleContext";
 
 interface Role {
   id: string;
@@ -49,6 +51,8 @@ interface UserData {
   company_id?: string;
   branch_id?: string;
   password?: string;
+  is_employee?: boolean;
+  login_enabled?: boolean;
   is_active?: boolean;
   // New fields
   birth_date?: string;
@@ -85,11 +89,15 @@ interface UserModalProps {
   onSave: (data: UserData) => Promise<void>;
   user?: UserData | null;
   roles: Role[];
+  /** New person: an employee (Employees page) or a user (Users page). */
+  defaultEmployee?: boolean;
 }
 
 type TabType = "basic" | "address" | "personal" | "emergency" | "employment" | "biometrics" | "access";
 
-export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalProps) {
+export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmployee = false }: UserModalProps) {
+  const { isModuleSubscribed } = useERPModules();
+  const canBeEmployee = isModuleSubscribed("hrms");
   const [activeTab, setActiveTab] = useState<TabType>("basic");
   const [formData, setFormData] = useState<UserData>({
     full_name: "",
@@ -101,6 +109,8 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
     company_id: "",
     branch_id: "",
     password: "",
+    is_employee: defaultEmployee,
+    login_enabled: true,
     birth_date: "",
     address: "",
     city: "",
@@ -174,6 +184,8 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
         company_id: (user as any).company_id || "",
         branch_id: (user as any).branch_id || "",
         password: "",
+        is_employee: (user as any).is_employee ?? false,
+        login_enabled: (user as any).login_enabled !== false,
         birth_date: user.birth_date ? user.birth_date.split('T')[0] : "",
         address: user.address || "",
         city: user.city || "",
@@ -208,6 +220,8 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
         company_id: "",
         branch_id: "",
         password: "",
+        is_employee: defaultEmployee && canBeEmployee,
+        login_enabled: true,
         birth_date: "",
         address: "",
         city: "",
@@ -324,8 +338,9 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
 
 
   const handleSubmit = async () => {
-    if (!formData.full_name.trim() || !formData.email.trim()) {
-      setError("Name and email are required");
+    const canLogIn = formData.login_enabled !== false;
+    if (!formData.full_name.trim() || (canLogIn && !formData.email.trim())) {
+      setError(canLogIn ? "Name and email are required (untick Can log in for a person without a login)" : "Name is required");
       setActiveTab("basic");
       return;
     }
@@ -336,7 +351,7 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
     try {
       const dataToSave: any = {
         full_name: formData.full_name,
-        email: formData.email,
+        email: formData.email.trim() || null,
         phone: formData.phone || null,
         role_id: formData.role_id || null,
         department: formData.department || null,
@@ -368,7 +383,9 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
         allowance_settings: formData.allowance_settings || [],
       };
 
-      if (formData.password && formData.password.trim().length > 0) {
+      dataToSave.login_enabled = canLogIn;
+      if (canBeEmployee) dataToSave.is_employee = !!formData.is_employee;
+      if (canLogIn && formData.password && formData.password.trim().length > 0) {
         dataToSave.password = formData.password;
       }
 
@@ -434,6 +451,27 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
           {/* Basic Info Tab */}
           {activeTab === "basic" && (
             <div className="grid gap-4">
+              <div className="flex flex-wrap gap-6 rounded-md border border-border p-3">
+                {canBeEmployee && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <Switch
+                      checked={!!formData.is_employee}
+                      onCheckedChange={(v) => setFormData({ ...formData, is_employee: v, login_enabled: v ? formData.login_enabled : true })}
+                      aria-label="Employee"
+                    />
+                    <span>Employee <span className="text-xs text-muted-foreground">(managed in HR)</span></span>
+                  </label>
+                )}
+                <label className="flex items-center gap-2 text-sm">
+                  <Switch
+                    checked={formData.login_enabled !== false}
+                    onCheckedChange={(v) => setFormData({ ...formData, login_enabled: v })}
+                    disabled={!formData.is_employee && formData.login_enabled !== false}
+                    aria-label="Can log in"
+                  />
+                  <span>Can log in <span className="text-xs text-muted-foreground">(off: no email or password needed)</span></span>
+                </label>
+              </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="full_name">Full Name *</Label>
@@ -445,7 +483,7 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="email">Email *</Label>
+                  <Label htmlFor="email">{formData.login_enabled !== false ? "Email *" : "Email"}</Label>
                   <Input
                     id="email"
                     type="email"
@@ -476,6 +514,7 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
                 </div>
               </div>
 
+              {formData.login_enabled !== false && (
               <div className="grid gap-2">
                 <Label htmlFor="password">
                   {isEditMode ? "New Password (leave blank to keep current)" : "Password (optional)"}
@@ -493,6 +532,7 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
                   </p>
                 )}
               </div>
+              )}
             </div>
           )}
 
@@ -1021,7 +1061,7 @@ export function UserModal({ isOpen, onClose, onSave, user, roles }: UserModalPro
                         Terminal Biometric PIN
                       </p>
                       <p className="text-lg font-mono font-bold text-foreground">
-                        {biometricStatus?.biometricPin || "Auto-assigned on Sync"}
+                        {biometricStatus?.biometricPin || "Given when saved as an employee"}
                       </p>
                     </div>
                     {user?.id && (

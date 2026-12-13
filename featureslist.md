@@ -19,7 +19,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 65 | 1 | 64 | 2% |
-| 7. Decoupled Human Resource Management & Recruitment (HRMS) | 65 | 65 | 0 | 100% |
+| 7. Decoupled Human Resource Management & Recruitment (HRMS) | 69 | 69 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
 | 10. Webhooks & Developer API Portal | 16 | 16 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1454** | **711** | **743** | **49%** |
+| **TOTAL** | **1458** | **715** | **743** | **49%** |
 
 ---
 
@@ -693,6 +693,9 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Active company/branch scope banner displayed at the top of the OrganizationSettings page; list filtered to the current scope context.
 - [x] **Employee Lifecycle & Profiles**:
   - [x] Comprehensive digital employee profile: Personal info, emergency contacts, employment contracts, salary grade, bank details, and compliance documents.
+  - [x] **Users and employees are separate**: a user is a login account (System -> Users lists them all); an employee is a person HR manages and needs the HRMS module ("Employee" switch on the person). An employee may have no login (no email, no password, cannot sign in), e.g. a worker who only punches; HR can give a login later, which sends the set-up link. In a company with HRMS every existing user became an employee once.
+  - [x] **Employees** list (menu "Employees", HRMS) opening an employee page by category: Work, Personal, Pay & Bank (with payroll access), Biometrics, Documents and Account (web and mobile).
+  - [x] **Biometric ID** per employee (employees only): given automatically when someone becomes an employee (next free number, never reused, unique), shown on the employee page and editable by HR (digits only, duplicates refused) to match a number already on a terminal; the Biometrics section shows whether a fingerprint, palm, face or card is registered and on which terminals.
   - [x] Visual Organizational Chart with reporting manager hierarchy.
   - [x] Onboarding & Offboarding task checklists.
 - [x] **Recruitment & Applicant Tracking System (ATS) (`/hrms/recruitment`)**:
@@ -708,7 +711,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
     - [x] Open vs. filled positions summary.
 - [x] **Biometric & Mobile Attendance**:
   - [x] Integration with ZKTeco & Hikvision hardware biometric devices.
-  - [x] ZKTeco access-control firmware (Security PUSH 3.x, e.g. SpeedFace / ProFace, DeviceType=acc): registration through /iclock/registry with a per-tenant registry code once an administrator authorizes the device, configuration on /iclock/push, polling kept as the heartbeat, granted access events (rtlog) taken as attendance punches, user table uploads acknowledged.
+  - [x] A punch is matched by the employee's Biometric ID on any authorized terminal, before "Sync Users" has run on it; Sync Users sends employees only.
+  - [x] ZKTeco access-control firmware (Security PUSH 3.x, e.g. SpeedFace / ProFace, DeviceType=acc): option block with PushProtVer/TableNameList and registration through /iclock/registry (RegistryCode=200) once an administrator authorizes the device, configuration on /iclock/push, polling kept as the heartbeat, granted access events (rtlog) taken as attendance punches, user table uploads acknowledged.
   - [x] Mobile Geofenced & QR Code Clock-In / Clock-Out with anti-spoofing checks.
   - [x] Shift pattern assignment, night shift allowances, and grace-period management.
   - [x] Cursor-based batch pagination for instant absent processing across 100,000+ employees.

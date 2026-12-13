@@ -497,7 +497,27 @@ Encrypt=0`;
       if (mapped && mapped.length > 0) {
         userId = mapped[0].user_id;
       } else {
-        // B) Check users table by ID, email, or phone
+        // B) The employee's Biometric ID, the same on every terminal: a terminal works before
+        //    "Sync Users" has run on it, and the mapping is remembered for the next punch.
+        const byPin = await connection.query(
+          `SELECT id FROM users WHERE biometric_pin = $1 AND is_active = true AND is_employee = true LIMIT 1`,
+          [pin],
+        );
+        if (byPin && byPin.length > 0) {
+          userId = byPin[0].id;
+          await connection.query(
+            `INSERT INTO device_users (tenant_id, device_id, user_id, device_user_id, enrollment_number, sync_status)
+             VALUES ($1, $2, $3, $4, $4, 'synced')
+             ON CONFLICT (device_id, user_id) DO UPDATE SET
+               device_user_id = EXCLUDED.device_user_id, enrollment_number = EXCLUDED.enrollment_number,
+               is_active = true, updated_at = CURRENT_TIMESTAMP`,
+            [tenantInfo.tenantId, device.id, userId, pin],
+          );
+        }
+      }
+
+      if (!userId) {
+        // C) Check users table by ID, email, or phone
         const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pin);
         const users = await connection.query(
           isUUID

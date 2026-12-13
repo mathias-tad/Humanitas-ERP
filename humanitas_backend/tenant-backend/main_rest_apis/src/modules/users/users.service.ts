@@ -14,6 +14,7 @@ import * as bcrypt from 'bcrypt';
 import * as fs from 'fs';
 import * as path from 'path';
 import { DatabaseService } from '../database/database.service';
+import { normalizeBiometricId } from './biometric-id';
 import { Tenant } from '../auth/entities/tenant.entity';
 import {
   UpdateProfileDto,
@@ -353,7 +354,7 @@ export class UsersService {
   }
 
   // User Management Methods
-  async findAllUsers(tenantSlug: string, companyId?: string, branchId?: string) {
+  async findAllUsers(tenantSlug: string, companyId?: string, branchId?: string, employeesOnly = false) {
     const databaseName = await this.getTenantDatabaseName(tenantSlug);
     const connection =
       await this.databaseService.getTenantConnection(databaseName);
@@ -388,6 +389,7 @@ export class UsersService {
       }
     }
 
+    if (employeesOnly) whereConditions.push('u.is_employee = true');
     const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
 
     const result = await connection.query(
@@ -399,7 +401,8 @@ export class UsersService {
               u.emergency_contact_name, u.emergency_contact_phone, u.emergency_contact_relationship,
               u.hire_date, u.employment_type, u.basic_salary, u.employee_category_id,
               u.tin, u.account_number, u.company_id, u.branch_id,
-              u.desert_allowance_percent, u.hardship_allowance_percent, u.transport_allowance_percent
+              u.desert_allowance_percent, u.hardship_allowance_percent, u.transport_allowance_percent,
+              u.biometric_pin, u.card_number, u.has_fingerprint, u.has_face, u.has_palm, u.is_employee, u.login_enabled
        FROM users u
        LEFT JOIN roles r ON u.role_id = r.id
        ${whereClause}
@@ -410,7 +413,7 @@ export class UsersService {
     return result;
   }
 
-  async getBasicUsers(tenantSlug: string, companyId?: string, branchId?: string) {
+  async getBasicUsers(tenantSlug: string, companyId?: string, branchId?: string, employeesOnly = false) {
     const databaseName = await this.getTenantDatabaseName(tenantSlug);
     const connection =
       await this.databaseService.getTenantConnection(databaseName);
@@ -443,10 +446,12 @@ export class UsersService {
       }
     }
 
+    if (employeesOnly) whereConditions.push('u.is_employee = true');
     const whereClause = `WHERE ${whereConditions.join(' AND ')}`;
 
     const result = await connection.query(
-      `SELECT u.id, u.email, u.full_name, u.avatar_url, u.company_id, u.branch_id, r.name as role_name
+      `SELECT u.id, u.email, u.full_name, u.avatar_url, u.company_id, u.branch_id, r.name as role_name,
+              u.position, u.department, u.is_active, u.phone, u.hire_date, u.is_employee, u.biometric_pin
        FROM users u
        LEFT JOIN roles r ON u.role_id = r.id
        ${whereClause}
@@ -472,7 +477,8 @@ export class UsersService {
               u.emergency_contact_name, u.emergency_contact_phone, u.emergency_contact_relationship,
               u.hire_date, u.employment_type, u.basic_salary, u.employee_category_id,
               u.company_id, u.branch_id,
-              u.desert_allowance_percent, u.hardship_allowance_percent, u.transport_allowance_percent
+              u.desert_allowance_percent, u.hardship_allowance_percent, u.transport_allowance_percent,
+              u.biometric_pin, u.card_number, u.has_fingerprint, u.has_face, u.has_palm, u.is_employee, u.login_enabled
        FROM users u
        LEFT JOIN roles r ON u.role_id = r.id
        WHERE u.id = $1`,
@@ -675,17 +681,49 @@ export class UsersService {
     }
   }
 
+  /**
+   * Employee Biometric ID (the number on every biometric terminal): digits, unique. Every employee
+   * gets one automatically when created (database trigger); HR can set the number an employee
+   * already has on a terminal.
+   */
+  private async checkBiometricId(connection: any, value: unknown, userId: string | null): Promise<string> {
+    const pin = normalizeBiometricId(value);
+    const taken = await connection.query(
+      `SELECT full_name FROM users WHERE biometric_pin = $1 AND ($2::uuid IS NULL OR id <> $2::uuid) LIMIT 1`,
+      [pin, userId],
+    );
+    if (taken && taken.length > 0) {
+      throw new BadRequestException(`Biometric ID ${pin} is already used by ${taken[0].full_name}`);
+    }
+    return pin;
+  }
+
   async createUser(tenantSlug: string, dto: CreateUserDto) {
     const databaseName = await this.getTenantDatabaseName(tenantSlug);
     const connection =
       await this.databaseService.getTenantConnection(databaseName);
 
 
+    // Employee (needs HRMS) and login. An employee may have no login: no email, no password
+    // (a worker who only punches on a terminal). A user who is not an employee must be able to log in.
+    const hasHrms = await this.databaseService.tenantHasHrms(databaseName, connection);
+    const isEmployee = dto.is_employee ?? hasHrms;
+    if (isEmployee && !hasHrms) {
+      throw new BadRequestException('Employees need the HRMS module');
+    }
+    const loginEnabled = dto.login_enabled !== false;
+    const email = dto.email && String(dto.email).trim() ? String(dto.email).trim() : null;
+    if (loginEnabled && !email) {
+      throw new BadRequestException('An email is needed to log in. Untick "Can log in" for a person without a login.');
+    }
+    if (!loginEnabled && !isEmployee) {
+      throw new BadRequestException('A person without a login must be an employee');
+    }
+
     // Check if email already exists
-    const existingUser = await connection.query(
-      `SELECT id FROM users WHERE email = $1`,
-      [dto.email],
-    );
+    const existingUser = email
+      ? await connection.query(`SELECT id FROM users WHERE email = $1`, [email])
+      : [];
 
     if (existingUser && existingUser.length > 0) {
       throw new BadRequestException('Email already exists');
@@ -697,7 +735,9 @@ export class UsersService {
     let setupTokenExpires: Date | null = null;
     let isPasswordSet = false;
 
-    if (dto.password && dto.password.trim().length > 0) {
+    if (!loginEnabled) {
+      // No login: no password and no set-up email.
+    } else if (dto.password && dto.password.trim().length > 0) {
       const saltRounds = Number(
         this.configService.get<number>('BCRYPT_SALT_ROUNDS', 12),
       );
@@ -710,6 +750,12 @@ export class UsersService {
         setupTokenExpires.setDate(setupTokenExpires.getDate() + 7); // 7 days expiry
       }
     }
+
+    // Biometric ID typed by HR (blank: the next free number is given by the database).
+    const biometricPin =
+      dto.biometric_pin !== undefined && dto.biometric_pin !== null && String(dto.biometric_pin).trim() !== ''
+        ? await this.checkBiometricId(connection, dto.biometric_pin, null)
+        : null;
 
     // Handle empty role_id
     const roleId =
@@ -725,18 +771,18 @@ export class UsersService {
           emergency_contact_name, emergency_contact_phone, emergency_contact_relationship,
           hire_date, employment_type, basic_salary, employee_category_id,
           tin, account_number, company_id, branch_id,
-          desert_allowance_percent, hardship_allowance_percent, transport_allowance_percent
+          desert_allowance_percent, hardship_allowance_percent, transport_allowance_percent, biometric_pin, is_employee, login_enabled
         )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37)
          RETURNING id, email, full_name, phone, role_id, department, position, avatar_url, is_active, 
                    birth_date, address, city, state, country, postal_code,
                    gender, marital_status, nationality, national_id,
                    emergency_contact_name, emergency_contact_phone, emergency_contact_relationship,
                    hire_date, employment_type, basic_salary, employee_category_id,
                    tin, account_number, company_id, branch_id,
-                   desert_allowance_percent, hardship_allowance_percent, transport_allowance_percent, created_at, updated_at`,
+                   desert_allowance_percent, hardship_allowance_percent, transport_allowance_percent, biometric_pin, is_employee, login_enabled, created_at, updated_at`,
         [
-          dto.email,
+          email,
           passwordHash,
           dto.full_name,
           dto.phone || null,
@@ -770,6 +816,9 @@ export class UsersService {
           dto.desert_allowance_percent || 0,
           dto.hardship_allowance_percent || 0,
           dto.transport_allowance_percent || 0,
+          biometricPin,
+          isEmployee,
+          loginEnabled,
         ],
       );
 
@@ -995,6 +1044,51 @@ export class UsersService {
       values.push(dto.transport_allowance_percent);
     }
 
+    if (dto.is_employee !== undefined) {
+      if (dto.is_employee && !(await this.databaseService.tenantHasHrms(databaseName, connection))) {
+        throw new BadRequestException('Employees need the HRMS module');
+      }
+      updates.push(`is_employee = $${paramIndex++}`);
+      values.push(dto.is_employee);
+    }
+    let setupLinkToken: string | null = null;
+    if (dto.login_enabled !== undefined) {
+      const email = dto.email !== undefined ? dto.email : currentUser.email;
+      if (dto.login_enabled && !email) {
+        throw new BadRequestException('An email is needed to log in');
+      }
+      updates.push(`login_enabled = $${paramIndex++}`);
+      values.push(dto.login_enabled);
+      // Given a login now and no password yet: send the set-up link.
+      if (dto.login_enabled && currentUser.login_enabled === false && !currentUser.is_password_set
+          && !(dto.password && dto.password.trim().length > 0)) {
+        setupLinkToken = uuidv4();
+        const expires = new Date();
+        expires.setDate(expires.getDate() + 7);
+        updates.push(`setup_token = $${paramIndex++}`);
+        values.push(setupLinkToken);
+        updates.push(`setup_token_expires_at = $${paramIndex++}`);
+        values.push(expires);
+      }
+    }
+    if ((dto.email !== undefined || dto.login_enabled !== undefined || dto.is_employee !== undefined)) {
+      const willLogIn = dto.login_enabled ?? currentUser.login_enabled !== false;
+      const willHaveEmail = dto.email !== undefined ? Boolean(dto.email) : Boolean(currentUser.email);
+      const willBeEmployee = dto.is_employee ?? Boolean(currentUser.is_employee);
+      if (willLogIn && !willHaveEmail) {
+        throw new BadRequestException('An email is needed to log in. Untick "Can log in" for a person without a login.');
+      }
+      if (!willLogIn && !willBeEmployee) {
+        throw new BadRequestException('A person without a login must be an employee');
+      }
+    }
+
+    if (dto.biometric_pin !== undefined) {
+      const pin = await this.checkBiometricId(connection, dto.biometric_pin, userId);
+      updates.push(`biometric_pin = $${paramIndex++}`);
+      values.push(pin);
+    }
+
     if (updates.length === 0) {
       return this.findUserById(tenantSlug, userId);
     }
@@ -1010,15 +1104,37 @@ export class UsersService {
                  emergency_contact_name, emergency_contact_phone, emergency_contact_relationship,
                  hire_date, employment_type, basic_salary, employee_category_id,
                  tin, account_number, company_id, branch_id,
-                 desert_allowance_percent, hardship_allowance_percent, transport_allowance_percent, created_at, updated_at`,
+                 desert_allowance_percent, hardship_allowance_percent, transport_allowance_percent, biometric_pin, is_employee, login_enabled, created_at, updated_at`,
       values,
     );
 
-    if (!result || result.length === 0) {
+    // TypeORM answers UPDATE ... RETURNING with [rows, affectedCount].
+    const updatedRows: any[] =
+      Array.isArray(result) && result.length === 2 && Array.isArray(result[0]) && typeof result[1] === 'number'
+        ? result[0]
+        : result;
+    if (!updatedRows || updatedRows.length === 0) {
       throw new NotFoundException('User not found');
     }
 
-    const updatedUser = result[0];
+    const updatedUser = updatedRows[0];
+
+    if (setupLinkToken && updatedUser.email) {
+      await this.sendWelcomeEmail(tenantSlug, updatedUser, setupLinkToken);
+    }
+
+    // Terminals know the employee by this number: point their mappings at the new one; the
+    // terminals get it on the next "Sync Users".
+    if (dto.biometric_pin !== undefined && updatedUser.biometric_pin !== currentUser.biometric_pin) {
+      try {
+        await connection.query(
+          `UPDATE device_users SET enrollment_number = $1, device_user_id = $1, sync_status = 'pending', updated_at = CURRENT_TIMESTAMP WHERE user_id = $2`,
+          [updatedUser.biometric_pin, userId],
+        );
+      } catch (err) {
+        this.logger.warn(`Biometric ID changed but device mappings were not updated: ${err.message}`);
+      }
+    }
 
     // Handle User Allowance Settings (Tiers)
     if (dto.allowance_settings && Array.isArray(dto.allowance_settings)) {
@@ -1088,6 +1204,7 @@ export class UsersService {
       if (dto.emergency_contact_name !== undefined) changedFields.push('emergency contact');
       if (dto.hire_date !== undefined) changedFields.push('hire date');
       if (dto.employment_type !== undefined) changedFields.push('employment type');
+      if (dto.biometric_pin !== undefined && dto.biometric_pin !== currentUser.biometric_pin) changedFields.push('biometric ID');
 
       if (changedFields.length > 0) {
         // Get tenant info to query for who made the change

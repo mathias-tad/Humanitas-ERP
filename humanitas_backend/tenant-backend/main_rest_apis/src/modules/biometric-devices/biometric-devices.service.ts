@@ -441,11 +441,12 @@ export class BiometricDevicesService {
     if (!device) throw new NotFoundException('Device not found');
 
     const users = await connection.query(
-      `SELECT id, full_name, email, phone, biometric_pin FROM users WHERE is_active = true ORDER BY created_at ASC`,
+      // Employees only: a user who is not an employee (an administrator, an accountant) is not on the terminals.
+      `SELECT id, full_name, email, phone, biometric_pin FROM users WHERE is_active = true AND is_employee = true ORDER BY created_at ASC`,
     );
 
     if (!users || users.length === 0) {
-      return { success: true, count: 0, message: 'No active users found to sync' };
+      return { success: true, count: 0, message: 'No active employees found to sync' };
     }
 
     let queuedCount = 0;
@@ -454,9 +455,12 @@ export class BiometricDevicesService {
       const user = users[i];
       let pin = user.biometric_pin;
 
-      // Auto-assign numeric biometric PIN if not set
+      // Every employee has a Biometric ID from creation (migration 20261213000100). One without
+      // gets the next free number, never its position in this list: a position is reused when an
+      // employee leaves, which gave two people the same ID on the terminal.
       if (!pin) {
-        pin = String(i + 1);
+        const [row] = await connection.query(`SELECT next_employee_biometric_id() AS pin`);
+        pin = row.pin;
         await connection.query(`UPDATE users SET biometric_pin = $1 WHERE id = $2`, [pin, user.id]);
       }
 

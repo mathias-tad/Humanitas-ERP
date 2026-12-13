@@ -157,6 +157,12 @@ export class AuthService {
       throw new UnauthorizedException('User account is disabled');
     }
 
+    // An employee without a login (a worker who only punches on a terminal) cannot sign in.
+    const [loginRow] = await tenantConnection.query(`SELECT login_enabled FROM users WHERE id = $1`, [user.id]);
+    if (loginRow && loginRow.login_enabled === false) {
+      throw new UnauthorizedException('This person has no login. Ask HR to give them one.');
+    }
+
     if (!user.is_password_set || !user.password_hash) {
       throw new BadRequestException(
         'Password not set. Please set your password first.',

@@ -82,7 +82,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       items: [
         { title: "Dashboard", url: "/dashboard", icon: BarChart3 },
         { title: "My Self-Service", url: "/self-service", icon: UserCheck, permissions: ["view_self_service"] },
-        { title: "Directory", url: "/accounts", icon: Users, permissions: ["view_users"] },
+        { title: "Employees", url: "/employees", icon: Users, permissions: ["view_users"] },
         { title: "Org Chart", url: "/hrms/org-chart", icon: GitBranch, permissions: ["view_users"] },
         { title: "Employee Categories", url: "/settings/employee-categories", icon: Layers, permissions: ["view_settings", "manage_settings"] },
         { title: "Announcements", url: "/announcements", icon: Megaphone },

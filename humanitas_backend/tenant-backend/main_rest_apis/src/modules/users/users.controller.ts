@@ -200,10 +200,11 @@ export class UsersController {
     @Req() req: AuthenticatedRequest,
     @Query('company_id') companyId?: string,
     @Query('branch_id') branchId?: string,
+    @Query('employees') employees?: string,
   ) {
     const activeCompanyId = companyId || (req.headers['x-company-id'] as string) || undefined;
     const activeBranchId = branchId || (req.headers['x-branch-id'] as string) || undefined;
-    return this.usersService.findAllUsers(req.user.tenantSlug, activeCompanyId, activeBranchId);
+    return this.usersService.findAllUsers(req.user.tenantSlug, activeCompanyId, activeBranchId, employees === 'true');
   }
 
   @Get('list')
@@ -213,10 +214,11 @@ export class UsersController {
     @Req() req: AuthenticatedRequest,
     @Query('company_id') companyId?: string,
     @Query('branch_id') branchId?: string,
+    @Query('employees') employees?: string,
   ) {
     const activeCompanyId = companyId || (req.headers['x-company-id'] as string) || undefined;
     const activeBranchId = branchId || (req.headers['x-branch-id'] as string) || undefined;
-    return this.usersService.getBasicUsers(req.user.tenantSlug, activeCompanyId, activeBranchId);
+    return this.usersService.getBasicUsers(req.user.tenantSlug, activeCompanyId, activeBranchId, employees === 'true');
   }
 
   @Get('permissions')

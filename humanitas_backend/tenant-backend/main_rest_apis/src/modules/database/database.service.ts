@@ -161,6 +161,7 @@ export class DatabaseService implements OnModuleDestroy, OnApplicationBootstrap 
           await dataSource.destroy().catch(() => undefined);
           throw err;
         }
+        await this.setupEmployeesOnce(dataSource, databaseName);
 
         // Remove from pool if the underlying pool emits an error (e.g. DB restart)
         const driver = dataSource.driver as any;
@@ -183,6 +184,51 @@ export class DatabaseService implements OnModuleDestroy, OnApplicationBootstrap 
 
     this.initializingConnections.set(databaseName, initPromise);
     return initPromise;
+  }
+
+  /**
+   * Whether the company has HRMS (employees, attendance, leave, payroll, biometric terminals).
+   * Same rules as ModuleSubscriptionGuard: the master tenant's enabled_features when set, else the
+   * tenant's tenant_modules, else the default core modules (which include HRMS).
+   */
+  async tenantHasHrms(databaseName: string, connection?: DataSource): Promise<boolean> {
+    const HR_KEYS = ['hrms', 'hr', 'attendance', 'leave', 'payroll'];
+    const rows = await this.masterDataSource.query(
+      `SELECT enabled_features FROM tenants WHERE database_name = $1 LIMIT 1`,
+      [databaseName],
+    );
+    const raw = rows?.[0]?.enabled_features;
+    const feats: string[] = (Array.isArray(raw) ? raw : String(raw ?? '').split(','))
+      .map((f: unknown) => String(f).toLowerCase().trim())
+      .filter(Boolean);
+    if (feats.length > 0) {
+      return feats.includes('*') || feats.some((f) => HR_KEYS.includes(f));
+    }
+    const conn = connection ?? (await this.getTenantConnection(databaseName));
+    const modules: Array<{ module_key: string; is_active: boolean }> = await conn
+      .query(`SELECT module_key, is_active FROM tenant_modules`)
+      .catch(() => []);
+    if (!modules || modules.length === 0) return true;
+    return modules.some((m) => m.is_active && HR_KEYS.includes(String(m.module_key).toLowerCase()));
+  }
+
+  /**
+   * Once per tenant database (migration 20261213000100_employees_and_biometric_id): in a company
+   * with HRMS every existing user becomes an employee (and gets a Biometric ID, oldest first);
+   * without HRMS nobody does. Never stops the tenant from opening.
+   */
+  private async setupEmployeesOnce(dataSource: DataSource, databaseName: string): Promise<void> {
+    try {
+      const [state] = await dataSource.query(`SELECT done FROM employee_setup_state WHERE id = 1`);
+      if (!state || state.done) return;
+      const hasHrms = await this.tenantHasHrms(databaseName, dataSource);
+      const [ran] = await dataSource.query(`SELECT setup_employees_once($1) AS ran`, [hasHrms]);
+      if (ran?.ran) {
+        this.logger.log(`[${databaseName}] Employees set up (${hasHrms ? 'HRMS: existing users are employees' : 'no HRMS: no employees'})`);
+      }
+    } catch (err) {
+      this.logger.warn(`[${databaseName}] Employee set-up skipped: ${(err as Error).message}`);
+    }
   }
 
   /** Evicts least-recently-used tenant connections when pool reaches MAX_TENANT_CONNECTIONS */

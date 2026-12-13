@@ -447,8 +447,8 @@ class HomeScreen extends ConsumerWidget {
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
                 children: [
-                  _QuickActionItem(icon: Icons.people_alt_rounded, color: AppColors.primary, label: 'Team', onTap: () {
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UsersScreen()));
+                  _QuickActionItem(icon: Icons.people_alt_rounded, color: AppColors.primary, label: hasHR ? 'Employees' : 'Team', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => UsersScreen(employeesOnly: hasHR)));
                   }),
                   if (hasHR)
                     _QuickActionItem(icon: Icons.how_to_reg_rounded, color: AppColors.teal, label: 'Attendance', onTap: () {

@@ -12,7 +12,8 @@ import * as path from 'path';
  */
 const MIGRATIONS = path.join(__dirname, '..', '..', 'migrations', 'tenant');
 // The hierarchy itself, the migration logs and the access table that defines branch access.
-const EXEMPT = new Set(['companies', 'branches', 'schema_migrations', '_permission_migrations', 'user_company_access']);
+// employee_setup_state: one-row flag for the one-time employee set-up (like schema_migrations).
+const EXEMPT = new Set(['companies', 'branches', 'schema_migrations', '_permission_migrations', 'user_company_access', 'employee_setup_state']);
 const LISTS = [
   '20261022000001_add_company_branch_to_all_operational_tables.sql',
   '20261122000023_branch_scope_every_table.sql',

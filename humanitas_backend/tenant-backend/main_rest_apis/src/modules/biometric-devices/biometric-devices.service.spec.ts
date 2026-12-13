@@ -291,4 +291,30 @@ describe('BiometricDevicesService', () => {
       await expect(service.revokeDevice(tenantId, 'missing')).rejects.toThrow(NotFoundException);
     });
   });
+  describe('syncUsersToDevice and the employee Biometric ID', () => {
+    it('sends each employee with the stored Biometric ID, and gives one without the next free number (never a list position)', async () => {
+      const calls: Array<[string, unknown[] | undefined]> = [];
+      mockConnection.query.mockImplementation((sql: string, params?: unknown[]) => {
+        calls.push([sql, params]);
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('FROM biometric_devices')) return [{ id: deviceId, name: 'Door', serial_number: 'SN1' }];
+        if (sql.includes('FROM users WHERE is_active = true AND is_employee = true')) return [
+          { id: 'u-1', full_name: 'Abebe', biometric_pin: '12' },
+          { id: 'u-2', full_name: 'Sara', biometric_pin: null },
+        ];
+        if (sql.includes('next_employee_biometric_id()')) return [{ pin: '41' }];
+        return [];
+      });
+
+      const res = await service.syncUsersToDevice(tenantId, deviceId);
+
+      expect(res.count).toBe(2);
+      const assigned = calls.find(([q]) => q.startsWith('UPDATE users SET biometric_pin'));
+      expect(assigned?.[1]).toEqual(['41', 'u-2']);
+      const userCommands = calls.filter(([q]) => q.includes('INSERT INTO device_commands')).map(([, p]) => JSON.stringify(p));
+      expect(userCommands.some((p) => p.includes('Pin=12'))).toBe(true);
+      expect(userCommands.some((p) => p.includes('Pin=41'))).toBe(true);
+      expect(userCommands.some((p) => p.includes('Pin=2\\t'))).toBe(false);
+    });
+  });
 });

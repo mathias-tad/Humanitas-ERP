@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../attendance/providers/admin_attendance_provider.dart';
+import '../models/biometric_enrollment.dart';
 import '../models/user_model.dart';
 import '../providers/users_provider.dart';
 
+/// Employee page (opened from Employees): everything about the employee by category, and the
+/// Biometric ID with what is registered on the terminals (fingerprint, palm, face, card).
 class UserDetailScreen extends ConsumerStatefulWidget {
   final UserModel user;
   const UserDetailScreen({super.key, required this.user});
@@ -20,7 +23,7 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> with Single
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 3, vsync: this);
+    _tabCtrl = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -35,6 +38,8 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> with Single
     final user = widget.user;
     final initials = user.displayName.trim().split(' ').take(2)
         .map((w) => w.isNotEmpty ? w[0].toUpperCase() : '').join();
+    final detail = ref.watch(employeeDetailProvider(user.id)).valueOrNull;
+    final biometricId = detail?['biometric_pin']?.toString() ?? user.biometricPin;
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
@@ -43,9 +48,11 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> with Single
         title: Text(user.displayName, style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         bottom: TabBar(
           controller: _tabCtrl,
+          isScrollable: true,
           labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
           tabs: const [
-            Tab(text: 'Info'),
+            Tab(text: 'Work'),
+            Tab(text: 'Personal'),
             Tab(text: 'Biometrics'),
             Tab(text: 'Attendance'),
           ],
@@ -70,6 +77,9 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> with Single
                 if ((user.position ?? '').isNotEmpty)
                   Text(user.position!, style: GoogleFonts.inter(fontSize: 13,
                       color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                if (biometricId != null && biometricId.isNotEmpty)
+                  Text('Biometric ID $biometricId', style: GoogleFonts.inter(fontSize: 12,
+                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
               ])),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -89,8 +99,9 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> with Single
             child: TabBarView(
               controller: _tabCtrl,
               children: [
-                _InfoTab(user: user, isDark: isDark),
-                _BiometricsTab(userId: user.id, isDark: isDark),
+                _WorkTab(user: user, isDark: isDark),
+                _PersonalTab(userId: user.id, isDark: isDark),
+                _BiometricsTab(userId: user.id, fallbackPin: user.biometricPin, isDark: isDark),
                 _AttendanceTab(userId: user.id, isDark: isDark),
               ],
             ),
@@ -101,45 +112,7 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> with Single
   }
 }
 
-// ── Info tab ───────────────────────────────────────────────────────────────
-
-class _InfoTab extends StatelessWidget {
-  final UserModel user;
-  final bool isDark;
-
-  const _InfoTab({required this.user, required this.isDark});
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = <_InfoRow>[
-      _InfoRow(icon: Icons.badge_outlined, label: 'Employee ID', value: user.employeeId ?? '—'),
-      _InfoRow(icon: Icons.email_outlined, label: 'Email', value: user.email),
-      _InfoRow(icon: Icons.phone_outlined, label: 'Phone', value: user.phone ?? '—'),
-      _InfoRow(icon: Icons.work_outline_rounded, label: 'Position', value: user.position ?? '—'),
-      _InfoRow(icon: Icons.corporate_fare_rounded, label: 'Department', value: user.department ?? '—'),
-      _InfoRow(icon: Icons.shield_outlined, label: 'Role', value: user.role),
-      _InfoRow(icon: Icons.calendar_today_rounded, label: 'Hire Date', value: user.hireDate ?? '—'),
-    ];
-
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: rows.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (ctx, i) {
-        final row = rows[i];
-        return ListTile(
-          leading: Icon(row.icon, color: AppColors.primary, size: 20),
-          title: Text(row.label, style: GoogleFonts.inter(fontSize: 12,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
-          subtitle: Text(row.value, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500,
-              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          dense: true,
-        );
-      },
-    );
-  }
-}
+// ── Shared rows ───────────────────────────────────────────────────────────
 
 class _InfoRow {
   final IconData icon;
@@ -148,13 +121,145 @@ class _InfoRow {
   const _InfoRow({required this.icon, required this.label, required this.value});
 }
 
+String _text(Object? v) {
+  final s = v?.toString().trim() ?? '';
+  return s.isEmpty ? '—' : s;
+}
+
+String _words(Object? v) {
+  final s = v?.toString().trim() ?? '';
+  if (s.isEmpty) return '—';
+  return s.replaceAll('_', ' ').split(' ').map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}').join(' ');
+}
+
+String _date(Object? v) {
+  final s = v?.toString() ?? '';
+  if (s.isEmpty) return '—';
+  final dt = DateTime.tryParse(s);
+  if (dt == null) return s;
+  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return '${dt.day} ${m[dt.month - 1]} ${dt.year}';
+}
+
+class _Rows extends StatelessWidget {
+  final List<_InfoRow> rows;
+  final bool isDark;
+  final String? heading;
+  const _Rows({required this.rows, required this.isDark, this.heading});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (heading != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+              child: Text(heading!, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700,
+                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+            ),
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+            ListTile(
+              leading: Icon(rows[i].icon, color: AppColors.primary, size: 20),
+              title: Text(rows[i].label, style: GoogleFonts.inter(fontSize: 12,
+                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+              subtitle: Text(rows[i].value, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500,
+                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)),
+              dense: true,
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+// ── Work tab ───────────────────────────────────────────────────────────────
+
+class _WorkTab extends ConsumerWidget {
+  final UserModel user;
+  final bool isDark;
+  const _WorkTab({required this.user, required this.isDark});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Full record when the signed-in user may see it (view_users); the list fields otherwise.
+    final d = ref.watch(employeeDetailProvider(user.id)).valueOrNull ?? const <String, dynamic>{};
+    final address = [d['address'], d['city'], d['state'], d['country'], d['postal_code']]
+        .where((v) => v != null && v.toString().trim().isNotEmpty)
+        .join(', ');
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      _Rows(isDark: isDark, heading: 'Work information', rows: [
+        _InfoRow(icon: Icons.work_outline_rounded, label: 'Position', value: _text(d['position'] ?? user.position)),
+        _InfoRow(icon: Icons.corporate_fare_rounded, label: 'Department', value: _text(d['department'] ?? user.department)),
+        _InfoRow(icon: Icons.shield_outlined, label: 'Role', value: _text(d['role_name'] ?? user.role)),
+        _InfoRow(icon: Icons.badge_outlined, label: 'Employment type', value: _words(d['employment_type'])),
+        _InfoRow(icon: Icons.calendar_today_rounded, label: 'Hire date', value: _date(d['hire_date'] ?? user.hireDate)),
+        _InfoRow(icon: Icons.pin_outlined, label: 'Biometric ID', value: _text(d['biometric_pin'] ?? user.biometricPin)),
+      ]),
+      const SizedBox(height: 12),
+      _Rows(isDark: isDark, heading: 'Contact', rows: [
+        _InfoRow(icon: Icons.email_outlined, label: 'Email', value: _text(d['email'] ?? user.email)),
+        _InfoRow(icon: Icons.phone_outlined, label: 'Phone', value: _text(d['phone'] ?? user.phone)),
+        _InfoRow(icon: Icons.home_outlined, label: 'Address', value: address.isEmpty ? '—' : address),
+      ]),
+    ]);
+  }
+}
+
+// ── Personal tab ───────────────────────────────────────────────────────────
+
+class _PersonalTab extends ConsumerWidget {
+  final String userId;
+  final bool isDark;
+  const _PersonalTab({required this.userId, required this.isDark});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref.watch(employeeDetailProvider(userId)).when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text('Personal details need access to employee records.', textAlign: TextAlign.center,
+            style: GoogleFonts.inter(color: Colors.grey)),
+      )),
+      data: (d) => ListView(padding: const EdgeInsets.all(16), children: [
+        _Rows(isDark: isDark, heading: 'Personal information', rows: [
+          _InfoRow(icon: Icons.cake_outlined, label: 'Date of birth', value: _date(d['birth_date'])),
+          _InfoRow(icon: Icons.person_outline, label: 'Gender', value: _words(d['gender'])),
+          _InfoRow(icon: Icons.favorite_border, label: 'Marital status', value: _words(d['marital_status'])),
+          _InfoRow(icon: Icons.flag_outlined, label: 'Nationality', value: _text(d['nationality'])),
+          _InfoRow(icon: Icons.credit_card_outlined, label: 'National ID', value: _text(d['national_id'])),
+        ]),
+        const SizedBox(height: 12),
+        _Rows(isDark: isDark, heading: 'Emergency contact', rows: [
+          _InfoRow(icon: Icons.contact_emergency_outlined, label: 'Name', value: _text(d['emergency_contact_name'])),
+          _InfoRow(icon: Icons.phone_outlined, label: 'Phone', value: _text(d['emergency_contact_phone'])),
+          _InfoRow(icon: Icons.people_outline, label: 'Relationship', value: _words(d['emergency_contact_relationship'])),
+        ]),
+      ]),
+    );
+  }
+}
+
 // ── Biometrics tab ─────────────────────────────────────────────────────────
+
+const _methodIcons = <String, IconData>{
+  'fingerprint': Icons.fingerprint_rounded,
+  'palm': Icons.back_hand_outlined,
+  'face': Icons.face_rounded,
+  'card': Icons.credit_card_rounded,
+};
 
 class _BiometricsTab extends ConsumerWidget {
   final String userId;
+  final String? fallbackPin;
   final bool isDark;
 
-  const _BiometricsTab({required this.userId, required this.isDark});
+  const _BiometricsTab({required this.userId, required this.fallbackPin, required this.isDark});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -174,7 +279,9 @@ class _BiometricsTab extends ConsumerWidget {
             onPressed: () => ref.invalidate(biometricStatusProvider(userId))),
       ])),
       data: (status) {
-        final devices = status['devices'];
+        final methods = enrollmentMethods(status);
+        final pin = status['biometricPin']?.toString() ?? fallbackPin;
+        final devices = status['deviceRegistrations'];
         final deviceList = devices is List
             ? devices.map((d) => Map<String, dynamic>.from(d as Map)).toList()
             : <Map<String, dynamic>>[];
@@ -182,46 +289,49 @@ class _BiometricsTab extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Enrollment Status', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700,
+            Card(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              child: ListTile(
+                leading: const Icon(Icons.pin_outlined, color: AppColors.primary),
+                title: Text('Biometric ID', style: GoogleFonts.inter(fontSize: 12,
+                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                subtitle: Text(_text(pin), style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700,
+                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('Registered on the terminals', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700,
                 color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
             const SizedBox(height: 10),
             Card(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               child: Column(children: [
-                _BiometricRow(label: 'PIN', icon: Icons.pin_outlined,
-                    enrolled: status['has_pin'] == true || status['hasPin'] == true),
-                const Divider(height: 1, indent: 16, endIndent: 16),
-                _BiometricRow(label: 'Fingerprint', icon: Icons.fingerprint_rounded,
-                    enrolled: status['fingerprint_enrolled'] == true || status['fingerprintEnrolled'] == true),
-                const Divider(height: 1, indent: 16, endIndent: 16),
-                _BiometricRow(label: 'Face ID', icon: Icons.face_rounded,
-                    enrolled: status['face_enrolled'] == true || status['faceEnrolled'] == true),
-                const Divider(height: 1, indent: 16, endIndent: 16),
-                _BiometricRow(label: 'Palm', icon: Icons.back_hand_outlined,
-                    enrolled: status['palm_enrolled'] == true || status['palmEnrolled'] == true),
-                const Divider(height: 1, indent: 16, endIndent: 16),
-                _BiometricRow(label: 'RFID Card', icon: Icons.credit_card_rounded,
-                    enrolled: status['rfid_enrolled'] == true || status['rfidEnrolled'] == true),
+                for (var i = 0; i < methods.length; i++) ...[
+                  if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+                  _BiometricRow(method: methods[i]),
+                ],
               ]),
             ),
-
-            if (deviceList.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              Text('Synced Devices', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700,
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
-              const SizedBox(height: 10),
+            const SizedBox(height: 20),
+            Text('Terminals', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700,
+                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+            const SizedBox(height: 10),
+            if (deviceList.isEmpty)
+              Text('Not on any terminal yet. Sync Users on Devices, or the first punch on an authorized terminal links the employee.',
+                  style: GoogleFonts.inter(fontSize: 12, color: Colors.grey))
+            else
               ...deviceList.map((d) => Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 child: ListTile(
                   leading: const Icon(Icons.devices_rounded, color: AppColors.primary),
-                  title: Text(d['name']?.toString() ?? 'Device',
+                  title: Text(d['device_name']?.toString() ?? 'Terminal',
                       style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
-                  subtitle: Text(d['serial_number']?.toString() ?? d['serialNumber']?.toString() ?? '',
+                  subtitle: Text('SN ${_text(d['serial_number'])} · ID ${_text(d['enrollment_number'] ?? d['device_user_id'])}',
                       style: GoogleFonts.inter(fontSize: 12)),
+                  trailing: Text(_words(d['sync_status']), style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600)),
                 ),
               )),
-            ],
           ],
         );
       },
@@ -230,26 +340,26 @@ class _BiometricsTab extends ConsumerWidget {
 }
 
 class _BiometricRow extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool enrolled;
+  final EnrollmentMethod method;
 
-  const _BiometricRow({required this.label, required this.icon, required this.enrolled});
+  const _BiometricRow({required this.method});
 
   @override
   Widget build(BuildContext context) {
+    final enrolled = method.enrolled;
     return ListTile(
-      leading: Icon(icon, color: enrolled ? AppColors.success : Colors.grey, size: 22),
-      title: Text(label, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500)),
+      leading: Icon(_methodIcons[method.key] ?? Icons.fingerprint_rounded, color: enrolled ? AppColors.success : Colors.grey, size: 22),
+      title: Text(method.label, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500)),
+      subtitle: Text(method.detail, style: GoogleFonts.inter(fontSize: 12)),
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: (enrolled ? AppColors.success : AppColors.error).withValues(alpha: 0.12),
+          color: (enrolled ? AppColors.success : Colors.grey).withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Text(enrolled ? 'Enrolled' : 'Not enrolled',
+        child: Text(enrolled ? 'Registered' : 'Not registered',
             style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700,
-                color: enrolled ? AppColors.success : AppColors.error)),
+                color: enrolled ? AppColors.success : Colors.grey)),
       ),
       dense: true,
     );

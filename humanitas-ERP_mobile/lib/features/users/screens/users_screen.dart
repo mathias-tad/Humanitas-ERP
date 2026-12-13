@@ -7,7 +7,10 @@ import '../providers/users_provider.dart';
 import 'user_detail_screen.dart';
 
 class UsersScreen extends ConsumerStatefulWidget {
-  const UsersScreen({super.key});
+  const UsersScreen({super.key, this.employeesOnly = false});
+
+  /// Employees only (companies with HRMS); every user otherwise.
+  final bool employeesOnly;
 
   @override
   ConsumerState<UsersScreen> createState() => _UsersScreenState();
@@ -36,18 +39,18 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final asyncUsers = ref.watch(usersProvider);
+    final asyncUsers = ref.watch(widget.employeesOnly ? employeesProvider : usersProvider);
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
       appBar: AppBar(
         backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-        title: Text('Team & Users', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+        title: Text(widget.employeesOnly ? 'Employees' : 'Team', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh',
-            onPressed: () => ref.invalidate(usersProvider),
+            onPressed: () => ref.invalidate(widget.employeesOnly ? employeesProvider : usersProvider),
           ),
         ],
       ),
@@ -93,7 +96,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                   ]));
                 }
                 return RefreshIndicator(
-                  onRefresh: () async => ref.invalidate(usersProvider),
+                  onRefresh: () async => ref.invalidate(widget.employeesOnly ? employeesProvider : usersProvider),
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     itemCount: filtered.length,
@@ -124,7 +127,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
       ElevatedButton.icon(
         icon: const Icon(Icons.refresh),
         label: const Text('Retry'),
-        onPressed: () => ref.invalidate(usersProvider),
+        onPressed: () => ref.invalidate(widget.employeesOnly ? employeesProvider : usersProvider),
       ),
     ]),
   );

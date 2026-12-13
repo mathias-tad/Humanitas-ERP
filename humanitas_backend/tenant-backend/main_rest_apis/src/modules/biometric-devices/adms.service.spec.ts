@@ -355,6 +355,24 @@ describe('AdmsService', () => {
       expect(users).toBe('user=2');
     });
 
+    it('matches a punch by the employee Biometric ID when the terminal has not been synced yet, and remembers it', async () => {
+      const calls: string[] = [];
+      mockConnection.query.mockImplementation(async (sql: string) => {
+        calls.push(sql);
+        if (/FROM biometric_devices/.test(sql)) return [{ id: 'dev-9', serial_number: 'NEWDEV', is_authorized: true }];
+        if (/FROM settings/.test(sql)) return [];
+        if (/FROM device_users/.test(sql)) return [];
+        if (/WHERE biometric_pin = \$1/.test(sql)) return [{ id: 'u-7' }];
+        return [];
+      });
+      await service.receiveData('NEWDEV', 'rtlog',
+        'time=2026-12-13 08:00:00\tpin=7\tcardno=0\teventaddr=1\tevent=0\tinoutstatus=0\tverifytype=15\tindex=1', '1.1.1.1', tenantInfo);
+      expect(attendanceService.processBiometricPunchesBatch).toHaveBeenCalledWith(tenantInfo.tenantId, [
+        expect.objectContaining({ userId: 'u-7', pin: '7', deviceId: 'dev-9' }),
+      ]);
+      expect(calls.some((q) => q.includes('INSERT INTO device_users'))).toBe(true);
+    });
+
     it('reads RTLOG and ATTLOG uploads whatever the case of the table name', async () => {
       mockConnection.query.mockImplementation(async (sql: string) => {
         if (/FROM biometric_devices/.test(sql)) return [{ id: 'dev-1', serial_number: 'PYA8251300181', is_authorized: true }];
