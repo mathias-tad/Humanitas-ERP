@@ -232,10 +232,11 @@ export class AdmsService {
       return 'OK';
     }
 
-    // Security PUSH (access-control firmware): a registered device gets its registry code and
-    // configuration here; one that has none yet goes on to POST /iclock/registry.
+    // Access-control firmware (DeviceType=acc, PushOptionsFlag=1: SpeedFace, SenseFace...): the
+    // option block in the format these terminals accept (as in the Tewos ZKTeco module that runs
+    // them), plus PushProtVer and TableNameList; without those two the terminal keeps registering.
     if (isSecurityPush(info)) {
-      return `registry=ok\nRegistryCode=${this.registryCode(tenantInfo.tenantId, sn)}\n${this.pushConfig(tenantInfo.tenantId, sn)}`;
+      return this.accHandshake(sn, device);
     }
 
     // Device is authorized — return full ADMS push parameters
@@ -254,12 +255,32 @@ Encrypt=0`;
   }
 
   /**
-   * The device's registry code (Security PUSH): derived from a server secret, the tenant and the
-   * serial number, so it is stable across restarts without being stored, and different per tenant.
+   * Handshake answer for access-control terminals (GET /iclock/cdata?options=all&DeviceType=acc).
+   * CRLF line endings; ATTLOGStamp is the last upload (0 = send everything); TransTimes ends at the
+   * current UTC time; TimeZone is the device's offset in hours (Ethiopia, +3, when not set).
    */
-  registryCode(tenantId: string, sn: string): string {
-    const secret = this.configService.get<string>('ADMS_REGISTRY_SECRET') || this.configService.get<string>('JWT_SECRET') || 'humanitas-adms';
-    return createHmac('sha256', secret).update(`registry:${tenantId}:${sn}`).digest('hex').slice(0, 16).toUpperCase();
+  accHandshake(sn: string, device: any, now = new Date()): string {
+    const last = device?.last_sync_at ? new Date(device.last_sync_at).getTime() : 0;
+    const stamp = Number.isFinite(last) && last > 0 ? Math.floor(last / 1000) : 0;
+    const hhmm = now.toISOString().slice(11, 16);
+    const tz = /^[+-]?\d{1,2}$/.test(String(device?.timezone ?? '').trim()) ? Number(device.timezone) : 3;
+    return [
+      `GET OPTION FROM: ${sn}`,
+      `ATTLOGStamp=${stamp}`,
+      'OPERLOGStamp=0',
+      'ATTPHOTOStamp=0',
+      'FPTemplateStamp=0',
+      'ErrorDelay=60',
+      'Delay=5',
+      `TransTimes=00:00;${hhmm}`,
+      'TransInterval=1',
+      'TransFlag=TransData AttLog\tOpLog\tAttPhoto\tEnrollUser\tEnrollFP\tFPImag\tChgUser\tChgFP',
+      `TimeZone=${tz}`,
+      'Realtime=1',
+      'PushProtVer=2.4.1',
+      'TableNameList=ATTLOG,OPERLOG,ATTPHOTO,ENROLL_USER,ENROLL_FINGER,ENROLL_FACE,CHG_USER,CHG_FINGER,RTLOG,WORKCODE,USERINFO',
+      '',
+    ].join('\r\n');
   }
 
   private sessionId(tenantId: string, sn: string): string {
@@ -286,7 +307,8 @@ Encrypt=0`;
       'Realtime=1',
       `SessionID=${this.sessionId(tenantId, sn)}`,
       'TimeoutSec=10',
-    ].join('\n');
+      '',
+    ].join('\r\n');
   }
 
   /**
@@ -306,7 +328,12 @@ Encrypt=0`;
       this.logger.warn(`Device ${sn} asked to register but is pending authorization by an administrator`);
       return '406';
     }
-    return `RegistryCode=${this.registryCode(tenantInfo.tenantId, sn)}`;
+    // "RegistryCode=200" is the acknowledgement these terminals accept (anything else, "OK" or
+    // JSON, keeps them registering). They also use registry as their keepalive, so commands
+    // waiting for them (user enrolment...) go out right after it.
+    const pending = await this.devicesService.getPendingCommands(tenantInfo.tenantId, sn);
+    const commands = pending && pending !== 'OK' ? pending.split(/\r?\n/).filter(Boolean).map((l) => `${l}\r\n`).join('') : '';
+    return `RegistryCode=200\r\n${commands}`;
   }
 
   /** GET/POST /iclock/push (Security PUSH): configuration for an authorized device. */
@@ -391,9 +418,10 @@ Encrypt=0`;
       last_seen_ip: clientIp,
     });
 
-    if (table === 'ATTLOG') {
+    const kind = String(table ?? '').toUpperCase();
+    if (kind === 'ATTLOG') {
       await this.processAttendanceLogs(tenantInfo, device, parseAttlog(body), connection);
-    } else if (table === 'rtlog') {
+    } else if (kind === 'RTLOG') {
       // Access-control firmware reports each verification as a real-time event.
       await this.processAttendanceLogs(tenantInfo, device, parseRtlog(body), connection);
     } else if (table === 'rtstate' || table === 'options' || table === 'OPERLOG') {

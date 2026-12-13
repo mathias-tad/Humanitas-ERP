@@ -265,30 +265,42 @@ describe('AdmsService', () => {
       expect(isSecurityPush(undefined)).toBe(false);
     });
 
-    it('answers OK to the handshake until the device is authorized, then registry=ok with its code and configuration', async () => {
+    it('answers OK to the handshake until the device is authorized, then the option block access-control terminals accept', async () => {
       devicesService.registerOrUpdateFromAdms.mockResolvedValueOnce({ device: { id: 'dev-1', is_authorized: false }, isNew: true });
       expect(await service.handleHandshake('PYA8251300181', '102.213.71.242', tenantInfo, 'all', acc)).toBe('OK');
 
       devicesService.registerOrUpdateFromAdms.mockResolvedValueOnce({ device: { id: 'dev-1', is_authorized: true }, isNew: false });
       const res = await service.handleHandshake('PYA8251300181', '102.213.71.242', tenantInfo, 'all', acc);
-      const lines = res.split('\n');
-      expect(lines[0]).toBe('registry=ok');
-      expect(lines[1]).toBe(`RegistryCode=${service.registryCode(tenantInfo.tenantId, 'PYA8251300181')}`);
-      expect(res).toContain('TransTables=User Transaction');
-      expect(res).toContain('Realtime=1');
-      expect(res).not.toContain('GET OPTION FROM');
+      const lines = res.split('\r\n');
+      expect(lines[0]).toBe('GET OPTION FROM: PYA8251300181');
+      expect(lines).toContain('ATTLOGStamp=0');
+      expect(lines).toContain('Realtime=1');
+      expect(lines).toContain('TimeZone=3');
+      // Without these two lines the terminal never leaves registration mode.
+      expect(lines).toContain('PushProtVer=2.4.1');
+      expect(res).toMatch(/\r\nTableNameList=ATTLOG,[^\r\n]*RTLOG[^\r\n]*\r\n$/);
+      expect(res.replace(/\r\n/g, '')).not.toContain('\n');
     });
 
-    it('registers a device on POST /iclock/registry: 406 while pending, the registry code once authorized', async () => {
+    it('sends only new records after an upload, and the device time zone when it is set', () => {
+      const res = service.accHandshake('SN1', { last_sync_at: '2026-12-13T04:00:00Z', timezone: '2' }, new Date('2026-12-13T05:06:00Z'));
+      expect(res).toContain(`ATTLOGStamp=${Date.parse('2026-12-13T04:00:00Z') / 1000}\r\n`);
+      expect(res).toContain('TransTimes=00:00;05:06\r\n');
+      expect(res).toContain('TimeZone=2\r\n');
+    });
+
+    it('registers a device on POST /iclock/registry: 406 while pending, RegistryCode=200 and waiting commands once authorized', async () => {
       devicesService.registerOrUpdateFromAdms.mockResolvedValueOnce({ device: { id: 'dev-1', is_authorized: false }, isNew: true });
       expect(await service.registry('PYA8251300181', '102.213.71.242', tenantInfo, '~DeviceName=SpeedFace-V5L,FirmVer=ZAM180')).toBe('406');
 
       devicesService.registerOrUpdateFromAdms.mockResolvedValueOnce({ device: { id: 'dev-1', is_authorized: true }, isNew: false });
-      const code = await service.registry('PYA8251300181', '102.213.71.242', tenantInfo, '');
-      expect(code).toMatch(/^RegistryCode=[0-9A-F]{16}$/);
-      // Stable across calls, different per tenant.
-      expect(code).toBe(`RegistryCode=${service.registryCode(tenantInfo.tenantId, 'PYA8251300181')}`);
-      expect(service.registryCode('another-tenant', 'PYA8251300181')).not.toBe(service.registryCode(tenantInfo.tenantId, 'PYA8251300181'));
+      devicesService.getPendingCommands.mockResolvedValueOnce('OK');
+      expect(await service.registry('PYA8251300181', '102.213.71.242', tenantInfo, '')).toBe('RegistryCode=200\r\n');
+
+      devicesService.registerOrUpdateFromAdms.mockResolvedValueOnce({ device: { id: 'dev-1', is_authorized: true }, isNew: false });
+      devicesService.getPendingCommands.mockResolvedValueOnce('C:1:DATA UPDATE USERINFO PIN=7\nC:2:DATA UPDATE USERINFO PIN=8');
+      expect(await service.registry('PYA8251300181', '102.213.71.242', tenantInfo, ''))
+        .toBe('RegistryCode=200\r\nC:1:DATA UPDATE USERINFO PIN=7\r\nC:2:DATA UPDATE USERINFO PIN=8\r\n');
 
       expect(await service.registry('PYA8251300181', '1.1.1.1', null, '')).toBe('406');
     });
@@ -341,6 +353,20 @@ describe('AdmsService', () => {
       ]);
       const users = await service.receiveData('PYA8251300181', 'tabledata', 'user uid=1\tpin=1001\tcardno=0\nuser uid=2\tpin=1002\tcardno=0', '102.213.71.242', tenantInfo, 'user');
       expect(users).toBe('user=2');
+    });
+
+    it('reads RTLOG and ATTLOG uploads whatever the case of the table name', async () => {
+      mockConnection.query.mockImplementation(async (sql: string) => {
+        if (/FROM biometric_devices/.test(sql)) return [{ id: 'dev-1', serial_number: 'PYA8251300181', is_authorized: true }];
+        if (/FROM settings/.test(sql)) return [];
+        if (/FROM device_users/.test(sql)) return [{ user_id: 'u-1' }];
+        return [];
+      });
+      await service.receiveData('PYA8251300181', 'RTLOG',
+        'time=2026-12-12 08:01:15\tpin=1001\tcardno=0\teventaddr=1\tevent=0\tinoutstatus=0\tverifytype=15\tindex=12', '102.213.71.242', tenantInfo);
+      expect(attendanceService.processBiometricPunchesBatch).toHaveBeenCalledWith(tenantInfo.tenantId, [
+        expect.objectContaining({ pin: '1001', deviceId: 'dev-1' }),
+      ]);
     });
   });
 });
