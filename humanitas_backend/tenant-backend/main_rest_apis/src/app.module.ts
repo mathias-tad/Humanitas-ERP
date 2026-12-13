@@ -68,6 +68,10 @@ import { HrmsImportExportModule } from './modules/hrms-import-export/hrms-import
 import { ApprovalsModule } from './modules/approvals/approvals.module';
 import { DeveloperApiModule } from './modules/developer-api/developer-api.module';
 import { WfmOpportunitiesModule } from './modules/wfm-opportunities/wfm-opportunities.module';
+import { FleetModule } from './modules/fleet/fleet.module';
+import { FleetTelematicsModule } from './modules/fleet/telematics/fleet-telematics.module';
+import { FleetHrModule } from './modules/fleet-hr/fleet-hr.module';
+import { FleetInvoicingModule } from './modules/fleet-invoicing/fleet-invoicing.module';
 import { ModuleSubscriptionGuard } from './modules/auth/guards/module-subscription.guard';
 import * as dns from 'dns';
 
@@ -208,7 +212,15 @@ dns.setDefaultResultOrder('ipv4first');
     ApprovalsModule,
     DeveloperApiModule,
     WfmOpportunitiesModule,
+    // Fleet <-> HR bridge: driver picker shows employees when HRMS is subscribed (featureslist §28)
+    FleetHrModule,
+    // Fleet <-> Invoicing bridge: rental charges become invoices (featureslist §28)
+    FleetInvoicingModule,
     PublicSupportModule,
+    // Fleet Management: vehicles, drivers, GPS, fuel, maintenance, rental (featureslist)
+    FleetModule,
+    // Fleet Telematics: GPS ingestion, device management, geofencing, simulation (Traccar/OsmAnd)
+    FleetTelematicsModule,
   ],
   providers: [
     // Activate ThrottlerGuard globally — every route gets rate limiting automatically.

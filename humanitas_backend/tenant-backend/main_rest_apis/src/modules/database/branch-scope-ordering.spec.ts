@@ -49,6 +49,8 @@ const SCOPE_MIGRATIONS = [
   '20261211000201_subscriptions_scope.sql',
   // Humanitas-ERP only (Purchasing and its Inventory bridge).
   '20261211000302_purchasing_scope.sql',
+  // Humanitas-ERP only (Fleet Management).
+  '20261214000103_fleet_scope.sql',
 ];
 
 /** The hierarchy itself, the migration log and the access table that defines branch access. */

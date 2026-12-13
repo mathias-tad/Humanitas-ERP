@@ -47,7 +47,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 33. MCP & Open AI Connectivity | 10 | 0 | 10 | 0% |
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
-| 36. Fleet Management, GPS Telematics & Vehicle Rental | 72 | 0 | 72 | 0% |
+| 36. Fleet Management, GPS Telematics & Vehicle Rental | 74 | 24 | 50 | 32% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 26 | 35 | 43% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1462** | **720** | **742** | **49%** |
+| **TOTAL** | **1464** | **744** | **720** | **51%** |
 
 ---
 
@@ -1554,48 +1554,50 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 > One fleet module for every kind of vehicle and machine: cars, pickups, minibuses, buses, trucks and trailers, motorbikes, three-wheelers (Bajaj), heavy construction equipment (excavators, loaders, graders, dozers, cranes, rollers, concrete mixers), forklifts, tractors and generators. Each can be fuel (petrol/diesel), electric, hybrid or gas. It covers the fleet a company runs for itself and the vehicles and equipment it rents out by the hour, day, week, month or kilometre. Fleet is its own module like the others: sold alone or with other modules, with its own subscription, permissions, menus, web and mobile screens; it needs only Contacts, and everything else connects through bridges. Benchmark: Odoo Fleet + Rental (Odoo Fleet has no telematics) and dedicated GPS fleet platforms; the `fleet-tracker` demo (Ethiopian mock data) is the reference for screens and telemetry.
 
 - [ ] **Vehicle & equipment registry**:
-  - [ ] Types with their own fields and icons: car, SUV, pickup, minibus, bus, light/heavy truck, trailer, motorbike, three-wheeler, construction equipment, forklift, tractor, generator, other; custom types without code.
-  - [ ] Powertrain per vehicle: petrol, diesel, electric (BEV), hybrid/plug-in hybrid, CNG/LPG. Screens and maintenance plans adapt to it (fuel fields for fuel, battery fields for EV, both for hybrids).
+  - [x] Types with their own fields and icons: car, SUV, pickup, minibus, bus, light/heavy truck, trailer, motorbike, three-wheeler, construction equipment, forklift, tractor, generator, other; custom types without code.
+  - [x] Powertrain per vehicle: petrol, diesel, electric (BEV), hybrid/plug-in hybrid, CNG/LPG. Screens and maintenance plans adapt to it (fuel fields for fuel, battery fields for EV, both for hybrids).
   - [ ] Plate (Ethiopian formats: AA/OR/AM/SN/DD … and code numbers), VIN/chassis and engine numbers (auto-uppercase, checked for duplicates), make, model, year, color, seats, payload, tank or battery capacity, tyre size.
-  - [ ] Meter type per asset: odometer (km), engine hours (construction equipment, tractors, generators) or both.
-  - [ ] Organization → branch → fleet group assignment (branch-scoped like every module), driver/operator and department assignment with history.
+  - [x] Meter type per asset: odometer (km), engine hours (construction equipment, tractors, generators) or both.
+  - [x] Organization → branch → fleet group assignment (branch-scoped like every module), driver/operator and department assignment with history.
   - [ ] Documents with expiry alerts: registration (libre), insurance, annual inspection (Bolo), road fund, operating licence, permits; files attached and shown on the vehicle.
   - [ ] Add-vehicle wizard (details → registration and documents → assignment), edit, archive with reason (sold, scrapped, stolen, written off) and safe delete only when nothing refers to it.
   - [ ] Vehicle page tabs: overview, live position, trips, fuel/energy, battery or engine health, maintenance, alerts and incidents, documents, costs, rentals; configurable list columns.
 - [ ] **Drivers & operators**:
-  - [ ] Driver/operator records linked to HRMS employees (or external), licence number, Ethiopian licence classes (Automobile, Public 1–3, Dry cargo 1–3, Liquid cargo, Motorcycle, Taxi, Special/construction machinery) with expiry alerts.
+  - [x] Driver/operator records linked to HRMS employees (or external), licence number, Ethiopian licence classes (Automobile, Public 1–3, Dry cargo 1–3, Liquid cargo, Motorcycle, Taxi, Special/construction machinery) with expiry alerts.
   - [ ] Licence class checked against the vehicle type before assignment or rental check-out.
   - [ ] Safety score (0–100) from speeding, harsh braking/acceleration/cornering, idling and night driving; trend charts and ranking; incident and fine history.
   - [ ] Driver identification on start (RFID/iButton/driver app) and working-hours/rest tracking.
 - [ ] **GPS devices & telematics gateway**:
+  - [x] Device claim flow (multi-tenant): a tracker that sends data first appears live in Unclaimed with its IMEI masked; a company claims it by typing or scanning the full IMEI (or a phone's QR code), authorizes it, then binds it to a vehicle; one company per device, the list disappears for others after a claim; status and last seen like biometric devices.
+  - [x] Phone as a tracker: the mobile app sends the phone's position every 15 seconds while switched on (location permission asked); the phone is claimed and bound like any tracker.
   - [ ] Device registry: IMEI, serial, model, firmware, SIM (carrier, number, data plan), install date, assigned vehicle; status active/inactive/fault.
-  - [ ] Ingestion gateway for 200+ tracker protocols through Traccar (Apache 2.0) or direct decoders (Teltonika, Concox/GT06, Queclink, Coban, SinoTrack, Ruptela, phone apps via OsmAnd); shares the IoT hub (§43).
+  - [x] Ingestion gateway for 200+ tracker protocols through Traccar (Apache 2.0) or direct decoders (Teltonika, Concox/GT06, Queclink, Coban, SinoTrack, Ruptela, phone apps via OsmAnd); shares the IoT hub (§43).
   - [ ] Device health: network (4G/3G/2G), GNSS constellations in use (GPS/GLONASS/Galileo/BeiDou), satellites, backup battery, last message, reporting interval setting, OTA/FOTA firmware update status.
   - [ ] Security events: GPS jamming/spoofing, device tamper or power cut, shock/crash detection.
   - [ ] CAN bus / OBD-II data where the tracker supports it (odometer, fuel used, RPM, engine temperature, DTC codes, EV battery data from the BMS).
 - [ ] **Live tracking & trips**:
-  - [ ] Live map of all vehicles with distinct icons per type and powertrain, colour by status (moving, idle, parked, offline), clustering, search by plate/driver, filters by status, type, branch and fleet.
-  - [ ] Vehicle panel: speed, coordinates, address, last contact, ignition, fuel level or battery %, driver, current trip.
+  - [x] Live map of all vehicles with distinct icons per type and powertrain, colour by status (moving, idle, parked, offline), clustering, search by plate/driver, filters by status, type, branch and fleet.
+  - [x] Vehicle panel: speed, coordinates, address, last contact, ignition, fuel level or battery %, driver, current trip.
   - [ ] Map layers (street, satellite, terrain) with self-hosted OpenStreetMap for on-prem and Google/Mapbox for cloud; geofence overlays.
-  - [ ] Trips detected automatically from ignition and movement: start/end address, distance, duration, max/avg speed, idle time, stops.
+  - [x] Trips detected automatically from ignition and movement: start/end address, distance, duration, max/avg speed, idle time, stops.
   - [ ] Route replay with play/pause/speed, speed-coloured route, stop and idle markers, road-matched routes; speed profile chart.
   - [ ] Route deviation against a planned route, trip comparison and CSV/PDF export.
 - [ ] **Geofences & rules**:
   - [ ] Draw circle and polygon geofences on the map (sites, depots, customers, no-go zones), assign to vehicles or groups.
-  - [ ] Enter/exit, dwell-time and time-window rules (e.g. outside working hours, weekend use), per-geofence speed limits.
+  - [x] Enter/exit, dwell-time and time-window rules (e.g. outside working hours, weekend use), per-geofence speed limits.
 - [ ] **Electric vehicles**:
   - [ ] State of charge, state of health, range estimate, battery capacity, voltage, current and temperature, charging status.
-  - [ ] Charging sessions (start/end SOC, kWh, duration, location, cost in ETB per kWh); home, depot and public charging.
+  - [x] Charging sessions (start/end SOC, kWh, duration, location, cost in ETB per kWh); home, depot and public charging.
   - [ ] Depot charger management over OCPP 1.6/2.0.1 (chargers, connectors, start/stop, smart charging by tariff and departure time).
   - [ ] Battery degradation trend, cell temperature/voltage heat map where the BMS sends it, range prediction for a planned trip, low-battery alerts.
 - [ ] **Fuel vehicles**:
   - [ ] Fuel level from sensors (single or dual tank), refuel and drain detection, fuel theft alerts matched against fuel receipts.
-  - [ ] Fuel log from fuel cards, receipts and the driver app (litres, ETB/L, station, odometer); consumption per 100 km or per engine hour against the expected rate.
+  - [x] Fuel log from fuel cards, receipts and the driver app (litres, ETB/L, station, odometer); consumption per 100 km or per engine hour against the expected rate.
   - [ ] Engine diagnostics: RPM, engine load and temperature, DTC fault codes with descriptions.
 - [ ] **Maintenance**:
   - [ ] Service plans per vehicle type and powertrain (fuel: oil and filters, spark plugs, timing belt, transmission; EV: HV battery check, coolant, 12 V battery, firmware; all: brakes, tyres, alignment, Bolo), triggered by whichever comes first of days, km or engine hours.
-  - [ ] Status per plan: overdue, due today, due soon, on track, never serviced, with progress bars and alerts; due list on the overview.
-  - [ ] Service log (date, meter reading, cost, workshop, technician, parts from Inventory, notes) that resets the plan and shows the next due date and meter.
+  - [x] Status per plan: overdue, due today, due soon, on track, never serviced, with progress bars and alerts; due list on the overview.
+  - [x] Service log (date, meter reading, cost, workshop, technician, parts from Inventory, notes) that resets the plan and shows the next due date and meter.
   - [ ] Work orders for the in-house workshop, tyre records (position, tread, rotation), accidents and repairs, warranty claims.
   - [ ] Meters updated from GPS/CAN automatically.
 - [ ] **Remote commands**:
@@ -1603,27 +1605,27 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [ ] Safe engine cut: the cut is held until the vehicle has stopped (speed 0); command history with status (pending, delivered, done, failed).
 - [ ] **Alerts & notifications**:
   - [ ] Speeding, harsh driving, idling, geofence, after-hours use, low fuel/battery, fuel drain, offline, tamper, jamming, crash, panic button, maintenance and document expiry.
-  - [ ] Severity (critical, high, medium, low, info), acknowledge/resolve, filters, thresholds per alert type; in app, push, SMS, email or automated VoIP call, with escalation rules.
+  - [x] Severity (critical, high, medium, low, info), acknowledge/resolve, filters, thresholds per alert type; in app, push, SMS, email or automated VoIP call, with escalation rules.
 - [ ] **Vehicle & equipment rental**:
-  - [ ] Rental catalogue of vehicles and equipment by class (economy car, SUV, minibus, truck, motorbike, excavator, loader …) with photos, specs and availability per branch.
-  - [ ] Price lists per class and customer: per hour, half day, day, week, month and per km; included km or hours with overage rates; weekend and seasonal rates; long-term lease rates.
+  - [x] Rental catalogue of vehicles and equipment by class (economy car, SUV, minibus, truck, motorbike, excavator, loader …) with photos, specs and availability per branch.
+  - [x] Price lists per class and customer: per hour, half day, day, week, month and per km; included km or hours with overage rates; weekend and seasonal rates; long-term lease rates.
   - [ ] Construction equipment terms: with or without operator, minimum hours per day, standby/idle rate, engine-hour metering, mobilization/demobilization (transport) fees, fuel by owner or customer.
   - [ ] Bookings with an availability calendar/Gantt per asset and class, overbooking prevention, buffer time for cleaning and inspection, one-way rentals between branches.
   - [ ] Quotation → contract with terms, deposit and e-signature; customer KYC with Fayda national ID (§40) and driving licence check; blacklist.
   - [ ] Check-out and check-in on the mobile app: meter readings, fuel/charge level, damage diagram with photos, accessories, signatures of both sides.
-  - [ ] Return charges calculated automatically: extra km/hours, late return, missing fuel/charge, damage, cleaning, traffic fines during the rental.
-  - [ ] Daily operator/equipment timesheets confirmed by the customer's site supervisor (signature or OTP) and billed from the approved hours.
+  - [x] Return charges calculated automatically: extra km/hours, late return, missing fuel/charge, damage, cleaning, traffic fines during the rental.
+  - [x] Daily operator/equipment timesheets confirmed by the customer's site supervisor (signature or OTP) and billed from the approved hours.
   - [ ] Invoicing through Sales/Invoicing (one-off, periodic or recurring for long rentals), deposits and refunds by telebirr, M-Pesa, bank or card; MoR e-invoice (§39).
   - [ ] GPS on rented assets: live position for the owner, geofence alerts if the asset leaves the allowed area, and immobilization on non-payment (permissioned and only when stopped).
   - [ ] Chauffeur-driven rentals and transfers with driver assignment.
   - [ ] Online booking from the Online Store (§34) with deposit payment; contract renewal and return reminders.
-  - [ ] Rental reports: utilization and revenue per asset and class, idle assets, deposits held, damage cost recovery.
+  - [x] Rental reports: utilization and revenue per asset and class, idle assets, deposits held, damage cost recovery.
 - [ ] **Dashboards & reports**:
-  - [ ] Executive dashboard: total, moving, idle, parked and offline vehicles, active alerts, EV vs fuel split, distance, fuel and energy used, operating cost in ETB, maintenance due, branch distribution, 7-day activity; filters by period, powertrain, branch and fleet; mini-map.
+  - [x] Executive dashboard: total, moving, idle, parked and offline vehicles, active alerts, EV vs fuel split, distance, fuel and energy used, operating cost in ETB, maintenance due, branch distribution, 7-day activity; filters by period, powertrain, branch and fleet; mini-map.
   - [ ] Reports: utilization, trips, fuel consumption, EV charging, driver performance, maintenance cost, total cost of ownership and cost per km/hour per vehicle; CSV/PDF export.
 - [ ] **Bridges & scale**:
   - [ ] Bridges: Delivery (live position, ETA), HRMS (drivers, licences, hours), Accounting/Fixed Assets (costs, depreciation), Inventory (spare parts), Purchasing (service vendors, fuel), Sales (rental invoicing), Agriculture (tractors and farm machinery, §42).
-  - [ ] Time-series storage (TimescaleDB or partitioned tables) with retention policies; demo/simulation mode that moves vehicles and raises sample events for sales demos.
+  - [x] Time-series storage (TimescaleDB or partitioned tables) with retention policies; demo/simulation mode that moves vehicles and raises sample events for sales demos.
   - [ ] Mobile app: driver app (trips, fuel log, inspections, check-out/check-in, alerts) and manager app (map, alerts, commands, approvals).
 
 ---

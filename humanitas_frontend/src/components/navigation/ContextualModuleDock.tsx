@@ -55,6 +55,14 @@ import {
   Building2,
   GitBranch,
   X,
+  Map,
+  Route,
+  Fuel,
+  Wrench,
+  AlertTriangle,
+  MapPin,
+  Radio,
+  BarChart,
   type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw,
 } from "lucide-react";
 
@@ -344,6 +352,44 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Profit & Loss (P&L)", url: "/accounting/reports/pnl", icon: PieChart },
         { title: "Trial Balance", url: "/accounting/reports/trial-balance", icon: FileText },
         { title: "Accounting Settings", url: "/accounting/settings", icon: Settings },
+      ],
+    },
+  ],
+
+  fleet: [
+    {
+      title: "Fleet",
+      items: [
+        { title: "Dashboard", url: "/fleet", icon: BarChart3, permissions: ["view_fleet_dashboard"] },
+        { title: "Vehicles", url: "/fleet/vehicles", icon: Truck, permissions: ["view_vehicles"] },
+        { title: "Live Map", url: "/fleet/map", icon: Map, permissions: ["view_live_map"] },
+        { title: "Drivers", url: "/fleet/drivers", icon: Users, permissions: ["view_drivers"] },
+        { title: "GPS Devices", url: "/fleet/devices", icon: Radio, permissions: ["view_gps_devices"] },
+      ],
+    },
+    {
+      title: "Operations",
+      items: [
+        { title: "Trips", url: "/fleet/trips", icon: Route, permissions: ["view_trips"] },
+        { title: "Fuel & Energy", url: "/fleet/fuel", icon: Fuel, permissions: ["view_fuel_logs"] },
+        { title: "Maintenance", url: "/fleet/maintenance", icon: Wrench, permissions: ["view_maintenance"] },
+        { title: "Alerts", url: "/fleet/alerts", icon: AlertTriangle, permissions: ["view_fleet_alerts"] },
+        { title: "Geofences", url: "/fleet/geofences", icon: MapPin, permissions: ["view_geofences"] },
+      ],
+    },
+    {
+      title: "Rental",
+      items: [
+        { title: "Bookings", url: "/fleet/rentals", icon: CalendarDays, permissions: ["view_rentals"] },
+        { title: "Contracts", url: "/fleet/rentals/contracts", icon: FileText, permissions: ["view_rental_contracts"] },
+        { title: "Timesheets", url: "/fleet/rentals/timesheets", icon: Clock, permissions: ["view_rental_timesheets"] },
+      ],
+    },
+    {
+      title: "Reports",
+      items: [
+        { title: "Fleet Reports", url: "/fleet/reports", icon: BarChart, permissions: ["view_fleet_reports"] },
+        { title: "Fleet Settings", url: "/fleet/settings", icon: Settings, permissions: ["view_fleet_settings"] },
       ],
     },
   ],

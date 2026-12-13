@@ -72,5 +72,15 @@ void main() {
         isEmpty,
       );
     });
+
+    test('fleet never imports hrms, sales, invoicing, inventory or purchasing', () {
+      expect(
+        _findDisallowedDirectives(
+          'lib/features/fleet',
+          RegExp(r'(?:^|/)(?:features/)?(?:hrms|attendance|leave|payroll|scheduling|sales|invoicing|inventory|purchasing)(?:/|$)'),
+        ),
+        isEmpty,
+      );
+    });
   });
 }

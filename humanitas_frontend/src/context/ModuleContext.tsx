@@ -14,6 +14,7 @@ import {
   Bot,
   Activity,
   Target,
+  Truck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -27,6 +28,7 @@ export type ERPModuleKey =
   | "crm"
   | "pos"
   | "accounting"
+  | "fleet"
   | "ai"
   | "system";
 
@@ -133,6 +135,16 @@ export const ALL_ERP_MODULES: Record<ERPModuleKey, ERPModuleInfo> = {
     defaultRoute: "/accounting",
     color: "text-cyan-600 dark:text-cyan-400",
     bgLight: "bg-cyan-500/10 dark:bg-cyan-500/20",
+  },
+  fleet: {
+    key: "fleet",
+    label: "Fleet Management",
+    shortLabel: "Fleet",
+    description: "Vehicles, Drivers, GPS Tracking & Maintenance",
+    icon: Truck,
+    defaultRoute: "/fleet",
+    color: "text-lime-600 dark:text-lime-400",
+    bgLight: "bg-lime-500/10 dark:bg-lime-500/20",
   },
   ai: {
     key: "ai",
@@ -312,6 +324,7 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         "crm",
         "pos",
         "accounting",
+        "fleet",
         "ai",
         "system",
       ];
@@ -329,6 +342,7 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (feats.some((f: string) => f === "crm" || f === "*")) result.push("crm");
     if (feats.some((f: string) => f === "pos" || f === "*")) result.push("pos");
     if (feats.some((f: string) => f === "accounting" || f === "*")) result.push("accounting");
+    if (feats.some((f: string) => f === "fleet" || f === "*")) result.push("fleet");
     if (feats.some((f: string) => f.startsWith("ai") || f === "*")) result.push("ai");
     result.push("system"); // System logs always accessible
 
@@ -348,6 +362,7 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       crm: isModuleSubscribed("crm"),
       pos: isModuleSubscribed("pos"),
       accounting: isModuleSubscribed("accounting"),
+      fleet: isModuleSubscribed("fleet"),
       ai: isModuleSubscribed("ai"),
       system: true,
     } as Record<ERPModuleKey, boolean>),
@@ -374,6 +389,8 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setActiveModule("pos");
     } else if (path.startsWith("/accounting")) {
       setActiveModule("accounting");
+    } else if (path.startsWith("/fleet")) {
+      setActiveModule("fleet");
     } else if (path.startsWith("/ai")) {
       setActiveModule("ai");
     } else if (path.startsWith("/hr") || path.startsWith("/attendance") || path.startsWith("/leave") || path.startsWith("/payroll") || path.startsWith("/devices") || path.startsWith("/recruitment")) {

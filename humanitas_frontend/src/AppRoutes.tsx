@@ -211,6 +211,24 @@ const CrmSetupPage = lazy(() => import("./pages/crm/CrmSetupPage"));
 const ContactsPage = lazy(() => import("./pages/contacts/ContactsPage"));
 const CustomersPage = lazy(() => import("./pages/contacts/ContactsPage").then((m) => ({ default: m.CustomersPage })));
 const ContactCategoriesPage = lazy(() => import("./pages/contacts/ContactCategoriesPage"));
+const FleetDashboardPage = lazy(() => import("./pages/fleet/FleetDashboardPage"));
+const VehiclesPage = lazy(() => import("./pages/fleet/VehiclesPage"));
+const VehiclePage = lazy(() => import("./pages/fleet/VehiclePage"));
+const DriversPage = lazy(() => import("./pages/fleet/DriversPage"));
+const DriverPage = lazy(() => import("./pages/fleet/DriverPage"));
+const GpsDevicesPage = lazy(() => import("./pages/fleet/GpsDevicesPage"));
+const LiveMapPage = lazy(() => import("./pages/fleet/LiveMapPage"));
+const TripsPage = lazy(() => import("./pages/fleet/TripsPage"));
+const FuelPage = lazy(() => import("./pages/fleet/FuelPage"));
+const MaintenancePage = lazy(() => import("./pages/fleet/MaintenancePage"));
+const AlertsPage = lazy(() => import("./pages/fleet/AlertsPage"));
+const GeofencesPage = lazy(() => import("./pages/fleet/GeofencesPage"));
+const FleetReportsPage = lazy(() => import("./pages/fleet/FleetReportsPage"));
+const FleetSettingsPage = lazy(() => import("./pages/fleet/FleetSettingsPage"));
+const RentalBookingsPage = lazy(() => import("./pages/fleet/RentalBookingsPage"));
+const RentalBookingPage = lazy(() => import("./pages/fleet/RentalBookingPage"));
+const RentalContractsPage = lazy(() => import("./pages/fleet/RentalContractsPage"));
+const RentalTimesheetsPage = lazy(() => import("./pages/fleet/RentalTimesheetsPage"));
 const Leaderboard = lazy(() => import("./pages/Leaderboard"));
 const FormBuilder = lazy(() => import("./pages/FormBuilder"));
 const Recruitment = lazy(() => import("./pages/Recruitment"));
@@ -771,6 +789,29 @@ function AppRoutes() {
         <Route path="/invoicing/invoices/:id/print" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicePrintPage /></PermissionRoute>} />
         <Route path="/invoicing/payments/:id/print" element={<PermissionRoute module="invoicing" permission="view_invoices"><PaymentPrintPage /></PermissionRoute>} />
         <Route path="/settings/e-invoicing" element={<PermissionRoute module="invoicing" permission="view_einvoicing"><EInvoicingSettingsPage /></PermissionRoute>} />
+
+        {/* Fleet Management (featureslist section 36): vehicles, drivers, GPS, trips, fuel, maintenance, rentals. */}
+        <Route path="/fleet" element={<PermissionRoute module="fleet" permission="view_fleet_dashboard"><FleetDashboardPage /></PermissionRoute>} />
+        <Route path="/fleet/vehicles" element={<PermissionRoute module="fleet" permission="view_vehicles"><VehiclesPage /></PermissionRoute>} />
+        <Route path="/fleet/vehicles/new" element={<PermissionRoute module="fleet" permission="create_vehicles"><VehiclePage /></PermissionRoute>} />
+        <Route path="/fleet/vehicles/:id" element={<PermissionRoute module="fleet" permission="view_vehicles"><VehiclePage /></PermissionRoute>} />
+        <Route path="/fleet/drivers" element={<PermissionRoute module="fleet" permission="view_drivers"><DriversPage /></PermissionRoute>} />
+        <Route path="/fleet/drivers/:id" element={<PermissionRoute module="fleet" permission="view_drivers"><DriverPage /></PermissionRoute>} />
+        <Route path="/fleet/devices" element={<PermissionRoute module="fleet" permission="view_gps_devices"><GpsDevicesPage /></PermissionRoute>} />
+        <Route path="/fleet/map" element={<PermissionRoute module="fleet" permission="view_live_map"><LiveMapPage /></PermissionRoute>} />
+        <Route path="/fleet/trips" element={<PermissionRoute module="fleet" permission="view_trips"><TripsPage /></PermissionRoute>} />
+        <Route path="/fleet/fuel" element={<PermissionRoute module="fleet" permission="view_fuel_logs"><FuelPage /></PermissionRoute>} />
+        <Route path="/fleet/maintenance" element={<PermissionRoute module="fleet" permission="view_maintenance"><MaintenancePage /></PermissionRoute>} />
+        <Route path="/fleet/alerts" element={<PermissionRoute module="fleet" permission="view_fleet_alerts"><AlertsPage /></PermissionRoute>} />
+        <Route path="/fleet/geofences" element={<PermissionRoute module="fleet" permission="view_geofences"><GeofencesPage /></PermissionRoute>} />
+        <Route path="/fleet/reports" element={<PermissionRoute module="fleet" permission="view_fleet_reports"><FleetReportsPage /></PermissionRoute>} />
+        <Route path="/fleet/settings" element={<PermissionRoute module="fleet" permission="view_fleet_settings"><FleetSettingsPage /></PermissionRoute>} />
+        <Route path="/fleet/rentals" element={<PermissionRoute module="fleet" permission="view_rentals"><RentalBookingsPage /></PermissionRoute>} />
+        <Route path="/fleet/rentals/new" element={<PermissionRoute module="fleet" permission="create_rentals"><RentalBookingPage /></PermissionRoute>} />
+        <Route path="/fleet/rentals/contracts" element={<PermissionRoute module="fleet" permission="view_rental_contracts"><RentalContractsPage /></PermissionRoute>} />
+        <Route path="/fleet/rentals/timesheets" element={<PermissionRoute module="fleet" permission="view_rental_timesheets"><RentalTimesheetsPage /></PermissionRoute>} />
+        <Route path="/fleet/rentals/:id" element={<PermissionRoute module="fleet" permission="view_rentals"><RentalBookingPage /></PermissionRoute>} />
+        <Route path="/fleet/*" element={<ComingSoonModulePage moduleKey="fleet" />} />
 
         <Route path="/pos" element={<ComingSoonModulePage moduleKey="pos" />} />
         <Route path="/pos/*" element={<ComingSoonModulePage moduleKey="pos" />} />

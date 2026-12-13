@@ -20,6 +20,8 @@ const ALLOWED: Record<string, string> = {
   'setup/setup.controller.ts': 'first-run tenant setup',
   'public-support/public-support.controller.ts': 'public landing-page support, no tenant session',
   'biometric-devices/adms.controller.ts': 'device push protocol authenticated by device serial',
+  'fleet/telematics/fleet-osmand.controller.ts': 'GPS tracker push (OsmAnd protocol); the device registry resolves the tenant, and only fleet tenants own devices',
+  'fleet/telematics/fleet-ingestion.controller.ts': 'Traccar/gateway push authenticated by the gateway secret; the device registry resolves the tenant',
   'notifications/email-tracking.controller.ts': 'email open-tracking pixel, no session',
   'overtime/overtime.webhook.controller.ts': 'signed external webhook',
   'delegations/delegations.controller.ts': 'core platform module (COMMON_PLATFORM_MODULES)',

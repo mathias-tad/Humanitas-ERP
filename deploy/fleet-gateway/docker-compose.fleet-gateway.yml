@@ -1,0 +1,31 @@
+version: "3.8"
+
+# Traccar GPS tracking server — receives data from GPS hardware (Teltonika, Concox, Coban,
+# Queclink, OsmAnd, etc.) over TCP/UDP and forwards parsed positions to the ERP ingestion API.
+# See README.md for supported brands and firewall ports.
+
+services:
+  traccar:
+    image: traccar/traccar:latest
+    container_name: humanitas-traccar
+    ports:
+      # Web UI — localhost only (never expose to 0.0.0.0 in production)
+      - "127.0.0.1:8082:8082"
+      # Device protocol ports (TCP + UDP)
+      - "5001-5250:5001-5250/tcp"
+      - "5001-5250:5001-5250/udp"
+    volumes:
+      - ./traccar.xml:/opt/traccar/conf/traccar.xml:ro
+      - traccar-db:/opt/traccar/data/database
+    environment:
+      - FLEET_GATEWAY_SECRET=${FLEET_GATEWAY_SECRET}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8082/api/server"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  traccar-db:

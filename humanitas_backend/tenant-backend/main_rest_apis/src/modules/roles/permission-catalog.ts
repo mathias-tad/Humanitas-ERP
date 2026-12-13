@@ -521,6 +521,85 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "retry_einvoices", label: "Re-send Documents to MoR", group: "E-invoicing (MoR)", module: "invoicing" },
   { id: "cancel_einvoices", label: "Cancel Registered Documents at MoR", group: "E-invoicing (MoR)", module: "invoicing" },
   { id: "view_einvoicing_audit", label: "View the MoR Exchange Log", group: "E-invoicing (MoR)", module: "invoicing" },
+  // Fleet Vehicles
+  { id: "view_vehicles", label: "View Vehicles", group: "Fleet Vehicles", module: "fleet" },
+  { id: "create_vehicles", label: "Create Vehicles", group: "Fleet Vehicles", module: "fleet" },
+  { id: "edit_vehicles", label: "Edit Vehicles", group: "Fleet Vehicles", module: "fleet" },
+  { id: "delete_vehicles", label: "Delete Vehicles", group: "Fleet Vehicles", module: "fleet" },
+  { id: "archive_vehicles", label: "Archive Vehicles", group: "Fleet Vehicles", module: "fleet" },
+  { id: "export_vehicles", label: "Export Vehicles", group: "Fleet Vehicles", module: "fleet" },
+  // Fleet Drivers
+  { id: "view_drivers", label: "View Drivers", group: "Fleet Drivers", module: "fleet" },
+  { id: "create_drivers", label: "Create Drivers", group: "Fleet Drivers", module: "fleet" },
+  { id: "edit_drivers", label: "Edit Drivers", group: "Fleet Drivers", module: "fleet" },
+  { id: "delete_drivers", label: "Delete Drivers", group: "Fleet Drivers", module: "fleet" },
+  // Fleet Documents
+  { id: "view_fleet_documents", label: "View Fleet Documents", group: "Fleet Documents", module: "fleet" },
+  { id: "create_fleet_documents", label: "Create Fleet Documents", group: "Fleet Documents", module: "fleet" },
+  { id: "edit_fleet_documents", label: "Edit Fleet Documents", group: "Fleet Documents", module: "fleet" },
+  { id: "delete_fleet_documents", label: "Delete Fleet Documents", group: "Fleet Documents", module: "fleet" },
+  // GPS Devices
+  { id: "view_gps_devices", label: "View GPS Devices", group: "GPS Devices", module: "fleet" },
+  { id: "create_gps_devices", label: "Create GPS Devices", group: "GPS Devices", module: "fleet" },
+  { id: "authorize_gps_devices", label: "Authorize GPS Devices", group: "GPS Devices", module: "fleet" },
+  { id: "edit_gps_devices", label: "Bind, Unbind and Rename GPS Devices", group: "GPS Devices", module: "fleet" },
+  { id: "delete_gps_devices", label: "Delete GPS Devices", group: "GPS Devices", module: "fleet" },
+  // Fleet Fuel & Energy
+  { id: "view_fuel_logs", label: "View Fuel Logs", group: "Fleet Fuel & Energy", module: "fleet" },
+  { id: "create_fuel_logs", label: "Create Fuel Logs", group: "Fleet Fuel & Energy", module: "fleet" },
+  { id: "edit_fuel_logs", label: "Edit Fuel Logs", group: "Fleet Fuel & Energy", module: "fleet" },
+  { id: "delete_fuel_logs", label: "Delete Fuel Logs", group: "Fleet Fuel & Energy", module: "fleet" },
+  { id: "view_ev_charging", label: "View EV Charging Sessions", group: "Fleet Fuel & Energy", module: "fleet" },
+  { id: "create_ev_charging", label: "Create EV Charging Sessions", group: "Fleet Fuel & Energy", module: "fleet" },
+  { id: "edit_ev_charging", label: "Edit EV Charging Sessions", group: "Fleet Fuel & Energy", module: "fleet" },
+  // Fleet Maintenance
+  { id: "view_maintenance", label: "View Maintenance Plans", group: "Fleet Maintenance", module: "fleet" },
+  { id: "create_maintenance", label: "Create Maintenance Plans", group: "Fleet Maintenance", module: "fleet" },
+  { id: "edit_maintenance", label: "Edit Maintenance Plans", group: "Fleet Maintenance", module: "fleet" },
+  // Fleet Costs
+  { id: "view_fleet_costs", label: "View Fleet Costs", group: "Fleet Costs", module: "fleet" },
+  { id: "create_fleet_costs", label: "Create Fleet Costs", group: "Fleet Costs", module: "fleet" },
+  { id: "edit_fleet_costs", label: "Edit Fleet Costs", group: "Fleet Costs", module: "fleet" },
+  { id: "delete_fleet_costs", label: "Delete Fleet Costs", group: "Fleet Costs", module: "fleet" },
+  // Fleet Alerts
+  { id: "view_fleet_alerts", label: "View Fleet Alerts", group: "Fleet Alerts", module: "fleet" },
+  { id: "acknowledge_fleet_alerts", label: "Acknowledge Fleet Alerts", group: "Fleet Alerts", module: "fleet" },
+  { id: "resolve_fleet_alerts", label: "Resolve Fleet Alerts", group: "Fleet Alerts", module: "fleet" },
+  // Fleet Reports
+  { id: "view_fleet_reports", label: "View Fleet Reports", group: "Fleet Reports", module: "fleet" },
+  { id: "export_fleet_reports", label: "Export Fleet Reports", group: "Fleet Reports", module: "fleet" },
+  // Geofences
+  { id: "view_geofences", label: "View Geofences", group: "Geofences", module: "fleet" },
+  { id: "create_geofences", label: "Create Geofences", group: "Geofences", module: "fleet" },
+  { id: "edit_geofences", label: "Edit Geofences", group: "Geofences", module: "fleet" },
+  { id: "delete_geofences", label: "Delete Geofences", group: "Geofences", module: "fleet" },
+  // Fleet Live Map
+  { id: "view_live_map", label: "View Live Map", group: "Fleet Live Map", module: "fleet" },
+  // Fleet Trips
+  { id: "view_trips", label: "View Trips", group: "Fleet Trips", module: "fleet" },
+  { id: "export_trips", label: "Export Trips", group: "Fleet Trips", module: "fleet" },
+  // Fleet Settings
+  { id: "view_fleet_settings", label: "View Fleet Settings", group: "Fleet Settings", module: "fleet" },
+  { id: "edit_fleet_settings", label: "Edit Fleet Settings", group: "Fleet Settings", module: "fleet" },
+  // Fleet Rental
+  { id: "view_rentals", label: "View Rentals", group: "Fleet Rental", module: "fleet" },
+  { id: "create_rentals", label: "Create Rentals", group: "Fleet Rental", module: "fleet" },
+  { id: "edit_rentals", label: "Edit Rentals", group: "Fleet Rental", module: "fleet" },
+  { id: "delete_rentals", label: "Delete Rentals", group: "Fleet Rental", module: "fleet" },
+  // Fleet Rental Contracts
+  { id: "view_rental_contracts", label: "View Rental Contracts", group: "Fleet Rental Contracts", module: "fleet" },
+  { id: "create_rental_contracts", label: "Create Rental Contracts", group: "Fleet Rental Contracts", module: "fleet" },
+  // Fleet Rental Inspections
+  { id: "view_rental_inspections", label: "View Rental Inspections", group: "Fleet Rental Inspections", module: "fleet" },
+  { id: "create_rental_inspections", label: "Create Rental Inspections", group: "Fleet Rental Inspections", module: "fleet" },
+  // Fleet Rental Timesheets
+  { id: "view_rental_timesheets", label: "View Rental Timesheets", group: "Fleet Rental Timesheets", module: "fleet" },
+  { id: "create_rental_timesheets", label: "Create Rental Timesheets", group: "Fleet Rental Timesheets", module: "fleet" },
+  { id: "approve_rental_timesheets", label: "Approve Rental Timesheets", group: "Fleet Rental Timesheets", module: "fleet" },
+  // Fleet Dashboard
+  { id: "view_fleet_dashboard", label: "View Fleet Dashboard", group: "Fleet Dashboard", module: "fleet" },
+  // Fleet Simulation
+  { id: "simulate_fleet", label: "Simulate Fleet (Demo Mode)", group: "Fleet Simulation", module: "fleet" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));

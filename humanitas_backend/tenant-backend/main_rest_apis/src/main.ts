@@ -103,17 +103,18 @@ async function bootstrap() {
     // Terminals also post form-encoded or untyped bodies (e.g. POST /iclock/registry). Read those as
     // text on /iclock only; every other route keeps refusing a content type it does not know (415).
     fastifyInstance.addContentTypeParser('*', { parseAs: 'string' }, (req: any, body: any, done: any) => {
-      if (String(req.url ?? '').startsWith('/iclock')) return done(null, body ?? '');
+      const url = String(req.url ?? '');
+      if (url.startsWith('/iclock') || url.startsWith('/fleet/osmand')) return done(null, body ?? '');
       const err: any = new Error('Unsupported Media Type');
       err.statusCode = 415;
       return done(err, undefined);
     });
   }
 
-  // Global prefix (excluding /iclock routes so firmware root requests connect directly)
+  // Global prefix (excluding /iclock and /fleet/osmand routes so device root requests connect directly)
   const apiPrefix = configService.get<string>('API_PREFIX', 'api/v1');
   app.setGlobalPrefix(apiPrefix, {
-    exclude: ['iclock/(.*)', 'iclock'],
+    exclude: ['iclock/(.*)', 'iclock', 'fleet/osmand/(.*)', 'fleet/osmand'],
   });
 
   // Validation pipe
@@ -185,6 +186,10 @@ async function bootstrap() {
       'cache-control',
       'If-Modified-Since',
       'if-modified-since',
+      'X-Fleet-Gateway-Secret',
+      'x-fleet-gateway-secret',
+      'X-Device-Token',
+      'x-device-token',
       'X-Requested-With',
       'x-requested-with',
     ],

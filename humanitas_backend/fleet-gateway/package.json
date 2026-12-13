@@ -1,0 +1,21 @@
+{
+  "name": "humanitas-fleet-gateway",
+  "version": "1.0.0",
+  "description": "Native TCP decoder gateway for GPS trackers (Teltonika, GT06) — fallback when Traccar is not available",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "dev": "ts-node src/server.ts",
+    "test": "jest --config jest.config.js"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "jest": "^30.0.0",
+    "@types/jest": "^30.0.0",
+    "ts-jest": "^30.0.0",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.7.0"
+  }
+}

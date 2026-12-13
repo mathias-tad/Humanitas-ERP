@@ -222,17 +222,18 @@ export default function FeaturesPage() {
             id: "fleet",
             group: "erp",
             title: "Fleet, GPS Telematics & Vehicle Rental",
-            badge: "Roadmap · Fleet Module",
-            badgeColor: "bg-sky-500/10 text-sky-600 border-sky-500/20",
+            badge: "Fleet Module",
+            badgeColor: "bg-lime-500/10 text-lime-600 border-lime-500/20",
             icon: <Truck className="w-8 h-8 text-sky-600" />,
             description: "A separate Fleet module for cars, trucks, buses, motorbikes, three-wheelers and construction equipment, electric or fuel, with live GPS tracking and rental by the hour, day, week or month.",
             features: [
-                "Vehicle and equipment registry by type and powertrain (petrol, diesel, electric, hybrid) with documents and expiry alerts",
-                "Live GPS map, trip replay, geofences, driver safety scores and alerts from 200+ tracker models",
-                "EV battery, charging sessions and OCPP chargers; fuel level, theft detection and engine diagnostics",
-                "Maintenance plans by days, km or engine hours, whichever comes first",
-                "Rentals with hourly, daily, weekly, monthly and per-km prices, operators, timesheets, check-out/check-in photos and deposits",
-                "Safe remote immobilization only when the vehicle has stopped, fully audited"
+                "Vehicles and equipment by type, group and powertrain (petrol, diesel, electric, hybrid), meter type, driver assignment with history, archive and restore",
+                "Drivers linked to employees with Ethiopian licence classes and expiry",
+                "GPS devices: unknown trackers appear live in Unclaimed (IMEI masked); a company claims one by typing or scanning its IMEI, authorizes it and binds it to a vehicle; one company per device",
+                "Any phone can be a tracker from the mobile app (QR code to claim it); Teltonika, Concox/GT06 and Traccar gateway for 200+ tracker models",
+                "Live map with clustering, colours for moving, idle, parked and offline; trips, speeding, harsh driving, low fuel/battery and geofence enter/exit/speeding alerts",
+                "Fuel logs, EV charging sessions, maintenance plans with due status and service logs, costs, documents and incidents",
+                "Rentals: classes and price lists, bookings without overlaps, contracts, check-out/check-in, timesheets, return charges and rental reports"
             ]
         },
         {

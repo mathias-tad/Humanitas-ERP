@@ -21,6 +21,9 @@ const ALLOWED: Record<string, string> = {
   // MASTER database objects (not tenant schema); the master DB has no tenant migration runner.
   'system-logs/system-logs.controller.ts': 'master-db calculation_logs table',
   'biometric-devices/biometric-devices.service.ts': 'master-db device_registry table',
+  'fleet/telematics/fleet-registry.service.ts': 'master-db gps_device_registry and pending_gps_devices tables',
+  // Monthly partitions of fleet_positions are time-based, so they cannot be a one-off migration.
+  'fleet/telematics/fleet-positions.service.ts': 'monthly fleet_positions partitions',
 };
 
 const DDL = /\b(CREATE\s+TABLE|ALTER\s+TABLE|CREATE\s+(UNIQUE\s+)?INDEX|DROP\s+TABLE)\b/i;

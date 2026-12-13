@@ -45,6 +45,8 @@ const LISTS = [
   '20261211000201_subscriptions_scope.sql',
   // Humanitas-ERP only (Purchasing and its Inventory bridge).
   '20261211000302_purchasing_scope.sql',
+  // Humanitas-ERP only (Fleet Management).
+  '20261214000103_fleet_scope.sql',
 ];
 
 const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();

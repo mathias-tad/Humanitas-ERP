@@ -19,7 +19,7 @@ interface ComingSoonModulePageProps {
   plannedFeatures?: string[];
 }
 
-const MODULE_FEATURE_HIGHLIGHTS: Record<ERPModuleKey, string[]> = {
+const MODULE_FEATURE_HIGHLIGHTS: Partial<Record<ERPModuleKey, string[]>> = {
   products: [
     "Multi-level Product Categories with nested hierarchies",
     "Dynamic Variant Matrix generator (Size, Color, Style, Material)",
@@ -107,6 +107,14 @@ const MODULE_FEATURE_HIGHLIGHTS: Record<ERPModuleKey, string[]> = {
     "Database connection pool diagnostics and slow query monitor",
     "Immutable audit trail tracking all create, update and delete transactions",
     "Tenant admin operational alerts and webhook notifications",
+  ],
+  fleet: [
+    "Vehicle and equipment registry with documents, expiry alerts and archive lifecycle",
+    "Live GPS map with clustering, side panel details and route replay with speed colors",
+    "Zero-config GPS device onboarding: unclaimed, claim, authorize and bind to vehicle",
+    "Trip history with distance, speed, duration and fuel consumption per vehicle",
+    "Preventive maintenance plans by days, km or engine hours, whichever comes first",
+    "Rental bookings with hourly, daily, weekly, monthly and per-km pricing and timesheets",
   ],
 };
 

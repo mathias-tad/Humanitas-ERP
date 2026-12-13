@@ -24,6 +24,11 @@ const purchasingFiles = {
   ...import.meta.glob('../hooks/usePurchasing.ts', { query: '?raw', import: 'default', eager: true }),
 } as Record<string, string>;
 
+const fleetFiles = {
+  ...import.meta.glob('../pages/fleet/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob('../hooks/useFleet.ts', { query: '?raw', import: 'default', eager: true }),
+} as Record<string, string>;
+
 const IMPORT_RE = /^\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
 
 function findDisallowedImports(files: Record<string, string>, forbidden: RegExp): string[] {
@@ -63,5 +68,14 @@ describe('module import boundaries (AGENTS.md rule 30)', () => {
 
   it('sales never imports inventory', () => {
     expect(findDisallowedImports(salesFiles, /(?:^|\/)(?:useInventory|inventory)(?:\/|$)/i)).toEqual([]);
+  });
+
+  it('fleet never imports hrms, sales, invoicing, inventory or purchasing', () => {
+    expect(
+      findDisallowedImports(
+        fleetFiles,
+        /(?:^|\/)(?:useAttendance|useLeave|usePayroll|useScheduling|useSales|sales|useInvoicing|invoicing|useInventory|inventory|usePurchasing|purchasing|hrms|employees)(?:\/|$)/i,
+      ),
+    ).toEqual([]);
   });
 });
