@@ -35,6 +35,12 @@ class DevicesRepository {
     return Map<String, dynamic>.from(res.data as Map);
   }
 
+  /// Employees on every device: {deviceId: {summary, schedule}}.
+  Future<Map<String, dynamic>> getSyncSummaries() async {
+    final res = await _apiClient.dio.get('/biometric-devices/sync-summary');
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
   /// Sends again only the employees the device refused.
   Future<String> retryFailedSync(String id) async {
     final res = await _apiClient.dio.post('/biometric-devices/$id/sync-queue/retry');

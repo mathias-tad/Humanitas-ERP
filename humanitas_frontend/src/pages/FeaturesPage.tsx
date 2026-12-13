@@ -265,7 +265,7 @@ export default function FeaturesPage() {
             features: [
                 "Real-Time ZKTeco ADMS & HTTP Push Protocol integration",
                 "Biometric ID per employee, given automatically and never reused; punches matched on any authorized terminal",
-                "Sync queue per device: Waiting, Sent, On device or Failed with the device's reason, and Retry failed",
+                "Live sync queue per device (websocket): Waiting, Sent, On device or Failed with the device's reason, and Retry failed",
                 "Employee page Biometrics section: Biometric ID and fingerprint, palm, face and card registration",
                 "ZKTeco access-control terminals (Security PUSH 3.x): registry, configuration download and real-time access events as punches",
                 "Port 80 ADMS support with tenant-specific domain routing",

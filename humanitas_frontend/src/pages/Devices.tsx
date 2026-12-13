@@ -30,7 +30,7 @@ import {
   Server,
   Radio,
 } from "lucide-react";
-import { ListChecks } from "lucide-react";
+import { queueSummaryText, type SyncQueue } from "@/lib/deviceSyncQueue";
 import { DeviceSyncQueueDialog } from "@/components/devices/DeviceSyncQueueDialog";
 import { useState, useEffect, useRef } from "react";
 import { io, Socket } from "socket.io-client";
@@ -129,6 +129,7 @@ export default function Devices() {
   const [copiedPort, setCopiedPort] = useState(false);
   const [syncingDeviceId, setSyncingDeviceId] = useState<string | null>(null);
   const [queueDevice, setQueueDevice] = useState<{ id: string; name: string } | null>(null);
+  const [syncSummaries, setSyncSummaries] = useState<Record<string, { summary: SyncQueue["summary"] }>>({});
   const [authorizingId, setAuthorizingId] = useState<string | null>(null);
   const [editingDevice, setEditingDevice] = useState<DeviceData | undefined>(undefined);
   const socketRef = useRef<Socket | null>(null);
@@ -157,6 +158,16 @@ export default function Devices() {
     }
   };
 
+  // Employees on each device (Sync column); refreshed live on "device_sync_queue".
+  const fetchSyncSummaries = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/biometric-devices/sync-summary`, { credentials: "include" });
+      if (response.ok) setSyncSummaries(await response.json());
+    } catch {
+      /* the column stays as it was */
+    }
+  };
+
   const fetchServerInfo = async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/biometric-devices/server-info`, {
@@ -177,6 +188,7 @@ export default function Devices() {
 
     fetchDevices();
     fetchServerInfo();
+    fetchSyncSummaries();
 
     const socket = io(`${SOCKET_URL}/devices`, {
       withCredentials: true,
@@ -231,6 +243,10 @@ export default function Devices() {
 
     socket.on("device_sync", (data: { device_name: string; synced_users: number }) => {
       toast.success(`Queued ${data.synced_users} employee(s) for hardware sync to ${data.device_name}`);
+    });
+
+    socket.on("device_sync_queue", () => {
+      fetchSyncSummaries();
     });
 
     socket.on("biometric_enrolled", (data: { fullName: string; templateType: string; deviceSn: string }) => {
@@ -707,13 +723,14 @@ export default function Devices() {
                     <TableHead>Status</TableHead>
                     <TableHead>Last Seen IP</TableHead>
                     <TableHead>Last Sync / Heartbeat</TableHead>
+                    <TableHead>Employees on device</TableHead>
                     <TableHead className="w-[140px] text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {isLoading && devices.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                      <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                         Loading devices...
                       </TableCell>
                     </TableRow>
@@ -773,6 +790,22 @@ export default function Devices() {
                           <span className="text-xs">Synced {device.last_sync_at ? new Date(device.last_sync_at).toLocaleString() : 'never'}</span>
                         </div>
                       </TableCell>
+                      <TableCell>
+                        <button
+                          type="button"
+                          className="text-left text-xs hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                          onClick={() => setQueueDevice({ id: device.id, name: device.name })}
+                          title="Open the sync queue: every employee sent to this device and whether it was accepted"
+                        >
+                          {syncSummaries[device.id] ? (
+                            <span className={syncSummaries[device.id].summary.failed > 0 ? "text-red-600 font-medium" : "text-foreground"}>
+                              {queueSummaryText(syncSummaries[device.id].summary)}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">Not synced yet</span>
+                          )}
+                        </button>
+                      </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           {canSync && (
@@ -788,16 +821,6 @@ export default function Devices() {
                               Sync Users
                             </Button>
                           )}
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 gap-1 text-xs"
-                            onClick={() => setQueueDevice({ id: device.id, name: device.name })}
-                            title="Sync queue: what was sent to this device and whether it was accepted"
-                          >
-                            <ListChecks className="h-3.5 w-3.5" />
-                            Queue
-                          </Button>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" size="sm" className="h-8 w-8 p-0">

@@ -7,11 +7,13 @@ import { Button } from "@/components/ui/button";
 import { API_BASE_URL } from "@/config/api.config";
 import { getAuthHeaders, useAuth } from "@/context/AuthContext";
 import { QUEUE_STATE_LABEL, queueSummaryText, type QueueState, type SyncQueue } from "@/lib/deviceSyncQueue";
+import { useDeviceSyncEvents } from "@/hooks/useDeviceSyncEvents";
 
 /**
  * Sync queue of one biometric terminal: every employee "Sync Users" sent to it and whether the
  * terminal accepted them (Waiting -> Sent -> Done / Failed with the terminal's reason).
- * Refreshes every 5 seconds while open.
+ * Live: updates when the server announces a change on the /devices websocket; a 30-second
+ * refresh covers a dropped connection.
  */
 
 const STATE_STYLE: Record<QueueState, string> = {
@@ -46,8 +48,12 @@ export function DeviceSyncQueueDialog({ device, onClose }: { device: { id: strin
     queryKey: ["device-sync-queue", device?.id],
     queryFn: () => call<SyncQueue>(`${API_BASE_URL}/biometric-devices/${device!.id}/sync-queue`),
     enabled: !!device,
-    refetchInterval: 5000,
+    refetchInterval: 30000,
   });
+
+  useDeviceSyncEvents((e) => {
+    if (e.deviceId === device?.id) queryClient.invalidateQueries({ queryKey: ["device-sync-queue", device.id] });
+  }, !!device);
 
   const retry = useMutation({
     mutationFn: () => call<{ message: string }>(`${API_BASE_URL}/biometric-devices/${device!.id}/sync-queue/retry`, "POST"),

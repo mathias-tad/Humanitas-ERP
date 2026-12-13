@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../providers/devices_provider.dart';
+import '../services/devices_socket_service.dart';
 
 /// Labels for an employee's state in a device's sync queue.
 const syncQueueLabels = <String, String>{
@@ -30,7 +31,7 @@ String syncQueueSummary(Map<String, dynamic>? summary) {
 }
 
 /// Sync queue of one device: every employee "Sync Users" sent and whether the device accepted
-/// them. Refreshes every 5 seconds.
+/// them. Live over the /devices websocket; a 30-second refresh covers a dropped connection.
 class DeviceSyncQueueScreen extends ConsumerStatefulWidget {
   final String deviceId;
   final String deviceName;
@@ -46,17 +47,24 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
   Object? _error;
   bool _retrying = false;
   Timer? _timer;
+  StreamSubscription<String>? _live;
 
   @override
   void initState() {
     super.initState();
     _load();
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _load());
+    final socket = ref.read(devicesSocketProvider);
+    socket.initSocket();
+    _live = socket.syncQueueChanges.listen((deviceId) {
+      if (deviceId == widget.deviceId) _load();
+    });
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _live?.cancel();
     super.dispose();
   }
 

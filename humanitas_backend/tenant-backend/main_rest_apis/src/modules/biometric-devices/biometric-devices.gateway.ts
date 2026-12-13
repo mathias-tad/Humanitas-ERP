@@ -139,6 +139,16 @@ export class BiometricDevicesGateway
   /**
    * Emitted when sync logs or attendance logs arrive
    */
+  /**
+   * Live sync queue: employees were queued for a terminal, collected by it, or accepted /
+   * refused by it. The Devices queue and the employee page refresh on this.
+   */
+  emitSyncQueueChanged(tenantId: string, data: { deviceId: string; userIds: string[] }) {
+    if (this.server) {
+      this.server.to(`devices:${tenantId}`).emit('device_sync_queue', data);
+    }
+  }
+
   emitDeviceSync(tenantId: string, data: any) {
     if (this.server) {
       this.server.to(`devices:${tenantId}`).emit('device_sync', data);

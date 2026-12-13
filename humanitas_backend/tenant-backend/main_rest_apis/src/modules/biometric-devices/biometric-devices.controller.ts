@@ -57,6 +57,12 @@ export class BiometricDevicesController {
         return this.biometricDevicesService.getUserBiometricStatus(tenantId, userId);
     }
 
+    @Get('sync-summary')
+    @RequirePermissions('view_devices', 'sync_devices', 'manage_devices')
+    async getSyncSummaries(@Req() req: AuthenticatedRequest) {
+        return this.biometricDevicesService.getSyncSummaries(req.user.tenantId);
+    }
+
     @Get(':id/sync-queue')
     @RequirePermissions('view_devices', 'sync_devices', 'manage_devices')
     async getSyncQueue(@Req() req: AuthenticatedRequest, @Param('id') id: string) {

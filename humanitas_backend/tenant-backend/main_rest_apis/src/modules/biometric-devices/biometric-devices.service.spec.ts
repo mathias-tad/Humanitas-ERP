@@ -38,6 +38,7 @@ describe('BiometricDevicesService', () => {
       emitDeviceRevoked: jest.fn(),
       emitDeviceDeleted: jest.fn(),
       emitDeviceSync: jest.fn(),
+      emitSyncQueueChanged: jest.fn(),
       emitBiometricEnrolled: jest.fn(),
     } as unknown as jest.Mocked<BiometricDevicesGateway>;
 
@@ -359,6 +360,29 @@ describe('BiometricDevicesService', () => {
       ];
       await service.markCommandResult(tenantId, 'SN1', 'ID=502&Return=-1001&CMD=DATA');
       expect(updates[1][1].slice(0, 2)).toEqual(['failed', 'User: The terminal is full']);
+      // The open queue and the employee page update live.
+      expect(gateway.emitSyncQueueChanged).toHaveBeenCalledWith(tenantId, { deviceId, userIds: ['u-1'] });
+    });
+  });
+  describe('sync summary of every device', () => {
+    it('counts each device\'s employees for the Devices list', async () => {
+      mockConnection.query.mockImplementation((sql: string) => {
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('FROM device_users du JOIN users u')) return [
+          { device_id: 'd1', user_id: 'u1', full_name: 'Abebe', biometric_pin: '1' },
+          { device_id: 'd1', user_id: 'u2', full_name: 'Sara', biometric_pin: '2' },
+          { device_id: 'd2', user_id: 'u1', full_name: 'Abebe', biometric_pin: '1' },
+        ];
+        if (sql.includes('FROM device_commands')) return [
+          { device_id: 'd1', user_id: 'u1', command_type: 'SYNC_USER', status: 'completed', return_code: 0, created_at: '2026-12-13T08:00:00Z' },
+          { device_id: 'd1', user_id: 'u2', command_type: 'SYNC_USER', status: 'failed', return_code: -1001, created_at: '2026-12-13T08:00:00Z' },
+          { device_id: 'd2', user_id: 'u1', command_type: 'SYNC_USER', status: 'pending', return_code: null, created_at: '2026-12-13T08:00:00Z' },
+        ];
+        return [];
+      });
+      const res = await service.getSyncSummaries(tenantId);
+      expect(res.d1.summary).toEqual(expect.objectContaining({ total: 2, done: 1, failed: 1 }));
+      expect(res.d2.summary).toEqual(expect.objectContaining({ total: 1, waiting: 1 }));
     });
   });
 });

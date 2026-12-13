@@ -11,6 +11,11 @@ final devicesProvider = FutureProvider<List<DeviceModel>>((ref) async {
   return ref.watch(devicesRepositoryProvider).getDevices();
 });
 
+/// Employees on each device (refreshed live by the devices socket).
+final syncSummaryProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+  return ref.watch(devicesRepositoryProvider).getSyncSummaries();
+});
+
 final serverInfoProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   return ref.watch(devicesRepositoryProvider).getServerInfo();
 });

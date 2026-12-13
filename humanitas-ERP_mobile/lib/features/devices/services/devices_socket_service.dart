@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
@@ -16,6 +18,10 @@ class DevicesSocketService {
   io.Socket? _socket;
   bool _isConnecting = false;
   final ValueNotifier<bool> isConnected = ValueNotifier<bool>(false);
+  final StreamController<String> _syncQueue = StreamController<String>.broadcast();
+
+  /// Ids of devices whose sync queue changed (queued, collected, accepted or refused).
+  Stream<String> get syncQueueChanges => _syncQueue.stream;
 
   DevicesSocketService(this._ref);
 
@@ -95,6 +101,12 @@ class DevicesSocketService {
     _socket!.on('device_sync', (data) {
       debugPrint('[DevicesSocket] device_sync: $data');
       _ref.invalidate(devicesProvider);
+    });
+
+    _socket!.on('device_sync_queue', (data) {
+      final id = data is Map ? data['deviceId']?.toString() : null;
+      if (id != null) _syncQueue.add(id);
+      _ref.invalidate(syncSummaryProvider);
     });
 
     _socket!.on('biometric_enrolled', (data) {

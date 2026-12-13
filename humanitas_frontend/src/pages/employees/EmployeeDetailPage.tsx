@@ -33,6 +33,7 @@ import { formatBoth } from "@/lib/dualCalendar";
 import { useCalendarPreference } from "@/lib/calendarPreference";
 import { cleanBiometricId, enrollmentMethods, type BiometricStatus, type EnrollmentKey } from "@/lib/employeeBiometrics";
 import { deviceSyncLabel } from "@/lib/deviceSyncQueue";
+import { useDeviceSyncEvents } from "@/hooks/useDeviceSyncEvents";
 
 /**
  * Employee detail (opened from Employees): everything about one employee, by category, with the
@@ -129,6 +130,11 @@ export default function EmployeeDetailPage() {
     queryFn: () => getJson<any[]>(`${API_BASE_URL}/users/${id}/attachments`),
     enabled: !!id && canSeeDocuments,
   });
+
+  // Live: a terminal accepting or refusing this employee updates the Biometrics tab at once.
+  useDeviceSyncEvents((ev) => {
+    if (ev.userIds.includes(id)) queryClient.invalidateQueries({ queryKey: ["employee-biometrics", id] });
+  }, !!id);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["employee", id] });

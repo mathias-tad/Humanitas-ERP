@@ -27,6 +27,7 @@ void main() {
             return Completer<List<DeviceModel>>().future;
           }),
           serverInfoProvider.overrideWith((ref) async => const {}),
+          syncSummaryProvider.overrideWith((ref) async => const {}),
         ],
         child: const MaterialApp(home: DevicesScreen()),
       );

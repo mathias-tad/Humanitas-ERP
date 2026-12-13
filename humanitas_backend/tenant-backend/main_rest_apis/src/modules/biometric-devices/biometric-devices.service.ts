@@ -459,6 +459,7 @@ export class BiometricDevicesService {
     await this.queueCommand(tenantId, deviceId, device.serial_number, 'TIMEZONE', ALL_DAY_TIMEZONE_COMMAND);
 
     const queuedCount = await this.queueEmployees(connection, tenantId, device, users);
+    this.devicesGateway.emitSyncQueueChanged(tenantId, { deviceId, userIds: users.map((u: any) => u.id) });
 
     this.devicesGateway.emitDeviceSync(tenantId, {
       deviceId,
@@ -627,6 +628,17 @@ export class BiometricDevicesService {
       `UPDATE device_commands SET status = 'sent' WHERE id = ANY($1::uuid[])`,
       [commandIds],
     );
+    // Live sync queue: these employees are now on their way to the terminal.
+    const sent = await connection.query(
+      `SELECT DISTINCT device_id, user_id FROM device_commands WHERE id = ANY($1::uuid[])`,
+      [commandIds],
+    );
+    for (const deviceId of new Set<string>((sent ?? []).map((r: any) => r.device_id).filter(Boolean))) {
+      this.devicesGateway.emitSyncQueueChanged(tenantId, {
+        deviceId,
+        userIds: sent.filter((r: any) => r.device_id === deviceId && r.user_id).map((r: any) => r.user_id),
+      });
+    }
 
     return commandLines.join('\n');
   }
@@ -639,6 +651,7 @@ export class BiometricDevicesService {
     await this.ensureBiometricTables(connection);
 
     const lines = rawBody.split('\n').filter((l) => l.trim().length > 0);
+    const answered: Array<{ device_id: string; user_id: string | null }> = [];
 
     for (const line of lines) {
       const params: Record<string, string> = {};
@@ -666,8 +679,17 @@ export class BiometricDevicesService {
         ]));
         for (const row of updated) {
           if (row.user_id) await this.refreshEmployeeSyncStatus(connection, row.device_id, row.user_id);
+          answered.push(row);
         }
       }
+    }
+
+    // Live sync queue: the terminal accepted or refused these employees.
+    for (const deviceId of new Set(answered.map((r) => r.device_id))) {
+      this.devicesGateway.emitSyncQueueChanged(tenantId, {
+        deviceId,
+        userIds: answered.flatMap((r) => (r.device_id === deviceId && r.user_id ? [r.user_id] : [])),
+      });
     }
 
     return 'OK';
@@ -721,6 +743,34 @@ export class BiometricDevicesService {
     };
   }
 
+  /** Sync summary of every terminal (Devices list column): counts and the access schedule. */
+  async getSyncSummaries(tenantId: string) {
+    const connection = await this.databaseService.getTenantConnectionById(tenantId);
+    await this.ensureBiometricTables(connection);
+    const employees = await connection.query(
+      `SELECT du.device_id, du.user_id, u.full_name, u.biometric_pin
+       FROM device_users du JOIN users u ON u.id = du.user_id
+       WHERE du.tenant_id = $1 AND du.is_active = true`,
+      [tenantId],
+    );
+    const commands = await connection.query(
+      `SELECT device_id, user_id, command_type, status, return_code, created_at, executed_at FROM device_commands
+       WHERE tenant_id = $1 AND status <> 'replaced'
+       ORDER BY created_at DESC LIMIT 20000`,
+      [tenantId],
+    );
+    const deviceIds = new Set<string>([...employees, ...commands].map((r: any) => r.device_id).filter(Boolean));
+    const result: Record<string, { summary: ReturnType<typeof summarizeSyncQueue>['summary']; schedule: ReturnType<typeof summarizeSyncQueue>['schedule'] }> = {};
+    for (const deviceId of deviceIds) {
+      const q = summarizeSyncQueue(
+        employees.filter((e: any) => e.device_id === deviceId),
+        commands.filter((c: any) => c.device_id === deviceId),
+      );
+      result[deviceId] = { summary: q.summary, schedule: q.schedule };
+    }
+    return result;
+  }
+
   /** Sends again only the employees the terminal refused. */
   async retryFailedSync(tenantId: string, deviceId: string) {
     const queue = await this.getSyncQueue(tenantId, deviceId);
@@ -741,6 +791,7 @@ export class BiometricDevicesService {
       await this.queueCommand(tenantId, deviceId, device.serial_number, 'TIMEZONE', ALL_DAY_TIMEZONE_COMMAND);
     }
     const count = await this.queueEmployees(connection, tenantId, device, users);
+    this.devicesGateway.emitSyncQueueChanged(tenantId, { deviceId, userIds: failedIds });
     return { success: true, count, message: `Sending ${count} employee(s) to ${device.name} again` };
   }
 

@@ -649,16 +649,22 @@ class _DeviceCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final title = device.alias ?? device.serialNumber ?? 'Unknown Device';
+    final sync = ref.watch(syncSummaryProvider).valueOrNull?[device.id];
+    final syncText = sync is Map ? syncQueueSummary(Map<String, dynamic>.from(sync['summary'] as Map)) : null;
     final subtitleParts = <String>[
       if (device.ipAddress != null) 'IP: ${device.ipAddress}',
       if (device.firmwareVersion != null) 'FW: ${device.firmwareVersion}',
       if (device.lastSeen != null) 'Last seen: ${device.lastSeen}',
+      ?syncText,
     ];
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => DeviceSyncQueueScreen(deviceId: device.id, deviceName: title),
+        )),
         leading: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
