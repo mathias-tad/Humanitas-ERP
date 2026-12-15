@@ -23,9 +23,10 @@
     <entry key='event.forward.type'>json</entry>
     <entry key='event.forward.url'>http://127.0.0.1:5002/api/v1/fleet/gateway/traccar/events</entry>
     <entry key='event.forward.header'>X-Fleet-Gateway-Secret: CHANGE_ME</entry>
-    <entry key='gps103.port'>6001</entry>
-    <entry key='tk103.port'>6002</entry>
-    <entry key='gl100.port'>6003</entry>
-    <entry key='trv.port'>6010</entry>
-    <entry key='suntech.port'>6011</entry>
+    <entry key='gps103.port'>9001</entry>
+    <entry key='tk103.port'>9002</entry>
+    <entry key='gl100.port'>9003</entry>
+    <entry key='trv.port'>9010</entry>
+    <entry key='suntech.port'>9011</entry>
+    <entry key='gotop.port'>9050</entry>
 </properties>

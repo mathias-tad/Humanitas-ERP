@@ -319,11 +319,11 @@ export class FleetDevicesService {
         `UPDATE fleet_gps_devices
          SET status = 'authorized',
              authorized_at = NOW(),
-             authorized_by = $3,
+             authorized_by = $2,
              updated_at = NOW()
          WHERE id = $1 AND status <> 'authorized'
          RETURNING *`,
-        [deviceId, tenantId, userId],
+        [deviceId, userId],
       ),
     );
 

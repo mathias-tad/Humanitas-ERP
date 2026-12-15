@@ -9,12 +9,15 @@
 # FLEET_GATEWAY_SECRET must be the same value as in the ERP .env (tenant-api reads it).
 #
 # Host networking: one listener per protocol port without 500 Docker port proxies, and the ERP
-# tenant API is reached on 127.0.0.1:5002. The five protocols whose default ports the ERP uses
-# (5001, 5002, 5003, 5010, 5011) are moved to 6001, 6002, 6003, 6010, 6011.
+# tenant API is reached on 127.0.0.1:5002. Protocols whose default ports other services on the
+# server use (ERP 5001-5011, pgAdmin 5050; 4001-4011 and 6001-6020 are taken too) are moved to
+# 9001, 9002, 9003, 9010, 9011 and 9050.
+# Environment names: dots become underscores and camelCase becomes SNAKE (registerUnknown ->
+# REGISTER_UNKNOWN); a wrong name is silently ignored.
 
 services:
   traccar:
-    image: traccar/traccar:6
+    image: traccar/traccar:latest
     container_name: humanitas-traccar
     network_mode: host
     restart: unless-stopped
@@ -22,9 +25,9 @@ services:
       CONFIG_USE_ENVIRONMENT_VARIABLES: "true"
       # Relay only: no database, every tracker accepted.
       DATABASE_MEMORY: "true"
-      DATABASE_REGISTERUNKNOWN: "true"
-      DATABASE_THROTTLEUNKNOWN: "false"
-      DATABASE_SAVEORIGINAL: "false"
+      DATABASE_REGISTER_UNKNOWN: "true"
+      DATABASE_THROTTLE_UNKNOWN: "false"
+      DATABASE_SAVE_ORIGINAL: "false"
       # Web UI only on the server itself (ssh -L 8082:127.0.0.1:8082 to look at it).
       WEB_ADDRESS: "127.0.0.1"
       WEB_PORT: "8082"
@@ -43,10 +46,12 @@ services:
       EVENT_FORWARD_URL: "${FLEET_ERP_API:-http://127.0.0.1:5002/api/v1}/fleet/gateway/traccar/events"
       EVENT_FORWARD_HEADER: "X-Fleet-Gateway-Secret: ${FLEET_GATEWAY_SECRET:?Set FLEET_GATEWAY_SECRET (same value as the ERP .env)}"
       # Default ports already used by the ERP services on this server.
-      GPS103_PORT: "6001"
-      TK103_PORT: "6002"
-      GL100_PORT: "6003"
-      TRV_PORT: "6010"
-      SUNTECH_PORT: "6011"
+      GPS103_PORT: "9001"
+      TK103_PORT: "9002"
+      GL100_PORT: "9003"
+      TRV_PORT: "9010"
+      SUNTECH_PORT: "9011"
+      # 5050 is pgAdmin on this server
+      GOTOP_PORT: "9050"
       LOGGER_CONSOLE: "true"
       LOGGER_LEVEL: "info"
