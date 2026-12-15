@@ -432,6 +432,8 @@ export interface UnclaimedDevice {
 
 export interface GpsDeviceInput {
   imei?: string;
+  name?: string | null;
+  notes?: string | null;
   serial?: string | null;
   model?: string | null;
   protocol?: string | null;

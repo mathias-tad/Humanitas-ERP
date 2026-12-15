@@ -12,7 +12,7 @@ import { FleetPositionsService } from './fleet-positions.service';
 import { FleetGeofenceService } from './fleet-geofence.service';
 import { FleetGateway } from './fleet.gateway';
 import { FleetIngestionController, FleetGatewaySecretGuard } from './fleet-ingestion.controller';
-import { FleetOsmandController } from './fleet-osmand.controller';
+import { FleetOsmandController, FleetPhoneTrackerController } from './fleet-osmand.controller';
 import { FleetSimulationService } from './fleet-simulation.service';
 import { FleetSimulationController } from './fleet-simulation.controller';
 import { FleetRegistryService } from './fleet-registry.service';
@@ -35,6 +35,7 @@ import { FleetRegistryService } from './fleet-registry.service';
     FleetDevicesController,
     FleetIngestionController,
     FleetOsmandController,
+    FleetPhoneTrackerController,
     FleetSimulationController,
   ],
   providers: [

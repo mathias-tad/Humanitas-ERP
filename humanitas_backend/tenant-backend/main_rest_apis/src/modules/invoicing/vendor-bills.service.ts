@@ -1,0 +1,565 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { DatabaseService } from '../database/database.service';
+import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
+import { ModuleHooksService, type HookConnection } from '../../common/modules/module-hooks.service';
+import type { CatalogContext } from '../../common/records/record-context';
+import { csvCell } from '../../common/records/csv';
+import {
+  assertBranchAssignable, assertCompanyAssignable, companyFilter, defaultRecordBranch, defaultRecordCompany, isVisible,
+  resolveCompanyScope, type CompanyScope, type Queryable,
+} from '../../common/records/record-scope';
+import { formatNumber } from './invoicing.rules';
+import {
+  BILL_PAYMENT_STATE_LABELS, BILL_STATE_LABELS, MATCH_STATE_LABELS, billCancelProblem, billDaysOverdue, billDueDate, billLineAmounts,
+  billLinesProblem, billPaymentProblem, billPaymentState, billPostProblem, billResetProblem, billResidual, billTotals, defaultBillTax,
+  type BillPaymentState, type BillState,
+} from './vendor-bills.rules';
+import type {
+  BillDraftFromSource, CancelBillPaymentDto, CancelVendorBillDto, CreateVendorBillDto, ListVendorBillsQueryDto, PostVendorBillDto,
+  RegisterBillPaymentDto, UpdateVendorBillDto, VendorBillLineDto,
+} from './vendor-bills.dto';
+
+type Row = Record<string, any>;
+
+export const BILL_ENTITY = 'vendor_bill';
+export type VendorBillChange = 'created' | 'updated' | 'posted' | 'reset' | 'cancelled' | 'deleted' | 'paid' | 'payment_cancelled';
+
+const blank = (v: unknown) => (typeof v === 'string' ? v.trim() || null : v ?? null);
+const today = () => new Date().toISOString().slice(0, 10);
+const day = (v: unknown) => (v ? (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10) : null);
+
+interface StoredBillLine {
+  id?: string;
+  display_type: 'section' | 'note' | null;
+  product_id: string | null;
+  name: string;
+  uom_id: string | null;
+  quantity: number;
+  unit_price: number;
+  discount_percent: number;
+  tax_code: string | null;
+  source_line_id: string | null;
+  pre_tax_value: number;
+  tax_amount: number;
+  total: number;
+}
+
+/**
+ * Vendor bills and their payments (featureslist §3 and §5; Odoo Accounting -> Vendors -> Bills),
+ * in Invoicing so every financial record is in one place.
+ *
+ * A draft holds the vendor (snapshotted), the vendor's own invoice number and lines priced as the
+ * vendor charges them (VAT 15% from a VAT-registered vendor, else turnover tax; changeable per
+ * line). Posting gives it the company's next BILL number and fixes it; a posted bill without
+ * payments can go back to draft or be cancelled. Payments are more than zero, never more than what
+ * is left, and are cancelled, never edited.
+ *
+ * Modules built on Invoicing make drafts with `createFromSource` and follow them on the
+ * `vendor_bill.changed` hook (Purchasing keeps its billed quantities); before a bill made from
+ * their document is posted they check it on the `vendor_bill.post` veto (the 3-way match).
+ * Invoicing never reads their tables.
+ */
+@Injectable()
+export class VendorBillsService {
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly timeline: ActivityTimelineService,
+    private readonly hooks: ModuleHooksService,
+  ) {}
+
+  // ── Plumbing ───────────────────────────────────────────────────────────────────
+
+  private async open(ctx: CatalogContext): Promise<{ conn: HookConnection; scope: CompanyScope }> {
+    const conn = await this.databaseService.getTenantConnectionById(ctx.tenantId);
+    const scope = await resolveCompanyScope(conn, ctx.user, ctx.companyHeader, ctx.branchHeader);
+    return { conn, scope };
+  }
+
+  private async findBill(conn: Queryable, scope: CompanyScope, id: string): Promise<Row> {
+    const [b] = await conn.query(`SELECT * FROM vendor_bills WHERE id = $1`, [id]);
+    if (!b || !isVisible(scope, b.company_id, b.branch_id)) throw new NotFoundException('That vendor bill was not found');
+    return b;
+  }
+
+  private label(b: Row) {
+    return b.name ?? 'Draft bill';
+  }
+
+  private record(ctx: CatalogContext, id: string, eventType: 'created' | 'updated' | 'deleted' | 'stage_changed' | 'note', summary: string, payload?: Row) {
+    return this.timeline.record(ctx.tenantId, {
+      entityType: BILL_ENTITY, entityId: id, eventType, moduleKey: 'invoicing', summary, payload, actorId: ctx.user?.sub, client: ctx.client,
+    });
+  }
+
+  private changed(ctx: CatalogContext, conn: HookConnection, b: Row, change: VendorBillChange) {
+    return this.hooks.notify('vendor_bill.changed', {
+      tenantId: ctx.tenantId, ctx, conn, billId: String(b.id), change, sourceModel: b.source_model ?? null, sourceId: b.source_id ?? null,
+    });
+  }
+
+  /** The company's next number (BILL/2026/00001, BPAY/2026/00001). */
+  private async nextNumber(conn: Queryable, companyId: string | null, kind: 'BILL' | 'BPAY', date: string): Promise<string> {
+    const year = Number(date.slice(0, 4));
+    const [row] = await conn.query(
+      `INSERT INTO invoice_sequences (kind, prefix, year, next_number, company_id)
+       VALUES ($1, COALESCE((SELECT s.prefix FROM invoice_sequences s WHERE s.kind = $1 AND s.company_id IS NULL AND s.year = 0 LIMIT 1), $1), $2, 2, $3)
+       ON CONFLICT (kind, year, COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid))
+       DO UPDATE SET next_number = invoice_sequences.next_number + 1, updated_at = now()
+       RETURNING prefix, next_number - 1 AS n`,
+      [kind, year, companyId],
+    );
+    return formatNumber(String(row?.prefix ?? kind), year, Number(row?.n ?? 1));
+  }
+
+  private async vendor(conn: Queryable, scope: CompanyScope, id: string): Promise<Row> {
+    const [c] = await conn.query(
+      `SELECT id, name, legal_name, tin, vat_number, is_active, payment_terms_days, company_id FROM contacts WHERE id = $1`,
+      [id],
+    );
+    if (!c || !isVisible(scope, c.company_id)) throw new NotFoundException('That vendor was not found');
+    if (c.is_active === false) throw new BadRequestException(`${c.name} is archived; restore the contact first`);
+    return c;
+  }
+
+  /** Lines ready to store: the product's name when no text is given, the vendor's default tax, the figures. */
+  private async priceLines(conn: Queryable, vendor: Row, input: VendorBillLineDto[] | BillDraftFromSource['lines']): Promise<StoredBillLine[]> {
+    const problem = billLinesProblem(input as Parameters<typeof billLinesProblem>[0]);
+    if (problem) throw new BadRequestException(problem);
+    const ids = [...new Set(input.map((l) => l.product_id).filter(Boolean))] as string[];
+    const products: Row[] = ids.length
+      ? await conn.query(`SELECT id, name, product_type, uom_id, is_active FROM products WHERE id = ANY($1::uuid[])`, [ids])
+      : [];
+    const byId = new Map(products.map((p) => [String(p.id), p]));
+    return input.map((l) => {
+      if (l.display_type) {
+        return { id: (l as VendorBillLineDto).id, display_type: l.display_type, product_id: null, name: String(l.name ?? '').trim(), uom_id: null,
+          quantity: 0, unit_price: 0, discount_percent: 0, tax_code: null, source_line_id: null, pre_tax_value: 0, tax_amount: 0, total: 0 };
+      }
+      const p = l.product_id ? byId.get(String(l.product_id)) : undefined;
+      if (l.product_id && !p) throw new BadRequestException('A product on the bill was not found');
+      const tax = l.tax_code || defaultBillTax(vendor.vat_number, p?.product_type);
+      const quantity = Number(l.quantity);
+      const unitPrice = Number(l.unit_price ?? 0);
+      const discount = Number(l.discount_percent ?? 0);
+      return {
+        id: (l as VendorBillLineDto).id, display_type: null, product_id: l.product_id ?? null, name: String(l.name ?? '').trim() || String(p?.name ?? ''),
+        uom_id: (l as Row).uom_id ?? p?.uom_id ?? null, quantity, unit_price: unitPrice, discount_percent: discount, tax_code: tax,
+        source_line_id: l.source_line_id ?? null, ...billLineAmounts(quantity, unitPrice, discount, tax),
+      };
+    });
+  }
+
+  private async writeLines(m: Queryable, bill: Row, lines: StoredBillLine[], withholding: number) {
+    const keep = lines.filter((l) => l.id).map((l) => l.id);
+    await m.query(`DELETE FROM vendor_bill_lines WHERE bill_id = $1 AND NOT (id = ANY($2::uuid[]))`, [bill.id, keep]);
+    for (const [i, l] of lines.entries()) {
+      const values = [bill.id, (i + 1) * 10, l.display_type, l.product_id, l.name, l.uom_id, l.quantity, l.unit_price, l.discount_percent,
+        l.tax_code, l.pre_tax_value, l.tax_amount, l.total, l.source_line_id, bill.company_id ?? null, bill.branch_id ?? null];
+      if (l.id) {
+        await m.query(
+          `UPDATE vendor_bill_lines SET sequence = $2, display_type = $3, product_id = $4, name = $5, uom_id = $6, quantity = $7, unit_price = $8,
+                  discount_percent = $9, tax_code = $10, pre_tax_value = $11, tax_amount = $12, total = $13,
+                  source_line_id = COALESCE($14, source_line_id), company_id = $15, branch_id = $16, updated_at = now()
+            WHERE id = $17 AND bill_id = $1`,
+          [...values, l.id],
+        );
+      } else {
+        await m.query(
+          `INSERT INTO vendor_bill_lines (bill_id, sequence, display_type, product_id, name, uom_id, quantity, unit_price, discount_percent,
+                  tax_code, pre_tax_value, tax_amount, total, source_line_id, company_id, branch_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+          values,
+        );
+      }
+    }
+    const t = billTotals(lines, withholding);
+    await m.query(
+      `UPDATE vendor_bills SET amount_untaxed = $2, amount_tax = $3, amount_total = $4, amount_withholding = $5, amount_due = $6,
+              amount_residual = $6, updated_at = now()
+        WHERE id = $1`,
+      [bill.id, t.amount_untaxed, t.amount_tax, t.amount_total, withholding, t.amount_due],
+    );
+  }
+
+  private storedLines(conn: Queryable, billId: string): Promise<Row[]> {
+    return conn.query(`SELECT * FROM vendor_bill_lines WHERE bill_id = $1 ORDER BY sequence, created_at`, [billId]);
+  }
+
+  private rethrow(e: unknown): never {
+    const err = e as { code?: string; message?: string };
+    if (err?.code === '23505') throw new ConflictException('That number is already used; try again');
+    throw e;
+  }
+
+  // ── Reading ────────────────────────────────────────────────────────────────────
+
+  async list(ctx: CatalogContext, q: ListVendorBillsQueryDto) {
+    const { conn, scope } = await this.open(ctx);
+    const params: unknown[] = [q.state ?? null, q.payment_state ?? null, q.vendor_id ?? null, q.search ? `%${q.search.trim()}%` : null,
+      q.from ?? null, q.to ?? null, q.source_model ?? null, q.source_id ?? null];
+    const where = [
+      '($1::text IS NULL OR b.state = $1)',
+      '($2::text IS NULL OR b.payment_state = $2)',
+      '($3::uuid IS NULL OR b.vendor_id = $3)',
+      '($4::text IS NULL OR b.name ILIKE $4 OR b.vendor_name ILIKE $4 OR b.vendor_reference ILIKE $4 OR b.origin ILIKE $4)',
+      '($5::date IS NULL OR b.bill_date >= $5)',
+      '($6::date IS NULL OR b.bill_date <= $6)',
+      '($7::text IS NULL OR b.source_model = $7)',
+      '($8::uuid IS NULL OR b.source_id = $8)',
+    ];
+    if (q.filter === 'to_pay' || q.filter === 'overdue') where.push(`b.state = 'posted' AND b.payment_state IN ('not_paid', 'partial')`);
+    if (q.filter === 'overdue') where.push('b.due_date < CURRENT_DATE');
+    if (q.filter === 'exception') where.push(`b.state = 'posted' AND b.match_state = 'exception'`);
+    const f = companyFilter(scope, 'b', params.length + 1);
+    if (f) { params.push(f.param); where.push(f.sql); }
+    const w = `WHERE ${where.join(' AND ')}`;
+    const limit = Math.min(q.limit ?? 40, 200);
+    const page = q.page ?? 1;
+    const [{ total }] = await conn.query(`SELECT count(*)::int AS total FROM vendor_bills b ${w}`, params);
+    const data: Row[] = await conn.query(
+      `SELECT b.id, b.name, b.state, b.payment_state, b.vendor_id, b.vendor_name, b.vendor_reference, b.bill_date, b.due_date, b.origin,
+              b.source_model, b.source_id, b.currency, b.amount_untaxed, b.amount_tax, b.amount_total, b.amount_due, b.amount_residual,
+              b.match_state, b.company_id, b.branch_id
+         FROM vendor_bills b ${w}
+        ORDER BY b.bill_date DESC, b.name DESC NULLS FIRST, b.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limit, (page - 1) * limit],
+    );
+    const cf = companyFilter(scope, 'b', 1);
+    const [counts] = await conn.query(
+      `SELECT count(*) FILTER (WHERE state = 'draft')::int AS drafts,
+              count(*) FILTER (WHERE state = 'posted' AND payment_state IN ('not_paid', 'partial'))::int AS to_pay,
+              count(*) FILTER (WHERE state = 'posted' AND payment_state IN ('not_paid', 'partial') AND due_date < CURRENT_DATE)::int AS overdue,
+              count(*) FILTER (WHERE state = 'posted' AND match_state = 'exception')::int AS exceptions,
+              COALESCE(sum(amount_residual) FILTER (WHERE state = 'posted'), 0) AS payable,
+              COALESCE(sum(amount_residual) FILTER (WHERE state = 'posted' AND due_date < CURRENT_DATE), 0) AS overdue_amount
+         FROM vendor_bills b ${cf ? `WHERE ${cf.sql}` : ''}`,
+      cf ? [cf.param] : [],
+    );
+    const d = today();
+    return {
+      data: data.map((r) => ({ ...r, days_overdue: r.state === 'posted' && r.payment_state !== 'paid' ? billDaysOverdue(day(r.due_date), d) : 0 })),
+      meta: { page, limit, total },
+      counts,
+    };
+  }
+
+  async get(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    return this.detail(conn, await this.findBill(conn, scope, id));
+  }
+
+  private async detail(conn: Queryable, b: Row): Promise<Row> {
+    const lines: Row[] = await conn.query(
+      `SELECT l.*, p.name AS product_name, p.sku, p.product_type, u.name AS uom_name
+         FROM vendor_bill_lines l
+         LEFT JOIN products p ON p.id = l.product_id
+         LEFT JOIN uoms u ON u.id = l.uom_id
+        WHERE l.bill_id = $1 ORDER BY l.sequence, l.created_at`,
+      [b.id],
+    );
+    const payments: Row[] = await conn.query(
+      `SELECT id, name, state, payment_date, amount, payment_mode, reference, bank_name, account_number, memo, cancel_reason, created_at
+         FROM vendor_bill_payments WHERE bill_id = $1 ORDER BY payment_date, created_at`,
+      [b.id],
+    );
+    const open = b.state === 'posted' && b.payment_state !== 'paid';
+    return {
+      ...b, lines, payments,
+      state_label: BILL_STATE_LABELS[b.state as BillState] ?? b.state,
+      payment_state_label: BILL_PAYMENT_STATE_LABELS[b.payment_state as BillPaymentState] ?? b.payment_state,
+      match_label: MATCH_STATE_LABELS[b.match_state] ?? b.match_state,
+      days_overdue: open ? billDaysOverdue(day(b.due_date), today()) : 0,
+    };
+  }
+
+  async timelineFor(ctx: CatalogContext, id: string, opts: { limit?: number; before?: string }) {
+    const { conn, scope } = await this.open(ctx);
+    await this.findBill(conn, scope, id);
+    return this.timeline.list(ctx.tenantId, BILL_ENTITY, id, opts);
+  }
+
+  async exportCsv(ctx: CatalogContext, q: ListVendorBillsQueryDto): Promise<string> {
+    const { data } = await this.list(ctx, { ...q, page: 1, limit: 200 });
+    const head = ['Number', 'Vendor', 'Bill reference', 'Bill date', 'Due date', 'Source', 'Status', 'Payment', 'Untaxed', 'Tax', 'Total', 'To pay', 'Currency'];
+    const rows = data.map((b: Row) => [b.name ?? 'Draft', b.vendor_name, b.vendor_reference ?? '', day(b.bill_date) ?? '', day(b.due_date) ?? '', b.origin ?? '',
+      BILL_STATE_LABELS[b.state as BillState] ?? b.state, BILL_PAYMENT_STATE_LABELS[b.payment_state as BillPaymentState] ?? b.payment_state,
+      b.amount_untaxed, b.amount_tax, b.amount_total, b.amount_residual, b.currency]);
+    return [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
+  }
+
+  // ── Writing ────────────────────────────────────────────────────────────────────
+
+  async create(ctx: CatalogContext, dto: CreateVendorBillDto) {
+    const { conn, scope } = await this.open(ctx);
+    const vendor = await this.vendor(conn, scope, dto.vendor_id);
+    if (dto.company_id) assertCompanyAssignable(scope, dto.company_id);
+    if (dto.branch_id) assertBranchAssignable(scope, dto.branch_id);
+    const priced = await this.priceLines(conn, vendor, dto.lines ?? []);
+    const bill = await this.insert(ctx, conn, vendor, {
+      vendor_reference: blank(dto.vendor_reference) as string | null, bill_date: dto.bill_date ?? today(),
+      payment_terms_days: dto.payment_terms_days ?? Number(vendor.payment_terms_days ?? 0), due_date: dto.due_date ?? null,
+      withholding: Number(dto.amount_withholding ?? 0), notes: blank(dto.notes) as string | null, currency: 'ETB',
+      company_id: dto.company_id ?? defaultRecordCompany(scope) ?? null, branch_id: dto.branch_id ?? defaultRecordBranch(scope) ?? null,
+      source_model: null, source_id: null, origin: null,
+    }, priced);
+    await this.record(ctx, bill.id, 'created', `Vendor bill drafted for ${vendor.name}`, { lines: priced.length });
+    await this.changed(ctx, conn, bill, 'created');
+    return this.get(ctx, bill.id);
+  }
+
+  /** A draft made by a module built on Invoicing from its own document (Purchasing: a purchase order). */
+  async createFromSource(ctx: CatalogContext, src: BillDraftFromSource) {
+    const { conn, scope } = await this.open(ctx);
+    const vendor = await this.vendor(conn, scope, src.vendor_id);
+    const priced = await this.priceLines(conn, vendor, src.lines);
+    const bill = await this.insert(ctx, conn, vendor, {
+      vendor_reference: blank(src.vendor_reference) as string | null, bill_date: today(),
+      payment_terms_days: src.payment_terms_days ?? Number(vendor.payment_terms_days ?? 0), due_date: null, withholding: 0,
+      notes: blank(src.notes) as string | null, currency: src.currency ?? 'ETB', company_id: src.company_id, branch_id: src.branch_id,
+      source_model: src.source_model, source_id: src.source_id, origin: src.origin,
+    }, priced);
+    await this.record(ctx, bill.id, 'created', `Vendor bill drafted from ${src.origin}`, { lines: priced.length, source_id: src.source_id });
+    await this.changed(ctx, conn, bill, 'created');
+    return this.get(ctx, bill.id);
+  }
+
+  private async insert(
+    ctx: CatalogContext, conn: HookConnection, vendor: Row,
+    h: { vendor_reference: string | null; bill_date: string; payment_terms_days: number; due_date: string | null; withholding: number; notes: string | null;
+      currency: string; company_id: string | null; branch_id: string | null; source_model: string | null; source_id: string | null; origin: string | null },
+    lines: StoredBillLine[],
+  ): Promise<Row> {
+    const actor = ctx.user?.sub ?? null;
+    const due = h.due_date ?? billDueDate(h.bill_date, h.payment_terms_days);
+    return conn.transaction(async (m) => {
+      const [b] = await m.query(
+        `INSERT INTO vendor_bills (vendor_id, vendor_name, vendor_tin, vendor_vat_number, vendor_reference, bill_date, due_date, payment_terms_days,
+                currency, source_model, source_id, origin, notes, match_state, company_id, branch_id, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)
+         RETURNING id, company_id, branch_id, source_model, source_id`,
+        [vendor.id, vendor.legal_name || vendor.name, vendor.tin ?? null, vendor.vat_number ?? null, h.vendor_reference, h.bill_date, due,
+          h.payment_terms_days, h.currency, h.source_model, h.source_id, h.origin, h.notes, h.source_id ? 'matched' : 'no_order',
+          h.company_id, h.branch_id, actor],
+      );
+      await this.writeLines(m, b, lines, h.withholding);
+      return b;
+    });
+  }
+
+  async update(ctx: CatalogContext, id: string, dto: UpdateVendorBillDto) {
+    const { conn, scope } = await this.open(ctx);
+    const b = await this.findBill(conn, scope, id);
+    if (b.state !== 'draft') throw new BadRequestException(`${this.label(b)} is ${BILL_STATE_LABELS[b.state as BillState]?.toLowerCase()}; reset it to draft to change it`);
+    const vendor = await this.vendor(conn, scope, dto.vendor_id ?? b.vendor_id);
+    const withholding = dto.amount_withholding !== undefined ? Number(dto.amount_withholding) : Number(b.amount_withholding ?? 0);
+    const repriceLines = dto.lines !== undefined || (dto.vendor_id !== undefined && dto.vendor_id !== b.vendor_id);
+    let priced: StoredBillLine[] | null = null;
+    if (repriceLines) {
+      const input = dto.lines ?? (await this.storedLines(conn, id)).map((l) => ({
+        id: l.id, display_type: l.display_type ?? undefined, product_id: l.product_id ?? undefined, name: l.name, quantity: Number(l.quantity),
+        unit_price: Number(l.unit_price), discount_percent: Number(l.discount_percent), tax_code: l.tax_code ?? undefined, source_line_id: l.source_line_id ?? undefined,
+      }));
+      priced = await this.priceLines(conn, vendor, input);
+    }
+    const sets: string[] = [];
+    const params: unknown[] = [id];
+    const set = (c: string, v: unknown) => { params.push(v); sets.push(`${c} = $${params.length}`); };
+    if (dto.vendor_id !== undefined && dto.vendor_id !== b.vendor_id) {
+      set('vendor_id', vendor.id); set('vendor_name', vendor.legal_name || vendor.name); set('vendor_tin', vendor.tin ?? null);
+      set('vendor_vat_number', vendor.vat_number ?? null);
+    }
+    if (dto.vendor_reference !== undefined) set('vendor_reference', blank(dto.vendor_reference));
+    if (dto.notes !== undefined) set('notes', blank(dto.notes));
+    const billDate = dto.bill_date ?? day(b.bill_date) ?? today();
+    const terms = dto.payment_terms_days ?? Number(b.payment_terms_days ?? 0);
+    if (dto.bill_date !== undefined) set('bill_date', dto.bill_date);
+    if (dto.payment_terms_days !== undefined) set('payment_terms_days', dto.payment_terms_days);
+    if (dto.due_date !== undefined) set('due_date', dto.due_date);
+    else if (dto.bill_date !== undefined || dto.payment_terms_days !== undefined) set('due_date', billDueDate(billDate, terms));
+    await conn.transaction(async (m) => {
+      if (sets.length) {
+        params.push(ctx.user?.sub ?? null);
+        await m.query(`UPDATE vendor_bills SET ${sets.join(', ')}, updated_by = $${params.length}, updated_at = now() WHERE id = $1`, params);
+      }
+      if (priced) await this.writeLines(m, b, priced, withholding);
+      else if (dto.amount_withholding !== undefined) {
+        const t = billTotals((await this.storedLines(m, id)) as Parameters<typeof billTotals>[0], withholding);
+        await m.query(`UPDATE vendor_bills SET amount_withholding = $2, amount_due = $3, amount_residual = $3, updated_at = now() WHERE id = $1`,
+          [id, withholding, t.amount_due]);
+      }
+    });
+    const after = await this.findBill(conn, scope, id);
+    await this.timeline.recordChanges(ctx.tenantId, {
+      entityType: BILL_ENTITY, entityId: id, moduleKey: 'invoicing', before: b, after,
+      fields: { vendor_name: 'Vendor', vendor_reference: 'Bill reference', bill_date: 'Bill date', due_date: 'Due date', payment_terms_days: 'Payment terms (days)',
+        amount_withholding: 'Tax withheld', notes: 'Notes', amount_total: 'Total' },
+      actorId: ctx.user?.sub, client: ctx.client,
+    });
+    await this.changed(ctx, conn, after, 'updated');
+    return this.detail(conn, after);
+  }
+
+  async remove(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const b = await this.findBill(conn, scope, id);
+    if (b.state !== 'draft' || b.name) throw new BadRequestException('Only a draft that was never posted is deleted; cancel it instead');
+    await conn.query(`DELETE FROM vendor_bills WHERE id = $1`, [id]);
+    await this.record(ctx, id, 'deleted', 'Draft bill deleted');
+    await this.changed(ctx, conn, b, 'deleted');
+    return { id, deleted: true };
+  }
+
+  // ── State ──────────────────────────────────────────────────────────────────────
+
+  /**
+   * Post a draft: it gets the company's next BILL number (kept when it was posted before). A bill
+   * made from another module's document is checked by that module first (Purchasing: the 3-way
+   * match with the order and its receipts); differences block posting unless accepted.
+   */
+  async post(ctx: CatalogContext, id: string, dto: PostVendorBillDto = {}) {
+    const { conn, scope } = await this.open(ctx);
+    const b = await this.findBill(conn, scope, id);
+    const lines = await this.storedLines(conn, id);
+    const problem = billPostProblem(b as Parameters<typeof billPostProblem>[0], lines.filter((l) => !l.display_type).length);
+    if (problem) throw new BadRequestException(problem);
+    const [dup] = await conn.query(
+      `SELECT name FROM vendor_bills WHERE vendor_id = $1 AND id <> $2 AND state = 'posted' AND lower(trim(vendor_reference)) = lower(trim($3)) LIMIT 1`,
+      [b.vendor_id, id, b.vendor_reference],
+    );
+    if (dup) throw new BadRequestException(`${b.vendor_name}'s invoice ${b.vendor_reference} is already on ${dup.name}`);
+    const check = {
+      tenantId: ctx.tenantId, ctx, conn, billId: String(b.id), sourceModel: b.source_model ?? null, sourceId: b.source_id ?? null,
+      lines: lines.filter((l) => !l.display_type).map((l) => ({ id: String(l.id), name: String(l.name), product_id: l.product_id ?? null,
+        source_line_id: l.source_line_id ?? null, quantity: Number(l.quantity), unit_price: Number(l.unit_price), discount_percent: Number(l.discount_percent) })),
+      acceptDifferences: !!dto.accept_differences, differences: [] as string[],
+    };
+    const refusal = await this.hooks.veto('vendor_bill.post', check);
+    if (refusal) throw new BadRequestException(refusal);
+    const matchState = !b.source_id ? 'no_order' : check.differences.length ? 'exception' : 'matched';
+    const note = check.differences.length ? check.differences.join('\n').slice(0, 1000) : null;
+    const billDate = day(b.bill_date) ?? today();
+    try {
+      await conn.transaction(async (m) => {
+        const name = b.name ?? (await this.nextNumber(m, b.company_id ?? null, 'BILL', billDate));
+        await m.query(
+          `UPDATE vendor_bills SET name = $2, state = 'posted', posted_at = now(), posted_by = $3, match_state = $4, match_note = $5,
+                  due_date = COALESCE(due_date, $6::date), payment_state = $7, amount_residual = $8, updated_by = $3, updated_at = now()
+            WHERE id = $1`,
+          [id, name, ctx.user?.sub ?? null, matchState, note, billDueDate(billDate, Number(b.payment_terms_days ?? 0)),
+            billPaymentState(b.amount_due, b.amount_paid), billResidual(b.amount_due, b.amount_paid)],
+        );
+      });
+    } catch (e) {
+      this.rethrow(e);
+    }
+    const after = await this.findBill(conn, scope, id);
+    await this.record(ctx, id, 'stage_changed', `${after.name} posted${matchState === 'exception' ? ' with accepted differences' : ''}`,
+      note ? { differences: check.differences } : undefined);
+    await this.changed(ctx, conn, after, 'posted');
+    return this.detail(conn, after);
+  }
+
+  async resetToDraft(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const b = await this.findBill(conn, scope, id);
+    const problem = billResetProblem(b as Parameters<typeof billResetProblem>[0]);
+    if (problem) throw new BadRequestException(problem);
+    await conn.query(`UPDATE vendor_bills SET state = 'draft', posted_at = NULL, posted_by = NULL, updated_by = $2, updated_at = now() WHERE id = $1`,
+      [id, ctx.user?.sub ?? null]);
+    const after = await this.findBill(conn, scope, id);
+    await this.record(ctx, id, 'stage_changed', `${this.label(b)} back to draft`);
+    await this.changed(ctx, conn, after, 'reset');
+    return this.detail(conn, after);
+  }
+
+  async cancel(ctx: CatalogContext, id: string, dto: CancelVendorBillDto = {}) {
+    const { conn, scope } = await this.open(ctx);
+    const b = await this.findBill(conn, scope, id);
+    const problem = billCancelProblem(b as Parameters<typeof billCancelProblem>[0]);
+    if (problem) throw new BadRequestException(problem);
+    await conn.query(
+      `UPDATE vendor_bills SET state = 'cancel', cancelled_at = now(), cancel_reason = $2, updated_by = $3, updated_at = now() WHERE id = $1`,
+      [id, blank(dto.reason), ctx.user?.sub ?? null],
+    );
+    const after = await this.findBill(conn, scope, id);
+    await this.record(ctx, id, 'stage_changed', `${this.label(b)} cancelled${dto.reason ? `: ${dto.reason}` : ''}`);
+    await this.changed(ctx, conn, after, 'cancelled');
+    return this.detail(conn, after);
+  }
+
+  /** A cancelled bill back to draft. */
+  async setDraft(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const b = await this.findBill(conn, scope, id);
+    if (b.state !== 'cancel') throw new BadRequestException('Only a cancelled bill goes back to draft this way');
+    await conn.query(
+      `UPDATE vendor_bills SET state = 'draft', cancelled_at = NULL, cancel_reason = NULL, posted_at = NULL, posted_by = NULL, updated_by = $2, updated_at = now()
+        WHERE id = $1`,
+      [id, ctx.user?.sub ?? null],
+    );
+    const after = await this.findBill(conn, scope, id);
+    await this.record(ctx, id, 'stage_changed', `${this.label(b)} back to draft`);
+    await this.changed(ctx, conn, after, 'reset');
+    return this.detail(conn, after);
+  }
+
+  // ── Payments ───────────────────────────────────────────────────────────────────
+
+  private async refreshPaid(m: Queryable, billId: string) {
+    const [b] = await m.query(`SELECT amount_due FROM vendor_bills WHERE id = $1`, [billId]);
+    const [p] = await m.query(`SELECT COALESCE(sum(amount), 0) AS paid FROM vendor_bill_payments WHERE bill_id = $1 AND state = 'posted'`, [billId]);
+    const paid = Number(p?.paid ?? 0);
+    await m.query(
+      `UPDATE vendor_bills SET amount_paid = $2, amount_residual = $3, payment_state = $4, updated_at = now() WHERE id = $1`,
+      [billId, paid, billResidual(b.amount_due, paid), billPaymentState(b.amount_due, paid)],
+    );
+  }
+
+  async registerPayment(ctx: CatalogContext, id: string, dto: RegisterBillPaymentDto) {
+    const { conn, scope } = await this.open(ctx);
+    const b = await this.findBill(conn, scope, id);
+    const problem = billPaymentProblem(dto.amount, b.amount_residual, b.state);
+    if (problem) throw new BadRequestException(problem);
+    const date = dto.payment_date ?? today();
+    let name = '';
+    try {
+      await conn.transaction(async (m) => {
+        const [locked] = await m.query(`SELECT amount_residual FROM vendor_bills WHERE id = $1 FOR UPDATE`, [id]);
+        const again = billPaymentProblem(dto.amount, locked?.amount_residual ?? 0, b.state);
+        if (again) throw new BadRequestException(again);
+        name = await this.nextNumber(m, b.company_id ?? null, 'BPAY', date);
+        await m.query(
+          `INSERT INTO vendor_bill_payments (bill_id, name, payment_date, amount, payment_mode, reference, bank_name, account_number, memo,
+                  company_id, branch_id, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          [id, name, date, dto.amount, dto.payment_mode ?? 'Local Bank Transfer', blank(dto.reference), blank(dto.bank_name), blank(dto.account_number),
+            blank(dto.memo), b.company_id ?? null, b.branch_id ?? null, ctx.user?.sub ?? null],
+        );
+        await this.refreshPaid(m, id);
+      });
+    } catch (e) {
+      this.rethrow(e);
+    }
+    const after = await this.findBill(conn, scope, id);
+    await this.record(ctx, id, 'note', `Payment ${name} of ${Number(dto.amount).toFixed(2)} ${b.currency} registered`);
+    await this.changed(ctx, conn, after, 'paid');
+    return this.detail(conn, after);
+  }
+
+  async cancelPayment(ctx: CatalogContext, paymentId: string, dto: CancelBillPaymentDto = {}) {
+    const { conn, scope } = await this.open(ctx);
+    const [p] = await conn.query(`SELECT * FROM vendor_bill_payments WHERE id = $1`, [paymentId]);
+    if (!p) throw new NotFoundException('That payment was not found');
+    const b = await this.findBill(conn, scope, p.bill_id);
+    if (p.state === 'cancel') throw new BadRequestException(`${p.name} is already cancelled`);
+    await conn.transaction(async (m) => {
+      await m.query(`UPDATE vendor_bill_payments SET state = 'cancel', cancelled_at = now(), cancel_reason = $2, updated_at = now() WHERE id = $1`,
+        [paymentId, blank(dto.reason)]);
+      await this.refreshPaid(m, b.id);
+    });
+    const after = await this.findBill(conn, scope, b.id);
+    await this.record(ctx, b.id, 'note', `Payment ${p.name} cancelled${dto.reason ? `: ${dto.reason}` : ''}`);
+    await this.changed(ctx, conn, after, 'payment_cancelled');
+    return this.detail(conn, after);
+  }
+}

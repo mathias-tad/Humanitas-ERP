@@ -1,31 +1,52 @@
-version: "3.8"
-
-# Traccar GPS tracking server — receives data from GPS hardware (Teltonika, Concox, Coban,
-# Queclink, OsmAnd, etc.) over TCP/UDP and forwards parsed positions to the ERP ingestion API.
-# See README.md for supported brands and firewall ports.
+# Fleet GPS gateway: Traccar decodes every tracker model it supports (200+ protocols: Teltonika,
+# Concox/GT06, Coban, SinoTrack/H02, Queclink, Meitrack, Ruptela, Suntech, Topflytech, JT808 ...)
+# and forwards each position and alarm as JSON to the ERP (tenant API). Traccar keeps nothing:
+# in-memory database, every device accepted; the ERP decides which company owns a device
+# (Unclaimed -> claim or "Add device" -> authorize -> bind to a vehicle).
+#
+# Run on the same server as the ERP stack:
+#   cd deploy/fleet-gateway && docker compose -f docker-compose.fleet-gateway.yml up -d
+# FLEET_GATEWAY_SECRET must be the same value as in the ERP .env (tenant-api reads it).
+#
+# Host networking: one listener per protocol port without 500 Docker port proxies, and the ERP
+# tenant API is reached on 127.0.0.1:5002. The five protocols whose default ports the ERP uses
+# (5001, 5002, 5003, 5010, 5011) are moved to 6001, 6002, 6003, 6010, 6011.
 
 services:
   traccar:
-    image: traccar/traccar:latest
+    image: traccar/traccar:6
     container_name: humanitas-traccar
-    ports:
-      # Web UI — localhost only (never expose to 0.0.0.0 in production)
-      - "127.0.0.1:8082:8082"
-      # Device protocol ports (TCP + UDP)
-      - "5001-5250:5001-5250/tcp"
-      - "5001-5250:5001-5250/udp"
-    volumes:
-      - ./traccar.xml:/opt/traccar/conf/traccar.xml:ro
-      - traccar-db:/opt/traccar/data/database
-    environment:
-      - FLEET_GATEWAY_SECRET=${FLEET_GATEWAY_SECRET}
+    network_mode: host
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:8082/api/server"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
-
-volumes:
-  traccar-db:
+    environment:
+      CONFIG_USE_ENVIRONMENT_VARIABLES: "true"
+      # Relay only: no database, every tracker accepted.
+      DATABASE_MEMORY: "true"
+      DATABASE_REGISTERUNKNOWN: "true"
+      DATABASE_THROTTLEUNKNOWN: "false"
+      DATABASE_SAVEORIGINAL: "false"
+      # Web UI only on the server itself (ssh -L 8082:127.0.0.1:8082 to look at it).
+      WEB_ADDRESS: "127.0.0.1"
+      WEB_PORT: "8082"
+      # Positions -> ERP
+      FORWARD_ENABLE: "true"
+      FORWARD_TYPE: "json"
+      FORWARD_URL: "${FLEET_ERP_API:-http://127.0.0.1:5002/api/v1}/fleet/gateway/traccar/positions"
+      FORWARD_HEADER: "X-Fleet-Gateway-Secret: ${FLEET_GATEWAY_SECRET:?Set FLEET_GATEWAY_SECRET (same value as the ERP .env)}"
+      FORWARD_RETRY_ENABLE: "true"
+      FORWARD_RETRY_DELAY: "2000"
+      FORWARD_RETRY_COUNT: "10"
+      FORWARD_RETRY_LIMIT: "10000"
+      # Alarms (SOS, power cut, tamper, jamming, crash, fuel drop ...) -> ERP
+      EVENT_FORWARD_ENABLE: "true"
+      EVENT_FORWARD_TYPE: "json"
+      EVENT_FORWARD_URL: "${FLEET_ERP_API:-http://127.0.0.1:5002/api/v1}/fleet/gateway/traccar/events"
+      EVENT_FORWARD_HEADER: "X-Fleet-Gateway-Secret: ${FLEET_GATEWAY_SECRET:?Set FLEET_GATEWAY_SECRET (same value as the ERP .env)}"
+      # Default ports already used by the ERP services on this server.
+      GPS103_PORT: "6001"
+      TK103_PORT: "6002"
+      GL100_PORT: "6003"
+      TRV_PORT: "6010"
+      SUNTECH_PORT: "6011"
+      LOGGER_CONSOLE: "true"
+      LOGGER_LEVEL: "info"

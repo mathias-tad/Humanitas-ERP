@@ -16,6 +16,7 @@ import "@/components/sales/registerSalesEntities";
 import "@/components/inventory/registerInventorySlots";
 import "@/components/sale-stock/registerSaleStockSlots";
 import "@/components/purchase-stock/registerPurchaseStockSlots";
+import "@/components/purchase-invoicing/registerPurchaseInvoicingSlots";
 import "@/components/sale-invoicing/registerSaleInvoicingSlots";
 
 function App() {

@@ -32,6 +32,38 @@ export const INVOICING_SETTINGS_PERMISSIONS = {
 
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
+/** Vendor bills (Invoicing -> Vendors -> Bills). */
+export const VENDOR_BILL_PERMISSIONS = {
+  view: 'view_vendor_bills',
+  create: 'create_vendor_bills',
+  edit: 'edit_vendor_bills',
+  /** Delete a draft that was never posted. */
+  delete: 'delete_vendor_bills',
+  /** Post a draft: it gets its number; a bill that differs from its purchase order needs its differences accepted. */
+  post: 'post_vendor_bills',
+  /** Reset a posted bill without payments to draft. */
+  reset: 'reset_vendor_bills',
+  cancel: 'cancel_vendor_bills',
+  export: 'export_vendor_bills',
+} as const;
+
+/** Payments to vendors show on their bill (view_vendor_bills). */
+export const BILL_PAYMENT_PERMISSIONS = {
+  register: 'register_bill_payments',
+  cancel: 'cancel_bill_payments',
+} as const;
+
+export const ALL_VENDOR_BILL_PERMISSIONS: string[] = [...values(VENDOR_BILL_PERMISSIONS), ...values(BILL_PAYMENT_PERMISSIONS)];
+
+/** Kept for Administrators by default. */
+export const VENDOR_BILL_ADMIN_ONLY_PERMISSIONS: string[] = [VENDOR_BILL_PERMISSIONS.delete, VENDOR_BILL_PERMISSIONS.reset, BILL_PAYMENT_PERMISSIONS.cancel];
+
+/** Accountants and purchasing managers. */
+export const VENDOR_BILL_MANAGER_PERMISSIONS: string[] = ALL_VENDOR_BILL_PERMISSIONS.filter((p) => !VENDOR_BILL_ADMIN_ONLY_PERMISSIONS.includes(p));
+
+/** Employees: none (what the company owes its vendors stays with purchasing and accounting). */
+export const VENDOR_BILL_EMPLOYEE_PERMISSIONS: string[] = [];
+
 /** E-invoicing with MoR (featureslist §39). Credentials and onboarding are admin-only (EIMS_REFERENCE.md §5.9). */
 export const EIMS_PERMISSIONS = {
   view: 'view_einvoicing',

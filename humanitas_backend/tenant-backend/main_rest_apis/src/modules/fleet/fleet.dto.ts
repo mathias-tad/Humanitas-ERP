@@ -288,7 +288,10 @@ export class UpdateFleetSettingsDto {
 
 // ── GPS Devices ─────────────────────────────────────────────────────────────
 export class CreateGpsDeviceDto {
-  @IsOptional() @IsString() @MaxLength(20) imei?: string;
+  /** 15-digit IMEI, or the device's own id (phone app: PHONE-<user id>). */
+  @IsOptional() @IsString() @MaxLength(64) imei?: string;
+  @IsOptional() @IsString() @MaxLength(100) name?: string;
+  @IsOptional() @IsString() @MaxLength(1000) notes?: string;
   @IsOptional() @IsString() @MaxLength(50) serial?: string;
   @IsOptional() @IsString() @MaxLength(100) model?: string;
   @IsOptional() @IsString() @MaxLength(50) protocol?: string;

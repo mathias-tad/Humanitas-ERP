@@ -71,6 +71,8 @@ services:
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET}
       - MESSAGE_ENCRYPTION_KEY=${MESSAGE_ENCRYPTION_KEY}
       - MESSAGE_ENCRYPTION_PREVIOUS_KEYS=${MESSAGE_ENCRYPTION_PREVIOUS_KEYS:-}
+      # GPS gateway (deploy/fleet-gateway) -> /api/v1/fleet/gateway/traccar/*; empty = positions refused
+      - FLEET_GATEWAY_SECRET=${FLEET_GATEWAY_SECRET:-}
     depends_on:
       - admin-api
 

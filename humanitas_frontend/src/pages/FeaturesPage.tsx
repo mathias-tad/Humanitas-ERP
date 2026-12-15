@@ -151,7 +151,9 @@ export default function FeaturesPage() {
                 "Alternative requests for quotation (web + mobile): ask other vendors for the same products in one click (priced from each vendor's price list), compare the offers side by side with the best price per product, missing products, the cheapest complete offer and the earliest delivery marked, then Choose one: it is confirmed and the other requests are cancelled with the reason",
                 "Automated Purchase Order (PO) dispatch with vendor contract pricing",
                 "Goods Received Notes (GRN) with barcode scanning and quality inspection notes",
-                "Automated 3-way matching: Purchase Order vs. Goods Receipt vs. Vendor Bill",
+                "Vendor bills in Invoicing (web + mobile): bill reference, VAT or turnover tax per line, tax withheld, numbering, payments to vendors by transfer, cheque, CPO or mobile money, payable and overdue totals, CSV export",
+                "3-way match: bills made from purchase orders are checked against the order price and the received quantity; differences are accepted explicitly and listed on the bill",
+                "Coming next: import purchases from foreign vendors (proforma, forex and LC, shipments via Djibouti to the dry port, customs duties, landed cost per item)",
                 "Vendor rating scorecards tracking on-time delivery and quality metrics"
             ]
         },
@@ -230,7 +232,8 @@ export default function FeaturesPage() {
                 "Vehicles and equipment by type, group and powertrain (petrol, diesel, electric, hybrid), meter type, driver assignment with history, archive and restore",
                 "Drivers linked to employees with Ethiopian licence classes and expiry",
                 "GPS devices: unknown trackers appear live in Unclaimed (IMEI masked); a company claims one by typing or scanning its IMEI, authorizes it and binds it to a vehicle; one company per device",
-                "Any phone can be a tracker from the mobile app (QR code to claim it); Teltonika, Concox/GT06 and Traccar gateway for 200+ tracker models",
+                "Any phone can be a tracker from the mobile app (QR code to claim it); every Traccar tracker model (200+: Teltonika, Concox/GT06, Coban, SinoTrack, Queclink ...) through one gateway, with alarms as alerts",
+                "GPS devices added by hand (IMEI typed or scanned, model with its port, SIM) or claimed from Unclaimed",
                 "Live map with clustering, colours for moving, idle, parked and offline; trips, speeding, harsh driving, low fuel/battery and geofence enter/exit/speeding alerts",
                 "Fuel logs, EV charging sessions, maintenance plans with due status and service logs, costs, documents and incidents",
                 "Rentals: classes and price lists, bookings without overlaps, contracts, check-out/check-in, timesheets, return charges and rental reports"

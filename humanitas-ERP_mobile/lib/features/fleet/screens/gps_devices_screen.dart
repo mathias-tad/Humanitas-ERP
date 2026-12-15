@@ -8,6 +8,7 @@ import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/barcode_capture_screen.dart';
 import '../models/fleet_models.dart';
 import '../providers/fleet_providers.dart';
+import '../widgets/add_gps_device_dialog.dart';
 import 'fleet_dashboard_screen.dart';
 
 /// GPS device management with tabs: Unclaimed, Pending, Authorized, Unbound.
@@ -102,6 +103,20 @@ class _UnclaimedTab extends ConsumerWidget {
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                     ),
+                  ),
+                ),
+              if (canCreate)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: OutlinedButton.icon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => AddGpsDeviceDialog(
+                        canAuthorize: auth.hasPermission(FleetPerm.authorizeGpsDevices),
+                      ),
+                    ),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add device by hand'),
                   ),
                 ),
               if (devices.isEmpty)

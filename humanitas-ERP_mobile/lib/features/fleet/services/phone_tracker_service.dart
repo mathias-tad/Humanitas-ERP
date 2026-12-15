@@ -71,9 +71,8 @@ class PhoneTrackerService {
 
       final ts = (pos.timestamp.millisecondsSinceEpoch / 1000).round();
 
-      // The OsmAnd endpoint sits at the server root (no /api/v1 prefix), like the devices' own.
-      final origin = _apiClient.dio.options.baseUrl.replaceAll(RegExp(r'/api/v\d+/?$'), '');
-      await _apiClient.dio.get('$origin/fleet/osmand', queryParameters: {
+      // The OsmAnd endpoint under the API prefix: it is reachable wherever the API is.
+      await _apiClient.dio.get('/fleet/tracker/osmand', queryParameters: {
         'id': deviceId,
         'lat': pos.latitude,
         'lon': pos.longitude,

@@ -21,25 +21,59 @@ import { FleetPositionsService, type PositionData } from './fleet-positions.serv
 import { FleetGateway } from './fleet.gateway';
 import { FleetRegistryService, maskDeviceId } from './fleet-registry.service';
 import { errorMessage } from '../../../common/errors';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { FastifyRequest } from 'fastify';
 
 // ---------------------------------------------------------------------------
-// Traccar event types that map to fleet alert severity levels
+// Traccar alarms and events that become fleet alerts. Movement, ignition, online and
+// geofence events are not alerts here: the ERP derives trips, status and geofences itself.
 // ---------------------------------------------------------------------------
-const EVENT_SEVERITY_MAP: Record<string, string> = {
-  alarm: 'critical',
-  deviceOverspeed: 'high',
-  geofenceEnter: 'medium',
-  geofenceExit: 'medium',
-  deviceMoving: 'low',
-  deviceStopped: 'low',
-  deviceOnline: 'info',
-  deviceOffline: 'medium',
-  ignitionOn: 'info',
-  ignitionOff: 'info',
-  driverChanged: 'low',
-  maintenance: 'medium',
+const ALARM_SEVERITY: Record<string, 'critical' | 'high' | 'medium' | 'low'> = {
+  sos: 'critical', accident: 'critical', powerCut: 'critical', tampering: 'critical', jamming: 'critical',
+  gpsAntennaCut: 'critical', removing: 'critical', tow: 'critical', fuelLeak: 'critical', fallDown: 'critical',
+  overspeed: 'high', lowBattery: 'high', lowPower: 'high', powerOff: 'high', fatigueDriving: 'high',
+  door: 'high', bonnet: 'high', vibration: 'medium', movement: 'medium', hardBraking: 'medium',
+  hardAcceleration: 'medium', hardCornering: 'medium', temperature: 'medium', idle: 'low', parking: 'low',
 };
+const EVENT_ALERTS: Record<string, { type: string; severity: 'critical' | 'high' | 'medium' | 'low'; message: string }> = {
+  deviceOverspeed: { type: 'speeding', severity: 'high', message: 'Over the speed limit set on the tracker' },
+  deviceFuelDrop: { type: 'fuel_drop', severity: 'critical', message: 'Sudden fuel drop (possible theft)' },
+  deviceFuelIncrease: { type: 'refuel', severity: 'low', message: 'Refuel detected' },
+  maintenance: { type: 'maintenance_due', severity: 'medium', message: 'Maintenance due (tracker)' },
+};
+
+/** One alarm attribute (Traccar may send several, comma separated) -> alert. */
+export function traccarAlarmAlerts(alarm: unknown): Array<{ type: string; severity: 'critical' | 'high' | 'medium' | 'low'; message: string }> {
+  return String(alarm ?? '')
+    .split(',')
+    .map((a) => a.trim())
+    .filter(Boolean)
+    .map((a) => ({ type: `alarm_${a}`, severity: ALARM_SEVERITY[a] ?? 'medium', message: `Tracker alarm: ${a}` }));
+}
+
+/**
+ * Traccar's JSON forward sends {position, device} for positions and {event, position, device}
+ * for events; the tracker id (IMEI or the device's own id) is device.uniqueId. A flat position
+ * with uniqueId (other relays, tests) is accepted too.
+ */
+export function traccarParts(item: unknown): {
+  uniqueId: string | null;
+  position: TraccarPosition | null;
+  event: TraccarEvent | null;
+} {
+  const o = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+  const device = (o.device && typeof o.device === 'object' ? o.device : {}) as Record<string, unknown>;
+  const position = (o.position && typeof o.position === 'object'
+    ? o.position
+    : 'latitude' in o && 'longitude' in o ? o : null) as TraccarPosition | null;
+  const event = (o.event && typeof o.event === 'object'
+    ? o.event
+    : typeof o.type === 'string' && !('latitude' in o) ? o : null) as TraccarEvent | null;
+  const attrs = (event?.attributes ?? {}) as Record<string, unknown>;
+  const raw = device.uniqueId ?? (o as { uniqueId?: unknown }).uniqueId ?? position?.uniqueId ?? attrs.uniqueId ?? attrs.deviceUniqueId;
+  const uniqueId = raw === undefined || raw === null || String(raw).trim() === '' ? null : String(raw).trim();
+  return { uniqueId, position, event };
+}
 
 // ---------------------------------------------------------------------------
 // Guard: validates X-Fleet-Gateway-Secret header against env FLEET_GATEWAY_SECRET
@@ -94,6 +128,7 @@ interface TraccarEvent {
   positionId?: number;
   attributes?: Record<string, unknown>;
   serverTime?: string;
+  eventTime?: string;
 }
 
 interface HttpPositionBody {
@@ -113,6 +148,9 @@ interface HttpPositionBody {
 // ---------------------------------------------------------------------------
 // Controller: fleet/gateway — Traccar forward & generic HTTP push
 // ---------------------------------------------------------------------------
+// The gateway forwards every tracker's messages from one address: the per-IP rate limit would drop
+// them. The secret header (or the per-device token) authenticates instead.
+@SkipThrottle()
 @Controller('fleet/gateway')
 export class FleetIngestionController {
   private readonly logger = new Logger(FleetIngestionController.name);
@@ -142,26 +180,27 @@ export class FleetIngestionController {
   @UseGuards(FleetGatewaySecretGuard)
   @HttpCode(HttpStatus.OK)
   async traccarPositions(
-    @Body() body: TraccarPosition | TraccarPosition[],
+    @Body() body: unknown,
     @Req() req: FastifyRequest,
   ): Promise<{ ok: true }> {
-    const positions = Array.isArray(body) ? body : [body];
+    const items = Array.isArray(body) ? body : [body];
     const clientIp = String(
       (req.headers['x-forwarded-for'] as string) || req.ip || '',
     )
       .split(',')[0]
       .trim();
 
-    for (const pos of positions) {
+    for (const item of items) {
       try {
-        const imei = pos.uniqueId;
-        if (!imei) continue;
+        const { uniqueId: imei, position: pos } = traccarParts(item);
+        if (!imei || !pos) continue;
+        const protocol = pos.protocol || 'traccar';
 
         const resolved = await this.resolveDeviceByImei(imei);
         if (!resolved) {
-          // Unknown device — record as pending so it shows in unclaimed list
-          await this.recordPendingDevice(imei, pos.protocol || 'traccar', clientIp);
-          this.fleetGateway.emitUnclaimed({ imei_masked: this.maskImei(imei), protocol: pos.protocol || 'traccar', last_seen: new Date().toISOString(), online: true });
+          // Unknown device: listed in Unclaimed (masked) until a company claims it.
+          await this.recordPendingDevice(imei, protocol, clientIp);
+          this.fleetGateway.emitUnclaimed({ imei_masked: this.maskImei(imei), protocol, last_seen: new Date().toISOString(), online: true });
           continue;
         }
 
@@ -169,12 +208,12 @@ export class FleetIngestionController {
           resolved.tenantId,
         );
 
-        // Auto-register / heartbeat
+        // Heartbeat (last seen, protocol, IP) for every message, also before authorization.
         const { device } = await this.devicesService.autoRegister(
           conn,
           resolved.tenantId,
           imei,
-          pos.protocol || 'traccar',
+          protocol,
           undefined,
           undefined,
           clientIp,
@@ -182,40 +221,52 @@ export class FleetIngestionController {
 
         if (device.status !== 'authorized') continue;
         if (!device.vehicle_id) continue;
+        // A message without a GPS fix keeps the device online but has no usable location.
+        if (pos.valid === false && !Number(pos.latitude) && !Number(pos.longitude)) continue;
 
-        // Convert speed from knots to km/h
-        const speedKmh = (pos.speed || 0) * 1.852;
+        // Traccar speeds are knots.
+        const speedKmh = Math.round((Number(pos.speed) || 0) * 1.852 * 10) / 10;
         const attrs = (pos.attributes || {}) as Record<string, unknown>;
+        const ignition = attrs.ignition === undefined ? undefined : attrs.ignition === true || attrs.ignition === 'true';
+        const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+        const fixTime = pos.fixTime ? new Date(pos.fixTime) : pos.deviceTime ? new Date(pos.deviceTime) : new Date();
         const positionData: PositionData = {
-          latitude: pos.latitude,
-          longitude: pos.longitude,
+          latitude: Number(pos.latitude),
+          longitude: Number(pos.longitude),
           speed: speedKmh,
-          course: pos.course || 0,
-          altitude: pos.altitude || 0,
+          course: Number(pos.course) || 0,
+          altitude: Number(pos.altitude) || 0,
           accuracy: pos.accuracy,
-          timestamp: pos.fixTime ? new Date(pos.fixTime) : new Date(),
+          timestamp: fixTime,
+          ...(ignition === undefined ? {} : { ignition }),
           attributes: {
-            ignition: attrs.ignition === true || attrs.ignition === 'true',
-            fuel_level: typeof attrs.fuel === 'number' ? attrs.fuel : (typeof attrs.fuelLevel === 'number' ? attrs.fuelLevel : null),
-            battery_level: typeof attrs.batteryLevel === 'number' ? attrs.batteryLevel : null,
-            satellites: typeof attrs.sat === 'number' ? attrs.sat : (typeof attrs.satellites === 'number' ? attrs.satellites : null),
             ...attrs,
+            fuel_level: num(attrs.fuel) ?? num(attrs.fuelLevel),
+            battery_level: num(attrs.batteryLevel),
+            satellites: num(attrs.sat) ?? num(attrs.satellites),
+            protocol,
           },
         };
 
         await this.positionsService.storePosition(conn, String(device.id), (device.vehicle_id as string | null) ?? null, positionData, resolved.tenantId);
 
+        // Alarms carried on the position (SOS, power cut, tamper, jamming, crash ...).
+        for (const alert of traccarAlarmAlerts(attrs.alarm)) {
+          await this.insertAlert(conn, String(device.vehicle_id), alert, { device_id: device.id, lat: pos.latitude, lon: pos.longitude, speed: speedKmh, protocol });
+          this.fleetGateway.emitToTenant(resolved.tenantId, 'fleet_alert', { vehicleId: device.vehicle_id, deviceId: device.id, type: alert.type, severity: alert.severity, timestamp: fixTime.toISOString() });
+        }
+
         // Emit live position to WebSocket
         this.fleetGateway.emitToTenant(resolved.tenantId, 'vehicle_position', {
           vehicleId: device.vehicle_id,
           deviceId: device.id,
-          latitude: pos.latitude,
-          longitude: pos.longitude,
+          latitude: Number(pos.latitude),
+          longitude: Number(pos.longitude),
           speed: speedKmh,
-          bearing: pos.course || 0,
-          ignition: attrs.ignition === true || attrs.ignition === 'true',
-          timestamp: pos.fixTime || new Date().toISOString(),
+          bearing: Number(pos.course) || 0,
+          ignition: ignition ?? false,
+          timestamp: fixTime.toISOString(),
         });
       } catch (err: unknown) {
         this.logger.error(
@@ -233,75 +284,41 @@ export class FleetIngestionController {
   @UseGuards(FleetGatewaySecretGuard)
   @HttpCode(HttpStatus.OK)
   async traccarEvents(
-    @Body() body: TraccarEvent | TraccarEvent[],
+    @Body() body: unknown,
     @Req() req: FastifyRequest,
   ): Promise<{ ok: true }> {
-    const events = Array.isArray(body) ? body : [body];
+    const items = Array.isArray(body) ? body : [body];
 
-    for (const evt of events) {
+    for (const item of items) {
       try {
-        if (!evt.type) continue;
-
-        // We need the IMEI to resolve the tenant. Traccar events include deviceId
-        // (Traccar internal numeric id) but not uniqueId. The position forward includes
-        // uniqueId. For events we look up by Traccar's attributes.deviceUniqueId if present,
-        // otherwise we skip (the position pipeline already handles state changes).
+        const { uniqueId: imei, event: evt, position } = traccarParts(item);
+        if (!evt?.type || !imei) continue;
         const attrs = (evt.attributes || {}) as Record<string, unknown>;
-        const imei =
-          (attrs.deviceUniqueId as string) ||
-          (attrs.uniqueId as string) ||
-          null;
-
-        if (!imei) {
-          this.logger.debug(
-            `Traccar event ${evt.type} skipped — no IMEI in attributes`,
-          );
-          continue;
-        }
+        const alerts = evt.type === 'alarm' ? traccarAlarmAlerts(attrs.alarm) : EVENT_ALERTS[evt.type] ? [EVENT_ALERTS[evt.type]] : [];
+        if (!alerts.length) continue;
 
         const resolved = await this.resolveDeviceByImei(imei);
         if (!resolved) continue;
-
-        const conn = await this.databaseService.getTenantConnectionById(
-          resolved.tenantId,
-        );
-
-        // Look up device and vehicle
+        const conn = await this.databaseService.getTenantConnectionById(resolved.tenantId);
         const deviceRows = await conn.query(
           `SELECT id, vehicle_id, status FROM fleet_gps_devices WHERE id = $1`,
           [resolved.deviceId],
         );
-        if (!deviceRows?.length) continue;
-        const device = deviceRows[0];
-        if (device.status !== 'authorized' || !device.vehicle_id) continue;
+        const device = deviceRows?.[0];
+        if (!device || device.status !== 'authorized' || !device.vehicle_id) continue;
 
-        const severity = EVENT_SEVERITY_MAP[evt.type] || 'info';
-
-        await conn.query(
-          `INSERT INTO fleet_alerts (
-            vehicle_id, device_id, alert_type, severity, message,
-            latitude, longitude, raw_data, company_id, branch_id
-          )
-          SELECT $1, $2, $3, $4, $5, NULL, NULL, $6,
-                 v.company_id, v.branch_id
-          FROM fleet_vehicles v WHERE v.id = $1`,
-          [
-            device.vehicle_id,
-            device.id,
-            evt.type,
-            severity,
-            `Traccar event: ${evt.type}`,
-            JSON.stringify(evt),
-          ],
-        );
-
-        this.fleetGateway.emitToTenant(resolved.tenantId, 'fleet_alert', {
-          vehicleId: device.vehicle_id,
-          deviceId: device.id,
-          type: evt.type,
-          severity,
-          timestamp: evt.serverTime || new Date().toISOString(),
-        });
+        for (const alert of alerts) {
+          await this.insertAlert(conn, String(device.vehicle_id), alert, {
+            device_id: device.id, event: evt.type, lat: position?.latitude ?? null, lon: position?.longitude ?? null,
+          });
+          this.fleetGateway.emitToTenant(resolved.tenantId, 'fleet_alert', {
+            vehicleId: device.vehicle_id,
+            deviceId: device.id,
+            type: alert.type,
+            severity: alert.severity,
+            timestamp: evt.eventTime || evt.serverTime || new Date().toISOString(),
+          });
+        }
       } catch (err: unknown) {
         this.logger.error(
           `Traccar event ingestion error: ${errorMessage(err)}`,
@@ -310,6 +327,24 @@ export class FleetIngestionController {
     }
 
     return { ok: true };
+  }
+
+  /** One open alert of a kind per vehicle per 10 minutes (an alarm repeated by the tracker is one alert). */
+  private async insertAlert(
+    conn: { query: (sql: string, params?: unknown[]) => Promise<any> },
+    vehicleId: string,
+    alert: { type: string; severity: string; message: string },
+    data: Record<string, unknown>,
+  ): Promise<void> {
+    await conn.query(
+      `INSERT INTO fleet_alerts (vehicle_id, alert_type, severity, message, data, company_id, branch_id)
+       SELECT $1, $2, $3::fleet_alert_severity, $4, $5::jsonb, v.company_id, v.branch_id
+         FROM fleet_vehicles v
+        WHERE v.id = $1
+          AND NOT EXISTS (SELECT 1 FROM fleet_alerts a WHERE a.vehicle_id = $1 AND a.alert_type = $2
+                            AND a.acknowledged_at IS NULL AND a.created_at > now() - INTERVAL '10 minutes')`,
+      [vehicleId, alert.type, alert.severity, alert.message, JSON.stringify(data)],
+    );
   }
 
   // ── Generic HTTP push ────────────────────────────────────────────────────

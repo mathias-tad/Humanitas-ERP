@@ -222,3 +222,11 @@ export class FleetOsmandController {
   }
 
 }
+
+/**
+ * The same OsmAnd endpoint under the API prefix: GET/POST /api/v1/fleet/tracker/osmand.
+ * The mobile app's phone tracker sends here, so it reaches the server wherever the API does
+ * (behind the same proxy, domain and TLS); hardware OsmAnd devices keep /fleet/osmand or Traccar.
+ */
+@Controller('fleet/tracker/osmand')
+export class FleetPhoneTrackerController extends FleetOsmandController {}

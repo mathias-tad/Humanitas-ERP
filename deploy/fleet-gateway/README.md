@@ -1,123 +1,86 @@
-# Fleet Gateway — Traccar GPS Tracking Server
+# Fleet GPS gateway (Traccar)
 
-The Fleet Gateway uses [Traccar](https://www.traccar.org/) to receive raw GPS data from
-hardware trackers over TCP/UDP and forward parsed positions to the Humanitas ERP backend.
+Hardware trackers of every model Traccar supports (200+ protocols) send to this server; Traccar
+decodes them and forwards each position and alarm as JSON to the ERP. The ERP stores the data,
+derives trips, alerts and geofences, and decides which company owns each device.
 
-## Quick Start
+```
+Tracker --TCP/UDP--> Traccar (this compose, host network) --HTTP JSON--> tenant API 127.0.0.1:5002
+                                                                          /api/v1/fleet/gateway/traccar/*
+Phone (Humanitas app) --HTTPS--> /api/v1/fleet/tracker/osmand (no gateway needed)
+```
+
+## 1. Secret (once)
+
+Add a long random value to the ERP `.env` on the server and restart the tenant API:
 
 ```bash
-# 1. Set the shared secret (must match the ERP backend .env)
-export FLEET_GATEWAY_SECRET="your-secret-here"
+echo "FLEET_GATEWAY_SECRET=$(openssl rand -hex 32)" >> .env      # in the ERP folder
+docker compose up -d tenant-api
+```
 
-# 2. Start Traccar
+Without it the ERP refuses every forwarded position (fail closed).
+
+## 2. Start the gateway
+
+```bash
+cd deploy/fleet-gateway
+cp ../../.env .env            # or: export FLEET_GATEWAY_SECRET=... (same value)
 docker compose -f docker-compose.fleet-gateway.yml up -d
-
-# 3. Verify
-curl http://127.0.0.1:8082/api/server
+docker logs -f humanitas-traccar      # "Started server ... teltonika ... 5027" etc.
 ```
 
-## Architecture
+## 3. Firewall
 
-```
-GPS Hardware ──TCP/UDP──▶ Traccar ──HTTP JSON──▶ ERP Backend (fleet/gateway/traccar/*)
-                          (decode)                (store, alert, trip, geofence)
-```
-
-Traccar decodes the proprietary binary protocols spoken by GPS hardware and forwards every
-position and event as JSON to the ERP ingestion endpoints. The ERP backend is the canonical
-data store; Traccar keeps only 7 days of history for debugging.
-
-## Common Brand Ports
-
-| Brand / Protocol | Default Port | Notes |
-|---|---|---|
-| Coban GPS103 | 5001 | TK103 clones |
-| TK103 | 5002 | |
-| Queclink GL200 | 5004 | |
-| H02 | 5013 | Sinotrack, SinoTrack |
-| GT06 / Concox | 5023 | JM-VL series, Wetrack |
-| Teltonika | 5027 | FMB/FMC/FMM series |
-| Meitrack | 5020 | |
-| Ruptela | 5046 | |
-| OsmAnd (app) | 5055 | Also handled directly by ERP at /fleet/osmand |
-| TopFlyTech | 5047 | |
-
-## Firewall Rules
-
-Open the ports for the brands you use. Example for UFW (Linux):
+Open the ports of the models you use (TCP, and UDP for models that send UDP), or the whole range:
 
 ```bash
-# Teltonika
-sudo ufw allow 5027/tcp
-sudo ufw allow 5027/udp
-
-# GT06 / Concox
-sudo ufw allow 5023/tcp
-sudo ufw allow 5023/udp
-
-# Coban
-sudo ufw allow 5001/tcp
-sudo ufw allow 5001/udp
-
-# H02
-sudo ufw allow 5013/tcp
-sudo ufw allow 5013/udp
-
-# OsmAnd (Traccar's built-in OsmAnd listener)
-sudo ufw allow 5055/tcp
+sudo ufw allow 5004:5250/tcp && sudo ufw allow 5004:5250/udp
+sudo ufw allow 6001:6011/tcp && sudo ufw allow 6001:6011/udp
 ```
 
-For Windows Firewall (PowerShell):
+Ports 5001, 5002, 5003, 5010 and 5011 belong to the ERP services and stay closed; their
+protocols listen on 6001, 6002, 6003, 6010 and 6011.
 
-```powershell
-New-NetFirewallRule -DisplayName "Traccar Teltonika" -Direction Inbound -Protocol TCP -LocalPort 5027 -Action Allow
-New-NetFirewallRule -DisplayName "Traccar Teltonika UDP" -Direction Inbound -Protocol UDP -LocalPort 5027 -Action Allow
-```
-
-## SMS Configuration
-
-Some trackers need an SMS to configure the server address. Common examples:
-
-### Teltonika FMB series
-Configured via Teltonika Configurator software (USB), not SMS.
-
-### Coban TK103 / GPS103
-```
-begin123456        # Initialize (default password: 123456)
-adminip123456 YOUR_SERVER_IP 5001  # Set server
-```
-
-### Concox / GT06
-```
-SERVER,1,YOUR_SERVER_IP,5023,0#    # Set server (TCP)
-TIMER,10#                           # Set reporting interval to 10 seconds
-```
-
-### Sinotrack ST-901 (H02)
-```
-804{password} {YOUR_SERVER_IP} {5013}  # Set IP and port
-805{password} {10}                      # Set upload interval (seconds)
-```
-
-## OsmAnd App (Direct)
-
-The ERP backend also accepts OsmAnd protocol directly at `/fleet/osmand`
-(no Traccar needed for phone-based tracking):
-
-1. Install OsmAnd app on Android/iOS
-2. Settings > Plugins > Trip recording > Online tracking
-3. Set URL: `https://your-erp-domain/fleet/osmand?id={deviceId}&lat={lat}&lon={lon}&timestamp={timestamp}&speed={speed}&bearing={bearing}&altitude={altitude}&batt={batt}`
-4. Replace `{deviceId}` with the device IMEI registered in the ERP
-
-## Environment Variables
-
-| Variable | Description | Default |
+| Model | Protocol | Port |
 |---|---|---|
-| `FLEET_GATEWAY_SECRET` | Shared secret for Traccar-to-ERP authentication | (required) |
+| Teltonika FMB/FMC/FMM/FMT | teltonika | 5027 |
+| Concox / Jimi GT06, JM-VL, Wetrack, X3 | gt06 | 5023 |
+| SinoTrack / H02 (ST-901, ST-906) | h02 | 5013 |
+| Coban GPS103, TK103B, GPS303 | gps103 | 6001 |
+| TK103 / TK102 clones | tk103 | 6002 |
+| Queclink GL/GV | gl200 | 5004 |
+| Meitrack | meitrack | 5020 |
+| Ruptela | ruptela | 5046 |
+| Suntech | suntech | 6011 |
+| Topflytech | topflytech | 5047 |
+| JT808 / Huabao | huabao | 5015 |
+| Galileosky | galileo | 5034 |
+| Traccar Client / OsmAnd app | osmand | 5055 |
+| Any other model | see https://www.traccar.org/devices/ | its default port |
 
-## Troubleshooting
+## 4. Configure a tracker
 
-- **Device not connecting**: Check firewall, verify port matches the device protocol
-- **Positions not forwarding**: Check Traccar logs at `./logs/tracker-server.log`
-- **ERP rejecting positions**: Verify `FLEET_GATEWAY_SECRET` matches between Traccar and ERP `.env`
-- **Web UI not accessible**: It binds to 127.0.0.1 only; use SSH tunnel for remote access
+By SMS or the vendor's configurator: server = the server's public IP (not a Cloudflare-proxied
+name: trackers speak raw TCP), port = the table above, the data APN of the SIM's carrier (ask the carrier),
+reporting interval 10-30 s while moving, data (GPRS) mode on.
+
+## 5. In the ERP
+
+Fleet -> GPS devices:
+- the tracker appears in **Unclaimed** (IMEI masked) after its first message: **Claim** it by typing
+  or scanning its IMEI, or
+- **Add device** before it connects (IMEI, model, SIM), then
+- **Authorize** and **Bind** it to a vehicle: positions, trips and alarms start at once.
+
+## Check
+
+```bash
+# A position as Traccar forwards it (unknown IMEI -> listed in Unclaimed):
+curl -s -X POST http://127.0.0.1:5002/api/v1/fleet/gateway/traccar/positions \
+  -H "Content-Type: application/json" -H "X-Fleet-Gateway-Secret: $FLEET_GATEWAY_SECRET" \
+  -d '{"position":{"protocol":"teltonika","latitude":9.03,"longitude":38.76,"speed":0,"course":0,"fixTime":"2026-12-14T08:00:00Z","valid":true,"attributes":{}},"device":{"uniqueId":"352093081234568"}}'
+```
+
+The optional Node decoders in `humanitas_backend/fleet-gateway` (Teltonika, GT06) are not needed
+with Traccar; do not run both on the same ports.

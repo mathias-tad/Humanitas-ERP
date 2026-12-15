@@ -4,6 +4,7 @@ const invoicingFiles = {
   ...import.meta.glob('../components/invoicing/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }),
   ...import.meta.glob('../pages/invoicing/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }),
   ...import.meta.glob('../hooks/useInvoicing.ts', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob('../hooks/useVendorBills.ts', { query: '?raw', import: 'default', eager: true }),
 } as Record<string, string>;
 
 const inventoryFiles = {
@@ -64,6 +65,14 @@ describe('module import boundaries (AGENTS.md rule 30)', () => {
 
   it('inventory never imports purchasing', () => {
     expect(findDisallowedImports(inventoryFiles, /(?:^|\/)(?:usePurchasing|purchasing|purchase-stock)(?:\/|$)/i)).toEqual([]);
+  });
+
+  it('invoicing never imports purchasing (the bridge plugs in through slots)', () => {
+    expect(findDisallowedImports(invoicingFiles, /(?:^|\/)(?:usePurchasing|purchasing|purchase-invoicing|usePurchaseBills)(?:\/|$)/i)).toEqual([]);
+  });
+
+  it('purchasing never imports the vendor bills', () => {
+    expect(findDisallowedImports(purchasingFiles, /useVendorBills|purchase-invoicing/i)).toEqual([]);
   });
 
   it('sales never imports inventory', () => {

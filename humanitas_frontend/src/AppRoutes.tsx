@@ -200,6 +200,8 @@ const VendorPricesPage = lazy(() => import("./pages/purchasing/VendorPricesPage"
 const PurchaseSettingsPage = lazy(() => import("./pages/purchasing/PurchaseSettingsPage"));
 const InvoicesPage = lazy(() => import("./pages/invoicing/InvoicesPage"));
 const InvoicePage = lazy(() => import("./pages/invoicing/InvoicePage"));
+const VendorBillsPage = lazy(() => import("./pages/invoicing/VendorBillsPage"));
+const VendorBillPage = lazy(() => import("./pages/invoicing/VendorBillPage"));
 const InvoicingSettingsPage = lazy(() => import("./pages/invoicing/InvoicingSettingsPage"));
 const InvoicePrintPage = lazy(() => import("./pages/invoicing/InvoicePrintPage"));
 const PaymentPrintPage = lazy(() => import("./pages/invoicing/InvoicePrintPage").then((m) => ({ default: m.PaymentPrintPage })));
@@ -785,6 +787,9 @@ function AppRoutes() {
         <Route path="/invoicing/credit-notes" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicesPage tab="credit_notes" /></PermissionRoute>} />
         <Route path="/invoicing/invoices/new" element={<PermissionRoute module="invoicing" permission="create_invoices"><InvoicePage /></PermissionRoute>} />
         <Route path="/invoicing/invoices/:id" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicePage /></PermissionRoute>} />
+        <Route path="/invoicing/bills" element={<PermissionRoute module="invoicing" permission="view_vendor_bills"><VendorBillsPage /></PermissionRoute>} />
+        <Route path="/invoicing/bills/new" element={<PermissionRoute module="invoicing" permission="create_vendor_bills"><VendorBillPage /></PermissionRoute>} />
+        <Route path="/invoicing/bills/:id" element={<PermissionRoute module="invoicing" permission="view_vendor_bills"><VendorBillPage /></PermissionRoute>} />
         <Route path="/invoicing/settings" element={<PermissionRoute module="invoicing" permission="view_invoicing_settings"><InvoicingSettingsPage /></PermissionRoute>} />
         <Route path="/invoicing/invoices/:id/print" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicePrintPage /></PermissionRoute>} />
         <Route path="/invoicing/payments/:id/print" element={<PermissionRoute module="invoicing" permission="view_invoices"><PaymentPrintPage /></PermissionRoute>} />

@@ -19,6 +19,8 @@ export interface SlotProps {
   'sales.order.line.stock': { productId: string | null; quantity: number; warehouseId?: string | null; productType?: string | null; counted?: boolean };
   /** Panels beside a purchase order's lines (the Purchasing-Inventory bridge adds Receipts). */
   'purchasing.order.panels': { orderId: string; state: string };
+  /** Panels beside a vendor bill (the Purchasing-Invoicing bridge adds the 3-way match). */
+  'invoicing.bill.panels': { billId: string; state: string; sourceModel: string | null };
   /** Buttons for the products selected on the Replenishment page (Purchasing adds "Create requests for quotation"). */
   'inventory.replenishment.actions': { needs: { product_id: string; quantity: number; warehouse_id?: string | null }[]; onDone?: () => void };
 }

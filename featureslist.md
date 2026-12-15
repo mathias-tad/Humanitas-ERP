@@ -14,7 +14,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 0. System Architecture & Core | 75 | 75 | 0 | 100% |
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
-| 3. Purchasing & Vendor Management | 45 | 8 | 37 | 18% |
+| 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
@@ -47,7 +47,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 33. MCP & Open AI Connectivity | 10 | 0 | 10 | 0% |
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
-| 36. Fleet Management, GPS Telematics & Vehicle Rental | 74 | 24 | 50 | 32% |
+| 36. Fleet Management, GPS Telematics & Vehicle Rental | 76 | 26 | 50 | 34% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 26 | 35 | 43% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1464** | **744** | **720** | **51%** |
+| **TOTAL** | **1479** | **749** | **730** | **51%** |
 
 ---
 
@@ -325,18 +325,31 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] 1-Click generation from approved PRs or winning RFQs.
   - [ ] Multi-currency POs with fixed exchange rates.
   - [x] Purchase order / request PDF (A4, Amharic and English) and lifecycle `Draft` -> `Sent` -> (`To approve`) -> `Confirmed` -> `Received` -> `Locked`, on web and mobile.
-  - [ ] `Billed` status and closing from vendor bills (needs Vendor Bills).
+  - [x] `Billed` status from vendor bills: Waiting bills / Fully billed, billed quantity per line, billed and still-to-pay amounts on the order (web + mobile); an order with posted bills cannot be cancelled.
   - [x] Order approval from an amount (Purchasing Settings) with a To approve queue; Ethiopian VAT / turnover tax per line; payment terms from the vendor.
 - [ ] **Goods Receipt Notes (GRN)**:
   - [ ] Warehouse receipt recording with barcode/QR verification.
   - [x] Partial receipt support with back-order tracking (receipt made on confirmation through the Purchasing-Inventory bridge, received quantities on the order).
   - [ ] Quality inspection check before stock is moved to available inventory.
 - [ ] **Vendor Bills & Automated 3-Way Matching**:
-  - [ ] **3-Way Matching Engine**: Validates quantities and prices across `PO` == `GRN` == `Vendor Bill`.
+  - [x] **3-Way Matching Engine**: Validates quantities and prices across `PO` == `GRN` == `Vendor Bill`. Create bill on a confirmed order bills goods as received (as ordered without Inventory) and services as ordered; posting checks each line's price against the order and its quantity against what arrived and other bills; a bill that differs is posted only when the differences are accepted (listed on the bill, Differences tab).
+  - [x] Vendor bills in Invoicing (web + mobile): bill reference (never twice per vendor), VAT or turnover tax per line, tax withheld, BILL numbering, payments to vendors (BPAY) by transfer, cheque, CPO or mobile money, payable and overdue totals, CSV export.
   - [ ] Price variance tolerance flags and invoice approval workflows.
 - [ ] **Landed Cost Distribution**:
   - [ ] Add shipping freight, customs duties, and insurance to purchase receipts.
   - [ ] Pro-rata landed cost allocation by item value, weight, or volume to update real inventory cost.
+- [ ] **Import Purchases (foreign vendors)**:
+  - [ ] Local or import purchase per order: foreign vendor, order currency (USD, EUR, CNY …) with the rate used, Incoterms (EXW, FOB, CFR, CIF, DAP), port of loading, port of discharge (Djibouti, Berbera) and final destination (Modjo, Kality, Semera dry port or the warehouse).
+  - [ ] Proforma invoice from the vendor (number, date, validity, file) on the order, used for the forex request and the LC.
+  - [ ] Forex and payment: NBE/bank forex request and approval tracking, letter of credit (bank, LC number, amount, margin deposit, expiry, amendments), CAD or TT advance payments, bank charges; exchange rate at LC opening, payment and customs; realised exchange gain or loss to Accounting.
+  - [ ] Import documents with a checklist per order: import permit, commercial invoice, packing list, bill of lading or airway bill, certificate of origin, marine insurance certificate, and EFDA or standards (IES) certificates where the product needs them; files, numbers and expiry dates.
+  - [ ] Shipments per order (partial shipments): containers, vessel or flight, ETA, milestones (ordered, shipped, arrived at port, in transit, at dry port, customs cleared, received) with late alerts; goods in transit valued until received.
+  - [ ] Customs clearance: declaration number (ECC electronic single window), clearing agent, HS code per product, customs duty, excise, import VAT 15%, surtax, withholding on imports and port, scanning and storage fees; duty payments recorded, import VAT kept as input VAT.
+  - [ ] Landed cost from the import: freight (sea, Djibouti–Addis rail or truck), insurance, LC and bank charges, duties (not recoverable VAT), clearing and transit fees, demurrage and detention, spread over the received items by value, weight, volume or quantity into the product cost; landed cost per unit on the receipt.
+  - [ ] Receipt from the dry port into the warehouse with shortage and damage recording and insurance claims.
+  - [ ] Vendor bill in the order currency matched to the order and receipts, settled against the LC or advance payments.
+  - [ ] Reports: import pipeline by stage, forex and LC status, duties paid per period, landed cost analysis per product and shipment, import versus local purchase cost.
+  - [ ] Mobile: shipment milestones and photos of documents and containers from the port or dry port.
 - [ ] **Debit Notes & Purchase Returns**:
   - [ ] RMA and return workflows with auto-generation of Debit Notes against vendor credit.
 - [ ] **Purchasing Reports**:
@@ -1570,6 +1583,8 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **GPS devices & telematics gateway**:
   - [x] Device claim flow (multi-tenant): a tracker that sends data first appears live in Unclaimed with its IMEI masked; a company claims it by typing or scanning the full IMEI (or a phone's QR code), authorizes it, then binds it to a vehicle; one company per device, the list disappears for others after a claim; status and last seen like biometric devices.
   - [x] Phone as a tracker: the mobile app sends the phone's position every 15 seconds while switched on (location permission asked); the phone is claimed and bound like any tracker.
+  - [x] Add a device by hand (web and app): IMEI typed or scanned, name, tracker model with the port it sends to, SIM number and carrier, notes, authorize at once.
+  - [x] Every Traccar tracker model through one gateway (deploy/fleet-gateway): positions with knots converted, ignition, fuel, battery and satellites; tracker alarms (SOS, power cut, tamper, jamming, crash, fuel drop ...) become alerts once per 10 minutes.
   - [ ] Device registry: IMEI, serial, model, firmware, SIM (carrier, number, data plan), install date, assigned vehicle; status active/inactive/fault.
   - [x] Ingestion gateway for 200+ tracker protocols through Traccar (Apache 2.0) or direct decoders (Teltonika, Concox/GT06, Queclink, Coban, SinoTrack, Ruptela, phone apps via OsmAnd); shares the IoT hub (§43).
   - [ ] Device health: network (4G/3G/2G), GNSS constellations in use (GPS/GLONASS/Galileo/BeiDou), satellites, backup battery, last message, reporting interval setting, OTA/FOTA firmware update status.

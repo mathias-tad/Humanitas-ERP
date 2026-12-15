@@ -245,6 +245,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Purchase Orders", url: "/purchasing/orders", icon: ShoppingCart },
         { title: "To Approve", url: "/purchasing/to-approve", icon: Shield, permissions: ["approve_purchase_orders"] },
         { title: "To Receive", url: "/purchasing/to-receive", icon: Boxes },
+        { title: "Vendor Bills", url: "/invoicing/bills", icon: Receipt, permissions: ["view_vendor_bills"] },
       ],
     },
     {
@@ -298,6 +299,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Returns (RMA)", url: "/sales/returns", icon: RotateCcw, permissions: ["view_returns"] },
         { title: "Invoices", url: "/invoicing/invoices", icon: Receipt, permissions: ["view_invoices"] },
         { title: "Credit Notes", url: "/invoicing/credit-notes", icon: RotateCcw, permissions: ["view_invoices"] },
+        { title: "Vendor Bills", url: "/invoicing/bills", icon: Receipt, permissions: ["view_vendor_bills"] },
       ],
     },
     {

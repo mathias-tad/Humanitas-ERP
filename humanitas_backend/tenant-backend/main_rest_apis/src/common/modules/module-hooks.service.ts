@@ -60,6 +60,26 @@ export interface HookEvents {
     sourceModel: string | null; sourceId: string | null;
   };
   /**
+   * A vendor bill was created, changed, posted, reset, cancelled, deleted or paid (Invoicing).
+   * sourceModel/sourceId name the document it was made from (Purchasing: an order), so the module
+   * that made it can follow it (billed quantities).
+   */
+  'vendor_bill.changed': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection; billId: string;
+    change: 'created' | 'updated' | 'posted' | 'reset' | 'cancelled' | 'deleted' | 'paid' | 'payment_cancelled';
+    sourceModel: string | null; sourceId: string | null;
+  };
+  /**
+   * A vendor bill is about to be posted (veto; Invoicing). The module that made it checks it against
+   * its document (Purchasing: the 3-way match with the order and its receipts), adds what differs to
+   * `differences`, and refuses unless the person accepted the differences.
+   */
+  'vendor_bill.post': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection; billId: string; sourceModel: string | null; sourceId: string | null;
+    lines: { id: string; name: string; product_id: string | null; source_line_id: string | null; quantity: number; unit_price: number; discount_percent: number }[];
+    acceptDifferences: boolean; differences: string[];
+  };
+  /**
    * A transfer is about to be marked done (veto; Inventory). The Sales <-> Inventory bridge refuses
    * to ship an order's goods when the customer has overdue invoices and the company blocks it.
    */

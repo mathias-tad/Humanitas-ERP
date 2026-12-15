@@ -639,7 +639,7 @@ export default function SalesOrderPage() {
         </div>
 
         <div className="space-y-4">
-          {panels.map((p) => <p.Component key={p.id} orderId={o!.id} state={o!.state} />)}
+          {o && panels.map((p) => <p.Component key={p.id} orderId={o.id} state={o.state} />)}
           {o && !panels.some((p) => p.id === 'sale_stock.deliveries') && (state === 'sale' || state === 'done') && (
             <div className="rounded-lg border p-4 text-sm text-muted-foreground">Deliveries appear here when the company uses Inventory.</div>
           )}

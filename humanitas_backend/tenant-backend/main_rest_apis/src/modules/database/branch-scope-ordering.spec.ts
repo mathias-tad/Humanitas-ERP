@@ -49,6 +49,8 @@ const SCOPE_MIGRATIONS = [
   '20261211000201_subscriptions_scope.sql',
   // Humanitas-ERP only (Purchasing and its Inventory bridge).
   '20261211000302_purchasing_scope.sql',
+  // Humanitas-ERP only (vendor bills).
+  '20261213000602_vendor_bills_scope.sql',
   // Humanitas-ERP only (Fleet Management).
   '20261214000103_fleet_scope.sql',
 ];

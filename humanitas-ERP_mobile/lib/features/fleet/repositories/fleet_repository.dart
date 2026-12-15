@@ -179,6 +179,16 @@ class FleetRepository {
     }
   }
 
+  /// Add a device by hand (IMEI, model, SIM); returns its id. It is registered to this company at once.
+  Future<String> addGpsDevice(Map<String, dynamic> data) async {
+    try {
+      final res = await _apiClient.dio.post('/fleet/gps-devices', data: data);
+      return (res.data as Map<String, dynamic>)['id'] as String;
+    } on DioException catch (e) {
+      _fail(e, 'Could not add the device');
+    }
+  }
+
   Future<GpsDevice> authorizeDevice(String id) async {
     try {
       final res = await _apiClient.dio.post('/fleet/devices/$id/authorize');

@@ -11,6 +11,7 @@ import '../../../core/providers/auth_provider.dart';
 import '../models/purchase_models.dart';
 import '../providers/purchasing_providers.dart';
 import '../services/purchase_order_pdf_builder.dart';
+import '../../purchase_invoicing/purchase_bills_section.dart';
 import 'purchase_alternatives_section.dart';
 
 final _dateFmt = DateFormat('d MMM y');
@@ -358,6 +359,7 @@ class _PurchaseOrderDetailScreenState extends ConsumerState<PurchaseOrderDetailS
                   pickVendor: _pickVendor,
                   onChanged: () => ref.invalidate(purchaseDetailProvider(widget.id)),
                 ),
+                if (isPurchaseConfirmed(o.state)) PurchaseBillsSection(orderId: widget.id),
                 if (showReceipts) ...[
                   const SizedBox(height: 16),
                   Text('Receipts', style: Theme.of(context).textTheme.titleMedium),

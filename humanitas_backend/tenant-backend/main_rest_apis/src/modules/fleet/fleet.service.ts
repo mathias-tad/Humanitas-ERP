@@ -791,10 +791,10 @@ export class FleetService {
     const company = (dto.company_id as string) ?? defaultRecordCompany(scope) ?? null;
     const branch = (dto.branch_id as string) ?? defaultRecordBranch(scope);
     const [row] = await conn.query(
-      `INSERT INTO fleet_gps_devices (imei, serial, model, protocol, sim_number, sim_carrier, reporting_interval_seconds, company_id, branch_id)
-       VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 300), $8, $9) RETURNING *`,
+      `INSERT INTO fleet_gps_devices (imei, serial, model, protocol, sim_number, sim_carrier, reporting_interval_seconds, name, notes, company_id, branch_id)
+       VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 300), $8, $9, $10, $11) RETURNING *`,
       [dto.imei, blank(dto.serial), blank(dto.model), dto.protocol ?? 'osmand', blank(dto.sim_number), blank(dto.sim_carrier),
-        dto.reporting_interval_seconds ?? null, company, branch],
+        dto.reporting_interval_seconds ?? null, blank(dto.name), blank(dto.notes), company, branch],
     );
     return row;
   }

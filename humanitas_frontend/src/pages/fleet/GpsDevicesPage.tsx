@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { LoadMore } from "@/components/platform/InfiniteList";
 import { PageHeader } from "@/components/design-system/PageHeader";
 import { BarcodeScanDialog } from "@/components/platform/BarcodeScanDialog";
+import { AddGpsDeviceDialog } from "./AddGpsDeviceDialog";
 import {
   useGpsDevices,
   useUnclaimedDevices,
@@ -54,6 +55,7 @@ import {
   Loader2,
   Server,
   Trash2,
+  Plus,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
@@ -72,6 +74,7 @@ export default function GpsDevicesPage() {
   const [claimOpen, setClaimOpen] = useState(false);
   const [claimImei, setClaimImei] = useState("");
   const [scanOpen, setScanOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [bindOpen, setBindOpen] = useState(false);
   const [bindDeviceId, setBindDeviceId] = useState<string | null>(null);
   const [bindVehicleId, setBindVehicleId] = useState("");
@@ -206,9 +209,14 @@ export default function GpsDevicesPage() {
         description="Manage GPS tracking devices for your fleet"
         actions={
           hasPermission("create_gps_devices") ? (
-            <Button size="sm" onClick={() => { setClaimImei(""); setClaimOpen(true); }} title="Claim a new GPS device by IMEI">
-              <Radio className="mr-1.5 h-4 w-4" /> Claim Device
-            </Button>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setAddOpen(true)} title="Add a GPS device by hand before it connects">
+                <Plus className="mr-1.5 h-4 w-4" /> Add Device
+              </Button>
+              <Button size="sm" onClick={() => { setClaimImei(""); setClaimOpen(true); }} title="Claim a new GPS device by IMEI">
+                <Radio className="mr-1.5 h-4 w-4" /> Claim Device
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -223,7 +231,7 @@ export default function GpsDevicesPage() {
         </CardHeader>
         <CardContent className="px-4 pb-3">
           <p className="text-xs text-muted-foreground">
-            Configure your GPS devices to connect to your tenant gateway. Contact support for connection details per protocol (Teltonika, Concox, Queclink).
+            Trackers of every model (Teltonika, Concox/GT06, Coban, SinoTrack, Queclink, Meitrack, Ruptela, JT808 and 200+ more) send to this server's public IP on the port of their model; Add Device shows the port. A tracker that connects before it is added appears in Unclaimed.
           </p>
         </CardContent>
       </Card>
@@ -331,6 +339,8 @@ export default function GpsDevicesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AddGpsDeviceDialog open={addOpen} onOpenChange={setAddOpen} canAuthorize={hasPermission("authorize_gps_devices")} />
 
       {/* Barcode scan dialog */}
       <BarcodeScanDialog
