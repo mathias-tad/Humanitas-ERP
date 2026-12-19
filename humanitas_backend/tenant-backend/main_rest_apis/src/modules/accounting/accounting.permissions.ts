@@ -1,0 +1,31 @@
+/**
+ * Accounting permissions — one permission per action (AGENTS.md rule 27). Registered in
+ * roles.service.ts (role defaults) and permission-catalog.ts (Access Control page).
+ */
+export const ACCOUNTING_PERMISSIONS = {
+  /** See the chart of accounts, journals and journal entries. */
+  view: 'view_accounting',
+  manage_accounts: 'manage_chart_of_accounts',
+  manage_journals: 'manage_accounting_journals',
+  create_entries: 'create_journal_entries',
+  post_entries: 'post_journal_entries',
+  reverse_entries: 'reverse_journal_entries',
+  /** Delete a draft entry that was never posted. */
+  delete_entries: 'delete_journal_entries',
+  view_reports: 'view_accounting_reports',
+  export_reports: 'export_accounting_reports',
+  /** Start date, lock date, fiscal year, default accounts, chart setup. */
+  settings: 'manage_accounting_settings',
+  /** Post documents from Invoicing (and later other modules) now. */
+  sync: 'run_accounting_sync',
+} as const;
+
+const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
+const P = ACCOUNTING_PERMISSIONS;
+
+export const ALL_ACCOUNTING_PERMISSIONS: string[] = values(P);
+/** Locking periods, changing the setup and deleting drafts stay with administrators. */
+export const ACCOUNTING_ADMIN_ONLY_PERMISSIONS: string[] = [P.settings, P.delete_entries, P.manage_accounts];
+export const ACCOUNTING_MANAGER_PERMISSIONS: string[] = ALL_ACCOUNTING_PERMISSIONS.filter((p) => !ACCOUNTING_ADMIN_ONLY_PERMISSIONS.includes(p));
+/** Employees get nothing in Accounting by default. */
+export const ACCOUNTING_EMPLOYEE_PERMISSIONS: string[] = [];

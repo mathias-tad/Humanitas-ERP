@@ -51,6 +51,7 @@ const LISTS = [
   '20261214000103_fleet_scope.sql',
   // Humanitas-ERP only (module notifications).
   '20261215000101_module_notifications_scope.sql',
+  '20261219000101_accounting_scope.sql',
 ];
 
 const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();

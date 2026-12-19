@@ -531,6 +531,18 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "retry_einvoices", label: "Re-send Documents to MoR", group: "E-invoicing (MoR)", module: "invoicing" },
   { id: "cancel_einvoices", label: "Cancel Registered Documents at MoR", group: "E-invoicing (MoR)", module: "invoicing" },
   { id: "view_einvoicing_audit", label: "View the MoR Exchange Log", group: "E-invoicing (MoR)", module: "invoicing" },
+  // Accounting
+  { id: "view_accounting", label: "View Chart of Accounts, Journals and Entries", group: "Accounting", module: "accounting" },
+  { id: "manage_chart_of_accounts", label: "Add, Edit and Archive Accounts", group: "Accounting", module: "accounting" },
+  { id: "manage_accounting_journals", label: "Add and Edit Journals", group: "Accounting", module: "accounting" },
+  { id: "create_journal_entries", label: "Create Draft Journal Entries", group: "Accounting", module: "accounting" },
+  { id: "post_journal_entries", label: "Post Journal Entries", group: "Accounting", module: "accounting" },
+  { id: "reverse_journal_entries", label: "Reverse Posted Journal Entries", group: "Accounting", module: "accounting" },
+  { id: "delete_journal_entries", label: "Delete Never-Posted Draft Entries", group: "Accounting", module: "accounting" },
+  { id: "view_accounting_reports", label: "View Trial Balance, General Ledger and Partner Balances", group: "Accounting", module: "accounting" },
+  { id: "export_accounting_reports", label: "Export Accounting Reports", group: "Accounting", module: "accounting" },
+  { id: "manage_accounting_settings", label: "Accounting Settings: Start Date, Lock Date, Fiscal Year, Default Accounts", group: "Accounting", module: "accounting" },
+  { id: "run_accounting_sync", label: "Post Documents from Other Modules Now", group: "Accounting", module: "accounting" },
   // Fleet Vehicles
   { id: "view_vehicles", label: "View Vehicles", group: "Fleet Vehicles", module: "fleet" },
   { id: "create_vehicles", label: "Create Vehicles", group: "Fleet Vehicles", module: "fleet" },

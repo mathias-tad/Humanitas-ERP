@@ -1,0 +1,106 @@
+/**
+ * Ready chart of accounts for an Ethiopian company (VAT, turnover tax, excise, withholding,
+ * pension), with the default accounts the posting rules use and the standard journals.
+ * Account types follow IFRS statement groups, so the statements can be built from them.
+ * A company can rename, add and archive accounts after setup; the template is only a start,
+ * to be reviewed by the company's accountant.
+ */
+import type { AccountType, JournalType } from './accounting.rules';
+
+export interface TemplateAccount {
+  code: string;
+  name: string;
+  type: AccountType;
+  reconcile?: boolean;
+}
+
+export const ET_CHART: TemplateAccount[] = [
+  // Assets
+  { code: '1010', name: 'Cash on hand', type: 'asset_cash' },
+  { code: '1020', name: 'Bank', type: 'asset_cash' },
+  { code: '1030', name: 'Mobile money (Telebirr, M-Pesa)', type: 'asset_cash' },
+  { code: '1100', name: 'Accounts receivable', type: 'asset_receivable', reconcile: true },
+  { code: '1150', name: 'VAT withheld by customers', type: 'asset_current' },
+  { code: '1160', name: 'Income tax withheld by customers', type: 'asset_current' },
+  { code: '1200', name: 'Inventory', type: 'asset_current' },
+  { code: '1300', name: 'VAT receivable (input VAT)', type: 'asset_current' },
+  { code: '1400', name: 'Prepayments and advances to suppliers', type: 'asset_prepayments' },
+  { code: '1500', name: 'Property, plant and equipment', type: 'asset_fixed' },
+  { code: '1590', name: 'Accumulated depreciation', type: 'asset_fixed' },
+  { code: '1600', name: 'Intangible assets', type: 'asset_non_current' },
+  { code: '1990', name: 'Suspense', type: 'asset_current' },
+  // Liabilities
+  { code: '2100', name: 'Accounts payable', type: 'liability_payable', reconcile: true },
+  { code: '2200', name: 'VAT payable (output VAT)', type: 'liability_current' },
+  { code: '2210', name: 'Turnover tax payable', type: 'liability_current' },
+  { code: '2220', name: 'Excise tax payable', type: 'liability_current' },
+  { code: '2230', name: 'Withholding tax payable', type: 'liability_current' },
+  { code: '2240', name: 'Income tax payable', type: 'liability_current' },
+  { code: '2300', name: 'Salaries payable', type: 'liability_current' },
+  { code: '2310', name: 'Pension contributions payable', type: 'liability_current' },
+  { code: '2320', name: 'Employee income tax payable', type: 'liability_current' },
+  { code: '2400', name: 'Customer advances and store credit', type: 'liability_current' },
+  { code: '2500', name: 'Long-term loans', type: 'liability_non_current' },
+  // Equity
+  { code: '3100', name: 'Share capital', type: 'equity' },
+  { code: '3200', name: 'Retained earnings', type: 'equity' },
+  { code: '3900', name: 'Current year earnings', type: 'equity_unaffected' },
+  // Income
+  { code: '4100', name: 'Sales', type: 'income' },
+  { code: '4200', name: 'Services', type: 'income' },
+  { code: '4300', name: 'Rental income', type: 'income' },
+  { code: '4900', name: 'Other income', type: 'income_other' },
+  // Cost of revenue and expenses
+  { code: '5100', name: 'Cost of goods sold', type: 'expense_direct_cost' },
+  { code: '6100', name: 'Purchases and general expenses', type: 'expense' },
+  { code: '6200', name: 'Salaries and wages', type: 'expense' },
+  { code: '6210', name: 'Pension contribution (employer)', type: 'expense' },
+  { code: '6300', name: 'Rent', type: 'expense' },
+  { code: '6400', name: 'Utilities and communication', type: 'expense' },
+  { code: '6500', name: 'Vehicle and fuel expenses', type: 'expense' },
+  { code: '6600', name: 'Depreciation', type: 'expense_depreciation' },
+  { code: '6700', name: 'Bank charges', type: 'expense' },
+  { code: '6800', name: 'Foreign exchange differences', type: 'expense' },
+  { code: '6900', name: 'Other expenses', type: 'expense' },
+];
+
+/** The accounts the posting rules use, by key (account_defaults). */
+export const DEFAULT_ACCOUNT_KEYS = {
+  receivable: '1100',
+  payable: '2100',
+  income: '4100',
+  expense: '6100',
+  vat_output: '2200',
+  vat_input: '1300',
+  tot_payable: '2210',
+  excise_payable: '2220',
+  vat_withheld_receivable: '1150',
+  income_tax_withheld_receivable: '1160',
+  withholding_payable: '2230',
+  customer_credit: '2400',
+  cash: '1010',
+  bank: '1020',
+  mobile_money: '1030',
+  suspense: '1990',
+  retained_earnings: '3200',
+  current_year_earnings: '3900',
+} as const;
+export type DefaultAccountKey = keyof typeof DEFAULT_ACCOUNT_KEYS;
+export const DEFAULT_ACCOUNT_KEY_LIST = Object.keys(DEFAULT_ACCOUNT_KEYS) as DefaultAccountKey[];
+
+export interface TemplateJournal {
+  code: string;
+  name: string;
+  type: JournalType;
+  /** Template account code used as the journal's default account. */
+  account?: string;
+}
+
+export const ET_JOURNALS: TemplateJournal[] = [
+  { code: 'SAL', name: 'Customer invoices', type: 'sale', account: '4100' },
+  { code: 'PUR', name: 'Vendor bills', type: 'purchase', account: '6100' },
+  { code: 'CSH', name: 'Cash', type: 'cash', account: '1010' },
+  { code: 'BNK', name: 'Bank', type: 'bank', account: '1020' },
+  { code: 'MOB', name: 'Mobile money', type: 'bank', account: '1030' },
+  { code: 'MISC', name: 'Miscellaneous operations', type: 'general' },
+];

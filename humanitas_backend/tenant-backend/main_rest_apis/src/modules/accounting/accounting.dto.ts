@@ -1,0 +1,261 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize, ArrayMinSize, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min,
+  ValidateNested,
+} from 'class-validator';
+import { ACCOUNT_TYPES, JOURNAL_TYPES } from './accounting.rules';
+
+export class SetupAccountingDto {
+  /** The company to set up; omit for the chart every company shares. */
+  @IsOptional() @IsUUID()
+  company_id?: string;
+
+  /** Documents from this date on are posted (earlier ones stay out of the ledger). */
+  @IsOptional() @IsDateString()
+  start_date?: string;
+}
+
+export class UpdateSettingsDto {
+  @IsOptional() @IsUUID()
+  company_id?: string;
+
+  @IsOptional() @IsDateString()
+  start_date?: string;
+
+  /** Nothing can be posted on or before this date; null unlocks. */
+  @IsOptional() @IsDateString()
+  lock_date?: string | null;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(12)
+  fiscal_year_end_month?: number;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(31)
+  fiscal_year_end_day?: number;
+
+  /** Post documents from other modules automatically. */
+  @IsOptional() @IsBoolean()
+  auto_post?: boolean;
+}
+
+export class UpdateDefaultsDto {
+  @IsOptional() @IsUUID()
+  company_id?: string;
+
+  /** key -> account id (receivable, payable, income, vat_output ...). */
+  @IsObject()
+  defaults!: Record<string, string>;
+}
+
+export class ListAccountsQueryDto {
+  @IsOptional() @IsString() @MaxLength(100)
+  q?: string;
+
+  @IsOptional() @IsIn(ACCOUNT_TYPES)
+  account_type?: string;
+
+  @IsOptional() @IsIn(['active', 'archived', 'all'])
+  active?: 'active' | 'archived' | 'all';
+}
+
+export class CreateAccountDto {
+  @IsString() @MaxLength(20)
+  code!: string;
+
+  @IsString() @MaxLength(200)
+  name!: string;
+
+  @IsIn(ACCOUNT_TYPES)
+  account_type!: string;
+
+  @IsOptional() @IsBoolean()
+  reconcile?: boolean;
+
+  @IsOptional() @IsString() @MaxLength(2000)
+  note?: string;
+
+  @IsOptional() @IsUUID()
+  company_id?: string;
+}
+
+export class UpdateAccountDto {
+  @IsOptional() @IsString() @MaxLength(20)
+  code?: string;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  name?: string;
+
+  @IsOptional() @IsIn(ACCOUNT_TYPES)
+  account_type?: string;
+
+  @IsOptional() @IsBoolean()
+  reconcile?: boolean;
+
+  @IsOptional() @IsString() @MaxLength(2000)
+  note?: string;
+
+  /** false archives the account (it keeps its entries). */
+  @IsOptional() @IsBoolean()
+  is_active?: boolean;
+}
+
+export class CreateJournalDto {
+  @IsString() @MaxLength(10)
+  code!: string;
+
+  @IsString() @MaxLength(100)
+  name!: string;
+
+  @IsIn(JOURNAL_TYPES)
+  journal_type!: string;
+
+  @IsOptional() @IsUUID()
+  default_account_id?: string;
+
+  @IsOptional() @IsUUID()
+  company_id?: string;
+}
+
+export class UpdateJournalDto {
+  @IsOptional() @IsString() @MaxLength(100)
+  name?: string;
+
+  @IsOptional() @IsUUID()
+  default_account_id?: string;
+
+  @IsOptional() @IsBoolean()
+  is_active?: boolean;
+}
+
+export class EntryLineDto {
+  @IsUUID()
+  account_id!: string;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
+  debit?: number;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
+  credit?: number;
+
+  @IsOptional() @IsString() @MaxLength(300)
+  label?: string;
+
+  @IsOptional() @IsUUID()
+  partner_id?: string;
+}
+
+export class CreateEntryDto {
+  @IsUUID()
+  journal_id!: string;
+
+  @IsDateString()
+  entry_date!: string;
+
+  @IsOptional() @IsString() @MaxLength(300)
+  ref?: string;
+
+  @IsOptional() @IsUUID()
+  partner_id?: string;
+
+  @IsOptional() @IsUUID()
+  company_id?: string;
+
+  @IsOptional() @IsUUID()
+  branch_id?: string;
+
+  @ValidateNested({ each: true }) @Type(() => EntryLineDto) @ArrayMinSize(1) @ArrayMaxSize(500)
+  lines!: EntryLineDto[];
+}
+
+export class UpdateEntryDto {
+  @IsOptional() @IsDateString()
+  entry_date?: string;
+
+  @IsOptional() @IsString() @MaxLength(300)
+  ref?: string;
+
+  @IsOptional() @IsUUID()
+  partner_id?: string;
+
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => EntryLineDto) @ArrayMinSize(1) @ArrayMaxSize(500)
+  lines?: EntryLineDto[];
+}
+
+export class ReverseEntryDto {
+  /** The reversal's date (default today; the first open day when locked). */
+  @IsOptional() @IsDateString()
+  date?: string;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  reason?: string;
+}
+
+export class ListEntriesQueryDto {
+  @IsOptional() @IsIn(['draft', 'posted'])
+  state?: string;
+
+  @IsOptional() @IsUUID()
+  journal_id?: string;
+
+  @IsOptional() @IsUUID()
+  partner_id?: string;
+
+  @IsOptional() @IsUUID()
+  account_id?: string;
+
+  @IsOptional() @IsDateString()
+  from?: string;
+
+  @IsOptional() @IsDateString()
+  to?: string;
+
+  @IsOptional() @IsString() @MaxLength(40)
+  source_model?: string;
+
+  @IsOptional() @IsUUID()
+  source_id?: string;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  q?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1)
+  page?: number;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200)
+  limit?: number;
+}
+
+export class ReportRangeQueryDto {
+  @IsOptional() @IsDateString()
+  from?: string;
+
+  @IsOptional() @IsDateString()
+  to?: string;
+
+  @IsOptional() @IsUUID()
+  company_id?: string;
+
+  @IsOptional() @IsIn(['true', 'false'])
+  hide_zero?: string;
+
+  @IsOptional() @IsUUID()
+  partner_id?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1)
+  page?: number;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(500)
+  limit?: number;
+}
+
+export class PartnerBalancesQueryDto {
+  @IsOptional() @IsIn(['receivable', 'payable'])
+  kind?: string;
+
+  @IsOptional() @IsDateString()
+  as_of?: string;
+}
+
+export class SettingsQueryDto {
+  @IsOptional() @IsUUID()
+  company_id?: string;
+}

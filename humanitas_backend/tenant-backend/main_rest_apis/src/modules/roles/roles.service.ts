@@ -59,6 +59,12 @@ import {
   FLEET_EMPLOYEE_PERMISSIONS,
   FLEET_MANAGER_PERMISSIONS,
 } from '../fleet/fleet.permissions';
+import {
+  ACCOUNTING_ADMIN_ONLY_PERMISSIONS,
+  ACCOUNTING_EMPLOYEE_PERMISSIONS,
+  ACCOUNTING_MANAGER_PERMISSIONS,
+  ALL_ACCOUNTING_PERMISSIONS,
+} from '../accounting/accounting.permissions';
 
 @Injectable()
 export class RolesService {
@@ -130,6 +136,7 @@ export class RolesService {
       ...ALL_INVOICING_PERMISSIONS,
       ...ALL_VENDOR_BILL_PERMISSIONS,
       ...ALL_FLEET_PERMISSIONS,
+      ...ALL_ACCOUNTING_PERMISSIONS,
       'correct_attendance', 'view_holidays', 'manage_holidays',
       'view_announcements', 'create_announcements', 'edit_announcements', 'delete_announcements',
       'view_events', 'create_events', 'edit_events', 'delete_events',
@@ -320,6 +327,7 @@ export class RolesService {
       ...PURCHASE_ADMIN_ONLY_PERMISSIONS,
       ...INVOICING_ADMIN_ONLY_PERMISSIONS,
       ...VENDOR_BILL_ADMIN_ONLY_PERMISSIONS,
+      ...ACCOUNTING_ADMIN_ONLY_PERMISSIONS,
       'delete_any_message', 'bypass_privacy_mode', 'export_chat_history',
       'manage_channels', 'manage_any_group', 'broadcast_messages', 'manage_chat_settings',
       'authorize_devices', 'view_all_departments',
@@ -372,6 +380,7 @@ export class RolesService {
       ...INVOICING_EMPLOYEE_PERMISSIONS,
       ...VENDOR_BILL_EMPLOYEE_PERMISSIONS,
       ...FLEET_EMPLOYEE_PERMISSIONS,
+      ...ACCOUNTING_EMPLOYEE_PERMISSIONS,
       'view_my_tasks', 'view_pms_dashboard', 'log_time', 'view_own_kpis',
       'view_my_attendance', 'view_my_leave', 'view_my_payslip', 'edit_own_tasks',
       'use_messaging', 'create_groups', 'manage_own_groups', 'view_chat_settings',
@@ -535,6 +544,7 @@ export class RolesService {
       ...ALL_INVOICING_PERMISSIONS,
       ...ALL_VENDOR_BILL_PERMISSIONS,
       ...ALL_FLEET_PERMISSIONS,
+      ...ALL_ACCOUNTING_PERMISSIONS,
       // Dashboard
       'view_dashboard',
 
@@ -764,6 +774,7 @@ export class RolesService {
       ...INVOICING_MANAGER_PERMISSIONS,
       ...VENDOR_BILL_MANAGER_PERMISSIONS,
       ...FLEET_MANAGER_PERMISSIONS,
+      ...ACCOUNTING_MANAGER_PERMISSIONS,
       'view_dashboard',
       'view_hrms_reports',
       'view_users',
@@ -854,6 +865,7 @@ export class RolesService {
       ...INVOICING_EMPLOYEE_PERMISSIONS,
       ...VENDOR_BILL_EMPLOYEE_PERMISSIONS,
       ...FLEET_EMPLOYEE_PERMISSIONS,
+      ...ACCOUNTING_EMPLOYEE_PERMISSIONS,
       'view_dashboard',
       'view_my_attendance',
       'view_my_leave',

@@ -64,7 +64,9 @@ export default function FeaturesPage() {
                 "Real-time Trial Balance, Balance Sheet, and Income Statement generation",
                 "Multi-currency transactions with automated forex gain/loss calculations",
                 "Bank reconciliation with statement import and automated transaction matching",
-                "Fixed asset registry with automated straight-line and declining depreciation schedules"
+                "Fixed asset registry with automated straight-line and declining depreciation schedules",
+                "Ethiopian chart of accounts ready to use; invoices, credit notes, vendor bills and payments posted to the ledger automatically, with VAT, turnover tax, excise and withholding on their own accounts",
+                "Ledger protected by the database: balanced entries only, posted entries corrected by reversal, locked periods"
             ]
         },
         {

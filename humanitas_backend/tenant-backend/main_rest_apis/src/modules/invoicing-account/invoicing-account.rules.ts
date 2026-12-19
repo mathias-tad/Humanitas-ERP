@@ -1,0 +1,123 @@
+/**
+ * How Invoicing documents become journal entries (Invoicing <-> Accounting bridge, featureslist §6).
+ *
+ * Customer invoice (INV, DEB; a credit note CRE the other way round):
+ *   Dr Receivable                 amount due (total less VAT a government buyer withholds)
+ *   Dr VAT withheld by customers  VAT withheld (B2G)
+ *   Cr Income                     lines after discount, before excise and tax
+ *   Cr Excise payable             excise
+ *   Cr VAT payable                VAT of VAT15 lines
+ *   Cr Turnover tax payable       tax of TOT2 / TOT10 lines
+ * Vendor bill:
+ *   Dr Expense                    lines before tax, plus turnover tax (not recoverable)
+ *   Dr VAT receivable             VAT of VAT15 lines
+ *   Cr Payable                    amount due (total less tax withheld at source)
+ *   Cr Withholding tax payable    tax withheld at source
+ * Payments: cash, bank or mobile money against the receivable or payable; store credit against
+ * customer advances.
+ */
+import { cents, fromCents, type EntryLine } from '../accounting/accounting.rules';
+import type { DefaultAccountKey } from '../accounting/chart-template';
+
+export type Accounts = Record<DefaultAccountKey, string>;
+
+export interface TaxGroup {
+  tax_code: string | null;
+  net: number | string;
+  excise: number | string;
+  tax: number | string;
+}
+
+export interface InvoiceDoc {
+  name: string;
+  document_type: string;
+  customer_id: string | null;
+  amount_due: number | string;
+  amount_vat_withheld: number | string;
+  amount_total: number | string;
+}
+
+export interface BillDoc {
+  name: string;
+  vendor_id: string | null;
+  amount_due: number | string;
+  amount_withholding: number | string;
+  amount_total: number | string;
+}
+
+const TURNOVER = (code: string | null) => !!code && code.startsWith('TOT');
+
+/** Debit (positive) or credit (negative) on an account, as an entry line. */
+function line(account: string, amountCents: number, label: string, partner: string | null, tax?: string | null): EntryLine {
+  return amountCents >= 0
+    ? { account_id: account, debit: amountCents / 100, credit: 0, label, partner_id: partner, tax_code: tax ?? null }
+    : { account_id: account, debit: 0, credit: -amountCents / 100, label, partner_id: partner, tax_code: tax ?? null };
+}
+
+export class UnbalancedDocument extends Error {}
+
+export function invoiceLines(doc: InvoiceDoc, groups: TaxGroup[], a: Accounts): EntryLine[] {
+  const sign = doc.document_type === 'CRE' ? -1 : 1;
+  const p = doc.customer_id;
+  const net = groups.reduce((s, g) => s + cents(g.net), 0);
+  const excise = groups.reduce((s, g) => s + cents(g.excise), 0);
+  const vat = groups.filter((g) => g.tax_code === 'VAT15').reduce((s, g) => s + cents(g.tax), 0);
+  const tot = groups.filter((g) => TURNOVER(g.tax_code)).reduce((s, g) => s + cents(g.tax), 0);
+  const due = cents(doc.amount_due);
+  const withheld = cents(doc.amount_vat_withheld);
+  if (due + withheld !== net + excise + vat + tot) {
+    throw new UnbalancedDocument(
+      `${doc.name}: total ${fromCents(due + withheld)} differs from its lines ${fromCents(net + excise + vat + tot)}`);
+  }
+  return [
+    line(a.receivable, sign * due, doc.name, p),
+    line(a.vat_withheld_receivable, sign * withheld, `${doc.name} VAT withheld`, p),
+    line(a.income, -sign * net, doc.name, p),
+    line(a.excise_payable, -sign * excise, `${doc.name} excise`, p),
+    line(a.vat_output, -sign * vat, `${doc.name} VAT 15%`, p, 'VAT15'),
+    line(a.tot_payable, -sign * tot, `${doc.name} turnover tax`, p, 'TOT'),
+  ].filter((l) => l.debit > 0 || l.credit > 0);
+}
+
+export function billLines(doc: BillDoc, groups: TaxGroup[], a: Accounts): EntryLine[] {
+  const p = doc.vendor_id;
+  const net = groups.reduce((s, g) => s + cents(g.net), 0);
+  const vat = groups.filter((g) => g.tax_code === 'VAT15').reduce((s, g) => s + cents(g.tax), 0);
+  const otherTax = groups.filter((g) => g.tax_code !== 'VAT15').reduce((s, g) => s + cents(g.tax), 0);
+  const due = cents(doc.amount_due);
+  const withheld = cents(doc.amount_withholding);
+  if (due + withheld !== net + vat + otherTax) {
+    throw new UnbalancedDocument(
+      `${doc.name}: total ${fromCents(due + withheld)} differs from its lines ${fromCents(net + vat + otherTax)}`);
+  }
+  return [
+    line(a.expense, net + otherTax, doc.name, p),
+    line(a.vat_input, vat, `${doc.name} VAT 15%`, p, 'VAT15'),
+    line(a.payable, -due, doc.name, p),
+    line(a.withholding_payable, -withheld, `${doc.name} tax withheld`, p),
+  ].filter((l) => l.debit > 0 || l.credit > 0);
+}
+
+/** Where the money of a payment goes: journal code and account key. */
+export function paymentTarget(mode: string | null | undefined): { journal: string; account: DefaultAccountKey } {
+  const m = String(mode ?? '').toLowerCase();
+  if (m === 'cash') return { journal: 'CSH', account: 'cash' };
+  if (m === 'telebirr' || m === 'm-pesa') return { journal: 'MOB', account: 'mobile_money' };
+  if (m === 'store credit') return { journal: 'MISC', account: 'customer_credit' };
+  return { journal: 'BNK', account: 'bank' };
+}
+
+/** A customer pays an invoice (or the company refunds a credit note). */
+export function customerPaymentLines(p: { name: string; amount: number | string; payment_mode: string | null; document_type: string; customer_id: string | null }, a: Accounts): EntryLine[] {
+  const sign = p.document_type === 'CRE' ? -1 : 1;
+  const amount = cents(p.amount) * sign;
+  const t = paymentTarget(p.payment_mode);
+  return [line(a[t.account], amount, p.name, p.customer_id), line(a.receivable, -amount, p.name, p.customer_id)];
+}
+
+/** The company pays a vendor bill. */
+export function vendorPaymentLines(p: { name: string; amount: number | string; payment_mode: string | null; vendor_id: string | null }, a: Accounts): EntryLine[] {
+  const amount = cents(p.amount);
+  const t = paymentTarget(p.payment_mode);
+  return [line(a.payable, amount, p.name, p.vendor_id), line(a[t.account], -amount, p.name, p.vendor_id)];
+}
