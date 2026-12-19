@@ -73,6 +73,7 @@ import { FleetModule } from './modules/fleet/fleet.module';
 import { FleetTelematicsModule } from './modules/fleet/telematics/fleet-telematics.module';
 import { FleetHrModule } from './modules/fleet-hr/fleet-hr.module';
 import { FleetInvoicingModule } from './modules/fleet-invoicing/fleet-invoicing.module';
+import { ModuleNotificationsModule } from './modules/module-notifications/module-notifications.module';
 import { ModuleSubscriptionGuard } from './modules/auth/guards/module-subscription.guard';
 import * as dns from 'dns';
 
@@ -218,6 +219,8 @@ dns.setDefaultResultOrder('ipv4first');
     FleetHrModule,
     // Fleet <-> Invoicing bridge: rental charges become invoices (featureslist §28)
     FleetInvoicingModule,
+    // Notifications of the ERP modules in preferences, events and daily digests (featureslist §25)
+    ModuleNotificationsModule,
     PublicSupportModule,
     // Fleet Management: vehicles, drivers, GPS, fuel, maintenance, rental (featureslist)
     FleetModule,

@@ -11,6 +11,7 @@ import 'trips_screen.dart';
 import 'fuel_log_screen.dart';
 import 'maintenance_screen.dart';
 import 'alerts_screen.dart';
+import 'vehicle_history_screen.dart';
 
 /// Vehicle detail screen showing full info, quick links, and actions.
 class VehicleDetailScreen extends ConsumerWidget {
@@ -179,6 +180,17 @@ class VehicleDetailScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
+                if (auth.hasPermission(FleetPerm.viewTrips))
+                  _QuickLink(
+                    icon: Icons.history,
+                    label: 'History',
+                    color: AppColors.teal,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => VehicleHistoryScreen(vehicleId: v.id, vehicle: v),
+                      ),
+                    ),
+                  ),
                 if (auth.hasPermission(FleetPerm.viewTrips))
                   _QuickLink(
                     icon: Icons.route,

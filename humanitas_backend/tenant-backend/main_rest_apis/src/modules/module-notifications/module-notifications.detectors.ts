@@ -1,0 +1,630 @@
+/**
+ * What each ERP module notifies about. Event detectors look at recent changes (polled every minute,
+ * each record sent once by its key); digest detectors list what needs attention today (sent once a day).
+ */
+import { DigestItem, ModuleEvent, humanize } from './module-notifications.rules';
+
+export interface Queryable {
+  query(sql: string, params?: unknown[]): Promise<any[]>;
+}
+
+export interface EventDetector {
+  name: string;
+  module: string;
+  run(conn: Queryable): Promise<ModuleEvent[]>;
+}
+
+export interface DigestDetector {
+  name: string;
+  module: string;
+  category: string;
+  /** Where the digest opens. */
+  deepLink: string;
+  run(conn: Queryable, localToday: string): Promise<DigestItem[]>;
+}
+
+const RECENT = `now() - interval '2 days'`;
+const str = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
+const money = (v: unknown, currency?: unknown): string => {
+  const n = Number(v ?? 0);
+  return `${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ''}`;
+};
+
+export const EVENT_DETECTORS: EventDetector[] = [
+  // ── Fleet ────────────────────────────────────────────────────────────────
+  {
+    name: 'fleet_alerts',
+    module: 'fleet',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT a.id, a.vehicle_id, a.alert_type, a.severity::text AS severity, a.message, a.company_id, a.branch_id,
+                COALESCE(v.plate, 'a vehicle') AS plate
+           FROM fleet_alerts a LEFT JOIN fleet_vehicles v ON v.id = a.vehicle_id
+          WHERE a.created_at > ${RECENT} AND a.resolved_at IS NULL
+            AND a.severity::text <> 'info' AND a.alert_type <> 'document_expiry'
+          ORDER BY a.created_at`,
+      );
+      return rows.map((r): ModuleEvent => {
+        const critical = r.severity === 'critical';
+        return {
+          category: critical ? 'fleet_critical_alarm' : 'fleet_driving_alert',
+          key: `fleet_alert:${r.id}`,
+          referenceId: critical ? r.id : str(r.vehicle_id) ?? r.id,
+          title: `${humanize(r.alert_type)} on ${r.plate}`,
+          message: String(r.message ?? ''),
+          deepLink: r.vehicle_id ? `/fleet/vehicles/${r.vehicle_id}` : '/fleet/alerts',
+          users: [],
+          permission: 'view_fleet_alerts',
+          companyId: str(r.company_id),
+          branchId: str(r.branch_id),
+          bundle: !critical,
+        };
+      });
+    },
+  },
+  {
+    name: 'fleet_device_offline',
+    module: 'fleet',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT d.id, d.vehicle_id, v.plate, d.company_id, d.branch_id,
+                floor(extract(epoch FROM d.last_message_at))::bigint AS last_epoch,
+                to_char(d.last_message_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_at
+           FROM fleet_gps_devices d JOIN fleet_vehicles v ON v.id = d.vehicle_id
+          WHERE d.status::text = 'authorized' AND v.status::text = 'active'
+            AND d.last_message_at < now() - interval '15 minutes' AND d.last_message_at > ${RECENT}`,
+      );
+      return rows.map((r): ModuleEvent => ({
+        category: 'fleet_device_offline',
+        key: `fleet_offline:${r.id}:${r.last_epoch}`,
+        referenceId: r.id,
+        title: `Tracker on ${r.plate} is offline`,
+        message: `No data since ${r.last_at}. Check the tracker's power and SIM.`,
+        deepLink: `/fleet/vehicles/${r.vehicle_id}`,
+        users: [],
+        permission: 'view_gps_devices',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'fleet_timesheets',
+    module: 'fleet',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT t.id, t.date::text AS date, t.hours, t.company_id, t.branch_id, t.created_by, COALESCE(v.plate, '') AS plate
+           FROM fleet_rental_timesheets t LEFT JOIN fleet_vehicles v ON v.id = t.vehicle_id
+          WHERE COALESCE(t.approved, false) = false AND t.created_at > ${RECENT}`,
+      );
+      return rows.map((r): ModuleEvent => ({
+        category: 'fleet_timesheet_approval',
+        key: `fleet_timesheet:${r.id}`,
+        referenceId: r.id,
+        title: `Timesheet to approve${r.plate ? ` for ${r.plate}` : ''}`,
+        message: `${Number(r.hours ?? 0)} hours on ${r.date}`,
+        deepLink: '/fleet/rentals/timesheets',
+        users: [],
+        permission: 'approve_rental_timesheets',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [r.created_by],
+      }));
+    },
+  },
+  // ── Purchasing ───────────────────────────────────────────────────────────
+  {
+    name: 'purchase_to_approve',
+    module: 'purchasing',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT id, name, vendor_name, amount_total, currency, company_id, branch_id, updated_by
+           FROM purchase_orders WHERE state = 'to_approve' AND updated_at > ${RECENT}`,
+      );
+      return rows.map((r): ModuleEvent => ({
+        category: 'purchase_approval_request',
+        key: `po_to_approve:${r.id}`,
+        referenceId: r.id,
+        title: `${r.name} waits for your approval`,
+        message: `${r.vendor_name ?? 'Vendor'}: ${money(r.amount_total, r.currency)}`,
+        deepLink: `/purchasing/orders/${r.id}`,
+        users: [],
+        permission: 'approve_purchase_orders',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [r.updated_by],
+      }));
+    },
+  },
+  {
+    name: 'purchase_received',
+    module: 'purchasing',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT t.id AS transfer_id, t.name AS transfer_name, t.updated_by, po.id, po.name, po.vendor_name,
+                po.buyer_id, po.created_by, po.company_id, po.branch_id
+           FROM purchase_order_receipts r
+           JOIN inventory_transfers t ON t.id = r.transfer_id
+           JOIN purchase_orders po ON po.id = r.purchase_order_id
+          WHERE t.state = 'done' AND t.done_date > ${RECENT}`,
+      );
+      return rows.map((r): ModuleEvent => ({
+        category: 'purchase_goods_received',
+        key: `po_received:${r.transfer_id}`,
+        referenceId: r.id,
+        title: `Goods received for ${r.name}`,
+        message: `${r.transfer_name} from ${r.vendor_name ?? 'the vendor'} is done`,
+        deepLink: `/purchasing/orders/${r.id}`,
+        users: [r.buyer_id, r.created_by],
+        permission: null,
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [r.updated_by],
+      }));
+    },
+  },
+  {
+    name: 'purchase_match_exception',
+    module: 'purchasing',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT id, name, vendor_name, match_note, company_id, branch_id, created_by
+           FROM vendor_bills WHERE match_state = 'exception' AND state <> 'cancel' AND updated_at > ${RECENT}`,
+      );
+      return rows.map((r): ModuleEvent => ({
+        category: 'purchase_match_exception',
+        key: `bill_match:${r.id}`,
+        referenceId: r.id,
+        title: `${r.name || 'Vendor bill'} differs from its order`,
+        message: `${r.vendor_name ?? 'Vendor'}: ${r.match_note || 'price or quantity does not match the order or receipt'}`,
+        deepLink: `/invoicing/bills/${r.id}`,
+        users: [r.created_by],
+        permission: 'post_vendor_bills',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  // ── Sales ────────────────────────────────────────────────────────────────
+  {
+    name: 'sales_confirmed',
+    module: 'sales',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT id, name, customer_name, amount_total, currency, salesperson_id, updated_by, company_id, branch_id
+           FROM sales_orders WHERE state = 'sale' AND confirmed_at > ${RECENT} AND salesperson_id IS NOT NULL`,
+      );
+      return rows.map((r): ModuleEvent => ({
+        category: 'sales_order_confirmed',
+        key: `so_confirmed:${r.id}`,
+        referenceId: r.id,
+        title: `${r.name} is confirmed`,
+        message: `${r.customer_name ?? 'Customer'}: ${money(r.amount_total, r.currency)}`,
+        deepLink: `/sales/orders/${r.id}`,
+        users: [r.salesperson_id],
+        permission: null,
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [r.updated_by],
+      }));
+    },
+  },
+  {
+    name: 'sales_delivered',
+    module: 'sales',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT t.id AS transfer_id, t.name AS transfer_name, t.updated_by, so.id, so.name, so.customer_name,
+                so.salesperson_id, so.company_id, so.branch_id
+           FROM sale_order_deliveries d
+           JOIN inventory_transfers t ON t.id = d.transfer_id
+           JOIN sales_orders so ON so.id = d.sale_order_id
+          WHERE t.state = 'done' AND t.done_date > ${RECENT} AND so.salesperson_id IS NOT NULL`,
+      );
+      return rows.map((r): ModuleEvent => ({
+        category: 'sales_delivery_done',
+        key: `so_delivered:${r.transfer_id}`,
+        referenceId: r.id,
+        title: `${r.name} delivered`,
+        message: `${r.transfer_name} to ${r.customer_name ?? 'the customer'} is done`,
+        deepLink: `/sales/orders/${r.id}`,
+        users: [r.salesperson_id],
+        permission: null,
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [r.updated_by],
+      }));
+    },
+  },
+  // ── Invoicing ────────────────────────────────────────────────────────────
+  {
+    name: 'invoice_payments',
+    module: 'invoicing',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT p.id, p.amount, p.currency, p.created_by, i.id AS invoice_id, i.name, i.customer_name,
+                i.salesperson_id, i.company_id, i.branch_id
+           FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id
+          WHERE p.created_at > ${RECENT} AND p.state = 'posted' AND p.cancelled_at IS NULL AND i.salesperson_id IS NOT NULL`,
+      );
+      return rows.map((r): ModuleEvent => ({
+        category: 'invoice_payment_received',
+        key: `inv_payment:${r.id}`,
+        referenceId: r.invoice_id,
+        title: `Payment received for ${r.name || 'an invoice'}`,
+        message: `${r.customer_name ?? 'Customer'} paid ${money(r.amount, r.currency)}`,
+        deepLink: `/invoicing/invoices/${r.invoice_id}`,
+        users: [r.salesperson_id],
+        permission: null,
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [r.created_by],
+      }));
+    },
+  },
+  {
+    name: 'einvoice_failed',
+    module: 'invoicing',
+    async run(conn) {
+      const invoices = await conn.query(
+        `SELECT id, name, eims_status, eims_error_code, eims_error_message, posted_by, company_id, branch_id
+           FROM invoices
+          WHERE eims_status IN ('failed', 'refused') AND COALESCE(posted_at, updated_at) > now() - interval '30 days'`,
+      );
+      const receipts = await conn.query(
+        `SELECT p.id, p.name, p.eims_status, p.eims_error_code, p.eims_error_message, p.created_by, p.invoice_id,
+                p.company_id, p.branch_id
+           FROM invoice_payments p
+          WHERE p.eims_status IN ('failed', 'refused') AND p.created_at > now() - interval '30 days'`,
+      );
+      const event = (r: any, kind: 'invoice' | 'receipt', invoiceId: string, user: unknown): ModuleEvent => ({
+        category: 'einvoice_send_failed',
+        key: `eims:${kind}:${r.id}:${r.eims_status}:${r.eims_error_code ?? ''}`,
+        referenceId: invoiceId,
+        title: `MoR did not accept ${kind === 'invoice' ? 'invoice' : 'receipt'} ${r.name || ''}`.trim(),
+        message: String(r.eims_error_message || (r.eims_status === 'refused' ? 'Refused by MoR' : 'Could not be sent to MoR')).slice(0, 300),
+        deepLink: `/invoicing/invoices/${invoiceId}`,
+        users: [str(user)],
+        permission: 'manage_einvoicing',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      });
+      return [
+        ...invoices.map((r: any) => event(r, 'invoice', r.id, r.posted_by)),
+        ...receipts.map((r: any) => event(r, 'receipt', r.invoice_id, r.created_by)),
+      ];
+    },
+  },
+  // ── Inventory ────────────────────────────────────────────────────────────
+  {
+    name: 'inventory_assigned',
+    module: 'inventory',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT id, name, transfer_type, partner_name, responsible_user_id, updated_by, created_by, company_id, branch_id
+           FROM inventory_transfers
+          WHERE responsible_user_id IS NOT NULL AND state IN ('draft', 'waiting', 'ready', 'in_progress')
+            AND updated_at > ${RECENT}`,
+      );
+      return rows
+        .filter((r: any) => r.responsible_user_id !== (r.updated_by ?? r.created_by))
+        .map((r: any): ModuleEvent => ({
+          category: 'inventory_transfer_assigned',
+          key: `transfer_assigned:${r.id}:${r.responsible_user_id}`,
+          referenceId: r.id,
+          title: `${r.name} assigned to you`,
+          message: `${humanize(r.transfer_type)}${r.partner_name ? ` · ${r.partner_name}` : ''}`,
+          deepLink: `/inventory/transfers`,
+          users: [r.responsible_user_id],
+          permission: null,
+          companyId: str(r.company_id),
+          branchId: str(r.branch_id),
+        }));
+    },
+  },
+  {
+    name: 'inventory_count_approval',
+    module: 'inventory',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT id, name, state, updated_by, company_id, branch_id
+           FROM inventory_counts WHERE state IN ('review', 'approval') AND updated_at > now() - interval '7 days'`,
+      );
+      return rows.map((r: any): ModuleEvent => ({
+        category: 'inventory_count_approval',
+        key: `count:${r.id}:${r.state}`,
+        referenceId: r.id,
+        title: `Stock count ${r.name} waits for ${r.state === 'approval' ? 'second approval' : 'review'}`,
+        message: 'Check the differences and post or send it back.',
+        deepLink: `/inventory/stocktakes`,
+        users: [],
+        permission: 'approve_stocktakes',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [r.updated_by],
+      }));
+    },
+  },
+  // ── CRM ──────────────────────────────────────────────────────────────────
+  {
+    name: 'crm_assigned',
+    module: 'crm',
+    async run(conn) {
+      const leads = await conn.query(
+        `SELECT id, COALESCE(NULLIF(title, ''), person_name, company_name, code) AS label, owner_id,
+                COALESCE(updated_by, created_by) AS by_user, company_id, branch_id
+           FROM crm_leads
+          WHERE owner_id IS NOT NULL AND COALESCE(is_active, true) AND status NOT IN ('converted', 'lost')
+            AND updated_at > ${RECENT}`,
+      );
+      const opps = await conn.query(
+        `SELECT id, COALESCE(NULLIF(name, ''), code) AS label, owner_id, expected_revenue, currency,
+                COALESCE(updated_by, created_by) AS by_user, company_id, branch_id
+           FROM crm_opportunities
+          WHERE owner_id IS NOT NULL AND COALESCE(is_active, true) AND status = 'open' AND updated_at > ${RECENT}`,
+      );
+      const mk = (r: any, kind: 'lead' | 'opportunity'): ModuleEvent => ({
+        category: 'crm_assigned',
+        key: `crm_${kind}:${r.id}:${r.owner_id}`,
+        referenceId: r.id,
+        title: `${kind === 'lead' ? 'Lead' : 'Opportunity'} assigned to you: ${r.label ?? ''}`.trim(),
+        message: kind === 'opportunity' && r.expected_revenue ? `Expected ${money(r.expected_revenue, r.currency)}` : 'Open it to plan the next step.',
+        deepLink: kind === 'lead' ? `/crm/leads` : `/crm/opportunities`,
+        users: [r.owner_id],
+        permission: null,
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [r.by_user],
+      });
+      return [
+        ...leads.filter((r: any) => r.by_user && r.by_user !== r.owner_id).map((r: any) => mk(r, 'lead')),
+        ...opps.filter((r: any) => r.by_user && r.by_user !== r.owner_id).map((r: any) => mk(r, 'opportunity')),
+      ];
+    },
+  },
+];
+
+export const DIGEST_DETECTORS: DigestDetector[] = [
+  {
+    name: 'fleet_maintenance_due',
+    module: 'fleet',
+    category: 'fleet_maintenance_due',
+    deepLink: '/fleet/maintenance',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT p.name, v.plate, p.status::text AS status, p.company_id, p.branch_id
+           FROM fleet_maintenance_plans p JOIN fleet_vehicles v ON v.id = p.vehicle_id
+          WHERE p.status::text IN ('overdue', 'due_today', 'due_soon') AND v.status::text = 'active'
+          ORDER BY (p.status::text = 'overdue') DESC, v.plate`,
+      );
+      return rows.map((r: any): DigestItem => ({
+        category: 'fleet_maintenance_due',
+        label: `${r.plate} ${r.name}${r.status === 'overdue' ? ' (overdue)' : r.status === 'due_today' ? ' (today)' : ''}`,
+        users: [],
+        permission: 'view_maintenance',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'fleet_document_expiry',
+    module: 'fleet',
+    category: 'fleet_document_expiry',
+    deepLink: '/fleet/vehicles',
+    async run(conn, today) {
+      const rows = await conn.query(
+        `SELECT d.name, d.document_type::text AS document_type, d.expiry_date::text AS expiry, COALESCE(v.plate, '') AS plate,
+                d.company_id, d.branch_id
+           FROM fleet_documents d LEFT JOIN fleet_vehicles v ON v.id = d.vehicle_id
+          WHERE d.expiry_date IS NOT NULL
+            AND d.expiry_date <= $1::date + COALESCE(d.alert_days_before, 30)
+            AND d.expiry_date >= $1::date - 7
+            AND (v.id IS NULL OR v.status::text = 'active')
+          ORDER BY d.expiry_date`,
+        [today],
+      );
+      return rows.map((r: any): DigestItem => ({
+        category: 'fleet_document_expiry',
+        label: `${r.plate ? `${r.plate} ` : ''}${r.name || humanize(r.document_type)} (${r.expiry < today ? 'expired' : 'expires'} ${r.expiry})`,
+        users: [],
+        permission: 'view_fleet_documents',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'fleet_rental_return',
+    module: 'fleet',
+    category: 'fleet_rental_return',
+    deepLink: '/fleet/rentals',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT COALESCE(v.plate, 'Vehicle') AS plate, b.end_date < now() AS late, b.created_by, b.company_id, b.branch_id
+           FROM fleet_rental_bookings b LEFT JOIN fleet_vehicles v ON v.id = b.vehicle_id
+          WHERE b.status::text = 'checked_out' AND b.actual_end IS NULL AND b.end_date < now() + interval '1 day'
+          ORDER BY b.end_date`,
+      );
+      return rows.map((r: any): DigestItem => ({
+        category: 'fleet_rental_return',
+        label: `${r.plate}${r.late ? ' (late)' : ''}`,
+        users: [r.created_by],
+        permission: 'view_rentals',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'purchase_bill_due',
+    module: 'purchasing',
+    category: 'purchase_bill_due',
+    deepLink: '/invoicing/bills',
+    async run(conn, today) {
+      const rows = await conn.query(
+        `SELECT name, vendor_name, due_date::text AS due, amount_residual, currency, company_id, branch_id
+           FROM vendor_bills
+          WHERE state = 'posted' AND payment_state IN ('not_paid', 'partial') AND due_date <= $1::date + 3
+          ORDER BY due_date`,
+        [today],
+      );
+      return rows.map((r: any): DigestItem => ({
+        category: 'purchase_bill_due',
+        label: `${r.name || 'Bill'} ${r.vendor_name ?? ''} ${money(r.amount_residual, r.currency)} (${r.due < today ? 'overdue' : `due ${r.due}`})`.replace(/\s+/g, ' '),
+        users: [],
+        permission: 'post_vendor_bills',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'invoice_overdue',
+    module: 'invoicing',
+    category: 'invoice_overdue',
+    deepLink: '/invoicing/invoices',
+    async run(conn, today) {
+      const rows = await conn.query(
+        `SELECT name, customer_name, amount_residual, currency, salesperson_id, company_id, branch_id
+           FROM invoices
+          WHERE state = 'posted' AND payment_state IN ('not_paid', 'partial') AND due_date < $1::date
+          ORDER BY due_date`,
+        [today],
+      );
+      return rows.map((r: any): DigestItem => ({
+        category: 'invoice_overdue',
+        label: `${r.name || 'Invoice'} ${r.customer_name ?? ''} ${money(r.amount_residual, r.currency)}`.replace(/\s+/g, ' '),
+        users: [r.salesperson_id],
+        permission: 'post_invoices',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'inventory_low_stock',
+    module: 'inventory',
+    category: 'inventory_low_stock',
+    deepLink: '/inventory/replenishment',
+    async run(conn, today) {
+      const rows = await conn.query(
+        `SELECT COALESCE(p.name, 'Product') AS product, COALESCE(w.short_name, w.name, '') AS warehouse, w.manager_id,
+                op.min_qty, COALESCE(s.free, 0) AS free, op.company_id, op.branch_id
+           FROM inventory_orderpoints op
+           JOIN products p ON p.id = op.product_id
+           LEFT JOIN inventory_warehouses w ON w.id = op.warehouse_id
+           LEFT JOIN LATERAL (
+             SELECT SUM(COALESCE(soh.free_quantity, 0)) AS free FROM inventory_stock_on_hand soh
+              WHERE soh.product_id = op.product_id AND soh.warehouse_id IS NOT DISTINCT FROM op.warehouse_id
+                AND COALESCE(soh.usage, 'internal') = 'internal'
+           ) s ON true
+          WHERE COALESCE(op.is_active, true) AND (op.snoozed_until IS NULL OR op.snoozed_until < $1::date)
+            AND COALESCE(s.free, 0) <= COALESCE(op.min_qty, 0)
+          ORDER BY w.name, p.name`,
+        [today],
+      );
+      return rows.map((r: any): DigestItem => ({
+        category: 'inventory_low_stock',
+        label: `${r.product}${r.warehouse ? ` @ ${r.warehouse}` : ''} (${Number(r.free)} / min ${Number(r.min_qty)})`,
+        users: [r.manager_id],
+        permission: 'order_replenishment',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'inventory_transfer_late',
+    module: 'inventory',
+    category: 'inventory_transfer_late',
+    deepLink: '/inventory/transfers',
+    async run(conn, today) {
+      const rows = await conn.query(
+        `SELECT name, scheduled_date::date::text AS scheduled, responsible_user_id, company_id, branch_id
+           FROM inventory_transfers
+          WHERE state IN ('draft', 'waiting', 'ready', 'in_progress') AND scheduled_date::date < $1::date
+          ORDER BY scheduled_date`,
+        [today],
+      );
+      return rows.map((r: any): DigestItem => ({
+        category: 'inventory_transfer_late',
+        label: `${r.name} (planned ${r.scheduled})`,
+        users: [r.responsible_user_id],
+        permission: 'validate_transfers',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'sales_quotation_expiring',
+    module: 'sales',
+    category: 'sales_quotation_expiring',
+    deepLink: '/sales/quotations',
+    async run(conn, today) {
+      const rows = await conn.query(
+        `SELECT name, customer_name, salesperson_id, company_id, branch_id
+           FROM sales_orders
+          WHERE state IN ('draft', 'sent') AND validity_date = $1::date + 1 AND salesperson_id IS NOT NULL`,
+        [today],
+      );
+      return rows.map((r: any): DigestItem => ({
+        category: 'sales_quotation_expiring',
+        label: `${r.name} ${r.customer_name ?? ''}`.trim(),
+        users: [r.salesperson_id],
+        permission: null,
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'crm_activity_due',
+    module: 'crm',
+    category: 'crm_activity_due',
+    deepLink: '/crm/activities',
+    async run(conn, today) {
+      const rows = await conn.query(
+        `SELECT subject, activity_type, (due_at::date < $1::date) AS overdue, assigned_to, company_id, branch_id
+           FROM crm_activities
+          WHERE done_at IS NULL AND COALESCE(is_active, true) AND assigned_to IS NOT NULL
+            AND due_at < ($1::date + 1)::timestamptz + interval '3 hours'
+          ORDER BY due_at`,
+        [today],
+      );
+      return rows.map((r: any): DigestItem => ({
+        category: 'crm_activity_due',
+        label: `${r.subject || humanize(r.activity_type)}${r.overdue ? ' (overdue)' : ''}`,
+        users: [r.assigned_to],
+        permission: null,
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'crm_deal_rotting',
+    module: 'crm',
+    category: 'crm_deal_rotting',
+    deepLink: '/crm/opportunities',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT o.name, s.name AS stage, o.owner_id, o.company_id, o.branch_id,
+                floor(extract(epoch FROM now() - COALESCE(o.stage_changed_at, o.created_at)) / 86400)::int AS days
+           FROM crm_opportunities o JOIN crm_stages s ON s.id = o.stage_id
+          WHERE o.status = 'open' AND COALESCE(o.is_active, true) AND o.owner_id IS NOT NULL
+            AND COALESCE(s.rotting_days, 0) > 0
+            AND COALESCE(o.stage_changed_at, o.created_at) < now() - make_interval(days => s.rotting_days)`,
+      );
+      return rows.map((r: any): DigestItem => ({
+        category: 'crm_deal_rotting',
+        label: `${r.name} (${r.days} days in ${r.stage})`,
+        users: [r.owner_id],
+        permission: null,
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+];

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +35,8 @@ import {
   type AlertStatus,
   type FleetAlert,
 } from "@/hooks/useFleet";
+import { HistoryRangeBar } from "./HistoryRangeBar";
+import { type HistoryRange } from "@/lib/fleetHistoryRange";
 
 // Backend alert severities: critical|high|medium|low|info (NOT 'warning')
 type AlertSeverity = "critical" | "high" | "medium" | "low" | "info";
@@ -68,8 +70,13 @@ export default function AlertsPage() {
   const [vehicleId, setVehicleId] = useState("");
   const [resolveTarget, setResolveTarget] = useState<FleetAlert | null>(null);
   const [resolveNotes, setResolveNotes] = useState("");
+  const handleRange = useCallback((_r: HistoryRange) => {
+    // Range bar keeps the chosen range in the URL for user context;
+    // the alerts list itself uses its own backend filters.
+  }, []);
 
   // Backend ListAlertsQueryDto only supports: vehicle_id, severity, status, page, limit
+  // We pass from/to if supported, otherwise the range bar still helps the user pick dates
   const filters = {
     status: tab === "all" ? undefined : tab,
     severity: severity || undefined,
@@ -124,6 +131,9 @@ export default function AlertsPage() {
           <h1 className="text-lg font-semibold">Fleet Alerts</h1>
         </div>
       </div>
+
+      {/* Range bar */}
+      <HistoryRangeBar onRange={handleRange} />
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">

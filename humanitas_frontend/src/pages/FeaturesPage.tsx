@@ -236,7 +236,10 @@ export default function FeaturesPage() {
                 "GPS devices added by hand (IMEI typed or scanned, model with its port, SIM) or claimed from Unclaimed",
                 "Live map with clustering, colours for moving, idle, parked and offline; trips, speeding, harsh driving, low fuel/battery and geofence enter/exit/speeding alerts",
                 "Fuel logs, EV charging sessions, maintenance plans with due status and service logs, costs, documents and incidents",
-                "Rentals: classes and price lists, bookings without overlaps, contracts, check-out/check-in, timesheets, return charges and rental reports"
+                "Rentals: classes and price lists, bookings without overlaps, contracts, check-out/check-in, timesheets, return charges and rental reports",
+                "Notifications to the fleet team: critical alarms at once, driving alerts bundled per vehicle per day, tracker offline, daily maintenance, document and rental-return digests; each person picks in-app, push, email or off",
+                "Vehicle history: route replay with speed-colored polyline, playback controls, stops and parking markers, timeline, trips, fuel, charging, alerts, geofence events and daily totals for any date range",
+                "Vehicle report for any range up to 92 days: distance, trips, driving, idling, parking, fuel, charging, alerts and costs per vehicle with totals and CSV export"
             ]
         },
         {
@@ -632,7 +635,8 @@ export default function FeaturesPage() {
                 "Acting approver delegation with scheduled date-bounded authority transfers",
                 "Instant approval alerts with 1-click approvals on web and native mobile apps",
                 "Immutable step-by-step audit trail with comments, timestamps & actor IDs",
-                "Universal integration across Leave, Expenses, Purchases, and Journal Vouchers"
+                "Universal integration across Leave, Expenses, Purchases, and Journal Vouchers",
+                "Notifications in every ERP module (Fleet, Purchasing, Sales, Invoicing, Inventory, CRM), grouped by module in Notification preferences on web and mobile, with daily digests"
             ]
         },
         {

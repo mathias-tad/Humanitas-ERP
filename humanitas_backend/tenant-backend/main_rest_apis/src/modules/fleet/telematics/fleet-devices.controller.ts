@@ -17,6 +17,7 @@ import { PermissionsGuard } from '../../auth/guards/permissions.guard';
 import { ModuleSubscriptionGuard, RequireModule } from '../../auth/guards/module-subscription.guard';
 import { RequirePermissions } from '../../auth/decorators/permissions.decorator';
 import { FleetDevicesService, validateDeviceId } from './fleet-devices.service';
+import { gatewayInfo } from './tracker-models';
 import type { AuthenticatedRequest } from '../../../common/types/authenticated-request';
 
 @Controller('fleet/devices')
@@ -48,6 +49,13 @@ export class FleetDevicesController {
   }
 
   /** Devices nobody claimed yet, masked, live on the fleet:unclaimed websocket room. */
+  /** Address and port per tracker brand, for configuring trackers (the same list everywhere). */
+  @Get('gateway-info')
+  @RequirePermissions('view_gps_devices')
+  gatewayInfo() {
+    return gatewayInfo();
+  }
+
   @Get('unclaimed')
   @RequirePermissions('view_gps_devices')
   async listUnclaimed() {

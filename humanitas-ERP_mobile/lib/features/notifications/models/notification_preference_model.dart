@@ -4,11 +4,20 @@ class NotificationPreferenceModel {
   final String? requiredPermission;
   final String? module;
 
+  /// Label, description and group the server sends for module categories
+  /// (Fleet, Purchasing, Sales, Invoicing, Inventory, CRM).
+  final String? label;
+  final String? description;
+  final String? group;
+
   const NotificationPreferenceModel({
     required this.category,
     required this.channel,
     this.requiredPermission,
     this.module,
+    this.label,
+    this.description,
+    this.group,
   });
 
   factory NotificationPreferenceModel.fromJson(Map<String, dynamic> json) {
@@ -17,6 +26,9 @@ class NotificationPreferenceModel {
       channel: json['channel']?.toString() ?? 'both',
       requiredPermission: json['required_permission']?.toString(),
       module: json['module']?.toString(),
+      label: json['label']?.toString(),
+      description: json['description']?.toString(),
+      group: json['group']?.toString(),
     );
   }
 
@@ -26,6 +38,9 @@ class NotificationPreferenceModel {
       channel: channel ?? this.channel,
       requiredPermission: requiredPermission,
       module: module,
+      label: label,
+      description: description,
+      group: group,
     );
   }
 
@@ -37,6 +52,34 @@ class NotificationPreferenceModel {
       if (module != null) 'module': module,
     };
   }
+}
+
+/// Preferences group: the app's fixed HR groups first, else the module group from the server.
+String notificationPreferenceGroup(
+  NotificationPreferenceModel pref,
+  Map<String, String> fixedGroups,
+) {
+  final fixed = fixedGroups[pref.category];
+  if (fixed != null) return fixed;
+  final server = pref.group?.trim();
+  if (server != null && server.isNotEmpty) return server;
+  return 'Personal & Self-Service';
+}
+
+/// Label: the server's (module categories), then the app's, then the key made readable.
+String notificationPreferenceLabel(
+  NotificationPreferenceModel pref,
+  Map<String, String> labels,
+) {
+  final server = pref.label?.trim();
+  if (server != null && server.isNotEmpty) return server;
+  final local = labels[pref.category];
+  if (local != null) return local;
+  return pref.category
+      .replaceAll('_', ' ')
+      .split(' ')
+      .map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
+      .join(' ');
 }
 
 const Map<String, String> kNotificationCategoryLabels = {

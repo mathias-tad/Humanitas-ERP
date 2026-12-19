@@ -253,6 +253,9 @@ export class ResolveAlertDto {
 
 export class ListAlertsQueryDto {
   @IsOptional() @IsUUID() vehicle_id?: string;
+  @IsOptional() @IsDateString() from?: string;
+  @IsOptional() @IsDateString() to?: string;
+  @IsOptional() @IsString() @MaxLength(50) alert_type?: string;
   @IsOptional() @IsIn(ALERT_SEVERITIES) severity?: string;
   @IsOptional() @IsIn(['active', 'acknowledged', 'resolved']) status?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
@@ -487,3 +490,30 @@ export { CreateContractDto as CreateRentalContractDto };
 export { CreateInspectionDto as CreateRentalInspectionDto };
 export { CreateChargeDto as CreateRentalChargeDto };
 export { CreateTimesheetDto as CreateRentalTimesheetDto };
+
+// ── Vehicle history and fleet report ─────────────────────────────────────────
+/** [from, to) instants; without them the last 24 hours. tz (IANA) groups the per-day totals. */
+export class HistoryRangeQueryDto {
+  @IsOptional() @IsDateString() from?: string;
+  @IsOptional() @IsDateString() to?: string;
+  @IsOptional() @IsString() @MaxLength(64) tz?: string;
+  /** Shortest stop counted (minutes). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1440) min_minutes?: number;
+}
+
+export class HistoryRouteQueryDto extends HistoryRangeQueryDto {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(2) @Max(5000) max_points?: number;
+}
+
+export class HistoryTimelineQueryDto extends HistoryRangeQueryDto {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000) limit?: number;
+}
+
+export class TripRouteQueryDto {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(2) @Max(5000) max_points?: number;
+}
+
+export class FleetReportQueryDto extends HistoryRangeQueryDto {
+  @IsOptional() @IsUUID() group_id?: string;
+  @IsOptional() @IsUUID() vehicle_id?: string;
+}

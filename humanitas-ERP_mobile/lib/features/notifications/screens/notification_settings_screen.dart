@@ -301,7 +301,7 @@ class _NotificationSettingsScreenState
 
     for (final pref in visiblePreferences) {
       final group =
-          kNotificationCategoryGroups[pref.category] ?? 'Personal & Self-Service';
+          notificationPreferenceGroup(pref, kNotificationCategoryGroups);
       groups.putIfAbsent(group, () => []).add(pref);
     }
 
@@ -381,8 +381,8 @@ class _NotificationSettingsScreenState
   Widget _buildCategoryItem(
       NotificationPreferenceModel item, bool isDark) {
     final currentChannel = _pendingChanges[item.category] ?? item.channel;
-    final label = kNotificationCategoryLabels[item.category] ??
-        _formatCategoryName(item.category);
+    final label =
+        notificationPreferenceLabel(item, kNotificationCategoryLabels);
     final isModified = _pendingChanges.containsKey(item.category);
 
     return Padding(
@@ -527,13 +527,5 @@ class _NotificationSettingsScreenState
         ),
       ),
     );
-  }
-
-  String _formatCategoryName(String category) {
-    return category
-        .replaceAll('_', ' ')
-        .split(' ')
-        .map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
-        .join(' ');
   }
 }

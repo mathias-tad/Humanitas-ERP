@@ -6,6 +6,12 @@ export interface NotificationPreference {
   category: string;
   channel: 'email' | 'push' | 'both' | 'none';
   required_permission: string | null;
+  /** Module of the category (server). */
+  module?: string;
+  /** Label, description and group the server sends for module categories (Fleet, Sales...). */
+  label?: string;
+  description?: string;
+  group?: string;
 }
 
 export interface Notification {

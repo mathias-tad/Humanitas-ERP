@@ -921,3 +921,655 @@ String? extractImei(String raw) {
   final match = RegExp(r'\d{15}').firstMatch(cleaned);
   return match?.group(0);
 }
+
+// ── Vehicle History (from /fleet/vehicles/:id/history/*) ────────────────────
+
+/// A single GPS fix along a route.
+class RoutePoint {
+  final String t;
+  final double lat;
+  final double lon;
+  final double speed;
+  final double? bearing;
+  final bool? ignition;
+
+  const RoutePoint({
+    required this.t,
+    this.lat = 0,
+    this.lon = 0,
+    this.speed = 0,
+    this.bearing,
+    this.ignition,
+  });
+
+  factory RoutePoint.fromJson(Map<String, dynamic> j) => RoutePoint(
+        t: j['t']?.toString() ?? '',
+        lat: _d(j['lat']),
+        lon: _d(j['lon']),
+        speed: _d(j['speed']),
+        bearing: j['bearing'] != null ? _d(j['bearing']) : null,
+        ignition: j['ignition'] != null ? (j['ignition'] == true) : null,
+      );
+}
+
+/// A stop (parking or idling) along a route.
+class HistoryStop {
+  final String startTime;
+  final String endTime;
+  final int durationSeconds;
+  final double lat;
+  final double lon;
+  final String kind; // 'parking' | 'idle'
+  final bool ongoing;
+
+  const HistoryStop({
+    required this.startTime,
+    required this.endTime,
+    this.durationSeconds = 0,
+    this.lat = 0,
+    this.lon = 0,
+    this.kind = 'parking',
+    this.ongoing = false,
+  });
+
+  factory HistoryStop.fromJson(Map<String, dynamic> j) => HistoryStop(
+        startTime: j['start_time']?.toString() ?? '',
+        endTime: j['end_time']?.toString() ?? '',
+        durationSeconds: _i(j['duration_seconds']),
+        lat: _d(j['lat']),
+        lon: _d(j['lon']),
+        kind: j['kind']?.toString() ?? 'parking',
+        ongoing: j['ongoing'] == true,
+      );
+}
+
+/// Summary of parking and idle stops.
+class StopSummary {
+  final int parkingCount;
+  final int parkingSeconds;
+  final int idleCount;
+  final int idleSeconds;
+  final int longestParkingSeconds;
+
+  const StopSummary({
+    this.parkingCount = 0,
+    this.parkingSeconds = 0,
+    this.idleCount = 0,
+    this.idleSeconds = 0,
+    this.longestParkingSeconds = 0,
+  });
+
+  factory StopSummary.fromJson(Map<String, dynamic> j) => StopSummary(
+        parkingCount: _i(j['parking_count']),
+        parkingSeconds: _i(j['parking_seconds']),
+        idleCount: _i(j['idle_count']),
+        idleSeconds: _i(j['idle_seconds']),
+        longestParkingSeconds: _i(j['longest_parking_seconds']),
+      );
+}
+
+/// Bounds of a route's GPS points.
+class RouteBounds {
+  final double south;
+  final double west;
+  final double north;
+  final double east;
+
+  const RouteBounds({this.south = 0, this.west = 0, this.north = 0, this.east = 0});
+
+  factory RouteBounds.fromJson(Map<String, dynamic> j) => RouteBounds(
+        south: _d(j['south']),
+        west: _d(j['west']),
+        north: _d(j['north']),
+        east: _d(j['east']),
+      );
+}
+
+/// Response from GET /fleet/vehicles/:id/history/route or /fleet/trips/:id/route.
+class RouteData {
+  final int totalPoints;
+  final int returnedPoints;
+  final bool thinned;
+  final double distanceKm;
+  final double maxSpeed;
+  final RouteBounds? bounds;
+  final List<RoutePoint> points;
+  final List<HistoryStop> stops;
+
+  const RouteData({
+    this.totalPoints = 0,
+    this.returnedPoints = 0,
+    this.thinned = false,
+    this.distanceKm = 0,
+    this.maxSpeed = 0,
+    this.bounds,
+    this.points = const [],
+    this.stops = const [],
+  });
+
+  factory RouteData.fromJson(Map<String, dynamic> j) => RouteData(
+        totalPoints: _i(j['total_points']),
+        returnedPoints: _i(j['returned_points']),
+        thinned: j['thinned'] == true,
+        distanceKm: _d(j['distance_km']),
+        maxSpeed: _d(j['max_speed']),
+        bounds: j['bounds'] is Map
+            ? RouteBounds.fromJson(Map<String, dynamic>.from(j['bounds'] as Map))
+            : null,
+        points: ((j['points'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(RoutePoint.fromJson)
+            .toList(),
+        stops: ((j['stops'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(HistoryStop.fromJson)
+            .toList(),
+      );
+}
+
+/// Response from GET /fleet/vehicles/:id/history/stops.
+class StopsData {
+  final String from;
+  final String to;
+  final StopSummary summary;
+  final List<HistoryStop> data;
+
+  const StopsData({
+    this.from = '',
+    this.to = '',
+    this.summary = const StopSummary(),
+    this.data = const [],
+  });
+
+  factory StopsData.fromJson(Map<String, dynamic> j) => StopsData(
+        from: j['from']?.toString() ?? '',
+        to: j['to']?.toString() ?? '',
+        summary: j['summary'] is Map
+            ? StopSummary.fromJson(Map<String, dynamic>.from(j['summary'] as Map))
+            : const StopSummary(),
+        data: ((j['data'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(HistoryStop.fromJson)
+            .toList(),
+      );
+}
+
+/// A single timeline event (trip, stop, refuel, charging, alert, geofence, etc.).
+class TimelineItem {
+  final String kind;
+  final String at;
+  final String? end;
+  final String title;
+  final String? detail;
+  final double? lat;
+  final double? lon;
+  final String? refId;
+  final String? severity;
+  final bool allDay;
+
+  const TimelineItem({
+    required this.kind,
+    required this.at,
+    this.end,
+    this.title = '',
+    this.detail,
+    this.lat,
+    this.lon,
+    this.refId,
+    this.severity,
+    this.allDay = false,
+  });
+
+  factory TimelineItem.fromJson(Map<String, dynamic> j) => TimelineItem(
+        kind: j['kind']?.toString() ?? '',
+        at: j['at']?.toString() ?? '',
+        end: _s(j['end']),
+        title: j['title']?.toString() ?? '',
+        detail: _s(j['detail']),
+        lat: j['lat'] != null ? _d(j['lat']) : null,
+        lon: j['lon'] != null ? _d(j['lon']) : null,
+        refId: _s(j['ref_id']),
+        severity: _s(j['severity']),
+        allDay: j['all_day'] == true,
+      );
+}
+
+/// Response from GET /fleet/vehicles/:id/history/timeline.
+class TimelineData {
+  final String from;
+  final String to;
+  final int total;
+  final List<TimelineItem> data;
+
+  const TimelineData({
+    this.from = '',
+    this.to = '',
+    this.total = 0,
+    this.data = const [],
+  });
+
+  factory TimelineData.fromJson(Map<String, dynamic> j) => TimelineData(
+        from: j['from']?.toString() ?? '',
+        to: j['to']?.toString() ?? '',
+        total: _i(j['total']),
+        data: ((j['data'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(TimelineItem.fromJson)
+            .toList(),
+      );
+}
+
+/// A single geofence enter/exit event.
+class GeofenceEvent {
+  final String id;
+  final String occurredAt;
+  final String eventType;
+  final double lat;
+  final double lon;
+  final double speed;
+  final String? geofenceId;
+  final String? geofenceName;
+
+  const GeofenceEvent({
+    required this.id,
+    this.occurredAt = '',
+    this.eventType = '',
+    this.lat = 0,
+    this.lon = 0,
+    this.speed = 0,
+    this.geofenceId,
+    this.geofenceName,
+  });
+
+  factory GeofenceEvent.fromJson(Map<String, dynamic> j) => GeofenceEvent(
+        id: j['id']?.toString() ?? '',
+        occurredAt: j['occurred_at']?.toString() ?? '',
+        eventType: j['event_type']?.toString() ?? '',
+        lat: _d(j['lat']),
+        lon: _d(j['lon']),
+        speed: _d(j['speed']),
+        geofenceId: _s(j['geofence_id']),
+        geofenceName: _s(j['geofence_name']),
+      );
+}
+
+/// Response from GET /fleet/vehicles/:id/history/geofence-events.
+class GeofenceEventResponse {
+  final String from;
+  final String to;
+  final List<GeofenceEvent> data;
+
+  const GeofenceEventResponse({this.from = '', this.to = '', this.data = const []});
+
+  factory GeofenceEventResponse.fromJson(Map<String, dynamic> j) => GeofenceEventResponse(
+        from: j['from']?.toString() ?? '',
+        to: j['to']?.toString() ?? '',
+        data: ((j['data'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(GeofenceEvent.fromJson)
+            .toList(),
+      );
+}
+
+/// One day's totals in the history summary.
+class DayRow {
+  final String day;
+  final int trips;
+  final double distanceKm;
+  final int drivingSeconds;
+  final double fuelLitres;
+  final double fuelCost;
+  final double chargingKwh;
+  final int alerts;
+
+  const DayRow({
+    this.day = '',
+    this.trips = 0,
+    this.distanceKm = 0,
+    this.drivingSeconds = 0,
+    this.fuelLitres = 0,
+    this.fuelCost = 0,
+    this.chargingKwh = 0,
+    this.alerts = 0,
+  });
+
+  factory DayRow.fromJson(Map<String, dynamic> j) => DayRow(
+        day: j['day']?.toString() ?? '',
+        trips: _i(j['trips']),
+        distanceKm: _d(j['distance_km']),
+        drivingSeconds: _i(j['driving_seconds']),
+        fuelLitres: _d(j['fuel_litres']),
+        fuelCost: _d(j['fuel_cost']),
+        chargingKwh: _d(j['charging_kwh']),
+        alerts: _i(j['alerts']),
+      );
+}
+
+/// Alert severity counters.
+class AlertSummary {
+  final int total;
+  final int critical;
+  final int high;
+  final int medium;
+  final int low;
+  final int info;
+  final List<Map<String, dynamic>> byType;
+
+  const AlertSummary({
+    this.total = 0,
+    this.critical = 0,
+    this.high = 0,
+    this.medium = 0,
+    this.low = 0,
+    this.info = 0,
+    this.byType = const [],
+  });
+
+  factory AlertSummary.fromJson(Map<String, dynamic> j) => AlertSummary(
+        total: _i(j['total']),
+        critical: _i(j['critical']),
+        high: _i(j['high']),
+        medium: _i(j['medium']),
+        low: _i(j['low']),
+        info: _i(j['info']),
+        byType: ((j['by_type'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList(),
+      );
+}
+
+/// Full vehicle history summary from GET /fleet/vehicles/:id/history/summary.
+class VehicleHistorySummary {
+  final double distanceKm;
+  final double tripDistanceKm;
+  final double gpsDistanceKm;
+
+  // Trips
+  final int tripCount;
+  final int drivingSeconds;
+  final int idleSeconds;
+  final double maxSpeed;
+  final double avgSpeed;
+
+  // Stops
+  final StopSummary stops;
+
+  // Fuel
+  final int fuelCount;
+  final double fuelLitres;
+  final double fuelCost;
+  final double? litresPer100km;
+
+  // Charging
+  final int chargingCount;
+  final double chargingKwh;
+  final double chargingCost;
+  final int chargingSeconds;
+  final double? kwhPer100km;
+
+  // Alerts
+  final AlertSummary alerts;
+
+  // Geofence
+  final List<Map<String, dynamic>> geofenceEvents;
+
+  // Services
+  final int serviceCount;
+  final double serviceCost;
+
+  // Costs
+  final double costsTotal;
+  final List<Map<String, dynamic>> costsByType;
+
+  // Incidents
+  final int incidentCount;
+  final double incidentCost;
+
+  // Daily breakdown
+  final List<DayRow> days;
+
+  // Vehicle info
+  final String? powertrain;
+
+  const VehicleHistorySummary({
+    this.distanceKm = 0,
+    this.tripDistanceKm = 0,
+    this.gpsDistanceKm = 0,
+    this.tripCount = 0,
+    this.drivingSeconds = 0,
+    this.idleSeconds = 0,
+    this.maxSpeed = 0,
+    this.avgSpeed = 0,
+    this.stops = const StopSummary(),
+    this.fuelCount = 0,
+    this.fuelLitres = 0,
+    this.fuelCost = 0,
+    this.litresPer100km,
+    this.chargingCount = 0,
+    this.chargingKwh = 0,
+    this.chargingCost = 0,
+    this.chargingSeconds = 0,
+    this.kwhPer100km,
+    this.alerts = const AlertSummary(),
+    this.geofenceEvents = const [],
+    this.serviceCount = 0,
+    this.serviceCost = 0,
+    this.costsTotal = 0,
+    this.costsByType = const [],
+    this.incidentCount = 0,
+    this.incidentCost = 0,
+    this.days = const [],
+    this.powertrain,
+  });
+
+  factory VehicleHistorySummary.fromJson(Map<String, dynamic> j) {
+    final trips = (j['trips'] as Map?) ?? const {};
+    final fuel = (j['fuel'] as Map?) ?? const {};
+    final charging = (j['charging'] as Map?) ?? const {};
+    final alerts = (j['alerts'] as Map?) ?? const {};
+    final services = (j['services'] as Map?) ?? const {};
+    final costs = (j['costs'] as Map?) ?? const {};
+    final incidents = (j['incidents'] as Map?) ?? const {};
+    final vehicle = (j['vehicle'] as Map?) ?? const {};
+
+    return VehicleHistorySummary(
+      distanceKm: _d(j['distance_km']),
+      tripDistanceKm: _d(j['trip_distance_km']),
+      gpsDistanceKm: _d(j['gps_distance_km']),
+      tripCount: _i(trips['count']),
+      drivingSeconds: _i(trips['driving_seconds']),
+      idleSeconds: _i(trips['idle_seconds']),
+      maxSpeed: _d(trips['max_speed']),
+      avgSpeed: _d(trips['avg_speed']),
+      stops: j['stops'] is Map
+          ? StopSummary.fromJson(Map<String, dynamic>.from(j['stops'] as Map))
+          : const StopSummary(),
+      fuelCount: _i(fuel['count']),
+      fuelLitres: _d(fuel['litres']),
+      fuelCost: _d(fuel['cost']),
+      litresPer100km: fuel['litres_per_100km'] != null ? _d(fuel['litres_per_100km']) : null,
+      chargingCount: _i(charging['count']),
+      chargingKwh: _d(charging['kwh']),
+      chargingCost: _d(charging['cost']),
+      chargingSeconds: _i(charging['seconds']),
+      kwhPer100km: charging['kwh_per_100km'] != null ? _d(charging['kwh_per_100km']) : null,
+      alerts: AlertSummary.fromJson(Map<String, dynamic>.from(alerts)),
+      geofenceEvents: ((j['geofence_events'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList(),
+      serviceCount: _i(services['count']),
+      serviceCost: _d(services['cost']),
+      costsTotal: _d(costs['total']),
+      costsByType: ((costs['by_type'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList(),
+      incidentCount: _i(incidents['count']),
+      incidentCost: _d(incidents['cost']),
+      days: ((j['days'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(DayRow.fromJson)
+          .toList(),
+      powertrain: _s(vehicle['powertrain']),
+    );
+  }
+
+  /// Whether charging data should be shown (EV, hybrid, or has charging records).
+  bool get showCharging =>
+      powertrain == 'electric' ||
+      powertrain == 'hybrid' ||
+      powertrain == 'plugin_hybrid' ||
+      chargingCount > 0;
+
+  /// Whether fuel data should be hidden (pure electric).
+  bool get hideFuel => powertrain == 'electric';
+}
+
+// ── Fleet Report (from GET /fleet/reports/vehicles) ─────────────────────────
+
+/// One vehicle row in the fleet report.
+class FleetReportRow {
+  final String vehicleId;
+  final String? plate;
+  final String? make;
+  final String? model;
+  final String? powertrain;
+  final String? groupId;
+  final int trips;
+  final double distanceKm;
+  final int drivingSeconds;
+  final int idleSeconds;
+  final double maxSpeed;
+  final int parkingCount;
+  final int parkingSeconds;
+  final double fuelLitres;
+  final double fuelCost;
+  final double? litresPer100km;
+  final double chargingKwh;
+  final double chargingCost;
+  final int alerts;
+  final int seriousAlerts;
+  final double otherCosts;
+
+  const FleetReportRow({
+    required this.vehicleId,
+    this.plate,
+    this.make,
+    this.model,
+    this.powertrain,
+    this.groupId,
+    this.trips = 0,
+    this.distanceKm = 0,
+    this.drivingSeconds = 0,
+    this.idleSeconds = 0,
+    this.maxSpeed = 0,
+    this.parkingCount = 0,
+    this.parkingSeconds = 0,
+    this.fuelLitres = 0,
+    this.fuelCost = 0,
+    this.litresPer100km,
+    this.chargingKwh = 0,
+    this.chargingCost = 0,
+    this.alerts = 0,
+    this.seriousAlerts = 0,
+    this.otherCosts = 0,
+  });
+
+  factory FleetReportRow.fromJson(Map<String, dynamic> j) => FleetReportRow(
+        vehicleId: j['vehicle_id']?.toString() ?? '',
+        plate: _s(j['plate']),
+        make: _s(j['make']),
+        model: _s(j['model']),
+        powertrain: _s(j['powertrain']),
+        groupId: _s(j['group_id']),
+        trips: _i(j['trips']),
+        distanceKm: _d(j['distance_km']),
+        drivingSeconds: _i(j['driving_seconds']),
+        idleSeconds: _i(j['idle_seconds']),
+        maxSpeed: _d(j['max_speed']),
+        parkingCount: _i(j['parking_count']),
+        parkingSeconds: _i(j['parking_seconds']),
+        fuelLitres: _d(j['fuel_litres']),
+        fuelCost: _d(j['fuel_cost']),
+        litresPer100km: j['litres_per_100km'] != null ? _d(j['litres_per_100km']) : null,
+        chargingKwh: _d(j['charging_kwh']),
+        chargingCost: _d(j['charging_cost']),
+        alerts: _i(j['alerts']),
+        seriousAlerts: _i(j['serious_alerts']),
+        otherCosts: _d(j['other_costs']),
+      );
+
+  String get displayName => [make, model].where((s) => s != null && s.isNotEmpty).join(' ');
+}
+
+/// Fleet report totals.
+class FleetReportTotals {
+  final int vehicles;
+  final int trips;
+  final double distanceKm;
+  final int drivingSeconds;
+  final int idleSeconds;
+  final int parkingCount;
+  final double fuelLitres;
+  final double fuelCost;
+  final double chargingKwh;
+  final double chargingCost;
+  final int alerts;
+  final double otherCosts;
+
+  const FleetReportTotals({
+    this.vehicles = 0,
+    this.trips = 0,
+    this.distanceKm = 0,
+    this.drivingSeconds = 0,
+    this.idleSeconds = 0,
+    this.parkingCount = 0,
+    this.fuelLitres = 0,
+    this.fuelCost = 0,
+    this.chargingKwh = 0,
+    this.chargingCost = 0,
+    this.alerts = 0,
+    this.otherCosts = 0,
+  });
+
+  factory FleetReportTotals.fromJson(Map<String, dynamic> j) => FleetReportTotals(
+        vehicles: _i(j['vehicles']),
+        trips: _i(j['trips']),
+        distanceKm: _d(j['distance_km']),
+        drivingSeconds: _i(j['driving_seconds']),
+        idleSeconds: _i(j['idle_seconds']),
+        parkingCount: _i(j['parking_count']),
+        fuelLitres: _d(j['fuel_litres']),
+        fuelCost: _d(j['fuel_cost']),
+        chargingKwh: _d(j['charging_kwh']),
+        chargingCost: _d(j['charging_cost']),
+        alerts: _i(j['alerts']),
+        otherCosts: _d(j['other_costs']),
+      );
+}
+
+/// Response from GET /fleet/reports/vehicles.
+class FleetReportData {
+  final String from;
+  final String to;
+  final FleetReportTotals totals;
+  final List<FleetReportRow> data;
+
+  const FleetReportData({
+    this.from = '',
+    this.to = '',
+    this.totals = const FleetReportTotals(),
+    this.data = const [],
+  });
+
+  factory FleetReportData.fromJson(Map<String, dynamic> j) => FleetReportData(
+        from: j['from']?.toString() ?? '',
+        to: j['to']?.toString() ?? '',
+        totals: j['totals'] is Map
+            ? FleetReportTotals.fromJson(Map<String, dynamic>.from(j['totals'] as Map))
+            : const FleetReportTotals(),
+        data: ((j['data'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(FleetReportRow.fromJson)
+            .toList(),
+      );
+}

@@ -154,3 +154,56 @@ export class UpdateNotificationPreferenceDto {
 export class BulkUpdateNotificationPreferencesDto {
   preferences: UpdateNotificationPreferenceDto[];
 }
+
+/** Label, description and preferences group of a category registered by a module. */
+export interface NotificationCategoryMeta {
+  label: string;
+  description: string;
+  group: string;
+}
+
+/** Categories that modules register at start-up (ERP modules); HR categories keep their web/mobile labels. */
+export const NOTIFICATION_CATEGORY_META: Record<string, NotificationCategoryMeta> = {};
+
+export interface RegisteredNotificationCategory extends NotificationCategoryMeta {
+  key: string;
+  module: string;
+  permission: string | null;
+}
+
+/** Adds module categories to the preference maps (idempotent). */
+export function registerNotificationCategories(categories: RegisteredNotificationCategory[]): void {
+  for (const c of categories) {
+    NOTIFICATION_CATEGORY_PERMISSION_MAP[c.key] = c.permission;
+    NOTIFICATION_CATEGORY_MODULE_MAP[c.key] = c.module;
+    NOTIFICATION_CATEGORY_META[c.key] = { label: c.label, description: c.description, group: c.group };
+  }
+}
+
+let notificationModuleExpander: ((features: string[]) => string[]) | null = null;
+
+/** Lets the app add the modules a subscription brings along (e.g. Sales brings Inventory). */
+export function registerNotificationModuleExpander(expander: ((features: string[]) => string[]) | null): void {
+  notificationModuleExpander = expander;
+}
+
+/**
+ * The modules a tenant's subscribed features open, as ModuleSubscriptionGuard reads them:
+ * HR packages open the HR family, and registered expanders add module dependencies.
+ */
+export function expandNotificationModules(features: string[]): string[] {
+  const out = new Set(features.map((f) => String(f).toLowerCase().trim()).filter(Boolean));
+  if (out.has('hr') || out.has('hrms')) {
+    for (const m of ['hr', 'hrms', 'attendance', 'leave', 'scheduling', 'messaging', 'wfm']) out.add(m);
+  }
+  if (out.has('attendance') || out.has('leave') || out.has('payroll')) out.add('hrms');
+  let list = [...out];
+  if (notificationModuleExpander) {
+    try {
+      list = [...new Set([...list, ...notificationModuleExpander(list).map((m) => String(m).toLowerCase().trim())])];
+    } catch {
+      // keep the plain list
+    }
+  }
+  return list;
+}

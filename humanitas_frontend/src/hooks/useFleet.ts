@@ -1089,6 +1089,269 @@ export function useApproveTimesheet() {
 }
 
 // ── WebSocket Hook ────────────────────────────────────────────────────────
+// ── History Types ──────────────────────────────────────────────────────
+export interface VehicleSummary {
+  vehicle: { id: string; plate: string; make: string; model: string; powertrain: string };
+  from: string;
+  to: string;
+  tz: string;
+  distance_km: number;
+  trip_distance_km: number;
+  gps_distance_km: number;
+  trips: {
+    count: number;
+    driving_seconds: number;
+    idle_seconds: number;
+    max_speed: number;
+    avg_speed: number;
+  };
+  stops: StopSummary;
+  fuel: { count: number; litres: number; cost: number; litres_per_100km: number | null };
+  charging: { count: number; kwh: number; cost: number; seconds: number; kwh_per_100km: number | null };
+  alerts: { total: number; critical: number; high: number; medium: number; low: number; info: number; by_type: { alert_type: string; severity: string; count: number }[] };
+  geofence_events: { event_type: string; count: number }[];
+  services: { count: number; cost: number };
+  costs: { total: number; by_type: { cost_type: string; amount: number }[] };
+  incidents: { count: number; cost: number };
+  days: DayRow[];
+}
+
+export interface RoutePoint {
+  t: string;
+  lat: number;
+  lon: number;
+  speed: number;
+  bearing: number | null;
+  ignition: boolean | null;
+}
+
+export interface RouteData {
+  vehicle: { id: string; plate: string; make: string; model: string; powertrain: string };
+  from: string;
+  to: string;
+  total_points: number;
+  returned_points: number;
+  thinned: boolean;
+  distance_km: number;
+  max_speed: number;
+  bounds: { south: number; west: number; north: number; east: number } | null;
+  points: RoutePoint[];
+  stops: Stop[];
+}
+
+export interface Stop {
+  start_time: string;
+  end_time: string;
+  duration_seconds: number;
+  lat: number;
+  lon: number;
+  kind: 'parking' | 'idle';
+  ongoing: boolean;
+}
+
+export interface StopSummary {
+  parking_count: number;
+  parking_seconds: number;
+  idle_count: number;
+  idle_seconds: number;
+  longest_parking_seconds: number;
+}
+
+export interface TimelineItem {
+  kind: string;
+  at: string;
+  end?: string | null;
+  title: string;
+  detail?: string | null;
+  lat?: number | null;
+  lon?: number | null;
+  ref_id?: string | null;
+  severity?: string | null;
+  all_day?: boolean;
+}
+
+export interface TimelineData {
+  from: string;
+  to: string;
+  total: number;
+  data: TimelineItem[];
+}
+
+export interface StopsData {
+  from: string;
+  to: string;
+  summary: StopSummary;
+  data: Stop[];
+}
+
+export interface GeofenceEvent {
+  id: string;
+  occurred_at: string;
+  event_type: string;
+  lat: number;
+  lon: number;
+  speed: number;
+  geofence_id: string;
+  geofence_name: string;
+}
+
+export interface DayRow {
+  day: string;
+  trips: number;
+  distance_km: number;
+  driving_seconds: number;
+  fuel_litres: number;
+  fuel_cost: number;
+  charging_kwh: number;
+  alerts: number;
+}
+
+export interface FleetReportRow {
+  vehicle_id: string;
+  plate: string;
+  make: string;
+  model: string;
+  powertrain: string;
+  group_id: string | null;
+  trips: number;
+  distance_km: number;
+  driving_seconds: number;
+  idle_seconds: number;
+  max_speed: number;
+  parking_count: number;
+  parking_seconds: number;
+  fuel_litres: number;
+  fuel_cost: number;
+  litres_per_100km: number | null;
+  charging_kwh: number;
+  charging_cost: number;
+  alerts: number;
+  serious_alerts: number;
+  other_costs: number;
+}
+
+export interface FleetReportTotals {
+  vehicles: number;
+  trips: number;
+  distance_km: number;
+  driving_seconds: number;
+  idle_seconds: number;
+  parking_count: number;
+  fuel_litres: number;
+  fuel_cost: number;
+  charging_kwh: number;
+  charging_cost: number;
+  alerts: number;
+  other_costs: number;
+}
+
+export interface FleetReportData {
+  from: string;
+  to: string;
+  totals: FleetReportTotals;
+  data: FleetReportRow[];
+}
+
+export interface TripRouteData {
+  trip: Record<string, unknown>;
+  total_points: number;
+  returned_points: number;
+  thinned: boolean;
+  distance_km: number;
+  bounds: { south: number; west: number; north: number; east: number } | null;
+  points: RoutePoint[];
+}
+
+export interface GeofenceEventsData {
+  from: string;
+  to: string;
+  data: GeofenceEvent[];
+}
+
+// ── History Query Keys ───────────────────────────────────────────────────
+type HistoryRange = { from: string; to: string; tz: string };
+
+function historyParams(range: HistoryRange, extra?: Record<string, string | number | undefined>): string {
+  const p = new URLSearchParams();
+  p.set('from', range.from);
+  p.set('to', range.to);
+  p.set('tz', range.tz);
+  if (extra) {
+    for (const [k, v] of Object.entries(extra)) {
+      if (v !== undefined && v !== null && v !== '') p.set(k, String(v));
+    }
+  }
+  return `?${p.toString()}`;
+}
+
+// ── History Hooks ────────────────────────────────────────────────────────
+
+export function useVehicleSummary(vehicleId: string | undefined, range: HistoryRange | null) {
+  return useQuery({
+    queryKey: ['fleet', 'history', 'summary', ...scopeKey(), vehicleId, range?.from, range?.to],
+    queryFn: () => api.get<VehicleSummary>(`/fleet/vehicles/${vehicleId}/history/summary${historyParams(range!)}`),
+    enabled: !!vehicleId && !!range,
+  });
+}
+
+export function useVehicleRoute(vehicleId: string | undefined, range: HistoryRange | null, maxPoints?: number) {
+  return useQuery({
+    queryKey: ['fleet', 'history', 'route', ...scopeKey(), vehicleId, range?.from, range?.to, maxPoints],
+    queryFn: () => api.get<RouteData>(`/fleet/vehicles/${vehicleId}/history/route${historyParams(range!, { max_points: maxPoints })}`),
+    enabled: !!vehicleId && !!range,
+  });
+}
+
+export function useVehicleStops(vehicleId: string | undefined, range: HistoryRange | null) {
+  return useQuery({
+    queryKey: ['fleet', 'history', 'stops', ...scopeKey(), vehicleId, range?.from, range?.to],
+    queryFn: () => api.get<StopsData>(`/fleet/vehicles/${vehicleId}/history/stops${historyParams(range!)}`),
+    enabled: !!vehicleId && !!range,
+  });
+}
+
+export function useVehicleTimeline(vehicleId: string | undefined, range: HistoryRange | null) {
+  return useQuery({
+    queryKey: ['fleet', 'history', 'timeline', ...scopeKey(), vehicleId, range?.from, range?.to],
+    queryFn: () => api.get<TimelineData>(`/fleet/vehicles/${vehicleId}/history/timeline${historyParams(range!)}`),
+    enabled: !!vehicleId && !!range,
+  });
+}
+
+export function useVehicleGeofenceEvents(vehicleId: string | undefined, range: HistoryRange | null) {
+  return useQuery({
+    queryKey: ['fleet', 'history', 'geofence-events', ...scopeKey(), vehicleId, range?.from, range?.to],
+    queryFn: () => api.get<GeofenceEventsData>(`/fleet/vehicles/${vehicleId}/history/geofence-events${historyParams(range!)}`),
+    enabled: !!vehicleId && !!range,
+  });
+}
+
+export function useTripRoute(tripId: string | undefined) {
+  return useQuery({
+    queryKey: ['fleet', 'trip-route', ...scopeKey(), tripId],
+    queryFn: () => api.get<TripRouteData>(`/fleet/trips/${tripId}/route`),
+    enabled: !!tripId,
+  });
+}
+
+export function useFleetReport(range: HistoryRange | null, groupId?: string, vehicleId?: string) {
+  return useQuery({
+    queryKey: ['fleet', 'report', 'vehicles', ...scopeKey(), range?.from, range?.to, groupId, vehicleId],
+    queryFn: () =>
+      api.get<FleetReportData>(
+        `/fleet/reports/vehicles${historyParams(range!, { group_id: groupId, vehicle_id: vehicleId })}`,
+      ),
+    enabled: !!range,
+  });
+}
+
+export function useFleetReportCsvUrl(range: HistoryRange | null, groupId?: string): string | null {
+  if (!range) return null;
+  const params = historyParams(range, { group_id: groupId });
+  return `/fleet/reports/vehicles/export.csv${params}`;
+}
+
+// ── WebSocket Hook ────────────────────────────────────────────────────────
 export function useFleetSocket(handlers?: {
   onPositionUpdate?: (data: VehiclePosition) => void;
   onAlert?: (data: FleetAlert) => void;

@@ -15,16 +15,24 @@ export class FleetAlertsService {
     return { conn, scope };
   }
 
-  async list(ctx: CatalogContext, q: { vehicle_id?: string; severity?: string; state?: string; page?: number; limit?: number }) {
+  async list(ctx: CatalogContext, q: {
+    vehicle_id?: string; severity?: string; status?: string; state?: string; from?: string; to?: string; alert_type?: string;
+    page?: number; limit?: number;
+  }) {
     const { conn, scope } = await this.open(ctx);
-    const params: unknown[] = [q.vehicle_id ?? null, q.severity ?? null];
+    const params: unknown[] = [q.vehicle_id ?? null, q.severity ?? null, q.from ?? null, q.to ?? null, q.alert_type ?? null];
     const where = [
       '($1::uuid IS NULL OR a.vehicle_id = $1)',
       '($2::text IS NULL OR a.severity::text = $2)',
+      '($3::timestamptz IS NULL OR a.created_at >= $3)',
+      '($4::timestamptz IS NULL OR a.created_at < $4)',
+      '($5::text IS NULL OR a.alert_type = $5)',
     ];
-    if (q.state === 'active') where.push('a.acknowledged_at IS NULL AND a.resolved_at IS NULL');
-    else if (q.state === 'acknowledged') where.push('a.acknowledged_at IS NOT NULL AND a.resolved_at IS NULL');
-    else if (q.state === 'resolved') where.push('a.resolved_at IS NOT NULL');
+    // The query field is `status` (the DTO); `state` is kept for older callers.
+    const state = q.status ?? q.state;
+    if (state === 'active') where.push('a.acknowledged_at IS NULL AND a.resolved_at IS NULL');
+    else if (state === 'acknowledged') where.push('a.acknowledged_at IS NOT NULL AND a.resolved_at IS NULL');
+    else if (state === 'resolved') where.push('a.resolved_at IS NOT NULL');
     const f = companyFilter(scope, 'a', params.length + 1);
     if (f) { params.push(f.param); where.push(f.sql); }
     const w = `WHERE ${where.join(' AND ')}`;

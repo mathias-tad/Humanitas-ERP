@@ -1,8 +1,7 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -13,8 +12,9 @@ import {
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/design-system/PageHeader";
 import { LoadMore } from "@/components/platform/InfiniteList";
-import { DateInput } from "@/components/ui/date-input";
+import { HistoryRangeBar } from "./HistoryRangeBar";
 import { useTrips } from "@/hooks/useFleet";
+import { type HistoryRange } from "@/lib/fleetHistoryRange";
 import { toast } from "sonner";
 import {
   Route,
@@ -37,6 +37,11 @@ export default function TripsPage() {
   const { vehicleId } = useParams<{ vehicleId?: string }>();
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+
+  const handleRange = useCallback((r: HistoryRange) => {
+    setFromDate(r.from);
+    setToDate(r.to);
+  }, []);
 
   const trips = useTrips(vehicleId ?? undefined, {
     from: fromDate || undefined,
@@ -61,37 +66,8 @@ export default function TripsPage() {
         }
       />
 
-      {/* Date range filters */}
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1">
-          <Label htmlFor="trip-from" className="text-xs">From</Label>
-          <DateInput
-            id="trip-from"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            className="h-8 text-sm w-[160px]"
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="trip-to" className="text-xs">To</Label>
-          <DateInput
-            id="trip-to"
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            className="h-8 text-sm w-[160px]"
-          />
-        </div>
-        {(fromDate || toDate) && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => { setFromDate(""); setToDate(""); }}
-            className="text-xs"
-          >
-            Clear
-          </Button>
-        )}
-      </div>
+      {/* Range bar */}
+      <HistoryRangeBar onRange={handleRange} />
 
       {/* Table */}
       {trips.isLoading ? (

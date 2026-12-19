@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,14 +13,28 @@ import { DateInput } from '@/components/ui/date-input';
 import {
   useVehicle, useCreateVehicle, useUpdateVehicle, useArchiveVehicle, useRestoreVehicle,
   useVehicleTypes, useGroups,
+  useVehicleSummary, useVehicleRoute, useVehicleStops, useVehicleTimeline,
+  useVehicleGeofenceEvents, useTripRoute, useTrips, useAlerts,
   POWERTRAIN_TYPES, POWERTRAIN_LABELS,
   VEHICLE_STATUS_LABELS,
-  type VehicleInput, type MeterType,
+  type VehicleInput, type MeterType, type AlertFilters,
 } from '@/hooks/useFleet';
+import { LoadMore } from '@/components/platform/InfiniteList';
+import { HistoryRangeBar } from './HistoryRangeBar';
+import { speedColor, SPEED_COLORS, durationText, type HistoryRange } from '@/lib/fleetHistoryRange';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
 import { errorMessage } from '@/lib/errors';
-import { ArrowLeft, Save, Truck, Archive, RotateCcw } from 'lucide-react';
+import {
+  ArrowLeft, Save, Truck, Archive, RotateCcw,
+  Car, SquareParking, Clock, Fuel, Zap, AlertTriangle,
+  MapPin, Wrench, DollarSign, AlertOctagon,
+  Play, Pause, ChevronRight,
+} from 'lucide-react';
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
+  ResponsiveContainer,
+} from 'recharts';
 
 const METER_TYPES: { value: MeterType; label: string }[] = [
   { value: 'odometer', label: 'Odometer' },
@@ -32,6 +46,7 @@ export default function VehiclePage() {
   const { id } = useParams<{ id: string }>();
   const isNew = !id || id === 'new';
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { hasPermission } = useAuth();
 
   const { data: vehicle, isLoading } = useVehicle(isNew ? undefined : id);
@@ -266,10 +281,11 @@ export default function VehiclePage() {
         </div>
       </div>
 
-      <Tabs defaultValue="overview">
-        <TabsList className="text-xs">
+      <Tabs defaultValue={searchParams.get('tab') ?? 'overview'} onValueChange={(v) => { const p = new URLSearchParams(searchParams); p.set('tab', v); setSearchParams(p, { replace: true }); }}>
+        <TabsList className="text-xs flex-wrap">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="specs">Specs</TabsTrigger>
+          {hasPermission('view_trips') && <TabsTrigger value="history">History</TabsTrigger>}
           <TabsTrigger value="trips">Trips</TabsTrigger>
           <TabsTrigger value="fuel">Fuel / Energy</TabsTrigger>
           <TabsTrigger value="maintenance">Maintenance</TabsTrigger>
@@ -343,6 +359,13 @@ export default function VehiclePage() {
           </Card>
         </TabsContent>
 
+        {/* History tab */}
+        {hasPermission('view_trips') && (
+          <TabsContent value="history" className="mt-4">
+            <VehicleHistoryTab vehicleId={id!} powertrain={vehicle?.powertrain ?? 'diesel'} />
+          </TabsContent>
+        )}
+
         {/* Other tabs show placeholder content */}
         {['trips', 'fuel', 'maintenance', 'alerts', 'documents', 'costs', 'rentals'].map((tab) => (
           <TabsContent key={tab} value={tab} className="mt-4">
@@ -381,3 +404,620 @@ export default function VehiclePage() {
     </div>
   );
 }
+
+// ── History Tab ───────────────────────────────────────────────────────
+
+const TIMELINE_ICONS: Record<string, typeof Car> = {
+  trip: Car, parking: SquareParking, idle: Clock, refuel: Fuel,
+  charging: Zap, alert: AlertTriangle, geofence: MapPin,
+  service: Wrench, cost: DollarSign, incident: AlertOctagon,
+};
+
+const PLAYBACK_SPEEDS = [1, 10, 60];
+
+function VehicleHistoryTab({ vehicleId, powertrain }: { vehicleId: string; powertrain: string }) {
+  const [range, setRange] = useState<HistoryRange | null>(null);
+  const [rangeError, setRangeError] = useState<string | null>(null);
+  const [subTab, setSubTab] = useState('timeline');
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const [severityFilter, setSeverityFilter] = useState<string>('');
+
+  // Data hooks
+  const summary = useVehicleSummary(vehicleId, range);
+  const route = useVehicleRoute(vehicleId, range);
+  const timeline = useVehicleTimeline(vehicleId, range);
+  const stops = useVehicleStops(vehicleId, range);
+  const geofenceEvents = useVehicleGeofenceEvents(vehicleId, range);
+  const tripRoute = useTripRoute(selectedTripId ?? undefined);
+  const trips = useTrips(vehicleId, { from: range?.from, to: range?.to });
+  const alerts = useAlerts({ vehicle_id: vehicleId, severity: (severityFilter || undefined) as AlertFilters['severity'] });
+
+  // Set error from backend 400
+  useEffect(() => {
+    if (summary.error) {
+      const msg = (summary.error as Error).message ?? 'Failed to load history';
+      setRangeError(msg);
+    } else {
+      setRangeError(null);
+    }
+  }, [summary.error]);
+
+  const handleRange = useCallback((r: HistoryRange) => {
+    setRange(r);
+    setRangeError(null);
+    setSelectedTripId(null);
+  }, []);
+
+  // Leaflet refs
+  const mapRef = useRef<HTMLDivElement>(null);
+  const mapInstance = useRef<L.Map | null>(null);
+  const LRef = useRef<typeof import('leaflet') | null>(null);
+  const [leafletReady, setLeafletReady] = useState(false);
+  const layersRef = useRef<L.LayerGroup | null>(null);
+
+  // Playback state
+  const [playing, setPlaying] = useState(false);
+  const [playSpeed, setPlaySpeed] = useState(10);
+  const [playIndex, setPlayIndex] = useState(0);
+  const playIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const vehicleMarkerRef = useRef<L.CircleMarker | null>(null);
+
+  // Dynamic import leaflet
+  useEffect(() => {
+    let cancelled = false;
+    import('leaflet').then((mod) => {
+      if (cancelled) return;
+      if (!document.querySelector('link[href*="leaflet.css"]')) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        document.head.appendChild(link);
+      }
+      LRef.current = mod;
+      setLeafletReady(true);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Init map
+  useEffect(() => {
+    if (!leafletReady || !mapRef.current || mapInstance.current) return;
+    const L = LRef.current!;
+    const map = L.map(mapRef.current).setView([9.02, 38.75], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+      maxZoom: 19,
+    }).addTo(map);
+    layersRef.current = L.layerGroup().addTo(map);
+    mapInstance.current = map;
+    return () => {
+      map.remove();
+      mapInstance.current = null;
+      layersRef.current = null;
+    };
+  }, [leafletReady]);
+
+  // Draw route on map
+  const activeRoutePoints = selectedTripId ? tripRoute.data?.points : route.data?.points;
+  const activeBounds = selectedTripId ? tripRoute.data?.bounds : route.data?.bounds;
+  const activeStops = selectedTripId ? [] : (route.data?.stops ?? []);
+
+  useEffect(() => {
+    if (!mapInstance.current || !LRef.current || !layersRef.current) return;
+    const L = LRef.current;
+    const lg = layersRef.current;
+    lg.clearLayers();
+    vehicleMarkerRef.current = null;
+
+    const pts = activeRoutePoints;
+    if (!pts || pts.length === 0) return;
+
+    // Draw speed-coloured polyline segments
+    for (let i = 1; i < pts.length; i++) {
+      const color = speedColor(pts[i].speed);
+      L.polyline([[pts[i - 1].lat, pts[i - 1].lon], [pts[i].lat, pts[i].lon]], {
+        color, weight: 3, opacity: 0.8,
+      }).addTo(lg);
+    }
+
+    // Start marker (green)
+    L.circleMarker([pts[0].lat, pts[0].lon], {
+      radius: 7, fillColor: '#22c55e', color: '#16a34a', weight: 2, fillOpacity: 1,
+    }).bindPopup(`<b>Start</b><br/>${new Date(pts[0].t).toLocaleString()}`).addTo(lg);
+
+    // End marker (red)
+    const last = pts[pts.length - 1];
+    L.circleMarker([last.lat, last.lon], {
+      radius: 7, fillColor: '#ef4444', color: '#dc2626', weight: 2, fillOpacity: 1,
+    }).bindPopup(`<b>End</b><br/>${new Date(last.t).toLocaleString()}`).addTo(lg);
+
+    // Stop markers
+    for (const s of activeStops) {
+      const color = s.kind === 'parking' ? '#3b82f6' : '#eab308';
+      const label = s.kind === 'parking' ? 'P' : 'I';
+      L.circleMarker([s.lat, s.lon], {
+        radius: 6, fillColor: color, color, weight: 2, fillOpacity: 0.9,
+      }).bindPopup(
+        `<b>${s.kind === 'parking' ? 'Parked' : 'Idle'}</b><br/>${durationText(s.duration_seconds)}<br/>${new Date(s.start_time).toLocaleTimeString()} - ${new Date(s.end_time).toLocaleTimeString()}`,
+      ).bindTooltip(label, { permanent: true, direction: 'center', className: 'text-[9px] font-bold !bg-transparent !border-0 !shadow-none !text-white' }).addTo(lg);
+    }
+
+    // Alert markers (from summary)
+    const alertItems = (timeline.data?.data ?? []).filter((t) => t.kind === 'alert' && t.lat != null && t.lon != null);
+    for (const a of alertItems) {
+      L.circleMarker([a.lat!, a.lon!], {
+        radius: 5, fillColor: '#ef4444', color: '#dc2626', weight: 2, fillOpacity: 0.8,
+      }).bindPopup(`<b>Alert</b><br/>${a.title}`).addTo(lg);
+    }
+
+    // Fit bounds
+    if (activeBounds) {
+      mapInstance.current!.fitBounds([[activeBounds.south, activeBounds.west], [activeBounds.north, activeBounds.east]], { padding: [30, 30] });
+    }
+
+    setPlayIndex(0);
+    setPlaying(false);
+  }, [activeRoutePoints, activeBounds, activeStops, leafletReady, timeline.data]);
+
+  // Playback
+  useEffect(() => {
+    if (playIntervalRef.current) {
+      clearInterval(playIntervalRef.current);
+      playIntervalRef.current = null;
+    }
+    if (!playing || !activeRoutePoints?.length) return;
+    const pts = activeRoutePoints;
+    playIntervalRef.current = setInterval(() => {
+      setPlayIndex((i) => {
+        const next = i + 1;
+        if (next >= pts.length) {
+          setPlaying(false);
+          return i;
+        }
+        return next;
+      });
+    }, 1000 / playSpeed);
+    return () => {
+      if (playIntervalRef.current) clearInterval(playIntervalRef.current);
+    };
+  }, [playing, playSpeed, activeRoutePoints]);
+
+  // Move vehicle marker during playback
+  useEffect(() => {
+    if (!LRef.current || !layersRef.current || !activeRoutePoints?.length) return;
+    const L = LRef.current;
+    const pt = activeRoutePoints[playIndex];
+    if (!pt) return;
+    if (vehicleMarkerRef.current) {
+      vehicleMarkerRef.current.setLatLng([pt.lat, pt.lon]);
+      vehicleMarkerRef.current.setPopupContent(`${new Date(pt.t).toLocaleTimeString()} - ${Math.round(pt.speed)} km/h`);
+    } else {
+      vehicleMarkerRef.current = L.circleMarker([pt.lat, pt.lon], {
+        radius: 8, fillColor: '#8b5cf6', color: '#7c3aed', weight: 3, fillOpacity: 1,
+      }).bindPopup(`${new Date(pt.t).toLocaleTimeString()} - ${Math.round(pt.speed)} km/h`).addTo(layersRef.current!);
+    }
+  }, [playIndex, activeRoutePoints]);
+
+  const panTo = useCallback((lat: number, lon: number) => {
+    mapInstance.current?.setView([lat, lon], 16, { animate: true });
+  }, []);
+
+  const s = summary.data;
+  const isElectric = powertrain === 'electric';
+  const isHybrid = powertrain === 'hybrid' || powertrain === 'plugin_hybrid';
+  const showFuel = !isElectric;
+  const showCharging = isElectric || isHybrid || (s?.charging.count ?? 0) > 0;
+  const hasPoints = (route.data?.total_points ?? 0) > 0;
+  const isSingleDay = range && range.from.slice(0, 10) === new Date(new Date(range.to).getTime() - 86400000).toISOString().slice(0, 10);
+
+  return (
+    <div className="space-y-4">
+      <HistoryRangeBar onRange={handleRange} error={rangeError} />
+
+      {summary.isLoading && (
+        <div className="flex items-center justify-center py-8">
+          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+        </div>
+      )}
+
+      {s && (
+        <>
+          {/* Summary cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <SummaryCard label="Distance" value={`${s.distance_km.toFixed(1)} km`} />
+            <SummaryCard label="Driving" value={durationText(s.trips.driving_seconds)} />
+            <SummaryCard label="Idling" value={durationText(s.trips.idle_seconds)} />
+            <SummaryCard label="Trips" value={String(s.trips.count)} />
+            <SummaryCard label="Max speed" value={`${s.trips.max_speed} km/h`} />
+            <SummaryCard label="Avg speed" value={`${s.trips.avg_speed} km/h`} />
+            <SummaryCard label="Parking" value={`${s.stops.parking_count} (${durationText(s.stops.parking_seconds)})`} />
+            <SummaryCard label="Longest park" value={durationText(s.stops.longest_parking_seconds)} />
+            {showFuel && <SummaryCard label="Fuel" value={`${s.fuel.litres.toFixed(1)} L (${s.fuel.cost.toFixed(0)} ETB)`} />}
+            {showFuel && s.fuel.litres_per_100km != null && <SummaryCard label="L/100km" value={String(s.fuel.litres_per_100km)} />}
+            {showCharging && <SummaryCard label="Charging" value={`${s.charging.kwh.toFixed(1)} kWh (${s.charging.cost.toFixed(0)} ETB)`} />}
+            {showCharging && s.charging.kwh_per_100km != null && <SummaryCard label="kWh/100km" value={String(s.charging.kwh_per_100km)} />}
+            <SummaryCard label="Alerts" value={`${s.alerts.total}${s.alerts.critical ? ` (${s.alerts.critical} crit)` : ''}`} />
+            <SummaryCard label="Services" value={`${s.services.count} (${s.services.cost.toFixed(0)} ETB)`} />
+            <SummaryCard label="Other costs" value={`${s.costs.total.toFixed(0)} ETB`} />
+          </div>
+
+          {/* Map */}
+          {hasPoints ? (
+            <Card>
+              <CardContent className="p-0 relative">
+                <div ref={mapRef} className="h-[400px] rounded-lg" />
+                {!leafletReady && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-background/50">
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+                  </div>
+                )}
+                {route.data?.thinned && (
+                  <p className="text-[10px] text-muted-foreground px-3 py-1">
+                    Route thinned from {route.data.total_points.toLocaleString()} to {route.data.returned_points.toLocaleString()} points
+                  </p>
+                )}
+                {selectedTripId && (
+                  <div className="px-3 py-1">
+                    <Button size="sm" variant="outline" className="text-xs h-6" onClick={() => setSelectedTripId(null)}>
+                      Show whole range
+                    </Button>
+                  </div>
+                )}
+                {/* Speed legend */}
+                <div className="absolute bottom-3 right-3 bg-background/90 rounded px-2 py-1 text-[10px] space-y-0.5 z-[1000]">
+                  {SPEED_COLORS.map((sc) => (
+                    <div key={sc.label} className="flex items-center gap-1.5">
+                      <span className="inline-block w-3 h-1 rounded" style={{ backgroundColor: sc.color }} />
+                      <span>{sc.label}</span>
+                    </div>
+                  ))}
+                </div>
+                {/* Playback controls */}
+                {activeRoutePoints && activeRoutePoints.length > 1 && (
+                  <div className="flex items-center gap-2 px-3 py-2 border-t">
+                    <Button
+                      size="sm" variant="outline" className="h-7 w-7 p-0"
+                      onClick={() => { playing ? setPlaying(false) : setPlaying(true); }}
+                      aria-label={playing ? 'Pause playback' : 'Play route'}
+                      title={playing ? 'Pause playback' : 'Play route'}
+                    >
+                      {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                    </Button>
+                    <select
+                      value={playSpeed}
+                      onChange={(e) => setPlaySpeed(Number(e.target.value))}
+                      className="text-xs h-7 px-1 border rounded bg-background"
+                      aria-label="Playback speed"
+                    >
+                      {PLAYBACK_SPEEDS.map((sp) => (
+                        <option key={sp} value={sp}>x{sp}</option>
+                      ))}
+                    </select>
+                    <input
+                      type="range"
+                      min={0}
+                      max={(activeRoutePoints.length - 1) || 0}
+                      value={playIndex}
+                      onChange={(e) => { setPlayIndex(Number(e.target.value)); setPlaying(false); }}
+                      className="flex-1 h-1"
+                      aria-label="Route playback position"
+                    />
+                    <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                      {activeRoutePoints[playIndex] ? new Date(activeRoutePoints[playIndex].t).toLocaleTimeString() : ''}
+                      {activeRoutePoints[playIndex] ? ` ${Math.round(activeRoutePoints[playIndex].speed)} km/h` : ''}
+                    </span>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            !summary.isLoading && (
+              <Card>
+                <CardContent className="flex items-center justify-center h-32 text-sm text-muted-foreground">
+                  No positions in this range
+                </CardContent>
+              </Card>
+            )
+          )}
+
+          {/* Sub-tabs */}
+          <Tabs value={subTab} onValueChange={setSubTab}>
+            <TabsList className="text-xs flex-wrap">
+              <TabsTrigger value="timeline">Timeline</TabsTrigger>
+              <TabsTrigger value="trips">Trips</TabsTrigger>
+              <TabsTrigger value="stops">Stops & Parking</TabsTrigger>
+              {showFuel && <TabsTrigger value="fuel">Fuel</TabsTrigger>}
+              {showCharging && <TabsTrigger value="charging">Charging</TabsTrigger>}
+              <TabsTrigger value="alerts">Alerts</TabsTrigger>
+              <TabsTrigger value="geofences">Geofences</TabsTrigger>
+              <TabsTrigger value="byday">By day</TabsTrigger>
+            </TabsList>
+
+            {/* Timeline */}
+            <TabsContent value="timeline" className="mt-3">
+              {timeline.isLoading ? (
+                <div className="flex items-center justify-center py-8"><div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary" /></div>
+              ) : (
+                <div className="space-y-1">
+                  {(timeline.data?.data ?? []).map((item, i) => {
+                    const Icon = TIMELINE_ICONS[item.kind] ?? ChevronRight;
+                    return (
+                      <button
+                        key={`${item.at}-${i}`}
+                        className="flex items-start gap-2 w-full text-left px-2 py-1.5 rounded hover:bg-muted/50 transition-colors"
+                        onClick={() => {
+                          if (item.lat != null && item.lon != null) panTo(item.lat, item.lon);
+                          if (item.kind === 'trip' && item.ref_id) setSelectedTripId(item.ref_id);
+                        }}
+                      >
+                        <Icon className={`h-3.5 w-3.5 mt-0.5 shrink-0 ${item.severity === 'critical' ? 'text-red-500' : item.severity === 'high' ? 'text-orange-500' : 'text-muted-foreground'}`} />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium truncate">{item.title}</p>
+                          {item.detail && <p className="text-[10px] text-muted-foreground truncate">{item.detail}</p>}
+                        </div>
+                        <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
+                          {item.all_day ? new Date(item.at).toLocaleDateString() : new Date(item.at).toLocaleTimeString()}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {!timeline.data?.data?.length && <p className="text-xs text-muted-foreground text-center py-4">No events in this range</p>}
+                </div>
+              )}
+            </TabsContent>
+
+            {/* Trips */}
+            <TabsContent value="trips" className="mt-3">
+              {trips.isLoading ? (
+                <div className="flex items-center justify-center py-8"><div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary" /></div>
+              ) : !trips.rows.length ? (
+                <p className="text-xs text-muted-foreground text-center py-4">No trips in this range</p>
+              ) : (
+                <>
+                  <div className="rounded-lg border overflow-hidden">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b bg-muted/40">
+                          <th className="text-left px-2 py-1.5 font-medium">Start</th>
+                          <th className="text-left px-2 py-1.5 font-medium">End</th>
+                          <th className="text-right px-2 py-1.5 font-medium">Distance</th>
+                          <th className="text-right px-2 py-1.5 font-medium">Max speed</th>
+                          <th className="text-right px-2 py-1.5 font-medium">Duration</th>
+                          <th className="px-2 py-1.5 w-8" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {trips.rows.map((t) => (
+                          <tr key={t.id} className="border-b hover:bg-muted/30 cursor-pointer" onClick={() => setSelectedTripId(t.id)}>
+                            <td className="px-2 py-1.5 text-muted-foreground">{new Date(t.start_time).toLocaleTimeString()}</td>
+                            <td className="px-2 py-1.5 text-muted-foreground">{t.end_time ? new Date(t.end_time).toLocaleTimeString() : 'driving'}</td>
+                            <td className="px-2 py-1.5 text-right font-mono">{t.distance_km?.toFixed(1)} km</td>
+                            <td className="px-2 py-1.5 text-right font-mono">{t.max_speed} km/h</td>
+                            <td className="px-2 py-1.5 text-right">{durationText(t.duration_min * 60)}</td>
+                            <td className="px-2 py-1.5">
+                              <Button size="sm" variant="ghost" className="h-5 w-5 p-0" aria-label="Show trip route" title="Show trip route">
+                                <MapPin className="h-3 w-3" />
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <LoadMore
+                    hasNextPage={trips.hasNextPage}
+                    isFetchingNextPage={trips.isFetchingNextPage}
+                    fetchNextPage={trips.fetchNextPage}
+                    loaded={trips.rows.length}
+                    total={trips.total}
+                    noun="trips"
+                  />
+                </>
+              )}
+            </TabsContent>
+
+            {/* Stops & Parking */}
+            <TabsContent value="stops" className="mt-3">
+              {stops.isLoading ? (
+                <div className="flex items-center justify-center py-8"><div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary" /></div>
+              ) : (
+                <div className="space-y-3">
+                  {stops.data?.summary && (
+                    <div className="flex flex-wrap gap-4 text-xs">
+                      <span>Parking: <strong>{stops.data.summary.parking_count}</strong> ({durationText(stops.data.summary.parking_seconds)})</span>
+                      <span>Idle: <strong>{stops.data.summary.idle_count}</strong> ({durationText(stops.data.summary.idle_seconds)})</span>
+                    </div>
+                  )}
+                  <div className="space-y-1">
+                    {(stops.data?.data ?? []).map((st, i) => (
+                      <button
+                        key={`${st.start_time}-${i}`}
+                        className="flex items-center gap-2 w-full text-left px-2 py-1.5 rounded hover:bg-muted/50 transition-colors"
+                        onClick={() => panTo(st.lat, st.lon)}
+                      >
+                        {st.kind === 'parking' ? <SquareParking className="h-3.5 w-3.5 text-blue-500 shrink-0" /> : <Clock className="h-3.5 w-3.5 text-yellow-500 shrink-0" />}
+                        <div className="flex-1 min-w-0">
+                          <span className="text-xs font-medium">{st.kind === 'parking' ? 'Parked' : 'Idle'} {durationText(st.duration_seconds)}{st.ongoing ? ' (still)' : ''}</span>
+                        </div>
+                        <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                          {new Date(st.start_time).toLocaleTimeString()} - {new Date(st.end_time).toLocaleTimeString()}
+                        </span>
+                      </button>
+                    ))}
+                    {!stops.data?.data?.length && <p className="text-xs text-muted-foreground text-center py-4">No stops in this range</p>}
+                  </div>
+                </div>
+              )}
+            </TabsContent>
+
+            {/* Fuel */}
+            {showFuel && (
+              <TabsContent value="fuel" className="mt-3">
+                <div className="space-y-1">
+                  {(timeline.data?.data ?? []).filter((t) => t.kind === 'refuel').map((item, i) => (
+                    <div key={`fuel-${i}`} className="flex items-center gap-2 px-2 py-1.5 text-xs">
+                      <Fuel className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      <div className="flex-1"><span className="font-medium">{item.title}</span>{item.detail && <span className="text-muted-foreground ml-1">{item.detail}</span>}</div>
+                      <span className="text-[10px] text-muted-foreground">{new Date(item.at).toLocaleString()}</span>
+                    </div>
+                  ))}
+                  {!(timeline.data?.data ?? []).some((t) => t.kind === 'refuel') && <p className="text-xs text-muted-foreground text-center py-4">No fuel logs in this range</p>}
+                </div>
+              </TabsContent>
+            )}
+
+            {/* Charging */}
+            {showCharging && (
+              <TabsContent value="charging" className="mt-3">
+                <div className="space-y-1">
+                  {(timeline.data?.data ?? []).filter((t) => t.kind === 'charging').map((item, i) => (
+                    <div key={`chg-${i}`} className="flex items-center gap-2 px-2 py-1.5 text-xs">
+                      <Zap className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      <div className="flex-1"><span className="font-medium">{item.title}</span>{item.detail && <span className="text-muted-foreground ml-1">{item.detail}</span>}</div>
+                      <span className="text-[10px] text-muted-foreground">{new Date(item.at).toLocaleString()}</span>
+                    </div>
+                  ))}
+                  {!(timeline.data?.data ?? []).some((t) => t.kind === 'charging') && <p className="text-xs text-muted-foreground text-center py-4">No charging sessions in this range</p>}
+                </div>
+              </TabsContent>
+            )}
+
+            {/* Alerts */}
+            <TabsContent value="alerts" className="mt-3">
+              <div className="flex flex-wrap gap-1 mb-2">
+                {(['', 'critical', 'high', 'medium', 'low', 'info'] as const).map((sv) => (
+                  <Button
+                    key={sv}
+                    size="sm"
+                    variant={severityFilter === sv ? 'default' : 'outline'}
+                    onClick={() => setSeverityFilter(sv)}
+                    className="text-xs h-6 px-2"
+                  >
+                    {sv || 'All'}
+                  </Button>
+                ))}
+              </div>
+              {alerts.isLoading ? (
+                <div className="flex items-center justify-center py-8"><div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary" /></div>
+              ) : !alerts.rows.length ? (
+                <p className="text-xs text-muted-foreground text-center py-4">No alerts in this range</p>
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    {alerts.rows.map((a) => (
+                      <div key={a.id} className="flex items-center gap-2 px-2 py-1.5 text-xs">
+                        <AlertTriangle className={`h-3.5 w-3.5 shrink-0 ${a.severity === 'critical' ? 'text-red-500' : a.severity === 'high' ? 'text-orange-500' : 'text-muted-foreground'}`} />
+                        <Badge variant="outline" className="text-[10px]">{a.severity}</Badge>
+                        <span className="flex-1 truncate">{a.message}</span>
+                        <span className="text-[10px] text-muted-foreground whitespace-nowrap">{new Date(a.created_at).toLocaleString()}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <LoadMore
+                    hasNextPage={alerts.hasNextPage}
+                    isFetchingNextPage={alerts.isFetchingNextPage}
+                    fetchNextPage={alerts.fetchNextPage}
+                    loaded={alerts.rows.length}
+                    total={alerts.total}
+                    noun="alerts"
+                  />
+                </>
+              )}
+            </TabsContent>
+
+            {/* Geofences */}
+            <TabsContent value="geofences" className="mt-3">
+              {geofenceEvents.isLoading ? (
+                <div className="flex items-center justify-center py-8"><div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary" /></div>
+              ) : !(geofenceEvents.data?.data ?? []).length ? (
+                <p className="text-xs text-muted-foreground text-center py-4">No geofence events in this range</p>
+              ) : (
+                <div className="space-y-1">
+                  {(geofenceEvents.data?.data ?? []).map((ev) => (
+                    <button
+                      key={ev.id}
+                      className="flex items-center gap-2 w-full text-left px-2 py-1.5 rounded hover:bg-muted/50 transition-colors text-xs"
+                      onClick={() => panTo(ev.lat, ev.lon)}
+                    >
+                      <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      <span className="font-medium">{ev.event_type === 'enter' ? 'Entered' : ev.event_type === 'exit' ? 'Left' : ev.event_type} {ev.geofence_name}</span>
+                      <span className="text-[10px] text-muted-foreground ml-auto whitespace-nowrap">{new Date(ev.occurred_at).toLocaleString()}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+
+            {/* By day */}
+            <TabsContent value="byday" className="mt-3 space-y-4">
+              {s.days.length > 0 && (
+                <>
+                  <div className="rounded-lg border overflow-hidden">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b bg-muted/40">
+                          <th className="text-left px-2 py-1.5 font-medium">Day</th>
+                          <th className="text-right px-2 py-1.5 font-medium">Trips</th>
+                          <th className="text-right px-2 py-1.5 font-medium">Distance</th>
+                          <th className="text-right px-2 py-1.5 font-medium">Driving</th>
+                          {showFuel && <th className="text-right px-2 py-1.5 font-medium">Fuel L</th>}
+                          {showCharging && <th className="text-right px-2 py-1.5 font-medium">kWh</th>}
+                          <th className="text-right px-2 py-1.5 font-medium">Alerts</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {s.days.map((d) => (
+                          <tr key={d.day} className="border-b">
+                            <td className="px-2 py-1.5">{d.day}</td>
+                            <td className="px-2 py-1.5 text-right font-mono">{d.trips}</td>
+                            <td className="px-2 py-1.5 text-right font-mono">{d.distance_km.toFixed(1)}</td>
+                            <td className="px-2 py-1.5 text-right">{durationText(d.driving_seconds)}</td>
+                            {showFuel && <td className="px-2 py-1.5 text-right font-mono">{d.fuel_litres.toFixed(1)}</td>}
+                            {showCharging && <td className="px-2 py-1.5 text-right font-mono">{d.charging_kwh.toFixed(1)}</td>}
+                            <td className="px-2 py-1.5 text-right">{d.alerts}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {/* Chart (only for multi-day ranges) */}
+                  {!isSingleDay && s.days.length > 1 && (
+                    <Card>
+                      <CardHeader className="pb-2"><CardTitle className="text-sm">Distance by day</CardTitle></CardHeader>
+                      <CardContent className="h-56">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={s.days} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="day" tick={{ fontSize: 10 }} />
+                            <YAxis tick={{ fontSize: 10 }} />
+                            <RechartsTooltip contentStyle={{ fontSize: 12 }} />
+                            <Bar dataKey="distance_km" fill="#22c55e" name="km" radius={[2, 2, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </CardContent>
+                    </Card>
+                  )}
+                </>
+              )}
+              {!s.days.length && <p className="text-xs text-muted-foreground text-center py-4">No data for this range</p>}
+            </TabsContent>
+          </Tabs>
+        </>
+      )}
+    </div>
+  );
+}
+
+function SummaryCard({ label, value }: { label: string; value: string }) {
+  return (
+    <Card>
+      <CardContent className="p-2.5 text-center">
+        <p className="text-sm font-bold">{value}</p>
+        <p className="text-[10px] text-muted-foreground">{label}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+// Leaflet type declaration for dynamic import
+declare const L: typeof import('leaflet');

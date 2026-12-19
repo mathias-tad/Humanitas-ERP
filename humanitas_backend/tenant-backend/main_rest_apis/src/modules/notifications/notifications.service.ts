@@ -1,10 +1,18 @@
 import { errorMessage } from '../../common/errors';
 import type { DataSource } from 'typeorm';
 import { Injectable, Optional } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
+import { Tenant } from '../auth/entities/tenant.entity';
 import { DatabaseService } from '../database/database.service';
 import { NotificationsGateway } from './notifications.gateway';
 import { PushNotificationService } from './push-notification.service';
-import { NOTIFICATION_CATEGORY_PERMISSION_MAP, NOTIFICATION_CATEGORY_MODULE_MAP } from './dto/notification-preferences.dto';
+import {
+    NOTIFICATION_CATEGORY_PERMISSION_MAP,
+    NOTIFICATION_CATEGORY_MODULE_MAP,
+    NOTIFICATION_CATEGORY_META,
+    expandNotificationModules,
+} from './dto/notification-preferences.dto';
 
 @Injectable()
 export class NotificationsService {
@@ -13,6 +21,7 @@ export class NotificationsService {
         private readonly databaseService: DatabaseService,
         private readonly notificationsGateway: NotificationsGateway,
         @Optional() private readonly pushNotificationService?: PushNotificationService,
+        @Optional() @InjectRepository(Tenant) private readonly tenantRepository?: Repository<Tenant>,
     ) { }
     async getUserNotifications(tenantId: string, userId: string, limit = 20) {
         const connection = await this.databaseService.getTenantConnectionById(tenantId);
@@ -190,13 +199,26 @@ export class NotificationsService {
         return [];
     }
 
-    async getActiveModulesForTenant(connection: DataSource): Promise<string[]> {
+    /**
+     * Modules open for the tenant: the package features in the master tenants table (as
+     * ModuleSubscriptionGuard reads them), else the tenant's tenant_modules, else the HR defaults.
+     */
+    async getActiveModulesForTenant(connection: DataSource, tenantId?: string): Promise<string[]> {
+        if (tenantId && this.tenantRepository) {
+            try {
+                const tenant = await this.tenantRepository.findOne({ where: { id: tenantId } });
+                const features = (tenant?.enabled_features ?? []).map((f) => String(f).toLowerCase().trim()).filter(Boolean);
+                if (features.length > 0) return expandNotificationModules(features);
+            } catch {
+                // fall back to tenant_modules
+            }
+        }
         try {
             const rows = await connection.query(
                 `SELECT module_key FROM tenant_modules WHERE is_active = true`
             );
             if (rows && rows.length > 0) {
-                return rows.map((r: any) => r.module_key.toLowerCase().trim());
+                return expandNotificationModules(rows.map((r: any) => r.module_key.toLowerCase().trim()));
             }
         } catch {
             // Table may not exist yet or query failed
@@ -217,7 +239,7 @@ export class NotificationsService {
     userPermissions: string[],
   ) {
     const connection = await this.databaseService.getTenantConnectionById(tenantId);
-    const activeModules = await this.getActiveModulesForTenant(connection);
+    const activeModules = await this.getActiveModulesForTenant(connection, tenantId);
 
     const saved = await connection.query(
       `SELECT category, channel FROM user_notification_preferences WHERE user_id = $1`,
@@ -228,7 +250,15 @@ export class NotificationsService {
       savedMap[row.category] = row.channel;
     }
 
-    const result: { category: string; channel: string; required_permission: string | null; module: string }[] = [];
+    const result: {
+      category: string;
+      channel: string;
+      required_permission: string | null;
+      module: string;
+      label?: string;
+      description?: string;
+      group?: string;
+    }[] = [];
     const isOwnerOrAdmin = userPermissions.includes('*');
 
     for (const [category, requiredPermission] of Object.entries(NOTIFICATION_CATEGORY_PERMISSION_MAP)) {
@@ -249,6 +279,7 @@ export class NotificationsService {
           channel: savedMap[category] || 'both',
           required_permission: requiredPermission,
           module: NOTIFICATION_CATEGORY_MODULE_MAP[category] || 'core',
+          ...(NOTIFICATION_CATEGORY_META[category] ?? {}),
         });
       }
     }
@@ -264,7 +295,7 @@ export class NotificationsService {
     userPermissions: string[],
   ) {
     const connection = await this.databaseService.getTenantConnectionById(tenantId);
-    const activeModules = await this.getActiveModulesForTenant(connection);
+    const activeModules = await this.getActiveModulesForTenant(connection, tenantId);
 
     const requiredPermission = NOTIFICATION_CATEGORY_PERMISSION_MAP[category];
     if (requiredPermission === undefined) {
@@ -324,7 +355,7 @@ export class NotificationsService {
     category: string,
   ): Promise<string> {
     const connection = await this.databaseService.getTenantConnectionById(tenantId);
-    const activeModules = await this.getActiveModulesForTenant(connection);
+    const activeModules = await this.getActiveModulesForTenant(connection, tenantId);
 
     // If module is not active for this tenant, block notifications completely
     if (!this.isCategoryModuleActive(category, activeModules)) {

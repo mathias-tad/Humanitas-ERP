@@ -1,0 +1,82 @@
+/**
+ * Notification categories of the ERP modules (Fleet, Purchasing, Sales, Invoicing, Inventory, CRM).
+ * Registered into the shared notification maps at start-up, so they show in Notification preferences
+ * (grouped by module, only for subscribed modules and for users with the permission) and follow each
+ * user's channel choice (email, push, both, off).
+ */
+export interface ModuleNotificationCategory {
+  key: string;
+  /** Module key of the tenant subscription, as in @RequireModule. */
+  module: string;
+  /** Permission a user needs to see the category in preferences (null: everyone). */
+  permission: string | null;
+  label: string;
+  description: string;
+  /** Preferences group (the module's name). */
+  group: string;
+}
+
+export const MODULE_NOTIFICATION_CATEGORIES: ModuleNotificationCategory[] = [
+  // Fleet
+  { key: 'fleet_critical_alarm', module: 'fleet', permission: 'view_fleet_alerts', group: 'Fleet',
+    label: 'Critical vehicle alarms', description: 'SOS, power cut, crash, tamper, jamming or a sudden fuel drop from a tracker' },
+  { key: 'fleet_driving_alert', module: 'fleet', permission: 'view_fleet_alerts', group: 'Fleet',
+    label: 'Driving alerts', description: 'Speeding, harsh driving, idling, low fuel or battery: one per vehicle per day, counted' },
+  { key: 'fleet_device_offline', module: 'fleet', permission: 'view_gps_devices', group: 'Fleet',
+    label: 'GPS tracker offline', description: 'A tracker on an active vehicle stopped sending for 15 minutes' },
+  { key: 'fleet_maintenance_due', module: 'fleet', permission: 'view_maintenance', group: 'Fleet',
+    label: 'Maintenance due', description: 'Daily: service plans due soon, due today or overdue' },
+  { key: 'fleet_document_expiry', module: 'fleet', permission: 'view_fleet_documents', group: 'Fleet',
+    label: 'Vehicle documents expiring', description: 'Daily: insurance, inspection, road fund and other documents about to expire or just expired' },
+  { key: 'fleet_rental_return', module: 'fleet', permission: 'view_rentals', group: 'Fleet',
+    label: 'Rental returns', description: 'Daily: rented vehicles due back within a day, or late' },
+  { key: 'fleet_timesheet_approval', module: 'fleet', permission: 'approve_rental_timesheets', group: 'Fleet',
+    label: 'Timesheets to approve', description: 'A new rental timesheet waits for approval' },
+  // Purchasing
+  { key: 'purchase_approval_request', module: 'purchasing', permission: 'approve_purchase_orders', group: 'Purchasing',
+    label: 'Purchase orders to approve', description: 'An order above the approval amount waits for you' },
+  { key: 'purchase_goods_received', module: 'purchasing', permission: 'view_purchase_orders', group: 'Purchasing',
+    label: 'Goods received', description: 'A receipt of a purchase order you buy or made is done' },
+  { key: 'purchase_bill_due', module: 'purchasing', permission: 'view_vendor_bills', group: 'Purchasing',
+    label: 'Vendor bills due', description: 'Daily: posted vendor bills due within 3 days or overdue' },
+  { key: 'purchase_match_exception', module: 'purchasing', permission: 'post_vendor_bills', group: 'Purchasing',
+    label: '3-way match differences', description: 'A vendor bill differs from its order price or the received quantity' },
+  // Sales
+  { key: 'sales_order_confirmed', module: 'sales', permission: 'view_sales_orders', group: 'Sales',
+    label: 'Your orders confirmed', description: 'A quotation of yours became a sales order' },
+  { key: 'sales_delivery_done', module: 'sales', permission: 'view_sales_orders', group: 'Sales',
+    label: 'Deliveries done', description: 'A delivery of your sales order left the warehouse' },
+  { key: 'sales_quotation_expiring', module: 'sales', permission: 'view_sales_orders', group: 'Sales',
+    label: 'Quotations expiring', description: 'Daily: your quotations that expire tomorrow' },
+  // Invoicing
+  { key: 'invoice_payment_received', module: 'invoicing', permission: 'view_invoices', group: 'Invoicing',
+    label: 'Payments received', description: 'A customer paid an invoice of yours' },
+  { key: 'invoice_overdue', module: 'invoicing', permission: 'view_invoices', group: 'Invoicing',
+    label: 'Invoices overdue', description: 'Daily: customer invoices past their due date and not fully paid' },
+  { key: 'einvoice_send_failed', module: 'invoicing', permission: 'manage_einvoicing', group: 'Invoicing',
+    label: 'E-invoice not accepted by MoR', description: 'An invoice or receipt was refused or could not be sent to the Ministry of Revenues' },
+  // Inventory
+  { key: 'inventory_low_stock', module: 'inventory', permission: 'view_stock', group: 'Inventory',
+    label: 'Low stock', description: 'Daily: products at or below their reorder minimum, per warehouse' },
+  { key: 'inventory_transfer_assigned', module: 'inventory', permission: 'view_transfers', group: 'Inventory',
+    label: 'Transfers assigned to you', description: 'A receipt, delivery or internal transfer was assigned to you' },
+  { key: 'inventory_transfer_late', module: 'inventory', permission: 'view_transfers', group: 'Inventory',
+    label: 'Late transfers', description: 'Daily: transfers past their scheduled date and not done' },
+  { key: 'inventory_count_approval', module: 'inventory', permission: 'approve_stocktakes', group: 'Inventory',
+    label: 'Stock counts to approve', description: 'A stock count waits for review or approval' },
+  // CRM
+  { key: 'crm_assigned', module: 'crm', permission: 'view_crm_leads', group: 'CRM',
+    label: 'Leads and opportunities assigned', description: 'Someone assigned a lead or an opportunity to you' },
+  { key: 'crm_activity_due', module: 'crm', permission: 'view_crm_activities', group: 'CRM',
+    label: 'Activities due', description: 'Daily: your calls, meetings and to-dos due today, and overdue ones' },
+  { key: 'crm_deal_rotting', module: 'crm', permission: 'view_crm_opportunities', group: 'CRM',
+    label: 'Deals stuck in a stage', description: 'Daily: your opportunities that stayed in a stage longer than the stage allows' },
+];
+
+export const MODULE_NOTIFICATION_KEYS: ReadonlySet<string> = new Set(MODULE_NOTIFICATION_CATEGORIES.map((c) => c.key));
+
+export function categoryOf(key: string): ModuleNotificationCategory {
+  const c = MODULE_NOTIFICATION_CATEGORIES.find((x) => x.key === key);
+  if (!c) throw new Error(`Unknown module notification category ${key}`);
+  return c;
+}

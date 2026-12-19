@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/api/api_client.dart';
+import '../helpers/fleet_history_range.dart';
 import '../models/fleet_models.dart';
 
 class FleetApiException implements Exception {
@@ -451,6 +452,99 @@ class FleetRepository {
       await _apiClient.dio.post('/fleet/rental/timesheets/$id/approve');
     } on DioException catch (e) {
       _fail(e, 'Could not approve timesheet');
+    }
+  }
+
+  // ── Vehicle History ───────────────────────────────────────────────────────
+
+  Map<String, dynamic> _rangeParams(HistoryRange range) => {
+        'from': range.from,
+        'to': range.to,
+        'tz': range.tz,
+      };
+
+  Future<VehicleHistorySummary> getVehicleSummary(String vehicleId, HistoryRange range) async {
+    try {
+      final res = await _apiClient.dio.get(
+        '/fleet/vehicles/$vehicleId/history/summary',
+        queryParameters: _rangeParams(range),
+      );
+      return VehicleHistorySummary.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load vehicle summary');
+    }
+  }
+
+  Future<RouteData> getVehicleRoute(String vehicleId, HistoryRange range, {int maxPoints = 2000}) async {
+    try {
+      final res = await _apiClient.dio.get(
+        '/fleet/vehicles/$vehicleId/history/route',
+        queryParameters: {..._rangeParams(range), 'max_points': maxPoints},
+      );
+      return RouteData.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load vehicle route');
+    }
+  }
+
+  Future<StopsData> getVehicleStops(String vehicleId, HistoryRange range) async {
+    try {
+      final res = await _apiClient.dio.get(
+        '/fleet/vehicles/$vehicleId/history/stops',
+        queryParameters: _rangeParams(range),
+      );
+      return StopsData.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load vehicle stops');
+    }
+  }
+
+  Future<TimelineData> getVehicleTimeline(String vehicleId, HistoryRange range, {int limit = 300}) async {
+    try {
+      final res = await _apiClient.dio.get(
+        '/fleet/vehicles/$vehicleId/history/timeline',
+        queryParameters: {..._rangeParams(range), 'limit': limit},
+      );
+      return TimelineData.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load vehicle timeline');
+    }
+  }
+
+  Future<GeofenceEventResponse> getVehicleGeofenceEvents(String vehicleId, HistoryRange range) async {
+    try {
+      final res = await _apiClient.dio.get(
+        '/fleet/vehicles/$vehicleId/history/geofence-events',
+        queryParameters: _rangeParams(range),
+      );
+      return GeofenceEventResponse.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load geofence events');
+    }
+  }
+
+  Future<RouteData> getTripRoute(String tripId, {int maxPoints = 2000}) async {
+    try {
+      final res = await _apiClient.dio.get(
+        '/fleet/trips/$tripId/route',
+        queryParameters: {'max_points': maxPoints},
+      );
+      return RouteData.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load trip route');
+    }
+  }
+
+  Future<FleetReportData> getFleetReport(HistoryRange range, {String? groupId, String? vehicleId}) async {
+    try {
+      final res = await _apiClient.dio.get('/fleet/reports/vehicles', queryParameters: {
+        ..._rangeParams(range),
+        'group_id': ?groupId,
+        'vehicle_id': ?vehicleId,
+      });
+      return FleetReportData.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load fleet report');
     }
   }
 }

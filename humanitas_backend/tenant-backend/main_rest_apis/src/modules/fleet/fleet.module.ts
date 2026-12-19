@@ -1,3 +1,5 @@
+import { FleetHistoryController } from './fleet-history.controller';
+import { FleetHistoryService } from './fleet-history.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DatabaseModule } from '../database/database.module';
@@ -20,7 +22,7 @@ import { FleetTelematicsModule } from './telematics/fleet-telematics.module';
  */
 @Module({
   imports: [DatabaseModule, TypeOrmModule.forFeature([Tenant]), FleetTelematicsModule],
-  controllers: [FleetController, FleetRentalController, FleetSettingsController],
+  controllers: [FleetController, FleetRentalController, FleetSettingsController, FleetHistoryController],
   providers: [
     FleetService,
     FleetVehiclesService,
@@ -30,6 +32,7 @@ import { FleetTelematicsModule } from './telematics/fleet-telematics.module';
     FleetAlertsService,
     FleetDashboardService,
     FleetRentalReportsService,
+    FleetHistoryService,
   ],
   exports: [FleetService, FleetVehiclesService, FleetTelematicsModule],
 })

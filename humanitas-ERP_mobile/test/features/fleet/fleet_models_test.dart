@@ -377,4 +377,439 @@ void main() {
       expect(f.station, 'NOC Bole');
     });
   });
+
+  // ── Vehicle History Models ──────────────────────────────────────────────
+
+  group('RoutePoint.fromJson', () {
+    test('parses all fields', () {
+      final p = RoutePoint.fromJson({
+        't': '2026-12-15T08:30:00Z',
+        'lat': 9.02,
+        'lon': 38.75,
+        'speed': 65.5,
+        'bearing': 180.0,
+        'ignition': true,
+      });
+
+      expect(p.t, '2026-12-15T08:30:00Z');
+      expect(p.lat, 9.02);
+      expect(p.lon, 38.75);
+      expect(p.speed, 65.5);
+      expect(p.bearing, 180.0);
+      expect(p.ignition, true);
+    });
+
+    test('handles null bearing and ignition', () {
+      final p = RoutePoint.fromJson({
+        't': '2026-12-15T08:30:00Z',
+        'lat': 9.0,
+        'lon': 38.0,
+        'speed': 0,
+      });
+
+      expect(p.bearing, isNull);
+      expect(p.ignition, isNull);
+    });
+
+    test('null-safe with missing fields', () {
+      final p = RoutePoint.fromJson({});
+      expect(p.t, '');
+      expect(p.lat, 0);
+      expect(p.lon, 0);
+      expect(p.speed, 0);
+    });
+
+    test('parses string numbers', () {
+      final p = RoutePoint.fromJson({
+        't': '2026-12-15T08:30:00Z',
+        'lat': '9.02',
+        'lon': '38.75',
+        'speed': '65',
+      });
+      expect(p.lat, 9.02);
+      expect(p.lon, 38.75);
+      expect(p.speed, 65);
+    });
+  });
+
+  group('HistoryStop.fromJson', () {
+    test('parses all fields', () {
+      final s = HistoryStop.fromJson({
+        'start_time': '2026-12-15T09:00:00Z',
+        'end_time': '2026-12-15T09:30:00Z',
+        'duration_seconds': 1800,
+        'lat': 9.02,
+        'lon': 38.75,
+        'kind': 'idle',
+        'ongoing': false,
+      });
+
+      expect(s.startTime, '2026-12-15T09:00:00Z');
+      expect(s.endTime, '2026-12-15T09:30:00Z');
+      expect(s.durationSeconds, 1800);
+      expect(s.lat, 9.02);
+      expect(s.kind, 'idle');
+      expect(s.ongoing, false);
+    });
+
+    test('handles minimal JSON', () {
+      final s = HistoryStop.fromJson({});
+      expect(s.startTime, '');
+      expect(s.durationSeconds, 0);
+      expect(s.kind, 'parking');
+      expect(s.ongoing, false);
+    });
+  });
+
+  group('StopSummary.fromJson', () {
+    test('parses all fields', () {
+      final s = StopSummary.fromJson({
+        'parking_count': 5,
+        'parking_seconds': 3600,
+        'idle_count': 3,
+        'idle_seconds': 1200,
+        'longest_parking_seconds': 1800,
+      });
+
+      expect(s.parkingCount, 5);
+      expect(s.parkingSeconds, 3600);
+      expect(s.idleCount, 3);
+      expect(s.idleSeconds, 1200);
+      expect(s.longestParkingSeconds, 1800);
+    });
+
+    test('handles empty JSON', () {
+      final s = StopSummary.fromJson({});
+      expect(s.parkingCount, 0);
+      expect(s.parkingSeconds, 0);
+    });
+  });
+
+  group('RouteData.fromJson', () {
+    test('parses full response', () {
+      final r = RouteData.fromJson({
+        'total_points': 5000,
+        'returned_points': 2000,
+        'thinned': true,
+        'distance_km': 42.5,
+        'max_speed': 120,
+        'bounds': {'south': 9.0, 'west': 38.0, 'north': 9.1, 'east': 38.1},
+        'points': [
+          {'t': '2026-12-15T08:00:00Z', 'lat': 9.0, 'lon': 38.0, 'speed': 50},
+          {'t': '2026-12-15T08:01:00Z', 'lat': 9.01, 'lon': 38.01, 'speed': 55},
+        ],
+        'stops': [
+          {'start_time': '2026-12-15T09:00:00Z', 'end_time': '2026-12-15T09:30:00Z', 'duration_seconds': 1800, 'lat': 9.0, 'lon': 38.0, 'kind': 'parking', 'ongoing': false},
+        ],
+      });
+
+      expect(r.totalPoints, 5000);
+      expect(r.returnedPoints, 2000);
+      expect(r.thinned, true);
+      expect(r.distanceKm, 42.5);
+      expect(r.bounds, isNotNull);
+      expect(r.bounds!.south, 9.0);
+      expect(r.points.length, 2);
+      expect(r.stops.length, 1);
+    });
+
+    test('handles no bounds', () {
+      final r = RouteData.fromJson({'bounds': null, 'total_points': 0});
+      expect(r.bounds, isNull);
+      expect(r.points, isEmpty);
+    });
+  });
+
+  group('TimelineItem.fromJson', () {
+    test('parses all fields', () {
+      final t = TimelineItem.fromJson({
+        'kind': 'trip',
+        'at': '2026-12-15T08:00:00Z',
+        'end': '2026-12-15T09:00:00Z',
+        'title': 'Trip 15.2 km',
+        'detail': '1 h, max 80 km/h',
+        'lat': 9.02,
+        'lon': 38.75,
+        'ref_id': 'trip-1',
+        'severity': null,
+        'all_day': false,
+      });
+
+      expect(t.kind, 'trip');
+      expect(t.at, '2026-12-15T08:00:00Z');
+      expect(t.end, '2026-12-15T09:00:00Z');
+      expect(t.title, 'Trip 15.2 km');
+      expect(t.detail, '1 h, max 80 km/h');
+      expect(t.lat, 9.02);
+      expect(t.refId, 'trip-1');
+      expect(t.severity, isNull);
+      expect(t.allDay, false);
+    });
+
+    test('handles alert with severity', () {
+      final t = TimelineItem.fromJson({
+        'kind': 'alert',
+        'at': '2026-12-15T10:00:00Z',
+        'title': 'Overspeed',
+        'severity': 'critical',
+      });
+
+      expect(t.kind, 'alert');
+      expect(t.severity, 'critical');
+    });
+
+    test('handles all_day event', () {
+      final t = TimelineItem.fromJson({
+        'kind': 'service',
+        'at': '2026-12-15T00:00:00Z',
+        'title': 'Service',
+        'all_day': true,
+      });
+
+      expect(t.allDay, true);
+    });
+
+    test('handles minimal JSON', () {
+      final t = TimelineItem.fromJson({});
+      expect(t.kind, '');
+      expect(t.at, '');
+      expect(t.title, '');
+    });
+  });
+
+  group('DayRow.fromJson', () {
+    test('parses all fields', () {
+      final d = DayRow.fromJson({
+        'day': '2026-12-15',
+        'trips': 3,
+        'distance_km': 45.5,
+        'driving_seconds': 7200,
+        'fuel_litres': 15.5,
+        'fuel_cost': 1120.0,
+        'charging_kwh': 0,
+        'alerts': 1,
+      });
+
+      expect(d.day, '2026-12-15');
+      expect(d.trips, 3);
+      expect(d.distanceKm, 45.5);
+      expect(d.drivingSeconds, 7200);
+      expect(d.fuelLitres, 15.5);
+    });
+
+    test('handles empty JSON', () {
+      final d = DayRow.fromJson({});
+      expect(d.day, '');
+      expect(d.trips, 0);
+      expect(d.distanceKm, 0);
+    });
+
+    test('handles string numbers', () {
+      final d = DayRow.fromJson({
+        'day': '2026-12-15',
+        'trips': '3',
+        'distance_km': '45.5',
+      });
+      expect(d.trips, 3);
+      expect(d.distanceKm, 45.5);
+    });
+  });
+
+  group('VehicleHistorySummary.fromJson', () {
+    test('parses full response', () {
+      final s = VehicleHistorySummary.fromJson({
+        'vehicle': {'id': 'v1', 'plate': 'AA-123', 'powertrain': 'diesel'},
+        'distance_km': 150.5,
+        'trip_distance_km': 148.0,
+        'gps_distance_km': 150.5,
+        'trips': {'count': 5, 'driving_seconds': 14400, 'idle_seconds': 1200, 'max_speed': 120, 'avg_speed': 55},
+        'stops': {'parking_count': 3, 'parking_seconds': 7200, 'idle_count': 2, 'idle_seconds': 1200, 'longest_parking_seconds': 3600},
+        'fuel': {'count': 2, 'litres': 50, 'cost': 3600, 'litres_per_100km': 33.22},
+        'charging': {'count': 0, 'kwh': 0, 'cost': 0, 'seconds': 0, 'kwh_per_100km': null},
+        'alerts': {'total': 3, 'critical': 1, 'high': 0, 'medium': 2, 'low': 0, 'info': 0, 'by_type': []},
+        'geofence_events': [],
+        'services': {'count': 1, 'cost': 5000},
+        'costs': {'total': 8000, 'by_type': [{'cost_type': 'insurance', 'amount': 3000}]},
+        'incidents': {'count': 0, 'cost': 0},
+        'days': [
+          {'day': '2026-12-15', 'trips': 2, 'distance_km': 50, 'driving_seconds': 3600, 'fuel_litres': 15, 'fuel_cost': 1080, 'charging_kwh': 0, 'alerts': 1},
+        ],
+      });
+
+      expect(s.distanceKm, 150.5);
+      expect(s.tripCount, 5);
+      expect(s.drivingSeconds, 14400);
+      expect(s.maxSpeed, 120);
+      expect(s.stops.parkingCount, 3);
+      expect(s.fuelCount, 2);
+      expect(s.fuelLitres, 50);
+      expect(s.litresPer100km, 33.22);
+      expect(s.chargingCount, 0);
+      expect(s.alerts.total, 3);
+      expect(s.alerts.critical, 1);
+      expect(s.serviceCount, 1);
+      expect(s.costsTotal, 8000);
+      expect(s.costsByType.length, 1);
+      expect(s.days.length, 1);
+      expect(s.powertrain, 'diesel');
+      expect(s.hideFuel, false);
+      expect(s.showCharging, false);
+    });
+
+    test('electric vehicle hides fuel and shows charging', () {
+      final s = VehicleHistorySummary.fromJson({
+        'vehicle': {'powertrain': 'electric'},
+        'charging': {'count': 1, 'kwh': 30, 'cost': 100, 'seconds': 3600, 'kwh_per_100km': 15},
+      });
+
+      expect(s.hideFuel, true);
+      expect(s.showCharging, true);
+    });
+
+    test('hybrid shows charging', () {
+      final s = VehicleHistorySummary.fromJson({
+        'vehicle': {'powertrain': 'hybrid'},
+      });
+
+      expect(s.hideFuel, false);
+      expect(s.showCharging, true);
+    });
+
+    test('shows charging when count > 0 regardless of powertrain', () {
+      final s = VehicleHistorySummary.fromJson({
+        'vehicle': {'powertrain': 'diesel'},
+        'charging': {'count': 1, 'kwh': 10, 'cost': 50, 'seconds': 1800},
+      });
+
+      expect(s.showCharging, true);
+    });
+
+    test('handles empty JSON', () {
+      final s = VehicleHistorySummary.fromJson({});
+      expect(s.distanceKm, 0);
+      expect(s.tripCount, 0);
+      expect(s.powertrain, isNull);
+    });
+  });
+
+  group('FleetReportRow.fromJson', () {
+    test('parses all fields', () {
+      final r = FleetReportRow.fromJson({
+        'vehicle_id': 'v1',
+        'plate': 'AA-123',
+        'make': 'Toyota',
+        'model': 'Hilux',
+        'powertrain': 'diesel',
+        'group_id': 'g1',
+        'trips': 10,
+        'distance_km': 250.5,
+        'driving_seconds': 28800,
+        'idle_seconds': 3600,
+        'max_speed': 130,
+        'parking_count': 8,
+        'parking_seconds': 14400,
+        'fuel_litres': 80,
+        'fuel_cost': 5760,
+        'litres_per_100km': 31.94,
+        'charging_kwh': 0,
+        'charging_cost': 0,
+        'alerts': 5,
+        'serious_alerts': 2,
+        'other_costs': 1000,
+      });
+
+      expect(r.vehicleId, 'v1');
+      expect(r.plate, 'AA-123');
+      expect(r.trips, 10);
+      expect(r.distanceKm, 250.5);
+      expect(r.litresPer100km, 31.94);
+      expect(r.seriousAlerts, 2);
+      expect(r.displayName, 'Toyota Hilux');
+    });
+
+    test('handles null litres_per_100km', () {
+      final r = FleetReportRow.fromJson({
+        'vehicle_id': 'v2',
+        'litres_per_100km': null,
+      });
+      expect(r.litresPer100km, isNull);
+    });
+
+    test('handles string numbers', () {
+      final r = FleetReportRow.fromJson({
+        'vehicle_id': 'v3',
+        'trips': '5',
+        'distance_km': '100.5',
+      });
+      expect(r.trips, 5);
+      expect(r.distanceKm, 100.5);
+    });
+  });
+
+  group('FleetReportData.fromJson', () {
+    test('parses full response', () {
+      final d = FleetReportData.fromJson({
+        'from': '2026-12-01T00:00:00Z',
+        'to': '2026-12-16T00:00:00Z',
+        'totals': {
+          'vehicles': 10,
+          'trips': 50,
+          'distance_km': 2500,
+          'driving_seconds': 180000,
+          'idle_seconds': 36000,
+          'parking_count': 80,
+          'fuel_litres': 800,
+          'fuel_cost': 57600,
+          'charging_kwh': 100,
+          'charging_cost': 2000,
+          'alerts': 15,
+          'other_costs': 10000,
+        },
+        'data': [
+          {'vehicle_id': 'v1', 'plate': 'AA-123', 'trips': 5},
+          {'vehicle_id': 'v2', 'plate': 'AA-456', 'trips': 10},
+        ],
+      });
+
+      expect(d.from, '2026-12-01T00:00:00Z');
+      expect(d.totals.vehicles, 10);
+      expect(d.totals.trips, 50);
+      expect(d.data.length, 2);
+    });
+
+    test('handles empty JSON', () {
+      final d = FleetReportData.fromJson({});
+      expect(d.from, '');
+      expect(d.totals.vehicles, 0);
+      expect(d.data, isEmpty);
+    });
+  });
+
+  group('GeofenceEvent.fromJson', () {
+    test('parses all fields', () {
+      final e = GeofenceEvent.fromJson({
+        'id': 'ge1',
+        'occurred_at': '2026-12-15T10:30:00Z',
+        'event_type': 'enter',
+        'lat': 9.02,
+        'lon': 38.75,
+        'speed': 45.0,
+        'geofence_id': 'gf1',
+        'geofence_name': 'Office',
+      });
+
+      expect(e.id, 'ge1');
+      expect(e.eventType, 'enter');
+      expect(e.lat, 9.02);
+      expect(e.geofenceName, 'Office');
+    });
+
+    test('handles minimal JSON', () {
+      final e = GeofenceEvent.fromJson({'id': 'ge2'});
+      expect(e.id, 'ge2');
+      expect(e.eventType, '');
+      expect(e.lat, 0);
+      expect(e.geofenceName, isNull);
+    });
+  });
 }

@@ -697,8 +697,9 @@ export class FleetService {
     const params: unknown[] = [q.vehicle_id ?? null, q.from ?? null, q.to ?? null];
     const where = [
       '($1::uuid IS NULL OR t.vehicle_id = $1)',
-      '($2::timestamptz IS NULL OR t.start_time >= $2)',
-      '($3::timestamptz IS NULL OR t.end_time <= $3)',
+      // trips that overlap the range (a trip still going counts until now)
+      '($2::timestamptz IS NULL OR COALESCE(t.end_time, now()) >= $2)',
+      '($3::timestamptz IS NULL OR t.start_time < $3)',
     ];
     const f = companyFilter(scope, 't', params.length + 1);
     if (f) { params.push(f.param); where.push(f.sql); }

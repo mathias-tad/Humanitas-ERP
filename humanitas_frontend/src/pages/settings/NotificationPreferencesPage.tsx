@@ -18,6 +18,7 @@ import {
   type NotificationPreference,
 } from '@/hooks/useNotifications';
 import { toast } from 'sonner';
+import { buildPreferenceGroups, preferenceDescription, preferenceLabel } from '@/lib/notificationGroups';
 
 type Channel = 'email' | 'push' | 'both' | 'none';
 
@@ -150,7 +151,7 @@ export default function NotificationPreferencesPage() {
 
   const canSeeCategory = (category: string) => {
     if (!prefsByCategory.has(category)) return false;
-    const mod = NOTIFICATION_CATEGORY_MODULE_MAP[category] || 'core';
+    const mod = NOTIFICATION_CATEGORY_MODULE_MAP[category] || prefsByCategory.get(category)?.module || 'core';
     if (mod !== 'core' && !isModuleSubscribed(mod as any)) return false;
     const requiredPermission = NOTIFICATION_CATEGORY_PERMISSION_MAP[category];
     if (requiredPermission === null || requiredPermission === undefined) return true;
@@ -288,9 +289,7 @@ export default function NotificationPreferencesPage() {
         ))}
       </div>
 
-      {Object.entries(CATEGORY_GROUPS).map(([groupName, categories]) => {
-        const groupPrefs = categories.filter(canSeeCategory);
-        if (groupPrefs.length === 0) return null;
+      {buildPreferenceGroups(preferences, CATEGORY_GROUPS, canSeeCategory).map(({ name: groupName, categories: groupPrefs }) => {
 
         return (
           <div key={groupName} className="rounded-xl border bg-card shadow-sm overflow-hidden">
@@ -309,7 +308,7 @@ export default function NotificationPreferencesPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="font-medium text-sm">
-                          {NOTIFICATION_CATEGORY_LABELS[category] || category}
+                          {preferenceLabel(category, prefsByCategory.get(category), NOTIFICATION_CATEGORY_LABELS)}
                         </p>
                         {isModified && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
@@ -318,7 +317,7 @@ export default function NotificationPreferencesPage() {
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        {NOTIFICATION_CATEGORY_DESCRIPTIONS[category] || ''}
+                        {preferenceDescription(category, prefsByCategory.get(category), NOTIFICATION_CATEGORY_DESCRIPTIONS)}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2 shrink-0">

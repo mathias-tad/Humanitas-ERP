@@ -36,23 +36,25 @@ Open the ports of the models you use (TCP, and UDP for models that send UDP), or
 
 ```bash
 sudo ufw allow 5004:5250/tcp && sudo ufw allow 5004:5250/udp
-sudo ufw allow 6001:6011/tcp && sudo ufw allow 6001:6011/udp
+sudo ufw allow 9001:9011/tcp && sudo ufw allow 9001:9011/udp
+sudo ufw allow 9050/tcp && sudo ufw allow 9050/udp
 ```
 
-Ports 5001, 5002, 5003, 5010 and 5011 belong to the ERP services and stay closed; their
-protocols listen on 6001, 6002, 6003, 6010 and 6011.
+Ports 5001-5011, 6001-6020 and 5050 belong to other services on the server and stay closed;
+the protocols whose default ports they are listen on 9001 (GPS103), 9002 (TK103), 9003 (GL100),
+9010 (TRV), 9011 (Suntech) and 9050 (GoTop).
 
 | Model | Protocol | Port |
 |---|---|---|
 | Teltonika FMB/FMC/FMM/FMT | teltonika | 5027 |
 | Concox / Jimi GT06, JM-VL, Wetrack, X3 | gt06 | 5023 |
 | SinoTrack / H02 (ST-901, ST-906) | h02 | 5013 |
-| Coban GPS103, TK103B, GPS303 | gps103 | 6001 |
-| TK103 / TK102 clones | tk103 | 6002 |
+| Coban GPS103, TK103B, GPS303 | gps103 | 9001 |
+| TK103 / TK102 clones | tk103 | 9002 |
 | Queclink GL/GV | gl200 | 5004 |
 | Meitrack | meitrack | 5020 |
 | Ruptela | ruptela | 5046 |
-| Suntech | suntech | 6011 |
+| Suntech | suntech | 9011 |
 | Topflytech | topflytech | 5047 |
 | JT808 / Huabao | huabao | 5015 |
 | Galileosky | galileo | 5034 |

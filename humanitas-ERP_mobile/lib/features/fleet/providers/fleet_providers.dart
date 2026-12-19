@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/providers.dart';
+import '../helpers/fleet_history_range.dart';
 import '../models/fleet_models.dart';
 import '../repositories/fleet_repository.dart';
 
@@ -301,4 +302,40 @@ final rentalBookingPagesProvider =
 
 final rentalTimesheetsProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
   (ref) => ref.watch(fleetRepositoryProvider).getTimesheets(),
+);
+
+// ── Vehicle History ─────────────────────────────────────────────────────────
+
+/// Parameter record for history queries keyed by vehicle id and range.
+typedef HistoryQuery = ({String vehicleId, HistoryRange range});
+
+/// Parameter for fleet report query keyed by range and optional filters.
+typedef FleetReportQuery = ({HistoryRange range, String? groupId, String? vehicleId});
+
+final vehicleSummaryProvider = FutureProvider.autoDispose.family<VehicleHistorySummary, HistoryQuery>(
+  (ref, q) => ref.watch(fleetRepositoryProvider).getVehicleSummary(q.vehicleId, q.range),
+);
+
+final vehicleRouteProvider = FutureProvider.autoDispose.family<RouteData, HistoryQuery>(
+  (ref, q) => ref.watch(fleetRepositoryProvider).getVehicleRoute(q.vehicleId, q.range),
+);
+
+final vehicleStopsProvider = FutureProvider.autoDispose.family<StopsData, HistoryQuery>(
+  (ref, q) => ref.watch(fleetRepositoryProvider).getVehicleStops(q.vehicleId, q.range),
+);
+
+final vehicleTimelineProvider = FutureProvider.autoDispose.family<TimelineData, HistoryQuery>(
+  (ref, q) => ref.watch(fleetRepositoryProvider).getVehicleTimeline(q.vehicleId, q.range),
+);
+
+final vehicleGeofenceEventsProvider = FutureProvider.autoDispose.family<GeofenceEventResponse, HistoryQuery>(
+  (ref, q) => ref.watch(fleetRepositoryProvider).getVehicleGeofenceEvents(q.vehicleId, q.range),
+);
+
+final tripRouteProvider = FutureProvider.autoDispose.family<RouteData, String>(
+  (ref, tripId) => ref.watch(fleetRepositoryProvider).getTripRoute(tripId),
+);
+
+final fleetReportProvider = FutureProvider.autoDispose.family<FleetReportData, FleetReportQuery>(
+  (ref, q) => ref.watch(fleetRepositoryProvider).getFleetReport(q.range, groupId: q.groupId, vehicleId: q.vehicleId),
 );

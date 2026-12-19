@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 65 | 1 | 64 | 2% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 78 | 1 | 77 | 1% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 71 | 71 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -37,7 +37,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 22. Employee Asset & Equipment Tracking | 19 | 19 | 0 | 100% |
 | 23. Employee Pulse Surveys & Engagement | 19 | 19 | 0 | 100% |
 | 24. Bulk Import/Export Engine | 13 | 13 | 0 | 100% |
-| 25. Notification Engine — Email, In-App & Push | 39 | 39 | 0 | 100% |
+| 25. Notification Engine — Email, In-App & Push | 49 | 47 | 2 | 96% |
 | 26. Multi-Language (i18n) & Localization Support | 19 | 3 | 16 | 16% |
 | 28. Modular Packaging, Licensing & Deployment | 23 | 1 | 22 | 4% |
 | 29. In-Context Action Framework | 16 | 4 | 12 | 25% |
@@ -47,7 +47,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 33. MCP & Open AI Connectivity | 10 | 0 | 10 | 0% |
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
-| 36. Fleet Management, GPS Telematics & Vehicle Rental | 76 | 26 | 50 | 34% |
+| 36. Fleet Management, GPS Telematics & Vehicle Rental | 80 | 30 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 26 | 35 | 43% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1479** | **749** | **730** | **51%** |
+| **TOTAL** | **1506** | **761** | **745** | **51%** |
 
 ---
 
@@ -696,6 +696,19 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Payment terms with early-payment discounts; batch payments; cash-basis taxes.
   - [ ] Follow-up levels for overdue customers combining email, SMS and a VoIP call step (§32).
   - [ ] Lock dates and audit reports; Ethiopian VAT, withholding and TOT reporting; IFRS-ready statements.
+- [ ] **IFRS Financial Reporting** (full IFRS, IFRS for SMEs and IPSAS, as the Accounting and Auditing Board of Ethiopia requires by entity type):
+  - [ ] Reporting framework per company (full IFRS, IFRS for SMEs or IPSAS for NGOs and public bodies), with matching statement layouts and wording.
+  - [ ] Complete set of statements (IAS 1) with the comparative period: Statement of Financial Position (current / non-current), Profit or Loss and Other Comprehensive Income (by nature or by function), Changes in Equity, Cash Flows (IAS 7, direct or indirect method).
+  - [ ] Account-to-line mapping: every account mapped to a statement line and a note, with a check that nothing is unmapped.
+  - [ ] Notes and disclosures: accounting policies, property, plant and equipment roll-forward (IAS 16), intangibles (IAS 38), inventories (IAS 2), revenue by type and timing (IFRS 15), income and deferred tax (IAS 12), related parties (IAS 24), events after the reporting date (IAS 10).
+  - [ ] Leases (IFRS 16): right-of-use assets and lease liabilities with interest and depreciation schedules; short-term and low-value exemptions.
+  - [ ] Expected credit losses on receivables (IFRS 9) from a provision matrix on the receivables ageing.
+  - [ ] Impairment tests (IAS 36) and the revaluation model for assets (IAS 16) with the revaluation surplus in other comprehensive income.
+  - [ ] Foreign currency (IAS 21): functional and presentation currency, translation reserve.
+  - [ ] Group consolidation (IFRS 10) with eliminations and non-controlling interests; prior-period restatements (IAS 8).
+  - [ ] IFRS adjustments (accruals, provisions, deferred tax) kept apart from the tax books, with a reconciliation between taxable profit and IFRS profit.
+  - [ ] First-time adoption (IFRS 1): opening statement of financial position with transition adjustments.
+  - [ ] Statements and notes exported to PDF and Excel, and to XBRL (IFRS taxonomy) for filing.
 
 ---
 
@@ -1297,6 +1310,16 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Notification delivery rates and failure tracking by channel.
   - [x] User notification preference distribution summary.
   - [x] Email bounce and open rate analytics.
+- [x] **Notifications for every ERP module** (Fleet, Purchasing, Sales, Invoicing, Inventory, CRM):
+  - [x] 24 module categories shown in Notification preferences on web and mobile, grouped by module (Fleet, Purchasing, Sales, Invoicing, Inventory, CRM); only for modules in the tenant's package (with the modules they bring along) and for users with the permission.
+  - [x] Events checked every minute and sent once per record (the first run remembers what already existed, so nothing old floods in): critical vehicle alarms, driving alerts bundled per vehicle per day with a count, tracker offline, rental timesheets to approve, purchase orders to approve, goods received, 3-way match differences, orders confirmed, deliveries done, payments received, e-invoices MoR refused or could not take, transfers assigned, stock counts to approve, leads and opportunities assigned.
+  - [x] Daily digests from 8:00 local time, one per person per category with the count and the first items: maintenance due, vehicle documents expiring, rental returns, vendor bills due, invoices overdue, low stock per warehouse, late transfers, quotations expiring tomorrow, CRM activities due, deals stuck in a stage.
+  - [x] Recipients: the people named on the record (salesperson, buyer, owner, assignee, warehouse manager) and holders of the permission within the record's company and branch; the person who made the change is not told.
+  - [x] Each person's channel per category applies: in-app, push, email (`module-alert.hbs`, now shipped with the build) or off.
+  - [x] Preferences read the tenant's package from the master database (as the module guard does), so ERP categories show for ERP tenants.
+  - [x] Tests: categories, permissions and modules checked against the code; recipients, scope, digest text and bundling; a database run of every event and digest (sent once, bundled, off respected).
+  - [ ] Quiet hours per person (hold non-critical push at night).
+  - [ ] Tapping a push on the phone opens the record in the app.
 
 ---
 
@@ -1595,7 +1618,9 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Vehicle panel: speed, coordinates, address, last contact, ignition, fuel level or battery %, driver, current trip.
   - [ ] Map layers (street, satellite, terrain) with self-hosted OpenStreetMap for on-prem and Google/Mapbox for cloud; geofence overlays.
   - [x] Trips detected automatically from ignition and movement: start/end address, distance, duration, max/avg speed, idle time, stops.
-  - [ ] Route replay with play/pause/speed, speed-coloured route, stop and idle markers, road-matched routes; speed profile chart.
+  - [x] Route replay with play/pause/speed, speed-coloured route, stop and idle markers.
+  - [ ] Road-matched routes (snapped to the road map) and a speed profile chart.
+  - [x] Vehicle history for today, yesterday, this week, this month, the last 30 days or picked dates: route on the map with playback, trips, stops and parking (count, duration, place), fuel or charging, alerts, geofence events, services and costs, totals per day (web and app)
   - [ ] Route deviation against a planned route, trip comparison and CSV/PDF export.
 - [ ] **Geofences & rules**:
   - [ ] Draw circle and polygon geofences on the map (sites, depots, customers, no-go zones), assign to vehicles or groups.
@@ -1621,6 +1646,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **Alerts & notifications**:
   - [ ] Speeding, harsh driving, idling, geofence, after-hours use, low fuel/battery, fuel drain, offline, tamper, jamming, crash, panic button, maintenance and document expiry.
   - [x] Severity (critical, high, medium, low, info), acknowledge/resolve, filters, thresholds per alert type; in app, push, SMS, email or automated VoIP call, with escalation rules.
+  - [x] Notifications to the fleet team (§25): critical alarms at once, driving alerts bundled per vehicle per day, tracker offline after 15 minutes, timesheets to approve, and daily maintenance, document-expiry and rental-return digests; each person picks in-app, push, email or off.
 - [ ] **Vehicle & equipment rental**:
   - [x] Rental catalogue of vehicles and equipment by class (economy car, SUV, minibus, truck, motorbike, excavator, loader …) with photos, specs and availability per branch.
   - [x] Price lists per class and customer: per hour, half day, day, week, month and per km; included km or hours with overage rates; weekend and seasonal rates; long-term lease rates.
@@ -1637,6 +1663,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Rental reports: utilization and revenue per asset and class, idle assets, deposits held, damage cost recovery.
 - [ ] **Dashboards & reports**:
   - [x] Executive dashboard: total, moving, idle, parked and offline vehicles, active alerts, EV vs fuel split, distance, fuel and energy used, operating cost in ETB, maintenance due, branch distribution, 7-day activity; filters by period, powertrain, branch and fleet; mini-map.
+  - [x] Vehicle report for any range (up to 92 days): distance, trips, driving, idling, parking, fuel and consumption, charging, alerts and costs per vehicle with totals and CSV export
   - [ ] Reports: utilization, trips, fuel consumption, EV charging, driver performance, maintenance cost, total cost of ownership and cost per km/hour per vehicle; CSV/PDF export.
 - [ ] **Bridges & scale**:
   - [ ] Bridges: Delivery (live position, ETA), HRMS (drivers, licences, hours), Accounting/Fixed Assets (costs, depreciation), Inventory (spare parts), Purchasing (service vendors, fuel), Sales (rental invoicing), Agriculture (tractors and farm machinery, §42).
