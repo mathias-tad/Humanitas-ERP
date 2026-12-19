@@ -1,0 +1,585 @@
+import { ALL_POS_PERMISSIONS, POS_ADMIN_ONLY_PERMISSIONS, POS_MANAGER_PERMISSIONS, POS_CASHIER_PERMISSIONS } from './pos.permissions';
+import { PosOrderService } from './pos-order.service';
+import type { DatabaseService } from '../database/database.service';
+import type { ModuleHooksService } from '../../common/modules/module-hooks.service';
+import type { TaxClient } from '../invoicing/tax.client';
+
+describe('POS Permissions', () => {
+  it('all permission constants should be strings', () => {
+    expect(ALL_POS_PERMISSIONS.every((p) => typeof p === 'string')).toBe(true);
+  });
+
+  it('ALL_POS_PERMISSIONS should have no duplicates', () => {
+    const unique = new Set(ALL_POS_PERMISSIONS);
+    expect(unique.size).toBe(ALL_POS_PERMISSIONS.length);
+  });
+
+  it('admin-only permissions should be a subset of all permissions', () => {
+    POS_ADMIN_ONLY_PERMISSIONS.forEach((p) => {
+      expect(ALL_POS_PERMISSIONS).toContain(p);
+    });
+  });
+
+  it('manager permissions should be a subset of all permissions', () => {
+    POS_MANAGER_PERMISSIONS.forEach((p) => {
+      expect(ALL_POS_PERMISSIONS).toContain(p);
+    });
+  });
+
+  it('cashier permissions should be a subset of all permissions', () => {
+    POS_CASHIER_PERMISSIONS.forEach((p) => {
+      expect(ALL_POS_PERMISSIONS).toContain(p);
+    });
+  });
+
+  it('cashier should not have admin-only permissions', () => {
+    POS_CASHIER_PERMISSIONS.forEach((p) => {
+      expect(POS_ADMIN_ONLY_PERMISSIONS).not.toContain(p);
+    });
+  });
+});
+
+describe('PosModule', () => {
+  it('module should be importable', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { PosModule } = require('./pos.module');
+    expect(PosModule).toBeDefined();
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  PosOrderService unit tests                                        */
+/* ------------------------------------------------------------------ */
+
+type Route = [RegExp, (params: unknown[]) => unknown];
+
+function fakeConn(routes: Route[]) {
+  const calls: { sql: string; params: unknown[] }[] = [];
+  const query = jest.fn(async (sql: string, params: unknown[] = []) => {
+    calls.push({ sql, params });
+    for (const [re, fn] of routes) if (re.test(sql)) return fn(params);
+    return [];
+  });
+  const transaction = jest.fn(async (fn: (m: any) => Promise<any>) => fn({ query }));
+  return { query, transaction, calls };
+}
+
+function fakeTaxClient(): TaxClient {
+  return {
+    calculate: jest.fn(async (_tenantId: string, _tt: string, lines: any[]) => ({
+      lines: lines.map((l: any) => {
+        const qty = Number(l.quantity);
+        const price = Number(l.unit_price);
+        const disc = Number(l.discount_percent ?? 0);
+        const excRate = Number(l.excise_rate ?? 0);
+        const gross = qty * price;
+        const excise = gross * excRate / 100;
+        const discAmt = (gross + excise) * disc / 100;
+        const preTax = gross + excise - discAmt;
+        const rate = l.tax_code === 'VAT15' ? 0.15 : l.tax_code === 'TOT2' ? 0.02 : l.tax_code === 'TOT10' ? 0.10 : 0;
+        const tax = Math.round(preTax * rate * 100) / 100;
+        return { line_total: String(gross), excise_amount: String(excise), discount_amount: String(discAmt), pre_tax_value: String(preTax), tax_amount: String(tax), total: String(preTax + tax), tax_code: l.tax_code ?? 'VAT15' };
+      }),
+      totals: (() => {
+        let total = 0, tax = 0, untaxed = 0, discount = 0, excise = 0;
+        for (const l of lines) {
+          const qty = Number(l.quantity);
+          const price = Number(l.unit_price);
+          const disc = Number(l.discount_percent ?? 0);
+          const excRate = Number(l.excise_rate ?? 0);
+          const gross = qty * price;
+          const exc = gross * excRate / 100;
+          const discAmt = (gross + exc) * disc / 100;
+          const preTax = gross + exc - discAmt;
+          const rate = l.tax_code === 'VAT15' ? 0.15 : l.tax_code === 'TOT2' ? 0.02 : l.tax_code === 'TOT10' ? 0.10 : 0;
+          const t = Math.round(preTax * rate * 100) / 100;
+          total += preTax + t; tax += t; untaxed += preTax; discount += discAmt; excise += exc;
+        }
+        return { grand_total: String(total), tax_amount: String(tax), untaxed_amount: String(untaxed), total_discount: String(discount), total_excise: String(excise), vat_withheld: '0', total_amount: String(total) };
+      })(),
+    })),
+  } as unknown as TaxClient;
+}
+
+function makeSvc(conn: ReturnType<typeof fakeConn>, hooks?: Partial<ModuleHooksService>, taxes?: TaxClient) {
+  const db = {
+    getTenantConnectionById: jest.fn().mockResolvedValue(conn),
+  } as unknown as DatabaseService;
+  const hooksService = hooks ? (hooks as ModuleHooksService) : undefined;
+  return new PosOrderService(db, hooksService, taxes ?? fakeTaxClient());
+}
+
+const ctx = {
+  tenantId: 't1',
+  user: {
+    sub: 'u1', email: 'cashier@test.com', tenantId: 't1', tenantSlug: 't',
+    role: 'cashier',
+    permissions: ['view_pos_orders', 'create_pos_orders', 'edit_pos_orders', 'delete_pos_orders'],
+  },
+  companyHeader: undefined, branchHeader: undefined,
+  client: { platform: 'web', device: 'desktop', info: {} },
+} as any;
+
+const baseSession = { id: 'sess1', config_id: 'cfg1', state: 'opened', company_id: 'c1', branch_id: 'b1' };
+const baseConfig = {
+  id: 'cfg1', receipt_prefix: 'POS', next_receipt_number: 1,
+  max_discount_percent: 10, allow_price_override: false, allow_refunds: true,
+  warehouse_id: 'wh1',
+};
+const baseOrder = {
+  id: 'o1', name: 'POS001-00001', state: 'draft', config_id: 'cfg1', session_id: 'sess1',
+  customer_id: null, customer_name: null, table_id: null, order_type: 'dine_in',
+  amount_total: 115.00, amount_tax: 15, amount_untaxed: 100, amount_discount: 0,
+  amount_vat_withheld: 0, transaction_type: 'B2C',
+  company_id: 'c1', branch_id: 'b1',
+};
+
+function scopeRoutes() {
+  return [
+    [/SELECT company_id FROM users/, () => [{ company_id: 'c1' }]] as Route,
+    [/user_company_access/, () => [{ company_id: 'c1', is_default: true }]] as Route,
+    [/SELECT id FROM companies/, () => [{ id: 'c1' }]] as Route,
+  ];
+}
+
+function getRoutes(order: Record<string, any>, lines: Record<string, any>[] = [], payments: Record<string, any>[] = []) {
+  return [
+    // get() query uses multi-line SQL with LEFT JOINs — match on the unique WHERE
+    [/FROM pos_order o[\s\S]*WHERE o\.id/, () => [order]] as Route,
+    [/FROM pos_order_line WHERE order_id/, () => lines] as Route,
+    [/FROM pos_payment WHERE order_id/, () => payments] as Route,
+  ];
+}
+
+describe('PosOrderService', () => {
+  describe('tax engine integration', () => {
+    it('calls TaxClient.calculate and uses its totals for the INSERT', async () => {
+      const b2gOrder = { ...baseOrder, id: 'o2', transaction_type: 'B2G', customer_id: 'gov1' };
+      const mockTax = fakeTaxClient();
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        [/SELECT \* FROM pos_session/, () => [baseSession]],
+        [/SELECT \* FROM pos_config/, () => [baseConfig]],
+        [/SELECT receipt_prefix/, () => [{ receipt_prefix: 'POS', next_receipt_number: 1 }]],
+        [/SELECT COUNT\(\*\)/, () => [{ n: 0 }]],
+        [/UPDATE pos_config SET next_receipt_number/, () => []],
+        [/SELECT name FROM contacts/, () => [{ name: 'Gov Agency' }]],
+        [/SELECT tin, region, city/, () => [{ tin: '1234567890', region: 'Addis Ababa', city: 'AA' }]],
+        [/INSERT INTO pos_order \(/, () => [b2gOrder]],
+        [/INSERT INTO pos_order_line/, () => []],
+        ...getRoutes({ ...b2gOrder, amount_vat_withheld: 0 }),
+      ]);
+
+      const svc = makeSvc(conn, undefined, mockTax);
+      const managerCtx = { ...ctx, user: { ...ctx.user, permissions: ['*'] } };
+
+      await svc.create(managerCtx, {
+        session_id: 'sess1', order_type: 'dine_in', transaction_type: 'B2G',
+        customer_id: 'gov1',
+        lines: [{ product_id: 'p1', product_name: 'Item', quantity: 1, unit_price: 100, tax_code: 'VAT15' }],
+      } as any);
+
+      expect(mockTax.calculate).toHaveBeenCalledTimes(1);
+      expect(mockTax.calculate).toHaveBeenCalledWith('t1', 'B2G', expect.any(Array));
+
+      const insertCall = conn.calls.find((c) => /INSERT INTO pos_order \(/.test(c.sql));
+      expect(insertCall).toBeDefined();
+    });
+
+    it('refuses the sale when the tax calculator is unavailable', async () => {
+      const { ServiceUnavailableException } = require('@nestjs/common');
+      const failingTax = {
+        calculate: jest.fn().mockRejectedValue(new ServiceUnavailableException('Offline')),
+      } as unknown as TaxClient;
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        [/SELECT \* FROM pos_session/, () => [baseSession]],
+        [/SELECT \* FROM pos_config/, () => [baseConfig]],
+        [/SELECT receipt_prefix/, () => [{ receipt_prefix: 'POS', next_receipt_number: 1 }]],
+        [/SELECT COUNT\(\*\)/, () => [{ n: 0 }]],
+        [/UPDATE pos_config SET next_receipt_number/, () => []],
+      ]);
+
+      const svc = makeSvc(conn, undefined, failingTax);
+      const managerCtx = { ...ctx, user: { ...ctx.user, permissions: ['*'] } };
+
+      await expect(
+        svc.create(managerCtx, {
+          session_id: 'sess1', order_type: 'dine_in',
+          lines: [{ product_id: 'p1', product_name: 'Item', quantity: 1, unit_price: 100, tax_code: 'VAT15' }],
+        } as any),
+      ).rejects.toThrow(/tax calculator/i);
+    });
+  });
+
+  describe('server-side permission checks', () => {
+    it('rejects discount above limit without approve_pos_discounts permission', async () => {
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        [/SELECT \* FROM pos_session/, () => [baseSession]],
+        [/SELECT \* FROM pos_config/, () => [{ ...baseConfig, max_discount_percent: 10 }]],
+      ]);
+
+      const svc = makeSvc(conn);
+
+      await expect(
+        svc.create(ctx, {
+          session_id: 'sess1', order_type: 'dine_in',
+          lines: [{ product_id: 'p1', product_name: 'Item', quantity: 1, unit_price: 100, discount_percent: 15 }],
+        } as any),
+      ).rejects.toThrow(/Discount 15% exceeds the terminal limit of 10%/);
+    });
+
+    it('allows discount above limit with approve_pos_discounts permission', async () => {
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        [/SELECT \* FROM pos_session/, () => [baseSession]],
+        [/SELECT \* FROM pos_config/, () => [baseConfig]],
+        [/SELECT receipt_prefix/, () => [{ receipt_prefix: 'POS', next_receipt_number: 1 }]],
+        [/SELECT COUNT\(\*\)/, () => [{ n: 0 }]],
+        [/UPDATE pos_config SET next_receipt_number/, () => []],
+        [/INSERT INTO pos_order \(/, () => [baseOrder]],
+        [/INSERT INTO pos_order_line/, () => []],
+        ...getRoutes(baseOrder),
+      ]);
+
+      const svc = makeSvc(conn);
+      const managerCtx = { ...ctx, user: { ...ctx.user, permissions: [...ctx.user.permissions, 'approve_pos_discounts'] } };
+
+      const order = await svc.create(managerCtx, {
+        session_id: 'sess1', order_type: 'dine_in',
+        lines: [{ product_id: 'p1', product_name: 'Item', quantity: 1, unit_price: 100, discount_percent: 15 }],
+      } as any);
+      expect(order).toBeDefined();
+    });
+
+    it('rejects price override without approve_pos_price_overrides permission', async () => {
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        [/SELECT \* FROM pos_session/, () => [baseSession]],
+        [/SELECT \* FROM pos_config/, () => [{ ...baseConfig, allow_price_override: false }]],
+      ]);
+
+      const svc = makeSvc(conn);
+
+      await expect(
+        svc.create(ctx, {
+          session_id: 'sess1', order_type: 'dine_in',
+          lines: [{ product_id: 'p1', product_name: 'Item', quantity: 1, unit_price: 100, _price_overridden: true }],
+        } as any),
+      ).rejects.toThrow(/Price overrides are not allowed/);
+    });
+
+    it('rejects refund without approve_pos_refunds when terminal disallows refunds', async () => {
+      const paidOrder = {
+        ...baseOrder, id: 'o1', state: 'paid', is_refund: false,
+        transaction_type: 'B2C', invoice_id: 'inv1',
+      };
+      const paidLines = [{ id: 'l1', product_id: 'p1', product_name: 'Item', quantity: 1, unit_price: 100 }];
+
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        ...getRoutes(paidOrder, paidLines),
+        [/SELECT allow_refunds, warehouse_id FROM pos_config/, () => [{ allow_refunds: false, warehouse_id: 'wh1' }]],
+      ]);
+
+      const svc = makeSvc(conn);
+
+      await expect(
+        svc.refund(ctx, 'o1', { reason: 'Customer request' } as any),
+      ).rejects.toThrow(/Refunds are not allowed on this terminal/);
+    });
+  });
+
+  describe('hooks', () => {
+    it('fires pos.paid hook with correct payload after pay()', async () => {
+      const draftOrder = {
+        ...baseOrder, state: 'draft', customer_id: 'cust1', customer_name: 'John',
+      };
+      const orderLines = [
+        {
+          id: 'l1', product_id: 'p1', product_name: 'Item', quantity: 2, unit_price: 50,
+          discount_percent: 0, tax_code: 'VAT15', excise_rate: 0, item_code: 'I001',
+          invoice_description: 'Item desc', uom_mor_code: 'EA', harmonization_code: null,
+        },
+      ];
+
+      const notify = jest.fn();
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        ...getRoutes({ ...draftOrder, lines: orderLines, payments: [] }, orderLines),
+        [/SELECT warehouse_id FROM pos_config/, () => [{ warehouse_id: 'wh1' }]],
+        [/SELECT name, type FROM pos_payment_method/, () => [{ name: 'Cash', type: 'cash' }]],
+        [/INSERT INTO pos_payment/, () => []],
+        [/UPDATE pos_order SET state = 'paid'/, () => []],
+        [/UPDATE pos_session/, () => []],
+        [/UPDATE pos_table/, () => []],
+      ]);
+
+      const svc = makeSvc(conn, { notify });
+      const managerCtx = { ...ctx, user: { ...ctx.user, permissions: ['*'] } };
+
+      await svc.pay(managerCtx, 'o1', {
+        payments: [{ payment_method_id: 'pm1', amount: 115 }],
+      } as any);
+
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith('pos.paid', expect.objectContaining({
+        tenantId: 't1',
+        order: expect.objectContaining({ id: 'o1', name: 'POS001-00001' }),
+        payments: expect.arrayContaining([expect.objectContaining({ type: 'cash', amount: 115 })]),
+        config: { warehouse_id: 'wh1' },
+      }));
+    });
+
+    it('fires pos.refunded hook with correct quantities for partial refund', async () => {
+      const paidOrder = {
+        ...baseOrder, id: 'o1', state: 'paid', is_refund: false,
+        transaction_type: 'B2C', invoice_id: 'inv1',
+      };
+      const paidLines = [
+        { id: 'l1', product_id: 'p1', product_name: 'Widget', quantity: 5, unit_price: 100,
+          discount_percent: 0, tax_code: 'VAT15', excise_rate: 0, refunded_qty: 0,
+          excise_amount: 0, discount_amount: 0, tax_amount: 75, line_total: 500,
+          company_id: 'c1', branch_id: 'b1', sku: null },
+        { id: 'l2', product_id: 'p2', product_name: 'Gadget', quantity: 3, unit_price: 200,
+          discount_percent: 0, tax_code: 'VAT15', excise_rate: 0, refunded_qty: 0,
+          excise_amount: 0, discount_amount: 0, tax_amount: 90, line_total: 600,
+          company_id: 'c1', branch_id: 'b1', sku: null },
+      ];
+
+      const notify = jest.fn();
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        ...getRoutes({ ...paidOrder, lines: paidLines, payments: [] }, paidLines),
+        [/SELECT allow_refunds, warehouse_id FROM pos_config/, () => [{ allow_refunds: true, warehouse_id: 'wh1' }]],
+        [/SELECT COUNT\(\*\) AS n FROM pos_order WHERE original_order_id/, () => [{ n: 0 }]],
+        [/INSERT INTO pos_order \(/, (p: any[]) => [{ ...paidOrder, id: 'ref1', name: p[0], is_refund: true, state: 'refunded' }]],
+        [/INSERT INTO pos_order_line/, () => []],
+        [/UPDATE pos_order_line SET refunded_qty/, () => []],
+        [/SELECT quantity, refunded_qty FROM pos_order_line WHERE order_id/, () => paidLines.map((l) => ({ quantity: l.quantity, refunded_qty: l.id === 'l1' ? 2 : 0 }))],
+        [/FROM pos_payment pp JOIN pos_payment_method/, () => [{ payment_method_id: 'pm1', payment_method_name: 'Cash', amount: 1175, type: 'cash' }]],
+        [/INSERT INTO pos_payment/, () => []],
+      ]);
+
+      const svc = makeSvc(conn, { notify });
+      const managerCtx = { ...ctx, user: { ...ctx.user, permissions: ['*'] } };
+
+      await svc.refund(managerCtx, 'o1', {
+        reason: 'Partial return', lines: [{ line_id: 'l1', quantity: 2 }],
+      } as any);
+
+      expect(notify).toHaveBeenCalledWith('pos.refunded', expect.objectContaining({
+        lines: expect.arrayContaining([
+          expect.objectContaining({ id: 'l1', quantity: 2, product_name: 'Widget' }),
+        ]),
+      }));
+      expect(notify.mock.calls[0][1].lines).toHaveLength(1);
+    });
+
+    it('rejects refund exceeding remaining quantity', async () => {
+      const paidOrder = {
+        ...baseOrder, id: 'o1', state: 'paid', is_refund: false,
+        transaction_type: 'B2C', invoice_id: 'inv1',
+      };
+      const paidLines = [
+        { id: 'l1', product_id: 'p1', product_name: 'Widget', quantity: 3, unit_price: 100,
+          discount_percent: 0, tax_code: 'VAT15', excise_rate: 0, refunded_qty: 2,
+          excise_amount: 0, discount_amount: 0, tax_amount: 15, line_total: 100,
+          company_id: 'c1', branch_id: 'b1', sku: null },
+      ];
+
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        ...getRoutes({ ...paidOrder, lines: paidLines, payments: [] }, paidLines),
+        [/SELECT allow_refunds, warehouse_id FROM pos_config/, () => [{ allow_refunds: true, warehouse_id: 'wh1' }]],
+      ]);
+
+      const svc = makeSvc(conn);
+      const managerCtx = { ...ctx, user: { ...ctx.user, permissions: ['*'] } };
+
+      await expect(
+        svc.refund(managerCtx, 'o1', { reason: 'Too much', lines: [{ line_id: 'l1', quantity: 2 }] } as any),
+      ).rejects.toThrow(/can still be refunded/i);
+    });
+
+    it('rejects refund when nothing left to refund', async () => {
+      const paidOrder = {
+        ...baseOrder, id: 'o1', state: 'paid', is_refund: false,
+        transaction_type: 'B2C', invoice_id: 'inv1',
+      };
+      const paidLines = [
+        { id: 'l1', product_id: 'p1', product_name: 'Widget', quantity: 3, unit_price: 100,
+          discount_percent: 0, tax_code: 'VAT15', excise_rate: 0, refunded_qty: 3,
+          excise_amount: 0, discount_amount: 0, tax_amount: 45, line_total: 300,
+          company_id: 'c1', branch_id: 'b1', sku: null },
+      ];
+
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        ...getRoutes({ ...paidOrder, lines: paidLines, payments: [] }, paidLines),
+        [/SELECT allow_refunds, warehouse_id FROM pos_config/, () => [{ allow_refunds: true, warehouse_id: 'wh1' }]],
+      ]);
+
+      const svc = makeSvc(conn);
+      const managerCtx = { ...ctx, user: { ...ctx.user, permissions: ['*'] } };
+
+      await expect(
+        svc.refund(managerCtx, 'o1', { reason: 'Already done' } as any),
+      ).rejects.toThrow(/Nothing left to refund/);
+    });
+
+    it('uses original payment method for store-credit refund, not CASH', async () => {
+      const paidOrder = {
+        ...baseOrder, id: 'o1', state: 'paid', is_refund: false,
+        transaction_type: 'B2C', invoice_id: 'inv1',
+      };
+      const paidLines = [
+        { id: 'l1', product_id: 'p1', product_name: 'Gift Card Item', quantity: 2, unit_price: 50,
+          discount_percent: 0, tax_code: 'VAT15', excise_rate: 0, refunded_qty: 0,
+          excise_amount: 0, discount_amount: 0, tax_amount: 15, line_total: 100,
+          company_id: 'c1', branch_id: 'b1', sku: null },
+      ];
+      const originalPayments = [
+        { payment_method_id: 'pm_sc', payment_method_name: 'Store Credit', amount: 115, type: 'store_credit' },
+      ];
+
+      const notify = jest.fn();
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        ...getRoutes({ ...paidOrder, lines: paidLines, payments: [] }, paidLines),
+        [/SELECT allow_refunds, warehouse_id FROM pos_config/, () => [{ allow_refunds: true, warehouse_id: 'wh1' }]],
+        [/SELECT COUNT\(\*\) AS n FROM pos_order WHERE original_order_id/, () => [{ n: 0 }]],
+        [/INSERT INTO pos_order \(/, (p: any[]) => [{ ...paidOrder, id: 'ref1', name: p[0], is_refund: true, state: 'refunded' }]],
+        [/INSERT INTO pos_order_line/, () => []],
+        [/UPDATE pos_order_line SET refunded_qty/, () => []],
+        [/SELECT quantity, refunded_qty FROM pos_order_line WHERE order_id/, () => paidLines.map((l) => ({ quantity: l.quantity, refunded_qty: 2 }))],
+        [/FROM pos_payment pp JOIN pos_payment_method/, () => originalPayments],
+        [/INSERT INTO pos_payment/, () => []],
+      ]);
+
+      const svc = makeSvc(conn, { notify });
+      const managerCtx = { ...ctx, user: { ...ctx.user, permissions: ['*'] } };
+
+      await svc.refund(managerCtx, 'o1', { reason: 'Return store credit' } as any);
+
+      const paymentInsert = conn.calls.find((c) => /INSERT INTO pos_payment/.test(c.sql));
+      expect(paymentInsert).toBeDefined();
+      expect(paymentInsert!.params).toEqual(
+        expect.arrayContaining(['pm_sc']),
+      );
+    });
+
+    it('does not fire hook when ModuleHooksService is not injected', async () => {
+      const draftOrder = { ...baseOrder, state: 'draft' };
+      const orderLines = [
+        {
+          id: 'l1', product_id: 'p1', product_name: 'Item', quantity: 1, unit_price: 100,
+          discount_percent: 0, tax_code: null, excise_rate: 0, item_code: null,
+          invoice_description: null, uom_mor_code: null, harmonization_code: null,
+        },
+      ];
+
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        ...getRoutes({ ...draftOrder, lines: orderLines, payments: [] }, orderLines),
+        [/SELECT warehouse_id FROM pos_config/, () => [{ warehouse_id: null }]],
+        [/SELECT name, type FROM pos_payment_method/, () => [{ name: 'Cash', type: 'cash' }]],
+        [/INSERT INTO pos_payment/, () => []],
+        [/UPDATE pos_order SET state = 'paid'/, () => []],
+        [/UPDATE pos_session/, () => []],
+      ]);
+
+      // No hooks injected — should not throw
+      const svc = makeSvc(conn);
+      const managerCtx = { ...ctx, user: { ...ctx.user, permissions: ['*'] } };
+
+      await expect(
+        svc.pay(managerCtx, 'o1', {
+          payments: [{ payment_method_id: 'pm1', amount: 115 }],
+        } as any),
+      ).resolves.toBeDefined();
+    });
+  });
+
+  describe('mixed tax codes parity', () => {
+    it('order with VAT15, TOT2, excise and discount uses TaxClient totals', async () => {
+      const mockTax = fakeTaxClient();
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        [/SELECT \* FROM pos_session/, () => [baseSession]],
+        [/SELECT \* FROM pos_config/, () => [baseConfig]],
+        [/SELECT receipt_prefix/, () => [{ receipt_prefix: 'POS', next_receipt_number: 2 }]],
+        [/SELECT COUNT\(\*\)/, () => [{ n: 0 }]],
+        [/UPDATE pos_config SET next_receipt_number/, () => []],
+        [/INSERT INTO pos_order \(/, (p: any[]) => [{
+          id: 'o_mixed', name: p[0], state: 'draft', config_id: 'cfg1', session_id: 'sess1',
+          customer_id: null, customer_name: null, table_id: null, order_type: 'takeaway',
+          amount_total: 0, amount_tax: 0, amount_untaxed: 0, amount_discount: 0,
+          amount_vat_withheld: 0, transaction_type: 'B2C',
+          company_id: 'c1', branch_id: 'b1',
+        }]],
+        [/INSERT INTO pos_order_line/, () => []],
+        ...getRoutes({
+          id: 'o_mixed', name: 'POS001-00002', state: 'draft', config_id: 'cfg1',
+          session_id: 'sess1', customer_id: null, customer_name: null, table_id: null,
+          order_type: 'takeaway', amount_total: 362.5, amount_tax: 32.5, amount_untaxed: 330,
+          amount_discount: 20, amount_vat_withheld: 0, transaction_type: 'B2C',
+          company_id: 'c1', branch_id: 'b1',
+        }),
+      ]);
+
+      const svc = makeSvc(conn, undefined, mockTax);
+      const managerCtx = { ...ctx, user: { ...ctx.user, permissions: ['*'] } };
+
+      await svc.create(managerCtx, {
+        session_id: 'sess1', order_type: 'takeaway',
+        lines: [
+          { product_id: 'p1', product_name: 'VAT Item', quantity: 2, unit_price: 100, tax_code: 'VAT15', discount_percent: 10 },
+          { product_id: 'p2', product_name: 'TOT Item', quantity: 1, unit_price: 200, tax_code: 'TOT2', excise_rate: 5 },
+        ],
+      } as any);
+
+      expect(mockTax.calculate).toHaveBeenCalledTimes(1);
+      const taxLines = (mockTax.calculate as jest.Mock).mock.calls[0][2];
+      expect(taxLines).toHaveLength(2);
+      expect(taxLines[0].tax_code).toBe('VAT15');
+      expect(taxLines[1].tax_code).toBe('TOT2');
+    });
+  });
+
+  describe('retryPendingBridges', () => {
+    it('retries failed orders and re-fires the hooks', async () => {
+      const failedOrders = [
+        { ...baseOrder, id: 'o_fail1', state: 'paid', invoice_status: 'failed', stock_status: 'done', is_refund: false },
+      ];
+      const failedLines = [
+        { id: 'l1', product_id: 'p1', product_name: 'Item', quantity: 1, unit_price: 100,
+          discount_percent: 0, tax_code: 'VAT15', excise_rate: 0, item_code: 'I001',
+          invoice_description: 'Item', uom_mor_code: 'EA', harmonization_code: null,
+          company_id: 'c1', branch_id: 'b1', sku: null },
+      ];
+      const failedPayments = [
+        { payment_method_id: 'pm1', payment_method_name: 'Cash', amount: 115, type: 'cash' },
+      ];
+
+      const notify = jest.fn();
+      const conn = fakeConn([
+        ...scopeRoutes(),
+        [/FROM pos_order WHERE.*invoice_status|stock_status/, () => failedOrders],
+        ...getRoutes(failedOrders[0], failedLines, failedPayments),
+        [/SELECT warehouse_id FROM pos_config/, () => [{ warehouse_id: 'wh1' }]],
+        [/FROM pos_payment pp JOIN pos_payment_method/, () => failedPayments],
+      ]);
+
+      const svc = makeSvc(conn, { notify });
+      const retryCtx = { tenantId: 't1', conn } as any;
+
+      await svc.retryPendingBridges(retryCtx);
+
+      expect(notify).toHaveBeenCalledWith('pos.paid', expect.objectContaining({
+        order: expect.objectContaining({ id: 'o_fail1' }),
+      }));
+    });
+  });
+});

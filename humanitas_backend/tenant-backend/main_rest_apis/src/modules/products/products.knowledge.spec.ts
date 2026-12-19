@@ -7,11 +7,12 @@ import { ALL_PRODUCTS_PERMISSIONS } from './products.permissions';
  * with web and mobile instructions. Adding a page or permission without a knowledge entry fails here.
  */
 describe('Products AI knowledge entries', () => {
-  const sql = readFileSync(join(__dirname, '../../migrations/tenant/20261121000003_ai_knowledge_products.sql'), 'utf8');
-  const variantsSql = readFileSync(join(__dirname, '../../migrations/tenant/20261122000002_ai_knowledge_product_variants.sql'), 'utf8');
-  const priceListsSql = readFileSync(join(__dirname, '../../migrations/tenant/20261122000006_ai_knowledge_price_lists.sql'), 'utf8');
-  const labelsSql = readFileSync(join(__dirname, '../../migrations/tenant/20261122000009_ai_knowledge_labels.sql'), 'utf8');
-  const completionSql = readFileSync(join(__dirname, '../../migrations/tenant/20261122000017_ai_knowledge_products_completion.sql'), 'utf8');
+  const readSql = (name: string) => readFileSync(join(__dirname, '../../migrations/tenant', name), 'utf8').replace(/\r\n/g, '\n');
+  const sql = readSql('20261121000003_ai_knowledge_products.sql');
+  const variantsSql = readSql('20261122000002_ai_knowledge_product_variants.sql');
+  const priceListsSql = readSql('20261122000006_ai_knowledge_price_lists.sql');
+  const labelsSql = readSql('20261122000009_ai_knowledge_labels.sql');
+  const completionSql = readSql('20261122000017_ai_knowledge_products_completion.sql');
   const allSql = sql + variantsSql + priceListsSql + labelsSql + completionSql;
 
   it.each(['/products', '/products/categories', '/products/uoms'])('describes the %s page', (route) => {
@@ -23,7 +24,7 @@ describe('Products AI knowledge entries', () => {
   });
 
   it('gives the app steps for pictures, packaging, kits and the catalog report (rules 20, 24.27)', () => {
-    const mobile = readFileSync(join(__dirname, '../../migrations/tenant/20261122000018_ai_knowledge_products_completion_mobile.sql'), 'utf8');
+    const mobile = readSql('20261122000018_ai_knowledge_products_completion_mobile.sql');
     for (const f of ['Product Reports', 'Product Pictures and Attachments', 'Packaging and GS1 Barcodes', 'Kits and Combos', 'Customer Price Lists']) {
       expect(mobile).toContain(`feature_name = '${f}'`);
     }
@@ -62,7 +63,7 @@ describe('Products AI knowledge entries', () => {
   });
 
   it('gives every Products entry its mobile screen and navigation path (rule 20)', () => {
-    const mobile = readFileSync(join(__dirname, '../../migrations/tenant/20261121000004_ai_knowledge_products_mobile.sql'), 'utf8');
+    const mobile = readSql('20261121000004_ai_knowledge_products_mobile.sql');
     for (const screen of ['ProductsScreen', 'ProductCategoriesScreen', 'UnitsScreen', 'ProductDetailScreen', 'ProductFormScreen']) {
       expect(mobile).toContain(`'${screen}'`);
     }

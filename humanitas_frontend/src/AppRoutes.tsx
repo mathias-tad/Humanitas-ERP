@@ -212,6 +212,8 @@ const InvoicingSettingsPage = lazy(() => import("./pages/invoicing/InvoicingSett
 const InvoicePrintPage = lazy(() => import("./pages/invoicing/InvoicePrintPage"));
 const PaymentPrintPage = lazy(() => import("./pages/invoicing/InvoicePrintPage").then((m) => ({ default: m.PaymentPrintPage })));
 const EInvoicingSettingsPage = lazy(() => import("./pages/invoicing/EInvoicingSettingsPage"));
+const WithholdingCertificatesPage = lazy(() => import("./pages/invoicing/WithholdingCertificatesPage"));
+const WithholdingCertificatePage = lazy(() => import("./pages/invoicing/WithholdingCertificatePage"));
 const CrmOpportunitiesPage = lazy(() => import("./pages/crm/OpportunitiesPage"));
 const CrmActivitiesPage = lazy(() => import("./pages/crm/ActivitiesPage"));
 const CrmForecastPage = lazy(() => import("./pages/crm/ForecastPage"));
@@ -242,6 +244,12 @@ const FormBuilder = lazy(() => import("./pages/FormBuilder"));
 const Recruitment = lazy(() => import("./pages/Recruitment"));
 const Apply = lazy(() => import("./pages/Apply"));
 const OrgChart = lazy(() => import("./pages/hrms/OrgChart"));
+const POSTerminal = lazy(() => import("./pages/pos/POSTerminal"));
+const POSSessionsPage = lazy(() => import("./pages/pos/POSSessionsPage"));
+const POSTransactionsPage = lazy(() => import("./pages/pos/POSTransactionsPage"));
+const POSZReportsPage = lazy(() => import("./pages/pos/POSZReportsPage"));
+const POSReportsPage = lazy(() => import("./pages/pos/POSReportsPage"));
+const POSSettingsPage = lazy(() => import("./pages/pos/POSSettingsPage"));
 
 // Shown only while a page's code is loading for the first time.
 function PageLoader() {
@@ -799,6 +807,9 @@ function AppRoutes() {
         <Route path="/invoicing/settings" element={<PermissionRoute module="invoicing" permission="view_invoicing_settings"><InvoicingSettingsPage /></PermissionRoute>} />
         <Route path="/invoicing/invoices/:id/print" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicePrintPage /></PermissionRoute>} />
         <Route path="/invoicing/payments/:id/print" element={<PermissionRoute module="invoicing" permission="view_invoices"><PaymentPrintPage /></PermissionRoute>} />
+        <Route path="/invoicing/withholding-certificates" element={<PermissionRoute module="invoicing" permission="view_withholding_certificates"><WithholdingCertificatesPage /></PermissionRoute>} />
+        <Route path="/invoicing/withholding-certificates/new" element={<PermissionRoute module="invoicing" permission="create_withholding_certificates"><WithholdingCertificatePage /></PermissionRoute>} />
+        <Route path="/invoicing/withholding-certificates/:id" element={<PermissionRoute module="invoicing" permission="view_withholding_certificates"><WithholdingCertificatePage /></PermissionRoute>} />
         <Route path="/settings/e-invoicing" element={<PermissionRoute module="invoicing" permission="view_einvoicing"><EInvoicingSettingsPage /></PermissionRoute>} />
 
         {/* Fleet Management (featureslist section 36): vehicles, drivers, GPS, trips, fuel, maintenance, rentals. */}
@@ -824,8 +835,12 @@ function AppRoutes() {
         <Route path="/fleet/rentals/:id" element={<PermissionRoute module="fleet" permission="view_rentals"><RentalBookingPage /></PermissionRoute>} />
         <Route path="/fleet/*" element={<ComingSoonModulePage moduleKey="fleet" />} />
 
-        <Route path="/pos" element={<ComingSoonModulePage moduleKey="pos" />} />
-        <Route path="/pos/*" element={<ComingSoonModulePage moduleKey="pos" />} />
+        <Route path="/pos" element={<PermissionRoute module="pos" permission="create_pos_orders"><POSTerminal /></PermissionRoute>} />
+        <Route path="/pos/sessions" element={<PermissionRoute module="pos" permission="view_pos_sessions"><POSSessionsPage /></PermissionRoute>} />
+        <Route path="/pos/transactions" element={<PermissionRoute module="pos" permission="view_pos_orders"><POSTransactionsPage /></PermissionRoute>} />
+        <Route path="/pos/z-reports" element={<PermissionRoute module="pos" permission="view_pos_reports"><POSZReportsPage /></PermissionRoute>} />
+        <Route path="/pos/reports" element={<PermissionRoute module="pos" permission="view_pos_reports"><POSReportsPage /></PermissionRoute>} />
+        <Route path="/pos/settings" element={<PermissionRoute module="pos" permission="view_pos_settings"><POSSettingsPage /></PermissionRoute>} />
 
         <Route path="/accounting" element={<PermissionRoute module="accounting" permission="view_accounting"><JournalEntriesPage /></PermissionRoute>} />
         <Route path="/accounting/settings" element={<PermissionRoute module="accounting" permission="view_accounting"><AccountingSettingsPage /></PermissionRoute>} />

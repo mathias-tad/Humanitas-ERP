@@ -69,7 +69,8 @@ export default function FeaturesPage() {
                 "Manual journal entries with live debit/credit balance validation, posting, reversal, Trial Balance, General Ledger, Customer/Vendor balances, and Accounting screens on web & mobile",
                 "Profit and loss and balance sheet (IAS 1 layout) with comparison periods, balance check, drill-down to the general ledger and CSV export, on web & mobile",
                 "Perpetual inventory valuation: stock moves post to Inventory, Cost of goods sold and Goods received not yet billed at their FIFO, AVCO or standard cost, with an opening stock entry and a ledger-to-stock check",
-                "Ledger protected by the database: balanced entries only, posted entries corrected by reversal, locked periods"
+                "Ledger protected by the database: balanced entries only, posted entries corrected by reversal, locked periods",
+                "Withholding certificates: auto-created on first vendor bill payment when withholding applies (Proclamation 1395/2025, 3% domestic, goods >= ETB 20,000, services >= ETB 10,000); one certificate per bill, MoR sending manual"
             ]
         },
         {
@@ -215,14 +216,24 @@ export default function FeaturesPage() {
             badge: "Omnichannel Retail",
             badgeColor: "bg-teal-500/10 text-teal-600 border-teal-500/20",
             icon: <Store className="w-8 h-8 text-teal-600" />,
-            description: "High-speed touch-screen retail point of sale with offline operation capability, barcode scanning, split payments, and cash drawer reconciliation.",
+            description: "High-speed touch-screen retail point of sale with offline operation capability, barcode scanning, split payments, cash drawer reconciliation, and restaurant/hospitality mode.",
             features: [
-                "Touch-optimized POS register interface supporting barcode scanners and receipt printers",
-                "Offline caching: continuous sales processing during network interruptions",
-                "Split payment methods: Cash, Credit Card, Mobile Money, and Customer Credit",
-                "Cash drawer opening/closing floats with end-of-day X/Z shift reconciliation",
-                "Instant inventory deduction and automated revenue ledger postings",
-                "Multi-terminal branch management with cashier session permission locks"
+                "Touch-optimized POS register terminal with barcode scanner support (USB/Bluetooth) and thermal receipt printing",
+                "Register sessions: opening cash float, cash in/out movements, sales totals, and closing reconciliation with variance reporting",
+                "Sales history and transaction browser: search by order number or customer, filter by date range, order type (dine-in, takeaway, delivery), and payment status",
+                "Split payment methods: Cash, Credit Card, Mobile Money (Telebirr, M-Pesa), Customer Credit, and configurable custom payment types",
+                "Z-Reports & cash reconciliation: end-of-day reports showing expected vs. actual balances, payment method breakdowns, and variance alerts",
+                "POS Reports Dashboard: sales summary with KPIs (revenue, orders, avg order value, refunds), top products by revenue, hourly sales heatmap, and discount/void/refund audit trail",
+                "Restaurant/hospitality mode: floor plans, table layouts, table state tracking, and dine-in order management",
+                "Multi-terminal branch management: per-terminal permissions (allow discount, price override, refunds), warehouse assignment, and cashier session locks",
+                "Instant inventory deduction from designated warehouse and automated revenue posting to General Ledger",
+                "Keyboard shortcuts for rapid checkout (F-keys for common actions, barcode scanning without field focus, never submit form on barcode Enter)",
+                "Refund and void management with approval permissions and full audit trail for compliance; partial and multiple refunds tracking refunded quantities per line",
+                "Customer on ticket: attach existing or walk-in customers to orders, support customer credit limits and account aging",
+                "POS-Invoicing bridge: paid orders auto-create posted invoices; refunds auto-create credit notes; same Python tax engine as Invoicing ensures totals match to the cent",
+                "POS-Inventory bridge: paid orders auto-create stock deliveries from the terminal's warehouse; refunds auto-create stock returns",
+                "Bridge status per order (pending/done/failed) with retry; session cannot close while bridges are incomplete",
+                "Configurable POS categories: color-coded touch buttons, parent-child hierarchies, sort order, and image support"
             ]
         },
         {
@@ -240,6 +251,8 @@ export default function FeaturesPage() {
                 "Any phone can be a tracker from the mobile app (QR code to claim it); every Traccar tracker model (200+: Teltonika, Concox/GT06, Coban, SinoTrack, Queclink ...) through one gateway, with alarms as alerts",
                 "GPS devices added by hand (IMEI typed or scanned, model with its port, SIM) or claimed from Unclaimed",
                 "Live map with clustering, colours for moving, idle, parked and offline; trips, speeding, harsh driving, low fuel/battery and geofence enter/exit/speeding alerts",
+                "Vehicle history: route replay with speed-colored polyline, playback controls, stops and parking markers, timeline, trips, fuel, charging, alerts, geofence events and daily totals for any date range",
+                "Vehicle report for any range up to 92 days: distance, trips, driving, idling, parking, fuel, charging, alerts and costs per vehicle with totals and CSV export",
                 "Fuel logs, EV charging sessions, maintenance plans with due status and service logs, costs, documents and incidents",
                 "Rentals: classes and price lists, bookings without overlaps, contracts, check-out/check-in, timesheets, return charges and rental reports",
                 "Notifications to the fleet team: critical alarms at once, driving alerts bundled per vehicle per day, tracker offline, daily maintenance, document and rental-return digests; each person picks in-app, push, email or off",

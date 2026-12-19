@@ -63,7 +63,7 @@ import {
   MapPin,
   Radio,
   BarChart,
-  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw,
+  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck,
 } from "lucide-react";
 
 export interface NavItem {
@@ -246,6 +246,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "To Approve", url: "/purchasing/to-approve", icon: Shield, permissions: ["approve_purchase_orders"] },
         { title: "To Receive", url: "/purchasing/to-receive", icon: Boxes },
         { title: "Vendor Bills", url: "/invoicing/bills", icon: Receipt, permissions: ["view_vendor_bills"] },
+        { title: "Withholding Certificates", url: "/invoicing/withholding-certificates", icon: FileCheck, permissions: ["view_withholding_certificates"] },
       ],
     },
     {
@@ -300,6 +301,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Invoices", url: "/invoicing/invoices", icon: Receipt, permissions: ["view_invoices"] },
         { title: "Credit Notes", url: "/invoicing/credit-notes", icon: RotateCcw, permissions: ["view_invoices"] },
         { title: "Vendor Bills", url: "/invoicing/bills", icon: Receipt, permissions: ["view_vendor_bills"] },
+        { title: "Withholding Certificates", url: "/invoicing/withholding-certificates", icon: FileCheck, permissions: ["view_withholding_certificates"] },
       ],
     },
     {
@@ -318,18 +320,18 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
     {
       title: "Point of Sale",
       items: [
-        { title: "Register Terminal", url: "/pos", icon: CreditCard, badge: "Live POS" },
+        { title: "Register Terminal", url: "/pos", icon: CreditCard, badge: "Live POS", permissions: ["create_pos_orders"] },
         { title: "Customers", url: "/customers", icon: Users, permissions: ["view_contacts"] },
-        { title: "Active Sessions", url: "/pos/sessions", icon: Clock },
-        { title: "Sales History", url: "/pos/transactions", icon: Receipt },
-        { title: "Cash Float & Z-Reports", url: "/pos/z-reports", icon: Calculator },
+        { title: "Active Sessions", url: "/pos/sessions", icon: Clock, permissions: ["view_pos_sessions"] },
+        { title: "Sales History", url: "/pos/transactions", icon: Receipt, permissions: ["view_pos_orders"] },
+        { title: "Cash Float & Z-Reports", url: "/pos/z-reports", icon: Calculator, permissions: ["view_pos_reports"] },
       ],
     },
     {
       title: "POS Management",
       items: [
-        { title: "POS Reports", url: "/pos/reports", icon: PieChart },
-        { title: "POS Settings", url: "/pos/settings", icon: Settings },
+        { title: "POS Reports", url: "/pos/reports", icon: PieChart, permissions: ["view_pos_reports"] },
+        { title: "POS Settings", url: "/pos/settings", icon: Settings, permissions: ["view_pos_settings"] },
       ],
     },
   ],

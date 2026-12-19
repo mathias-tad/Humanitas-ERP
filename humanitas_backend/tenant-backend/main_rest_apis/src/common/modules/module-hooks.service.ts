@@ -114,6 +114,33 @@ export interface HookEvents {
     tenantId: string; ctx: CatalogContext; conn: HookConnection;
     rma: { id: string; name: string; return_transfer_id: string | null };
   };
+  /** A POS order was paid (POS). The POS-Invoicing bridge creates the invoice and registers the payments; the POS-Inventory bridge creates the delivery. */
+  'pos.paid': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    order: {
+      id: string; name: string; config_id: string; session_id: string; customer_id: string | null; customer_name: string | null;
+      transaction_type: string; amount_total: number; company_id: string | null; branch_id: string | null;
+    };
+    lines: {
+      id: string; product_id: string; product_name: string; quantity: number; unit_price: number; discount_percent: number;
+      tax_code: string | null; excise_rate: number; item_code: string | null; invoice_description: string | null;
+      uom_mor_code: string | null; harmonization_code: string | null;
+    }[];
+    payments: { payment_method_id: string; payment_method_name: string; amount: number; type: string }[];
+    config: { warehouse_id: string | null };
+  };
+  /** A POS order was refunded (POS). The POS-Invoicing bridge creates the credit note; the POS-Inventory bridge creates the return. */
+  'pos.refunded': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    refundOrder: {
+      id: string; name: string; config_id: string; session_id: string; customer_id: string | null; customer_name: string | null;
+      transaction_type: string; amount_total: number; company_id: string | null; branch_id: string | null;
+    };
+    originalOrder: { id: string; name: string; invoice_id: string | null };
+    lines: { id: string; product_id: string; product_name: string; quantity: number; unit_price: number }[];
+    payments: { type: string; amount: number }[];
+    config: { warehouse_id: string | null };
+  };
 }
 
 type VetoHandler<E extends keyof HookEvents> = (payload: HookEvents[E]) => Promise<string | null>;

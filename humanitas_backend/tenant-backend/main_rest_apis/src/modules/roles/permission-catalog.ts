@@ -543,6 +543,15 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "export_accounting_reports", label: "Export Accounting Reports", group: "Accounting", module: "accounting" },
   { id: "manage_accounting_settings", label: "Accounting Settings: Start Date, Lock Date, Fiscal Year, Default Accounts", group: "Accounting", module: "accounting" },
   { id: "run_accounting_sync", label: "Post Documents from Other Modules Now", group: "Accounting", module: "accounting" },
+  // Withholding Tax Certificates
+  { id: "view_withholding_certificates", label: "View Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },
+  { id: "create_withholding_certificates", label: "Create Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },
+  { id: "edit_withholding_certificates", label: "Edit Draft Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },
+  { id: "delete_withholding_certificates", label: "Delete Draft Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },
+  { id: "confirm_withholding_certificates", label: "Confirm Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },
+  { id: "send_withholding_certificates", label: "Send Withholding Certificates to MoR", group: "Withholding Certificates", module: "invoicing" },
+  { id: "cancel_withholding_certificates", label: "Cancel Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },
+  { id: "export_withholding_certificates", label: "Export Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },
   // Fleet Vehicles
   { id: "view_vehicles", label: "View Vehicles", group: "Fleet Vehicles", module: "fleet" },
   { id: "create_vehicles", label: "Create Vehicles", group: "Fleet Vehicles", module: "fleet" },
@@ -622,6 +631,47 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "view_fleet_dashboard", label: "View Fleet Dashboard", group: "Fleet Dashboard", module: "fleet" },
   // Fleet Simulation
   { id: "simulate_fleet", label: "Simulate Fleet (Demo Mode)", group: "Fleet Simulation", module: "fleet" },
+
+  // ── Point of Sale ──────────────────────────────────────────────────────────
+  // POS Terminals
+  { id: "view_pos_config", label: "View POS Terminals", group: "POS Terminals", module: "pos" },
+  { id: "create_pos_config", label: "Create POS Terminals", group: "POS Terminals", module: "pos" },
+  { id: "edit_pos_config", label: "Edit POS Terminals", group: "POS Terminals", module: "pos" },
+  { id: "delete_pos_config", label: "Delete POS Terminals", group: "POS Terminals", module: "pos" },
+  // POS Payment Methods
+  { id: "view_pos_payment_methods", label: "View Payment Methods", group: "POS Payment Methods", module: "pos" },
+  { id: "create_pos_payment_methods", label: "Create Payment Methods", group: "POS Payment Methods", module: "pos" },
+  { id: "edit_pos_payment_methods", label: "Edit Payment Methods", group: "POS Payment Methods", module: "pos" },
+  { id: "delete_pos_payment_methods", label: "Delete Payment Methods", group: "POS Payment Methods", module: "pos" },
+  // POS Categories
+  { id: "view_pos_categories", label: "View POS Categories", group: "POS Categories", module: "pos" },
+  { id: "create_pos_categories", label: "Create POS Categories", group: "POS Categories", module: "pos" },
+  { id: "edit_pos_categories", label: "Edit POS Categories", group: "POS Categories", module: "pos" },
+  { id: "delete_pos_categories", label: "Delete POS Categories", group: "POS Categories", module: "pos" },
+  // POS Sessions
+  { id: "view_pos_sessions", label: "View POS Sessions", group: "POS Sessions", module: "pos" },
+  { id: "create_pos_sessions", label: "Open POS Sessions", group: "POS Sessions", module: "pos" },
+  { id: "close_pos_sessions", label: "Close POS Sessions", group: "POS Sessions", module: "pos" },
+  // POS Orders
+  { id: "view_pos_orders", label: "View POS Orders", group: "POS Orders", module: "pos" },
+  { id: "create_pos_orders", label: "Create POS Orders", group: "POS Orders", module: "pos" },
+  { id: "edit_pos_orders", label: "Edit POS Orders", group: "POS Orders", module: "pos" },
+  { id: "delete_pos_orders", label: "Delete POS Orders", group: "POS Orders", module: "pos" },
+  // POS Overrides
+  { id: "approve_pos_refunds", label: "Approve POS Refunds", group: "POS Overrides", module: "pos" },
+  { id: "approve_pos_discounts", label: "Approve POS Discounts", group: "POS Overrides", module: "pos" },
+  { id: "approve_pos_price_overrides", label: "Approve POS Price Overrides", group: "POS Overrides", module: "pos" },
+  // POS Floors & Tables
+  { id: "view_pos_floors", label: "View POS Floors & Tables", group: "POS Floors & Tables", module: "pos" },
+  { id: "create_pos_floors", label: "Create POS Floors & Tables", group: "POS Floors & Tables", module: "pos" },
+  { id: "edit_pos_floors", label: "Edit POS Floors & Tables", group: "POS Floors & Tables", module: "pos" },
+  { id: "delete_pos_floors", label: "Delete POS Floors & Tables", group: "POS Floors & Tables", module: "pos" },
+  // POS Reports
+  { id: "view_pos_reports", label: "View POS Reports", group: "POS Reports", module: "pos" },
+  { id: "export_pos_reports", label: "Export POS Reports", group: "POS Reports", module: "pos" },
+  // POS Settings
+  { id: "view_pos_settings", label: "View POS Settings", group: "POS Settings", module: "pos" },
+  { id: "edit_pos_settings", label: "Edit POS Settings", group: "POS Settings", module: "pos" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));

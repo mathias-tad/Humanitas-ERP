@@ -1,0 +1,1437 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft, CircleDollarSign, CreditCard, Grid3x3, HandCoins,
+  Keyboard, Minus, Package, Pause, Percent, Play, Plus,
+  RefreshCw, Scale, Search, ShoppingCart, Smartphone, Star, Store, Trash2,
+  UtensilsCrossed, User, X,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useBarcodeScanner } from '@/hooks/useBarcodeScanner';
+import { useShortcuts, shortcutHint } from '@/lib/shortcuts';
+import { lookupProduct, useInfiniteProducts, type Product } from '@/hooks/useProducts';
+import { searchContacts, type Contact } from '@/hooks/useContacts';
+import { useAuth } from '@/context/AuthContext';
+import { errorMessage } from '@/lib/errors';
+import { EIMS_TAX_CODES, type EimsTaxCode } from '@/hooks/useProducts';
+import {
+  TRANSACTION_TYPE_LABELS, BUYER_REQUIREMENTS,
+  type TransactionType,
+} from '@/hooks/useInvoicing';
+import {
+  ORDER_TYPE_LABELS, TERMINAL_TYPE_LABELS, TERMINAL_TYPE_ICONS,
+  useCurrentSession, useOpenSession, usePosCategories, usePosConfigs, usePosConfig,
+  usePayPosOrder, useCreatePosOrder, usePosFloors,
+  type OrderType, type PosConfig, type PosFloor, type PosTable,
+  type TerminalType, type OrderLineInput,
+} from '@/hooks/usePOS';
+
+// ── Cart line and totals ────────────────────────────────────────────────────
+
+interface CartLine {
+  key: string;
+  product_id: string;
+  product_name: string;
+  sku: string | null;
+  quantity: number;
+  unit_price: number;
+  discount_percent: number;
+  tax_code: EimsTaxCode | null;
+  tax_rate: number;
+  excise_rate: number;
+  note: string | null;
+  // EIMS snapshot fields (rule 28: snapshot at time of sale)
+  item_code: string;
+  invoice_description: string | null;
+  uom_mor_code: string | null;
+  harmonization_code: string | null;
+}
+
+interface CartTotals {
+  subtotal: number; discount: number; excise: number;
+  vat: number; tot: number; tax: number;
+  total: number;
+}
+
+type NumpadMode = 'qty' | 'discount' | 'price' | 'weight';
+
+let lineSeq = 0;
+const newKey = () => `cart-${++lineSeq}`;
+
+/** Banker's rounding (half to even) — MoR rejects half-up (error 7012). */
+function bankersRound(val: number, decimals = 2): number {
+  const factor = 10 ** decimals;
+  const shifted = val * factor;
+  const floored = Math.floor(shifted);
+  const frac = shifted - floored;
+  if (Math.abs(frac - 0.5) < 1e-10) {
+    return (floored % 2 === 0 ? floored : floored + 1) / factor;
+  }
+  return Math.round(shifted) / factor;
+}
+
+/**
+ * MoR tax order: excise → discount → VAT (only on VAT15) or TOT.
+ * Excise is computed before the discount; VAT is on (gross + excise − discount).
+ */
+function computeLineTotals(line: CartLine) {
+  const gross = bankersRound(line.quantity * line.unit_price);
+  const excise = bankersRound(gross * line.excise_rate / 100);
+  const grossPlusExcise = gross + excise;
+  const lineDiscount = bankersRound(grossPlusExcise * line.discount_percent / 100);
+  const taxable = grossPlusExcise - lineDiscount;
+
+  let vat = 0, tot = 0;
+  if (line.tax_code === 'VAT15') {
+    vat = bankersRound(taxable * 15 / 100);
+  } else if (line.tax_code === 'TOT2') {
+    tot = bankersRound(taxable * 2 / 100);
+  } else if (line.tax_code === 'TOT10') {
+    tot = bankersRound(taxable * 10 / 100);
+  }
+  // VAT0 and VATEX: no tax
+
+  const lineTotal = taxable + vat + tot;
+  return { gross, excise, lineDiscount, taxable, vat, tot, lineTotal };
+}
+
+function computeTotals(lines: CartLine[]): CartTotals {
+  let subtotal = 0, discount = 0, excise = 0, vat = 0, tot = 0;
+  for (const line of lines) {
+    const t = computeLineTotals(line);
+    subtotal += t.gross;
+    discount += t.lineDiscount;
+    excise += t.excise;
+    vat += t.vat;
+    tot += t.tot;
+  }
+  const tax = vat + tot;
+  const total = subtotal + excise - discount + tax;
+  return { subtotal, discount, excise, vat, tot, tax, total };
+}
+
+function money(val: number): string { return val.toFixed(2); }
+
+// ── Held order (park/recall) ────────────────────────────────────────────────
+
+interface HeldOrder {
+  id: string;
+  label: string;
+  lines: CartLine[];
+  customerId: string | null;
+  customerLabel: string | null;
+  orderType: OrderType;
+  transactionType: TransactionType;
+  tableId: string | null;
+  tableName: string | null;
+  heldAt: number;
+}
+
+// ── Terminal color themes per type ──────────────────────────────────────────
+
+const TERMINAL_THEMES: Record<TerminalType, { accent: string; bg: string; payBtn: string }> = {
+  retail:     { accent: 'bg-blue-600',   bg: 'bg-blue-50',   payBtn: 'bg-blue-600 hover:bg-blue-700 text-white' },
+  restaurant: { accent: 'bg-amber-600',  bg: 'bg-amber-50',  payBtn: 'bg-amber-600 hover:bg-amber-700 text-white' },
+  bar:        { accent: 'bg-purple-600', bg: 'bg-purple-50', payBtn: 'bg-purple-600 hover:bg-purple-700 text-white' },
+  grocery:    { accent: 'bg-green-600',  bg: 'bg-green-50',  payBtn: 'bg-green-600 hover:bg-green-700 text-white' },
+};
+
+const PAYMENT_METHOD_ICONS: Record<string, typeof CreditCard> = {
+  cash: HandCoins, card: CreditCard, telebirr: Smartphone,
+  bank_transfer: CircleDollarSign, customer_account: User, other: CircleDollarSign,
+};
+
+// ── Quick denomination buttons per currency ─────────────────────────────────
+
+const QUICK_CASH = [10, 20, 50, 100, 200, 500, 1000];
+
+// ── Main component ──────────────────────────────────────────────────────────
+
+export default function POSTerminal() {
+  const navigate = useNavigate();
+  const { hasPermission, user } = useAuth();
+  const session = useCurrentSession();
+  const configQuery = usePosConfig(session.data?.config_id);
+  const openSessionMut = useOpenSession();
+  const createOrder = useCreatePosOrder();
+  const payOrder = usePayPosOrder();
+  const categories = usePosCategories();
+  const configs = usePosConfigs();
+
+  // Determine terminal type from session config
+  const config: PosConfig | null = configQuery.data ?? null;
+  const terminalType: TerminalType = config?.terminal_type ?? 'retail';
+  const theme = TERMINAL_THEMES[terminalType];
+  const isRestaurant = terminalType === 'restaurant' || config?.is_restaurant;
+  const isBar = terminalType === 'bar';
+  const isGrocery = terminalType === 'grocery';
+
+  // Floors for restaurant mode
+  const floors = usePosFloors(isRestaurant ? config?.id : undefined);
+
+  // ── State ───────────────────────────────────────────────────────────────
+
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [selectedLineIdx, setSelectedLineIdx] = useState<number>(-1);
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [customerLabel, setCustomerLabel] = useState<string | null>(null);
+  const [orderType, setOrderType] = useState<OrderType>(isRestaurant ? 'dine_in' : 'takeaway');
+  const [transactionType, setTransactionType] = useState<TransactionType>('B2C');
+  const [orderNotes, setOrderNotes] = useState('');
+  const [numpadMode, setNumpadMode] = useState<NumpadMode>('qty');
+  const [numpadBuffer, setNumpadBuffer] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [productSearch, setProductSearch] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // Session dialog
+  const [openSessionDialog, setOpenSessionDialog] = useState(false);
+  const [sessionConfigId, setSessionConfigId] = useState('');
+  const [sessionOpeningBalance, setSessionOpeningBalance] = useState('');
+  const [sessionNotes, setSessionNotes] = useState('');
+
+  // Payment
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentAmounts, setPaymentAmounts] = useState<Record<string, number>>({});
+  const [activePaymentMethod, setActivePaymentMethod] = useState<string | null>(null);
+
+  // Receipt
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [lastOrder, setLastOrder] = useState<{
+    name: string; total: number; change: number;
+    transactionType: TransactionType; vat: number; excise: number;
+    irn: string | null; qr_code: string | null;
+    invoice_status?: string; stock_status?: string;
+    invoice_error?: string | null; stock_error?: string | null;
+  } | null>(null);
+
+  // Customer picker
+  const [customerOpen, setCustomerOpen] = useState(false);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [customerResults, setCustomerResults] = useState<Contact[]>([]);
+  const [customerSearching, setCustomerSearching] = useState(false);
+
+  // Held orders
+  const [heldOrders, setHeldOrders] = useState<HeldOrder[]>([]);
+  const [heldDrawerOpen, setHeldDrawerOpen] = useState(false);
+
+  // Restaurant: selected table
+  const [selectedTable, setSelectedTable] = useState<PosTable | null>(null);
+  const [floorView, setFloorView] = useState(isRestaurant);
+
+  // Keyboard shortcuts help
+  const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
+
+  // ── Effects ─────────────────────────────────────────────────────────────
+
+  useEffect(() => {
+    if (!session.isLoading && !session.data) setOpenSessionDialog(true);
+  }, [session.isLoading, session.data]);
+
+  // Auto-focus search when terminal loads
+  useEffect(() => {
+    if (session.data && !floorView) searchRef.current?.focus();
+  }, [session.data, floorView]);
+
+  // ── Products ────────────────────────────────────────────────────────────
+
+  const productsQuery = useInfiniteProducts({
+    kind: 'sellable',
+    category_id: categoryFilter ?? undefined,
+    q: productSearch || undefined,
+  });
+
+  const totals = useMemo(() => computeTotals(cart), [cart]);
+
+  // ── Cart functions ──────────────────────────────────────────────────────
+
+  const addToCart = useCallback((product: Product, qty = 1) => {
+    setCart(prev => {
+      const idx = prev.findIndex(l => l.product_id === product.id);
+      if (idx >= 0) {
+        const updated = [...prev];
+        updated[idx] = { ...updated[idx], quantity: updated[idx].quantity + qty };
+        setSelectedLineIdx(idx);
+        return updated;
+      }
+      const taxRate = product.tax_code ? (EIMS_TAX_CODES[product.tax_code] ?? 0) : 0;
+      const newLine: CartLine = {
+        key: newKey(), product_id: product.id, product_name: product.name,
+        sku: product.sku, quantity: qty,
+        unit_price: parseFloat(product.sales_price),
+        discount_percent: 0, tax_code: product.tax_code,
+        tax_rate: taxRate, excise_rate: parseFloat(product.effective_excise_rate ?? '0'),
+        note: null,
+        // EIMS snapshot (rule 28): copy from product at time of sale
+        item_code: product.item_code,
+        invoice_description: product.invoice_description,
+        uom_mor_code: product.uom_mor_code,
+        harmonization_code: product.harmonization_code,
+      };
+      setSelectedLineIdx(prev.length);
+      return [...prev, newLine];
+    });
+  }, []);
+
+  function removeLine(idx: number) {
+    setCart(c => c.filter((_, i) => i !== idx));
+    setSelectedLineIdx(-1);
+  }
+
+  function adjustQty(idx: number, delta: number) {
+    setCart(c => c.map((l, i) => i !== idx ? l : { ...l, quantity: Math.max(0.001, l.quantity + delta) }));
+  }
+
+  function newOrder() {
+    setCart([]); setSelectedLineIdx(-1);
+    setCustomerId(null); setCustomerLabel(null);
+    setTransactionType('B2C');
+    setOrderNotes(''); setNumpadBuffer('');
+    setSelectedTable(null);
+    if (isRestaurant) setFloorView(true);
+  }
+
+  function holdOrder() {
+    if (cart.length === 0) { toast.info('Nothing to hold'); return; }
+    const held: HeldOrder = {
+      id: `held-${Date.now()}`,
+      label: customerLabel || selectedTable?.name || `Order ${heldOrders.length + 1}`,
+      lines: [...cart], customerId, customerLabel, orderType, transactionType,
+      tableId: selectedTable?.id ?? null, tableName: selectedTable?.name ?? null,
+      heldAt: Date.now(),
+    };
+    setHeldOrders(prev => [...prev, held]);
+    newOrder();
+    toast.success(`Order held: ${held.label}`);
+  }
+
+  function recallOrder(held: HeldOrder) {
+    if (cart.length > 0) holdOrder();
+    setCart(held.lines);
+    setCustomerId(held.customerId); setCustomerLabel(held.customerLabel);
+    setOrderType(held.orderType); setTransactionType(held.transactionType);
+    if (held.tableId) setSelectedTable({ id: held.tableId, name: held.tableName } as PosTable);
+    setHeldOrders(prev => prev.filter(h => h.id !== held.id));
+    setHeldDrawerOpen(false);
+    setFloorView(false);
+    toast.info(`Recalled: ${held.label}`);
+  }
+
+  // Numpad apply
+  function applyNumpad() {
+    if (selectedLineIdx < 0 || !numpadBuffer) return;
+    const val = parseFloat(numpadBuffer);
+    if (isNaN(val)) { toast.error('Invalid number'); return; }
+    const line = cart[selectedLineIdx];
+    if (!line) return;
+
+    if (numpadMode === 'qty' || numpadMode === 'weight') {
+      setCart(c => c.map((l, i) => i === selectedLineIdx ? { ...l, quantity: val } : l));
+    } else if (numpadMode === 'discount') {
+      const maxDisc = config ? parseFloat(config.max_discount_percent) : 100;
+      if (val > maxDisc && !hasPermission('approve_pos_discounts')) {
+        toast.error(`Discount ${val}% exceeds max ${maxDisc}% — manager approval needed`);
+        return;
+      }
+      setCart(c => c.map((l, i) => i === selectedLineIdx ? { ...l, discount_percent: val } : l));
+    } else if (numpadMode === 'price') {
+      if (!hasPermission('approve_pos_price_overrides')) {
+        toast.error('Price override permission required');
+        return;
+      }
+      setCart(c => c.map((l, i) => i === selectedLineIdx ? { ...l, unit_price: val } : l));
+    }
+    setNumpadBuffer('');
+  }
+
+  function pushDigit(d: string) { setNumpadBuffer(b => b + d); }
+  function backspace() { setNumpadBuffer(b => b.slice(0, -1)); }
+
+  function cycleOrderType() {
+    const types: OrderType[] = isRestaurant ? ['dine_in', 'takeaway', 'delivery'] : ['takeaway', 'dine_in', 'delivery'];
+    setOrderType(types[(types.indexOf(orderType) + 1) % types.length]);
+  }
+
+  // ── Customer search ─────────────────────────────────────────────────────
+
+  async function doCustomerSearch(q: string) {
+    setCustomerSearch(q);
+    if (q.length < 2) { setCustomerResults([]); return; }
+    setCustomerSearching(true);
+    try {
+      const results = await searchContacts(q, { role: 'customer' });
+      setCustomerResults(results);
+    } catch { setCustomerResults([]); }
+    setCustomerSearching(false);
+  }
+
+  function pickCustomer(c: Contact) {
+    setCustomerId(c.id);
+    setCustomerLabel(c.name);
+    setCustomerOpen(false);
+    // Auto-detect B2B when customer has a valid TIN
+    if (c.tin && /^\d{10}$/.test(c.tin.replace(/[\s-]/g, ''))) {
+      setTransactionType('B2B');
+      toast.success(`Customer: ${c.name} (B2B — TIN ${c.tin})`);
+    } else {
+      toast.success(`Customer: ${c.name}`);
+    }
+  }
+
+  function clearCustomer() {
+    setCustomerId(null); setCustomerLabel(null);
+    setTransactionType('B2C');
+    toast.info('Customer cleared — selling to Guest (B2C)');
+  }
+
+  // ── Payment ─────────────────────────────────────────────────────────────
+
+  function openPayment() {
+    if (cart.length === 0) { toast.error('Cart is empty'); return; }
+    if (!hasPermission('create_pos_orders')) { toast.error('No permission to create orders'); return; }
+    // Auto-select cash and pre-fill exact amount for speed
+    const cashMethod = config?.payment_methods.find(m => m.type === 'cash');
+    const initial: Record<string, number> = {};
+    if (cashMethod) {
+      initial[cashMethod.id] = totals.total;
+      setActivePaymentMethod(cashMethod.id);
+    }
+    setPaymentAmounts(initial);
+    setPaymentOpen(true);
+  }
+
+  function setPaymentForMethod(methodId: string, amount: number) {
+    setPaymentAmounts(prev => ({ ...prev, [methodId]: amount }));
+  }
+
+  const totalPaid = useMemo(() =>
+    Object.values(paymentAmounts).reduce((s, a) => s + (a || 0), 0),
+  [paymentAmounts]);
+  const changeAmount = Math.max(0, totalPaid - totals.total);
+  const isFullyPaid = totalPaid >= totals.total;
+
+  async function validatePayment() {
+    if (!session.data || !isFullyPaid) return;
+    try {
+      const orderLines: OrderLineInput[] = cart.map(l => ({
+        product_id: l.product_id, product_name: l.product_name,
+        quantity: l.quantity, unit_price: l.unit_price,
+        discount_percent: l.discount_percent,
+        tax_code: l.tax_code ?? undefined,
+        note: l.note ?? undefined, sku: l.sku ?? undefined,
+        // EIMS snapshot fields
+        item_code: l.item_code,
+        invoice_description: l.invoice_description ?? undefined,
+        uom_mor_code: l.uom_mor_code ?? undefined,
+        harmonization_code: l.harmonization_code ?? undefined,
+      }));
+      const order = await createOrder.mutateAsync({
+        session_id: session.data.id, customer_id: customerId ?? undefined,
+        order_type: orderType, transaction_type: transactionType,
+        lines: orderLines, notes: orderNotes || undefined,
+      });
+      const payments = Object.entries(paymentAmounts)
+        .filter(([, amt]) => amt > 0)
+        .map(([method_id, amount]) => ({ payment_method_id: method_id, amount }));
+      await payOrder.mutateAsync({ orderId: order.id, data: { payments } });
+      setLastOrder({
+        name: order.name, total: totals.total, change: changeAmount,
+        transactionType, vat: totals.vat, excise: totals.excise,
+        irn: order.irn ?? null, qr_code: order.qr_code ?? null,
+        invoice_status: order.invoice_status ?? 'pending',
+        stock_status: order.stock_status ?? 'pending',
+        invoice_error: order.invoice_error ?? null,
+        stock_error: order.stock_error ?? null,
+      });
+      setPaymentOpen(false);
+      setReceiptOpen(true);
+      newOrder();
+    } catch (e) { toast.error(errorMessage(e)); }
+  }
+
+  // ── Open session ────────────────────────────────────────────────────────
+
+  async function handleOpenSession() {
+    if (!sessionConfigId) { toast.error('Select a register'); return; }
+    try {
+      await openSessionMut.mutateAsync({
+        config_id: sessionConfigId,
+        opening_balance: sessionOpeningBalance ? parseFloat(sessionOpeningBalance) : undefined,
+        opening_notes: sessionNotes || undefined,
+      });
+      toast.success('Register opened');
+      setOpenSessionDialog(false);
+    } catch (e) { toast.error(errorMessage(e)); }
+  }
+
+  // ── Barcode scanning ────────────────────────────────────────────────────
+
+  useBarcodeScanner(
+    async (code) => {
+      try {
+        const product = await lookupProduct(code);
+        if (product) {
+          addToCart(product, product.scanned_quantity ?? 1);
+          toast.success(`Scanned: ${product.name}`);
+        } else {
+          toast.error(`Not found: ${code}`);
+        }
+      } catch (e) { toast.error(errorMessage(e)); }
+    },
+    { enabled: !paymentOpen && !openSessionDialog && !customerOpen },
+  );
+
+  // ── Keyboard shortcuts ──────────────────────────────────────────────────
+
+  useShortcuts([
+    { keys: 'f1', description: 'Pay', group: 'POS', run: openPayment },
+    { keys: 'f2', description: 'Customer', group: 'POS', run: () => setCustomerOpen(true) },
+    { keys: 'f3', description: 'Order type', group: 'POS', run: cycleOrderType },
+    { keys: 'f4', description: 'Hold order', group: 'POS', run: holdOrder },
+    { keys: 'f5', description: 'Held orders', group: 'POS', run: () => setHeldDrawerOpen(true) },
+    { keys: 'f6', description: 'Numpad: Qty', group: 'POS', run: () => setNumpadMode('qty') },
+    { keys: 'f7', description: 'Numpad: Discount', group: 'POS', run: () => setNumpadMode('discount') },
+    { keys: 'f8', description: 'Numpad: Price', group: 'POS', run: () => setNumpadMode('price') },
+    ...(isGrocery ? [{ keys: 'f9', description: 'Numpad: Weight', group: 'POS', run: () => setNumpadMode('weight') }] : []),
+    { keys: 'f10', description: 'Floors/Tables', group: 'POS', run: () => { if (isRestaurant) setFloorView(v => !v); } },
+    { keys: 'f12', description: 'New order', group: 'POS', run: newOrder },
+    { keys: 'escape', description: 'Clear / Close', group: 'POS', run: () => { setSelectedLineIdx(-1); setNumpadBuffer(''); } },
+    { keys: 'delete', description: 'Remove line', group: 'POS', run: () => { if (selectedLineIdx >= 0) removeLine(selectedLineIdx); } },
+    { keys: '+', description: 'Qty +1', group: 'POS', run: () => { if (selectedLineIdx >= 0) adjustQty(selectedLineIdx, 1); } },
+    { keys: '-', description: 'Qty -1', group: 'POS', run: () => { if (selectedLineIdx >= 0) adjustQty(selectedLineIdx, -1); } },
+    { keys: '/', description: 'Search products', group: 'POS', run: () => { setFloorView(false); searchRef.current?.focus(); } },
+    { keys: '?', description: 'Keyboard shortcuts', group: 'POS', run: () => setShortcutsHelpOpen(true) },
+    { keys: 'mod+s', description: 'Save (validate payment)', group: 'POS', run: () => { if (paymentOpen && isFullyPaid) validatePayment(); }, allowInInputs: true },
+  ]);
+
+  // ── Loading ─────────────────────────────────────────────────────────────
+
+  if (session.isLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-gray-100">
+        <div className="text-center">
+          <div className="mb-4 text-6xl animate-pulse">🏪</div>
+          <p className="text-lg font-medium text-gray-600">Loading Point of Sale...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // ── RENDER ─────────────────────────────────────────────────────────────────
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden select-none" style={{ touchAction: 'manipulation' }}>
+
+      {/* ─── TOP BAR ─────────────────────────────────────────────────────── */}
+      <header className={`flex items-center justify-between ${theme.accent} px-4 py-2 text-white shadow-lg`}>
+        <div className="flex items-center gap-3">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button size="icon-sm" variant="ghost" onClick={() => navigate('/pos/sessions')} aria-label="Back" className="text-white hover:bg-white/20">
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Back to POS menu</TooltipContent>
+          </Tooltip>
+          <div className="flex items-center gap-2">
+            <span className="text-xl">{TERMINAL_TYPE_ICONS[terminalType]}</span>
+            <div>
+              <h1 className="text-base font-bold leading-tight">
+                {config?.name ?? 'POS Terminal'}
+              </h1>
+              <span className="text-xs opacity-80">{TERMINAL_TYPE_LABELS[terminalType]} • {user?.full_name ?? 'Cashier'}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* Order type toggle */}
+          <div className="flex rounded-lg bg-white/20 p-0.5">
+            {(['dine_in', 'takeaway', 'delivery'] as OrderType[]).map(t => (
+              <button
+                key={t}
+                onClick={() => setOrderType(t)}
+                className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
+                  orderType === t ? 'bg-white text-gray-900 shadow' : 'text-white/80 hover:text-white'
+                }`}
+                title={shortcutHint(ORDER_TYPE_LABELS[t], 'f3')}
+              >
+                {t === 'dine_in' ? '🍽️' : t === 'takeaway' ? '🛍️' : '🚗'} {ORDER_TYPE_LABELS[t]}
+              </button>
+            ))}
+          </div>
+
+          {/* Customer */}
+          <Button
+            variant="ghost" size="sm"
+            onClick={() => setCustomerOpen(true)}
+            className="text-white hover:bg-white/20"
+            title={shortcutHint('Customer', 'f2')}
+          >
+            <User className="mr-1 h-4 w-4" />
+            {customerLabel || 'Guest'}
+          </Button>
+
+          {/* EIMS transaction type (B2C/B2B/B2G) */}
+          <div className="flex rounded-md bg-white/20 p-0.5">
+            {(['B2C', 'B2B', 'B2G'] as TransactionType[]).map(tt => (
+              <button
+                key={tt}
+                onClick={() => setTransactionType(tt)}
+                className={`rounded px-2 py-0.5 text-[10px] font-bold transition-all ${
+                  transactionType === tt ? 'bg-white text-gray-900 shadow' : 'text-white/70 hover:text-white'
+                }`}
+              >
+                {tt}
+              </button>
+            ))}
+          </div>
+
+          {/* Held orders badge */}
+          {heldOrders.length > 0 && (
+            <Button
+              variant="ghost" size="sm"
+              onClick={() => setHeldDrawerOpen(true)}
+              className="relative text-white hover:bg-white/20"
+              title={shortcutHint('Held orders', 'f5')}
+            >
+              <Pause className="mr-1 h-4 w-4" />
+              Held
+              <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full bg-red-500 p-0 text-xs text-white">
+                {heldOrders.length}
+              </Badge>
+            </Button>
+          )}
+
+          {/* Restaurant: floor plan toggle */}
+          {isRestaurant && (
+            <Button
+              variant="ghost" size="sm"
+              onClick={() => setFloorView(v => !v)}
+              className="text-white hover:bg-white/20"
+              title={shortcutHint('Floor plan', 'f10')}
+            >
+              {floorView ? <Grid3x3 className="mr-1 h-4 w-4" /> : <UtensilsCrossed className="mr-1 h-4 w-4" />}
+              {floorView ? 'Products' : 'Tables'}
+            </Button>
+          )}
+
+          {/* Shortcuts help */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button size="icon-sm" variant="ghost" onClick={() => setShortcutsHelpOpen(true)} className="text-white hover:bg-white/20" aria-label="Keyboard shortcuts">
+                <Keyboard className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Shortcuts (?)</TooltipContent>
+          </Tooltip>
+        </div>
+      </header>
+
+      {/* ─── MAIN CONTENT ────────────────────────────────────────────────── */}
+      <div className="flex flex-1 overflow-hidden">
+
+        {/* ═══ LEFT PANEL: Products / Floor Plan ═══════════════════════════ */}
+        <div className="flex w-[62%] flex-col border-r bg-white">
+          {floorView && isRestaurant ? (
+            /* ─── RESTAURANT FLOOR PLAN ──────────────────────────────── */
+            <RestaurantFloor
+              floors={floors.data ?? []}
+              onSelectTable={(table) => {
+                setSelectedTable(table);
+                setFloorView(false);
+                if (table.state === 'occupied' && table.active_order_id) {
+                  toast.info(`Table ${table.name} — resume existing order`);
+                }
+              }}
+            />
+          ) : (
+            <>
+              {/* Category tabs */}
+              <div className="flex items-center gap-1 overflow-x-auto border-b bg-gray-50 px-3 py-2">
+                <button
+                  onClick={() => setCategoryFilter(null)}
+                  className={`flex-shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-all ${
+                    categoryFilter === null
+                      ? `${theme.accent} text-white shadow-md`
+                      : 'bg-white text-gray-700 hover:bg-gray-100 border'
+                  }`}
+                >
+                  <Star className="mr-1 inline h-3.5 w-3.5" /> All
+                </button>
+                {categories.data?.map(cat => (
+                  <button
+                    key={cat.id}
+                    onClick={() => setCategoryFilter(cat.id)}
+                    className={`flex-shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-all ${
+                      categoryFilter === cat.id
+                        ? `${theme.accent} text-white shadow-md`
+                        : 'bg-white text-gray-700 hover:bg-gray-100 border'
+                    }`}
+                    style={cat.color && categoryFilter !== cat.id ? { borderColor: cat.color, color: cat.color } : undefined}
+                  >
+                    {cat.name}
+                  </button>
+                ))}
+              </div>
+
+              {/* Search bar */}
+              <div className="flex items-center gap-2 border-b px-3 py-2">
+                <Search className="h-5 w-5 text-gray-400" />
+                <Input
+                  ref={searchRef}
+                  type="search"
+                  placeholder="Search products or scan barcode…"
+                  value={productSearch}
+                  onChange={e => setProductSearch(e.target.value)}
+                  data-barcode-input
+                  className="border-0 shadow-none focus-visible:ring-0 text-base"
+                />
+                {productSearch && (
+                  <Button size="icon-sm" variant="ghost" onClick={() => setProductSearch('')} aria-label="Clear search">
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+
+              {/* Product grid */}
+              <div className="flex-1 overflow-y-auto p-3">
+                {productsQuery.rows.length === 0 && !productsQuery.isLoading ? (
+                  <div className="flex h-full flex-col items-center justify-center text-gray-400">
+                    <Package className="h-16 w-16 mb-3 opacity-50" />
+                    <p className="text-lg">No products found</p>
+                    <p className="text-sm">Try a different category or search term</p>
+                  </div>
+                ) : (
+                  <div className={`grid gap-3 ${isBar ? 'grid-cols-3' : 'grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'}`}>
+                    {productsQuery.rows.map(product => (
+                      <button
+                        key={product.id}
+                        onClick={() => addToCart(product)}
+                        className="group flex flex-col items-center rounded-xl border-2 border-transparent bg-white p-3 shadow-sm transition-all hover:border-blue-400 hover:shadow-lg active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        {product.image_url ? (
+                          <img src={product.image_url} alt="" className="h-16 w-16 rounded-lg object-cover" />
+                        ) : (
+                          <div className={`flex h-16 w-16 items-center justify-center rounded-lg ${theme.bg}`}>
+                            <Package className="h-8 w-8 text-gray-400" />
+                          </div>
+                        )}
+                        <span className="mt-2 text-center text-sm font-medium leading-tight line-clamp-2">{product.name}</span>
+                        <span className={`mt-1 text-base font-bold ${theme.accent.replace('bg-', 'text-')}`}>
+                          {money(parseFloat(product.sales_price))} ETB
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {productsQuery.hasNextPage && (
+                  <div className="mt-4 text-center">
+                    <Button variant="outline" onClick={() => productsQuery.fetchNextPage()} disabled={productsQuery.isFetchingNextPage}>
+                      {productsQuery.isFetchingNextPage ? 'Loading…' : 'Load more products'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* ═══ RIGHT PANEL: Cart + Numpad ═════════════════════════════════ */}
+        <div className="flex w-[38%] flex-col bg-gray-50">
+
+          {/* Order info bar */}
+          <div className="flex items-center justify-between border-b bg-white px-3 py-2">
+            <div className="flex items-center gap-2">
+              <ShoppingCart className="h-5 w-5 text-gray-500" />
+              <span className="font-bold text-sm">
+                {selectedTable ? `Table ${selectedTable.name}` : 'Current Order'}
+              </span>
+              <Badge variant="outline" className="text-xs">{cart.length} items</Badge>
+            </div>
+            <div className="flex gap-1">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button size="icon-sm" variant="ghost" onClick={holdOrder} aria-label="Hold order" title={shortcutHint('Hold', 'f4')}>
+                    <Pause className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Hold (F4)</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button size="icon-sm" variant="ghost" onClick={newOrder} aria-label="New order" title={shortcutHint('New', 'f12')}>
+                    <RefreshCw className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>New order (F12)</TooltipContent>
+              </Tooltip>
+            </div>
+          </div>
+
+          {/* Cart lines */}
+          <div className="flex-1 overflow-y-auto px-2 py-1">
+            {cart.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center text-gray-400">
+                <ShoppingCart className="h-12 w-12 mb-2 opacity-30" />
+                <p className="text-sm">Scan or tap products to add</p>
+                <p className="text-xs text-gray-300 mt-1">Press / to search</p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {cart.map((line, idx) => {
+                  const { lineTotal } = computeLineTotals(line);
+                  const isSelected = idx === selectedLineIdx;
+                  return (
+                    <div
+                      key={line.key}
+                      onClick={() => setSelectedLineIdx(idx)}
+                      className={`flex items-center rounded-lg border-2 p-2 cursor-pointer transition-all ${
+                        isSelected ? 'border-blue-500 bg-blue-50 shadow-md' : 'border-transparent bg-white hover:border-gray-200'
+                      }`}
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1">
+                          <span className="font-medium text-sm truncate">{line.product_name}</span>
+                          {line.discount_percent > 0 && (
+                            <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">-{line.discount_percent}%</Badge>
+                          )}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {line.quantity} × {money(line.unit_price)} ETB
+                        </div>
+                      </div>
+
+                      {/* Quick qty buttons */}
+                      <div className="flex items-center gap-1 mx-2">
+                        <button
+                          onClick={e => { e.stopPropagation(); adjustQty(idx, -1); }}
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 hover:bg-red-100 transition-colors"
+                          aria-label="Decrease quantity"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="w-8 text-center text-sm font-bold">{line.quantity}</span>
+                        <button
+                          onClick={e => { e.stopPropagation(); adjustQty(idx, 1); }}
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 hover:bg-green-100 transition-colors"
+                          aria-label="Increase quantity"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <span className="font-bold text-sm w-20 text-right">{money(lineTotal)}</span>
+                        <button
+                          onClick={e => { e.stopPropagation(); removeLine(idx); }}
+                          className="ml-1 flex h-6 w-6 items-center justify-center rounded-full hover:bg-red-100 transition-colors"
+                          aria-label="Remove line"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-red-400" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Totals */}
+          <div className="border-t bg-white px-3 py-2">
+            <div className="space-y-0.5 text-sm">
+              <div className="flex justify-between text-gray-500">
+                <span>Subtotal</span><span>{money(totals.subtotal)} ETB</span>
+              </div>
+              {totals.excise > 0 && (
+                <div className="flex justify-between text-gray-500">
+                  <span>Excise</span><span>{money(totals.excise)} ETB</span>
+                </div>
+              )}
+              {totals.discount > 0 && (
+                <div className="flex justify-between text-orange-600">
+                  <span>Discount</span><span>-{money(totals.discount)} ETB</span>
+                </div>
+              )}
+              {totals.vat > 0 && (
+                <div className="flex justify-between text-gray-500">
+                  <span>VAT 15%</span><span>{money(totals.vat)} ETB</span>
+                </div>
+              )}
+              {totals.tot > 0 && (
+                <div className="flex justify-between text-gray-500">
+                  <span>TOT</span><span>{money(totals.tot)} ETB</span>
+                </div>
+              )}
+              {/* Transaction type badge */}
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-gray-400">{transactionType}</span>
+                <Badge variant="outline" className="text-[10px] h-4 px-1">
+                  {TRANSACTION_TYPE_LABELS[transactionType]?.split('·')[0]?.trim() ?? transactionType}
+                </Badge>
+              </div>
+              <div className="flex justify-between border-t pt-1 text-xl font-black">
+                <span>TOTAL</span>
+                <span>{money(totals.total)} ETB</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Numpad */}
+          <div className="border-t bg-white px-3 py-2">
+            {/* Mode buttons */}
+            <div className="mb-2 flex gap-1">
+              {([
+                { mode: 'qty' as NumpadMode, label: 'Qty', key: 'F6', icon: Plus },
+                { mode: 'discount' as NumpadMode, label: 'Disc %', key: 'F7', icon: Percent },
+                { mode: 'price' as NumpadMode, label: 'Price', key: 'F8', icon: CircleDollarSign },
+                ...(isGrocery ? [{ mode: 'weight' as NumpadMode, label: 'Weight', key: 'F9', icon: Scale }] : []),
+              ]).map(({ mode, label, key, icon: Icon }) => (
+                <button
+                  key={mode}
+                  onClick={() => setNumpadMode(mode)}
+                  className={`flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-medium transition-all ${
+                    numpadMode === mode
+                      ? `${theme.accent} text-white shadow-md`
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                  title={shortcutHint(label, key.toLowerCase())}
+                >
+                  <Icon className="h-3.5 w-3.5" /> {label}
+                </button>
+              ))}
+            </div>
+
+            {/* Display */}
+            <div className="mb-2 flex items-center rounded-lg border-2 bg-gray-50 px-3 py-1.5 font-mono text-lg">
+              <span className="text-gray-400 text-xs mr-2">
+                {numpadMode === 'qty' ? 'QTY' : numpadMode === 'discount' ? 'DISC%' : numpadMode === 'price' ? 'PRICE' : 'KG'}
+              </span>
+              <span className="flex-1 text-right font-bold">{numpadBuffer || '0'}</span>
+            </div>
+
+            {/* Number grid + Apply */}
+            <div className="grid grid-cols-4 gap-1.5">
+              {['7','8','9','⌫','4','5','6','C','1','2','3','✓','.',0,'00','✓'].map((d, i) => {
+                if (i >= 12 && d === '✓') return null; // only one apply button
+                const isApply = d === '✓';
+                const isClear = d === 'C';
+                const isBackspace = d === '⌫';
+                return (
+                  <button
+                    key={`${d}-${i}`}
+                    onClick={() => {
+                      if (isApply) applyNumpad();
+                      else if (isClear) setNumpadBuffer('');
+                      else if (isBackspace) backspace();
+                      else pushDigit(String(d));
+                    }}
+                    className={`flex h-10 items-center justify-center rounded-lg text-base font-bold transition-all active:scale-95 ${
+                      isApply ? `${theme.accent} text-white` :
+                      isClear ? 'bg-orange-100 text-orange-700 hover:bg-orange-200' :
+                      isBackspace ? 'bg-red-50 text-red-600 hover:bg-red-100' :
+                      'bg-gray-100 text-gray-900 hover:bg-gray-200'
+                    }`}
+                    aria-label={isApply ? 'Apply' : isClear ? 'Clear' : isBackspace ? 'Backspace' : String(d)}
+                  >
+                    {d}
+                  </button>
+                );
+              }).filter(Boolean)}
+              {/* Apply takes the last cell */}
+              <button
+                onClick={applyNumpad}
+                disabled={selectedLineIdx < 0 || !numpadBuffer}
+                className={`flex h-10 items-center justify-center rounded-lg text-base font-bold transition-all active:scale-95 ${theme.accent} text-white disabled:opacity-40`}
+                aria-label="Apply numpad value"
+              >
+                ✓
+              </button>
+            </div>
+          </div>
+
+          {/* PAY button */}
+          <div className="border-t p-3">
+            <button
+              onClick={openPayment}
+              disabled={cart.length === 0}
+              className={`flex w-full items-center justify-center gap-3 rounded-xl py-4 text-xl font-black transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed ${theme.payBtn} shadow-lg`}
+              title={shortcutHint('Payment', 'f1')}
+            >
+              <CreditCard className="h-6 w-6" />
+              PAY {cart.length > 0 ? `${money(totals.total)} ETB` : ''} (F1)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ═══ DIALOGS ═════════════════════════════════════════════════════════ */}
+
+      {/* Open Session */}
+      <Dialog open={openSessionDialog} onOpenChange={setOpenSessionDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-xl">
+              <Store className="h-6 w-6" /> Open Register
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-base font-medium">Select Terminal</Label>
+              <div className="mt-2 grid grid-cols-2 gap-3">
+                {(configs.data ?? []).map(c => (
+                  <button
+                    key={c.id}
+                    onClick={() => setSessionConfigId(c.id)}
+                    className={`flex flex-col items-center rounded-xl border-2 p-4 transition-all ${
+                      sessionConfigId === c.id ? 'border-blue-500 bg-blue-50 shadow-md' : 'border-gray-200 hover:border-gray-400'
+                    }`}
+                  >
+                    <span className="text-3xl mb-1">{TERMINAL_TYPE_ICONS[c.terminal_type ?? 'retail']}</span>
+                    <span className="font-bold text-sm">{c.name}</span>
+                    <span className="text-xs text-gray-500">{TERMINAL_TYPE_LABELS[c.terminal_type ?? 'retail']}</span>
+                    {c.current_session_state === 'opened' && (
+                      <Badge className="mt-1 bg-yellow-100 text-yellow-800 text-[10px]">In use</Badge>
+                    )}
+                  </button>
+                ))}
+                {(!configs.data || configs.data.length === 0) && (
+                  <div className="col-span-2 py-8 text-center text-gray-400">
+                    <p>No terminals configured</p>
+                    <Button variant="link" onClick={() => navigate('/pos/settings')}>Go to POS Settings</Button>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div>
+              <Label>Opening Cash Balance (ETB)</Label>
+              <Input
+                type="number" step="0.01" min="0"
+                value={sessionOpeningBalance}
+                onChange={e => setSessionOpeningBalance(e.target.value)}
+                placeholder="0.00"
+                className="text-lg font-mono mt-1"
+              />
+            </div>
+            <div>
+              <Label>Notes (optional)</Label>
+              <Input value={sessionNotes} onChange={e => setSessionNotes(e.target.value)} placeholder="Opening notes…" className="mt-1" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => navigate('/pos/sessions')}>Cancel</Button>
+            <Button onClick={handleOpenSession} disabled={!sessionConfigId || openSessionMut.isPending}>
+              {openSessionMut.isPending ? 'Opening…' : 'Open Register'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Payment */}
+      <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-black">
+              Payment — {money(totals.total)} ETB
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {/* Payment method buttons */}
+            <div className="grid grid-cols-3 gap-3">
+              {config?.payment_methods.map(method => {
+                const Icon = PAYMENT_METHOD_ICONS[method.type] ?? CircleDollarSign;
+                const amt = paymentAmounts[method.id] ?? 0;
+                const isActive = activePaymentMethod === method.id;
+                return (
+                  <button
+                    key={method.id}
+                    onClick={() => {
+                      setActivePaymentMethod(method.id);
+                      if (!paymentAmounts[method.id]) {
+                        const remaining = totals.total - Object.entries(paymentAmounts)
+                          .filter(([k]) => k !== method.id).reduce((s, [, v]) => s + v, 0);
+                        setPaymentForMethod(method.id, Math.max(0, remaining));
+                      }
+                    }}
+                    className={`flex flex-col items-center rounded-xl border-2 p-4 transition-all ${
+                      isActive ? 'border-blue-500 bg-blue-50 shadow-lg' : amt > 0 ? 'border-green-400 bg-green-50' : 'border-gray-200 hover:border-gray-400'
+                    }`}
+                  >
+                    <Icon className={`h-8 w-8 mb-1 ${isActive ? 'text-blue-600' : amt > 0 ? 'text-green-600' : 'text-gray-400'}`} />
+                    <span className="font-bold text-sm">{method.name}</span>
+                    {amt > 0 && <span className="text-sm font-mono text-green-700 mt-1">{money(amt)} ETB</span>}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Amount entry for active method */}
+            {activePaymentMethod && (
+              <div className="rounded-xl border-2 border-blue-200 bg-blue-50 p-4">
+                <Label className="text-sm font-medium text-blue-800">
+                  {config?.payment_methods.find(m => m.id === activePaymentMethod)?.name} Amount
+                </Label>
+                <Input
+                  type="number" step="0.01" min="0"
+                  value={paymentAmounts[activePaymentMethod] ?? ''}
+                  onChange={e => setPaymentForMethod(activePaymentMethod, parseFloat(e.target.value) || 0)}
+                  className="mt-1 text-2xl font-mono font-bold text-center h-14"
+                  autoFocus
+                />
+
+                {/* Quick cash buttons */}
+                {config?.payment_methods.find(m => m.id === activePaymentMethod)?.type === 'cash' && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      size="sm" variant="outline"
+                      onClick={() => setPaymentForMethod(activePaymentMethod, totals.total)}
+                      className="bg-green-100 border-green-300 text-green-800 font-bold"
+                    >
+                      Exact {money(totals.total)}
+                    </Button>
+                    {QUICK_CASH.filter(a => a >= totals.total * 0.5).slice(0, 5).map(amt => (
+                      <Button
+                        key={amt} size="sm" variant="outline"
+                        onClick={() => setPaymentForMethod(activePaymentMethod, amt)}
+                      >
+                        {amt}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* EIMS tax breakdown */}
+            <div className="rounded-xl border bg-gray-50 p-3 text-sm space-y-1">
+              <div className="flex justify-between font-medium">
+                <span>Transaction type</span>
+                <Badge variant="outline">{transactionType} — {TRANSACTION_TYPE_LABELS[transactionType]?.split('·')[1]?.trim() ?? ''}</Badge>
+              </div>
+              {totals.excise > 0 && (
+                <div className="flex justify-between text-gray-500"><span>Excise duty</span><span>{money(totals.excise)} ETB</span></div>
+              )}
+              {totals.vat > 0 && (
+                <div className="flex justify-between text-gray-500"><span>VAT 15%</span><span>{money(totals.vat)} ETB</span></div>
+              )}
+              {totals.tot > 0 && (
+                <div className="flex justify-between text-gray-500"><span>TOT</span><span>{money(totals.tot)} ETB</span></div>
+              )}
+              {/* Buyer requirements warning for B2B/B2G */}
+              {BUYER_REQUIREMENTS[transactionType].length > 0 && !customerId && (
+                <div className="rounded-lg bg-amber-50 border border-amber-200 p-2 text-xs text-amber-800">
+                  {transactionType} requires a customer with TIN. Add a customer or switch to B2C.
+                </div>
+              )}
+            </div>
+
+            {/* Summary bar */}
+            <div className="flex items-center justify-between rounded-xl bg-gray-100 p-4">
+              <div>
+                <div className="text-sm text-gray-500">Paid</div>
+                <div className="text-xl font-bold">{money(totalPaid)} ETB</div>
+              </div>
+              <div className="text-center">
+                <div className="text-sm text-gray-500">Remaining</div>
+                <div className={`text-xl font-bold ${isFullyPaid ? 'text-green-600' : 'text-red-600'}`}>
+                  {isFullyPaid ? '✓ Paid' : `${money(totals.total - totalPaid)} ETB`}
+                </div>
+              </div>
+              {changeAmount > 0 && (
+                <div className="text-right">
+                  <div className="text-sm text-gray-500">Change</div>
+                  <div className="text-2xl font-black text-green-600 animate-pulse">{money(changeAmount)} ETB</div>
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setPaymentOpen(false)}>Cancel (Esc)</Button>
+            <Button
+              onClick={validatePayment}
+              disabled={!isFullyPaid || createOrder.isPending || payOrder.isPending}
+              className={`min-w-[200px] text-lg font-bold py-5 ${theme.payBtn}`}
+            >
+              {createOrder.isPending || payOrder.isPending ? 'Processing…' : `Validate Payment (Ctrl+S)`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Receipt */}
+      <Dialog open={receiptOpen} onOpenChange={setReceiptOpen}>
+        <DialogContent className="max-w-sm text-center">
+          <div className="py-6">
+            <div className="text-7xl mb-4 animate-bounce">✅</div>
+            <h2 className="text-2xl font-black mb-2">Order Complete!</h2>
+            <p className="text-3xl font-mono font-bold mb-1">{lastOrder?.name}</p>
+            <p className="text-xl">{lastOrder ? money(lastOrder.total) : ''} ETB</p>
+            {lastOrder && lastOrder.change > 0 && (
+              <div className="mt-3 rounded-xl bg-green-50 p-3">
+                <span className="text-sm text-green-700">Change due:</span>
+                <div className="text-3xl font-black text-green-600">{money(lastOrder.change)} ETB</div>
+              </div>
+            )}
+            {/* EIMS receipt info */}
+            {lastOrder && (
+              <div className="mt-3 space-y-1 text-sm text-left">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Transaction</span>
+                  <Badge variant="outline">{lastOrder.transactionType}</Badge>
+                </div>
+                {lastOrder.vat > 0 && (
+                  <div className="flex justify-between text-gray-500">
+                    <span>VAT 15%</span><span>{money(lastOrder.vat)} ETB</span>
+                  </div>
+                )}
+                {lastOrder.excise > 0 && (
+                  <div className="flex justify-between text-gray-500">
+                    <span>Excise</span><span>{money(lastOrder.excise)} ETB</span>
+                  </div>
+                )}
+                {lastOrder.irn && (
+                  <div className="flex justify-between text-gray-500">
+                    <span>IRN</span><span className="font-mono text-xs">{lastOrder.irn}</span>
+                  </div>
+                )}
+                {lastOrder.qr_code && (
+                  <div className="mt-2 flex justify-center">
+                    <img src={lastOrder.qr_code} alt="MoR QR" className="h-24 w-24" />
+                  </div>
+                )}
+                {!lastOrder.irn && (
+                  <div className="text-xs text-amber-600 mt-1">
+                    MoR registration pending — receipt will update when IRN is assigned
+                  </div>
+                )}
+                {(lastOrder.invoice_status === 'failed' || lastOrder.stock_status === 'failed') && (
+                  <div className="mt-2 rounded-lg bg-red-50 border border-red-200 p-2 text-xs text-red-700">
+                    {lastOrder.invoice_status === 'failed' && <div>Invoice: {lastOrder.invoice_error || 'Failed'}</div>}
+                    {lastOrder.stock_status === 'failed' && <div>Stock: {lastOrder.stock_error || 'Failed'}</div>}
+                    <div className="mt-1 text-red-600 font-medium">Use Orders page to retry.</div>
+                  </div>
+                )}
+                {(lastOrder.invoice_status === 'pending' || lastOrder.stock_status === 'pending') && (
+                  <div className="mt-2 text-xs text-amber-600">Processing invoice and stock…</div>
+                )}
+              </div>
+            )}
+            <p className="mt-4 text-sm text-gray-400">Receipt printing: Coming Soon</p>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setReceiptOpen(false)} className="w-full py-3 text-lg font-bold">
+              New Sale (F12)
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Customer Picker */}
+      <Dialog open={customerOpen} onOpenChange={setCustomerOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Select Customer</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Input
+              placeholder="Search by name, phone, or TIN…"
+              value={customerSearch}
+              onChange={e => doCustomerSearch(e.target.value)}
+              autoFocus
+            />
+            {customerId && (
+              <div className="flex items-center justify-between rounded-lg bg-blue-50 p-2">
+                <span className="text-sm font-medium">{customerLabel}</span>
+                <Button size="sm" variant="ghost" onClick={clearCustomer}>Clear</Button>
+              </div>
+            )}
+            <div className="max-h-60 overflow-y-auto space-y-1">
+              {customerSearching && <p className="text-center text-sm text-gray-400 py-4">Searching…</p>}
+              {customerResults.map(c => (
+                <button
+                  key={c.id}
+                  onClick={() => pickCustomer(c)}
+                  className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-gray-50 transition-colors"
+                >
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-500 font-bold text-sm">
+                    {c.name.charAt(0)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium text-sm truncate">{c.name}</div>
+                    <div className="text-xs text-gray-500">{c.phone ?? c.email ?? c.tin ?? '—'}</div>
+                  </div>
+                </button>
+              ))}
+              {customerSearch.length >= 2 && customerResults.length === 0 && !customerSearching && (
+                <div className="py-4 text-center">
+                  <p className="text-sm text-gray-400 mb-2">No customers found</p>
+                  {hasPermission('create_customers_while_selling') && (
+                    <Button size="sm" variant="outline" onClick={() => toast.info('Quick create: Coming Soon')}>
+                      <Plus className="mr-1 h-4 w-4" /> Create Customer
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Held Orders */}
+      <Dialog open={heldDrawerOpen} onOpenChange={setHeldDrawerOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Held Orders ({heldOrders.length})</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {heldOrders.length === 0 ? (
+              <p className="text-center text-gray-400 py-8">No held orders</p>
+            ) : heldOrders.map(held => (
+              <button
+                key={held.id}
+                onClick={() => recallOrder(held)}
+                className="flex w-full items-center justify-between rounded-xl border p-3 text-left hover:bg-blue-50 transition-colors"
+              >
+                <div>
+                  <div className="font-bold text-sm">{held.label}</div>
+                  <div className="text-xs text-gray-500">
+                    {held.lines.length} items • {money(computeTotals(held.lines).total)} ETB
+                  </div>
+                  <div className="text-xs text-gray-400">
+                    {new Date(held.heldAt).toLocaleTimeString()}
+                  </div>
+                </div>
+                <Play className="h-5 w-5 text-blue-500" />
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Keyboard Shortcuts Help */}
+      <Dialog open={shortcutsHelpOpen} onOpenChange={setShortcutsHelpOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Keyboard className="h-5 w-5" /> Keyboard Shortcuts
+            </DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
+            {[
+              ['F1', 'Open payment'],
+              ['F2', 'Select customer'],
+              ['F3', 'Cycle order type'],
+              ['F4', 'Hold current order'],
+              ['F5', 'Show held orders'],
+              ['F6', 'Numpad → Quantity'],
+              ['F7', 'Numpad → Discount %'],
+              ['F8', 'Numpad → Price'],
+              ...(isGrocery ? [['F9', 'Numpad → Weight']] : []),
+              ...(isRestaurant ? [['F10', 'Toggle floor plan']] : []),
+              ['F12', 'New order'],
+              ['/', 'Focus product search'],
+              ['+', 'Increase quantity'],
+              ['−', 'Decrease quantity'],
+              ['Delete', 'Remove selected line'],
+              ['Escape', 'Clear selection'],
+              ['Ctrl+S', 'Validate payment'],
+              ['?', 'This help'],
+            ].map(([key, desc]) => (
+              <div key={key} className="flex justify-between py-1 border-b border-dashed border-gray-200">
+                <span className="text-gray-600">{desc}</span>
+                <kbd className="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs font-bold">{key}</kbd>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ── RESTAURANT FLOOR PLAN COMPONENT ──────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function RestaurantFloor({ floors, onSelectTable }: { floors: PosFloor[]; onSelectTable: (table: PosTable) => void }) {
+  const [activeFloor, setActiveFloor] = useState(0);
+  const floor = floors[activeFloor];
+
+  if (floors.length === 0) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center text-gray-400">
+        <UtensilsCrossed className="h-16 w-16 mb-3 opacity-50" />
+        <p className="text-lg font-medium">No floor plans configured</p>
+        <p className="text-sm">Set up tables in POS Settings</p>
+      </div>
+    );
+  }
+
+  const TABLE_COLORS: Record<string, string> = {
+    available: 'bg-green-100 border-green-400 text-green-800 hover:bg-green-200',
+    occupied: 'bg-amber-100 border-amber-400 text-amber-800 hover:bg-amber-200',
+    reserved: 'bg-blue-100 border-blue-400 text-blue-800 hover:bg-blue-200',
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Floor tabs */}
+      {floors.length > 1 && (
+        <div className="flex gap-2 border-b bg-gray-50 p-2">
+          {floors.map((f, i) => (
+            <button
+              key={f.id}
+              onClick={() => setActiveFloor(i)}
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition-all ${
+                i === activeFloor ? 'bg-amber-600 text-white shadow-md' : 'bg-white text-gray-700 hover:bg-gray-100 border'
+              }`}
+            >
+              {f.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Floor name */}
+      <div className="border-b bg-amber-50 px-4 py-2">
+        <h3 className="font-bold text-amber-800">{floor?.name ?? 'Floor'}</h3>
+        <div className="flex gap-4 text-xs mt-1">
+          <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full bg-green-500" /> Available</span>
+          <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-500" /> Occupied</span>
+          <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full bg-blue-500" /> Reserved</span>
+        </div>
+      </div>
+
+      {/* Tables grid */}
+      <div className="flex-1 overflow-y-auto p-4">
+        <div className="grid grid-cols-4 gap-4 xl:grid-cols-5">
+          {floor?.tables.map(table => (
+            <button
+              key={table.id}
+              onClick={() => onSelectTable(table)}
+              className={`flex flex-col items-center justify-center rounded-xl border-2 p-4 transition-all active:scale-95 min-h-[100px] ${TABLE_COLORS[table.state]}`}
+            >
+              <span className="text-2xl mb-1">
+                {table.shape === 'round' ? '⬤' : '⬛'}
+              </span>
+              <span className="font-bold text-sm">{table.name}</span>
+              <span className="text-xs">{table.seats} seats</span>
+              <Badge variant="outline" className="mt-1 text-[10px]">
+                {table.state === 'available' ? 'Free' : table.state === 'occupied' ? 'In Use' : 'Reserved'}
+              </Badge>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -193,6 +193,43 @@ export function receiptPayload(irn: string, p: Row): Row {
   };
 }
 
+/** POST /v1/receipt/withholding for a withholding certificate against a registered invoice IRN. */
+export function withholdingReceiptPayload(cert: Row, settings: Row): Row {
+  const payload: Row = {
+    ReceiptNumber: cert.certificate_number || String(cert.receipt_counter ?? 1),
+    Reason: text(cert.reason, 200) || 'Income tax withholding on vendor payment',
+    ReceiptCounter: Number(cert.receipt_counter ?? 1),
+    SourceSystem: {
+      SystemNumber: settings.system_number,
+      SystemType: settings.system_type || 'ERP',
+    },
+    InvoiceIRN: cert.invoice_irn,
+    Currency: cert.currency || 'ETB',
+    WithholdDetail: {
+      Type: cert.withhold_type || 'TWHT',
+      Rate: num(cert.withhold_rate ?? 3),
+      PreTaxAmount: num(cert.pre_tax_amount),
+      WithholdingAmount: num(cert.withholding_amount),
+    },
+  };
+  put(payload, 'ManualReceiptNumber', text(cert.manual_receipt_number, 50));
+  if ((cert.currency || 'ETB') !== 'ETB') payload.ExchangeRate = Math.max(1, Number(cert.exchange_rate ?? 1));
+  return payload;
+}
+
+/** Checks before a withholding receipt is sent to MoR. Empty when fine. */
+export function withholdingProblems(cert: Row, settings: Row): string[] {
+  const out: string[] = [];
+  if (!settings.seller_tin || !settings.seller_legal_name || !settings.system_number) {
+    out.push('E-invoicing onboarding is incomplete (seller TIN, legal name and system number)');
+  }
+  if (!cert.invoice_irn) out.push('The seller\'s registered invoice IRN is required');
+  if (!cert.withholding_amount || Number(cert.withholding_amount) <= 0) out.push('The withholding amount must be positive');
+  if (!cert.pre_tax_amount || Number(cert.pre_tax_amount) <= 0) out.push('The pre-tax amount must be positive');
+  if (!cert.vendor_tin || !/^[0-9]{10}$/.test(String(cert.vendor_tin))) out.push('The vendor TIN must be 10 digits');
+  return out;
+}
+
 /**
  * What would make MoR refuse the document, checked before anything is sent (rule 28: validate
  * locally so 70xx errors are rare). Empty when it is fine.

@@ -17,7 +17,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
-| 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
+| 5. Point of Sale (POS) | 62 | 40 | 22 | 65% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 90 | 21 | 69 | 23% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 71 | 71 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 80 | 30 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 26 | 35 | 43% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 28 | 33 | 46% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1518** | **781** | **737** | **51%** |
+| **TOTAL** | **1534** | **823** | **711** | **54%** |
 
 ---
 
@@ -580,44 +580,60 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 
 ## 5. ⚡ Point of Sale (POS) (`/pos`)
 
-- [ ] **Multi-Terminal & Register Architecture**:
-  - [ ] Support for multiple cash registers across different stores/branches.
+- [x] **Multi-Terminal & Register Architecture**:
+  - [x] Support for multiple cash registers across different stores/branches.
   - [ ] Fast user switching with numerical PIN or NFC/Barcode badge scan.
-- [ ] **High-Velocity Touch & Barcode Checkout**:
-  - [ ] Touch-friendly catalog with visual categories, favorites, and quick-search.
-  - [ ] Instant hardware barcode scanner and camera QR code scanning.
-  - [ ] Keyboard shortcuts for 100% mouse-free rapid checkout.
-  - [ ] Line-item and order-level discounts with manager override permissions.
-  - [ ] Custom item notes, price overrides, and tax exemption toggles.
-- [ ] **Payment Methods & Split Checkout**:
-  - [ ] Cash with quick change calculator buttons.
+- [x] **High-Velocity Touch & Barcode Checkout**:
+  - [x] Touch-friendly catalog with visual categories, favorites, and quick-search.
+  - [x] Instant hardware barcode scanner and camera QR code scanning.
+  - [x] Keyboard shortcuts for 100% mouse-free rapid checkout (F-keys, Ctrl+S, N, /, S, Esc).
+  - [x] Line-item and order-level discounts with manager override permissions.
+  - [x] Custom item notes, price overrides, and tax exemption toggles.
+- [x] **Payment Methods & Split Checkout**:
+  - [x] Cash with quick change calculator buttons.
   - [ ] Integrated **Telebirr QR** dynamic generation for instant customer scanning.
-  - [ ] Credit/Debit card terminal integration.
-  - [ ] Customer account credit / Layaway / On-account sales.
-  - [ ] Multi-tender split payments (e.g. 50% Cash + 50% Telebirr).
-- [ ] **Register Session & Cash Control**:
-  - [ ] Opening Float entry and denomination counter.
-  - [ ] Mid-shift Cash-In, Cash-Out, and safe drops with audit notes.
-  - [ ] End-of-shift Blind Close and automated **Z-Report** reconciliation against system expected cash.
+  - [x] Card payments recorded as their own payment method.
+  - [ ] Credit/Debit card terminal integration (the terminal is driven from the POS).
+  - [x] Customer account credit / Layaway / On-account sales.
+  - [x] Multi-tender split payments (e.g. 50% Cash + 50% Telebirr).
+- [x] **Register Session & Cash Control**:
+  - [x] Opening float entry.
+  - [ ] Denomination counter for the opening and closing count.
+  - [x] Mid-shift Cash-In, Cash-Out, and safe drops with audit notes.
+  - [x] End-of-shift **Z-Report** reconciliation against system expected cash.
+  - [ ] Blind close (the cashier counts without seeing the expected cash).
 - [ ] **Offline-First Resilience**:
   - [ ] IndexedDB and Service Worker caching allowing uninterrupted sales during internet outages.
   - [ ] Background automated sync queue when connectivity is restored.
-- [ ] **Customer on the ticket**: the shared customer field of Sales and Invoicing (pick, create in place, fill in what B2B / B2G / G2B / EXP needs without leaving the ticket).
+- [x] **Customer on the ticket**: the shared customer field of Sales and Invoicing (pick, create in place, fill in what B2B / B2G / G2B / EXP needs without leaving the ticket).
 - [ ] **Hardware & Peripheral Support**:
   - [ ] Thermal receipt printer support (ESC/POS 80mm & 58mm) with customizable logo and header/footer.
   - [ ] Customer-facing secondary display (live cart total & payment QR).
   - [ ] Electronic cash drawer kick-out pulse via printer RJ11.
   - [ ] Weight scale integration for products sold by weight/volume.
-- [ ] **Hospitality / Food Service Mode (Configurable)**:
-  - [ ] Table management and floor layout designer.
+- [x] **Hospitality / Food Service Mode (Configurable)**:
+  - [x] Table management and floor layout designer.
   - [ ] Kitchen Order Ticket (KOT) printing to kitchen and bar printers.
-  - [ ] Hold cart, resume cart, and bill split by seat or item.
-- [ ] **POS Reports**:
-  - [ ] Daily / Weekly / Monthly sales summary by register, cashier, and payment method.
-  - [ ] Z-Report history with expected vs. actual cash reconciliation.
-  - [ ] Top-selling items and product category performance.
-  - [ ] Discount and void audit report (who, when, how much).
-  - [ ] Hourly sales heatmap for staffing optimization.
+  - [x] Hold cart, resume cart, and bill split by seat or item.
+- [x] **POS Reports**:
+  - [x] Daily / Weekly / Monthly sales summary by register, cashier, and payment method.
+  - [x] Z-Report history with expected vs. actual cash reconciliation.
+  - [x] Top-selling items and product category performance.
+  - [x] Discount and void audit report (who, when, how much).
+  - [x] Hourly sales heatmap for staffing optimization.
+- [x] **POS ↔ Invoicing Bridge** (auto-activated when both POS and Invoicing are subscribed):
+  - [x] Paid POS order creates a posted customer invoice and registers payments.
+  - [x] POS and Invoicing use the same Python tax engine — totals match to the cent.
+  - [x] Refund creates a credit note referencing the original invoice.
+  - [x] Bridge status (invoice_status, stock_status) tracked per order; failed bridges shown to cashier and retryable.
+  - [x] Session cannot close while any order has a failed or pending invoice/delivery.
+- [x] **POS ↔ Inventory Bridge** (auto-activated when both POS and Inventory are subscribed):
+  - [x] Paid POS order creates a validated delivery from the terminal's warehouse.
+  - [x] Refund creates a validated stock return to the warehouse.
+- [x] **Partial & Multiple Refunds**:
+  - [x] Refund specific lines and quantities; refund again until nothing is left.
+  - [x] Refund uses the original payment method (card refund goes back to card, store credit back to store credit).
+  - [x] refunded_qty tracked per line, never more than the sold quantity.
 - [ ] **Odoo-Parity & In-Context Additions**:
   - [ ] Product not found → create it inside POS when the cashier has `products.create`, otherwise "request product" to a manager (§29).
   - [ ] Quick-create customer at checkout; settle a customer's open invoices at the register.
@@ -1809,9 +1825,9 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [ ] Foreign-currency invoices with the exchange rate within MoR's allowed deviation.
   - [x] MoR worked examples as unit tests; banker's rounding (half to even), which MoR requires (error 7012, confirmed by a live integration).
   - [ ] Line-tax spreading confirmed against the MoR sandbox (EIMS_REFERENCE.md §8 Q3).
-- [ ] **Receipts & Withholding**:
+- [x] **Receipts & Withholding**:
   - [x] Sales receipts (CRV) for full and partial payments, several per invoice, rejecting overpayment; every CRV references the IRN and stores MoR's RRN; `Telebirr` and `M-Pesa` map to `MOBILE`; `Store Credit` payments stay `not_required` and never raise a MoR receipt.
-  - [ ] Withholding receipts and withholding certificates.
+  - [x] Withholding certificates: one per vendor bill, auto-created on first payment when withholding applies; rate per Proclamation 1395/2025 (3% domestic, goods >= ETB 20,000, services >= ETB 10,000); user can override amount with a note; MoR sending stays manual.
   - [x] Payments on an invoice wait in `ready` until sent to MoR via `send_einvoices` (once the invoice has an IRN), or auto-send for POS when `auto_send_pos` is enabled.
   - [ ] Receipts from POS payments.
 - [ ] **Cancellation & Corrections**:

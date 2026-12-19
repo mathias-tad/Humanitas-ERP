@@ -44,6 +44,7 @@ import '../../inventory/screens/stock_requests_screen.dart';
 import '../../inventory/screens/packages_screen.dart';
 import '../../invoicing/screens/invoices_screen.dart';
 import '../../invoicing/screens/vendor_bills_screen.dart';
+import '../../invoicing/screens/withholding_certificates_screen.dart';
 import '../../sales/screens/sales_orders_screen.dart';
 import '../../sales/screens/sales_reports_screen.dart';
 import '../../sales/screens/my_commissions_screen.dart';
@@ -80,6 +81,7 @@ class HomeScreen extends ConsumerWidget {
     final hasReturns = authState.isModuleSubscribed('sales') && authState.hasPermission('view_returns');
     final hasInvoices = authState.isModuleSubscribed('invoicing') && authState.hasPermission('view_invoices');
     final hasVendorBills = authState.isModuleSubscribed('invoicing') && authState.hasPermission('view_vendor_bills');
+    final hasWithholding = authState.isModuleSubscribed('invoicing') && authState.hasPermission('view_withholding_certificates');
     final hasLots = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_inventory_lots');
     final hasReorder = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_reorder_rules');
     final hasScrap = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_scrap');
@@ -385,6 +387,10 @@ class HomeScreen extends ConsumerWidget {
                 if (hasVendorBills)
                   _QuickActionItem(icon: Icons.request_page_outlined, color: AppColors.warning, label: 'Vendor bills', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VendorBillsScreen()));
+                  }),
+                if (hasWithholding)
+                  _QuickActionItem(icon: Icons.receipt_outlined, color: AppColors.primaryDark, label: 'Withholding', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WithholdingCertificatesScreen()));
                   }),
                 if (hasStock)
                   _QuickActionItem(icon: Icons.all_inbox_outlined, color: AppColors.warning, label: 'Stock', onTap: () {

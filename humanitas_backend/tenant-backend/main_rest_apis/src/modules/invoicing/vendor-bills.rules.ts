@@ -131,6 +131,37 @@ export function billPaymentProblem(amount: number | string, open: number | strin
   return null;
 }
 
+/**
+ * Withholding on a vendor bill (Proclamation 1395/2025): goods and services are each compared
+ * against their own threshold; withholding applies only on the category that meets or exceeds it.
+ * Returns the total withholding amount (round half-up, 2 decimals).
+ */
+export interface WithholdingRateInfo {
+  rate: number;
+  goods_threshold: number;
+  services_threshold: number;
+}
+export interface WithholdingLineInput {
+  display_type?: string | null;
+  pre_tax_value: number | string;
+  product_type?: string | null;
+}
+export function computeWithholding(rate: WithholdingRateInfo, lines: WithholdingLineInput[]): number {
+  if (rate.rate <= 0) return 0;
+  let goodsTotal = 0;
+  let servicesTotal = 0;
+  for (const l of lines) {
+    if (l.display_type) continue;
+    const v = num(l.pre_tax_value);
+    if (l.product_type === 'service') servicesTotal += v;
+    else goodsTotal += v;
+  }
+  let base = 0;
+  if (r2(goodsTotal) >= rate.goods_threshold) base += goodsTotal;
+  if (r2(servicesTotal) >= rate.services_threshold) base += servicesTotal;
+  return r2((base * rate.rate) / 100);
+}
+
 /** Days past the due date (0 when not due yet). */
 export function billDaysOverdue(due: string | null | undefined, today: string): number {
   if (!due) return 0;

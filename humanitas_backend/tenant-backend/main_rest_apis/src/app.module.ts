@@ -77,6 +77,9 @@ import { ModuleNotificationsModule } from './modules/module-notifications/module
 import { AccountingModule } from './modules/accounting/accounting.module';
 import { InvoicingAccountModule } from './modules/invoicing-account/invoicing-account.module';
 import { StockAccountModule } from './modules/stock-account/stock-account.module';
+import { PosModule } from './modules/pos/pos.module';
+import { PosInvoicingModule } from './modules/pos-invoicing/pos-invoicing.module';
+import { PosStockModule } from './modules/pos-stock/pos-stock.module';
 import { ModuleSubscriptionGuard } from './modules/auth/guards/module-subscription.guard';
 import * as dns from 'dns';
 
@@ -233,6 +236,12 @@ dns.setDefaultResultOrder('ipv4first');
     FleetModule,
     // Fleet Telematics: GPS ingestion, device management, geofencing, simulation (Traccar/OsmAnd)
     FleetTelematicsModule,
+    // Point of Sale: terminals, sessions, orders, payments, restaurant (featureslist §5)
+    PosModule,
+    // POS <-> Invoicing bridge: paid orders become real invoices with MoR receipts (featureslist §28)
+    PosInvoicingModule,
+    // POS <-> Inventory bridge: paid orders create deliveries from the terminal's warehouse (featureslist §28)
+    PosStockModule,
   ],
   providers: [
     // Activate ThrottlerGuard globally — every route gets rate limiting automatically.

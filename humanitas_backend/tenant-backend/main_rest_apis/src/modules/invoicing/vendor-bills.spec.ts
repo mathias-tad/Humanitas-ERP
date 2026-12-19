@@ -7,7 +7,7 @@ import {
 } from './invoicing.permissions';
 import {
   billCancelProblem, billDaysOverdue, billDueDate, billLineAmounts, billLinesProblem, billPaymentProblem, billPaymentState, billPostProblem,
-  billResetProblem, billTotals, defaultBillTax,
+  billResetProblem, billTotals, computeWithholding, defaultBillTax,
 } from './vendor-bills.rules';
 import { VendorBillsService } from './vendor-bills.service';
 
@@ -63,6 +63,116 @@ describe('vendor bills', () => {
     expect(sql.split('"mobile": [').length - 1).toBe(2);
   });
 
+  describe('withholding thresholds (Proclamation 1395/2025)', () => {
+    const rate3pct = { rate: 3, goods_threshold: 20000, services_threshold: 10000 };
+
+    it('gives 0 when goods and services are both below their thresholds', () => {
+      const lines = [
+        { pre_tax_value: 19999, product_type: 'storable' },
+        { pre_tax_value: 9999, product_type: 'service' },
+      ];
+      expect(computeWithholding(rate3pct, lines)).toBe(0);
+    });
+
+    it('withholds 3% on goods of ETB 25,000 (above 20,000 threshold) → 750.00', () => {
+      const lines = [{ pre_tax_value: 25000, product_type: 'storable' }];
+      expect(computeWithholding(rate3pct, lines)).toBe(750);
+    });
+
+    it('withholds on goods that meet the threshold but not services below theirs', () => {
+      const lines = [
+        { pre_tax_value: 25000, product_type: 'storable' },
+        { pre_tax_value: 5000, product_type: 'service' },
+      ];
+      expect(computeWithholding(rate3pct, lines)).toBe(750);
+    });
+
+    it('withholds on both goods and services when each meets its threshold', () => {
+      const lines = [
+        { pre_tax_value: 20000, product_type: 'storable' },
+        { pre_tax_value: 10000, product_type: 'service' },
+      ];
+      expect(computeWithholding(rate3pct, lines)).toBe(900);
+    });
+
+    it('skips display-type lines (sections, notes)', () => {
+      const lines = [
+        { display_type: 'section', pre_tax_value: 0, product_type: null },
+        { pre_tax_value: 25000, product_type: 'storable' },
+      ];
+      expect(computeWithholding(rate3pct, lines)).toBe(750);
+    });
+
+    it('gives 0 when rate is 0', () => {
+      expect(computeWithholding({ rate: 0, goods_threshold: 0, services_threshold: 0 }, [{ pre_tax_value: 50000, product_type: 'storable' }])).toBe(0);
+    });
+
+    it('treats null product_type as goods', () => {
+      const lines = [{ pre_tax_value: 25000, product_type: null }];
+      expect(computeWithholding(rate3pct, lines)).toBe(750);
+    });
+  });
+
+  describe('one certificate per bill (not per payment)', () => {
+    it('registerPayment creates a certificate on first payment but not on second', async () => {
+      const ctx = { tenantId: 't1', user: { sub: 'u1', role: 'admin', permissions: ['*'] } } as any;
+
+      const billFirstPayment = {
+        id: 'b1', name: 'BILL/2026/01', state: 'posted', vendor_id: 'v1', vendor_name: 'Acme',
+        vendor_reference: 'V-01', amount_total: 25750, amount_residual: 25750, amount_paid: 0,
+        amount_untaxed: 25000, amount_withholding: 750, withholding_certificate_id: null,
+        withholding_rate_id: 'wr1', vendor_invoice_irn: 'IRN-01',
+        company_id: 'c1', branch_id: 'b1', currency: 'ETB',
+      };
+      const billSecondPayment = {
+        ...billFirstPayment, amount_residual: 15750, amount_paid: 10000,
+        withholding_certificate_id: 'cert1',
+      };
+
+      let callCount = 0;
+      let certCreateCalled = 0;
+
+      const mockConn = {
+        query: jest.fn(async (sql: string, _params: unknown[] = []) => {
+          if (sql.includes('FROM vendor_bills WHERE') && sql.includes('SELECT')) {
+            callCount++;
+            return callCount <= 2 ? [billFirstPayment] : [billSecondPayment];
+          }
+          if (sql.includes('INSERT INTO vendor_bill_payments')) return [{ id: 'pay1' }];
+          if (sql.includes('INSERT INTO invoice_sequences')) return [{ prefix: 'BPAY', n: 1 }];
+          if (sql.includes('UPDATE vendor_bills SET amount_paid')) return [];
+          if (sql.includes('SELECT amount_residual FROM vendor_bills')) return [{ amount_residual: 25750 }];
+          if (sql.includes('withholding_tax_rates')) return [{ id: 'wr1', rate: 3, goods_threshold: 20000, services_threshold: 10000, mor_type: 'TWHT' }];
+          if (sql.includes('UPDATE vendor_bills SET withholding_certificate_id')) return [];
+          if (sql.includes('INSERT INTO activity_timeline')) return [];
+          return [];
+        }),
+        transaction: jest.fn(async (fn: (m: unknown) => Promise<unknown>) => fn(mockConn)),
+      };
+
+      const mockCerts = {
+        create: jest.fn(async () => {
+          certCreateCalled++;
+          return { id: 'cert1', certificate_number: 'WHC/2026/00001' };
+        }),
+      };
+
+      const service = new VendorBillsService(
+        { getTenantConnectionById: async () => mockConn } as any,
+        { record: jest.fn() } as any,
+        { notify: jest.fn(), onVeto: jest.fn() } as any,
+        mockCerts as any,
+      );
+
+      await service.registerPayment(ctx, 'b1', { amount: 10000 } as any);
+      expect(certCreateCalled).toBe(1);
+
+      callCount = 2;
+      await service.registerPayment(ctx, 'b1', { amount: 15000 } as any);
+      expect(certCreateCalled).toBe(1);
+    });
+  });
+
   describe('posting', () => {
     const ctx = { tenantId: 't1', user: { sub: 'u1', role: 'admin', permissions: ['*'] } } as any;
     const draft = {
@@ -83,7 +193,7 @@ describe('vendor bills', () => {
       };
       const hooks = new ModuleHooksService();
       hooks.onVeto('vendor_bill.post', 'test', veto);
-      const service = new VendorBillsService({ getTenantConnectionById: async () => conn } as any, { record: jest.fn() } as any, hooks);
+      const service = new VendorBillsService({ getTenantConnectionById: async () => conn } as any, { record: jest.fn() } as any, hooks, {} as any);
       return { service, sqls };
     };
     it('refuses a bill that differs from its order unless the differences are accepted, and records them', async () => {

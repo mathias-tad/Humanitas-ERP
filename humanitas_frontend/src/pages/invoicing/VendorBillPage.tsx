@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Banknote, Check, Heading, Loader2, Plus, Save, StickyNote, Trash2, Undo2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Banknote, Check, FileCheck, Heading, Loader2, Plus, Save, StickyNote, Trash2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -200,6 +200,11 @@ export default function VendorBillPage() {
           )}
           {actions.includes('post') && <Button onClick={() => void post()} disabled={busy}><Check className="mr-2 h-4 w-4" /> Post</Button>}
           {actions.includes('pay') && <Button onClick={() => setPaying(true)} disabled={busy}><Banknote className="mr-2 h-4 w-4" /> Register payment</Button>}
+          {!isNew && b?.state === 'posted' && b?.vendor_tin && hasPermission('create_withholding_certificates') && (
+            <Button variant="outline" onClick={() => navigate(`/invoicing/withholding-certificates/new?bill_id=${b.id}`)} title="Create a 3% income withholding certificate for MoR">
+              <FileCheck className="mr-2 h-4 w-4" /> Withholding Certificate
+            </Button>
+          )}
           {actions.includes('draft') && <Button variant="outline" onClick={() => void run('draft')} disabled={busy}><Undo2 className="mr-2 h-4 w-4" /> Reset to draft</Button>}
           {actions.includes('set_draft') && <Button variant="outline" onClick={() => void run('set-draft')} disabled={busy}><Undo2 className="mr-2 h-4 w-4" /> Back to draft</Button>}
           {actions.includes('cancel') && <Button variant="outline" onClick={() => setCancelling(true)} disabled={busy}><X className="mr-2 h-4 w-4" /> Cancel bill</Button>}

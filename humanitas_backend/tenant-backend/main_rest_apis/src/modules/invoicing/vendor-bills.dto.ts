@@ -52,8 +52,13 @@ export class CreateVendorBillDto {
   @IsOptional() @IsDateString()
   due_date?: string;
 
+  /** Withholding set by hand (overrides what the rate computes). */
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999)
   amount_withholding?: number;
+
+  /** Withholding rate (Proclamation 1395/2025 default 3%, goods 20,000 / services 10,000): computes amount_withholding. */
+  @IsOptional() @IsUUID()
+  withholding_rate_id?: string;
 
   @IsOptional() @IsString() @MaxLength(5000)
   notes?: string;
@@ -84,8 +89,13 @@ export class UpdateVendorBillDto {
   @IsOptional() @IsDateString()
   due_date?: string;
 
+  /** Withholding set by hand (overrides what the rate computes). */
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999)
   amount_withholding?: number;
+
+  /** Withholding rate (Proclamation 1395/2025 default 3%, goods 20,000 / services 10,000): computes amount_withholding. */
+  @IsOptional() @IsUUID()
+  withholding_rate_id?: string;
 
   @IsOptional() @IsString() @MaxLength(5000)
   notes?: string;

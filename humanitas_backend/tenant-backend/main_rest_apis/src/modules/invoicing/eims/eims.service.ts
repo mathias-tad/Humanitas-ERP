@@ -599,6 +599,29 @@ export class EimsService {
     }
   }
 
+  /**
+   * Send a withholding receipt to MoR (POST /v1/receipt/withholding). The caller builds the payload
+   * with withholdingReceiptPayload() and passes the ready state. Returns the parsed MoR answer.
+   */
+  async sendWithholdingReceipt(
+    conn: Queryable,
+    ready: Ready,
+    payload: Row,
+    meta: { certId: string; counter: number; companyId: string | null; branchId: string | null },
+  ): Promise<{ ok: boolean; rrn: string | null; qr: string | null; code: string | null; status: string | null; message: string | null; httpStatus: number }> {
+    const base = { action: 'withholding', endpoint: '/v1/receipt/withholding', invoice_id: null, company_id: meta.companyId, request: payload };
+    const res = await this.mor.post(ready.c, '/v1/receipt/withholding', payload);
+    const a = readAnswer(res.body);
+    const refused = res.httpStatus >= 400 || !a.ok;
+    await this.audit(conn, {
+      ...base, http_status: res.httpStatus, mor_status: a.status, mor_code: a.code,
+      success: !refused && !!a.rrn,
+      message: refused ? morMessage(a.code, a.status, a.message ?? `HTTP ${res.httpStatus}`) : a.rrn ? `RRN ${a.rrn}` : 'MoR accepted without an RRN',
+      response: res.body, duration_ms: res.durationMs,
+    });
+    return { ok: !refused, rrn: a.rrn ?? null, qr: a.qr ?? null, code: a.code ?? null, status: a.status ?? null, message: a.message ?? null, httpStatus: res.httpStatus };
+  }
+
   /** Send selected invoices in posting order, stopping at the first refusal. */
   async sendBulk(ctx: CatalogContext, ids: string[]) {
     const unique = [...new Set(ids)];

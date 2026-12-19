@@ -78,11 +78,29 @@ export const EIMS_PERMISSIONS = {
   audit: 'view_einvoicing_audit',
 } as const;
 
+/** Withholding tax certificates (B2B 3% income withholding; EIMS_REFERENCE.md §3). */
+export const WITHHOLDING_PERMISSIONS = {
+  view: 'view_withholding_certificates',
+  create: 'create_withholding_certificates',
+  edit: 'edit_withholding_certificates',
+  delete: 'delete_withholding_certificates',
+  confirm: 'confirm_withholding_certificates',
+  /** Send a confirmed certificate to MoR. */
+  send: 'send_withholding_certificates',
+  cancel: 'cancel_withholding_certificates',
+  export: 'export_withholding_certificates',
+} as const;
+
+export const ALL_WITHHOLDING_PERMISSIONS: string[] = values(WITHHOLDING_PERMISSIONS);
+export const WITHHOLDING_ADMIN_ONLY_PERMISSIONS: string[] = [WITHHOLDING_PERMISSIONS.delete, WITHHOLDING_PERMISSIONS.cancel];
+export const WITHHOLDING_MANAGER_PERMISSIONS: string[] = ALL_WITHHOLDING_PERMISSIONS.filter((p) => !WITHHOLDING_ADMIN_ONLY_PERMISSIONS.includes(p));
+
 export const ALL_INVOICING_PERMISSIONS: string[] = [
   ...values(INVOICE_PERMISSIONS),
   ...values(PAYMENT_PERMISSIONS),
   ...values(INVOICING_SETTINGS_PERMISSIONS),
   ...values(EIMS_PERMISSIONS),
+  ...values(WITHHOLDING_PERMISSIONS),
 ];
 
 /** Kept for Administrators by default. */

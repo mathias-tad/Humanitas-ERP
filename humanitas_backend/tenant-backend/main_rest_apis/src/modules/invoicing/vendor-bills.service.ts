@@ -1,6 +1,7 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
+import { WithholdingCertificatesService } from './withholding-certificates.service';
 import { ModuleHooksService, type HookConnection } from '../../common/modules/module-hooks.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import { csvCell } from '../../common/records/csv';
@@ -11,8 +12,8 @@ import {
 import { formatNumber } from './invoicing.rules';
 import {
   BILL_PAYMENT_STATE_LABELS, BILL_STATE_LABELS, MATCH_STATE_LABELS, billCancelProblem, billDaysOverdue, billDueDate, billLineAmounts,
-  billLinesProblem, billPaymentProblem, billPaymentState, billPostProblem, billResetProblem, billResidual, billTotals, defaultBillTax,
-  type BillPaymentState, type BillState,
+  billLinesProblem, billPaymentProblem, billPaymentState, billPostProblem, billResetProblem, billResidual, billTotals, computeWithholding, defaultBillTax,
+  type BillPaymentState, type BillState, type WithholdingRateInfo,
 } from './vendor-bills.rules';
 import type {
   BillDraftFromSource, CancelBillPaymentDto, CancelVendorBillDto, CreateVendorBillDto, ListVendorBillsQueryDto, PostVendorBillDto,
@@ -32,6 +33,7 @@ interface StoredBillLine {
   id?: string;
   display_type: 'section' | 'note' | null;
   product_id: string | null;
+  product_type: string | null;
   name: string;
   uom_id: string | null;
   quantity: number;
@@ -61,10 +63,13 @@ interface StoredBillLine {
  */
 @Injectable()
 export class VendorBillsService {
+  private readonly logger = new Logger('VendorBillsService');
+
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly timeline: ActivityTimelineService,
     private readonly hooks: ModuleHooksService,
+    private readonly certs: WithholdingCertificatesService,
   ) {}
 
   // ── Plumbing ───────────────────────────────────────────────────────────────────
@@ -132,7 +137,7 @@ export class VendorBillsService {
     const byId = new Map(products.map((p) => [String(p.id), p]));
     return input.map((l) => {
       if (l.display_type) {
-        return { id: (l as VendorBillLineDto).id, display_type: l.display_type, product_id: null, name: String(l.name ?? '').trim(), uom_id: null,
+        return { id: (l as VendorBillLineDto).id, display_type: l.display_type, product_id: null, product_type: null, name: String(l.name ?? '').trim(), uom_id: null,
           quantity: 0, unit_price: 0, discount_percent: 0, tax_code: null, source_line_id: null, pre_tax_value: 0, tax_amount: 0, total: 0 };
       }
       const p = l.product_id ? byId.get(String(l.product_id)) : undefined;
@@ -142,7 +147,8 @@ export class VendorBillsService {
       const unitPrice = Number(l.unit_price ?? 0);
       const discount = Number(l.discount_percent ?? 0);
       return {
-        id: (l as VendorBillLineDto).id, display_type: null, product_id: l.product_id ?? null, name: String(l.name ?? '').trim() || String(p?.name ?? ''),
+        id: (l as VendorBillLineDto).id, display_type: null, product_id: l.product_id ?? null, product_type: p?.product_type ?? null,
+        name: String(l.name ?? '').trim() || String(p?.name ?? ''),
         uom_id: (l as Row).uom_id ?? p?.uom_id ?? null, quantity, unit_price: unitPrice, discount_percent: discount, tax_code: tax,
         source_line_id: l.source_line_id ?? null, ...billLineAmounts(quantity, unitPrice, discount, tax),
       };
@@ -262,9 +268,14 @@ export class VendorBillsService {
          FROM vendor_bill_payments WHERE bill_id = $1 ORDER BY payment_date, created_at`,
       [b.id],
     );
+    let withholdingRate: Row | null = null;
+    if (b.withholding_rate_id) {
+      const [r] = await conn.query(`SELECT id, code, name, rate, goods_threshold, services_threshold, mor_type FROM withholding_tax_rates WHERE id = $1`, [b.withholding_rate_id]);
+      withholdingRate = r ?? null;
+    }
     const open = b.state === 'posted' && b.payment_state !== 'paid';
     return {
-      ...b, lines, payments,
+      ...b, lines, payments, withholding_rate: withholdingRate,
       state_label: BILL_STATE_LABELS[b.state as BillState] ?? b.state,
       payment_state_label: BILL_PAYMENT_STATE_LABELS[b.payment_state as BillPaymentState] ?? b.payment_state,
       match_label: MATCH_STATE_LABELS[b.match_state] ?? b.match_state,
@@ -295,11 +306,16 @@ export class VendorBillsService {
     if (dto.company_id) assertCompanyAssignable(scope, dto.company_id);
     if (dto.branch_id) assertBranchAssignable(scope, dto.branch_id);
     const priced = await this.priceLines(conn, vendor, dto.lines ?? []);
+    const companyId = dto.company_id ?? defaultRecordCompany(scope) ?? null;
+    const computed = await this.resolveWithholding(conn, dto.withholding_rate_id, companyId, priced);
+    // An amount typed by hand wins over the rate (an override; the rate stays on the bill for reference).
+    const withholding = dto.amount_withholding !== undefined ? Number(dto.amount_withholding) : computed.withholding;
+    const rateId = computed.rateId;
     const bill = await this.insert(ctx, conn, vendor, {
       vendor_reference: blank(dto.vendor_reference) as string | null, bill_date: dto.bill_date ?? today(),
       payment_terms_days: dto.payment_terms_days ?? Number(vendor.payment_terms_days ?? 0), due_date: dto.due_date ?? null,
-      withholding: Number(dto.amount_withholding ?? 0), notes: blank(dto.notes) as string | null, currency: 'ETB',
-      company_id: dto.company_id ?? defaultRecordCompany(scope) ?? null, branch_id: dto.branch_id ?? defaultRecordBranch(scope) ?? null,
+      withholding, withholdingRateId: rateId, notes: blank(dto.notes) as string | null, currency: 'ETB',
+      company_id: companyId, branch_id: dto.branch_id ?? defaultRecordBranch(scope) ?? null,
       source_model: null, source_id: null, origin: null,
     }, priced);
     await this.record(ctx, bill.id, 'created', `Vendor bill drafted for ${vendor.name}`, { lines: priced.length });
@@ -314,7 +330,7 @@ export class VendorBillsService {
     const priced = await this.priceLines(conn, vendor, src.lines);
     const bill = await this.insert(ctx, conn, vendor, {
       vendor_reference: blank(src.vendor_reference) as string | null, bill_date: today(),
-      payment_terms_days: src.payment_terms_days ?? Number(vendor.payment_terms_days ?? 0), due_date: null, withholding: 0,
+      payment_terms_days: src.payment_terms_days ?? Number(vendor.payment_terms_days ?? 0), due_date: null, withholding: 0, withholdingRateId: null,
       notes: blank(src.notes) as string | null, currency: src.currency ?? 'ETB', company_id: src.company_id, branch_id: src.branch_id,
       source_model: src.source_model, source_id: src.source_id, origin: src.origin,
     }, priced);
@@ -325,8 +341,8 @@ export class VendorBillsService {
 
   private async insert(
     ctx: CatalogContext, conn: HookConnection, vendor: Row,
-    h: { vendor_reference: string | null; bill_date: string; payment_terms_days: number; due_date: string | null; withholding: number; notes: string | null;
-      currency: string; company_id: string | null; branch_id: string | null; source_model: string | null; source_id: string | null; origin: string | null },
+    h: { vendor_reference: string | null; bill_date: string; payment_terms_days: number; due_date: string | null; withholding: number; withholdingRateId: string | null;
+      notes: string | null; currency: string; company_id: string | null; branch_id: string | null; source_model: string | null; source_id: string | null; origin: string | null },
     lines: StoredBillLine[],
   ): Promise<Row> {
     const actor = ctx.user?.sub ?? null;
@@ -334,12 +350,12 @@ export class VendorBillsService {
     return conn.transaction(async (m) => {
       const [b] = await m.query(
         `INSERT INTO vendor_bills (vendor_id, vendor_name, vendor_tin, vendor_vat_number, vendor_reference, bill_date, due_date, payment_terms_days,
-                currency, source_model, source_id, origin, notes, match_state, company_id, branch_id, created_by, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)
+                currency, source_model, source_id, origin, notes, match_state, withholding_rate_id, company_id, branch_id, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18)
          RETURNING id, company_id, branch_id, source_model, source_id`,
         [vendor.id, vendor.legal_name || vendor.name, vendor.tin ?? null, vendor.vat_number ?? null, h.vendor_reference, h.bill_date, due,
           h.payment_terms_days, h.currency, h.source_model, h.source_id, h.origin, h.notes, h.source_id ? 'matched' : 'no_order',
-          h.company_id, h.branch_id, actor],
+          h.withholdingRateId, h.company_id, h.branch_id, actor],
       );
       await this.writeLines(m, b, lines, h.withholding);
       return b;
@@ -351,7 +367,6 @@ export class VendorBillsService {
     const b = await this.findBill(conn, scope, id);
     if (b.state !== 'draft') throw new BadRequestException(`${this.label(b)} is ${BILL_STATE_LABELS[b.state as BillState]?.toLowerCase()}; reset it to draft to change it`);
     const vendor = await this.vendor(conn, scope, dto.vendor_id ?? b.vendor_id);
-    const withholding = dto.amount_withholding !== undefined ? Number(dto.amount_withholding) : Number(b.amount_withholding ?? 0);
     const repriceLines = dto.lines !== undefined || (dto.vendor_id !== undefined && dto.vendor_id !== b.vendor_id);
     let priced: StoredBillLine[] | null = null;
     if (repriceLines) {
@@ -361,6 +376,15 @@ export class VendorBillsService {
       }));
       priced = await this.priceLines(conn, vendor, input);
     }
+    // Withholding: an amount typed by hand wins; else the bill's rate computes it again when the rate or
+    // the lines change; else it stays as it was (bills without a rate keep the amount entered on them).
+    const rateId = dto.withholding_rate_id !== undefined ? (dto.withholding_rate_id || null) : (b.withholding_rate_id ?? null);
+    let withholding = Number(b.amount_withholding ?? 0);
+    if (dto.amount_withholding !== undefined) withholding = Number(dto.amount_withholding);
+    else if (rateId && (dto.withholding_rate_id !== undefined || repriceLines)) {
+      withholding = (await this.resolveWithholding(conn, rateId, b.company_id, priced ?? await this.storedLinesWithProductType(conn, id))).withholding;
+    } else if (dto.withholding_rate_id !== undefined && !rateId) withholding = 0;
+    const withholdingChanged = dto.amount_withholding !== undefined || dto.withholding_rate_id !== undefined;
     const sets: string[] = [];
     const params: unknown[] = [id];
     const set = (c: string, v: unknown) => { params.push(v); sets.push(`${c} = $${params.length}`); };
@@ -376,13 +400,14 @@ export class VendorBillsService {
     if (dto.payment_terms_days !== undefined) set('payment_terms_days', dto.payment_terms_days);
     if (dto.due_date !== undefined) set('due_date', dto.due_date);
     else if (dto.bill_date !== undefined || dto.payment_terms_days !== undefined) set('due_date', billDueDate(billDate, terms));
+    if (dto.withholding_rate_id !== undefined) set('withholding_rate_id', dto.withholding_rate_id || null);
     await conn.transaction(async (m) => {
       if (sets.length) {
         params.push(ctx.user?.sub ?? null);
         await m.query(`UPDATE vendor_bills SET ${sets.join(', ')}, updated_by = $${params.length}, updated_at = now() WHERE id = $1`, params);
       }
       if (priced) await this.writeLines(m, b, priced, withholding);
-      else if (dto.amount_withholding !== undefined) {
+      else if (withholdingChanged) {
         const t = billTotals((await this.storedLines(m, id)) as Parameters<typeof billTotals>[0], withholding);
         await m.query(`UPDATE vendor_bills SET amount_withholding = $2, amount_due = $3, amount_residual = $3, updated_at = now() WHERE id = $1`,
           [id, withholding, t.amount_due]);
@@ -392,7 +417,7 @@ export class VendorBillsService {
     await this.timeline.recordChanges(ctx.tenantId, {
       entityType: BILL_ENTITY, entityId: id, moduleKey: 'invoicing', before: b, after,
       fields: { vendor_name: 'Vendor', vendor_reference: 'Bill reference', bill_date: 'Bill date', due_date: 'Due date', payment_terms_days: 'Payment terms (days)',
-        amount_withholding: 'Tax withheld', notes: 'Notes', amount_total: 'Total' },
+        amount_withholding: 'Tax withheld', withholding_rate_id: 'Withholding rate', notes: 'Notes', amount_total: 'Total' },
       actorId: ctx.user?.sub, client: ctx.client,
     });
     await this.changed(ctx, conn, after, 'updated');
@@ -522,28 +547,93 @@ export class VendorBillsService {
     if (problem) throw new BadRequestException(problem);
     const date = dto.payment_date ?? today();
     let name = '';
+    let paymentId: string | null = null;
     try {
       await conn.transaction(async (m) => {
         const [locked] = await m.query(`SELECT amount_residual FROM vendor_bills WHERE id = $1 FOR UPDATE`, [id]);
         const again = billPaymentProblem(dto.amount, locked?.amount_residual ?? 0, b.state);
         if (again) throw new BadRequestException(again);
         name = await this.nextNumber(m, b.company_id ?? null, 'BPAY', date);
-        await m.query(
+        const [pay] = await m.query(
           `INSERT INTO vendor_bill_payments (bill_id, name, payment_date, amount, payment_mode, reference, bank_name, account_number, memo,
                   company_id, branch_id, created_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
           [id, name, date, dto.amount, dto.payment_mode ?? 'Local Bank Transfer', blank(dto.reference), blank(dto.bank_name), blank(dto.account_number),
             blank(dto.memo), b.company_id ?? null, b.branch_id ?? null, ctx.user?.sub ?? null],
         );
+        paymentId = pay?.id ?? null;
         await this.refreshPaid(m, id);
       });
     } catch (e) {
       this.rethrow(e);
     }
+
+    let certWarning: string | null = null;
+    const whtAmount = Number(b.amount_withholding ?? 0);
+    const needsCert = whtAmount > 0 && !b.withholding_certificate_id && paymentId;
+    if (needsCert) {
+      try {
+        const rate = await this.lookupWithholdingRate(conn as unknown as Queryable, b.withholding_rate_id, b.company_id);
+        const cert = await this.certs.create(ctx, {
+          vendor_bill_id: id,
+          bill_payment_id: paymentId!,
+          invoice_irn: b.vendor_invoice_irn ?? '',
+          withhold_type: rate.mor_type ?? 'TWHT',
+          withhold_rate: rate.rate,
+          pre_tax_amount: Number(b.amount_untaxed ?? b.amount_total ?? 0),
+          withholding_amount: whtAmount,
+        });
+        await conn.query(`UPDATE vendor_bills SET withholding_certificate_id = $1 WHERE id = $2`, [cert.id, id]);
+        this.logger.log(`Auto-created withholding certificate ${cert.certificate_number} for bill ${this.label(b)}`);
+      } catch (e) {
+        certWarning = `Withholding certificate could not be created: ${(e as Error).message}`;
+        this.logger.warn(`${certWarning} (bill ${id}, payment ${name})`);
+      }
+    }
+
     const after = await this.findBill(conn, scope, id);
-    await this.record(ctx, id, 'note', `Payment ${name} of ${Number(dto.amount).toFixed(2)} ${b.currency} registered`);
+    await this.record(ctx, id, 'note', `Payment ${name} of ${Number(dto.amount).toFixed(2)} ${b.currency} registered${whtAmount > 0 ? ` (withholding: ${whtAmount.toFixed(2)})` : ''}`);
     await this.changed(ctx, conn, after, 'paid');
-    return this.detail(conn, after);
+    const detail = await this.detail(conn, after);
+    return certWarning ? { ...detail, warning: certWarning } : detail;
+  }
+
+  // ── Withholding helpers ───────────────────────────────────────────────────────
+
+  private async lookupWithholdingRate(conn: Queryable, rateId: string | null | undefined, companyId: string | null): Promise<WithholdingRateInfo & { mor_type: string; id: string | null }> {
+    if (rateId) {
+      const [r] = await conn.query(`SELECT id, rate, goods_threshold, services_threshold, mor_type FROM withholding_tax_rates WHERE id = $1 AND is_active = true`, [rateId]);
+      if (r) return { id: r.id, rate: Number(r.rate), goods_threshold: Number(r.goods_threshold), services_threshold: Number(r.services_threshold), mor_type: String(r.mor_type ?? 'TWHT') };
+    }
+    const [def] = await conn.query(
+      `SELECT id, rate, goods_threshold, services_threshold, mor_type FROM withholding_tax_rates WHERE is_default = true AND is_active = true AND company_id IS NOT DISTINCT FROM $1 LIMIT 1`,
+      [companyId],
+    );
+    if (def) return { id: def.id, rate: Number(def.rate), goods_threshold: Number(def.goods_threshold), services_threshold: Number(def.services_threshold), mor_type: String(def.mor_type ?? 'TWHT') };
+    const [any] = await conn.query(`SELECT id, rate, goods_threshold, services_threshold, mor_type FROM withholding_tax_rates WHERE is_default = true AND is_active = true LIMIT 1`);
+    if (any) return { id: any.id, rate: Number(any.rate), goods_threshold: Number(any.goods_threshold), services_threshold: Number(any.services_threshold), mor_type: String(any.mor_type ?? 'TWHT') };
+    return { id: null, rate: 3, goods_threshold: 20000, services_threshold: 10000, mor_type: 'TWHT' };
+  }
+
+  /** Resolve withholding for a bill: look up the rate then compute from goods/services thresholds. */
+  private async resolveWithholding(
+    conn: Queryable, rateId: string | null | undefined, companyId: string | null,
+    lines: Array<{ display_type?: string | null; pre_tax_value: number | string; product_type?: string | null }>,
+  ): Promise<{ withholding: number; rateId: string | null }> {
+    if (!rateId) return { withholding: 0, rateId: null };
+    const rate = await this.lookupWithholdingRate(conn, rateId, companyId);
+    return { withholding: computeWithholding(rate, lines), rateId: rate.id };
+  }
+
+  /** Lines with product_type joined in, for threshold computation on update without repricing. */
+  private async storedLinesWithProductType(conn: Queryable, billId: string): Promise<Array<{ display_type: string | null; pre_tax_value: number; product_type: string | null }>> {
+    const rows: Row[] = await conn.query(
+      `SELECT l.display_type, l.pre_tax_value, p.product_type
+         FROM vendor_bill_lines l LEFT JOIN products p ON p.id = l.product_id
+        WHERE l.bill_id = $1 ORDER BY l.sequence`,
+      [billId],
+    );
+    return rows.map((r) => ({ display_type: r.display_type, pre_tax_value: Number(r.pre_tax_value), product_type: r.product_type ?? null }));
   }
 
   async cancelPayment(ctx: CatalogContext, paymentId: string, dto: CancelBillPaymentDto = {}) {

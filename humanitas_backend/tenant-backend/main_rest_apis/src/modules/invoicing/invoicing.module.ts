@@ -6,6 +6,8 @@ import { CustomerStoreCreditController, EimsController, InvoicePaymentsControlle
 import { InvoicesService } from './invoices.service';
 import { BillPaymentsController, VendorBillsController } from './vendor-bills.controller';
 import { VendorBillsService } from './vendor-bills.service';
+import { WithholdingCertificatesController } from './withholding-certificates.controller';
+import { WithholdingCertificatesService } from './withholding-certificates.service';
 import { TaxClient } from './tax.client';
 import { EimsService } from './eims/eims.service';
 import { EimsSecrets } from './eims/eims.secrets';
@@ -21,12 +23,12 @@ import { EimsCron } from './eims/eims.cron';
  */
 @Module({
   imports: [DatabaseModule, TypeOrmModule.forFeature([Tenant])],
-  controllers: [InvoicesController, InvoicePaymentsController, InvoicingSettingsController, CustomerStoreCreditController, EimsController, VendorBillsController, BillPaymentsController],
+  controllers: [InvoicesController, InvoicePaymentsController, InvoicingSettingsController, CustomerStoreCreditController, EimsController, VendorBillsController, BillPaymentsController, WithholdingCertificatesController],
   providers: [
-    InvoicesService, VendorBillsService, TaxClient, EimsService, EimsCron,
+    InvoicesService, VendorBillsService, WithholdingCertificatesService, TaxClient, EimsService, EimsCron,
     { provide: EimsSecrets, useFactory: () => new EimsSecrets(process.env) },
     { provide: MorClient, useFactory: () => new MorClient() },
   ],
-  exports: [InvoicesService, VendorBillsService, TaxClient, EimsService],
+  exports: [InvoicesService, VendorBillsService, WithholdingCertificatesService, TaxClient, EimsService],
 })
 export class InvoicingModule {}
