@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, CircleDollarSign, CreditCard, Grid3x3, HandCoins,
-  Keyboard, Minus, Package, Pause, Percent, Play, Plus,
-  RefreshCw, Scale, Search, ShoppingCart, Smartphone, Star, Store, Trash2,
-  UtensilsCrossed, User, X, ScanLine, Maximize2, Minimize2,
+  Keyboard, Minus, Package, Pause, Play, Plus,
+  RefreshCw, Search, ShoppingCart, Smartphone, Star, Store, Trash2,
+  UtensilsCrossed, User, X, ScanLine, Maximize2, Minimize2, Calculator,
 } from 'lucide-react';
 import { BarcodeScanDialog } from '@/components/platform/BarcodeScanDialog';
 import { toast } from 'sonner';
@@ -189,6 +189,24 @@ export default function POSTerminal() {
   const [orderNotes, setOrderNotes] = useState('');
   const [numpadMode, setNumpadMode] = useState<NumpadMode>('qty');
   const [numpadBuffer, setNumpadBuffer] = useState('');
+  // The keypad folds away so the order lines stay visible; open by default only on tall screens, and the
+  // cashier's choice is remembered on this device.
+  const [keypadOpen, setKeypadOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('pos_keypad_open');
+      if (saved !== null) return saved === '1';
+    } catch { /* storage not available */ }
+    return typeof window !== 'undefined' && window.innerHeight >= 900;
+  });
+  const toggleKeypad = () => setKeypadOpen((v) => {
+    try { localStorage.setItem('pos_keypad_open', v ? '0' : '1'); } catch { /* storage not available */ }
+    return !v;
+  });
+  const cartListRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selectedLineIdx < 0) return;
+    cartListRef.current?.querySelector(`[data-cart-line="${selectedLineIdx}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [selectedLineIdx, cart.length]);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [productSearch, setProductSearch] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -519,10 +537,10 @@ export default function POSTerminal() {
     { keys: 'f3', description: 'Order type', group: 'POS', run: cycleOrderType },
     { keys: 'f4', description: 'Hold order', group: 'POS', run: holdOrder },
     { keys: 'f5', description: 'Held orders', group: 'POS', run: () => setHeldDrawerOpen(true) },
-    { keys: 'f6', description: 'Numpad: Qty', group: 'POS', run: () => setNumpadMode('qty') },
-    { keys: 'f7', description: 'Numpad: Discount', group: 'POS', run: () => setNumpadMode('discount') },
-    { keys: 'f8', description: 'Numpad: Price', group: 'POS', run: () => setNumpadMode('price') },
-    ...(isGrocery ? [{ keys: 'f9', description: 'Numpad: Weight', group: 'POS', run: () => setNumpadMode('weight') }] : []),
+    { keys: 'f6', description: 'Numpad: Qty', group: 'POS', run: () => { setNumpadMode('qty'); setKeypadOpen(true); } },
+    { keys: 'f7', description: 'Numpad: Discount', group: 'POS', run: () => { setNumpadMode('discount'); setKeypadOpen(true); } },
+    { keys: 'f8', description: 'Numpad: Price', group: 'POS', run: () => { setNumpadMode('price'); setKeypadOpen(true); } },
+    ...(isGrocery ? [{ keys: 'f9', description: 'Numpad: Weight', group: 'POS', run: () => { setNumpadMode('weight'); setKeypadOpen(true); } }] : []),
     { keys: 'f10', description: 'Floors/Tables', group: 'POS', run: () => { if (isRestaurant) setFloorView(v => !v); } },
     { keys: 'f12', description: 'New order', group: 'POS', run: newOrder },
     { keys: 'escape', description: 'Clear / Close', group: 'POS', run: () => { setSelectedLineIdx(-1); setNumpadBuffer(''); } },
@@ -807,6 +825,14 @@ export default function POSTerminal() {
             <div className="flex gap-1">
               <Tooltip>
                 <TooltipTrigger asChild>
+                  <Button size="icon-sm" variant={keypadOpen ? 'secondary' : 'ghost'} onClick={toggleKeypad} aria-label={keypadOpen ? 'Hide keypad' : 'Show keypad'} aria-pressed={keypadOpen}>
+                    <Calculator className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{keypadOpen ? 'Hide keypad' : 'Show keypad'} (qty, discount, price)</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
                   <Button size="icon-sm" variant="ghost" onClick={holdOrder} aria-label="Hold order" title={shortcutHint('Hold', 'f4')}>
                     <Pause className="h-4 w-4" />
                   </Button>
@@ -824,8 +850,8 @@ export default function POSTerminal() {
             </div>
           </div>
 
-          {/* Cart lines */}
-          <div className="flex-1 overflow-y-auto px-2 py-1">
+          {/* Cart lines: always keeps room (the keypad folds away on short screens) */}
+          <div ref={cartListRef} className="min-h-40 flex-1 overflow-y-auto px-2 py-1">
             {cart.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-gray-400">
                 <ShoppingCart className="h-12 w-12 mb-2 opacity-30" />
@@ -840,9 +866,10 @@ export default function POSTerminal() {
                   return (
                     <div
                       key={line.key}
+                      data-cart-line={idx}
                       onClick={() => setSelectedLineIdx(idx)}
                       className={`flex items-center rounded-lg border-2 p-2 cursor-pointer transition-all ${
-                        isSelected ? 'border-blue-500 bg-blue-50 shadow-md' : 'border-transparent bg-card hover:border-gray-200'
+                        isSelected ? 'border-primary bg-accent shadow-md' : 'border-transparent bg-card hover:border-border'
                       }`}
                     >
                       <div className="flex-1 min-w-0">
@@ -893,128 +920,94 @@ export default function POSTerminal() {
             )}
           </div>
 
-          {/* Totals */}
-          <div className="border-t bg-card px-3 py-2">
-            <div className="space-y-0.5 text-sm">
-              <div className="flex justify-between text-gray-500">
-                <span>Subtotal</span><span>{money(totals.subtotal)} ETB</span>
-              </div>
-              {totals.excise > 0 && (
-                <div className="flex justify-between text-gray-500">
-                  <span>Excise</span><span>{money(totals.excise)} ETB</span>
-                </div>
-              )}
-              {totals.discount > 0 && (
-                <div className="flex justify-between text-orange-600">
-                  <span>Discount</span><span>-{money(totals.discount)} ETB</span>
-                </div>
-              )}
-              {totals.vat > 0 && (
-                <div className="flex justify-between text-gray-500">
-                  <span>VAT 15%</span><span>{money(totals.vat)} ETB</span>
-                </div>
-              )}
-              {totals.tot > 0 && (
-                <div className="flex justify-between text-gray-500">
-                  <span>TOT</span><span>{money(totals.tot)} ETB</span>
-                </div>
-              )}
-              {/* Transaction type badge */}
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-400">{transactionType}</span>
-                <Badge variant="outline" className="text-[10px] h-4 px-1">
-                  {TRANSACTION_TYPE_LABELS[transactionType]?.split('·')[0]?.trim() ?? transactionType}
-                </Badge>
-              </div>
-              <div className="flex justify-between border-t pt-1 text-xl font-black">
-                <span>TOTAL</span>
-                <span>{money(totals.total)} ETB</span>
-              </div>
+          {/* Totals (compact: the cart keeps the room) */}
+          <div className="border-t bg-card px-3 py-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+              <span>Subtotal {money(totals.subtotal)}</span>
+              {totals.excise > 0 && <span>Excise {money(totals.excise)}</span>}
+              {totals.discount > 0 && <span className="text-warning-foreground">Discount −{money(totals.discount)}</span>}
+              {totals.vat > 0 && <span>VAT 15% {money(totals.vat)}</span>}
+              {totals.tot > 0 && <span>TOT {money(totals.tot)}</span>}
+              <Badge variant="outline" className="ml-auto h-4 px-1 text-[10px]">
+                {TRANSACTION_TYPE_LABELS[transactionType]?.split('·')[0]?.trim() ?? transactionType}
+              </Badge>
+            </div>
+            <div className="flex items-baseline justify-between text-xl font-black">
+              <span>TOTAL</span>
+              <span>{money(totals.total)} ETB</span>
             </div>
           </div>
 
-          {/* Numpad */}
-          <div className="border-t bg-card px-3 py-2">
-            {/* Mode buttons */}
-            <div className="mb-2 flex gap-1">
-              {([
-                { mode: 'qty' as NumpadMode, label: 'Qty', key: 'F6', icon: Plus },
-                { mode: 'discount' as NumpadMode, label: 'Disc %', key: 'F7', icon: Percent },
-                { mode: 'price' as NumpadMode, label: 'Price', key: 'F8', icon: CircleDollarSign },
-                ...(isGrocery ? [{ mode: 'weight' as NumpadMode, label: 'Weight', key: 'F9', icon: Scale }] : []),
-              ]).map(({ mode, label, key, icon: Icon }) => (
-                <button
-                  key={mode}
-                  onClick={() => setNumpadMode(mode)}
-                  className={`flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-medium transition-all ${
-                    numpadMode === mode
-                      ? `${theme.accent} ${theme.fg} shadow-md`
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                  title={shortcutHint(label, key.toLowerCase())}
-                >
-                  <Icon className="h-3.5 w-3.5" /> {label}
-                </button>
-              ))}
-            </div>
-
-            {/* Display */}
-            <div className="mb-2 flex items-center rounded-lg border-2 bg-gray-50 px-3 py-1.5 font-mono text-lg">
-              <span className="text-gray-400 text-xs mr-2">
-                {numpadMode === 'qty' ? 'QTY' : numpadMode === 'discount' ? 'DISC%' : numpadMode === 'price' ? 'PRICE' : 'KG'}
-              </span>
-              <span className="flex-1 text-right font-bold">{numpadBuffer || '0'}</span>
-            </div>
-
-            {/* Number grid + Apply */}
-            <div className="grid grid-cols-4 gap-1.5">
-              {['7','8','9','⌫','4','5','6','C','1','2','3','✓','.',0,'00','✓'].map((d, i) => {
-                if (i >= 12 && d === '✓') return null; // only one apply button
-                const isApply = d === '✓';
-                const isClear = d === 'C';
-                const isBackspace = d === '⌫';
-                return (
+          {/* Keypad: hidden by default on short screens, so the order stays visible; the cashier can open it. */}
+          {keypadOpen && (
+            <div className="border-t bg-card px-3 py-2">
+              <div className="mb-1.5 flex items-center gap-1">
+                {([
+                  { mode: 'qty' as NumpadMode, label: 'Qty', key: 'F6' },
+                  { mode: 'discount' as NumpadMode, label: 'Disc %', key: 'F7' },
+                  { mode: 'price' as NumpadMode, label: 'Price', key: 'F8' },
+                  ...(isGrocery ? [{ mode: 'weight' as NumpadMode, label: 'Kg', key: 'F9' }] : []),
+                ]).map(({ mode, label, key }) => (
                   <button
-                    key={`${d}-${i}`}
-                    onClick={() => {
-                      if (isApply) applyNumpad();
-                      else if (isClear) setNumpadBuffer('');
-                      else if (isBackspace) backspace();
-                      else pushDigit(String(d));
-                    }}
-                    className={`flex h-10 items-center justify-center rounded-lg text-base font-bold transition-all active:scale-95 ${
-                      isApply ? `${theme.accent} ${theme.fg}` :
-                      isClear ? 'bg-orange-100 text-orange-700 hover:bg-orange-200' :
-                      isBackspace ? 'bg-red-50 text-red-600 hover:bg-red-100' :
-                      'bg-gray-100 text-gray-900 hover:bg-gray-200'
+                    key={mode}
+                    onClick={() => setNumpadMode(mode)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
+                      numpadMode === mode ? `${theme.accent} ${theme.fg} shadow` : 'bg-muted text-foreground hover:bg-accent'
                     }`}
-                    aria-label={isApply ? 'Apply' : isClear ? 'Clear' : isBackspace ? 'Backspace' : String(d)}
+                    title={shortcutHint(label, key.toLowerCase())}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <div className="ml-auto min-w-20 rounded-md border bg-muted px-2 py-1 text-right font-mono text-base font-bold">
+                  {numpadBuffer || '0'}
+                </div>
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {(['7', '8', '9', '⌫', '4', '5', '6', 'C', '1', '2', '3'] as const).map((d) => (
+                  <button
+                    key={d}
+                    onClick={() => (d === 'C' ? setNumpadBuffer('') : d === '⌫' ? backspace() : pushDigit(d))}
+                    className={`flex h-9 items-center justify-center rounded-md text-base font-bold transition-all active:scale-95 ${
+                      d === 'C' ? 'bg-warning-surface text-warning-foreground' : d === '⌫' ? 'bg-destructive-surface text-destructive' : 'bg-muted text-foreground hover:bg-accent'
+                    }`}
+                    aria-label={d === 'C' ? 'Clear' : d === '⌫' ? 'Backspace' : d}
                   >
                     {d}
                   </button>
-                );
-              }).filter(Boolean)}
-              {/* Apply takes the last cell */}
-              <button
-                onClick={applyNumpad}
-                disabled={selectedLineIdx < 0 || !numpadBuffer}
-                className={`flex h-10 items-center justify-center rounded-lg text-base font-bold transition-all active:scale-95 ${theme.accent} ${theme.fg} disabled:opacity-40`}
-                aria-label="Apply numpad value"
-              >
-                ✓
-              </button>
+                ))}
+                <button
+                  onClick={applyNumpad}
+                  disabled={selectedLineIdx < 0 || !numpadBuffer}
+                  className={`row-span-2 flex items-center justify-center rounded-md text-lg font-bold transition-all active:scale-95 ${theme.accent} ${theme.fg} disabled:opacity-40`}
+                  aria-label="Apply to the selected line"
+                  title="Apply to the selected line"
+                >
+                  ✓
+                </button>
+                {(['.', '0', '00'] as const).map((d) => (
+                  <button
+                    key={d}
+                    onClick={() => pushDigit(d)}
+                    className="flex h-9 items-center justify-center rounded-md bg-muted text-base font-bold text-foreground transition-all hover:bg-accent active:scale-95"
+                    aria-label={d}
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* PAY button */}
-          <div className="border-t p-3">
+          <div className="border-t p-2">
             <button
               onClick={openPayment}
               disabled={cart.length === 0}
-              className={`flex w-full items-center justify-center gap-3 rounded-xl py-4 text-xl font-black transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed ${theme.payBtn} shadow-lg`}
+              className={`flex w-full items-center justify-center gap-3 rounded-xl py-3 text-lg font-black transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed ${theme.payBtn} shadow-lg`}
               title={shortcutHint('Payment', 'f1')}
             >
-              <CreditCard className="h-6 w-6" />
+              <CreditCard className="h-5 w-5" />
               PAY {cart.length > 0 ? `${money(totals.total)} ETB` : ''} (F1)
             </button>
           </div>
