@@ -35,6 +35,14 @@ export class UpdateSettingsDto {
   /** Post documents from other modules automatically. */
   @IsOptional() @IsBoolean()
   auto_post?: boolean;
+
+  /** manual (stock not posted) or perpetual (valued stock moves post to the inventory account). */
+  @IsOptional() @IsIn(['manual', 'perpetual'])
+  inventory_valuation?: 'manual' | 'perpetual';
+
+  /** Stock moves and vendor bills from this date on follow the perpetual rules. */
+  @IsOptional() @IsDateString()
+  inventory_valuation_start?: string;
 }
 
 export class UpdateDefaultsDto {

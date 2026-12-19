@@ -526,6 +526,29 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
   bool _busy = false;
   SyncRunResult? _lastRun;
 
+  bool _stockBusy = false;
+
+  Future<void> _runStockSync() async {
+    setState(() => _stockBusy = true);
+    try {
+      final res = await ref.read(accountingRepositoryProvider).runStockSync();
+      if (!mounted) return;
+      ref.invalidate(accountingStockStatusProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.problems.isEmpty
+            ? 'Stock: ${res.posted} posted, ${res.reversed} reversed'
+            : 'Stock: ${res.posted} posted; ${res.problems.length} could not be posted (${res.problems.first})')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+      );
+    } finally {
+      if (mounted) setState(() => _stockBusy = false);
+    }
+  }
+
   Future<void> _runSync() async {
     setState(() => _busy = true);
     try {
@@ -579,10 +602,17 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
                     Text('Start date: ${s.startDate ?? '—'}'),
                     Text('Lock date: ${s.lockDate ?? 'Unlocked'}'),
                     Text('Auto-post Invoicing: ${s.autoPost ? 'On' : 'Off'}'),
+                    Text(s.perpetualInventory
+                        ? 'Inventory valuation: Perpetual from ${s.inventoryValuationStart ?? '—'}'
+                        : 'Inventory valuation: Manual (stock is not posted)'),
                   ],
                 ),
               ),
             ),
+            if (s.perpetualInventory) ...[
+              const SizedBox(height: 8),
+              _StockValuationCard(canSync: canSync, busy: _stockBusy, onRun: _runStockSync),
+            ],
             const SizedBox(height: 8),
             Card(
               child: Padding(
@@ -630,6 +660,76 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Inventory valuation in the ledger: what waits, the opening stock and the inventory account check.
+class _StockValuationCard extends ConsumerWidget {
+  const _StockValuationCard({required this.canSync, required this.busy, required this.onRun});
+
+  final bool canSync;
+  final bool busy;
+  final VoidCallback onRun;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(accountingStockStatusProvider);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Inventory valuation', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                if (canSync)
+                  FilledButton.icon(
+                    onPressed: busy ? null : onRun,
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    label: const Text('Post stock'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            status.when(
+              loading: () => const Text('Checking…'),
+              error: (e, _) => Text(e.toString(), style: const TextStyle(color: AppColors.error)),
+              data: (st) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final item in st.items)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text('${item.label}: ${item.toPost} to post · ${item.toReverse} to reverse'),
+                    ),
+                  Text('Waiting for the valuation engine: ${st.waitingValuation} move(s)'),
+                  if (st.openingStart != null)
+                    Text(
+                      'Opening stock on ${st.openingStart}: ${formatEtb(st.openingValue)} · '
+                      '${!st.openingPosted ? 'not posted (post it on the web)' : st.openingUpToDate ? 'posted' : 'out of date (post it again on the web)'}',
+                    ),
+                  if (st.ledgerValue != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        st.matches
+                            ? 'Inventory account matches the stock value (${formatEtb(st.ledgerValue!)})'
+                            : 'Inventory account ${formatEtb(st.ledgerValue!)} · stock ${formatEtb(st.stockValue ?? 0)} · difference ${formatEtb(st.difference ?? 0)}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: st.matches ? AppColors.success : AppColors.warning,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -25,7 +25,7 @@ interface Source {
   /** Rows: id, name, date, version (NULL = must not be in the ledger), company_id, branch_id, partner_id + what lines() needs. */
   sql: string;
   journal(row: Row): string;
-  lines(conn: HookConnection, row: Row, a: Accounts): Promise<EntryLine[]>;
+  lines(conn: HookConnection, row: Row, a: Accounts, settings: AccountingSettingsRow): Promise<EntryLine[]>;
 }
 
 const VERSION = (alias: string, date: string) =>
@@ -68,11 +68,17 @@ const SOURCES: Source[] = [
                  b.vendor_id AS partner_id, b.vendor_id, b.amount_due, b.amount_withholding, b.amount_total
             FROM vendor_bills b`,
     journal: () => 'PUR',
-    async lines(conn, row, a) {
+    async lines(conn, row, a, settings) {
+      // Perpetual inventory: storable products were put in stock (and credited to "goods received
+      // not yet billed") when received, so the bill clears that account instead of an expense.
+      const perpetual = settings.inventory_valuation === 'perpetual' && !!settings.inventory_valuation_start
+        && String(row.date) >= settings.inventory_valuation_start;
       const groups: TaxGroup[] = await conn.query(
-        `SELECT tax_code, SUM(pre_tax_value) AS net, 0 AS excise, SUM(tax_amount) AS tax
-           FROM vendor_bill_lines WHERE bill_id = $1 AND display_type IS NULL GROUP BY tax_code`,
-        [row.id],
+        `SELECT l.tax_code, ($2::boolean AND COALESCE(p.product_type = 'storable', false)) AS stock,
+                SUM(l.pre_tax_value) AS net, 0 AS excise, SUM(l.tax_amount) AS tax
+           FROM vendor_bill_lines l LEFT JOIN products p ON p.id = l.product_id
+          WHERE l.bill_id = $1 AND l.display_type IS NULL GROUP BY 1, 2`,
+        [row.id, perpetual],
       );
       return billLines(row as any, groups, a);
     },
@@ -221,7 +227,7 @@ export class InvoicingAccountService {
         try {
           const accounts = await accountsFor(row.company_id ?? null);
           if (accounts instanceof Error) throw accounts;
-          const lines = await src.lines(conn, row, accounts);
+          const lines = await src.lines(conn, row, accounts, (await settingsFor(row.company_id ?? null))!);
           await conn.transaction((m) => this.ledger.record(m, {
             journalCode: src.journal(row),
             date: day(row.date)!,

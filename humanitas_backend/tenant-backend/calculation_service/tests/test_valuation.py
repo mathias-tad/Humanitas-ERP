@@ -11,7 +11,7 @@ import unittest
 
 from decimal import Decimal
 
-from app.services.valuation_service import ValuationService, avco_average, fifo_consume
+from app.services.valuation_service import ValuationService, avco_average, avco_consume, fifo_consume
 
 
 def d(x):
@@ -68,6 +68,44 @@ class TestAvcoAverage(unittest.TestCase):
 
     def test_zero_quantity_returns_zero_not_error(self):
         self.assertEqual(avco_average([], inbound_qty=0, inbound_value=0), d("0"))
+
+
+class TestAvcoConsumption(unittest.TestCase):
+    def test_goods_leave_at_the_average_and_the_average_holds(self):
+        layers = [
+            {"remaining_qty": d("10"), "remaining_value": d("100")},  # cost 10
+            {"remaining_qty": d("10"), "remaining_value": d("300")},  # cost 30
+        ]
+        layers, consumed, overflow = avco_consume(layers, d("5"))
+        # Average 20: five units cost 100, and what is left still averages 20.
+        self.assertEqual(consumed, d("100.0000"))
+        self.assertEqual(overflow, d("0"))
+        left_q = sum(l["remaining_qty"] for l in layers)
+        left_v = sum(l["remaining_value"] for l in layers)
+        self.assertEqual(left_q, d("15.0000"))
+        self.assertEqual(left_v, d("300.0000"))
+
+    def test_rounding_lands_on_the_last_layer_so_totals_are_exact(self):
+        layers = [
+            {"remaining_qty": d("3"), "remaining_value": d("10")},
+            {"remaining_qty": d("3"), "remaining_value": d("10")},
+            {"remaining_qty": d("3"), "remaining_value": d("10")},
+        ]
+        layers, consumed, _ = avco_consume(layers, d("1"))
+        self.assertEqual(consumed, d("3.3333"))
+        self.assertEqual(sum(l["remaining_value"] for l in layers), d("30") - consumed)
+        self.assertEqual(sum(l["remaining_qty"] for l in layers), d("8"))
+
+    def test_more_than_on_hand_overflows(self):
+        layers = [{"remaining_qty": d("2"), "remaining_value": d("40")}]
+        layers, consumed, overflow = avco_consume(layers, d("5"))
+        self.assertEqual(consumed, d("40"))
+        self.assertEqual(overflow, d("3.0000"))
+        self.assertEqual(layers[0]["remaining_qty"], d("0"))
+
+    def test_nothing_open(self):
+        _, consumed, overflow = avco_consume([], d("4"))
+        self.assertEqual((consumed, overflow), (d("0"), d("4.0000")))
 
 
 class TestRounding(unittest.TestCase):

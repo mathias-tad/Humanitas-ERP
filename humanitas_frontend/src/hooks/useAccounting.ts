@@ -62,6 +62,16 @@ export const DEFAULT_ACCOUNT_LABELS: Record<string, string> = {
   bank: 'Bank Account',
   mobile_money: 'Mobile Money (Telebirr / M-Pesa)',
   store_credit: 'Customer Store Credit Liability',
+  customer_credit: 'Customer Advances and Store Credit',
+  income_tax_withheld_receivable: 'Income Tax Withheld by Customers',
+  suspense: 'Suspense',
+  retained_earnings: 'Retained Earnings',
+  current_year_earnings: 'Current Year Earnings',
+  stock_valuation: 'Inventory (stock valuation)',
+  stock_input: 'Goods Received Not Yet Billed',
+  cogs: 'Cost of Goods Sold',
+  stock_adjustment: 'Inventory Adjustments and Scrap',
+  price_difference: 'Purchase Price Differences',
 };
 
 export interface AccountingDefaultItem {
@@ -79,6 +89,8 @@ export interface AccountingSettings {
   fiscal_year_end_month?: number;
   fiscal_year_end_day?: number;
   auto_post?: boolean;
+  inventory_valuation?: 'manual' | 'perpetual';
+  inventory_valuation_start?: string | null;
   chart_company_id?: string | null;
   defaults?: AccountingDefaultItem[];
 }
@@ -418,6 +430,28 @@ export function comparisonRange(range: { from: string; to: string }, mode: PlCom
 /** The same date one year earlier, for the balance sheet comparison. */
 export const oneYearEarlier = (d: string) => shiftYear(d, -1);
 
+// ── Inventory valuation in the ledger (stock_account bridge) ───────────────────────────
+export interface StockAccountingStatus {
+  configured: boolean;
+  company_id?: string | null;
+  inventory_valuation?: 'manual' | 'perpetual';
+  inventory_valuation_start?: string | null;
+  /** Stock has been posted: the start date can no longer change. */
+  start_locked?: boolean;
+  sources?: { model: string; label: string }[];
+  pending?: Record<string, { to_post: number; to_reverse: number }>;
+  waiting_valuation?: number;
+  opening?: { start: string; value: string; entry_id: string | null; entry_name: string | null; up_to_date: boolean } | null;
+  check?: { ledger: string; stock: string; difference: string; matches: boolean } | null;
+}
+export interface StockSyncRunResult {
+  posted: number;
+  reversed: number;
+  waiting_valuation: number;
+  pending: Record<string, { to_post: number; to_reverse: number }>;
+  problems: { model: string; id: string; name: string | null; problem: string }[];
+}
+
 // ── Queries & Mutations ───────────────────────────────────────────────────────────────
 
 function useInvalidateAccounting() {
@@ -450,6 +484,8 @@ export function useUpdateAccountingSettings() {
       fiscal_year_end_month?: number;
       fiscal_year_end_day?: number;
       auto_post?: boolean;
+      inventory_valuation?: 'manual' | 'perpetual';
+      inventory_valuation_start?: string;
     }) => api.patch<AccountingSettings>('/accounting/settings', body),
     onSuccess: invalidate,
   });
@@ -678,4 +714,29 @@ export function downloadProfitAndLossCsv(params: { from: string; to: string; com
 
 export function downloadBalanceSheetCsv(params: { as_of: string; compare_as_of?: string | null }) {
   return downloadCsv(`/accounting/reports/balance-sheet/export.csv${toQueryString({ as_of: params.as_of, compare_as_of: params.compare_as_of || undefined })}`, 'balance-sheet.csv');
+}
+
+export function useStockAccountingStatus(enabled = true) {
+  return useQuery({
+    queryKey: ['accounting', 'stock-status', ...scopeKey()],
+    queryFn: () => api.get<StockAccountingStatus>('/accounting/stock/status'),
+    enabled,
+  });
+}
+
+export function useRunStockSync() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: () => api.post<StockSyncRunResult>('/accounting/stock/sync', {}),
+    onSuccess: invalidate,
+  });
+}
+
+export function usePostOpeningStock() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (body: { counterpart_account_id?: string }) =>
+      api.post<{ entry_id: string | null; value: string; posted: boolean }>('/accounting/stock/opening', body),
+    onSuccess: invalidate,
+  });
 }

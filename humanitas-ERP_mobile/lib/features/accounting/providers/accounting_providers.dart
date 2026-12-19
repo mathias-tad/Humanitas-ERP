@@ -47,3 +47,7 @@ final accountingProfitLossProvider = FutureProvider.autoDispose
 final accountingBalanceSheetProvider = FutureProvider.autoDispose.family<FinancialStatement, String>((ref, asOf) {
   return ref.watch(accountingRepositoryProvider).balanceSheet(asOf: asOf);
 });
+
+final accountingStockStatusProvider = FutureProvider.autoDispose<StockAccountingStatus>((ref) {
+  return ref.watch(accountingRepositoryProvider).getStockStatus();
+});

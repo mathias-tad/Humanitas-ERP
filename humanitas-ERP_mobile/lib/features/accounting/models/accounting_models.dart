@@ -14,18 +14,28 @@ class AccountingSettings {
   final String? lockDate;
   final bool autoPost;
 
+  /// 'manual' (stock is not posted) or 'perpetual' (valued stock moves post from [inventoryValuationStart]).
+  final String inventoryValuation;
+  final String? inventoryValuationStart;
+
   const AccountingSettings({
     this.configured = false,
     this.startDate,
     this.lockDate,
     this.autoPost = true,
+    this.inventoryValuation = 'manual',
+    this.inventoryValuationStart,
   });
+
+  bool get perpetualInventory => inventoryValuation == 'perpetual';
 
   factory AccountingSettings.fromJson(Map<String, dynamic> j) => AccountingSettings(
         configured: j['configured'] == true,
         startDate: _s(j['start_date']),
         lockDate: _s(j['lock_date']),
         autoPost: j['auto_post'] != false,
+        inventoryValuation: j['inventory_valuation']?.toString() == 'perpetual' ? 'perpetual' : 'manual',
+        inventoryValuationStart: _s(j['inventory_valuation_start']),
       );
 }
 
@@ -66,6 +76,65 @@ class SyncStatus {
       ));
     }
     return SyncStatus(items: list);
+  }
+}
+
+/// Inventory valuation in the ledger (/accounting/stock/status).
+class StockAccountingStatus {
+  final List<SyncPendingCount> items;
+  final int waitingValuation;
+  final String? openingStart;
+  final double openingValue;
+  final bool openingPosted;
+  final bool openingUpToDate;
+  final double? ledgerValue;
+  final double? stockValue;
+  final double? difference;
+  final bool matches;
+
+  const StockAccountingStatus({
+    this.items = const [],
+    this.waitingValuation = 0,
+    this.openingStart,
+    this.openingValue = 0,
+    this.openingPosted = false,
+    this.openingUpToDate = false,
+    this.ledgerValue,
+    this.stockValue,
+    this.difference,
+    this.matches = true,
+  });
+
+  factory StockAccountingStatus.fromJson(Map<String, dynamic> j) {
+    final labels = <String, String>{};
+    if (j['sources'] is List) {
+      for (final s in (j['sources'] as List).whereType<Map>()) {
+        labels[s['model']?.toString() ?? ''] = s['label']?.toString() ?? '';
+      }
+    }
+    final pending = j['pending'] is Map ? j['pending'] as Map : const {};
+    final opening = j['opening'] is Map ? j['opening'] as Map : null;
+    final check = j['check'] is Map ? j['check'] as Map : null;
+    return StockAccountingStatus(
+      items: [
+        for (final e in pending.entries)
+          SyncPendingCount(
+            model: e.key.toString(),
+            label: labels[e.key.toString()] ?? e.key.toString(),
+            toPost: int.tryParse((e.value is Map ? e.value['to_post'] : 0)?.toString() ?? '0') ?? 0,
+            toReverse: int.tryParse((e.value is Map ? e.value['to_reverse'] : 0)?.toString() ?? '0') ?? 0,
+          ),
+      ],
+      waitingValuation: int.tryParse(j['waiting_valuation']?.toString() ?? '0') ?? 0,
+      openingStart: opening == null ? null : _s(opening['start']),
+      openingValue: opening == null ? 0 : _d(opening['value']),
+      openingPosted: opening != null && opening['entry_id'] != null,
+      openingUpToDate: opening != null && opening['up_to_date'] == true,
+      ledgerValue: check == null ? null : _d(check['ledger']),
+      stockValue: check == null ? null : _d(check['stock']),
+      difference: check == null ? null : _d(check['difference']),
+      matches: check == null || check['matches'] == true,
+    );
   }
 }
 

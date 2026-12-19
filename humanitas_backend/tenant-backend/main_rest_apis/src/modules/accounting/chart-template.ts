@@ -31,6 +31,7 @@ export const ET_CHART: TemplateAccount[] = [
   { code: '1990', name: 'Suspense', type: 'asset_current' },
   // Liabilities
   { code: '2100', name: 'Accounts payable', type: 'liability_payable', reconcile: true },
+  { code: '2150', name: 'Goods received not yet billed', type: 'liability_current', reconcile: true },
   { code: '2200', name: 'VAT payable (output VAT)', type: 'liability_current' },
   { code: '2210', name: 'Turnover tax payable', type: 'liability_current' },
   { code: '2220', name: 'Excise tax payable', type: 'liability_current' },
@@ -52,6 +53,8 @@ export const ET_CHART: TemplateAccount[] = [
   { code: '4900', name: 'Other income', type: 'income_other' },
   // Cost of revenue and expenses
   { code: '5100', name: 'Cost of goods sold', type: 'expense_direct_cost' },
+  { code: '5150', name: 'Inventory adjustments and scrap', type: 'expense_direct_cost' },
+  { code: '5160', name: 'Purchase price differences', type: 'expense_direct_cost' },
   { code: '6100', name: 'Purchases and general expenses', type: 'expense' },
   { code: '6200', name: 'Salaries and wages', type: 'expense' },
   { code: '6210', name: 'Pension contribution (employer)', type: 'expense' },
@@ -84,6 +87,12 @@ export const DEFAULT_ACCOUNT_KEYS = {
   suspense: '1990',
   retained_earnings: '3200',
   current_year_earnings: '3900',
+  // Inventory valuation (stock_account bridge; used when perpetual valuation is on).
+  stock_valuation: '1200',
+  stock_input: '2150',
+  cogs: '5100',
+  stock_adjustment: '5150',
+  price_difference: '5160',
 } as const;
 export type DefaultAccountKey = keyof typeof DEFAULT_ACCOUNT_KEYS;
 export const DEFAULT_ACCOUNT_KEY_LIST = Object.keys(DEFAULT_ACCOUNT_KEYS) as DefaultAccountKey[];
@@ -103,4 +112,5 @@ export const ET_JOURNALS: TemplateJournal[] = [
   { code: 'BNK', name: 'Bank', type: 'bank', account: '1020' },
   { code: 'MOB', name: 'Mobile money', type: 'bank', account: '1030' },
   { code: 'MISC', name: 'Miscellaneous operations', type: 'general' },
+  { code: 'STJ', name: 'Inventory valuation', type: 'general', account: '1200' },
 ];

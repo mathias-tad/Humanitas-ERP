@@ -224,4 +224,31 @@ void main() {
     expect(find.text('Profit for the period'), findsOneWidget);
     expect(find.text('Nothing in this section.'), findsOneWidget);
   });
+
+  test('StockAccountingStatus and perpetual settings are read from the API', () {
+    final s = AccountingSettings.fromJson({'configured': true, 'inventory_valuation': 'perpetual', 'inventory_valuation_start': '2026-12-10'});
+    expect(s.perpetualInventory, isTrue);
+    expect(s.inventoryValuationStart, '2026-12-10');
+    expect(AccountingSettings.fromJson({'configured': true}).perpetualInventory, isFalse);
+
+    final st = StockAccountingStatus.fromJson({
+      'sources': [
+        {'model': 'stock_move', 'label': 'Stock moves'},
+      ],
+      'pending': {
+        'stock_move': {'to_post': 3, 'to_reverse': 1},
+      },
+      'waiting_valuation': 2,
+      'opening': {'start': '2026-12-10', 'value': '500.00', 'entry_id': 'e1', 'up_to_date': true},
+      'check': {'ledger': '1060.00', 'stock': '1060.00', 'difference': '0.00', 'matches': true},
+    });
+    expect(st.items.single.label, 'Stock moves');
+    expect(st.items.single.toPost, 3);
+    expect(st.waitingValuation, 2);
+    expect(st.openingValue, 500);
+    expect(st.openingPosted && st.openingUpToDate, isTrue);
+    expect(st.matches, isTrue);
+    expect(st.ledgerValue, 1060);
+    expect(StockAccountingStatus.fromJson({'check': {'ledger': '10', 'stock': '5', 'difference': '5', 'matches': false}}).matches, isFalse);
+  });
 }

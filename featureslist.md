@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 88 | 18 | 70 | 20% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 90 | 21 | 69 | 23% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 71 | 71 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1516** | **778** | **738** | **51%** |
+| **TOTAL** | **1518** | **781** | **737** | **51%** |
 
 ---
 
@@ -642,21 +642,23 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Recurring Journal Entries (e.g. monthly depreciation, prepaid rent amortization).
   - [ ] Automated sub-ledger journal generation triggered by:
     - [x] Sales Invoices (Debit AR, Credit Sales Revenue, Credit Tax Payable)
-    - [ ] Delivery Notes / COGS (Debit Cost of Goods Sold, Credit Inventory Asset)
+    - [x] Delivery Notes / COGS (Debit Cost of Goods Sold, Credit Inventory Asset), with perpetual inventory valuation on
     - [x] Vendor Bills (Debit Expense / Asset, Debit Tax Input, Credit AP)
     - [ ] POS Daily Z-Reports (Debit Cash / Bank / Payment Clearing, Credit POS Revenue)
     - [ ] Payroll Pay Runs (Debit Salary Expense, Credit Bank, Credit Tax / Pension Payable)
     - [ ] Fixed Asset Depreciation (Debit Depreciation Expense, Credit Accumulated Depreciation)
-    - [ ] Inventory valuation moves: receipts, stocktake and manual adjustments (Debit/Credit Inventory Asset against Inventory Gain/Loss), scrap (Scrap Expense), goods in transit (Inventory in Transit), standard-cost and landed-cost variances
+    - [x] Inventory valuation moves: receipts and returns to vendors (against Goods received not yet billed), returns from customers, stocktake and manual adjustments and scrap (Inventory adjustments and scrap), standard-cost purchase price differences; opening stock entry and a check of the inventory account against the stock value
+    - [ ] Goods in transit on their own account (Inventory in Transit) and landed-cost variances
     - [ ] Fleet costs and rentals: fuel, charging, maintenance and fines (Vehicle Expense per vehicle as an analytic account), rental invoices and deposits (Rental Revenue, Customer Deposits)
     - [ ] Agriculture: input and feed consumption per field, herd or flock (Work in Progress / Biological Assets), harvests and milk to stock, biological-asset fair-value changes (IAS 41)
     - [ ] Expenses, purchase receipts, manufacturing orders (WIP, overhead absorption) and every future module through the same bridge rule (Part B)
 - [x] **Ledger core and the Invoicing bridge** (server and API; the web and app screens come next):
-  - [x] Ethiopian chart of accounts template (42 accounts in IFRS statement groups), journals (sales, purchases, cash, bank, mobile money, miscellaneous) and default accounts, set up for one company or shared by all.
+  - [x] Ethiopian chart of accounts template (45 accounts in IFRS statement groups), journals (sales, purchases, cash, bank, mobile money, miscellaneous) and default accounts, set up for one company or shared by all.
   - [x] Ledger guarded by the database: an entry posts only when balanced with two lines or more; posted entries and their lines never change (corrections are reversals); nothing posts on or before the lock date.
   - [x] Entry numbers per journal and year (SAL/2026/00001); manual entries go draft, post, reverse.
   - [x] Invoices, credit notes, vendor bills and payments (cash, bank, Telebirr/M-Pesa, store credit) posted automatically from a start date, once each; a document reset, cancelled or changed is reversed and posted again; a document whose total does not match its lines is reported and never posted; a document in a locked period goes to the first open day.
   - [x] Trial balance (income and expenses restart each fiscal year, ending 7 July by default, earlier results shown in equity), general ledger with running balance, customer and vendor balances; CSV export.
+  - [x] Inventory valuation in the ledger (stock_account bridge): manual or perpetual from a start date; each valued stock move posts once in the STJ journal at the cost the valuation engine gave it (FIFO, AVCO at the average, standard); vendor bills of storable products clear Goods received not yet billed; moves the engine missed are sent to it again; web and mobile.
 - [ ] **Fixed Asset Management & Depreciation Engine (`/accounting/assets`)**:
   - [ ] Fixed Asset Registry (Machinery, Vehicles, IT Hardware, Buildings, Furniture) with QR asset tagging.
   - [ ] Depreciation methods computed via Python Calculation Engine:

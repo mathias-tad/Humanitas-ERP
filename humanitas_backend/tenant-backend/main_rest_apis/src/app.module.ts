@@ -76,6 +76,7 @@ import { FleetInvoicingModule } from './modules/fleet-invoicing/fleet-invoicing.
 import { ModuleNotificationsModule } from './modules/module-notifications/module-notifications.module';
 import { AccountingModule } from './modules/accounting/accounting.module';
 import { InvoicingAccountModule } from './modules/invoicing-account/invoicing-account.module';
+import { StockAccountModule } from './modules/stock-account/stock-account.module';
 import { ModuleSubscriptionGuard } from './modules/auth/guards/module-subscription.guard';
 import * as dns from 'dns';
 
@@ -226,6 +227,7 @@ dns.setDefaultResultOrder('ipv4first');
     // Accounting: chart, journals, entries, reports; Invoicing documents posted by the bridge (featureslist §6)
     AccountingModule,
     InvoicingAccountModule,
+    StockAccountModule,
     PublicSupportModule,
     // Fleet Management: vehicles, drivers, GPS, fuel, maintenance, rental (featureslist)
     FleetModule,

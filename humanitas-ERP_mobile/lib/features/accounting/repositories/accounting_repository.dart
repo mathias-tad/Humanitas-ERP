@@ -55,6 +55,24 @@ class AccountingRepository {
     }
   }
 
+  Future<StockAccountingStatus> getStockStatus() async {
+    try {
+      final res = await _apiClient.dio.get('/accounting/stock/status');
+      return StockAccountingStatus.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the inventory valuation status');
+    }
+  }
+
+  Future<SyncRunResult> runStockSync() async {
+    try {
+      final res = await _apiClient.dio.post('/accounting/stock/sync', data: const <String, dynamic>{});
+      return SyncRunResult.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not post waiting stock moves');
+    }
+  }
+
   Future<List<AccountRow>> listAccounts({String q = '', String active = 'active'}) async {
     try {
       final res = await _apiClient.dio.get('/accounting/accounts', queryParameters: {

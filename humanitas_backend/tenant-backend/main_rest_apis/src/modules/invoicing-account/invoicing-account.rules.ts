@@ -10,6 +10,8 @@
  *   Cr Turnover tax payable       tax of TOT2 / TOT10 lines
  * Vendor bill:
  *   Dr Expense                    lines before tax, plus turnover tax (not recoverable)
+ *   Dr Goods received not billed  instead of Expense for storable products, when inventory is
+ *                                 valued perpetually (the receipt credited it; stock_account bridge)
  *   Dr VAT receivable             VAT of VAT15 lines
  *   Cr Payable                    amount due (total less tax withheld at source)
  *   Cr Withholding tax payable    tax withheld at source
@@ -23,6 +25,8 @@ export type Accounts = Record<DefaultAccountKey, string>;
 
 export interface TaxGroup {
   tax_code: string | null;
+  /** Bills: the lines are storable products and inventory is valued perpetually. */
+  stock?: boolean;
   net: number | string;
   excise: number | string;
   tax: number | string;
@@ -90,8 +94,10 @@ export function billLines(doc: BillDoc, groups: TaxGroup[], a: Accounts): EntryL
     throw new UnbalancedDocument(
       `${doc.name}: total ${fromCents(due + withheld)} differs from its lines ${fromCents(net + vat + otherTax)}`);
   }
+  const stock = groups.filter((g) => g.stock).reduce((s, g) => s + cents(g.net), 0);
   return [
-    line(a.expense, net + otherTax, doc.name, p),
+    line(a.stock_input, stock, `${doc.name} goods received`, p),
+    line(a.expense, net - stock + otherTax, doc.name, p),
     line(a.vat_input, vat, `${doc.name} VAT 15%`, p, 'VAT15'),
     line(a.payable, -due, doc.name, p),
     line(a.withholding_payable, -withheld, `${doc.name} tax withheld`, p),

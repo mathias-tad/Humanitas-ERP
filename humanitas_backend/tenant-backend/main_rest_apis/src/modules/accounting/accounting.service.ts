@@ -7,7 +7,7 @@ import {
 } from '../../common/records/record-scope';
 import { ACCOUNT_TYPE_LABELS, entryProblem, normalizeLines, type EntryLine } from './accounting.rules';
 import { DEFAULT_ACCOUNT_KEYS, DEFAULT_ACCOUNT_KEY_LIST, ET_CHART, ET_JOURNALS, type DefaultAccountKey } from './chart-template';
-import { LedgerService } from './ledger.service';
+import { LedgerService, booksCondition } from './ledger.service';
 import type {
   CreateAccountDto, CreateEntryDto, CreateJournalDto, ListAccountsQueryDto, ListEntriesQueryDto, ReverseEntryDto, SetupAccountingDto,
   UpdateAccountDto, UpdateDefaultsDto, UpdateEntryDto, UpdateJournalDto, UpdateSettingsDto,
@@ -52,36 +52,44 @@ export class AccountingService {
     const companyId = this.companyOf(scope, dto.company_id ?? null);
     const start = (dto.start_date ?? today()).slice(0, 10);
     await conn.transaction(async (m) => {
-      for (const a of ET_CHART) {
-        await m.query(
-          `INSERT INTO account_accounts (code, name, account_type, reconcile, company_id, created_by)
-           VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
-          [a.code, a.name, a.type, a.reconcile ?? false, companyId, ctx.user?.sub ?? null],
-        );
-      }
-      const accounts: Row[] = await m.query(`SELECT id, code FROM account_accounts WHERE company_id IS NOT DISTINCT FROM $1`, [companyId]);
-      const byCode = new Map(accounts.map((a) => [a.code, a.id]));
-      for (const j of ET_JOURNALS) {
-        await m.query(
-          `INSERT INTO account_journals (code, name, journal_type, default_account_id, company_id)
-           VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
-          [j.code, j.name, j.type, j.account ? byCode.get(j.account) ?? null : null, companyId],
-        );
-      }
-      for (const key of DEFAULT_ACCOUNT_KEY_LIST) {
-        const id = byCode.get(DEFAULT_ACCOUNT_KEYS[key]);
-        if (!id) continue;
-        await m.query(
-          `INSERT INTO account_defaults (key, account_id, company_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
-          [key, id, companyId],
-        );
-      }
+      await this.ensureTemplate(m, companyId, ctx.user?.sub ?? null);
       await m.query(
         `INSERT INTO account_settings (start_date, company_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
         [start, companyId],
       );
     });
     return this.getSettings(ctx, companyId);
+  }
+
+  /**
+   * Adds what the template has and the chart lacks: accounts (by code), journals and default
+   * accounts. Never changes or removes what is there. Safe to run again.
+   */
+  private async ensureTemplate(m: Queryable, companyId: string | null, userId: string | null) {
+    for (const a of ET_CHART) {
+      await m.query(
+        `INSERT INTO account_accounts (code, name, account_type, reconcile, company_id, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+        [a.code, a.name, a.type, a.reconcile ?? false, companyId, userId],
+      );
+    }
+    const accounts: Row[] = await m.query(`SELECT id, code FROM account_accounts WHERE company_id IS NOT DISTINCT FROM $1`, [companyId]);
+    const byCode = new Map(accounts.map((a) => [a.code, a.id]));
+    for (const j of ET_JOURNALS) {
+      await m.query(
+        `INSERT INTO account_journals (code, name, journal_type, default_account_id, company_id)
+         VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+        [j.code, j.name, j.type, j.account ? byCode.get(j.account) ?? null : null, companyId],
+      );
+    }
+    for (const key of DEFAULT_ACCOUNT_KEY_LIST) {
+      const id = byCode.get(DEFAULT_ACCOUNT_KEYS[key]);
+      if (!id) continue;
+      await m.query(
+        `INSERT INTO account_defaults (key, account_id, company_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+        [key, id, companyId],
+      );
+    }
   }
 
   async getSettings(ctx: CatalogContext, companyId?: string | null) {
@@ -103,20 +111,49 @@ export class AccountingService {
     const s = await this.ledger.settings(conn, companyId);
     if (!s || (s.company_id ?? null) !== companyId) throw new NotFoundException('Set up Accounting for this company first');
     if (dto.lock_date && dto.lock_date > today()) throw new BadRequestException('The lock date cannot be in the future');
-    await conn.query(
-      `UPDATE account_settings SET
-         start_date = COALESCE($2, start_date),
-         lock_date = CASE WHEN $3::boolean THEN $4::date ELSE lock_date END,
-         fiscal_year_end_month = COALESCE($5, fiscal_year_end_month),
-         fiscal_year_end_day = COALESCE($6, fiscal_year_end_day),
-         auto_post = COALESCE($7, auto_post),
-         updated_at = now()
-       WHERE id = $1`,
-      [
-        s.id, dto.start_date ?? null, dto.lock_date !== undefined, dto.lock_date ?? null,
-        dto.fiscal_year_end_month ?? null, dto.fiscal_year_end_day ?? null, dto.auto_post ?? null,
-      ],
-    );
+    const perpetual = dto.inventory_valuation === 'perpetual' && s.inventory_valuation !== 'perpetual';
+    const valuationStart = (dto.inventory_valuation_start ?? (perpetual ? s.inventory_valuation_start ?? today() : null))?.slice(0, 10) ?? null;
+    if (valuationStart && valuationStart < s.start_date) {
+      throw new BadRequestException(`Inventory valuation cannot start before the accounting start date (${s.start_date})`);
+    }
+    if (valuationStart && s.lock_date && valuationStart <= s.lock_date) {
+      throw new BadRequestException(`Inventory valuation cannot start in the locked period (up to ${s.lock_date})`);
+    }
+    if (valuationStart && s.inventory_valuation_start && valuationStart !== s.inventory_valuation_start) {
+      // Stock posted from the old date would be counted twice (or never) from a new one.
+      const books = booksCondition('e', companyId, 1);
+      const [live] = await conn.query(
+        `SELECT count(*)::int AS n FROM journal_entries e
+          WHERE e.source_model IN ('stock_move', 'stock_price_difference', 'stock_opening') AND e.state = 'posted'
+            AND e.reversed_entry_id IS NULL AND e.reversed_by_id IS NULL AND ${books.sql}`,
+        books.params,
+      );
+      if (live?.n) {
+        throw new BadRequestException(`Stock has already been posted from ${s.inventory_valuation_start}; the inventory valuation start date can no longer change`);
+      }
+    }
+    await conn.transaction(async (m) => {
+      // Turning perpetual valuation on: make sure the chart has the inventory accounts, the STJ
+      // journal and their default accounts (a chart set up earlier, or edited, may lack them).
+      if (perpetual) await this.ensureTemplate(m, await this.ledger.chartCompany(m, companyId), ctx.user?.sub ?? null);
+      await m.query(
+        `UPDATE account_settings SET
+           start_date = COALESCE($2, start_date),
+           lock_date = CASE WHEN $3::boolean THEN $4::date ELSE lock_date END,
+           fiscal_year_end_month = COALESCE($5, fiscal_year_end_month),
+           fiscal_year_end_day = COALESCE($6, fiscal_year_end_day),
+           auto_post = COALESCE($7, auto_post),
+           inventory_valuation = COALESCE($8, inventory_valuation),
+           inventory_valuation_start = COALESCE($9::date, inventory_valuation_start),
+           updated_at = now()
+         WHERE id = $1`,
+        [
+          s.id, dto.start_date ?? null, dto.lock_date !== undefined, dto.lock_date ?? null,
+          dto.fiscal_year_end_month ?? null, dto.fiscal_year_end_day ?? null, dto.auto_post ?? null,
+          dto.inventory_valuation ?? null, valuationStart,
+        ],
+      );
+    });
     return this.getSettings(ctx, companyId);
   }
 

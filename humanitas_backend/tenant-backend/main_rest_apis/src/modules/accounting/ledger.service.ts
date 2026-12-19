@@ -26,7 +26,24 @@ export interface AccountingSettingsRow {
   fiscal_year_end_month: number;
   fiscal_year_end_day: number;
   auto_post: boolean;
+  /** manual: stock is not posted; perpetual: valued stock moves post from inventory_valuation_start. */
+  inventory_valuation?: 'manual' | 'perpetual';
+  inventory_valuation_start?: string | null;
   company_id: string | null;
+}
+
+/**
+ * SQL condition: the rows of `alias` that belong to the books of the settings of `companyId`. A
+ * company with its own settings row has its own books; the shared settings (company NULL) cover
+ * every row without a company and every company without its own settings. `param` is the
+ * placeholder number of companyId (only used for a company's own books).
+ */
+export function booksCondition(alias: string, companyId: string | null, param: number): { sql: string; params: unknown[] } {
+  if (companyId) return { sql: `${alias}.company_id = $${param}`, params: [companyId] };
+  return {
+    sql: `(${alias}.company_id IS NULL OR ${alias}.company_id NOT IN (SELECT company_id FROM account_settings WHERE company_id IS NOT NULL))`,
+    params: [],
+  };
 }
 
 const day = (v: unknown) => (v ? (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10) : null);
@@ -42,13 +59,16 @@ export class LedgerService {
   /** The settings of a company, else the shared ones, else null (Accounting not set up). */
   async settings(conn: Queryable, companyId: string | null): Promise<AccountingSettingsRow | null> {
     const rows: Row[] = await conn.query(
-      `SELECT *, start_date::text AS start_date, lock_date::text AS lock_date FROM account_settings WHERE company_id IS NOT DISTINCT FROM $1 OR company_id IS NULL
+      `SELECT *, start_date::text AS start_date, lock_date::text AS lock_date, inventory_valuation_start::text AS inventory_valuation_start FROM account_settings WHERE company_id IS NOT DISTINCT FROM $1 OR company_id IS NULL
         ORDER BY (company_id IS NULL) LIMIT 1`,
       [companyId],
     );
     const s = rows[0];
     if (!s) return null;
-    return { ...s, start_date: day(s.start_date) as string, lock_date: day(s.lock_date) } as AccountingSettingsRow;
+    return {
+      ...s, start_date: day(s.start_date) as string, lock_date: day(s.lock_date),
+      inventory_valuation: s.inventory_valuation ?? 'manual', inventory_valuation_start: day(s.inventory_valuation_start),
+    } as AccountingSettingsRow;
   }
 
   /** Which chart a company uses: its own when it has accounts, else the shared one. */

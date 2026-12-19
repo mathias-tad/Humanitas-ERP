@@ -1,0 +1,88 @@
+import { cents } from '../accounting/accounting.rules';
+import { DEFAULT_ACCOUNT_KEYS, ET_CHART, ET_JOURNALS } from '../accounting/chart-template';
+import { billLines, type Accounts } from '../invoicing-account/invoicing-account.rules';
+import {
+  counterpartOf, isValuedMove, moveLines, openingLines, priceDifferenceLines, valuationCheck, type StockAccounts,
+} from './stock-account.rules';
+
+const A = Object.fromEntries(Object.keys(DEFAULT_ACCOUNT_KEYS).map((k) => [k, `acc-${k}`])) as unknown as Accounts;
+const S = A as unknown as StockAccounts;
+const net = (lines: { account_id: string; debit: number; credit: number }[], key: string) =>
+  lines.filter((l) => l.account_id === `acc-${key}`).reduce((s, l) => s + cents(l.debit) - cents(l.credit), 0) / 100;
+
+describe('Stock accounting rules', () => {
+  it('finds the account on the other side of the inventory account', () => {
+    // A receipt's vendor side is empty; a delivery's customer side is empty.
+    expect(counterpartOf({ from_usage: null, to_usage: 'internal', transfer_type: 'receipt', move_type: 'receipt' })).toBe('stock_input');
+    expect(counterpartOf({ from_usage: 'internal', to_usage: null, transfer_type: 'delivery', move_type: 'delivery' })).toBe('cogs');
+    expect(counterpartOf({ from_usage: 'internal', to_usage: null, transfer_type: 'return_out', move_type: 'return' })).toBe('stock_input');
+    expect(counterpartOf({ from_usage: null, to_usage: 'internal', transfer_type: 'return_in', move_type: 'return' })).toBe('cogs');
+    // Locations named by their usage.
+    expect(counterpartOf({ from_usage: 'supplier', to_usage: 'internal', transfer_type: null, move_type: 'receipt' })).toBe('stock_input');
+    expect(counterpartOf({ from_usage: 'internal', to_usage: 'customer', transfer_type: null, move_type: 'delivery' })).toBe('cogs');
+    expect(counterpartOf({ from_usage: 'internal', to_usage: 'scrap', transfer_type: null, move_type: 'scrap' })).toBe('stock_adjustment');
+    expect(counterpartOf({ from_usage: 'inventory', to_usage: 'internal', transfer_type: null, move_type: 'adjustment' })).toBe('stock_adjustment');
+    expect(counterpartOf({ from_usage: 'internal', to_usage: 'production', transfer_type: null, move_type: 'consumption' })).toBe('stock_adjustment');
+    // Inside the stock (and transit, the goods keep their value on the road): nothing to post.
+    expect(counterpartOf({ from_usage: 'internal', to_usage: 'internal', transfer_type: 'internal', move_type: 'internal' })).toBeNull();
+    expect(counterpartOf({ from_usage: 'internal', to_usage: 'transit', transfer_type: 'internal', move_type: 'internal' })).toBeNull();
+    expect(isValuedMove({ from_usage: 'transit', to_usage: 'internal' })).toBe(false);
+    expect(isValuedMove({ from_usage: null, to_usage: 'internal' })).toBe(true);
+  });
+
+  it('posts a receipt into stock and a delivery to the cost of goods sold, balanced', () => {
+    const receipt = moveLines('1000.00', 'stock_input', S, 'WH/IN/00001 Paper', 'vendor');
+    expect(net(receipt, 'stock_valuation')).toBe(1000);
+    expect(net(receipt, 'stock_input')).toBe(-1000);
+    const delivery = moveLines('-650.5', 'cogs', S, 'WH/OUT/00001 Paper', 'customer');
+    expect(net(delivery, 'cogs')).toBe(650.5);
+    expect(net(delivery, 'stock_valuation')).toBe(-650.5);
+    expect(delivery.every((l) => l.partner_id === 'customer')).toBe(true);
+    expect(moveLines(0, 'cogs', S, 'x', null)).toEqual([]);
+    // A loss on a count or scrap is an expense; a gain the other way.
+    expect(net(moveLines(-20, 'stock_adjustment', S, 'Count', null), 'stock_adjustment')).toBe(20);
+    expect(net(moveLines(15, 'stock_adjustment', S, 'Count', null), 'stock_adjustment')).toBe(-15);
+  });
+
+  it('moves a standard-cost price difference out of goods received not yet billed', () => {
+    const paidMore = priceDifferenceLines(30, S, 'PPV', 'vendor');
+    expect(net(paidMore, 'price_difference')).toBe(30);
+    expect(net(paidMore, 'stock_input')).toBe(-30);
+    const paidLess = priceDifferenceLines(-12.5, S, 'PPV', 'vendor');
+    expect(net(paidLess, 'price_difference')).toBe(-12.5);
+    expect(net(paidLess, 'stock_input')).toBe(12.5);
+  });
+
+  it('posts the opening stock against the chosen account and checks the ledger against the stock', () => {
+    const o = openingLines('5400.25', 'inv', 'suspense', 'Opening stock');
+    expect(o).toEqual([
+      { account_id: 'inv', debit: 5400.25, credit: 0, label: 'Opening stock', partner_id: null },
+      { account_id: 'suspense', debit: 0, credit: 5400.25, label: 'Opening stock', partner_id: null },
+    ]);
+    expect(valuationCheck('5400.25', 5400.25)).toEqual({ ledger: '5400.25', stock: '5400.25', difference: '0.00', matches: true });
+    expect(valuationCheck(100, '99.5').matches).toBe(false);
+  });
+
+  it('a vendor bill of storable products clears goods received instead of an expense', () => {
+    const bill = { name: 'BILL/1', vendor_id: 'v', amount_due: 2240 + 115, amount_withholding: 60, amount_total: 2415 };
+    const lines = billLines(bill, [
+      { tax_code: 'VAT15', stock: true, net: 1500, excise: 0, tax: 225 },
+      { tax_code: 'VAT15', stock: false, net: 600, excise: 0, tax: 90 },
+    ], A);
+    expect(net(lines, 'stock_input')).toBe(1500);
+    expect(net(lines, 'expense')).toBe(600);
+    expect(net(lines, 'vat_input')).toBe(315);
+    expect(net(lines, 'payable')).toBe(-2355);
+    const d = lines.reduce((s, l) => s + cents(l.debit), 0);
+    const c = lines.reduce((s, l) => s + cents(l.credit), 0);
+    expect(d).toBe(c);
+  });
+
+  it('the chart template has the inventory accounts, the STJ journal and their defaults', () => {
+    const codes = new Set(ET_CHART.map((a) => a.code));
+    for (const k of ['stock_valuation', 'stock_input', 'cogs', 'stock_adjustment', 'price_difference'] as const) {
+      expect(codes.has(DEFAULT_ACCOUNT_KEYS[k])).toBe(true);
+    }
+    expect(ET_JOURNALS.find((j) => j.code === 'STJ')?.account).toBe('1200');
+  });
+});

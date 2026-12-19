@@ -24,6 +24,7 @@ import {
   useUpdateAccountingSettings,
   type SyncRunResult,
 } from '@/hooks/useAccounting';
+import { InventoryValuationCard } from './InventoryValuationCard';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -292,6 +293,8 @@ export default function AccountingSettingsPage() {
           </div>
         )}
       </div>
+
+      <InventoryValuationCard settings={s} accounts={activeAccounts} />
 
       <div className="space-y-3 rounded-lg border p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
