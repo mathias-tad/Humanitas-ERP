@@ -435,7 +435,7 @@ export default function Leaderboard() {
                                 <button
                                     onClick={handleRerank}
                                     disabled={isReranking}
-                                    className="w-full h-9 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg text-sm transition-colors flex items-center justify-center gap-2"
+                                    className="w-full h-9 bg-primary hover:bg-primary-hover text-primary-foreground font-medium rounded-lg text-sm transition-colors flex items-center justify-center gap-2"
                                 >
                                     {isReranking ? (
                                         <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -770,7 +770,7 @@ export default function Leaderboard() {
                                 <p className="text-sm text-slate-600 mb-6">You are about to export {exportEstimate.candidate_count} candidates.</p>
                                 <div className="flex items-center gap-3">
                                     <button onClick={() => setShowExportEstimateModal(false)} className="flex-1 h-11 border rounded-xl text-sm font-semibold">Cancel</button>
-                                    <button onClick={confirmZipExport} className="flex-1 h-11 bg-indigo-600 text-white rounded-xl text-sm font-semibold">Confirm Export</button>
+                                    <button onClick={confirmZipExport} className="flex-1 h-11 bg-primary text-primary-foreground rounded-xl text-sm font-semibold">Confirm Export</button>
                                 </div>
                             </>
                         ) : <p className="text-sm text-red-500">Failed to load estimate.</p>}

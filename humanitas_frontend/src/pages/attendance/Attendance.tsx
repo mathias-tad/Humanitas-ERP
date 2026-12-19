@@ -1974,7 +1974,7 @@ export default function Attendance() {
 
                   presenceFilter === 'excused'
 
-                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    ? 'bg-primary text-primary-foreground border-indigo-600'
 
                     : 'bg-indigo-50 dark:bg-indigo-950/20 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800'
 
@@ -2350,7 +2350,7 @@ export default function Attendance() {
 
                   variant="secondary"
 
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white border-none h-8 text-xs font-semibold shadow-sm"
+                  className="bg-primary hover:bg-primary-hover text-primary-foreground border-none h-8 text-xs font-semibold shadow-sm"
 
                   onClick={() => setIsBatchExcuseModalOpen(true)}
 
@@ -4062,7 +4062,7 @@ export default function Attendance() {
 
             <Button
 
-              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+              className="bg-primary hover:bg-primary-hover text-primary-foreground"
 
               onClick={() => handleBatchStatus('Excused', batchRemarks)}
 

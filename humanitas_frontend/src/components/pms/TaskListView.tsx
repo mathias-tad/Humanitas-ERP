@@ -218,7 +218,7 @@ export function TaskListView({
                                         {/* Assignee Display */}
                                         {task.assignee && (
                                             <span className="text-xs text-gray-500 flex items-center gap-1 bg-gray-100 px-2 py-0.5 rounded-full">
-                                                <span className="h-4 w-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px] font-medium">
+                                                <span className="h-4 w-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[10px] font-medium">
                                                     {task.assignee.full_name?.charAt(0).toUpperCase() || '?'}
                                                 </span>
                                                 {task.assignee.full_name || 'Unknown'}

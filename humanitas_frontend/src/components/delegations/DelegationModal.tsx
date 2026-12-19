@@ -228,7 +228,7 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
       case "APPROVALS":
         return <Badge className="bg-amber-600 text-white">Approvals Only</Badge>;
       case "ATTENDANCE":
-        return <Badge className="bg-blue-600 text-white">Attendance & Shifts</Badge>;
+        return <Badge className="bg-primary text-primary-foreground">Attendance & Shifts</Badge>;
       case "PMS":
         return <Badge className="bg-purple-600 text-white">PMS & Tasks</Badge>;
       default:
@@ -350,7 +350,7 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
-                      <Badge className="bg-indigo-600 hover:bg-indigo-700 text-white text-[10px]">
+                      <Badge className="bg-primary hover:bg-primary-hover text-primary-foreground text-[10px]">
                         HR Acting Assignment
                       </Badge>
                       <span className="text-sm font-semibold text-foreground">
@@ -557,7 +557,7 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
                             </p>
                             {d.is_acting_assignment && (
                               <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                                <Badge className="bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] px-1.5 py-0">
+                                <Badge className="bg-primary hover:bg-primary-hover text-primary-foreground text-[10px] px-1.5 py-0">
                                   Acting
                                 </Badge>
                                 <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400">
@@ -627,7 +627,7 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
                             </p>
                             {d.is_acting_assignment && (
                               <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                                <Badge className="bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] px-1.5 py-0">
+                                <Badge className="bg-primary hover:bg-primary-hover text-primary-foreground text-[10px] px-1.5 py-0">
                                   Acting Assignment
                                 </Badge>
                                 <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400">

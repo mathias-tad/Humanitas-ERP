@@ -88,7 +88,7 @@ export default function ProjectGanttPage() {
       case "High":
         return "bg-amber-500 text-white";
       case "Medium":
-        return "bg-blue-500 text-white";
+        return "bg-primary text-primary-foreground";
       default:
         return "bg-gray-400 text-white";
     }

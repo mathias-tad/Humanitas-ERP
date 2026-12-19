@@ -582,7 +582,7 @@ Our human support team has received your ticket and conversation context. A spec
                     <Button
                       type="button"
                       onClick={() => setActiveTab('tickets')}
-                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 flex-1 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                      className="bg-primary hover:bg-primary-hover text-primary-foreground text-xs h-9 flex-1 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
                     >
                       <LifeBuoy className="w-4 h-4" />
                       Create Support Ticket
@@ -615,7 +615,7 @@ Our human support team has received your ticket and conversation context. A spec
                     <div
                       className={`max-w-[85%] text-xs rounded-2xl px-3.5 py-2.5 shadow-sm leading-relaxed ${
                         m.role === 'user'
-                          ? 'bg-blue-600 text-white rounded-br-none'
+                          ? 'bg-primary text-primary-foreground rounded-br-none'
                           : 'bg-muted/70 text-foreground border border-border/60 rounded-bl-none'
                       }`}
                     >
@@ -654,7 +654,7 @@ Our human support team has received your ticket and conversation context. A spec
                                 }));
                                 setActiveTab('tickets');
                               }}
-                              className="bg-blue-600 hover:bg-blue-700 text-white text-[11px] h-7 px-2.5 flex items-center gap-1 cursor-pointer"
+                              className="bg-primary hover:bg-primary-hover text-primary-foreground text-[11px] h-7 px-2.5 flex items-center gap-1 cursor-pointer"
                             >
                               <span>Create Ticket</span>
                               <ArrowRight className="w-3 h-3" />
@@ -810,7 +810,7 @@ Our human support team has received your ticket and conversation context. A spec
                     type="submit"
                     size="icon"
                     disabled={isSending || !inputMessage.trim()}
-                    className="bg-blue-600 hover:bg-blue-700 text-white shrink-0 h-9 w-9"
+                    className="bg-primary hover:bg-primary-hover text-primary-foreground shrink-0 h-9 w-9"
                   >
                     <Send className="w-4 h-4" />
                   </Button>
@@ -933,7 +933,7 @@ Our human support team has received your ticket and conversation context. A spec
                     <Button
                       type="submit"
                       disabled={isSubmittingDirect}
-                      className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs h-8"
+                      className="w-full bg-primary hover:bg-primary-hover text-primary-foreground text-xs h-8"
                     >
                       {isSubmittingDirect ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <Send className="w-3.5 h-3.5 mr-1" />}
                       Submit Direct Ticket

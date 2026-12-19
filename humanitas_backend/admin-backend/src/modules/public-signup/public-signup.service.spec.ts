@@ -25,7 +25,9 @@ describe('PublicSignupService', () => {
     expect(o.enabled).toBe(true);
     expect(o.trial_days).toBe(21);
     expect(o.modules.find((m) => m.key === 'products')?.status).toBe('available');
-    expect(o.modules.find((m) => m.key === 'pos')?.status).toBe('coming_soon');
+    expect(o.modules.find((m) => m.key === 'pos')?.status).toBe('available');
+    expect(o.modules.find((m) => m.key === 'accounting')?.status).toBe('available');
+    expect(o.modules.find((m) => m.key === 'manufacturing')?.status).toBe('coming_soon');
   });
 
   it('creates the tenant with the chosen modules', async () => {
@@ -51,7 +53,7 @@ describe('PublicSignupService', () => {
 
   it('refuses modules that are not available yet, and reserved organization IDs', async () => {
     const { service } = setup();
-    await expect(service.signup({ ...dto, modules: ['pos'] }, '1.1.1.1')).rejects.toThrow(/cannot be chosen yet: pos/);
+    await expect(service.signup({ ...dto, modules: ['manufacturing'] }, '1.1.1.1')).rejects.toThrow(/cannot be chosen yet: manufacturing/);
     await expect(service.signup({ ...dto, slug: 'admin' }, '1.1.1.1')).rejects.toThrow(BadRequestException);
   });
 

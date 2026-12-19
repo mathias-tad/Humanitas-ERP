@@ -36,6 +36,272 @@
   --color-dock-border: var(--dock-border);
   --color-dock-active: var(--dock-active);
   --color-dock-active-fg: var(--dock-active-fg);
+
+  /* Semantic colours (utilities: bg-success, text-warning-foreground, bg-info-surface, ...). */
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-surface: var(--info-surface);
+  --color-info-foreground: var(--info-foreground);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-primary-hover: var(--primary-hover);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Tailwind palette names are aliases of the theme, so a page written with bg-blue-600 or
+     text-gray-500 still follows the client's colours and dark mode. Brand: blue, indigo, sky,
+     violet. Danger: red, rose. Success: green, emerald, lime, teal. Warning: amber, yellow, orange.
+     Info: cyan. Accent: purple, fuchsia, pink (chart-4). Neutral: gray, slate, zinc, neutral, stone.
+     New code uses the semantic names (bg-primary, text-muted-foreground, bg-success-surface...). */
+  --color-blue-50: color-mix(in oklab, var(--primary) 8%, var(--background));
+  --color-blue-100: color-mix(in oklab, var(--primary) 14%, var(--background));
+  --color-blue-200: color-mix(in oklab, var(--primary) 25%, var(--background));
+  --color-blue-300: color-mix(in oklab, var(--primary) 42%, var(--background));
+  --color-blue-400: color-mix(in oklab, var(--primary) 68%, var(--background));
+  --color-blue-500: var(--primary);
+  --color-blue-600: color-mix(in oklab, var(--primary) 85%, var(--foreground));
+  --color-blue-700: color-mix(in oklab, var(--primary) 70%, var(--foreground));
+  --color-blue-800: color-mix(in oklab, var(--primary) 56%, var(--foreground));
+  --color-blue-900: color-mix(in oklab, var(--primary) 44%, var(--foreground));
+  --color-blue-950: color-mix(in oklab, var(--primary) 32%, var(--foreground));
+  --color-indigo-50: color-mix(in oklab, var(--primary) 8%, var(--background));
+  --color-indigo-100: color-mix(in oklab, var(--primary) 14%, var(--background));
+  --color-indigo-200: color-mix(in oklab, var(--primary) 25%, var(--background));
+  --color-indigo-300: color-mix(in oklab, var(--primary) 42%, var(--background));
+  --color-indigo-400: color-mix(in oklab, var(--primary) 68%, var(--background));
+  --color-indigo-500: var(--primary);
+  --color-indigo-600: color-mix(in oklab, var(--primary) 85%, var(--foreground));
+  --color-indigo-700: color-mix(in oklab, var(--primary) 70%, var(--foreground));
+  --color-indigo-800: color-mix(in oklab, var(--primary) 56%, var(--foreground));
+  --color-indigo-900: color-mix(in oklab, var(--primary) 44%, var(--foreground));
+  --color-indigo-950: color-mix(in oklab, var(--primary) 32%, var(--foreground));
+  --color-sky-50: color-mix(in oklab, var(--primary) 8%, var(--background));
+  --color-sky-100: color-mix(in oklab, var(--primary) 14%, var(--background));
+  --color-sky-200: color-mix(in oklab, var(--primary) 25%, var(--background));
+  --color-sky-300: color-mix(in oklab, var(--primary) 42%, var(--background));
+  --color-sky-400: color-mix(in oklab, var(--primary) 68%, var(--background));
+  --color-sky-500: var(--primary);
+  --color-sky-600: color-mix(in oklab, var(--primary) 85%, var(--foreground));
+  --color-sky-700: color-mix(in oklab, var(--primary) 70%, var(--foreground));
+  --color-sky-800: color-mix(in oklab, var(--primary) 56%, var(--foreground));
+  --color-sky-900: color-mix(in oklab, var(--primary) 44%, var(--foreground));
+  --color-sky-950: color-mix(in oklab, var(--primary) 32%, var(--foreground));
+  --color-violet-50: color-mix(in oklab, var(--primary) 8%, var(--background));
+  --color-violet-100: color-mix(in oklab, var(--primary) 14%, var(--background));
+  --color-violet-200: color-mix(in oklab, var(--primary) 25%, var(--background));
+  --color-violet-300: color-mix(in oklab, var(--primary) 42%, var(--background));
+  --color-violet-400: color-mix(in oklab, var(--primary) 68%, var(--background));
+  --color-violet-500: var(--primary);
+  --color-violet-600: color-mix(in oklab, var(--primary) 85%, var(--foreground));
+  --color-violet-700: color-mix(in oklab, var(--primary) 70%, var(--foreground));
+  --color-violet-800: color-mix(in oklab, var(--primary) 56%, var(--foreground));
+  --color-violet-900: color-mix(in oklab, var(--primary) 44%, var(--foreground));
+  --color-violet-950: color-mix(in oklab, var(--primary) 32%, var(--foreground));
+  --color-red-50: color-mix(in oklab, var(--destructive) 8%, var(--background));
+  --color-red-100: color-mix(in oklab, var(--destructive) 14%, var(--background));
+  --color-red-200: color-mix(in oklab, var(--destructive) 25%, var(--background));
+  --color-red-300: color-mix(in oklab, var(--destructive) 42%, var(--background));
+  --color-red-400: color-mix(in oklab, var(--destructive) 68%, var(--background));
+  --color-red-500: var(--destructive);
+  --color-red-600: color-mix(in oklab, var(--destructive) 85%, var(--foreground));
+  --color-red-700: color-mix(in oklab, var(--destructive) 70%, var(--foreground));
+  --color-red-800: color-mix(in oklab, var(--destructive) 56%, var(--foreground));
+  --color-red-900: color-mix(in oklab, var(--destructive) 44%, var(--foreground));
+  --color-red-950: color-mix(in oklab, var(--destructive) 32%, var(--foreground));
+  --color-rose-50: color-mix(in oklab, var(--destructive) 8%, var(--background));
+  --color-rose-100: color-mix(in oklab, var(--destructive) 14%, var(--background));
+  --color-rose-200: color-mix(in oklab, var(--destructive) 25%, var(--background));
+  --color-rose-300: color-mix(in oklab, var(--destructive) 42%, var(--background));
+  --color-rose-400: color-mix(in oklab, var(--destructive) 68%, var(--background));
+  --color-rose-500: var(--destructive);
+  --color-rose-600: color-mix(in oklab, var(--destructive) 85%, var(--foreground));
+  --color-rose-700: color-mix(in oklab, var(--destructive) 70%, var(--foreground));
+  --color-rose-800: color-mix(in oklab, var(--destructive) 56%, var(--foreground));
+  --color-rose-900: color-mix(in oklab, var(--destructive) 44%, var(--foreground));
+  --color-rose-950: color-mix(in oklab, var(--destructive) 32%, var(--foreground));
+  --color-green-50: color-mix(in oklab, var(--success) 8%, var(--background));
+  --color-green-100: color-mix(in oklab, var(--success) 14%, var(--background));
+  --color-green-200: color-mix(in oklab, var(--success) 25%, var(--background));
+  --color-green-300: color-mix(in oklab, var(--success) 42%, var(--background));
+  --color-green-400: color-mix(in oklab, var(--success) 68%, var(--background));
+  --color-green-500: var(--success);
+  --color-green-600: color-mix(in oklab, var(--success) 85%, var(--foreground));
+  --color-green-700: color-mix(in oklab, var(--success) 70%, var(--foreground));
+  --color-green-800: color-mix(in oklab, var(--success) 56%, var(--foreground));
+  --color-green-900: color-mix(in oklab, var(--success) 44%, var(--foreground));
+  --color-green-950: color-mix(in oklab, var(--success) 32%, var(--foreground));
+  --color-emerald-50: color-mix(in oklab, var(--success) 8%, var(--background));
+  --color-emerald-100: color-mix(in oklab, var(--success) 14%, var(--background));
+  --color-emerald-200: color-mix(in oklab, var(--success) 25%, var(--background));
+  --color-emerald-300: color-mix(in oklab, var(--success) 42%, var(--background));
+  --color-emerald-400: color-mix(in oklab, var(--success) 68%, var(--background));
+  --color-emerald-500: var(--success);
+  --color-emerald-600: color-mix(in oklab, var(--success) 85%, var(--foreground));
+  --color-emerald-700: color-mix(in oklab, var(--success) 70%, var(--foreground));
+  --color-emerald-800: color-mix(in oklab, var(--success) 56%, var(--foreground));
+  --color-emerald-900: color-mix(in oklab, var(--success) 44%, var(--foreground));
+  --color-emerald-950: color-mix(in oklab, var(--success) 32%, var(--foreground));
+  --color-lime-50: color-mix(in oklab, var(--success) 8%, var(--background));
+  --color-lime-100: color-mix(in oklab, var(--success) 14%, var(--background));
+  --color-lime-200: color-mix(in oklab, var(--success) 25%, var(--background));
+  --color-lime-300: color-mix(in oklab, var(--success) 42%, var(--background));
+  --color-lime-400: color-mix(in oklab, var(--success) 68%, var(--background));
+  --color-lime-500: var(--success);
+  --color-lime-600: color-mix(in oklab, var(--success) 85%, var(--foreground));
+  --color-lime-700: color-mix(in oklab, var(--success) 70%, var(--foreground));
+  --color-lime-800: color-mix(in oklab, var(--success) 56%, var(--foreground));
+  --color-lime-900: color-mix(in oklab, var(--success) 44%, var(--foreground));
+  --color-lime-950: color-mix(in oklab, var(--success) 32%, var(--foreground));
+  --color-teal-50: color-mix(in oklab, var(--success) 8%, var(--background));
+  --color-teal-100: color-mix(in oklab, var(--success) 14%, var(--background));
+  --color-teal-200: color-mix(in oklab, var(--success) 25%, var(--background));
+  --color-teal-300: color-mix(in oklab, var(--success) 42%, var(--background));
+  --color-teal-400: color-mix(in oklab, var(--success) 68%, var(--background));
+  --color-teal-500: var(--success);
+  --color-teal-600: color-mix(in oklab, var(--success) 85%, var(--foreground));
+  --color-teal-700: color-mix(in oklab, var(--success) 70%, var(--foreground));
+  --color-teal-800: color-mix(in oklab, var(--success) 56%, var(--foreground));
+  --color-teal-900: color-mix(in oklab, var(--success) 44%, var(--foreground));
+  --color-teal-950: color-mix(in oklab, var(--success) 32%, var(--foreground));
+  --color-amber-50: color-mix(in oklab, var(--warning) 8%, var(--background));
+  --color-amber-100: color-mix(in oklab, var(--warning) 14%, var(--background));
+  --color-amber-200: color-mix(in oklab, var(--warning) 25%, var(--background));
+  --color-amber-300: color-mix(in oklab, var(--warning) 42%, var(--background));
+  --color-amber-400: color-mix(in oklab, var(--warning) 68%, var(--background));
+  --color-amber-500: var(--warning);
+  --color-amber-600: color-mix(in oklab, var(--warning) 85%, var(--foreground));
+  --color-amber-700: color-mix(in oklab, var(--warning) 70%, var(--foreground));
+  --color-amber-800: color-mix(in oklab, var(--warning) 56%, var(--foreground));
+  --color-amber-900: color-mix(in oklab, var(--warning) 44%, var(--foreground));
+  --color-amber-950: color-mix(in oklab, var(--warning) 32%, var(--foreground));
+  --color-yellow-50: color-mix(in oklab, var(--warning) 8%, var(--background));
+  --color-yellow-100: color-mix(in oklab, var(--warning) 14%, var(--background));
+  --color-yellow-200: color-mix(in oklab, var(--warning) 25%, var(--background));
+  --color-yellow-300: color-mix(in oklab, var(--warning) 42%, var(--background));
+  --color-yellow-400: color-mix(in oklab, var(--warning) 68%, var(--background));
+  --color-yellow-500: var(--warning);
+  --color-yellow-600: color-mix(in oklab, var(--warning) 85%, var(--foreground));
+  --color-yellow-700: color-mix(in oklab, var(--warning) 70%, var(--foreground));
+  --color-yellow-800: color-mix(in oklab, var(--warning) 56%, var(--foreground));
+  --color-yellow-900: color-mix(in oklab, var(--warning) 44%, var(--foreground));
+  --color-yellow-950: color-mix(in oklab, var(--warning) 32%, var(--foreground));
+  --color-orange-50: color-mix(in oklab, var(--warning) 8%, var(--background));
+  --color-orange-100: color-mix(in oklab, var(--warning) 14%, var(--background));
+  --color-orange-200: color-mix(in oklab, var(--warning) 25%, var(--background));
+  --color-orange-300: color-mix(in oklab, var(--warning) 42%, var(--background));
+  --color-orange-400: color-mix(in oklab, var(--warning) 68%, var(--background));
+  --color-orange-500: var(--warning);
+  --color-orange-600: color-mix(in oklab, var(--warning) 85%, var(--foreground));
+  --color-orange-700: color-mix(in oklab, var(--warning) 70%, var(--foreground));
+  --color-orange-800: color-mix(in oklab, var(--warning) 56%, var(--foreground));
+  --color-orange-900: color-mix(in oklab, var(--warning) 44%, var(--foreground));
+  --color-orange-950: color-mix(in oklab, var(--warning) 32%, var(--foreground));
+  --color-cyan-50: color-mix(in oklab, var(--info) 8%, var(--background));
+  --color-cyan-100: color-mix(in oklab, var(--info) 14%, var(--background));
+  --color-cyan-200: color-mix(in oklab, var(--info) 25%, var(--background));
+  --color-cyan-300: color-mix(in oklab, var(--info) 42%, var(--background));
+  --color-cyan-400: color-mix(in oklab, var(--info) 68%, var(--background));
+  --color-cyan-500: var(--info);
+  --color-cyan-600: color-mix(in oklab, var(--info) 85%, var(--foreground));
+  --color-cyan-700: color-mix(in oklab, var(--info) 70%, var(--foreground));
+  --color-cyan-800: color-mix(in oklab, var(--info) 56%, var(--foreground));
+  --color-cyan-900: color-mix(in oklab, var(--info) 44%, var(--foreground));
+  --color-cyan-950: color-mix(in oklab, var(--info) 32%, var(--foreground));
+  --color-purple-50: color-mix(in oklab, var(--chart-4) 8%, var(--background));
+  --color-purple-100: color-mix(in oklab, var(--chart-4) 14%, var(--background));
+  --color-purple-200: color-mix(in oklab, var(--chart-4) 25%, var(--background));
+  --color-purple-300: color-mix(in oklab, var(--chart-4) 42%, var(--background));
+  --color-purple-400: color-mix(in oklab, var(--chart-4) 68%, var(--background));
+  --color-purple-500: var(--chart-4);
+  --color-purple-600: color-mix(in oklab, var(--chart-4) 85%, var(--foreground));
+  --color-purple-700: color-mix(in oklab, var(--chart-4) 70%, var(--foreground));
+  --color-purple-800: color-mix(in oklab, var(--chart-4) 56%, var(--foreground));
+  --color-purple-900: color-mix(in oklab, var(--chart-4) 44%, var(--foreground));
+  --color-purple-950: color-mix(in oklab, var(--chart-4) 32%, var(--foreground));
+  --color-fuchsia-50: color-mix(in oklab, var(--chart-4) 8%, var(--background));
+  --color-fuchsia-100: color-mix(in oklab, var(--chart-4) 14%, var(--background));
+  --color-fuchsia-200: color-mix(in oklab, var(--chart-4) 25%, var(--background));
+  --color-fuchsia-300: color-mix(in oklab, var(--chart-4) 42%, var(--background));
+  --color-fuchsia-400: color-mix(in oklab, var(--chart-4) 68%, var(--background));
+  --color-fuchsia-500: var(--chart-4);
+  --color-fuchsia-600: color-mix(in oklab, var(--chart-4) 85%, var(--foreground));
+  --color-fuchsia-700: color-mix(in oklab, var(--chart-4) 70%, var(--foreground));
+  --color-fuchsia-800: color-mix(in oklab, var(--chart-4) 56%, var(--foreground));
+  --color-fuchsia-900: color-mix(in oklab, var(--chart-4) 44%, var(--foreground));
+  --color-fuchsia-950: color-mix(in oklab, var(--chart-4) 32%, var(--foreground));
+  --color-pink-50: color-mix(in oklab, var(--chart-4) 8%, var(--background));
+  --color-pink-100: color-mix(in oklab, var(--chart-4) 14%, var(--background));
+  --color-pink-200: color-mix(in oklab, var(--chart-4) 25%, var(--background));
+  --color-pink-300: color-mix(in oklab, var(--chart-4) 42%, var(--background));
+  --color-pink-400: color-mix(in oklab, var(--chart-4) 68%, var(--background));
+  --color-pink-500: var(--chart-4);
+  --color-pink-600: color-mix(in oklab, var(--chart-4) 85%, var(--foreground));
+  --color-pink-700: color-mix(in oklab, var(--chart-4) 70%, var(--foreground));
+  --color-pink-800: color-mix(in oklab, var(--chart-4) 56%, var(--foreground));
+  --color-pink-900: color-mix(in oklab, var(--chart-4) 44%, var(--foreground));
+  --color-pink-950: color-mix(in oklab, var(--chart-4) 32%, var(--foreground));
+  --color-gray-50: color-mix(in oklab, var(--foreground) 3%, var(--background));
+  --color-gray-100: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  --color-gray-200: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --color-gray-300: color-mix(in oklab, var(--foreground) 22%, var(--background));
+  --color-gray-400: color-mix(in oklab, var(--foreground) 42%, var(--background));
+  --color-gray-500: color-mix(in oklab, var(--foreground) 55%, var(--background));
+  --color-gray-600: color-mix(in oklab, var(--foreground) 66%, var(--background));
+  --color-gray-700: color-mix(in oklab, var(--foreground) 76%, var(--background));
+  --color-gray-800: color-mix(in oklab, var(--foreground) 86%, var(--background));
+  --color-gray-900: color-mix(in oklab, var(--foreground) 93%, var(--background));
+  --color-gray-950: color-mix(in oklab, var(--foreground) 97%, var(--background));
+  --color-slate-50: color-mix(in oklab, var(--foreground) 3%, var(--background));
+  --color-slate-100: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  --color-slate-200: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --color-slate-300: color-mix(in oklab, var(--foreground) 22%, var(--background));
+  --color-slate-400: color-mix(in oklab, var(--foreground) 42%, var(--background));
+  --color-slate-500: color-mix(in oklab, var(--foreground) 55%, var(--background));
+  --color-slate-600: color-mix(in oklab, var(--foreground) 66%, var(--background));
+  --color-slate-700: color-mix(in oklab, var(--foreground) 76%, var(--background));
+  --color-slate-800: color-mix(in oklab, var(--foreground) 86%, var(--background));
+  --color-slate-900: color-mix(in oklab, var(--foreground) 93%, var(--background));
+  --color-slate-950: color-mix(in oklab, var(--foreground) 97%, var(--background));
+  --color-zinc-50: color-mix(in oklab, var(--foreground) 3%, var(--background));
+  --color-zinc-100: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  --color-zinc-200: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --color-zinc-300: color-mix(in oklab, var(--foreground) 22%, var(--background));
+  --color-zinc-400: color-mix(in oklab, var(--foreground) 42%, var(--background));
+  --color-zinc-500: color-mix(in oklab, var(--foreground) 55%, var(--background));
+  --color-zinc-600: color-mix(in oklab, var(--foreground) 66%, var(--background));
+  --color-zinc-700: color-mix(in oklab, var(--foreground) 76%, var(--background));
+  --color-zinc-800: color-mix(in oklab, var(--foreground) 86%, var(--background));
+  --color-zinc-900: color-mix(in oklab, var(--foreground) 93%, var(--background));
+  --color-zinc-950: color-mix(in oklab, var(--foreground) 97%, var(--background));
+  --color-neutral-50: color-mix(in oklab, var(--foreground) 3%, var(--background));
+  --color-neutral-100: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  --color-neutral-200: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --color-neutral-300: color-mix(in oklab, var(--foreground) 22%, var(--background));
+  --color-neutral-400: color-mix(in oklab, var(--foreground) 42%, var(--background));
+  --color-neutral-500: color-mix(in oklab, var(--foreground) 55%, var(--background));
+  --color-neutral-600: color-mix(in oklab, var(--foreground) 66%, var(--background));
+  --color-neutral-700: color-mix(in oklab, var(--foreground) 76%, var(--background));
+  --color-neutral-800: color-mix(in oklab, var(--foreground) 86%, var(--background));
+  --color-neutral-900: color-mix(in oklab, var(--foreground) 93%, var(--background));
+  --color-neutral-950: color-mix(in oklab, var(--foreground) 97%, var(--background));
+  --color-stone-50: color-mix(in oklab, var(--foreground) 3%, var(--background));
+  --color-stone-100: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  --color-stone-200: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --color-stone-300: color-mix(in oklab, var(--foreground) 22%, var(--background));
+  --color-stone-400: color-mix(in oklab, var(--foreground) 42%, var(--background));
+  --color-stone-500: color-mix(in oklab, var(--foreground) 55%, var(--background));
+  --color-stone-600: color-mix(in oklab, var(--foreground) 66%, var(--background));
+  --color-stone-700: color-mix(in oklab, var(--foreground) 76%, var(--background));
+  --color-stone-800: color-mix(in oklab, var(--foreground) 86%, var(--background));
+  --color-stone-900: color-mix(in oklab, var(--foreground) 93%, var(--background));
+  --color-stone-950: color-mix(in oklab, var(--foreground) 97%, var(--background));
 }
 
 #root {
@@ -85,7 +351,6 @@
 
   /* Shiny Gold Primary Theme (#D4AF37 / #ECC94B) */
   --primary: oklch(0.74 0.16 85);
-  --primary-hover: oklch(0.68 0.18 80);
   --primary-foreground: oklch(0.15 0.04 60);
 
   --secondary: oklch(0.96 0.02 85);
@@ -94,8 +359,6 @@
 
   --muted: oklch(0.97 0.008 85);
   --muted-foreground: oklch(0.5 0.025 60);
-
-  --accent: oklch(0.95 0.03 85);
   --accent-foreground: oklch(0.2 0.05 60);
 
   /* Semantic Alerts */
@@ -111,23 +374,10 @@
   --destructive-surface: oklch(0.96 0.04 25);
   --destructive-foreground: oklch(0.99 0 0);
 
-  --info: oklch(0.65 0.15 85);
-  --info-surface: oklch(0.96 0.04 85);
-  --info-foreground: oklch(0.25 0.08 85);
-
   --border: oklch(0.91 0.01 85);
   --input: oklch(0.91 0.01 85);
-  --input-focus: oklch(0.74 0.16 85);
-  --ring: oklch(0.74 0.16 85);
-
-  /* Enterprise Navigation Dock */
   --dock-bg: oklch(0.985 0.004 85);
   --dock-border: oklch(0.92 0.01 85);
-  --dock-active: oklch(0.94 0.035 85);
-  --dock-active-fg: oklch(0.3 0.1 60);
-
-  /* Charts */
-  --chart-1: oklch(0.74 0.16 85); /* Gold */
   --chart-2: oklch(0.62 0.18 145); /* Emerald */
   --chart-3: oklch(0.6 0.16 45); /* Bronze */
   --chart-4: oklch(0.55 0.18 300); /* Violet */
@@ -161,7 +411,6 @@
 
   /* Gleaming Gold in Dark Mode */
   --primary: oklch(0.78 0.16 85);
-  --primary-hover: oklch(0.84 0.14 85);
   --primary-foreground: oklch(0.12 0.04 60);
 
   --secondary: oklch(0.22 0.025 60);
@@ -170,8 +419,6 @@
 
   --muted: oklch(0.2 0.015 60);
   --muted-foreground: oklch(0.65 0.02 85);
-
-  --accent: oklch(0.24 0.04 85);
   --accent-foreground: oklch(0.96 0.02 85);
 
   --success: oklch(0.68 0.18 145);
@@ -186,21 +433,11 @@
   --destructive-surface: oklch(0.22 0.05 25);
   --destructive-foreground: oklch(0.99 0 0);
 
-  --info: oklch(0.75 0.15 85);
-  --info-surface: oklch(0.22 0.05 85);
-  --info-foreground: oklch(0.94 0.04 85);
-
   --border: oklch(0.26 0.02 60);
   --input: oklch(0.26 0.02 60);
-  --input-focus: oklch(0.78 0.16 85);
-  --ring: oklch(0.78 0.16 85);
 
   --dock-bg: oklch(0.15 0.016 60);
   --dock-border: oklch(0.24 0.018 60);
-  --dock-active: oklch(0.25 0.04 85);
-  --dock-active-fg: oklch(0.85 0.14 85);
-
-  --chart-1: oklch(0.78 0.16 85);
   --chart-2: oklch(0.7 0.16 160);
   --chart-3: oklch(0.75 0.18 45);
   --chart-4: oklch(0.68 0.18 310);
@@ -213,23 +450,41 @@
 }
 
 /* ─────────────────────────────────────────────────────────────
+   BRAND-DERIVED TOKENS (one place). Everything that should follow the client's brand is computed
+   from --primary, so changing --primary (Settings -> Appearance, ThemeApplicator) re-colours focus
+   rings, info notices, the dock, charts and accents, in light and dark mode alike.
+   ───────────────────────────────────────────────────────────── */
+:root {
+  --primary-hover: color-mix(in oklab, var(--primary) 86%, var(--foreground));
+  --accent: color-mix(in oklab, var(--primary) 12%, var(--background));
+  --info: var(--primary);
+  --info-surface: color-mix(in oklab, var(--primary) 12%, var(--background));
+  --info-foreground: color-mix(in oklab, var(--primary) 45%, var(--foreground));
+  --input-focus: var(--primary);
+  --ring: var(--primary);
+  --dock-active: color-mix(in oklab, var(--primary) 16%, var(--dock-bg));
+  --dock-active-fg: color-mix(in oklab, var(--primary) 55%, var(--foreground));
+  --chart-1: var(--primary);
+}
+
+/* ─────────────────────────────────────────────────────────────
    METALLIC GOLD LUXURY UTILITIES
    ───────────────────────────────────────────────────────────── */
 .gold-gradient {
-  background: linear-gradient(135deg, #f6d365 0%, #d4af37 50%, #b7791f 100%);
-  color: #1a1608;
+  background: linear-gradient(135deg, color-mix(in oklab, var(--primary) 75%, white) 0%, var(--primary) 50%, color-mix(in oklab, var(--primary) 75%, black) 100%);
+  color: var(--primary-foreground);
 }
 
 .gold-gradient-subtle {
-  background: linear-gradient(135deg, rgba(212, 175, 55, 0.12) 0%, rgba(212, 175, 55, 0.03) 100%);
+  background: linear-gradient(135deg, color-mix(in oklab, var(--primary) 12%, transparent) 0%, color-mix(in oklab, var(--primary) 3%, transparent) 100%);
 }
 
 .gold-border {
-  border-color: rgba(212, 175, 55, 0.35);
+  border-color: color-mix(in oklab, var(--primary) 35%, transparent);
 }
 
 .gold-glow {
-  box-shadow: 0 0 18px -3px rgba(212, 175, 55, 0.28);
+  box-shadow: 0 0 18px -3px color-mix(in oklab, var(--primary) 28%, transparent);
 }
 
 /* ─────────────────────────────────────────────────────────────

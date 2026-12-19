@@ -7,6 +7,7 @@ import '../models/pos_models.dart';
 import '../providers/pos_providers.dart';
 import '../../products/models/product_models.dart';
 import '../../products/providers/products_providers.dart';
+import '../../products/widgets/barcode_capture_screen.dart';
 
 /// POS Terminal screen - main touch-optimized interface for selling products.
 class PosTerminalScreen extends ConsumerStatefulWidget {
@@ -115,6 +116,11 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
         title: Text('POS - ${session.configName}'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: _scanProduct,
+            tooltip: 'Scan a product barcode or QR code',
+          ),
+          IconButton(
             icon: const Icon(Icons.person),
             onPressed: _showCustomerPicker,
             tooltip: 'Select Customer',
@@ -166,6 +172,29 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
         child: const Icon(Icons.shopping_cart),
       ),
     );
+  }
+
+  /// Camera scan: finds the product by barcode, item code or SKU (as the web terminal does) and adds it.
+  Future<void> _scanProduct() async {
+    final code = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const BarcodeCaptureScreen(title: 'Scan a product')),
+    );
+    if (code == null || !mounted) return;
+    try {
+      final product = await ref.read(productsRepositoryProvider).lookup(code);
+      if (!mounted) return;
+      if (product == null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not found: $code')));
+        return;
+      }
+      _cartNotifier.addProduct(product);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Added ${product.name}'), duration: const Duration(seconds: 1)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
   }
 
   Widget _buildCategoryChips(List<PosCategory> categories) {

@@ -56,6 +56,12 @@ The workspace contains two distinct, purposefully separated folder trees:
   - Always follow the Dynamics 365 App Launcher (9-dot switcher) & Contextual Dock navigation paradigm.
   - Every module MUST use established design tokens, layout components, data grid systems, form components, and modals.
   - Never use raw HTML or ad-hoc inline styling.
+  - Colours come only from the theme tokens in `humanitas_frontend/src/index.css` (light and dark); the client's brand
+    is `--primary` (Settings -> Appearance) and everything brand-coloured is derived from it there. Use the semantic
+    classes (`bg-primary`, `text-primary-foreground`, `bg-card`, `text-muted-foreground`, `bg-success-surface`,
+    `text-warning-foreground`, `bg-destructive`, `var(--chart-1)` for charts). Tailwind palette names (blue, gray, red...)
+    are aliases of the theme kept for older pages. Never write #hex, rgb(), hsl() or oklch() values in a page:
+    `scripts/check_theme_colors.py` fails on new ones.
   - Keep forms clean with consistent input validation, numeric formatting, and currency symbols.
 
 ### 7. AI KNOWLEDGE SYNCHRONIZATION

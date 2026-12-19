@@ -123,7 +123,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-import { type ERPModuleKey } from "./context/ModuleContext";
+import { ModuleProvider, type ERPModuleKey } from "./context/ModuleContext";
 import { PageGuard } from "./components/PageGuard";
 
 // Permission & Module Subscription-based Route wrapper
@@ -274,6 +274,9 @@ function AppRoutes() {
       <Route path="/features" element={<FeaturesPage />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/apply/:token" element={<Apply />} />
+
+      {/* POS terminal: full screen, outside the ERP layout (no top bar, menus or dock). */}
+      <Route path="/pos" element={<ProtectedRoute><ModuleProvider><PermissionRoute module="pos" permission="create_pos_orders"><POSTerminal /></PermissionRoute></ModuleProvider></ProtectedRoute>} />
 
       {/* Protected routes */}
       <Route
@@ -835,7 +838,6 @@ function AppRoutes() {
         <Route path="/fleet/rentals/:id" element={<PermissionRoute module="fleet" permission="view_rentals"><RentalBookingPage /></PermissionRoute>} />
         <Route path="/fleet/*" element={<ComingSoonModulePage moduleKey="fleet" />} />
 
-        <Route path="/pos" element={<PermissionRoute module="pos" permission="create_pos_orders"><POSTerminal /></PermissionRoute>} />
         <Route path="/pos/sessions" element={<PermissionRoute module="pos" permission="view_pos_sessions"><POSSessionsPage /></PermissionRoute>} />
         <Route path="/pos/transactions" element={<PermissionRoute module="pos" permission="view_pos_orders"><POSTransactionsPage /></PermissionRoute>} />
         <Route path="/pos/z-reports" element={<PermissionRoute module="pos" permission="view_pos_reports"><POSZReportsPage /></PermissionRoute>} />

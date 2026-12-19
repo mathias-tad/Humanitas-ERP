@@ -11,13 +11,13 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 
 | Module | Total | ✅ Done | ⏳ Remaining | % Complete |
 |--------|-------|---------|-------------|-----------|
-| 0. System Architecture & Core | 75 | 75 | 0 | 100% |
+| 0. System Architecture & Core | 80 | 79 | 1 | 99% |
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
-| 5. Point of Sale (POS) | 62 | 40 | 22 | 65% |
+| 5. Point of Sale (POS) | 64 | 41 | 23 | 64% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 90 | 21 | 69 | 23% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 71 | 71 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1534** | **823** | **711** | **54%** |
+| **TOTAL** | **1541** | **828** | **713** | **54%** |
 
 ---
 
@@ -203,6 +203,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Payroll Proration Engine: `getActingAllowancesForPeriod` calculating active day overlap and automatic payslip earnings items.
   - [x] Cross-Platform UI: live allowance preview in `DelegationModal`, acting badge on `DelegationBanner`, and Flutter mobile screen/banner.
 
+
+- [x] **One theme for the whole web app (white-label)**:
+  - [x] Every colour comes from the tokens in `humanitas_frontend/src/index.css` (light and dark); the client's brand colour (Settings -> Appearance) re-colours buttons, focus rings, notices, the dock, charts and the POS.
+  - [x] Tailwind palette classes (blue, gray, red, green, amber ...) are aliases of the theme tokens, so older pages follow the brand and dark mode too.
+  - [x] `scripts/check_theme_colors.py` fails on any new fixed colour value (#hex, rgb(), hsl()) in a page.
+  - [ ] Replace the remaining fixed colours (charts and a few pages) with theme tokens.
 ---
 
 ## 1. 📦 Products & Catalog Management (`/products`)
@@ -585,7 +591,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Fast user switching with numerical PIN or NFC/Barcode badge scan.
 - [x] **High-Velocity Touch & Barcode Checkout**:
   - [x] Touch-friendly catalog with visual categories, favorites, and quick-search.
-  - [x] Instant hardware barcode scanner and camera QR code scanning.
+  - [x] Instant hardware barcode scanner (anywhere on the screen, also while searching) and camera barcode/QR scanning on web and mobile; a code typed in the search and Enter adds the product.
+  - [x] Full-screen terminal: no ERP top bar or menus, and a browser full-screen (kiosk) button.
   - [x] Keyboard shortcuts for 100% mouse-free rapid checkout (F-keys, Ctrl+S, N, /, S, Esc).
   - [x] Line-item and order-level discounts with manager override permissions.
   - [x] Custom item notes, price overrides, and tax exemption toggles.
@@ -612,7 +619,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Electronic cash drawer kick-out pulse via printer RJ11.
   - [ ] Weight scale integration for products sold by weight/volume.
 - [x] **Hospitality / Food Service Mode (Configurable)**:
-  - [x] Table management and floor layout designer.
+  - [x] Table management: floors and tables, open an order on a table.
+  - [ ] Floor layout designer (drag tables on a floor plan).
   - [ ] Kitchen Order Ticket (KOT) printing to kitchen and bar printers.
   - [x] Hold cart, resume cart, and bill split by seat or item.
 - [x] **POS Reports**:

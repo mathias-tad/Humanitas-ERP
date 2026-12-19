@@ -4,8 +4,9 @@ import {
   ArrowLeft, CircleDollarSign, CreditCard, Grid3x3, HandCoins,
   Keyboard, Minus, Package, Pause, Percent, Play, Plus,
   RefreshCw, Scale, Search, ShoppingCart, Smartphone, Star, Store, Trash2,
-  UtensilsCrossed, User, X,
+  UtensilsCrossed, User, X, ScanLine, Maximize2, Minimize2,
 } from 'lucide-react';
+import { BarcodeScanDialog } from '@/components/platform/BarcodeScanDialog';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -133,13 +134,15 @@ interface HeldOrder {
   heldAt: number;
 }
 
-// ── Terminal color themes per type ──────────────────────────────────────────
+// ── Terminal colours (from the theme) ──────────────────────────────────────────
 
-const TERMINAL_THEMES: Record<TerminalType, { accent: string; bg: string; payBtn: string }> = {
-  retail:     { accent: 'bg-blue-600',   bg: 'bg-blue-50',   payBtn: 'bg-blue-600 hover:bg-blue-700 text-white' },
-  restaurant: { accent: 'bg-amber-600',  bg: 'bg-amber-50',  payBtn: 'bg-amber-600 hover:bg-amber-700 text-white' },
-  bar:        { accent: 'bg-purple-600', bg: 'bg-purple-50', payBtn: 'bg-purple-600 hover:bg-purple-700 text-white' },
-  grocery:    { accent: 'bg-green-600',  bg: 'bg-green-50',  payBtn: 'bg-green-600 hover:bg-green-700 text-white' },
+// Every terminal type takes the client's brand colours from the theme (src/index.css); none are fixed here.
+const BRAND_TERMINAL = { accent: 'bg-primary', fg: 'text-primary-foreground', bg: 'bg-accent', payBtn: 'bg-primary hover:bg-primary-hover text-primary-foreground' };
+const TERMINAL_THEMES: Record<TerminalType, { accent: string; fg: string; bg: string; payBtn: string }> = {
+  retail: BRAND_TERMINAL,
+  restaurant: BRAND_TERMINAL,
+  bar: BRAND_TERMINAL,
+  grocery: BRAND_TERMINAL,
 };
 
 const PAYMENT_METHOD_ICONS: Record<string, typeof CreditCard> = {
@@ -188,6 +191,8 @@ export default function POSTerminal() {
   const [numpadBuffer, setNumpadBuffer] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [productSearch, setProductSearch] = useState('');
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(() => typeof document !== 'undefined' && !!document.fullscreenElement);
   const searchRef = useRef<HTMLInputElement>(null);
 
   // Session dialog
@@ -472,20 +477,39 @@ export default function POSTerminal() {
 
   // ── Barcode scanning ────────────────────────────────────────────────────
 
+  // One path for every way a code arrives: a USB/Bluetooth scanner (anywhere on the screen, also
+  // while the search field has the focus), the camera, or a code typed in the search and Enter.
+  // The product is found by barcode, item code or SKU (weighed-item barcodes carry the quantity).
+  const addByCode = useCallback(async (raw: string): Promise<boolean> => {
+    const code = raw.trim();
+    if (!code) return false;
+    try {
+      const product = await lookupProduct(code);
+      if (product) {
+        addToCart(product, product.scanned_quantity ?? 1);
+        toast.success(`Added: ${product.name}`);
+        return true;
+      }
+      toast.error(`Not found: ${code}`);
+    } catch (e) { toast.error(errorMessage(e)); }
+    return false;
+  }, [addToCart]);
+
   useBarcodeScanner(
-    async (code) => {
-      try {
-        const product = await lookupProduct(code);
-        if (product) {
-          addToCart(product, product.scanned_quantity ?? 1);
-          toast.success(`Scanned: ${product.name}`);
-        } else {
-          toast.error(`Not found: ${code}`);
-        }
-      } catch (e) { toast.error(errorMessage(e)); }
-    },
-    { enabled: !paymentOpen && !openSessionDialog && !customerOpen },
+    (code) => { void addByCode(code); },
+    { enabled: !paymentOpen && !openSessionDialog && !customerOpen && !cameraOpen },
   );
+
+  // Full screen (kiosk): the terminal already has no ERP menus; this also hides the browser's own.
+  useEffect(() => {
+    const onChange = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen?.();
+    else void document.documentElement.requestFullscreen?.().catch(() => toast.error('This browser does not allow full screen here'));
+  };
 
   // ── Keyboard shortcuts ──────────────────────────────────────────────────
 
@@ -531,11 +555,11 @@ export default function POSTerminal() {
     <div className="flex h-screen flex-col overflow-hidden select-none" style={{ touchAction: 'manipulation' }}>
 
       {/* ─── TOP BAR ─────────────────────────────────────────────────────── */}
-      <header className={`flex items-center justify-between ${theme.accent} px-4 py-2 text-white shadow-lg`}>
+      <header className={`flex items-center justify-between ${theme.accent} px-4 py-2 text-primary-foreground shadow-lg`}>
         <div className="flex items-center gap-3">
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="icon-sm" variant="ghost" onClick={() => navigate('/pos/sessions')} aria-label="Back" className="text-white hover:bg-white/20">
+              <Button size="icon-sm" variant="ghost" onClick={() => navigate('/pos/sessions')} aria-label="Back" className="text-primary-foreground hover:bg-white/20">
                 <ArrowLeft className="h-5 w-5" />
               </Button>
             </TooltipTrigger>
@@ -560,7 +584,7 @@ export default function POSTerminal() {
                 key={t}
                 onClick={() => setOrderType(t)}
                 className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
-                  orderType === t ? 'bg-white text-gray-900 shadow' : 'text-white/80 hover:text-white'
+                  orderType === t ? 'bg-card text-gray-900 shadow' : 'text-primary-foreground/80 hover:text-primary-foreground'
                 }`}
                 title={shortcutHint(ORDER_TYPE_LABELS[t], 'f3')}
               >
@@ -573,7 +597,7 @@ export default function POSTerminal() {
           <Button
             variant="ghost" size="sm"
             onClick={() => setCustomerOpen(true)}
-            className="text-white hover:bg-white/20"
+            className="text-primary-foreground hover:bg-white/20"
             title={shortcutHint('Customer', 'f2')}
           >
             <User className="mr-1 h-4 w-4" />
@@ -587,7 +611,7 @@ export default function POSTerminal() {
                 key={tt}
                 onClick={() => setTransactionType(tt)}
                 className={`rounded px-2 py-0.5 text-[10px] font-bold transition-all ${
-                  transactionType === tt ? 'bg-white text-gray-900 shadow' : 'text-white/70 hover:text-white'
+                  transactionType === tt ? 'bg-card text-gray-900 shadow' : 'text-primary-foreground/70 hover:text-primary-foreground'
                 }`}
               >
                 {tt}
@@ -600,12 +624,12 @@ export default function POSTerminal() {
             <Button
               variant="ghost" size="sm"
               onClick={() => setHeldDrawerOpen(true)}
-              className="relative text-white hover:bg-white/20"
+              className="relative text-primary-foreground hover:bg-white/20"
               title={shortcutHint('Held orders', 'f5')}
             >
               <Pause className="mr-1 h-4 w-4" />
               Held
-              <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full bg-red-500 p-0 text-xs text-white">
+              <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full bg-destructive p-0 text-xs text-destructive-foreground">
                 {heldOrders.length}
               </Badge>
             </Button>
@@ -616,7 +640,7 @@ export default function POSTerminal() {
             <Button
               variant="ghost" size="sm"
               onClick={() => setFloorView(v => !v)}
-              className="text-white hover:bg-white/20"
+              className="text-primary-foreground hover:bg-white/20"
               title={shortcutHint('Floor plan', 'f10')}
             >
               {floorView ? <Grid3x3 className="mr-1 h-4 w-4" /> : <UtensilsCrossed className="mr-1 h-4 w-4" />}
@@ -624,10 +648,20 @@ export default function POSTerminal() {
             </Button>
           )}
 
+          {/* Full screen */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button size="icon-sm" variant="ghost" onClick={toggleFullscreen} className="text-primary-foreground hover:bg-white/20" aria-label={fullscreen ? 'Leave full screen' : 'Full screen'}>
+                {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{fullscreen ? 'Leave full screen' : 'Full screen'}</TooltipContent>
+          </Tooltip>
+
           {/* Shortcuts help */}
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="icon-sm" variant="ghost" onClick={() => setShortcutsHelpOpen(true)} className="text-white hover:bg-white/20" aria-label="Keyboard shortcuts">
+              <Button size="icon-sm" variant="ghost" onClick={() => setShortcutsHelpOpen(true)} className="text-primary-foreground hover:bg-white/20" aria-label="Keyboard shortcuts">
                 <Keyboard className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
@@ -640,7 +674,7 @@ export default function POSTerminal() {
       <div className="flex flex-1 overflow-hidden">
 
         {/* ═══ LEFT PANEL: Products / Floor Plan ═══════════════════════════ */}
-        <div className="flex w-[62%] flex-col border-r bg-white">
+        <div className="flex w-[62%] flex-col border-r bg-card">
           {floorView && isRestaurant ? (
             /* ─── RESTAURANT FLOOR PLAN ──────────────────────────────── */
             <RestaurantFloor
@@ -661,8 +695,8 @@ export default function POSTerminal() {
                   onClick={() => setCategoryFilter(null)}
                   className={`flex-shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-all ${
                     categoryFilter === null
-                      ? `${theme.accent} text-white shadow-md`
-                      : 'bg-white text-gray-700 hover:bg-gray-100 border'
+                      ? `${theme.accent} ${theme.fg} shadow-md`
+                      : 'bg-card text-gray-700 hover:bg-gray-100 border'
                   }`}
                 >
                   <Star className="mr-1 inline h-3.5 w-3.5" /> All
@@ -673,8 +707,8 @@ export default function POSTerminal() {
                     onClick={() => setCategoryFilter(cat.id)}
                     className={`flex-shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-all ${
                       categoryFilter === cat.id
-                        ? `${theme.accent} text-white shadow-md`
-                        : 'bg-white text-gray-700 hover:bg-gray-100 border'
+                        ? `${theme.accent} ${theme.fg} shadow-md`
+                        : 'bg-card text-gray-700 hover:bg-gray-100 border'
                     }`}
                     style={cat.color && categoryFilter !== cat.id ? { borderColor: cat.color, color: cat.color } : undefined}
                   >
@@ -692,9 +726,22 @@ export default function POSTerminal() {
                   placeholder="Search products or scan barcode…"
                   value={productSearch}
                   onChange={e => setProductSearch(e.target.value)}
-                  data-barcode-input
+                  onKeyDown={async (e) => {
+                    // A code typed by hand (or a scanner too slow to be told from typing): Enter adds it.
+                    if (e.key !== 'Enter' || !productSearch.trim()) return;
+                    e.preventDefault();
+                    if (await addByCode(productSearch)) setProductSearch('');
+                  }}
                   className="border-0 shadow-none focus-visible:ring-0 text-base"
                 />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button size="icon-sm" variant="ghost" onClick={() => setCameraOpen(true)} aria-label="Scan with the camera">
+                      <ScanLine className="h-5 w-5" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Scan a barcode or QR code with the camera</TooltipContent>
+                </Tooltip>
                 {productSearch && (
                   <Button size="icon-sm" variant="ghost" onClick={() => setProductSearch('')} aria-label="Clear search">
                     <X className="h-4 w-4" />
@@ -716,7 +763,7 @@ export default function POSTerminal() {
                       <button
                         key={product.id}
                         onClick={() => addToCart(product)}
-                        className="group flex flex-col items-center rounded-xl border-2 border-transparent bg-white p-3 shadow-sm transition-all hover:border-blue-400 hover:shadow-lg active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="group flex flex-col items-center rounded-xl border-2 border-transparent bg-card p-3 shadow-sm transition-all hover:border-blue-400 hover:shadow-lg active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
                         {product.image_url ? (
                           <img src={product.image_url} alt="" className="h-16 w-16 rounded-lg object-cover" />
@@ -726,7 +773,7 @@ export default function POSTerminal() {
                           </div>
                         )}
                         <span className="mt-2 text-center text-sm font-medium leading-tight line-clamp-2">{product.name}</span>
-                        <span className={`mt-1 text-base font-bold ${theme.accent.replace('bg-', 'text-')}`}>
+                        <span className={`mt-1 text-base font-bold text-primary`}>
                           {money(parseFloat(product.sales_price))} ETB
                         </span>
                       </button>
@@ -749,7 +796,7 @@ export default function POSTerminal() {
         <div className="flex w-[38%] flex-col bg-gray-50">
 
           {/* Order info bar */}
-          <div className="flex items-center justify-between border-b bg-white px-3 py-2">
+          <div className="flex items-center justify-between border-b bg-card px-3 py-2">
             <div className="flex items-center gap-2">
               <ShoppingCart className="h-5 w-5 text-gray-500" />
               <span className="font-bold text-sm">
@@ -795,7 +842,7 @@ export default function POSTerminal() {
                       key={line.key}
                       onClick={() => setSelectedLineIdx(idx)}
                       className={`flex items-center rounded-lg border-2 p-2 cursor-pointer transition-all ${
-                        isSelected ? 'border-blue-500 bg-blue-50 shadow-md' : 'border-transparent bg-white hover:border-gray-200'
+                        isSelected ? 'border-blue-500 bg-blue-50 shadow-md' : 'border-transparent bg-card hover:border-gray-200'
                       }`}
                     >
                       <div className="flex-1 min-w-0">
@@ -847,7 +894,7 @@ export default function POSTerminal() {
           </div>
 
           {/* Totals */}
-          <div className="border-t bg-white px-3 py-2">
+          <div className="border-t bg-card px-3 py-2">
             <div className="space-y-0.5 text-sm">
               <div className="flex justify-between text-gray-500">
                 <span>Subtotal</span><span>{money(totals.subtotal)} ETB</span>
@@ -887,7 +934,7 @@ export default function POSTerminal() {
           </div>
 
           {/* Numpad */}
-          <div className="border-t bg-white px-3 py-2">
+          <div className="border-t bg-card px-3 py-2">
             {/* Mode buttons */}
             <div className="mb-2 flex gap-1">
               {([
@@ -901,7 +948,7 @@ export default function POSTerminal() {
                   onClick={() => setNumpadMode(mode)}
                   className={`flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-medium transition-all ${
                     numpadMode === mode
-                      ? `${theme.accent} text-white shadow-md`
+                      ? `${theme.accent} ${theme.fg} shadow-md`
                       : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                   }`}
                   title={shortcutHint(label, key.toLowerCase())}
@@ -936,7 +983,7 @@ export default function POSTerminal() {
                       else pushDigit(String(d));
                     }}
                     className={`flex h-10 items-center justify-center rounded-lg text-base font-bold transition-all active:scale-95 ${
-                      isApply ? `${theme.accent} text-white` :
+                      isApply ? `${theme.accent} ${theme.fg}` :
                       isClear ? 'bg-orange-100 text-orange-700 hover:bg-orange-200' :
                       isBackspace ? 'bg-red-50 text-red-600 hover:bg-red-100' :
                       'bg-gray-100 text-gray-900 hover:bg-gray-200'
@@ -951,7 +998,7 @@ export default function POSTerminal() {
               <button
                 onClick={applyNumpad}
                 disabled={selectedLineIdx < 0 || !numpadBuffer}
-                className={`flex h-10 items-center justify-center rounded-lg text-base font-bold transition-all active:scale-95 ${theme.accent} text-white disabled:opacity-40`}
+                className={`flex h-10 items-center justify-center rounded-lg text-base font-bold transition-all active:scale-95 ${theme.accent} ${theme.fg} disabled:opacity-40`}
                 aria-label="Apply numpad value"
               >
                 ✓
@@ -1354,6 +1401,7 @@ export default function POSTerminal() {
           </div>
         </DialogContent>
       </Dialog>
+      <BarcodeScanDialog open={cameraOpen} onOpenChange={setCameraOpen} onDetected={(code) => { void addByCode(code); }} title="Scan a product" description="Barcode or QR code of the product, its item code or SKU." />
     </div>
   );
 }
@@ -1392,7 +1440,7 @@ function RestaurantFloor({ floors, onSelectTable }: { floors: PosFloor[]; onSele
               key={f.id}
               onClick={() => setActiveFloor(i)}
               className={`rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-                i === activeFloor ? 'bg-amber-600 text-white shadow-md' : 'bg-white text-gray-700 hover:bg-gray-100 border'
+                i === activeFloor ? 'bg-primary text-primary-foreground shadow-md' : 'bg-card text-gray-700 hover:bg-gray-100 border'
               }`}
             >
               {f.name}

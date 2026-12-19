@@ -22,7 +22,8 @@ import {
 } from '@/hooks/usePOS';
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
-const CHART_COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316'];
+// Chart colours come from the theme (src/index.css --chart-1..5, success, warning, destructive).
+const CHART_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--success)', 'var(--warning)', 'var(--destructive)'];
 
 const datetime = (v: string | null | undefined) => (v ? new Date(v).toLocaleString() : '');
 
@@ -196,7 +197,7 @@ export default function POSReportsPage() {
                         <XAxis dataKey="name" />
                         <YAxis />
                         <Tooltip formatter={(v) => money(Number(v))} />
-                        <Bar dataKey="amount" fill="#3b82f6" />
+                        <Bar dataKey="amount" fill="var(--chart-1)" />
                       </BarChart>
                     </ResponsiveContainer>
                   </CardContent>
@@ -224,7 +225,7 @@ export default function POSReportsPage() {
                       <XAxis dataKey="product_name" angle={-45} textAnchor="end" height={120} />
                       <YAxis />
                       <Tooltip formatter={(v) => money(Number(v))} />
-                      <Bar dataKey="revenue" fill="#22c55e" />
+                      <Bar dataKey="revenue" fill="var(--chart-2)" />
                     </BarChart>
                   </ResponsiveContainer>
                 </CardContent>
@@ -269,12 +270,12 @@ export default function POSReportsPage() {
                 <ResponsiveContainer width="100%" height={400}>
                   <BarChart data={hourlySales}>
                     <XAxis dataKey="hour" label={{ value: 'Hour', position: 'insideBottom', offset: -5 }} />
-                    <YAxis yAxisId="left" orientation="left" stroke="#3b82f6" />
-                    <YAxis yAxisId="right" orientation="right" stroke="#22c55e" />
+                    <YAxis yAxisId="left" orientation="left" stroke="var(--chart-1)" />
+                    <YAxis yAxisId="right" orientation="right" stroke="var(--chart-2)" />
                     <Tooltip />
                     <Legend />
-                    <Bar yAxisId="left" dataKey="order_count" fill="#3b82f6" name="Orders" />
-                    <Bar yAxisId="right" dataKey="revenue" fill="#22c55e" name="Revenue" />
+                    <Bar yAxisId="left" dataKey="order_count" fill="var(--chart-1)" name="Orders" />
+                    <Bar yAxisId="right" dataKey="revenue" fill="var(--chart-2)" name="Revenue" />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
