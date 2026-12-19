@@ -32,3 +32,25 @@ export function jsonBodyParser(_req: unknown, body: unknown, done: (err: Error |
     done(e as Error, undefined);
   }
 }
+
+interface AppWithFastify {
+  init(): Promise<unknown>;
+  getHttpAdapter(): { getInstance(): any };
+}
+
+/**
+ * Puts jsonBodyParser in place of the JSON parser Nest registers. Nest adds its own parser for
+ * application/json while it initialises; adding ours before that makes Fastify refuse the second
+ * one ("Content type parser 'application/json' already present") and the API never starts. So the
+ * app is initialised first (listen() then skips init), and Nest's parser is swapped for ours.
+ * Call it after setGlobalPrefix, the global pipes and the plugins, right before listen().
+ */
+export async function installJsonBodyParser(app: AppWithFastify): Promise<void> {
+  await app.init();
+  const fastify = app.getHttpAdapter().getInstance();
+  if (!fastify || typeof fastify.addContentTypeParser !== 'function') return;
+  if (typeof fastify.hasContentTypeParser === 'function' && fastify.hasContentTypeParser('application/json')) {
+    fastify.removeContentTypeParser('application/json');
+  }
+  fastify.addContentTypeParser('application/json', { parseAs: 'string' }, jsonBodyParser);
+}

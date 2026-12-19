@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { jsonBodyParser } from './common/http/json-body';
+import { installJsonBodyParser } from './common/http/json-body';
 import {
   FastifyAdapter,
   NestFastifyApplication,
@@ -95,12 +95,6 @@ async function bootstrap() {
   // Register Fastify content type parsers for ADMS biometric terminals (text/plain, octet-stream)
   const fastifyInstance = app.getHttpAdapter().getInstance();
   if (fastifyInstance && typeof fastifyInstance.addContentTypeParser === 'function') {
-    // Actions without data (POST /x/:id/authorize) come with Content-Type application/json and no
-    // body; Fastify's own parser answers 400. Read an empty body as {} (common/http/json-body.ts).
-    if (typeof fastifyInstance.removeContentTypeParser === 'function') {
-      fastifyInstance.removeContentTypeParser('application/json');
-      fastifyInstance.addContentTypeParser('application/json', { parseAs: 'string' }, jsonBodyParser);
-    }
     fastifyInstance.addContentTypeParser('text/plain', { parseAs: 'string' }, (_req: any, body: any, done: any) => {
       done(null, body);
     });
@@ -224,6 +218,10 @@ async function bootstrap() {
 
   const port = configService.get<number>('PORT', 3001);
 
+  // Actions without data (POST /x/:id/authorize) come with Content-Type application/json and no body;
+  // Fastify's own parser answers 400. Ours reads an empty body as {}. It has to replace Nest's JSON parser
+  // after init, or the API does not start (common/http/json-body.ts).
+  await installJsonBodyParser(app);
   await app.listen(port, '0.0.0.0');
 
   logger.log(`Tenant API is running on: http://localhost:${port}/${apiPrefix}`, 'Bootstrap');
