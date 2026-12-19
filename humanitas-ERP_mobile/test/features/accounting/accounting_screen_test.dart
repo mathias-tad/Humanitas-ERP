@@ -1,0 +1,227 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
+import 'package:humanitas_erp_mobile/features/accounting/models/accounting_models.dart';
+import 'package:humanitas_erp_mobile/features/accounting/providers/accounting_providers.dart';
+import 'package:humanitas_erp_mobile/features/accounting/repositories/accounting_repository.dart';
+import 'package:humanitas_erp_mobile/features/accounting/screens/accounting_screen.dart';
+import 'package:humanitas_erp_mobile/features/auth/providers/auth_state.dart';
+import 'package:humanitas_erp_mobile/features/auth/repositories/auth_repository.dart';
+
+class _FakeAuthRepository implements AuthRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _TestAuthNotifier extends AuthNotifier {
+  _TestAuthNotifier(AuthState initial) : super(_FakeAuthRepository()) {
+    state = initial;
+  }
+
+  @override
+  Future<void> checkAuthStatus() async {}
+}
+
+class _FakeAccountingRepository implements AccountingRepository {
+  int syncCalls = 0;
+  int postCalls = 0;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
+  @override
+  Future<AccountingSettings> getSettings() async =>
+      const AccountingSettings(configured: true, startDate: '2026-01-01', lockDate: null, autoPost: true);
+
+  @override
+  Future<SyncStatus> getSyncStatus() async => const SyncStatus(items: [
+        SyncPendingCount(model: 'invoice', label: 'Customer invoices', toPost: 2, toReverse: 0),
+      ]);
+
+  @override
+  Future<SyncRunResult> runSync() async {
+    syncCalls++;
+    return const SyncRunResult(posted: 2, reversed: 0);
+  }
+
+  @override
+  Future<List<AccountRow>> listAccounts({String q = '', String active = 'active'}) async => const [
+        AccountRow(
+          id: 'acc-1',
+          code: '1101',
+          name: 'Cash on Hand',
+          accountType: 'asset_cash',
+          accountTypeLabel: 'Bank and cash',
+          debit: 5000,
+          credit: 1200,
+        ),
+      ];
+
+  @override
+  Future<List<JournalEntryRow>> listEntries({String state = '', String q = '', int page = 1, int limit = 40}) async => const [
+        JournalEntryRow(
+          id: 'je-1',
+          name: null,
+          journalCode: 'MISC',
+          journalName: 'Miscellaneous',
+          entryDate: '2026-12-19',
+          state: 'draft',
+          amountTotal: 1500,
+        ),
+      ];
+
+  @override
+  Future<JournalEntryDetail> getEntry(String id) async => const JournalEntryDetail(
+        row: JournalEntryRow(
+          id: 'je-1',
+          name: null,
+          journalCode: 'MISC',
+          journalName: 'Miscellaneous',
+          entryDate: '2026-12-19',
+          state: 'draft',
+          amountTotal: 1500,
+        ),
+        items: [
+          JournalEntryItem(accountCode: '1101', accountName: 'Cash on Hand', debit: 1500, credit: 0),
+          JournalEntryItem(accountCode: '4001', accountName: 'Sales Revenue', debit: 0, credit: 1500),
+        ],
+      );
+
+  @override
+  Future<JournalEntryDetail> postEntry(String id) async {
+    postCalls++;
+    return getEntry(id);
+  }
+
+  @override
+  Future<TrialBalanceReport> trialBalance({required String from, required String to, bool hideZero = true}) async =>
+      TrialBalanceReport(
+        from: from,
+        to: to,
+        balanced: true,
+        totalDebit: 5000,
+        totalCredit: 5000,
+        lines: const [TrialBalanceLine(code: '1101', name: 'Cash on Hand', debit: 5000, credit: 0, closing: 5000)],
+      );
+
+  @override
+  Future<PartnerBalancesReport> partnerBalances({required String kind, required String asOf}) async =>
+      PartnerBalancesReport(kind: kind, asOf: asOf, total: 1000, data: const [PartnerBalanceRow(partnerName: 'Abebe', balance: 1000)]);
+}
+
+Widget _wrap(_FakeAccountingRepository repo, Widget child, {List<String> perms = const ['view_accounting', 'view_accounting_reports', 'run_accounting_sync', 'post_journal_entries']}) {
+  final auth = AuthState(
+    status: AuthStatus.authenticated,
+    enabledFeatures: const ['accounting'],
+    permissions: perms,
+  );
+  return ProviderScope(
+    overrides: [
+      authProvider.overrideWith((_) => _TestAuthNotifier(auth)),
+      accountingRepositoryProvider.overrideWithValue(repo),
+    ],
+    child: MaterialApp(home: child),
+  );
+}
+
+void main() {
+  test('AccountRow normal balance computes debit - credit for assets and credit - debit for income', () {
+    const asset = AccountRow(id: '1', accountType: 'asset_cash', debit: 5000, credit: 1200);
+    const income = AccountRow(id: '2', accountType: 'income', debit: 100, credit: 2500);
+    expect(asset.balance, 3800);
+    expect(income.balance, 2400);
+  });
+
+  testWidgets('AccountingScreen denies access without view_accounting', (tester) async {
+    final repo = _FakeAccountingRepository();
+    await tester.pumpWidget(_wrap(repo, const AccountingScreen(), perms: const []));
+    await tester.pumpAndSettle();
+    expect(find.text('Access denied'), findsOneWidget);
+  });
+
+  testWidgets('AccountingScreen shows entries, accounts, and settings Post now', (tester) async {
+    final repo = _FakeAccountingRepository();
+    await tester.pumpWidget(_wrap(repo, const AccountingScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Draft entry'), findsOneWidget);
+
+    await tester.tap(find.text('Accounts'));
+    await tester.pumpAndSettle();
+    expect(find.text('1101 · Cash on Hand'), findsOneWidget);
+    expect(find.text('3,800.00 ETB'), findsOneWidget);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Post now'), findsOneWidget);
+    await tester.tap(find.text('Post now'));
+    await tester.pumpAndSettle();
+    expect(repo.syncCalls, 1);
+  });
+
+  testWidgets('JournalEntryDetailScreen posts a draft entry', (tester) async {
+    final repo = _FakeAccountingRepository();
+    await tester.pumpWidget(_wrap(repo, const JournalEntryDetailScreen(id: 'je-1')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1101 · Cash on Hand'), findsOneWidget);
+    await tester.tap(find.text('Post'));
+    await tester.pumpAndSettle();
+    expect(repo.postCalls, 1);
+  });
+
+  test('FinancialStatement reads sections, totals and places subtotals after their section', () {
+    final st = FinancialStatement.fromJson({
+      'as_of': '2026-12-31',
+      'fiscal_year_start': '2026-07-08',
+      'balanced': false,
+      'difference': '10.00',
+      'sections': [
+        {'key': 'current_assets', 'label': 'Current assets', 'total': '100.00', 'lines': [
+          {'account_id': 'a1', 'code': '1010', 'name': 'Cash', 'amount': '100.00'},
+        ]},
+        {'key': 'non_current_assets', 'label': 'Non-current assets', 'total': '0.00', 'lines': []},
+        {'key': 'equity', 'label': 'Equity', 'total': '90.00', 'lines': [
+          {'account_id': null, 'code': '', 'name': 'Profit for the current year', 'amount': '90.00', 'key': 'current_year_profit'},
+        ]},
+      ],
+      'totals': [
+        {'key': 'total_assets', 'label': 'Total assets', 'amount': '100.00'},
+        {'key': 'total_liabilities_equity', 'label': 'Total liabilities and equity', 'amount': '90.00'},
+      ],
+    });
+    expect(st.ok, isFalse);
+    expect(st.difference, 10);
+    expect(st.sections.first.lines.single.amount, 100);
+    expect(st.sections.last.lines.single.accountId, isNull);
+    expect(st.totalsAfter('non_current_assets').single.key, 'total_assets');
+    expect(st.closingTotals.map((t) => t.key), ['total_liabilities_equity']);
+    expect(FinancialStatement.fromJson({'consistent': true, 'sections': [], 'totals': []}).ok, isTrue);
+  });
+
+  testWidgets('FinancialStatementView shows sections, totals and the problem banner', (tester) async {
+    final st = FinancialStatement.fromJson({
+      'consistent': false,
+      'sections': [
+        {'key': 'revenue', 'label': 'Revenue', 'total': '1000.00', 'lines': [
+          {'account_id': 'r1', 'code': '4100', 'name': 'Sales', 'amount': '1000.00'},
+        ]},
+        {'key': 'cost_of_sales', 'label': 'Cost of sales', 'total': '400.00', 'lines': []},
+      ],
+      'totals': [
+        {'key': 'gross_profit', 'label': 'Gross profit', 'amount': '600.00'},
+        {'key': 'profit', 'label': 'Profit for the period', 'amount': '600.00'},
+      ],
+    });
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: FinancialStatementView(statement: st, problem: 'The statement does not match the ledger.')),
+    ));
+    expect(find.text('The statement does not match the ledger.'), findsOneWidget);
+    expect(find.text('4100 · Sales'), findsOneWidget);
+    expect(find.text('Gross profit'), findsOneWidget);
+    expect(find.text('Profit for the period'), findsOneWidget);
+    expect(find.text('Nothing in this section.'), findsOneWidget);
+  });
+}

@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 46 | 0 | 46 | 0% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 84 | 10 | 74 | 12% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 88 | 18 | 70 | 20% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 71 | 71 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1512** | **770** | **742** | **51%** |
+| **TOTAL** | **1516** | **778** | **738** | **51%** |
 
 ---
 
@@ -633,11 +633,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 
 - [ ] **Chart of Accounts (COA)**:
   - [ ] Standard hierarchical multi-tier Chart of Accounts (Assets, Liabilities, Equity, Revenue, Expenses).
-  - [ ] Pre-packaged localized COA templates with custom account creation.
+  - [x] Pre-packaged localized COA templates with custom account creation (web + mobile: create, edit, archive/restore, balance by normal side).
   - [ ] Account numbering system and sub-account grouping.
 - [ ] **General Ledger & Journal Entries**:
   - [x] Double-entry bookkeeping enforcing Balanced Debits = Credits for every transaction.
-  - [ ] Manual General Journal entries with multi-line splits, references, and attachment uploads.
+  - [x] Manual General Journal entries with multi-line splits and references: live balance check, post, reverse, and draft delete (web + mobile).
+  - [ ] Attachment uploads on journal entries.
   - [ ] Recurring Journal Entries (e.g. monthly depreciation, prepaid rent amortization).
   - [ ] Automated sub-ledger journal generation triggered by:
     - [x] Sales Invoices (Debit AR, Credit Sales Revenue, Credit Tax Payable)
@@ -674,22 +675,25 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Inter-company transfer journals and elimination entries.
   - [ ] Consolidated Balance Sheet, P&L, and Trial Balance across subsidiaries or branch entities.
 - [ ] **Accounts Receivable (AR) & Credit Management**:
-  - [ ] Customer balances, statement generation, and payment matching.
+  - [x] Customer balances report as of date with drilldown to General Ledger (web + mobile).
+  - [ ] Customer statement generation and payment matching.
   - [ ] Aged Receivables Analysis (Current, 1-30, 31-60, 61-90, 90+ days).
   - [ ] Automated dunning letters and overdue payment reminders.
 - [ ] **Accounts Payable (AP) & Disbursement**:
-  - [ ] Vendor ledger, invoice payment scheduling, and partial payment allocation.
+  - [x] Vendor balances report as of date with drilldown to General Ledger (web + mobile).
+  - [ ] Invoice payment scheduling and partial payment allocation.
   - [ ] Aged Payables Analysis and cash outflow forecast.
 - [ ] **Bank & Cash Management**:
   - [ ] Bank accounts, petty cash registers, and clearing accounts.
   - [ ] Bank Statement import (CSV / OFX) with automated rule-based transaction reconciliation.
   - [ ] Bank transfer entries between internal accounts.
 - [ ] **Real-Time Financial Reports (Computed via Python Engine)**:
-  - [ ] **Balance Sheet**: Assets vs. Liabilities + Equity with comparative periods.
-  - [ ] **Profit & Loss (Income Statement)**: Gross Margin, Operating Income, EBITDA, Net Profit.
+  - [x] **Balance Sheet**: Assets vs. Liabilities + Equity with comparative periods (current / non-current, retained earnings and profit for the current year, balance check, CSV; web + mobile).
+  - [x] **Profit & Loss (Income Statement)**: revenue, cost of sales, gross profit, other income, operating expenses, depreciation and profit for the period, with the previous period or the same period last year (CSV; web + mobile).
+  - [ ] Operating income and EBITDA lines, income tax expense and net profit after tax.
   - [ ] **Cash Flow Statement**: Operating, Investing, and Financing cash flows.
-  - [ ] **Trial Balance**: Debit/Credit validation across all ledger accounts.
-  - [ ] **General Ledger & Journal Reports**: Transaction-level drilldowns.
+  - [x] **Trial Balance**: Debit/Credit validation across all ledger accounts with date range, hide-zero toggle, and CSV export (web + mobile).
+  - [x] **General Ledger & Journal Reports**: Transaction-level drilldowns with running balance and CSV export.
   - [ ] **Tax Summary Reports**: Output VAT, Input VAT, Net VAT liability computation.
   - [ ] **Fixed Asset Register & Depreciation Report**: Acquisition cost, accumulated depreciation, net book value.
 - [ ] **Fiscal Year & Multi-Currency Controls**:

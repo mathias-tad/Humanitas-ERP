@@ -1,0 +1,757 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/constants/app_colors.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/widgets/dual_date_picker.dart';
+import '../../products/widgets/products_common.dart' show ProductsErrorView;
+import '../models/accounting_models.dart';
+import '../providers/accounting_providers.dart';
+
+String _todayIso() => DateTime.now().toIso8601String().split('T').first;
+String _yearStartIso() => '${DateTime.now().year}-01-01';
+
+/// Accounting (Home -> Accounting): Journal entries, Chart of accounts, Trial balance & Partner balances, and Settings/Sync.
+class AccountingScreen extends ConsumerStatefulWidget {
+  const AccountingScreen({super.key});
+
+  @override
+  ConsumerState<AccountingScreen> createState() => _AccountingScreenState();
+}
+
+class _AccountingScreenState extends ConsumerState<AccountingScreen> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authProvider);
+    if (!auth.isModuleSubscribed('accounting') || !auth.hasPermission('view_accounting')) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Accounting')),
+        body: const Center(child: Text('Access denied')),
+      );
+    }
+    final canReports = auth.hasPermission('view_accounting_reports');
+
+    return DefaultTabController(
+      length: canReports ? 4 : 3,
+      initialIndex: _tab,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Accounting'),
+          bottom: TabBar(
+            isScrollable: true,
+            onTap: (i) => setState(() => _tab = i),
+            tabs: [
+              const Tab(text: 'Entries'),
+              const Tab(text: 'Accounts'),
+              if (canReports) const Tab(text: 'Reports'),
+              const Tab(text: 'Settings'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            const _EntriesTab(),
+            const _AccountsTab(),
+            if (canReports) const _ReportsTab(),
+            const _SettingsTab(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EntriesTab extends ConsumerStatefulWidget {
+  const _EntriesTab();
+
+  @override
+  ConsumerState<_EntriesTab> createState() => _EntriesTabState();
+}
+
+class _EntriesTabState extends ConsumerState<_EntriesTab> {
+  final _search = TextEditingController();
+  Timer? _debounce;
+  String _state = '';
+  String _q = '';
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = ref.watch(accountingEntriesProvider((state: _state, q: _q)));
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: '', label: Text('All')),
+              ButtonSegment(value: 'draft', label: Text('Draft')),
+              ButtonSegment(value: 'posted', label: Text('Posted')),
+            ],
+            selected: {_state},
+            onSelectionChanged: (s) => setState(() => _state = s.first),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+          child: TextField(
+            controller: _search,
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Number or reference',
+              isDense: true,
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (v) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 300), () {
+                if (mounted) setState(() => _q = v.trim());
+              });
+            },
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async => ref.invalidate(accountingEntriesProvider((state: _state, q: _q))),
+            child: entries.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => ListView(children: [
+                ProductsErrorView(error: e, onRetry: () => ref.invalidate(accountingEntriesProvider((state: _state, q: _q)))),
+              ]),
+              data: (rows) => rows.isEmpty
+                  ? ListView(children: const [
+                      Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(child: Text('No journal entries.', style: TextStyle(color: AppColors.textSecondaryLight))),
+                      ),
+                    ])
+                  : ListView.separated(
+                      itemCount: rows.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final e = rows[i];
+                        return ListTile(
+                          title: Text(e.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text([e.entryDate, e.journalCode, ?e.partnerName, ?e.ref].join(' · ')),
+                          trailing: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(formatEtb(e.amountTotal), style: const TextStyle(fontWeight: FontWeight.w600)),
+                              Text(
+                                e.state == 'posted' ? 'Posted' : 'Draft',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: e.state == 'posted' ? AppColors.success : AppColors.textSecondaryLight,
+                                ),
+                              ),
+                            ],
+                          ),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => JournalEntryDetailScreen(id: e.id)),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AccountsTab extends ConsumerStatefulWidget {
+  const _AccountsTab();
+
+  @override
+  ConsumerState<_AccountsTab> createState() => _AccountsTabState();
+}
+
+class _AccountsTabState extends ConsumerState<_AccountsTab> {
+  final _search = TextEditingController();
+  Timer? _debounce;
+  String _q = '';
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accounts = ref.watch(accountingAccountsProvider(_q));
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+          child: TextField(
+            controller: _search,
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Search account code or name',
+              isDense: true,
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (v) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 300), () {
+                if (mounted) setState(() => _q = v.trim());
+              });
+            },
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async => ref.invalidate(accountingAccountsProvider(_q)),
+            child: accounts.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => ListView(children: [
+                ProductsErrorView(error: e, onRetry: () => ref.invalidate(accountingAccountsProvider(_q))),
+              ]),
+              data: (rows) => rows.isEmpty
+                  ? ListView(children: const [
+                      Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(child: Text('No accounts found.', style: TextStyle(color: AppColors.textSecondaryLight))),
+                      ),
+                    ])
+                  : ListView.separated(
+                      itemCount: rows.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final a = rows[i];
+                        return ListTile(
+                          title: Text('${a.code} · ${a.name}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text(a.accountTypeLabel),
+                          trailing: Text(formatEtb(a.balance), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        );
+                      },
+                    ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReportsTab extends ConsumerStatefulWidget {
+  const _ReportsTab();
+
+  @override
+  ConsumerState<_ReportsTab> createState() => _ReportsTabState();
+}
+
+class _ReportsTabState extends ConsumerState<_ReportsTab> {
+  String _mode = 'tb';
+  String _from = _yearStartIso();
+  String _to = _todayIso();
+  String _partnerKind = 'receivable';
+  String _asOf = _todayIso();
+
+  Future<void> _pickDate(String current, ValueChanged<String> onPicked) async {
+    final init = DateTime.tryParse(current) ?? DateTime.now();
+    final picked = await showAppDatePicker(
+      context: context,
+      initialDate: init,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+    );
+    if (picked != null) {
+      onPicked(picked.toIso8601String().split('T').first);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tb = _mode == 'tb' ? ref.watch(accountingTrialBalanceProvider((from: _from, to: _to))) : null;
+    final pb = _mode == 'partners' ? ref.watch(accountingPartnerBalancesProvider((kind: _partnerKind, asOf: _asOf))) : null;
+    final pl = _mode == 'pl' ? ref.watch(accountingProfitLossProvider((from: _from, to: _to))) : null;
+    final bs = _mode == 'bs' ? ref.watch(accountingBalanceSheetProvider(_asOf)) : null;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 'pl', label: Text('P&L', style: TextStyle(fontSize: 12)), tooltip: 'Profit and loss'),
+              ButtonSegment(value: 'bs', label: Text('Balance', style: TextStyle(fontSize: 12)), tooltip: 'Balance sheet'),
+              ButtonSegment(value: 'tb', label: Text('Trial', style: TextStyle(fontSize: 12)), tooltip: 'Trial balance'),
+              ButtonSegment(value: 'partners', label: Text('Partners', style: TextStyle(fontSize: 12)), tooltip: 'Customer and vendor balances'),
+            ],
+            selected: {_mode},
+            onSelectionChanged: (s) => setState(() => _mode = s.first),
+          ),
+        ),
+        if (_mode == 'tb' || _mode == 'pl')
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _pickDate(_from, (d) => setState(() => _from = d)),
+                    child: Text('From: $_from', style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _pickDate(_to, (d) => setState(() => _to = d)),
+                    child: Text('To: $_to', style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (_mode == 'bs')
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => _pickDate(_asOf, (d) => setState(() => _asOf = d)),
+                child: Text('As of: $_asOf', style: const TextStyle(fontSize: 12)),
+              ),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _partnerKind,
+                    isDense: true,
+                    decoration: const InputDecoration(border: OutlineInputBorder()),
+                    items: const [
+                      DropdownMenuItem(value: 'receivable', child: Text('Customers')),
+                      DropdownMenuItem(value: 'payable', child: Text('Vendors')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _partnerKind = v);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _pickDate(_asOf, (d) => setState(() => _asOf = d)),
+                    child: Text('As of: $_asOf', style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: _mode == 'pl'
+              ? pl!.when(
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => ProductsErrorView(
+                    error: e,
+                    onRetry: () => ref.invalidate(accountingProfitLossProvider((from: _from, to: _to))),
+                  ),
+                  data: (rep) => FinancialStatementView(statement: rep, problem: 'The statement does not match the ledger.'),
+                )
+              : _mode == 'bs'
+              ? bs!.when(
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(accountingBalanceSheetProvider(_asOf))),
+                  data: (rep) => FinancialStatementView(
+                    statement: rep,
+                    problem: 'Assets differ from liabilities and equity by ${formatEtb(rep.difference)}.',
+                  ),
+                )
+              : _mode == 'tb'
+              ? tb!.when(
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => ProductsErrorView(
+                    error: e,
+                    onRetry: () => ref.invalidate(accountingTrialBalanceProvider((from: _from, to: _to))),
+                  ),
+                  data: (rep) => ListView(
+                    padding: const EdgeInsets.all(12),
+                    children: [
+                      if (!rep.balanced)
+                        Card(
+                          color: AppColors.error.withValues(alpha: 0.1),
+                          child: const Padding(
+                            padding: EdgeInsets.all(10),
+                            child: Text('Trial balance is out of balance.', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                const Text('Total Debit', style: TextStyle(fontSize: 11, color: AppColors.textSecondaryLight)),
+                                Text(formatEtb(rep.totalDebit), style: const TextStyle(fontWeight: FontWeight.w700)),
+                              ]),
+                              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                const Text('Total Credit', style: TextStyle(fontSize: 11, color: AppColors.textSecondaryLight)),
+                                Text(formatEtb(rep.totalCredit), style: const TextStyle(fontWeight: FontWeight.w700)),
+                              ]),
+                            ],
+                          ),
+                        ),
+                      ),
+                      for (final l in rep.lines)
+                        ListTile(
+                          dense: true,
+                          title: Text('${l.code} · ${l.name}'),
+                          subtitle: Text('Dr ${formatEtb(l.debit)} · Cr ${formatEtb(l.credit)}'),
+                          trailing: Text(formatEtb(l.closing), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ),
+                    ],
+                  ),
+                )
+              : pb!.when(
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => ProductsErrorView(
+                    error: e,
+                    onRetry: () => ref.invalidate(accountingPartnerBalancesProvider((kind: _partnerKind, asOf: _asOf))),
+                  ),
+                  data: (rep) => ListView(
+                    padding: const EdgeInsets.all(12),
+                    children: [
+                      Card(
+                        child: ListTile(
+                          title: Text(rep.kind == 'payable' ? 'Total Payable' : 'Total Receivable', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          trailing: Text(formatEtb(rep.total), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                      for (final r in rep.data)
+                        ListTile(
+                          title: Text(r.partnerName),
+                          trailing: Text(formatEtb(r.balance), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A financial statement as sections of account lines with their totals and subtotals.
+class FinancialStatementView extends StatelessWidget {
+  const FinancialStatementView({super.key, required this.statement, required this.problem});
+
+  final FinancialStatement statement;
+  final String problem;
+
+  Widget _total(StatementTotal t, {bool strong = false}) => Card(
+        color: strong ? AppColors.primary.withValues(alpha: 0.08) : null,
+        child: ListTile(
+          dense: true,
+          title: Text(t.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+          trailing: Text(formatEtb(t.amount), style: const TextStyle(fontWeight: FontWeight.w700)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        if (!statement.ok)
+          Card(
+            color: AppColors.error.withValues(alpha: 0.1),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Text(problem, style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        for (final s in statement.sections) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+            child: Text(s.label.toUpperCase(),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondaryLight)),
+          ),
+          if (s.lines.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Text('Nothing in this section.', style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+            ),
+          for (final l in s.lines)
+            ListTile(
+              dense: true,
+              title: Text(l.code.isEmpty ? l.name : '${l.code} · ${l.name}',
+                  style: TextStyle(fontStyle: l.accountId == null ? FontStyle.italic : FontStyle.normal)),
+              trailing: Text(formatEtb(l.amount)),
+            ),
+          ListTile(
+            dense: true,
+            title: Text('Total ${s.label.toLowerCase()}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            trailing: Text(formatEtb(s.total), style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          for (final t in statement.totalsAfter(s.key)) _total(t),
+        ],
+        for (final t in statement.closingTotals) _total(t, strong: true),
+      ],
+    );
+  }
+}
+
+class _SettingsTab extends ConsumerStatefulWidget {
+  const _SettingsTab();
+
+  @override
+  ConsumerState<_SettingsTab> createState() => _SettingsTabState();
+}
+
+class _SettingsTabState extends ConsumerState<_SettingsTab> {
+  bool _busy = false;
+  SyncRunResult? _lastRun;
+
+  Future<void> _runSync() async {
+    setState(() => _busy = true);
+    try {
+      final res = await ref.read(accountingRepositoryProvider).runSync();
+      if (!mounted) return;
+      setState(() => _lastRun = res);
+      ref.invalidate(accountingSyncStatusProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Synced: ${res.posted} posted, ${res.reversed} reversed')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authProvider);
+    final settings = ref.watch(accountingSettingsProvider);
+    final sync = ref.watch(accountingSyncStatusProvider);
+    final canSync = auth.hasPermission('run_accounting_sync');
+
+    return settings.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(accountingSettingsProvider)),
+      data: (s) {
+        if (!s.configured) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('Accounting is not set up yet. Open Accounting Settings on the web to install the chart.'),
+            ),
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Configuration', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 8),
+                    Text('Start date: ${s.startDate ?? '—'}'),
+                    Text('Lock date: ${s.lockDate ?? 'Unlocked'}'),
+                    Text('Auto-post Invoicing: ${s.autoPost ? 'On' : 'Off'}'),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Waiting documents', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                        if (canSync)
+                          FilledButton.icon(
+                            onPressed: _busy ? null : _runSync,
+                            icon: const Icon(Icons.play_arrow),
+                            label: const Text('Post now'),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    sync.when(
+                      loading: () => const Text('Checking…'),
+                      error: (e, _) => Text(e.toString(), style: const TextStyle(color: AppColors.error)),
+                      data: (st) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final item in st.items)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Text('${item.label}: ${item.toPost} to post · ${item.toReverse} to reverse'),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (_lastRun != null) ...[
+                      const Divider(),
+                      Text('Last run: ${_lastRun!.posted} posted, ${_lastRun!.reversed} reversed'),
+                      for (final p in _lastRun!.problems)
+                        Text(p, style: const TextStyle(color: AppColors.error, fontSize: 12)),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Detail screen for a single Journal Entry (/accounting/entries/:id) with Post & Reverse.
+class JournalEntryDetailScreen extends ConsumerStatefulWidget {
+  final String id;
+  const JournalEntryDetailScreen({super.key, required this.id});
+
+  @override
+  ConsumerState<JournalEntryDetailScreen> createState() => _JournalEntryDetailScreenState();
+}
+
+class _JournalEntryDetailScreenState extends ConsumerState<JournalEntryDetailScreen> {
+  bool _busy = false;
+
+  Future<void> _post() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(accountingRepositoryProvider).postEntry(widget.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Journal entry posted')));
+      ref.invalidate(accountingEntryDetailProvider(widget.id));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reverse() async {
+    final reasonCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reverse entry'),
+        content: TextField(
+          controller: reasonCtrl,
+          decoration: const InputDecoration(labelText: 'Reason (optional)', border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Reverse')),
+        ],
+      ),
+    );
+    final reason = reasonCtrl.text.trim();
+    reasonCtrl.dispose();
+    if (ok != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await ref.read(accountingRepositoryProvider).reverseEntry(widget.id, reason: reason);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Journal entry reversed')));
+      ref.invalidate(accountingEntryDetailProvider(widget.id));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authProvider);
+    final detail = ref.watch(accountingEntryDetailProvider(widget.id));
+
+    return Scaffold(
+      appBar: AppBar(title: Text(detail.asData?.value.row.displayName ?? 'Journal entry')),
+      body: detail.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(accountingEntryDetailProvider(widget.id))),
+        data: (d) {
+          final canPost = d.canPost && auth.hasPermission('post_journal_entries');
+          final canReverse = d.canReverse && auth.hasPermission('reverse_journal_entries');
+
+          return ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              Text('${d.row.journalCode} · ${d.row.journalName}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              Text(
+                [d.row.entryDate, d.row.state == 'posted' ? 'Posted' : 'Draft', ?d.row.partnerName, ?d.row.ref].join(' · '),
+                style: const TextStyle(color: AppColors.textSecondaryLight),
+              ),
+              const SizedBox(height: 10),
+              for (final item in d.items)
+                Card(
+                  child: ListTile(
+                    title: Text('${item.accountCode} · ${item.accountName}'),
+                    subtitle: Text([?item.partnerName, ?item.label].join(' · ')),
+                    trailing: Text(
+                      item.debit > 0 ? 'Dr ${formatEtb(item.debit)}' : 'Cr ${formatEtb(item.credit)}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              const Divider(),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Total', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  Text(formatEtb(d.row.amountTotal), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (_busy) const LinearProgressIndicator(),
+              Wrap(
+                spacing: 8,
+                children: [
+                  if (canPost)
+                    FilledButton.icon(onPressed: _busy ? null : _post, icon: const Icon(Icons.check), label: const Text('Post')),
+                  if (canReverse)
+                    OutlinedButton.icon(onPressed: _busy ? null : _reverse, icon: const Icon(Icons.undo), label: const Text('Reverse')),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

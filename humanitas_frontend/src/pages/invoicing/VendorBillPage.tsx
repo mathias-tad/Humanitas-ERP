@@ -115,6 +115,7 @@ export default function VendorBillPage() {
     display_type: l.display_type ?? null, quantity: l.quantity ?? 0, unit_price: l.unit_price ?? 0, discount_percent: l.discount_percent ?? 0, tax_code: l.tax_code ?? null,
   })), header.amount_withholding), [lines, header.amount_withholding]);
   const panels = useSlot('invoicing.bill.panels', b ? { billId: b.id, state: b.state, sourceModel: b.source_model ?? null } : undefined);
+  const journalSlots = useSlot('invoicing.journal_entry', b && b.state === 'posted' ? { sourceModel: 'vendor_bill', sourceId: b.id } : undefined);
   const actions = b ? billActions(b, hasPermission) : [];
   const currency = b?.currency ?? 'ETB';
 
@@ -365,6 +366,7 @@ export default function VendorBillPage() {
 
         <div className="space-y-4">
           {b && panels.map((p) => <p.Component key={p.id} billId={b.id} state={b.state} sourceModel={b.source_model ?? null} />)}
+          {b && b.state === 'posted' && journalSlots.map((s) => <s.Component key={s.id} sourceModel="vendor_bill" sourceId={b.id} />)}
           {b && b.payments.length > 0 && <PaymentsPanel bill={b} />}
           {b && (
             <div className="rounded-lg border p-4 text-xs text-muted-foreground">
@@ -452,6 +454,7 @@ function PaymentDialog({ bill, onClose }: { bill: BillDetail; onClose: () => voi
 function PaymentsPanel({ bill }: { bill: BillDetail }) {
   const { hasPermission } = useAuth();
   const cancel = useCancelBillPayment();
+  const paymentJournalSlots = useSlot('invoicing.journal_entry');
   const undo = async (paymentId: string, name: string) => {
     try {
       await cancel.mutateAsync({ id: paymentId });
@@ -468,6 +471,9 @@ function PaymentsPanel({ bill }: { bill: BillDetail }) {
           <div className={p.state === 'cancel' ? 'text-muted-foreground line-through' : ''}>
             <p className="font-medium">{p.name}</p>
             <p className="text-xs text-muted-foreground">{new Date(`${String(p.payment_date).slice(0, 10)}T00:00:00`).toLocaleDateString()} · {p.payment_mode}{p.reference ? ` · ${p.reference}` : ''}</p>
+            {p.state === 'posted' && paymentJournalSlots.map((s) => (
+              <div key={s.id} className="pt-0.5"><s.Component sourceModel="vendor_bill_payment" sourceId={p.id} compact /></div>
+            ))}
           </div>
           <div className="flex items-center gap-1">
             <span className="tabular-nums">{money(p.amount)}</span>

@@ -18,6 +18,7 @@ import "@/components/sale-stock/registerSaleStockSlots";
 import "@/components/purchase-stock/registerPurchaseStockSlots";
 import "@/components/purchase-invoicing/registerPurchaseInvoicingSlots";
 import "@/components/sale-invoicing/registerSaleInvoicingSlots";
+import "@/components/invoicing-account/registerInvoicingAccountSlots";
 
 function App() {
   return (

@@ -66,6 +66,8 @@ export default function FeaturesPage() {
                 "Bank reconciliation with statement import and automated transaction matching",
                 "Fixed asset registry with automated straight-line and declining depreciation schedules",
                 "Ethiopian chart of accounts ready to use; invoices, credit notes, vendor bills and payments posted to the ledger automatically, with VAT, turnover tax, excise and withholding on their own accounts",
+                "Manual journal entries with live debit/credit balance validation, posting, reversal, Trial Balance, General Ledger, Customer/Vendor balances, and Accounting screens on web & mobile",
+                "Profit and loss and balance sheet (IAS 1 layout) with comparison periods, balance check, drill-down to the general ledger and CSV export, on web & mobile",
                 "Ledger protected by the database: balanced entries only, posted entries corrected by reversal, locked periods"
             ]
         },

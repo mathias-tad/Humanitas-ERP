@@ -23,6 +23,8 @@ export interface SlotProps {
   'invoicing.bill.panels': { billId: string; state: string; sourceModel: string | null };
   /** Buttons for the products selected on the Replenishment page (Purchasing adds "Create requests for quotation"). */
   'inventory.replenishment.actions': { needs: { product_id: string; quantity: number; warehouse_id?: string | null }[]; onDone?: () => void };
+  /** Journal entry link on an invoice, credit note, vendor bill, or payment (Accounting plugs into Invoicing). */
+  'invoicing.journal_entry': { sourceModel: string; sourceId: string; compact?: boolean };
 }
 
 export interface SlotEntry<S extends keyof SlotProps> {

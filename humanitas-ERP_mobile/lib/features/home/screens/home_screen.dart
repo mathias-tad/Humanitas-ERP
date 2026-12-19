@@ -51,6 +51,7 @@ import '../../sales/screens/subscriptions_screen.dart';
 import '../../purchasing/screens/purchase_orders_screen.dart';
 import '../../sales/screens/returns_screen.dart';
 import '../../fleet/screens/fleet_dashboard_screen.dart';
+import '../../accounting/screens/accounting_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -85,6 +86,7 @@ class HomeScreen extends ConsumerWidget {
     final hasBatches = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_batch_transfers');
     final hasRequests = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_stock_requests');
     final hasFleet = authState.isModuleSubscribed('fleet') && authState.hasPermission(FleetPerm.viewVehicles);
+    final hasAccounting = authState.isModuleSubscribed('accounting') && authState.hasPermission('view_accounting');
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
@@ -407,6 +409,10 @@ class HomeScreen extends ConsumerWidget {
                 if (hasFleet)
                   _QuickActionItem(icon: Icons.local_shipping, color: Colors.lime, label: 'Fleet', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FleetDashboardScreen()));
+                  }),
+                if (hasAccounting)
+                  _QuickActionItem(icon: Icons.account_balance_outlined, color: AppColors.success, label: 'Accounting', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountingScreen()));
                   }),
                 if (hasCrm)
                   _QuickActionItem(icon: Icons.handshake_outlined, color: AppColors.teal, label: 'CRM', onTap: () {

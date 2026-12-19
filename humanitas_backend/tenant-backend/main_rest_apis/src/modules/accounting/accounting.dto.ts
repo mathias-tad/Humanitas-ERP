@@ -259,3 +259,37 @@ export class SettingsQueryDto {
   @IsOptional() @IsUUID()
   company_id?: string;
 }
+
+export class ProfitLossQueryDto {
+  @IsOptional() @IsDateString()
+  from?: string;
+
+  @IsOptional() @IsDateString()
+  to?: string;
+
+  @IsOptional() @IsDateString()
+  compare_from?: string;
+
+  @IsOptional() @IsDateString()
+  compare_to?: string;
+
+  @IsOptional() @IsUUID()
+  company_id?: string;
+
+  @IsOptional() @IsIn(['true', 'false'])
+  hide_zero?: string;
+}
+
+export class BalanceSheetQueryDto {
+  @IsOptional() @IsDateString()
+  as_of?: string;
+
+  @IsOptional() @IsDateString()
+  compare_as_of?: string;
+
+  @IsOptional() @IsUUID()
+  company_id?: string;
+
+  @IsOptional() @IsIn(['true', 'false'])
+  hide_zero?: string;
+}

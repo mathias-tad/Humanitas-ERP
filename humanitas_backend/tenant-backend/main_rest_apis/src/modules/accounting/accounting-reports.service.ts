@@ -4,6 +4,7 @@ import { csvCell } from '../../common/records/csv';
 import { companyFilter, isVisible } from '../../common/records/record-scope';
 import { ACCOUNT_TYPE_LABELS, cents, fiscalYearStart, fromCents, isProfitAndLoss } from './accounting.rules';
 import { AccountingService } from './accounting.service';
+import { buildBalanceSheet, buildProfitAndLoss, type AccountBalance } from './financial-statements.rules';
 import { LedgerService } from './ledger.service';
 
 type Row = Record<string, any>;
@@ -191,5 +192,87 @@ export class AccountingReportsService {
       balance: fromCents(sign * (cents(r.debit) - cents(r.credit))),
     }));
     return { kind: q.kind === 'payable' ? 'payable' : 'receivable', as_of: asOf, data, total: fromCents(data.reduce((s, d) => s + cents(d.balance), 0)) };
+  }
+
+  // ── Financial statements ───────────────────────────────────────────────────────────
+
+  /** Net debit minus credit per account (cents) of posted entries from `from` (or the beginning) to `to`. */
+  private async balances(conn: any, scope: any, from: string | null, to: string): Promise<AccountBalance[]> {
+    const params: unknown[] = [from ?? '0001-01-01', to];
+    const f = companyFilter(scope, 'e', 3);
+    if (f) params.push(f.param);
+    const fa = companyFilter(scope, 'a', 3);
+    const rows: Row[] = await conn.query(
+      `SELECT a.id, a.code, a.name, a.account_type,
+              COALESCE(SUM(CASE WHEN e.id IS NOT NULL THEN i.debit - i.credit END), 0) AS balance
+         FROM account_accounts a
+         LEFT JOIN journal_items i ON i.account_id = a.id
+         LEFT JOIN journal_entries e ON e.id = i.entry_id AND e.state = 'posted'
+              AND e.entry_date BETWEEN $1::date AND $2::date ${f ? `AND ${f.sql}` : ''}
+        ${fa ? `WHERE ${fa.sql}` : ''}
+        GROUP BY a.id, a.code, a.name, a.account_type`,
+      params,
+    );
+    return rows.map((r) => ({ account_id: r.id, code: r.code, name: r.name, account_type: r.account_type, balance: cents(r.balance) }));
+  }
+
+  private async fiscal(conn: any, companyId: string | null | undefined, date: string) {
+    const s = await this.ledger.settings(conn, companyId ?? null);
+    return fiscalYearStart(date, s?.fiscal_year_end_month ?? 7, s?.fiscal_year_end_day ?? 7);
+  }
+
+  /** Statement of profit or loss for a period, with an optional comparison period. */
+  async profitAndLoss(ctx: CatalogContext, q: { from?: string; to?: string; compare_from?: string; compare_to?: string; company_id?: string; hide_zero?: string }) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const { from, to } = range(q);
+    const cmp = q.compare_from || q.compare_to ? range({ from: q.compare_from, to: q.compare_to }) : null;
+    const current = await this.balances(conn, scope, from, to);
+    const compare = cmp ? await this.balances(conn, scope, cmp.from, cmp.to) : null;
+    const st = buildProfitAndLoss(current, compare, q.hide_zero !== 'false');
+    return { from, to, compare: cmp, ...st };
+  }
+
+  /** Statement of financial position on a date, with an optional comparison date. */
+  async balanceSheet(ctx: CatalogContext, q: { as_of?: string; compare_as_of?: string; company_id?: string; hide_zero?: string }) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const asOf = (q.as_of ?? today()).slice(0, 10);
+    const cmpAsOf = q.compare_as_of ? q.compare_as_of.slice(0, 10) : null;
+    if (!DATE.test(asOf) || (cmpAsOf && !DATE.test(cmpAsOf))) throw new BadRequestException('Dates are YYYY-MM-DD');
+    const load = async (d: string) => ({
+      all: await this.balances(conn, scope, null, d),
+      currentYear: await this.balances(conn, scope, await this.fiscal(conn, q.company_id, d), d),
+    });
+    const current = await load(asOf);
+    const compare = cmpAsOf ? await load(cmpAsOf) : null;
+    const st = buildBalanceSheet(current, compare, q.hide_zero !== 'false');
+    return { as_of: asOf, compare_as_of: cmpAsOf, fiscal_year_start: await this.fiscal(conn, q.company_id, asOf), ...st };
+  }
+
+  async profitAndLossCsv(ctx: CatalogContext, q: { from?: string; to?: string; compare_from?: string; compare_to?: string; company_id?: string }) {
+    const r = await this.profitAndLoss(ctx, { ...q, hide_zero: 'true' });
+    const c = !!r.compare;
+    const head = ['Section', 'Code', 'Account', `${r.from} to ${r.to}`, ...(c ? [`${r.compare!.from} to ${r.compare!.to}`] : [])];
+    const body: unknown[][] = [];
+    for (const s of r.sections) {
+      for (const l of s.lines) body.push([s.label, l.code, l.name, l.amount, ...(c ? [l.compare] : [])]);
+      body.push([s.label, '', `Total ${s.label.toLowerCase()}`, s.total, ...(c ? [s.compare_total] : [])]);
+      if (s.key === 'cost_of_sales') { const g = r.totals[0]; body.push(['', '', g.label, g.amount, ...(c ? [g.compare] : [])]); }
+    }
+    const p = r.totals[1];
+    body.push(['', '', p.label, p.amount, ...(c ? [p.compare] : [])]);
+    return '\uFEFF' + [head, ...body].map((x) => x.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  }
+
+  async balanceSheetCsv(ctx: CatalogContext, q: { as_of?: string; compare_as_of?: string; company_id?: string }) {
+    const r = await this.balanceSheet(ctx, { ...q, hide_zero: 'true' });
+    const c = !!r.compare_as_of;
+    const head = ['Section', 'Code', 'Account', r.as_of, ...(c ? [r.compare_as_of] : [])];
+    const body: unknown[][] = [];
+    for (const s of r.sections) {
+      for (const l of s.lines) body.push([s.label, l.code, l.name, l.amount, ...(c ? [l.compare] : [])]);
+      body.push([s.label, '', `Total ${s.label.toLowerCase()}`, s.total, ...(c ? [s.compare_total] : [])]);
+    }
+    for (const t of r.totals) body.push(['', '', t.label, t.amount, ...(c ? [t.compare] : [])]);
+    return '\uFEFF' + [head, ...body].map((x) => x.map(csvCell).join(',')).join('\r\n') + '\r\n';
   }
 }

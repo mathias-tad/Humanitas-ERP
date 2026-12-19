@@ -336,24 +336,18 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
 
   accounting: [
     {
-      title: "General Ledger",
+      title: "Accounting",
       items: [
-        { title: "Financial Dashboard", url: "/accounting", icon: BarChart3 },
-        { title: "Customers & Vendors", url: "/contacts", icon: Building2, permissions: ["view_contacts"] },
-        { title: "Chart of Accounts", url: "/accounting/accounts", icon: BookOpen },
-        { title: "Journal Entries", url: "/accounting/journals", icon: FileSpreadsheet },
-        { title: "Accounts Receivable", url: "/accounting/receivables", icon: TrendingUp },
-        { title: "Accounts Payable", url: "/accounting/payables", icon: ShoppingCart },
-        { title: "Bank Reconciliation", url: "/accounting/bank-rec", icon: CheckSquare },
+        { title: "Journal Entries", url: "/accounting/entries", icon: FileSpreadsheet, permissions: ["view_accounting"] },
+        { title: "Chart of Accounts", url: "/accounting/accounts", icon: BookOpen, permissions: ["view_accounting"] },
+        { title: "Journals", url: "/accounting/journals", icon: Layers, permissions: ["view_accounting"] },
       ],
     },
     {
-      title: "Financial Statements",
+      title: "Reports & Settings",
       items: [
-        { title: "Balance Sheet", url: "/accounting/reports/balance-sheet", icon: Calculator },
-        { title: "Profit & Loss (P&L)", url: "/accounting/reports/pnl", icon: PieChart },
-        { title: "Trial Balance", url: "/accounting/reports/trial-balance", icon: FileText },
-        { title: "Accounting Settings", url: "/accounting/settings", icon: Settings },
+        { title: "Reports", url: "/accounting/reports", icon: FileText, permissions: ["view_accounting_reports"] },
+        { title: "Accounting Settings", url: "/accounting/settings", icon: Settings, permissions: ["view_accounting"] },
       ],
     },
   ],

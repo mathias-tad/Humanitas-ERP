@@ -1,0 +1,49 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/providers/providers.dart';
+import '../models/accounting_models.dart';
+import '../repositories/accounting_repository.dart';
+
+final accountingRepositoryProvider = Provider<AccountingRepository>((ref) {
+  return AccountingRepository(ref.watch(apiClientProvider));
+});
+
+final accountingSettingsProvider = FutureProvider.autoDispose<AccountingSettings>((ref) {
+  return ref.watch(accountingRepositoryProvider).getSettings();
+});
+
+final accountingSyncStatusProvider = FutureProvider.autoDispose<SyncStatus>((ref) {
+  return ref.watch(accountingRepositoryProvider).getSyncStatus();
+});
+
+final accountingAccountsProvider = FutureProvider.autoDispose.family<List<AccountRow>, String>((ref, q) {
+  return ref.watch(accountingRepositoryProvider).listAccounts(q: q);
+});
+
+final accountingEntriesProvider = FutureProvider.autoDispose
+    .family<List<JournalEntryRow>, ({String state, String q})>((ref, args) {
+  return ref.watch(accountingRepositoryProvider).listEntries(state: args.state, q: args.q);
+});
+
+final accountingEntryDetailProvider = FutureProvider.autoDispose.family<JournalEntryDetail, String>((ref, id) {
+  return ref.watch(accountingRepositoryProvider).getEntry(id);
+});
+
+final accountingTrialBalanceProvider = FutureProvider.autoDispose
+    .family<TrialBalanceReport, ({String from, String to})>((ref, args) {
+  return ref.watch(accountingRepositoryProvider).trialBalance(from: args.from, to: args.to);
+});
+
+final accountingPartnerBalancesProvider = FutureProvider.autoDispose
+    .family<PartnerBalancesReport, ({String kind, String asOf})>((ref, args) {
+  return ref.watch(accountingRepositoryProvider).partnerBalances(kind: args.kind, asOf: args.asOf);
+});
+
+final accountingProfitLossProvider = FutureProvider.autoDispose
+    .family<FinancialStatement, ({String from, String to})>((ref, args) {
+  return ref.watch(accountingRepositoryProvider).profitAndLoss(from: args.from, to: args.to);
+});
+
+final accountingBalanceSheetProvider = FutureProvider.autoDispose.family<FinancialStatement, String>((ref, asOf) {
+  return ref.watch(accountingRepositoryProvider).balanceSheet(asOf: asOf);
+});

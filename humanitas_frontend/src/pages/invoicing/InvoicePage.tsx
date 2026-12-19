@@ -17,6 +17,7 @@ import { CustomerField } from '@/components/invoicing/CustomerField';
 import { TimelinePanel } from '@/components/platform/TimelinePanel';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
+import { useSlot } from '@/lib/moduleSlots';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import { TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS } from '@/hooks/useInvoicing';
 import { money } from '@/lib/printFormat';
@@ -104,6 +105,8 @@ export default function InvoicePage() {
   }, [invoice.data]);
 
   const inv = invoice.data;
+  const journalSlots = useSlot('invoicing.journal_entry', inv && inv.state === 'posted' ? { sourceModel: 'invoice', sourceId: inv.id } : undefined);
+  const paymentJournalSlots = useSlot('invoicing.journal_entry');
   const state = inv?.state ?? 'draft';
   const isCredit = inv?.document_type === 'CRE';
   const editable = isNew ? hasPermission('create_invoices') : state === 'draft' && hasPermission('edit_invoices');
@@ -467,6 +470,9 @@ export default function InvoicePage() {
                     {p.eims_status === 'ready' && <p className="text-xs text-blue-700">Receipt ready to send to MoR</p>}
                     {p.eims_status === 'pending' && <p className="text-xs text-amber-700">Receipt waiting for MoR</p>}
                     {(p.eims_status === 'failed' || p.eims_status === 'refused') && <p className="text-xs text-destructive">MoR refused the receipt{p.eims_error_message ? `: ${p.eims_error_message}` : ''}</p>}
+                    {p.state === 'posted' && paymentJournalSlots.map((s) => (
+                      <div key={s.id} className="pt-0.5"><s.Component sourceModel="invoice_payment" sourceId={p.id} compact /></div>
+                    ))}
                   </li>
                 ))}
               </ul>
@@ -490,6 +496,9 @@ export default function InvoicePage() {
               From sales order <Link className="text-primary hover:underline" to={`/sales/orders/${inv.source_id}`}>{inv.origin}</Link>
             </div>
           )}
+          {inv && inv.state === 'posted' && journalSlots.map((s) => (
+            <s.Component key={s.id} sourceModel="invoice" sourceId={inv.id} />
+          ))}
         </div>
       </div>
 

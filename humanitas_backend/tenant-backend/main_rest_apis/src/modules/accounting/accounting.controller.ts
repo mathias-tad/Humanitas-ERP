@@ -9,7 +9,7 @@ import { ACCOUNTING_PERMISSIONS as P } from './accounting.permissions';
 import { AccountingService } from './accounting.service';
 import { AccountingReportsService } from './accounting-reports.service';
 import {
-  CreateAccountDto, CreateEntryDto, CreateJournalDto, ListAccountsQueryDto, ListEntriesQueryDto, PartnerBalancesQueryDto, ReportRangeQueryDto,
+  CreateAccountDto, CreateEntryDto, CreateJournalDto, ListAccountsQueryDto, ListEntriesQueryDto, PartnerBalancesQueryDto, ReportRangeQueryDto, ProfitLossQueryDto, BalanceSheetQueryDto,
   ReverseEntryDto, SettingsQueryDto, SetupAccountingDto, UpdateAccountDto, UpdateDefaultsDto, UpdateEntryDto, UpdateJournalDto, UpdateSettingsDto,
 } from './accounting.dto';
 
@@ -142,6 +142,34 @@ export class AccountingController {
   @Header('Content-Disposition', 'attachment; filename="trial-balance.csv"')
   trialBalanceCsv(@Request() req: AuthenticatedRequest, @Query() q: ReportRangeQueryDto) {
     return this.reports.trialBalanceCsv(catalogContext(req), q);
+  }
+
+  @Get('reports/profit-loss')
+  @RequirePermissions(P.view_reports)
+  profitAndLoss(@Request() req: AuthenticatedRequest, @Query() q: ProfitLossQueryDto) {
+    return this.reports.profitAndLoss(catalogContext(req), q);
+  }
+
+  @Get('reports/profit-loss/export.csv')
+  @RequirePermissions(P.export_reports)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="profit-and-loss.csv"')
+  profitAndLossCsv(@Request() req: AuthenticatedRequest, @Query() q: ProfitLossQueryDto) {
+    return this.reports.profitAndLossCsv(catalogContext(req), q);
+  }
+
+  @Get('reports/balance-sheet')
+  @RequirePermissions(P.view_reports)
+  balanceSheet(@Request() req: AuthenticatedRequest, @Query() q: BalanceSheetQueryDto) {
+    return this.reports.balanceSheet(catalogContext(req), q);
+  }
+
+  @Get('reports/balance-sheet/export.csv')
+  @RequirePermissions(P.export_reports)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="balance-sheet.csv"')
+  balanceSheetCsv(@Request() req: AuthenticatedRequest, @Query() q: BalanceSheetQueryDto) {
+    return this.reports.balanceSheetCsv(catalogContext(req), q);
   }
 
   @Get('reports/general-ledger/:accountId')
