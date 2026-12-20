@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/providers.dart';
 import '../models/accounting_models.dart';
 import '../models/bank_models.dart';
+import '../models/fixed_asset_models.dart';
 import '../repositories/accounting_repository.dart';
 import '../repositories/bank_repository.dart';
+import '../repositories/fixed_assets_repository.dart';
 
 final accountingRepositoryProvider = Provider<AccountingRepository>((ref) {
   return AccountingRepository(ref.watch(apiClientProvider));
@@ -64,4 +66,14 @@ final bankStatementsProvider = FutureProvider.autoDispose.family<List<BankStatem
 
 final bankStatementProvider = FutureProvider.autoDispose.family<BankStatement, String>(
   (ref, id) => ref.watch(bankRepositoryProvider).statement(id),
+);
+
+final fixedAssetsRepositoryProvider = Provider<FixedAssetsRepository>((ref) => FixedAssetsRepository(ref.watch(apiClientProvider)));
+
+final fixedAssetsProvider = FutureProvider.autoDispose.family<FixedAssetList, String>(
+  (ref, q) => ref.watch(fixedAssetsRepositoryProvider).list(q: q),
+);
+
+final fixedAssetProvider = FutureProvider.autoDispose.family<FixedAssetDetail, String>(
+  (ref, id) => ref.watch(fixedAssetsRepositoryProvider).get(id),
 );

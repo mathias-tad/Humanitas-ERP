@@ -435,3 +435,151 @@ export class BankReportQueryDto {
   @IsOptional() @IsDateString()
   as_of?: string;
 }
+
+// ── Fixed assets ─────────────────────────────────────────────────────────────────
+
+export class AssetCategoryDto {
+  @IsString() @MaxLength(120)
+  name!: string;
+
+  @IsIn(['linear', 'degressive'])
+  method!: 'linear' | 'degressive';
+
+  /** Yearly rate in percent. */
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 3 }) @Min(0.001) @Max(100)
+  rate?: number | null;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1200)
+  life_months?: number | null;
+
+  @IsUUID() asset_account_id!: string;
+  @IsUUID() depreciation_account_id!: string;
+  @IsUUID() expense_account_id!: string;
+
+  @IsOptional() @IsUUID()
+  journal_id?: string | null;
+
+  @IsOptional() @IsBoolean()
+  is_active?: boolean;
+}
+
+export class UpdateAssetCategoryDto {
+  @IsOptional() @IsString() @MaxLength(120) name?: string;
+  @IsOptional() @IsIn(['linear', 'degressive']) method?: 'linear' | 'degressive';
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 3 }) @Min(0.001) @Max(100) rate?: number | null;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1200) life_months?: number | null;
+  @IsOptional() @IsUUID() asset_account_id?: string;
+  @IsOptional() @IsUUID() depreciation_account_id?: string;
+  @IsOptional() @IsUUID() expense_account_id?: string;
+  @IsOptional() @IsUUID() journal_id?: string | null;
+  @IsOptional() @IsBoolean() is_active?: boolean;
+}
+
+export class AssetDto {
+  @IsString() @MaxLength(200)
+  name!: string;
+
+  @IsUUID()
+  category_id!: string;
+
+  @IsDateString()
+  acquisition_date!: string;
+
+  /** Defaults to the month of acquisition. */
+  @IsOptional() @IsDateString()
+  depreciation_start?: string | null;
+
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(999_999_999_999)
+  cost!: number;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999)
+  salvage_value?: number | null;
+
+  /** Depreciation done before the asset entered these books. */
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999)
+  opening_depreciation?: number | null;
+
+  /** Default: the category's. */
+  @IsOptional() @IsIn(['linear', 'degressive']) method?: 'linear' | 'degressive' | null;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 3 }) @Min(0.001) @Max(100) rate?: number | null;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1200) life_months?: number | null;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0.0001) quantity?: number | null;
+  @IsOptional() @IsString() @MaxLength(120) serial_number?: string | null;
+  @IsOptional() @IsString() @MaxLength(200) location?: string | null;
+  @IsOptional() @IsUUID() custodian_id?: string | null;
+  @IsOptional() @IsString() @MaxLength(200) custodian_name?: string | null;
+  @IsOptional() @IsDateString() warranty_until?: string | null;
+  @IsOptional() @IsUUID() partner_id?: string | null;
+
+  /** Not from a vendor bill: the account it was paid from (bank, payable, opening equity); the acquisition is posted on confirm. */
+  @IsOptional() @IsUUID() counterpart_account_id?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(4000) notes?: string | null;
+}
+
+export class UpdateAssetDto {
+  @IsOptional() @IsString() @MaxLength(200) name?: string;
+  @IsOptional() @IsUUID() category_id?: string;
+  @IsOptional() @IsDateString() acquisition_date?: string;
+  @IsOptional() @IsDateString() depreciation_start?: string | null;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(999_999_999_999) cost?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999) salvage_value?: number | null;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999) opening_depreciation?: number | null;
+  @IsOptional() @IsIn(['linear', 'degressive']) method?: 'linear' | 'degressive' | null;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 3 }) @Min(0.001) @Max(100) rate?: number | null;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1200) life_months?: number | null;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0.0001) quantity?: number | null;
+  @IsOptional() @IsString() @MaxLength(120) serial_number?: string | null;
+  @IsOptional() @IsString() @MaxLength(200) location?: string | null;
+  @IsOptional() @IsUUID() custodian_id?: string | null;
+  @IsOptional() @IsString() @MaxLength(200) custodian_name?: string | null;
+  @IsOptional() @IsDateString() warranty_until?: string | null;
+  @IsOptional() @IsUUID() partner_id?: string | null;
+  @IsOptional() @IsUUID() counterpart_account_id?: string | null;
+  @IsOptional() @IsString() @MaxLength(4000) notes?: string | null;
+}
+
+export class AssetsQueryDto {
+  @IsOptional() @IsIn(['draft', 'running', 'closed', 'disposed', 'cancelled', 'active']) state?: string;
+  @IsOptional() @IsUUID() category_id?: string;
+  @IsOptional() @IsString() @MaxLength(100) q?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) limit?: number;
+}
+
+export class AssetFromBillLineDto {
+  @IsUUID() bill_line_id!: string;
+  @IsUUID() category_id!: string;
+  @IsOptional() @IsString() @MaxLength(200) name?: string | null;
+  @IsOptional() @IsDateString() depreciation_start?: string | null;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) salvage_value?: number | null;
+}
+
+export class PostDepreciationDto {
+  /** Post the months that end on or before this date (default today). */
+  @IsOptional() @IsDateString() up_to?: string | null;
+  @IsOptional() @IsUUID('all', { each: true }) @ArrayMaxSize(1000) asset_ids?: string[] | null;
+}
+
+export class DisposeAssetDto {
+  @IsDateString() date!: string;
+  @IsIn(['sale', 'scrap']) type!: 'sale' | 'scrap';
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999) sale_amount?: number | null;
+  /** Where the sale money went (bank, cash, receivable). */
+  @IsOptional() @IsUUID() proceeds_account_id?: string | null;
+  @IsOptional() @IsString() @MaxLength(4000) notes?: string | null;
+}
+
+export class AssetReportQueryDto {
+  @IsOptional() @IsDateString() from?: string;
+  @IsOptional() @IsDateString() to?: string;
+}
+
+export class AssetLookupQueryDto {
+  @IsString() @MaxLength(120) code!: string;
+}
+
+export class AssetBillLinesQueryDto {
+  @IsOptional() @IsString() @MaxLength(100) q?: string;
+}

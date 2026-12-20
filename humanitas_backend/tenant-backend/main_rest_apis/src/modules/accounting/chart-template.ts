@@ -28,6 +28,7 @@ export const ET_CHART: TemplateAccount[] = [
   { code: '1500', name: 'Property, plant and equipment', type: 'asset_fixed' },
   { code: '1590', name: 'Accumulated depreciation', type: 'asset_fixed' },
   { code: '1600', name: 'Intangible assets', type: 'asset_non_current' },
+  { code: '1690', name: 'Accumulated amortisation', type: 'asset_non_current' },
   { code: '1990', name: 'Suspense', type: 'asset_current' },
   // Liabilities
   { code: '2100', name: 'Accounts payable', type: 'liability_payable', reconcile: true },
@@ -51,6 +52,7 @@ export const ET_CHART: TemplateAccount[] = [
   { code: '4200', name: 'Services', type: 'income' },
   { code: '4300', name: 'Rental income', type: 'income' },
   { code: '4900', name: 'Other income', type: 'income_other' },
+  { code: '4910', name: 'Gain on disposal of fixed assets', type: 'income_other' },
   // Cost of revenue and expenses
   { code: '5100', name: 'Cost of goods sold', type: 'expense_direct_cost' },
   { code: '5150', name: 'Inventory adjustments and scrap', type: 'expense_direct_cost' },
@@ -62,9 +64,11 @@ export const ET_CHART: TemplateAccount[] = [
   { code: '6400', name: 'Utilities and communication', type: 'expense' },
   { code: '6500', name: 'Vehicle and fuel expenses', type: 'expense' },
   { code: '6600', name: 'Depreciation', type: 'expense_depreciation' },
+  { code: '6610', name: 'Amortisation', type: 'expense_depreciation' },
   { code: '6700', name: 'Bank charges', type: 'expense' },
   { code: '6800', name: 'Foreign exchange differences', type: 'expense' },
   { code: '6900', name: 'Other expenses', type: 'expense' },
+  { code: '6910', name: 'Loss on disposal of fixed assets', type: 'expense' },
 ];
 
 /** The accounts the posting rules use, by key (account_defaults). */
@@ -93,6 +97,9 @@ export const DEFAULT_ACCOUNT_KEYS = {
   cogs: '5100',
   stock_adjustment: '5150',
   price_difference: '5160',
+  // Fixed assets: what a disposal gains or loses against the book value.
+  asset_gain: '4910',
+  asset_loss: '6910',
 } as const;
 export type DefaultAccountKey = keyof typeof DEFAULT_ACCOUNT_KEYS;
 export const DEFAULT_ACCOUNT_KEY_LIST = Object.keys(DEFAULT_ACCOUNT_KEYS) as DefaultAccountKey[];

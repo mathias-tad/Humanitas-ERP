@@ -6,6 +6,8 @@ import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/accounting/models/accounting_models.dart';
 import 'package:humanitas_erp_mobile/features/accounting/models/bank_models.dart';
 import 'package:humanitas_erp_mobile/features/accounting/repositories/bank_repository.dart';
+import 'package:humanitas_erp_mobile/features/accounting/models/fixed_asset_models.dart';
+import 'package:humanitas_erp_mobile/features/accounting/repositories/fixed_assets_repository.dart';
 import 'package:humanitas_erp_mobile/features/accounting/providers/accounting_providers.dart';
 import 'package:humanitas_erp_mobile/features/accounting/repositories/accounting_repository.dart';
 import 'package:humanitas_erp_mobile/features/accounting/screens/accounting_screen.dart';
@@ -128,6 +130,22 @@ class _FakeBankRepository implements BankRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeFixedAssetsRepository implements FixedAssetsRepository {
+  @override
+  Future<FixedAssetList> list({String q = '', String? state}) async => const FixedAssetList(
+        cost: 2400000,
+        accumulated: 162000,
+        bookValue: 2238000,
+        dueLines: 2,
+        assets: [
+          FixedAsset(id: 'a1', code: 'AST/2026/0001', name: 'Toyota Hilux', categoryName: 'Vehicles', state: 'running', cost: 2400000, accumulated: 162000, bookValue: 2238000, location: 'Addis HQ'),
+        ],
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Widget _wrap(_FakeAccountingRepository repo, Widget child, {List<String> perms = const ['view_accounting', 'view_accounting_reports', 'run_accounting_sync', 'post_journal_entries']}) {
   final auth = AuthState(
     status: AuthStatus.authenticated,
@@ -139,6 +157,7 @@ Widget _wrap(_FakeAccountingRepository repo, Widget child, {List<String> perms =
       authProvider.overrideWith((_) => _TestAuthNotifier(auth)),
       accountingRepositoryProvider.overrideWithValue(repo),
       bankRepositoryProvider.overrideWithValue(_FakeBankRepository()),
+      fixedAssetsRepositoryProvider.overrideWithValue(_FakeFixedAssetsRepository()),
     ],
     child: MaterialApp(home: child),
   );
@@ -188,6 +207,17 @@ void main() {
     expect(find.text('Bank (BNK)'), findsOneWidget);
     expect(find.text('2 line(s) to match'), findsOneWidget);
     expect(find.text('BNK 2026-12'), findsOneWidget);
+  });
+
+  testWidgets('AccountingScreen Assets tab shows the register totals and the assets', (tester) async {
+    final repo = _FakeAccountingRepository();
+    await tester.pumpWidget(_wrap(repo, const AccountingScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Assets'));
+    await tester.pumpAndSettle();
+    expect(find.text('Toyota Hilux'), findsOneWidget);
+    expect(find.text('2 month(s) of depreciation to post'), findsOneWidget);
+    expect(find.byTooltip('Scan an asset tag'), findsOneWidget);
   });
 
   testWidgets('JournalEntryDetailScreen posts a draft entry', (tester) async {

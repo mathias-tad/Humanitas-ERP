@@ -61,6 +61,7 @@ const SCOPE_MIGRATIONS = [
   '20261217000201_withholding_cert_scope.sql',
   '20261219000101_accounting_scope.sql',
   '20261221000101_bank_reconciliation_scope.sql',
+  '20261222000101_fixed_assets_scope.sql',
   // Humanitas-ERP only (Withholding tax rate settings).
   '20261219000201_withholding_rates_scope.sql',
 ];

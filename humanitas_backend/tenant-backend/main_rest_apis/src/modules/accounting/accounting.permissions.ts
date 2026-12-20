@@ -20,6 +20,12 @@ export const ACCOUNTING_PERMISSIONS = {
   sync: 'run_accounting_sync',
   /** Bank and cash statements: import, match with the books, post fees, confirm. */
   reconcile_bank: 'reconcile_bank_statements',
+  /** Fixed assets: categories, the register, confirming, setting back to draft. */
+  manage_assets: 'manage_fixed_assets',
+  /** Post monthly depreciation to the ledger. */
+  post_depreciation: 'post_asset_depreciation',
+  /** Sell or scrap an asset (posts the disposal), and undo it. */
+  dispose_assets: 'dispose_fixed_assets',
 } as const;
 
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];

@@ -64,8 +64,18 @@ const SOURCES: Source[] = [
   {
     model: 'vendor_bill',
     label: 'Vendor bills',
-    sql: `SELECT b.id, b.name, b.bill_date::text AS date, ${VERSION('b', 'bill_date')} AS version, b.company_id, b.branch_id,
-                 b.vendor_id AS partner_id, b.vendor_id, b.amount_due, b.amount_withholding, b.amount_total
+    // A bill with lines made into fixed assets gets a different version (the asset lines go to the
+    // asset account), so making or removing an asset re-posts the bill; other bills keep theirs.
+    sql: `SELECT b.id, b.name, b.bill_date::text AS date,
+                 CASE WHEN ${VERSION('b', 'bill_date')} IS NULL THEN NULL
+                      WHEN to_regclass('public.account_assets') IS NOT NULL AND EXISTS (
+                        SELECT 1 FROM account_assets x WHERE x.vendor_bill_id = b.id AND x.state <> 'cancelled')
+                      THEN ${VERSION('b', 'bill_date')} || '|assets:' || (
+                        SELECT string_agg(x.vendor_bill_line_id::text || '=' || c.asset_account_id::text, ',' ORDER BY x.vendor_bill_line_id)
+                          FROM account_assets x JOIN account_asset_categories c ON c.id = x.category_id
+                         WHERE x.vendor_bill_id = b.id AND x.state <> 'cancelled')
+                      ELSE ${VERSION('b', 'bill_date')} END AS version,
+                 b.company_id, b.branch_id, b.vendor_id AS partner_id, b.vendor_id, b.amount_due, b.amount_withholding, b.amount_total
             FROM vendor_bills b`,
     journal: () => 'PUR',
     async lines(conn, row, a, settings) {
@@ -73,12 +83,18 @@ const SOURCES: Source[] = [
       // not yet billed") when received, so the bill clears that account instead of an expense.
       const perpetual = settings.inventory_valuation === 'perpetual' && !!settings.inventory_valuation_start
         && String(row.date) >= settings.inventory_valuation_start;
+      // Lines made into fixed assets go to their category's asset account (fixed assets).
+      const assets = String(row.version ?? '').includes('|assets:');
       const groups: TaxGroup[] = await conn.query(
-        `SELECT l.tax_code, ($2::boolean AND COALESCE(p.product_type = 'storable', false)) AS stock,
-                SUM(l.pre_tax_value) AS net, 0 AS excise, SUM(l.tax_amount) AS tax
+        `SELECT l.tax_code, ($2::boolean AND COALESCE(p.product_type = 'storable', false)) AND x.asset_account IS NULL AS stock,
+                x.asset_account, SUM(l.pre_tax_value) AS net, 0 AS excise, SUM(l.tax_amount) AS tax
            FROM vendor_bill_lines l LEFT JOIN products p ON p.id = l.product_id
-          WHERE l.bill_id = $1 AND l.display_type IS NULL GROUP BY 1, 2`,
-        [row.id, perpetual],
+           LEFT JOIN LATERAL (
+             SELECT c.asset_account_id AS asset_account FROM account_assets a JOIN account_asset_categories c ON c.id = a.category_id
+              WHERE $3::boolean AND a.vendor_bill_line_id = l.id AND a.state <> 'cancelled' LIMIT 1
+           ) x ON true
+          WHERE l.bill_id = $1 AND l.display_type IS NULL GROUP BY 1, 2, 3`,
+        [row.id, perpetual, assets],
       );
       return billLines(row as any, groups, a);
     },

@@ -10,6 +10,7 @@ import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/accounting_models.dart';
 import '../providers/accounting_providers.dart';
 import 'bank_reconciliation_screen.dart';
+import 'fixed_assets_screen.dart';
 
 String _todayIso() => DateTime.now().toIso8601String().split('T').first;
 String _yearStartIso() => '${DateTime.now().year}-01-01';
@@ -37,7 +38,7 @@ class _AccountingScreenState extends ConsumerState<AccountingScreen> {
     final canReports = auth.hasPermission('view_accounting_reports');
 
     return DefaultTabController(
-      length: canReports ? 5 : 4,
+      length: canReports ? 6 : 5,
       initialIndex: _tab,
       child: Scaffold(
         appBar: AppBar(
@@ -49,6 +50,7 @@ class _AccountingScreenState extends ConsumerState<AccountingScreen> {
               const Tab(text: 'Entries'),
               const Tab(text: 'Accounts'),
               const Tab(text: 'Bank'),
+              const Tab(text: 'Assets'),
               if (canReports) const Tab(text: 'Reports'),
               const Tab(text: 'Settings'),
             ],
@@ -59,6 +61,7 @@ class _AccountingScreenState extends ConsumerState<AccountingScreen> {
             const _EntriesTab(),
             const _AccountsTab(),
             const BankTab(),
+            const AssetsTab(),
             if (canReports) const _ReportsTab(),
             const _SettingsTab(),
           ],

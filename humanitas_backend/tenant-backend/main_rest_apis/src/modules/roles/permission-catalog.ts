@@ -543,6 +543,9 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "export_accounting_reports", label: "Export Accounting Reports", group: "Accounting", module: "accounting" },
   { id: "manage_accounting_settings", label: "Accounting Settings: Start Date, Lock Date, Fiscal Year, Default Accounts", group: "Accounting", module: "accounting" },
   { id: "reconcile_bank_statements", label: "Bank Reconciliation: Import Statements, Match, Post Bank Fees, Confirm", group: "Accounting", module: "accounting" },
+  { id: "manage_fixed_assets", label: "Fixed Assets: Categories, Register, Confirm", group: "Accounting", module: "accounting" },
+  { id: "post_asset_depreciation", label: "Fixed Assets: Post Depreciation", group: "Accounting", module: "accounting" },
+  { id: "dispose_fixed_assets", label: "Fixed Assets: Sell or Scrap (Disposal)", group: "Accounting", module: "accounting" },
   { id: "run_accounting_sync", label: "Post Documents from Other Modules Now", group: "Accounting", module: "accounting" },
   // Withholding Tax Certificates
   { id: "view_withholding_certificates", label: "View Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },

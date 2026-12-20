@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 92 | 23 | 69 | 25% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 95 | 35 | 60 | 37% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 71 | 71 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1549** | **838** | **711** | **54%** |
+| **TOTAL** | **1552** | **850** | **702** | **55%** |
 
 ---
 
@@ -689,18 +689,21 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Trial balance (income and expenses restart each fiscal year, ending 7 July by default, earlier results shown in equity), general ledger with running balance, customer and vendor balances; CSV export.
   - [x] Inventory valuation in the ledger (stock_account bridge): manual or perpetual from a start date; each valued stock move posts once in the STJ journal at the cost the valuation engine gave it (FIFO, AVCO at the average, standard); vendor bills of storable products clear Goods received not yet billed; moves the engine missed are sent to it again; web and mobile.
 - [ ] **Fixed Asset Management & Depreciation Engine (`/accounting/assets`)**:
-  - [ ] Fixed Asset Registry (Machinery, Vehicles, IT Hardware, Buildings, Furniture) with QR asset tagging.
-  - [ ] Depreciation methods computed via Python Calculation Engine:
-    - [ ] Straight-Line Method
-    - [ ] Declining Balance / Double Declining Balance Method
+  - [x] Fixed asset register (categories with their asset, accumulated depreciation and expense accounts; starter categories with the Ethiopian income tax rates: buildings 5%, computers 20%, vehicles, machinery and furniture 15%, intangibles 10%), with printable QR asset tags scanned on web and mobile.
+  - [x] Depreciation methods (accounting rules, amounts in cents, every schedule ends exactly on cost - salvage):
+    - [x] Straight-line, by yearly rate or useful life; depreciation done before the asset entered the books shortens the schedule.
+    - [x] Declining balance (rate on each year's book value, switching to straight-line to end on time when a life is given).
     - [ ] Units of Production Method
-  - [ ] Automated monthly depreciation schedule and journal post trigger.
-  - [ ] Asset revaluations, impairment adjustments, and disposal/scrap write-offs with automatic gain/loss calculation.
-  - [ ] Asset maintenance logs, warranty tracking, and custodian assignment.
-  - [ ] Fixed Asset Reports:
-    - [ ] Fixed Asset Register: acquisition cost, accumulated depreciation, net book value.
-    - [ ] Depreciation forecast schedule (monthly projections by asset class).
-    - [ ] Asset disposal and write-off audit log.
+  - [x] Monthly depreciation schedule posted to the ledger (one entry per asset and month; button "post up to", and every night for companies with automatic posting); posted lines guarded by the database.
+  - [x] Assets from vendor bill lines: the bill's entry moves that line from expenses to the asset account (VAT stays recoverable, turnover tax goes into the cost); or a purchase posted against bank, payable or opening equity.
+  - [x] Sale and scrapping with automatic gain or loss (depreciation of the months before posted first), and undo.
+  - [ ] Asset revaluations and impairment adjustments.
+  - [x] Custodian and location (changed from the web or the phone), serial number, warranty date.
+  - [ ] Asset maintenance logs.
+  - [x] Fixed Asset Reports:
+    - [x] Fixed asset register and movement for a period by category: cost, additions, disposals, accumulated depreciation, net book value; checked against the ledger.
+    - [x] Depreciation forecast (next 12 months by category).
+    - [x] Disposal and write-off log with gain or loss.
 - [ ] **Multi-Company & Branch Financial Consolidation**:
   - [x] Multi-entity and branch transaction tagging.
   - [ ] Inter-company transfer journals and elimination entries.

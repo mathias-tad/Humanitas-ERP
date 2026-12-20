@@ -12,6 +12,8 @@
  *   Dr Expense                    lines before tax, plus turnover tax (not recoverable)
  *   Dr Goods received not billed  instead of Expense for storable products, when inventory is
  *                                 valued perpetually (the receipt credited it; stock_account bridge)
+ *   Dr Fixed asset account        instead of Expense for lines made into fixed assets (with any
+ *                                 tax that is not recovered)
  *   Dr VAT receivable             VAT of VAT15 lines
  *   Cr Payable                    amount due (total less tax withheld at source)
  *   Cr Withholding tax payable    tax withheld at source
@@ -27,6 +29,8 @@ export interface TaxGroup {
   tax_code: string | null;
   /** Bills: the lines are storable products and inventory is valued perpetually. */
   stock?: boolean;
+  /** Bills: the lines are fixed assets; their value (and tax that is not recovered) goes to this asset account. */
+  asset_account?: string | null;
   net: number | string;
   excise: number | string;
   tax: number | string;
@@ -94,10 +98,19 @@ export function billLines(doc: BillDoc, groups: TaxGroup[], a: Accounts): EntryL
     throw new UnbalancedDocument(
       `${doc.name}: total ${fromCents(due + withheld)} differs from its lines ${fromCents(net + vat + otherTax)}`);
   }
-  const stock = groups.filter((g) => g.stock).reduce((s, g) => s + cents(g.net), 0);
+  const stock = groups.filter((g) => g.stock && !g.asset_account).reduce((s, g) => s + cents(g.net), 0);
+  // Fixed assets: per asset account, the lines' value plus tax that is not recovered (turnover tax).
+  const assetTotals = new Map<string, number>();
+  for (const g of groups.filter((x) => x.asset_account)) {
+    const v = cents(g.net) + (g.tax_code !== 'VAT15' ? cents(g.tax) : 0);
+    assetTotals.set(g.asset_account!, (assetTotals.get(g.asset_account!) ?? 0) + v);
+  }
+  const assetNet = groups.filter((g) => g.asset_account).reduce((s, g) => s + cents(g.net), 0);
+  const assetOtherTax = groups.filter((g) => g.asset_account && g.tax_code !== 'VAT15').reduce((s, g) => s + cents(g.tax), 0);
   return [
     line(a.stock_input, stock, `${doc.name} goods received`, p),
-    line(a.expense, net - stock + otherTax, doc.name, p),
+    ...[...assetTotals].map(([account, v]) => line(account, v, `${doc.name} fixed asset`, p)),
+    line(a.expense, net - stock - assetNet + otherTax - assetOtherTax, doc.name, p),
     line(a.vat_input, vat, `${doc.name} VAT 15%`, p, 'VAT15'),
     line(a.payable, -due, doc.name, p),
     line(a.withholding_payable, -withheld, `${doc.name} tax withheld`, p),

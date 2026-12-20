@@ -344,6 +344,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Chart of Accounts", url: "/accounting/accounts", icon: BookOpen, permissions: ["view_accounting"] },
         { title: "Journals", url: "/accounting/journals", icon: Layers, permissions: ["view_accounting"] },
         { title: "Bank Reconciliation", url: "/accounting/bank", icon: Landmark, permissions: ["view_accounting"] },
+        { title: "Fixed Assets", url: "/accounting/assets", icon: Building2, permissions: ["view_accounting"] },
       ],
     },
     {
