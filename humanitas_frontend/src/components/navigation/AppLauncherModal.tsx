@@ -1,370 +1,228 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Search } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ALL_ERP_MODULES, useERPModules, type ERPModuleKey } from "@/context/ModuleContext";
-import { Check, Sparkles, Search, Clock, Lock } from "lucide-react";
 import { ModuleIcon } from "@/components/shared/ModuleIcon";
-import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/context/AuthContext";
 import { MODULE_NAV_CONFIGS } from "@/components/navigation/ContextualModuleDock";
+import { buildLauncherCards, LAUNCHER_AREAS, COMING_SOON_MODULES, type LauncherArea } from "@/lib/launcherCards";
 
 const RECENT_KEY = "humanitas_recent_modules";
-const MAX_RECENT = 4;
 
-interface CatalogEntry {
-  key: ERPModuleKey;
-  category: string;
-  comingSoon?: boolean;
-}
-
-const MODULE_CATALOG: CatalogEntry[] = [
-  { key: "hrms", category: "People" },
-  { key: "pms", category: "People" },
-  { key: "products", category: "Commercial" },
-  { key: "inventory", category: "Logistics" },
-  { key: "purchasing", category: "Commercial" },
-  { key: "sales", category: "Commercial" },
-  { key: "crm", category: "Commercial" },
-  { key: "pos", category: "Commercial" },
-  { key: "accounting", category: "Finance" },
-  { key: "fleet", category: "Logistics" },
-  { key: "ai", category: "Platform" },
-  { key: "system", category: "Platform" },
-];
-
-const CATEGORY_ORDER = ["People", "Commercial", "Finance", "Logistics", "Platform"];
-
-function getRecent(): ERPModuleKey[] {
+function pushRecent(key: ERPModuleKey) {
   try {
     const raw = localStorage.getItem(RECENT_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.slice(0, MAX_RECENT) : [];
+    const list: string[] = raw ? JSON.parse(raw) : [];
+    const next = [key, ...(Array.isArray(list) ? list.filter((k) => k !== key) : [])].slice(0, 6);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    // storage unavailable: recent order is a convenience only
+  }
+}
+
+function getRecent(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
   } catch {
     return [];
   }
 }
 
-function pushRecent(key: ERPModuleKey) {
-  try {
-    const list = getRecent().filter((k) => k !== key);
-    list.unshift(key);
-    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, MAX_RECENT)));
-  } catch {
-    // localStorage not available
-  }
-}
-
+/**
+ * The module menu ("command center"): areas on the left, the modules as cards with their picture,
+ * a line of what they hold and links straight to their most-used pages; search finds modules and
+ * pages. Arrow keys move between cards, Enter opens, Esc closes.
+ */
 export const AppLauncherModal: React.FC = () => {
-  const {
-    isAppLauncherOpen,
-    setIsAppLauncherOpen,
-    activeModule,
-    switchModule,
-    isModuleSubscribed,
-  } = useERPModules();
+  const { isAppLauncherOpen, setIsAppLauncherOpen, activeModule, switchModule, isModuleSubscribed } = useERPModules();
   const { hasPermission } = useAuth();
-  const isAdmin = hasPermission?.("manage_settings") || hasPermission?.("view_roles");
-
-  const [search, setSearch] = useState("");
-  const [focusIndex, setFocusIndex] = useState(-1);
+  const navigate = useNavigate();
+  const isAdmin = !!(hasPermission?.("manage_settings") || hasPermission?.("view_roles"));
+  const [area, setArea] = useState<LauncherArea | "all">("all");
+  const [query, setQuery] = useState("");
+  const [focus, setFocus] = useState(0);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
-  const tileRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
-
-  const recentKeys = useMemo(() => getRecent(), [isAppLauncherOpen]);
-
-  const visibleEntries = useMemo(() => {
-    const q = search.toLowerCase().trim();
-    return MODULE_CATALOG.filter((entry) => {
-      const mod = ALL_ERP_MODULES[entry.key];
-      if (!mod) return false;
-      const subscribed = isModuleSubscribed(entry.key);
-      if (!subscribed && !isAdmin && !entry.comingSoon) return false;
-      if (!q) return true;
-      if (mod.label.toLowerCase().includes(q)) return true;
-      if (mod.shortLabel.toLowerCase().includes(q)) return true;
-      if (mod.description.toLowerCase().includes(q)) return true;
-      if (entry.category.toLowerCase().includes(q)) return true;
-      const navConfig = MODULE_NAV_CONFIGS[entry.key];
-      if (navConfig) {
-        for (const section of navConfig) {
-          for (const item of section.items) {
-            if (item.title.toLowerCase().includes(q)) return true;
-          }
-        }
-      }
-      return false;
-    });
-  }, [search, isModuleSubscribed, isAdmin]);
-
-  const flatTiles = useMemo(() => {
-    const grouped = new Map<string, CatalogEntry[]>();
-    for (const entry of visibleEntries) {
-      const list = grouped.get(entry.category) || [];
-      list.push(entry);
-      grouped.set(entry.category, list);
-    }
-    const tiles: CatalogEntry[] = [];
-    for (const cat of CATEGORY_ORDER) {
-      const entries = grouped.get(cat);
-      if (entries) tiles.push(...entries);
-    }
-    return tiles;
-  }, [visibleEntries]);
 
   useEffect(() => {
     if (isAppLauncherOpen) {
-      setSearch("");
-      setFocusIndex(-1);
-      requestAnimationFrame(() => searchRef.current?.focus());
+      setQuery("");
+      setArea("all");
+      setFocus(0);
     }
   }, [isAppLauncherOpen]);
 
-  const handleSwitch = useCallback(
-    (key: ERPModuleKey) => {
-      pushRecent(key);
-      switchModule(key);
-    },
-    [switchModule]
+  const allCards = useMemo(
+    () => buildLauncherCards({
+      modules: ALL_ERP_MODULES,
+      nav: MODULE_NAV_CONFIGS,
+      can: (p) => !!hasPermission?.(p),
+      subscribed: isModuleSubscribed,
+      showLocked: isAdmin,
+      recent: isAppLauncherOpen ? getRecent() : [],
+      active: activeModule,
+    }),
+    [hasPermission, isModuleSubscribed, isAdmin, activeModule, isAppLauncherOpen],
   );
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: allCards.filter((x) => !x.locked).length };
+    for (const x of allCards) if (!x.locked) c[x.area] = (c[x.area] ?? 0) + 1;
+    return c;
+  }, [allCards]);
+  const cards = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return allCards
+      .filter((c) => area === "all" || c.area === area)
+      .map((c) => (q ? { ...c, ...c.match(q) } : c))
+      .filter((c) => !q || c.score > 0)
+      .sort((a, b) => (q ? b.score - a.score : 0));
+  }, [allCards, area, query]);
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      const cols = window.innerWidth >= 640 ? 4 : 3;
-      const len = flatTiles.length;
-      if (!len) return;
+  useEffect(() => { setFocus(0); }, [area, query]);
 
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setFocusIndex((i) => (i + cols >= len ? i % cols : i < 0 ? 0 : i + cols));
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setFocusIndex((i) => (i - cols < 0 ? (i < 0 ? len - 1 : i) : i - cols));
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        setFocusIndex((i) => (i + 1 >= len ? 0 : i + 1));
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        setFocusIndex((i) => (i <= 0 ? len - 1 : i - 1));
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        if (focusIndex >= 0 && focusIndex < len) {
-          const entry = flatTiles[focusIndex];
-          if (!entry.comingSoon && isModuleSubscribed(entry.key)) {
-            handleSwitch(entry.key);
-          }
-        } else if (len > 0) {
-          const first = flatTiles[0];
-          if (!first.comingSoon && isModuleSubscribed(first.key)) {
-            handleSwitch(first.key);
-          }
-        }
+  const close = () => setIsAppLauncherOpen(false);
+  const openModule = useCallback((key: ERPModuleKey) => {
+    pushRecent(key);
+    switchModule(key);
+  }, [switchModule]);
+  const openPage = useCallback((key: ERPModuleKey, url: string) => {
+    pushRecent(key);
+    switchModule(key);
+    navigate(url);
+  }, [switchModule, navigate]);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const n = cards.length;
+    if (!n) return;
+    const move = (to: number) => {
+      e.preventDefault();
+      const next = Math.max(0, Math.min(n - 1, to));
+      setFocus(next);
+      cardRefs.current[next]?.focus();
+    };
+    if (e.key === "ArrowRight") move(focus + 1);
+    else if (e.key === "ArrowLeft") move(focus - 1);
+    else if (e.key === "ArrowDown") move(focus + 2);
+    else if (e.key === "ArrowUp") move(focus - 2);
+    else if (e.key === "Enter" && e.target === searchRef.current) {
+      e.preventDefault();
+      const c = cards[focus];
+      if (c && !c.locked) {
+        if (c.pageHit) openPage(c.key, c.pageHit);
+        else openModule(c.key);
       }
-    },
-    [flatTiles, focusIndex, handleSwitch, isModuleSubscribed]
-  );
-
-  useEffect(() => {
-    if (focusIndex >= 0) {
-      tileRefs.current.get(focusIndex)?.focus();
     }
-  }, [focusIndex]);
-
-  const recentModules = recentKeys
-    .map((k) => ALL_ERP_MODULES[k])
-    .filter((m) => m && isModuleSubscribed(m.key));
-
-  const grouped = useMemo(() => {
-    const map = new Map<string, CatalogEntry[]>();
-    for (const entry of visibleEntries) {
-      const list = map.get(entry.category) || [];
-      list.push(entry);
-      map.set(entry.category, list);
-    }
-    return CATEGORY_ORDER.filter((c) => map.has(c)).map((c) => ({
-      category: c,
-      entries: map.get(c)!,
-    }));
-  }, [visibleEntries]);
-
-  const reducedMotion =
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-  let tileIndex = 0;
+  };
 
   return (
     <Dialog open={isAppLauncherOpen} onOpenChange={setIsAppLauncherOpen}>
-      <DialogContent
-        className="w-[95vw] sm:max-w-3xl lg:max-w-4xl bg-card border-border shadow-2xl p-0 gap-0 overflow-hidden"
-        onKeyDown={handleKeyDown}
-      >
-        {/* Search header */}
-        <div className="px-4 pt-4 pb-3 border-b border-border/60">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-            <input
-              ref={searchRef}
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setFocusIndex(-1);
-              }}
-              placeholder="Search modules, pages, features..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl border border-border bg-surface-1 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-colors"
-            />
-            {search && (
-              <button
-                onClick={() => setSearch("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-xs"
-                aria-label="Clear search"
-              >
-                Esc
-              </button>
-            )}
+      <DialogContent className="w-[96vw] max-w-[1040px] min-w-0 gap-0 overflow-hidden p-0 sm:max-w-[1040px]" onKeyDown={onKeyDown}>
+        <DialogTitle className="sr-only">Modules</DialogTitle>
+        <DialogDescription className="sr-only">Open a module or go straight to one of its pages.</DialogDescription>
+        <div className="flex h-[min(672px,88vh)] w-full min-w-0 flex-col sm:flex-row">
+          <nav aria-label="Areas" className="flex min-w-0 max-w-full shrink-0 gap-1 overflow-x-auto border-b border-border bg-muted/60 p-3 pr-12 sm:pr-4 sm:w-56 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r sm:p-4">
+            <div className="hidden px-2.5 pb-2 text-xs font-bold uppercase tracking-widest text-muted-foreground sm:block">Areas</div>
+            {(["all", ...LAUNCHER_AREAS] as const).map((a) => {
+              const n = counts[a] ?? 0;
+              if (a !== "all" && n === 0) return null;
+              const on = area === a;
+              return (
+                <button
+                  key={a}
+                  type="button"
+                  onClick={() => setArea(a)}
+                  aria-pressed={on}
+                  className={`flex h-10 shrink-0 items-center justify-between gap-3 rounded-lg px-3 text-sm transition-colors ${on ? "bg-foreground font-semibold text-background" : "font-medium text-foreground hover:bg-background"}`}
+                >
+                  {a === "all" ? "All modules" : a}
+                  <span className={`text-xs ${on ? "text-primary" : "text-muted-foreground"}`}>{n}</span>
+                </button>
+              );
+            })}
+            <div className="mt-auto hidden border-t border-border px-2.5 pt-3 sm:block">
+              <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Coming soon</div>
+              <div className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{COMING_SOON_MODULES.join(" · ")}</div>
+            </div>
+          </nav>
+
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex h-16 shrink-0 items-center gap-3 border-b border-border pl-5 pr-12">
+              <Search className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+              <label htmlFor="launcher-search" className="sr-only">Search modules and pages</label>
+              <input
+                id="launcher-search"
+                ref={searchRef}
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search modules and pages: quotations, payslip, trial balance…"
+                className="h-full min-w-0 flex-1 bg-transparent text-[15px] font-medium text-foreground outline-none placeholder:text-muted-foreground"
+              />
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+              {cards.length === 0 ? (
+                <p className="py-16 text-center text-sm text-muted-foreground">Nothing matches “{query}”.</p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {cards.map((c, i) => {
+                    const mod = ALL_ERP_MODULES[c.key];
+                    const current = c.key === activeModule;
+                    return (
+                      <div
+                        key={c.key}
+                        ref={(el) => { cardRefs.current[i] = el; }}
+                        tabIndex={-1}
+                        data-testid={`launcher-card-${c.key}`}
+                        className={`group flex gap-3.5 rounded-2xl border bg-card p-3.5 outline-none transition-shadow ${current ? "border-primary ring-1 ring-primary" : "border-border hover:border-primary/60 hover:shadow-md"} ${i === focus && query.trim() ? "ring-2 ring-ring/50" : ""} focus-visible:ring-2 focus-visible:ring-ring ${c.locked ? "opacity-60" : ""}`}
+                      >
+                        <button type="button" disabled={c.locked} onClick={() => openModule(c.key)} className="shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Open ${mod.label}`}>
+                          <ModuleIcon moduleKey={c.key} size={72} fallbackIcon={mod.icon} className={c.locked ? "grayscale" : ""} />
+                        </button>
+                        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                          <div className="flex items-center gap-2">
+                            <button type="button" disabled={c.locked} onClick={() => openModule(c.key)} className="truncate text-left text-[15px] font-bold text-foreground hover:text-primary disabled:hover:text-foreground">
+                              {mod.label}
+                            </button>
+                            {current && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">Open now</span>}
+                            {c.locked && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Not in your plan</span>}
+                          </div>
+                          <p className="line-clamp-2 text-[12.5px] leading-snug text-muted-foreground">{mod.description}</p>
+                          {!c.locked && c.links.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {c.links.map((l) => (
+                                <button
+                                  key={l.url}
+                                  type="button"
+                                  onClick={() => openPage(c.key, l.url)}
+                                  className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${l.url === c.pageHit ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground hover:bg-primary/20"}`}
+                                >
+                                  {l.title}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="hidden h-11 shrink-0 items-center gap-5 border-t border-border px-5 text-xs text-muted-foreground sm:flex">
+              <span>← → ↑ ↓ move</span><span>Enter open</span><span>Esc close</span>
+              <span className="ml-auto">{isAdmin ? "Greyed modules are not in your plan" : "Only the modules you can use are shown"}</span>
+            </div>
           </div>
         </div>
-
-        <div className="px-4 pb-4 max-h-[70vh] overflow-y-auto" ref={gridRef}>
-          {/* Recently used */}
-          {!search && recentModules.length > 0 && (
-            <div className="pt-3 pb-2">
-              <div className="flex items-center gap-1.5 mb-2">
-                <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Recently Used
-                </span>
-              </div>
-              <div className="flex gap-3">
-                {recentModules.map((mod) => (
-                  <button
-                    key={mod.key}
-                    onClick={() => handleSwitch(mod.key)}
-                    className={`flex flex-col items-center gap-1.5 p-2 rounded-xl transition-all ${
-                      reducedMotion ? "" : "duration-150"
-                    } hover:bg-surface-1 cursor-pointer group min-w-[72px]`}
-                  >
-                    <div className="relative">
-                      <ModuleIcon
-                        moduleKey={mod.key}
-                        size={48}
-                        alt={mod.label}
-                        fallbackIcon={mod.icon}
-                      />
-                      {activeModule === mod.key && (
-                        <div className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card">
-                          <Check className="h-2.5 w-2.5 stroke-[3]" />
-                        </div>
-                      )}
-                    </div>
-                    <span className="text-[11px] font-medium text-muted-foreground group-hover:text-foreground truncate max-w-[80px]">
-                      {mod.shortLabel}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Grouped module grid */}
-          {grouped.map(({ category, entries }) => (
-            <div key={category} className="pt-3">
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                {category}
-              </span>
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mt-2">
-                {entries.map((entry) => {
-                  const mod = ALL_ERP_MODULES[entry.key];
-                  const isActive = activeModule === entry.key;
-                  const subscribed = isModuleSubscribed(entry.key);
-                  const comingSoon = !!entry.comingSoon;
-                  const disabled = comingSoon || (!subscribed && !isAdmin);
-                  const thisIndex = tileIndex++;
-
-                  return (
-                    <button
-                      key={entry.key}
-                      ref={(el) => {
-                        if (el) tileRefs.current.set(thisIndex, el);
-                        else tileRefs.current.delete(thisIndex);
-                      }}
-                      onClick={() => {
-                        if (!disabled && subscribed) handleSwitch(entry.key);
-                      }}
-                      disabled={disabled}
-                      tabIndex={focusIndex === thisIndex ? 0 : -1}
-                      className={`group relative flex flex-col items-center gap-2 p-3 rounded-xl border transition-all ${
-                        reducedMotion ? "" : "duration-150"
-                      } focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                        isActive
-                          ? "border-primary ring-2 ring-primary/20 bg-primary/5"
-                          : disabled
-                            ? "border-border/40 opacity-50 cursor-not-allowed"
-                            : !subscribed
-                              ? "border-border/40 opacity-60 hover:opacity-80 cursor-pointer"
-                              : "border-border/60 hover:border-border hover:bg-surface-1 hover:shadow-sm cursor-pointer"
-                      }`}
-                      title={
-                        comingSoon
-                          ? `${mod.label} — Coming Soon`
-                          : !subscribed
-                            ? `${mod.label} — Not in your plan`
-                            : mod.description
-                      }
-                    >
-                      <div className={`relative ${reducedMotion ? "" : "transition-transform group-hover:scale-105"}`}>
-                        <ModuleIcon
-                          moduleKey={entry.key}
-                          size={72}
-                          alt={mod.label}
-                          fallbackIcon={mod.icon}
-                          className={disabled ? "grayscale" : ""}
-                        />
-                        {isActive && (
-                          <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card">
-                            <Check className="h-3 w-3 stroke-[3]" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex flex-col items-center gap-0.5 min-w-0 w-full">
-                        <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors truncate max-w-full text-center">
-                          {mod.shortLabel}
-                        </span>
-                        {mod.badge && (
-                          <Badge variant="info-surface" className="text-[9px] px-1.5 py-0 h-4">
-                            <Sparkles className="h-2.5 w-2.5 mr-0.5" />
-                            {mod.badge}
-                          </Badge>
-                        )}
-                        {comingSoon && (
-                          <Badge variant="secondary" className="text-[9px] px-1.5 py-0 h-4">
-                            Coming Soon
-                          </Badge>
-                        )}
-                        {!subscribed && !comingSoon && isAdmin && (
-                          <span className="flex items-center gap-0.5 text-[9px] text-muted-foreground">
-                            <Lock className="h-2.5 w-2.5" />
-                            Not in plan
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-
-          {/* No results */}
-          {grouped.length === 0 && search && (
-            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-              <Search className="h-8 w-8 mb-2 opacity-40" />
-              <p className="text-sm">No modules match "{search}"</p>
-            </div>
-          )}
-        </div>
+        <button type="button" className="sr-only" onClick={close}>Close</button>
       </DialogContent>
     </Dialog>
   );
 };
+
+export default AppLauncherModal;

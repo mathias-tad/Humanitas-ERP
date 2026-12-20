@@ -1,3 +1,4 @@
+import { ModulePicture } from '@/components/shared/ModulePicture';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -439,9 +440,9 @@ export default function TenantEdit() {
                       >
                         {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
                       </div>
+                      <ModulePicture moduleKey={service.id} fallback={Icon} size={40} dimmed={!isChecked} />
                       <div className="flex-1 space-y-1">
                         <div className="flex items-center gap-2">
-                          <Icon className={`h-4 w-4 ${isChecked ? 'text-primary' : 'text-muted-foreground'}`} />
                           <span className={`text-sm font-semibold ${isChecked ? 'text-foreground' : 'text-foreground/80'}`}>
                             {service.name}
                           </span>

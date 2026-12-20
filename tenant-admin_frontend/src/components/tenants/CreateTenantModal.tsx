@@ -1,3 +1,4 @@
+import { ModulePicture } from '@/components/shared/ModulePicture';
 import { useState } from 'react';
 import {
   Dialog,
@@ -453,12 +454,12 @@ export function CreateTenantModal({ isOpen, onClose, onSave }: CreateTenantModal
                       >
                         {isChecked && <Check className="h-3 w-3 stroke-[3]" />}
                       </div>
+                      <ModulePicture moduleKey={service.id} fallback={Icon} size={40} dimmed={!isChecked} />
                       <div className="flex-1 space-y-1">
                         <div className="flex items-center gap-2">
-                          <Icon className={`h-4 w-4 ${isChecked ? 'text-blue-600' : 'text-gray-500'}`} />
                           <span
                             className={`text-sm font-medium leading-none ${
-                              isChecked ? 'text-blue-900' : 'text-gray-900'
+                              isChecked ? 'text-foreground' : 'text-foreground/80'
                             }`}
                           >
                             {service.name}
