@@ -167,20 +167,20 @@ class _NotificationSettingsScreenState
               padding: const EdgeInsets.only(right: 8.0),
               child: TextButton.icon(
                 icon: _isSaving
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.primary,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       )
-                    : const Icon(Icons.check, size: 18, color: AppColors.primary),
+                    : Icon(Icons.check, size: 18, color: Theme.of(context).colorScheme.primary),
                 label: Text(
                   'Save',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
                 onPressed: _isSaving ? null : _saveChanges,
@@ -257,13 +257,13 @@ class _NotificationSettingsScreenState
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.08),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, color: AppColors.primary, size: 20),
+          Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -351,7 +351,7 @@ class _NotificationSettingsScreenState
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.8,
-                  color: AppColors.primary,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
             ),
@@ -409,7 +409,7 @@ class _NotificationSettingsScreenState
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.15),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -417,7 +417,7 @@ class _NotificationSettingsScreenState
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
@@ -449,11 +449,11 @@ class _NotificationSettingsScreenState
                           horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color:
-                            isSelected ? AppColors.primary : Colors.transparent,
+                            isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: isSelected
-                              ? AppColors.primary
+                              ? Theme.of(context).colorScheme.primary
                               : (isDark
                                   ? AppColors.borderDark
                                   : Colors.grey.shade300),

@@ -57,7 +57,7 @@ class _StockRequestsScreenState extends ConsumerState<StockRequestsScreen> {
                           for (final r in rows)
                             Card(
                               child: ListTile(
-                                leading: const Icon(Icons.move_up_outlined, color: AppColors.primary),
+                                leading: Icon(Icons.move_up_outlined, color: Theme.of(context).colorScheme.primary),
                                 title: Text(r.name),
                                 subtitle: Text(
                                   '${r.route}\n${r.lineCount} product${r.lineCount == 1 ? '' : 's'}'

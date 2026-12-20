@@ -7,7 +7,7 @@ import { TaxClient } from '../invoicing/tax.client';
 import {
   PosConfigController, PosPaymentMethodsController, PosCategoriesController,
   PosSessionsController, PosOrdersController, PosFloorsController, PosTablesController,
-  PosReportsController,
+  PosReportsController, PosDenominationsController,
 } from './pos.controller';
 import { PosService } from './pos.service';
 import { PosSessionService } from './pos-session.service';
@@ -25,7 +25,7 @@ import { PosBridgesCron } from './pos-bridges.cron';
   controllers: [
     PosConfigController, PosPaymentMethodsController, PosCategoriesController,
     PosSessionsController, PosOrdersController, PosFloorsController, PosTablesController,
-    PosReportsController,
+    PosReportsController, PosDenominationsController,
   ],
   providers: [PosService, PosSessionService, PosOrderService, PosReportsService, TaxClient, PosBridgesCron],
   exports: [PosService, PosSessionService, PosOrderService, PosReportsService],

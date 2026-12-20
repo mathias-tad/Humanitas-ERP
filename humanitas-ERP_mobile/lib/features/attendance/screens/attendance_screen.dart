@@ -176,7 +176,7 @@ class AttendanceScreen extends ConsumerWidget {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.access_time_filled_rounded, color: AppColors.primary),
+                            Icon(Icons.access_time_filled_rounded, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 10),
                             Text(
                               schedule.shiftName ?? 'Standard Shift',
@@ -210,7 +210,7 @@ class AttendanceScreen extends ConsumerWidget {
                         icon: const Icon(Icons.qr_code_scanner),
                         label: const Text('Scan QR Code to Clock In'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: const Color(0xFF1A1200),
                         ),
                         onPressed: () async {
@@ -424,7 +424,7 @@ class AttendanceScreen extends ConsumerWidget {
                             children: [
                               Text(
                                 item.workHours != null ? '${item.workHours!.toStringAsFixed(1)} hrs' : '',
-                                style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: AppColors.primary),
+                                style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                               ),
                               TextButton(
                                 style: TextButton.styleFrom(
@@ -435,7 +435,7 @@ class AttendanceScreen extends ConsumerWidget {
                                 onPressed: () => _showRegularizationDialog(context, ref, item),
                                 child: Text(
                                   'Regularize',
-                                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                 ),
                               ),
                             ],

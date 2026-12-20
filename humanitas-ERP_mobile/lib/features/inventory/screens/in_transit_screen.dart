@@ -108,7 +108,7 @@ class _InTransitScreenState extends ConsumerState<InTransitScreen> {
               for (final s in t.shipments)
                 Card(
                   child: ListTile(
-                    leading: Icon(Icons.local_shipping_outlined, color: s.overdue ? AppColors.error : AppColors.primary),
+                    leading: Icon(Icons.local_shipping_outlined, color: s.overdue ? AppColors.error : Theme.of(context).colorScheme.primary),
                     title: Text(s.name),
                     subtitle: Text('${s.route}\n${s.summary}${s.origin != null ? ' · shipped by ${s.origin}' : ''}'),
                     isThreeLine: true,

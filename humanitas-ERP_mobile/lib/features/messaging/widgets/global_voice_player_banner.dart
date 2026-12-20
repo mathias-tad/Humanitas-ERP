@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../services/voice_player_service.dart';
 
 /// Floating Telegram-style voice playback banner shown at the top of screens.
@@ -48,8 +47,8 @@ class GlobalVoicePlayerBanner extends ConsumerWidget {
                   },
                   child: Container(
                     padding: const EdgeInsets.all(6),
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -105,9 +104,9 @@ class GlobalVoicePlayerBanner extends ConsumerWidget {
               trackHeight: 2,
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 8),
-              activeTrackColor: AppColors.primary,
+              activeTrackColor: Theme.of(context).colorScheme.primary,
               inactiveTrackColor: isDark ? Colors.white24 : Colors.black12,
-              thumbColor: AppColors.primary,
+              thumbColor: Theme.of(context).colorScheme.primary,
             ),
             child: Slider(
               value: progress,

@@ -70,11 +70,23 @@ export interface BillPayment {
   cancel_reason: string | null;
 }
 
+export interface WithholdingRate {
+  id: string;
+  code: string;
+  name: string;
+  rate: number;
+  goods_threshold: number;
+  services_threshold: number;
+  mor_type: string | null;
+}
+
 export interface BillDetail extends BillRow {
   vendor_tin: string | null;
   vendor_vat_number: string | null;
   payment_terms_days: number;
   amount_withholding: string | number;
+  withholding_rate_id: string | null;
+  withholding_rate: WithholdingRate | null;
   amount_paid: string | number;
   match_note: string | null;
   notes: string | null;
@@ -98,6 +110,7 @@ export interface BillInput {
   payment_terms_days?: number;
   due_date?: string;
   amount_withholding?: number;
+  withholding_rate_id?: string | null;
   notes?: string;
   lines?: {
     id?: string; display_type?: 'section' | 'note'; product_id?: string; name?: string; quantity?: number; unit_price?: number;
@@ -229,6 +242,14 @@ export function useCancelBillPayment() {
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason?: string }) => api.post<BillDetail>(`/invoicing/bill-payments/${id}/cancel`, { reason }),
     onSuccess: invalidate,
+  });
+}
+
+export function useWithholdingRates(enabled = true) {
+  return useQuery({
+    queryKey: ['withholding-rates', ...scopeKey()],
+    queryFn: () => api.get<WithholdingRate[] | { data: WithholdingRate[] }>('/invoicing/withholding-certificates/rates').then((r): WithholdingRate[] => (Array.isArray(r) ? r : r.data ?? [])),
+    enabled,
   });
 }
 

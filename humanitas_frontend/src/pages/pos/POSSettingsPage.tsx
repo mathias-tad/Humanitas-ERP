@@ -173,14 +173,27 @@ function TerminalsTab({ canEdit }: { canEdit: boolean }) {
         </div>
       )}
 
-      <ConfigDialog config={editingConfig} open={editDialog} onOpenChange={setEditDialog} />
+      {/* Mounted only while open, so the form always starts from the terminal being edited. */}
+      {editDialog && <ConfigDialog config={editingConfig} open={editDialog} onOpenChange={setEditDialog} />}
     </>
   );
 }
 
 function ConfigDialog({ config, open, onOpenChange }: { config: PosConfig | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   const saveConfig = useSavePosConfig();
-  const [form, setForm] = useState<PosConfigInput>({
+  const [form, setForm] = useState<PosConfigInput>(() => config ? {
+    name: config.name,
+    code: config.code || '',
+    warehouse_id: config.warehouse_id || undefined,
+    is_restaurant: config.is_restaurant,
+    allow_discount: config.allow_discount,
+    allow_price_override: config.allow_price_override,
+    allow_refunds: config.allow_refunds,
+    receipt_header: config.receipt_header || undefined,
+    receipt_footer: config.receipt_footer || undefined,
+    receipt_paper_size: config.receipt_paper_size || '80mm',
+    blind_close: config.blind_close ?? false,
+  } : {
     name: '',
     code: '',
     warehouse_id: undefined,
@@ -190,6 +203,8 @@ function ConfigDialog({ config, open, onOpenChange }: { config: PosConfig | null
     allow_refunds: false,
     receipt_header: undefined,
     receipt_footer: undefined,
+    receipt_paper_size: '80mm',
+    blind_close: false,
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -205,7 +220,7 @@ function ConfigDialog({ config, open, onOpenChange }: { config: PosConfig | null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{config ? 'Edit Terminal' : 'New Terminal'}</DialogTitle>
           <DialogDescription>Configure a POS register terminal</DialogDescription>
@@ -237,6 +252,38 @@ function ConfigDialog({ config, open, onOpenChange }: { config: PosConfig | null
             <div className="flex items-center justify-between">
               <Label htmlFor="refunds">Allow Refunds</Label>
               <Switch id="refunds" checked={form.allow_refunds} onCheckedChange={(checked) => setForm({ ...form, allow_refunds: checked })} />
+            </div>
+          </div>
+          <div className="border-t pt-4 space-y-3">
+            <h4 className="font-medium text-sm">Receipt & Closing</h4>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="paper-size">Receipt Paper Size</Label>
+                <Select value={form.receipt_paper_size || '80mm'} onValueChange={(v) => setForm({ ...form, receipt_paper_size: v as '80mm' | '58mm' })}>
+                  <SelectTrigger id="paper-size">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="80mm">80 mm (standard)</SelectItem>
+                    <SelectItem value="58mm">58 mm (compact)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label htmlFor="blind-close">Blind Close</Label>
+                <p className="text-xs text-muted-foreground">Cashier counts cash without seeing the expected amount</p>
+              </div>
+              <Switch id="blind-close" checked={form.blind_close ?? false} onCheckedChange={(checked) => setForm({ ...form, blind_close: checked })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="receipt-header">Receipt Header</Label>
+              <Input id="receipt-header" value={form.receipt_header || ''} onChange={(e) => setForm({ ...form, receipt_header: e.target.value || undefined })} placeholder="Custom header text" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="receipt-footer">Receipt Footer</Label>
+              <Input id="receipt-footer" value={form.receipt_footer || ''} onChange={(e) => setForm({ ...form, receipt_footer: e.target.value || undefined })} placeholder="Custom footer text" />
             </div>
           </div>
           <DialogFooter>

@@ -209,7 +209,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
               // Interpolate colors based on proximity
               final bg = Color.lerp(
                 isDark ? Colors.white.withValues(alpha: 0.08) : Colors.grey.shade100,
-                AppColors.primary,
+                Theme.of(context).colorScheme.primary,
                 proximity,
               )!;
               final textColor = Color.lerp(
@@ -228,7 +228,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
                     border: Border.all(
                       color: Color.lerp(
                         isDark ? Colors.white12 : Colors.grey.shade300,
-                        AppColors.primary,
+                        Theme.of(context).colorScheme.primary,
                         proximity,
                       )!,
                       width: 1,
@@ -236,7 +236,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
                     boxShadow: proximity > 0.5
                         ? [
                             BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.3 * proximity),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3 * proximity),
                               blurRadius: 8,
                               offset: const Offset(0, 3),
                             )
@@ -263,7 +263,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
                           decoration: BoxDecoration(
                             color: proximity > 0.5
                                 ? const Color(0xFF1A1200)
-                                : AppColors.primary,
+                                : Theme.of(context).colorScheme.primary,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           constraints: const BoxConstraints(minWidth: 18, minHeight: 16),
@@ -272,7 +272,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: proximity > 0.5 ? AppColors.primary : const Color(0xFF1A1200),
+                              color: proximity > 0.5 ? Theme.of(context).colorScheme.primary : const Color(0xFF1A1200),
                             ),
                             textAlign: TextAlign.center,
                           ),
@@ -374,7 +374,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
   Widget _buildFAB() {
     return FloatingActionButton(
       tooltip: 'Edit',
-      backgroundColor: AppColors.primary,
+      backgroundColor: Theme.of(context).colorScheme.primary,
       onPressed: _showNewConversationMenu,
       child: const Icon(Icons.edit_rounded, color: Colors.black),
     );
@@ -441,19 +441,19 @@ class _ConvTile extends ConsumerWidget {
                         child: Row(
                           children: [
                             if (isPinned)
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(right: 4),
-                                child: Icon(Icons.push_pin_rounded, size: 12, color: AppColors.primary),
+                                child: Icon(Icons.push_pin_rounded, size: 12, color: Theme.of(context).colorScheme.primary),
                               ),
                             if (conv.isChannel)
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(right: 4),
-                                child: Icon(Icons.campaign_rounded, size: 14, color: AppColors.primary),
+                                child: Icon(Icons.campaign_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                               ),
                             if (conv.isGroup || conv.isBroadcast)
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(right: 4),
-                                child: Icon(Icons.group_rounded, size: 14, color: AppColors.primary),
+                                child: Icon(Icons.group_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                               ),
                             Flexible(
                               child: Text(
@@ -475,7 +475,7 @@ class _ConvTile extends ConsumerWidget {
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           color: hasUnread
-                              ? AppColors.primary
+                              ? Theme.of(context).colorScheme.primary
                               : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
                           fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w400,
                         ),
@@ -501,8 +501,8 @@ class _ConvTile extends ConsumerWidget {
                         Container(
                           margin: const EdgeInsets.only(left: 6),
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: const BoxDecoration(
-                            color: AppColors.primary,
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary,
                             shape: BoxShape.circle,
                           ),
                           constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
@@ -545,7 +545,7 @@ class _ConvTile extends ConsumerWidget {
             ListTile(
               leading: Icon(
                 isPinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
-                color: AppColors.primary,
+                color: Theme.of(context).colorScheme.primary,
               ),
               title: Text(
                 isPinned ? 'Unpin Chat' : 'Pin Chat',
@@ -605,7 +605,7 @@ class _ConvAvatar extends StatelessWidget {
             bottom: 0, right: 0,
             child: Container(
               width: 16, height: 16,
-              decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle),
               child: const Icon(Icons.campaign_rounded, size: 10, color: Colors.black),
             ),
           ),
@@ -614,7 +614,7 @@ class _ConvAvatar extends StatelessWidget {
             bottom: 0, right: 0,
             child: Container(
               width: 16, height: 16,
-              decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.9), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.9), shape: BoxShape.circle),
               child: const Icon(Icons.group_rounded, size: 10, color: Colors.black),
             ),
           ),
@@ -661,7 +661,7 @@ class _NewChatMenu extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            _MenuItem(icon: Icons.person_add_rounded, label: 'New Chat', color: AppColors.primary, onTap: onNewChat),
+            _MenuItem(icon: Icons.person_add_rounded, label: 'New Chat', color: Theme.of(context).colorScheme.primary, onTap: onNewChat),
             _MenuItem(icon: Icons.group_add_rounded, label: 'New Group', color: const Color(0xFF5CCA8B), onTap: onNewGroup),
             _MenuItem(icon: Icons.campaign_rounded, label: 'New Channel', color: const Color(0xFF9C6FE4), onTap: onNewChannel),
           ],

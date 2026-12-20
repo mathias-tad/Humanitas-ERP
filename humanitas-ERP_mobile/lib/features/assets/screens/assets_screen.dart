@@ -140,7 +140,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> with SingleTickerPr
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  _statCard('Total', analytics.totalAssets.toString(), AppColors.primary),
+                  _statCard('Total', analytics.totalAssets.toString(), Theme.of(context).colorScheme.primary),
                   _statCard('Available', analytics.availableCount.toString(), AppColors.success),
                   _statCard('In Custody', analytics.assignedCount.toString(), Colors.blue),
                   _statCard('Service', analytics.maintenanceCount.toString(), Colors.orange),
@@ -285,7 +285,7 @@ class _MyAssetsTab extends ConsumerWidget {
                                 },
                                 icon: const Icon(Icons.check, size: 16),
                                 label: const Text('Acknowledge Custody'),
-                                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                               ),
                             ),
                         ],

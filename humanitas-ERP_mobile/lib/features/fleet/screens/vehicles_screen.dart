@@ -108,7 +108,7 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
                     label: powertrainLabels[pt] ?? pt,
                     selected: _powertrainFilter == pt,
                     onSelected: (s) => setState(() => _powertrainFilter = s ? pt : null),
-                    color: AppColors.teal,
+                    color: Theme.of(context).colorScheme.secondary,
                   ),
                   const SizedBox(width: 6),
                 ],
@@ -248,11 +248,11 @@ class _VehicleCard extends StatelessWidget {
                 runSpacing: 4,
                 children: [
                   if (vehicle.typeName != null)
-                    _InfoBadge(label: vehicle.typeName!, color: AppColors.info),
+                    _InfoBadge(label: vehicle.typeName!, color: Theme.of(context).colorScheme.secondary),
                   if (vehicle.powertrain != null)
-                    _InfoBadge(label: vehicle.powertrainLabel, color: AppColors.teal),
+                    _InfoBadge(label: vehicle.powertrainLabel, color: Theme.of(context).colorScheme.secondary),
                   if (vehicle.driverName != null)
-                    _InfoBadge(label: vehicle.driverName!, icon: Icons.person, color: AppColors.primary),
+                    _InfoBadge(label: vehicle.driverName!, icon: Icons.person, color: Theme.of(context).colorScheme.primary),
                 ],
               ),
               const SizedBox(height: 6),
@@ -335,8 +335,8 @@ class _FilterChip extends StatelessWidget {
       label: Text(label, style: GoogleFonts.inter(fontSize: 12)),
       selected: selected,
       onSelected: onSelected,
-      selectedColor: (color ?? AppColors.primary).withValues(alpha: 0.15),
-      checkmarkColor: color ?? AppColors.primary,
+      selectedColor: (color ?? Theme.of(context).colorScheme.primary).withValues(alpha: 0.15),
+      checkmarkColor: color ?? Theme.of(context).colorScheme.primary,
       visualDensity: VisualDensity.compact,
     );
   }

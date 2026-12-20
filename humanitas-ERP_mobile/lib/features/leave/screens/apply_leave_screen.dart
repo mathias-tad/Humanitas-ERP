@@ -169,7 +169,7 @@ class _ApplyLeaveScreenState extends ConsumerState<ApplyLeaveScreen> {
               ElevatedButton(
                 onPressed: _isLoading ? null : _submit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: const Color(0xFF1A1200),
                 ),
                 child: _isLoading

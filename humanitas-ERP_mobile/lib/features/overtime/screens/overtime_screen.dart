@@ -76,15 +76,15 @@ class OvertimeScreen extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.primary, AppColors.primaryDark],
+                      gradient: LinearGradient(
+                        colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.onPrimaryContainer],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.25),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                           blurRadius: 16,
                           offset: const Offset(0, 6),
                         ),
@@ -128,13 +128,13 @@ class OvertimeScreen extends ConsumerWidget {
                         margin: const EdgeInsets.only(bottom: 16),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: AppColors.teal.withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.teal.withValues(alpha: 0.25)),
+                          border: Border.all(color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.25)),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.info_outline_rounded, color: AppColors.teal, size: 20),
+                            Icon(Icons.info_outline_rounded, color: Theme.of(context).colorScheme.secondary, size: 20),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(

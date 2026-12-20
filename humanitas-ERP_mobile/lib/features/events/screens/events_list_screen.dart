@@ -41,7 +41,7 @@ class EventsListScreen extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.event_outlined,
-                      size: 64, color: AppColors.primary.withValues(alpha: 0.4)),
+                      size: 64, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
                   const SizedBox(height: 16),
                   Text(
                     'No Upcoming Events',
@@ -83,11 +83,11 @@ class EventsListScreen extends ConsumerWidget {
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: AppColors.teal.withValues(alpha: 0.15),
+                                color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.15),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.event_rounded,
-                                  color: AppColors.teal, size: 22),
+                              child: Icon(Icons.event_rounded,
+                                  color: Theme.of(context).colorScheme.secondary, size: 22),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
@@ -107,7 +107,7 @@ class EventsListScreen extends ConsumerWidget {
                                       event.location!,
                                       style: GoogleFonts.inter(
                                         fontSize: 12,
-                                        color: AppColors.primary,
+                                        color: Theme.of(context).colorScheme.primary,
                                       ),
                                     ),
                                   ],

@@ -121,13 +121,13 @@ class FleetDashboardScreen extends ConsumerWidget {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    _KpiCard(label: 'Total', value: '${stats.totalVehicles}', icon: Icons.local_shipping, color: AppColors.primary),
+                    _KpiCard(label: 'Total', value: '${stats.totalVehicles}', icon: Icons.local_shipping, color: Theme.of(context).colorScheme.primary),
                     _KpiCard(label: 'Moving', value: '${stats.moving}', icon: Icons.directions_car, color: AppColors.success),
                     _KpiCard(label: 'Idle', value: '${stats.idle}', icon: Icons.hourglass_empty, color: AppColors.warning),
-                    _KpiCard(label: 'Parked', value: '${stats.parked}', icon: Icons.local_parking, color: AppColors.info),
+                    _KpiCard(label: 'Parked', value: '${stats.parked}', icon: Icons.local_parking, color: Theme.of(context).colorScheme.secondary),
                     _KpiCard(label: 'Offline', value: '${stats.offline}', icon: Icons.wifi_off, color: Colors.grey),
                     _KpiCard(label: 'Alerts', value: '${stats.activeAlerts}', icon: Icons.warning_amber, color: AppColors.error),
-                    _KpiCard(label: 'Maint. Due', value: '${stats.maintenanceDue}', icon: Icons.build, color: AppColors.primaryDark),
+                    _KpiCard(label: 'Maint. Due', value: '${stats.maintenanceDue}', icon: Icons.build, color: Theme.of(context).colorScheme.onPrimaryContainer),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -193,21 +193,21 @@ class FleetDashboardScreen extends ConsumerWidget {
                       _NavTile(
                         icon: Icons.local_shipping,
                         label: 'Vehicles',
-                        color: AppColors.primary,
+                        color: Theme.of(context).colorScheme.primary,
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VehiclesScreen())),
                       ),
                     if (auth.hasPermission(FleetPerm.viewDrivers))
                       _NavTile(
                         icon: Icons.person,
                         label: 'Drivers',
-                        color: AppColors.teal,
+                        color: Theme.of(context).colorScheme.secondary,
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DriversScreen())),
                       ),
                     if (auth.hasPermission(FleetPerm.viewGpsDevices))
                       _NavTile(
                         icon: Icons.gps_fixed,
                         label: 'GPS Devices',
-                        color: AppColors.info,
+                        color: Theme.of(context).colorScheme.secondary,
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GpsDevicesScreen())),
                       ),
                     if (auth.hasPermission(FleetPerm.viewVehicles))
@@ -235,14 +235,14 @@ class FleetDashboardScreen extends ConsumerWidget {
                       _NavTile(
                         icon: Icons.bar_chart,
                         label: 'Reports',
-                        color: AppColors.primaryDark,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FleetReportsScreen())),
                       ),
                     if (auth.hasPermission(FleetPerm.viewFleetSettings))
                       _NavTile(
                         icon: Icons.settings,
                         label: 'Settings',
-                        color: AppColors.tealDark,
+                        color: Theme.of(context).colorScheme.secondary,
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FleetSettingsScreen())),
                       ),
                   ],

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import 'fleet_dashboard_screen.dart';
 
@@ -76,8 +75,8 @@ class _SettingsTile extends StatelessWidget {
         children: [
           ListTile(
             leading: CircleAvatar(
-              backgroundColor: AppColors.primarySurface,
-              child: Icon(icon, color: AppColors.primary, size: 22),
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 22),
             ),
             title: Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
             subtitle: Text(description, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
@@ -99,7 +98,7 @@ class _SettingsTile extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.9),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(

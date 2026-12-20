@@ -152,9 +152,9 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
         ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppColors.primary,
+          labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: Colors.grey.shade600,
-          indicatorColor: AppColors.primary,
+          indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: const [
             Tab(text: 'Audit Log'),
             Tab(text: 'Export Recipes'),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/printing/print_format.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/pos_models.dart';
 import '../providers/pos_providers.dart';
@@ -116,9 +117,15 @@ class _PosSessionsScreenState extends ConsumerState<PosSessionsScreen> {
   }
 
   void _showOpenSessionDialog() {
-    // TODO: Implement open session dialog with config picker and opening balance
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Open session dialog - to be implemented')),
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => _OpenSessionSheet(
+        onOpened: () {
+          Navigator.pop(ctx);
+          ref.invalidate(posSessionsProvider);
+        },
+      ),
     );
   }
 
@@ -269,7 +276,7 @@ class _SessionDetailSheet extends ConsumerWidget {
             borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: sessionAsync.when(
-            data: (fullSession) => _buildDetailContent(context, fullSession, scrollController),
+            data: (fullSession) => _buildDetailContent(context, ref, fullSession, scrollController),
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (err, _) => Center(child: Text('Error: $err')),
           ),
@@ -279,7 +286,7 @@ class _SessionDetailSheet extends ConsumerWidget {
   }
 
   Widget _buildDetailContent(
-      BuildContext context, PosSession session, ScrollController scrollController) {
+      BuildContext context, WidgetRef ref, PosSession session, ScrollController scrollController) {
     final fmt = NumberFormat.currency(symbol: 'Birr ');
     final dateFmt = DateFormat('MMM dd, yyyy HH:mm');
 
@@ -295,8 +302,32 @@ class _SessionDetailSheet extends ConsumerWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text('Session Detail', style: Theme.of(context).textTheme.titleLarge),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Text('Session Detail', style: Theme.of(context).textTheme.titleLarge),
+              const Spacer(),
+              if (session.state == 'opened')
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Close'),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      builder: (ctx) => _CloseSessionSheet(
+                        session: session,
+                        onClosed: () {
+                          Navigator.pop(ctx);
+                          ref.invalidate(posSessionsProvider);
+                        },
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
         ),
         const Divider(height: 1),
         Expanded(
@@ -393,6 +424,329 @@ class _InfoRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ── Open Session Sheet ──────────────────────────────────────────────────────
+
+class _OpenSessionSheet extends ConsumerStatefulWidget {
+  final VoidCallback onOpened;
+  const _OpenSessionSheet({required this.onOpened});
+
+  @override
+  ConsumerState<_OpenSessionSheet> createState() => _OpenSessionSheetState();
+}
+
+class _OpenSessionSheetState extends ConsumerState<_OpenSessionSheet> {
+  String? _selectedConfigId;
+  final _balanceCtrl = TextEditingController(text: '0');
+  final _notesCtrl = TextEditingController();
+  List<_DenomEntry> _denoms = [];
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _balanceCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  void _loadDenominations() {
+    final denomsAsync = ref.read(posDenominationsProvider('ETB'));
+    denomsAsync.whenData((denoms) {
+      if (mounted) {
+        setState(() {
+          _denoms = denoms.map((d) => _DenomEntry(label: d.label, value: d.value)).toList();
+        });
+      }
+    });
+  }
+
+  void _recalcBalance() {
+    final total = _denoms.fold(0.0, (sum, d) => sum + d.value * d.count);
+    _balanceCtrl.text = total.toStringAsFixed(2);
+  }
+
+  Future<void> _open() async {
+    if (_selectedConfigId == null) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final data = <String, dynamic>{
+        'config_id': _selectedConfigId,
+        'opening_balance': double.tryParse(_balanceCtrl.text) ?? 0,
+        'opening_notes': _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+      };
+      if (_denoms.any((d) => d.count > 0)) {
+        data['opening_denominations'] = _denoms
+            .where((d) => d.count > 0)
+            .map((d) => {'label': d.label, 'value': d.value, 'count': d.count})
+            .toList();
+      }
+      await ref.read(posRepositoryProvider).openSession(data);
+      widget.onOpened();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final configsAsync = ref.watch(posConfigsProvider);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Open Register', style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 16),
+            configsAsync.when(
+              data: (configs) {
+                final active = configs.where((c) => c.isActive).toList();
+                return DropdownButtonFormField<String>(
+                  initialValue: _selectedConfigId,
+                  decoration: const InputDecoration(labelText: 'Terminal'),
+                  items: active.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
+                  onChanged: (v) {
+                    setState(() => _selectedConfigId = v);
+                    _loadDenominations();
+                  },
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, _) => Text('Error: $err'),
+            ),
+            const SizedBox(height: 16),
+            if (_denoms.isNotEmpty) ...[
+              _DenomCounter(denoms: _denoms, onChanged: _recalcBalance),
+              const SizedBox(height: 8),
+            ],
+            TextField(
+              controller: _balanceCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Opening Balance'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _notesCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Notes (optional)'),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _selectedConfigId == null || _busy ? null : _open,
+              child: _busy
+                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Open Session'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Close Session Sheet ─────────────────────────────────────────────────────
+
+class _CloseSessionSheet extends ConsumerStatefulWidget {
+  final PosSession session;
+  final VoidCallback onClosed;
+  const _CloseSessionSheet({required this.session, required this.onClosed});
+
+  @override
+  ConsumerState<_CloseSessionSheet> createState() => _CloseSessionSheetState();
+}
+
+class _CloseSessionSheetState extends ConsumerState<_CloseSessionSheet> {
+  final _balanceCtrl = TextEditingController(text: '0');
+  final _notesCtrl = TextEditingController();
+  List<_DenomEntry> _denoms = [];
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDenominations();
+  }
+
+  @override
+  void dispose() {
+    _balanceCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  void _loadDenominations() {
+    final denomsAsync = ref.read(posDenominationsProvider('ETB'));
+    denomsAsync.whenData((denoms) {
+      if (mounted) {
+        setState(() {
+          _denoms = denoms.map((d) => _DenomEntry(label: d.label, value: d.value)).toList();
+        });
+      }
+    });
+  }
+
+  void _recalcBalance() {
+    final total = _denoms.fold(0.0, (sum, d) => sum + d.value * d.count);
+    _balanceCtrl.text = total.toStringAsFixed(2);
+  }
+
+  Future<void> _close() async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final data = <String, dynamic>{
+        'closing_balance': double.tryParse(_balanceCtrl.text) ?? 0,
+        'closing_notes': _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+      };
+      if (_denoms.any((d) => d.count > 0)) {
+        data['closing_denominations'] = _denoms
+            .where((d) => d.count > 0)
+            .map((d) => {'label': d.label, 'value': d.value, 'count': d.count})
+            .toList();
+      }
+      await ref.read(posRepositoryProvider).closeSession(widget.session.id, data);
+      widget.onClosed();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authProvider);
+    final configAsync = ref.watch(posConfigProvider(widget.session.configId));
+    final isBlind = configAsync.asData?.value.blindClose ?? false;
+    final canSeeExpected = auth.hasPermission('view_pos_reports') && !isBlind;
+    final expected = widget.session.expectedBalance;
+    final fmt = NumberFormat.currency(symbol: 'Birr ');
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Close Register', style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 8),
+            Text('${widget.session.configName} — ${widget.session.userName}',
+                style: Theme.of(context).textTheme.bodyMedium),
+            const SizedBox(height: 16),
+            if (canSeeExpected && expected != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'Expected: ${fmt.format(double.tryParse(expected) ?? 0)}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            if (_denoms.isNotEmpty) ...[
+              _DenomCounter(denoms: _denoms, onChanged: _recalcBalance),
+              const SizedBox(height: 8),
+            ],
+            TextField(
+              controller: _balanceCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Closing Balance'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _notesCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Closing Notes (optional)'),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _busy ? null : _close,
+              child: _busy
+                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Close Session'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Denomination Counter (shared widget) ────────────────────────────────────
+
+class _DenomEntry {
+  final String label;
+  final double value;
+  int count = 0;
+  _DenomEntry({required this.label, required this.value});
+  double get subtotal => value * count;
+}
+
+class _DenomCounter extends StatefulWidget {
+  final List<_DenomEntry> denoms;
+  final VoidCallback onChanged;
+  const _DenomCounter({required this.denoms, required this.onChanged});
+
+  @override
+  State<_DenomCounter> createState() => _DenomCounterState();
+}
+
+class _DenomCounterState extends State<_DenomCounter> {
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Cash count', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 250),
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: widget.denoms.length,
+            itemBuilder: (_, i) {
+              final d = widget.denoms[i];
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(children: [
+                  SizedBox(width: 80, child: Text(d.label)),
+                  Expanded(
+                    child: TextField(
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(isDense: true, hintText: '0'),
+                      onChanged: (v) {
+                        d.count = int.tryParse(v) ?? 0;
+                        widget.onChanged();
+                        setState(() {});
+                      },
+                    ),
+                  ),
+                  SizedBox(
+                    width: 90,
+                    child: Text(money(d.subtotal), textAlign: TextAlign.right),
+                  ),
+                ]),
+              );
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            'Total: ${money(widget.denoms.fold(0.0, (s, d) => s + d.subtotal))}',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
     );
   }
 }

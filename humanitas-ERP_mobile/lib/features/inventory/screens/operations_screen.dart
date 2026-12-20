@@ -134,7 +134,7 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen> {
                         itemBuilder: (_, i) {
                           final o = p.rows[i];
                           return ListTile(
-                            leading: Icon(_icon(o.step, o.transferType), color: o.late ? AppColors.error : AppColors.primary),
+                            leading: Icon(_icon(o.step, o.transferType), color: o.late ? AppColors.error : Theme.of(context).colorScheme.primary),
                             title: Text('${o.label} · ${o.name}'),
                             subtitle: Text([o.summary, if (o.warehouseName != null) o.warehouseName!, if (o.late) 'late'].join(' · ')),
                             trailing: const Icon(Icons.chevron_right),

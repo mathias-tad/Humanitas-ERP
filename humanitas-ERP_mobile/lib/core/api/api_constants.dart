@@ -88,6 +88,9 @@ class ApiConstants {
   static const String messagingUsersSearch = '/messaging/users/search';
   static const String messagingSettings = '/messaging/settings';
 
+  // Settings
+  static const String themeSettings = '/settings/theme';
+
   // Messaging – helpers
   static String messagingConvMessages(String id) => '/messaging/conversations/$id/messages';
   static String messagingConvRead(String id) => '/messaging/conversations/$id/read';

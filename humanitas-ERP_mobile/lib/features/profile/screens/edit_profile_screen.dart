@@ -216,7 +216,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         final currUser = ref.watch(authProvider).user ?? widget.user;
                         return CircleAvatar(
                           radius: 50,
-                          backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                           backgroundImage: currUser.avatarUrl != null && currUser.avatarUrl!.isNotEmpty
                               ? NetworkImage(currUser.avatarUrl!)
                               : null,
@@ -228,7 +228,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                   style: GoogleFonts.inter(
                                     fontSize: 38,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.primary,
+                                    color: Theme.of(context).colorScheme.primary,
                                   ),
                                 )
                               : null,
@@ -243,7 +243,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: AppColors.primary,
+                            color: Theme.of(context).colorScheme.primary,
                             shape: BoxShape.circle,
                             border: Border.all(color: Colors.white, width: 2),
                           ),
@@ -260,15 +260,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.3),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.info_outline, color: AppColors.primary, size: 20),
+                    Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary, size: 20),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -411,7 +411,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             children: [
               Row(
                 children: [
-                  Icon(icon, size: 18, color: AppColors.primary.withValues(alpha: 0.7)),
+                  Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7)),
                   const SizedBox(width: 8),
                   Text(
                     label,

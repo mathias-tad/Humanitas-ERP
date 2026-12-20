@@ -539,3 +539,17 @@ body {
 .erp-table-row.selected {
   background-color: var(--accent);
 }
+
+/* POS receipt print layout */
+@media screen { .pos-receipt-print-container { display: none; } }
+@media print {
+  body > *:not(.pos-receipt-print-container) { display: none !important; }
+  .pos-receipt-print-container { display: block !important; }
+  .pos-receipt-print { margin: 0 !important; padding: 2mm !important; }
+}
+
+/* Z-report print layout */
+@media print {
+  .z-report-print-container { display: block !important; }
+  .z-report-no-print { display: none !important; }
+}

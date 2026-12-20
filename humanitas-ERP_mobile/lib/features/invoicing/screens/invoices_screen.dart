@@ -180,12 +180,12 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: AppColors.primary.withValues(alpha: 0.12),
+                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
-                                    child: const Text(
+                                    child: Text(
                                       'Waiting MoR',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primary),
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                     ),
                                   ),
                                 ] else if (inv.eimsStatus == 'refused' || inv.eimsStatus == 'failed') ...[
@@ -266,7 +266,7 @@ class _InvoiceTrailing extends StatelessWidget {
     final color = switch (inv.state) {
       'posted' => inv.paymentState == 'paid'
           ? AppColors.success
-          : (inv.isOverdue ? AppColors.error : AppColors.primary),
+          : (inv.isOverdue ? AppColors.error : Theme.of(context).colorScheme.primary),
       'cancel' => AppColors.error,
       _ => AppColors.textSecondaryLight,
     };
@@ -703,12 +703,12 @@ class _EinvoiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final (statusLabel, color, icon) = switch (detail.eimsStatus) {
       'registered' => ('Registered with MoR', AppColors.success, Icons.verified_outlined),
-      'ready' => ('Waiting for MoR', AppColors.primary, Icons.schedule_send_outlined),
+      'ready' => ('Waiting for MoR', Theme.of(context).colorScheme.primary, Icons.schedule_send_outlined),
       'queued' => ('In WORM queue (MoR did not answer)', AppColors.warning, Icons.schedule),
       'pending' => ('Sending to MoR', AppColors.warning, Icons.schedule),
       'refused' || 'failed' => ('MoR refused', AppColors.error, Icons.error_outline),
       'cancelled' => ('Cancelled at MoR', AppColors.error, Icons.cancel_outlined),
-      _ => (detail.hasIrn ? 'Registered with MoR' : 'E-Invoice', AppColors.primary, Icons.receipt_long_outlined),
+      _ => (detail.hasIrn ? 'Registered with MoR' : 'E-Invoice', Theme.of(context).colorScheme.primary, Icons.receipt_long_outlined),
     };
 
     return Card(

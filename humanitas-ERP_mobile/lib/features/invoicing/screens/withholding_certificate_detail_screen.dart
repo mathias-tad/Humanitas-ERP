@@ -12,9 +12,9 @@ import '../providers/withholding_certs_providers.dart';
 
 final _day = DateFormat.yMMMd();
 
-Color _eimsColor(String status) => switch (status) {
+Color _eimsColor(BuildContext context, String status) => switch (status) {
       'registered' => AppColors.success,
-      'ready' => AppColors.primary,
+      'ready' => Theme.of(context).colorScheme.primary,
       'pending' || 'queued' => AppColors.warning,
       'refused' || 'failed' => AppColors.error,
       _ => Colors.grey,
@@ -202,8 +202,8 @@ class _WithholdingCertificateDetailScreenState extends ConsumerState<Withholding
                               label: certStateLabels[c.state] ?? c.state,
                               color: switch (c.state) {
                                 'draft' => Colors.grey,
-                                'confirmed' => AppColors.primary,
-                                'sent' => AppColors.info,
+                                'confirmed' => Theme.of(context).colorScheme.primary,
+                                'sent' => Theme.of(context).colorScheme.secondary,
                                 'cancelled' => AppColors.error,
                                 _ => Colors.grey,
                               },
@@ -253,12 +253,12 @@ class _WithholdingCertificateDetailScreenState extends ConsumerState<Withholding
                         children: [
                           Row(
                             children: [
-                              Icon(_eimsIcon(c.eimsStatus), color: _eimsColor(c.eimsStatus), size: 20),
+                              Icon(_eimsIcon(c.eimsStatus), color: _eimsColor(context, c.eimsStatus), size: 20),
                               const SizedBox(width: 8),
                               Text(
                                 certEimsLabels[c.eimsStatus] ?? c.eimsStatus,
                                 style: TextStyle(
-                                  color: _eimsColor(c.eimsStatus),
+                                  color: _eimsColor(context, c.eimsStatus),
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),

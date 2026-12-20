@@ -88,8 +88,8 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                 children: [
                   CircleAvatar(
                     radius: 40,
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-                    child: const Icon(Icons.group_rounded, size: 40, color: AppColors.primary),
+                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                    child: Icon(Icons.group_rounded, size: 40, color: Theme.of(context).colorScheme.primary),
                   ),
                 ],
               ),

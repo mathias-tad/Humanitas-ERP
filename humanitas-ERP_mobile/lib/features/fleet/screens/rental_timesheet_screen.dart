@@ -70,9 +70,9 @@ class RentalTimesheetScreen extends ConsumerWidget {
               return Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.primarySurface,
-                    child: Icon(Icons.schedule, color: AppColors.primary),
+                  leading: CircleAvatar(
+                    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                    child: Icon(Icons.schedule, color: Theme.of(context).colorScheme.primary),
                   ),
                   title: Text(
                     driver.isEmpty ? 'Timesheet' : driver,

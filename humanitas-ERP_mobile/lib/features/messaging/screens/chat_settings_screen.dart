@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/conversation_model.dart';
 import '../providers/messaging_provider.dart';
 import 'direct_chat_requests_screen.dart';
@@ -77,7 +76,7 @@ class _ChatSettingsScreenState extends ConsumerState<ChatSettingsScreen> {
               const Divider(),
               _SectionHeader('Role Restrictions & Permissions'),
               ListTile(
-                leading: const Icon(Icons.shield_outlined, color: AppColors.primary),
+                leading: Icon(Icons.shield_outlined, color: Theme.of(context).colorScheme.primary),
                 title: const Text('Direct Chat Access & Override'),
                 subtitle: const Text('Manage incoming 1-on-1 requests & role restrictions'),
                 trailing: const Icon(Icons.chevron_right),
@@ -105,7 +104,7 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Text(
         title,
-        style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary),
+        style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
       ),
     );
   }

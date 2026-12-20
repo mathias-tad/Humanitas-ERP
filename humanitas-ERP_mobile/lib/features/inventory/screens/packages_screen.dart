@@ -103,7 +103,7 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
                           final p = rows[i];
                           return ListTile(
                             leading: Icon(p.packageType == 'pallet' ? Icons.view_module_outlined : Icons.inventory_2_outlined,
-                                color: p.empty ? AppColors.textSecondaryLight : AppColors.primary),
+                                color: p.empty ? AppColors.textSecondaryLight : Theme.of(context).colorScheme.primary),
                             title: Text(p.name),
                             subtitle: Text(p.summary),
                             trailing: const Icon(Icons.chevron_right),

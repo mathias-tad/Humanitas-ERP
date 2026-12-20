@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/widgets/dual_date_picker.dart';
 import '../helpers/fleet_history_range.dart';
@@ -403,8 +402,8 @@ class _ReportTile extends StatelessWidget {
         children: [
           ListTile(
             leading: CircleAvatar(
-              backgroundColor: AppColors.tealSurface,
-              child: Icon(report.icon, color: AppColors.teal, size: 22),
+              backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+              child: Icon(report.icon, color: Theme.of(context).colorScheme.secondary, size: 22),
             ),
             title: Text(report.title, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
             subtitle: Text(report.description, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
@@ -422,7 +421,7 @@ class _ReportTile extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.9),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.9),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(

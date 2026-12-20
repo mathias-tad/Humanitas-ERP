@@ -100,7 +100,7 @@ class _UnclaimedTab extends ConsumerWidget {
                     icon: const Icon(Icons.add_link, size: 18),
                     label: const Text('Claim device by IMEI'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                     ),
                   ),
@@ -455,12 +455,12 @@ class _InfoCard extends StatelessWidget {
     };
 
     return Card(
-      color: AppColors.primary.withValues(alpha: 0.08),
+      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            Icon(Icons.router_outlined, color: AppColors.primary, size: 28),
+            Icon(Icons.router_outlined, color: Theme.of(context).colorScheme.primary, size: 28),
             const SizedBox(width: 12),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -562,11 +562,11 @@ class _DeviceCard extends ConsumerWidget {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  const Icon(Icons.local_shipping, size: 14, color: AppColors.primary),
+                  Icon(Icons.local_shipping, size: 14, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 6),
                   Text(
                     device.vehiclePlate!,
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.primary),
+                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.primary),
                   ),
                 ],
               ),

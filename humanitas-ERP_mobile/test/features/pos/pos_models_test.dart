@@ -3,7 +3,7 @@ import 'package:humanitas_erp_mobile/features/pos/models/pos_models.dart';
 
 void main() {
   group('PosConfig.fromJson', () {
-    test('parses all fields', () {
+    test('parses all fields including v10', () {
       final config = PosConfig.fromJson({
         'id': 'cfg1',
         'name': 'Main POS',
@@ -24,6 +24,8 @@ void main() {
         'require_customer': false,
         'iface_tax_included': true,
         'receipt_prefix': 'POS',
+        'receipt_paper_size': '58mm',
+        'blind_close': true,
         'payment_method_ids': ['pm1', 'pm2'],
         'payment_methods': [
           {
@@ -46,13 +48,15 @@ void main() {
       expect(config.isActive, true);
       expect(config.allowDiscount, true);
       expect(config.maxDiscountPercent, '10');
+      expect(config.receiptPaperSize, '58mm');
+      expect(config.blindClose, true);
       expect(config.paymentMethods.length, 1);
       expect(config.paymentMethods.first.name, 'Cash');
       expect(config.currentSessionId, 's1');
       expect(config.currentSessionState, 'opened');
     });
 
-    test('handles minimal JSON', () {
+    test('handles minimal JSON with v10 defaults', () {
       final config = PosConfig.fromJson({
         'id': 'cfg2',
         'name': 'Simple POS',
@@ -62,6 +66,8 @@ void main() {
       expect(config.name, 'Simple POS');
       expect(config.isActive, true);
       expect(config.allowDiscount, true);
+      expect(config.receiptPaperSize, '80mm');
+      expect(config.blindClose, false);
       expect(config.paymentMethods, isEmpty);
     });
   });
@@ -115,6 +121,60 @@ void main() {
       expect(session.expectedBalance, '5000');
       expect(session.difference, '500');
       expect(session.closedAt, isNotNull);
+    });
+
+    test('parses opening/closing denominations', () {
+      final session = PosSession.fromJson({
+        'id': 's3',
+        'config_id': 'cfg1',
+        'config_name': 'Main POS',
+        'user_id': 'u1',
+        'user_name': 'John Doe',
+        'state': 'closed',
+        'opening_balance': '2500',
+        'closing_balance': '7500',
+        'opened_at': '2026-12-19T08:00:00Z',
+        'closed_at': '2026-12-19T18:00:00Z',
+        'order_count': 10,
+        'total_revenue': '5000',
+        'opening_denominations': [
+          {'label': '100 Birr', 'value': 100, 'count': 20},
+          {'label': '50 Birr', 'value': 50, 'count': 10},
+        ],
+        'closing_denominations': [
+          {'label': '100 Birr', 'value': 100, 'count': 50},
+          {'label': '50 Birr', 'value': 50, 'count': 50},
+        ],
+      });
+
+      expect(session.openingDenominations, isNotNull);
+      expect(session.openingDenominations!.length, 2);
+      expect(session.openingDenominations!.first.label, '100 Birr');
+      expect(session.openingDenominations!.first.value, 100);
+      expect(session.openingDenominations!.first.count, 20);
+      expect(session.openingDenominations!.first.subtotal, 2000);
+
+      expect(session.closingDenominations, isNotNull);
+      expect(session.closingDenominations!.length, 2);
+      expect(session.closingDenominations!.first.count, 50);
+    });
+
+    test('denomination fields null when absent', () {
+      final session = PosSession.fromJson({
+        'id': 's4',
+        'config_id': 'cfg1',
+        'config_name': 'Main POS',
+        'user_id': 'u1',
+        'user_name': 'John Doe',
+        'state': 'opened',
+        'opening_balance': '0',
+        'opened_at': '2026-12-19T08:00:00Z',
+        'order_count': 0,
+        'total_revenue': '0',
+      });
+
+      expect(session.openingDenominations, isNull);
+      expect(session.closingDenominations, isNull);
     });
   });
 
@@ -321,6 +381,74 @@ void main() {
 
       expect(page.items, isEmpty);
       expect(page.hasMore, false);
+    });
+  });
+
+  group('Denomination.fromJson', () {
+    test('parses all fields', () {
+      final d = Denomination.fromJson({
+        'id': 'd1',
+        'currency_code': 'ETB',
+        'label': '100 Birr',
+        'value': 100.0,
+        'is_coin': false,
+        'sort_order': 2,
+      });
+
+      expect(d.id, 'd1');
+      expect(d.currencyCode, 'ETB');
+      expect(d.label, '100 Birr');
+      expect(d.value, 100.0);
+      expect(d.isCoin, false);
+      expect(d.sortOrder, 2);
+    });
+
+    test('handles integer value', () {
+      final d = Denomination.fromJson({
+        'id': 'd2',
+        'currency_code': 'ETB',
+        'label': '50 cents',
+        'value': 0.50,
+        'is_coin': true,
+        'sort_order': 8,
+      });
+      expect(d.value, 0.50);
+      expect(d.isCoin, true);
+    });
+  });
+
+  group('DenominationCount', () {
+    test('fromJson parses correctly', () {
+      final dc = DenominationCount.fromJson({
+        'label': '200 Birr',
+        'value': 200,
+        'count': 5,
+      });
+      expect(dc.label, '200 Birr');
+      expect(dc.value, 200);
+      expect(dc.count, 5);
+      expect(dc.subtotal, 1000);
+    });
+
+    test('toJson serializes correctly', () {
+      final dc = DenominationCount.fromJson({
+        'label': '10 Birr',
+        'value': 10,
+        'count': 3,
+      });
+      final json = dc.toJson();
+      expect(json['label'], '10 Birr');
+      expect(json['value'], 10);
+      expect(json['count'], 3);
+    });
+
+    test('subtotal computes value * count', () {
+      final dc = DenominationCount.fromJson({
+        'label': '0.50 Birr',
+        'value': 0.50,
+        'count': 10,
+      });
+      expect(dc.subtotal, 5.0);
     });
   });
 }

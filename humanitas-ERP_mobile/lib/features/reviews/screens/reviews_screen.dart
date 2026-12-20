@@ -110,9 +110,9 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
         ),
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppColors.primary,
+          labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: AppColors.textSecondaryLight,
-          indicatorColor: AppColors.primary,
+          indicatorColor: Theme.of(context).colorScheme.primary,
           labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
           tabs: [
             Tab(
@@ -141,7 +141,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                   title: 'Active Cycles',
                   value: analytics.totalCycles.toString(),
                   icon: Icons.sync,
-                  color: AppColors.primary,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: 8),
                 _buildMetricTile(
@@ -245,7 +245,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
             style: GoogleFonts.inter(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: AppColors.primary,
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
           const SizedBox(height: 8),
@@ -274,7 +274,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: AppColors.primary.withValues(alpha: 0.3)),
+        side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -287,7 +287,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -295,7 +295,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
@@ -343,7 +343,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                   style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   shape: RoundedRectangleBorder(
@@ -449,7 +449,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
           style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.bold,
-            color: isPrimary ? AppColors.primary : AppColors.textPrimaryLight,
+            color: isPrimary ? Theme.of(context).colorScheme.primary : AppColors.textPrimaryLight,
           ),
         ),
       ],
@@ -493,7 +493,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -501,7 +501,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                         style: GoogleFonts.inter(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),
@@ -587,7 +587,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                 const SizedBox(height: 12),
                 Text(
                   'Rating: ${rating.toStringAsFixed(1)} ★',
-                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                 ),
                 Slider(
                   value: rating,

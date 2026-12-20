@@ -107,7 +107,7 @@ class HomeScreen extends ConsumerWidget {
             Text(
               'Humanitas',
               style: GoogleFonts.inter(
-                color: AppColors.primary,
+                color: Theme.of(context).colorScheme.primary,
                 fontWeight: FontWeight.w800,
                 fontSize: 18,
                 letterSpacing: 0.5,
@@ -161,14 +161,14 @@ class HomeScreen extends ConsumerWidget {
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [AppColors.primaryDark, AppColors.primary],
+                  colors: [Theme.of(context).colorScheme.onPrimaryContainer, Theme.of(context).colorScheme.primary],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.35),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
                     blurRadius: 20,
                     offset: const Offset(0, 6),
                   ),
@@ -264,7 +264,7 @@ class HomeScreen extends ConsumerWidget {
               children: [
                 Expanded(child: _StatusCard(label: 'Clock In', value: '--:--', color: AppColors.success, icon: Icons.login_rounded)),
                 const SizedBox(width: 10),
-                Expanded(child: _StatusCard(label: 'Clock Out', value: '--:--', color: AppColors.primary, icon: Icons.logout_rounded)),
+                Expanded(child: _StatusCard(label: 'Clock Out', value: '--:--', color: Theme.of(context).colorScheme.primary, icon: Icons.logout_rounded)),
                 const SizedBox(width: 10),
                 Expanded(child: _StatusCard(label: 'Status', value: 'Absent', color: AppColors.error, icon: Icons.circle_outlined)),
               ],
@@ -290,18 +290,18 @@ class HomeScreen extends ConsumerWidget {
               crossAxisSpacing: 8,
               children: [
                 if (hasHR)
-                  _QuickActionItem(icon: Icons.qr_code_scanner_rounded, color: AppColors.primary, label: 'Clock In', onTap: () {
+                  _QuickActionItem(icon: Icons.qr_code_scanner_rounded, color: Theme.of(context).colorScheme.primary, label: 'Clock In', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QrScannerScreen(isClockIn: true)));
                   }),
-                _QuickActionItem(icon: Icons.calendar_month_rounded, color: AppColors.primary, label: 'Calendar', onTap: () {
+                _QuickActionItem(icon: Icons.calendar_month_rounded, color: Theme.of(context).colorScheme.primary, label: 'Calendar', onTap: () {
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CalendarScreen()));
                 }),
                 if (hasHR)
-                  _QuickActionItem(icon: Icons.calendar_month_outlined, color: AppColors.primaryDark, label: 'Schedule', onTap: () {
+                  _QuickActionItem(icon: Icons.calendar_month_outlined, color: Theme.of(context).colorScheme.onPrimaryContainer, label: 'Schedule', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SchedulingScreen()));
                   }),
                 if (hasHR)
-                  _QuickActionItem(icon: Icons.beach_access_rounded, color: AppColors.teal, label: 'Leave', onTap: () {
+                  _QuickActionItem(icon: Icons.beach_access_rounded, color: Theme.of(context).colorScheme.secondary, label: 'Leave', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeaveScreen()));
                   }),
                 if (hasHR)
@@ -313,15 +313,15 @@ class HomeScreen extends ConsumerWidget {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoansScreen()));
                   }),
                 if (hasHR)
-                  _QuickActionItem(icon: Icons.card_travel_rounded, color: AppColors.teal, label: 'Per Diem', onTap: () {
+                  _QuickActionItem(icon: Icons.card_travel_rounded, color: Theme.of(context).colorScheme.secondary, label: 'Per Diem', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PerDiemScreen()));
                   }),
                 if (hasHR)
-                  _QuickActionItem(icon: Icons.work_outline_rounded, color: AppColors.primary, label: 'Recruit', onTap: () {
+                  _QuickActionItem(icon: Icons.work_outline_rounded, color: Theme.of(context).colorScheme.primary, label: 'Recruit', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecruitmentScreen()));
                   }),
                 if (hasPMS)
-                  _QuickActionItem(icon: Icons.task_alt_rounded, color: AppColors.info, label: 'Tasks', onTap: () {
+                  _QuickActionItem(icon: Icons.task_alt_rounded, color: Theme.of(context).colorScheme.secondary, label: 'Tasks', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyTasksScreen()));
                   }),
                 if (hasProducts)
@@ -329,31 +329,31 @@ class HomeScreen extends ConsumerWidget {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProductsScreen()));
                   }),
                 if (hasStock)
-                  _QuickActionItem(icon: Icons.dashboard_outlined, color: AppColors.primary, label: 'Warehouse', onTap: () {
+                  _QuickActionItem(icon: Icons.dashboard_outlined, color: Theme.of(context).colorScheme.primary, label: 'Warehouse', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InventoryOverviewScreen()));
                   }),
                 if (hasStockReports)
-                  _QuickActionItem(icon: Icons.insights_outlined, color: AppColors.primary, label: 'Stock reports', onTap: () {
+                  _QuickActionItem(icon: Icons.insights_outlined, color: Theme.of(context).colorScheme.primary, label: 'Stock reports', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InventoryReportsScreen()));
                   }),
                 if (hasToDo)
-                  _QuickActionItem(icon: Icons.checklist_rtl, color: AppColors.primary, label: 'To do', onTap: () {
+                  _QuickActionItem(icon: Icons.checklist_rtl, color: Theme.of(context).colorScheme.primary, label: 'To do', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OperationsScreen()));
                   }),
                 if (hasToDo)
-                  _QuickActionItem(icon: Icons.local_shipping_outlined, color: AppColors.primary, label: 'In transit', onTap: () {
+                  _QuickActionItem(icon: Icons.local_shipping_outlined, color: Theme.of(context).colorScheme.primary, label: 'In transit', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InTransitScreen()));
                   }),
                 if (hasBatches)
-                  _QuickActionItem(icon: Icons.layers_outlined, color: AppColors.primary, label: 'Batches', onTap: () {
+                  _QuickActionItem(icon: Icons.layers_outlined, color: Theme.of(context).colorScheme.primary, label: 'Batches', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BatchesScreen()));
                   }),
                 if (hasRequests)
-                  _QuickActionItem(icon: Icons.move_up_outlined, color: AppColors.primary, label: 'Requests', onTap: () {
+                  _QuickActionItem(icon: Icons.move_up_outlined, color: Theme.of(context).colorScheme.primary, label: 'Requests', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StockRequestsScreen()));
                   }),
                 if (hasPackages)
-                  _QuickActionItem(icon: Icons.inventory_2_outlined, color: AppColors.primary, label: 'Packages', onTap: () {
+                  _QuickActionItem(icon: Icons.inventory_2_outlined, color: Theme.of(context).colorScheme.primary, label: 'Packages', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PackagesScreen()));
                   }),
                 if (hasSales)
@@ -381,7 +381,7 @@ class HomeScreen extends ConsumerWidget {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReturnsScreen()));
                   }),
                 if (hasInvoices)
-                  _QuickActionItem(icon: Icons.receipt_long_outlined, color: AppColors.primary, label: 'Invoices', onTap: () {
+                  _QuickActionItem(icon: Icons.receipt_long_outlined, color: Theme.of(context).colorScheme.primary, label: 'Invoices', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InvoicesScreen()));
                   }),
                 if (hasVendorBills)
@@ -389,7 +389,7 @@ class HomeScreen extends ConsumerWidget {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VendorBillsScreen()));
                   }),
                 if (hasWithholding)
-                  _QuickActionItem(icon: Icons.receipt_outlined, color: AppColors.primaryDark, label: 'Withholding', onTap: () {
+                  _QuickActionItem(icon: Icons.receipt_outlined, color: Theme.of(context).colorScheme.onPrimaryContainer, label: 'Withholding', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WithholdingCertificatesScreen()));
                   }),
                 if (hasStock)
@@ -397,11 +397,11 @@ class HomeScreen extends ConsumerWidget {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StockScreen()));
                   }),
                 if (hasCount)
-                  _QuickActionItem(icon: Icons.fact_check_outlined, color: AppColors.primaryDark, label: 'Count', onTap: () {
+                  _QuickActionItem(icon: Icons.fact_check_outlined, color: Theme.of(context).colorScheme.onPrimaryContainer, label: 'Count', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StocktakesScreen()));
                   }),
                 if (hasLots)
-                  _QuickActionItem(icon: Icons.qr_code_2_outlined, color: AppColors.tealDark, label: 'Lots', onTap: () {
+                  _QuickActionItem(icon: Icons.qr_code_2_outlined, color: Theme.of(context).colorScheme.secondary, label: 'Lots', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LotsScreen()));
                   }),
                 if (hasReorder)
@@ -421,33 +421,33 @@ class HomeScreen extends ConsumerWidget {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountingScreen()));
                   }),
                 if (hasCrm)
-                  _QuickActionItem(icon: Icons.handshake_outlined, color: AppColors.teal, label: 'CRM', onTap: () {
+                  _QuickActionItem(icon: Icons.handshake_outlined, color: Theme.of(context).colorScheme.secondary, label: 'CRM', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CrmScreen()));
                   }),
                 if (hasContacts)
-                  _QuickActionItem(icon: Icons.contacts_outlined, color: AppColors.primary, label: 'Contacts', onTap: () {
+                  _QuickActionItem(icon: Icons.contacts_outlined, color: Theme.of(context).colorScheme.primary, label: 'Contacts', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactsScreen()));
                   }),
-                _QuickActionItem(icon: Icons.chat_bubble_outline, color: AppColors.teal, label: 'Messages', onTap: () {
+                _QuickActionItem(icon: Icons.chat_bubble_outline, color: Theme.of(context).colorScheme.secondary, label: 'Messages', onTap: () {
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConversationsScreen()));
                 }),
-                _QuickActionItem(icon: Icons.smart_toy_outlined, color: AppColors.primaryDark, label: 'AI', onTap: () {
+                _QuickActionItem(icon: Icons.smart_toy_outlined, color: Theme.of(context).colorScheme.onPrimaryContainer, label: 'AI', onTap: () {
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()));
                 }),
-                _QuickActionItem(icon: Icons.event_outlined, color: AppColors.info, label: 'Events', onTap: () {
+                _QuickActionItem(icon: Icons.event_outlined, color: Theme.of(context).colorScheme.secondary, label: 'Events', onTap: () {
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EventsListScreen()));
                 }),
                 _QuickActionItem(icon: Icons.campaign_outlined, color: AppColors.warning, label: 'News', onTap: () {
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AnnouncementsListScreen()));
                 }),
-                _QuickActionItem(icon: Icons.admin_panel_settings_outlined, color: AppColors.primary, label: 'Access', onTap: () {
+                _QuickActionItem(icon: Icons.admin_panel_settings_outlined, color: Theme.of(context).colorScheme.primary, label: 'Access', onTap: () {
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccessControlScreen()));
                 }),
-                _QuickActionItem(icon: Icons.settings_suggest_outlined, color: AppColors.teal, label: 'Settings', onTap: () {
+                _QuickActionItem(icon: Icons.settings_suggest_outlined, color: Theme.of(context).colorScheme.secondary, label: 'Settings', onTap: () {
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SystemSettingsScreen()));
                 }),
                 if (hasHR)
-                  _QuickActionItem(icon: Icons.fingerprint_rounded, color: AppColors.primaryDark, label: 'Devices', onTap: () {
+                  _QuickActionItem(icon: Icons.fingerprint_rounded, color: Theme.of(context).colorScheme.onPrimaryContainer, label: 'Devices', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DevicesScreen()));
                   }),
               ],
@@ -471,11 +471,11 @@ class HomeScreen extends ConsumerWidget {
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
                 children: [
-                  _QuickActionItem(icon: Icons.people_alt_rounded, color: AppColors.primary, label: hasHR ? 'Employees' : 'Team', onTap: () {
+                  _QuickActionItem(icon: Icons.people_alt_rounded, color: Theme.of(context).colorScheme.primary, label: hasHR ? 'Employees' : 'Team', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => UsersScreen(employeesOnly: hasHR)));
                   }),
                   if (hasHR)
-                    _QuickActionItem(icon: Icons.how_to_reg_rounded, color: AppColors.teal, label: 'Attendance', onTap: () {
+                    _QuickActionItem(icon: Icons.how_to_reg_rounded, color: Theme.of(context).colorScheme.secondary, label: 'Attendance', onTap: () {
                       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminAttendanceScreen()));
                     }),
                   if (hasHR)
@@ -487,7 +487,7 @@ class HomeScreen extends ConsumerWidget {
                       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminPayrollScreen()));
                     }),
                   if (hasHR)
-                    _QuickActionItem(icon: Icons.tune_rounded, color: AppColors.primaryDark, label: 'HR Settings', onTap: () {
+                    _QuickActionItem(icon: Icons.tune_rounded, color: Theme.of(context).colorScheme.onPrimaryContainer, label: 'HR Settings', onTap: () {
                       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HrSettingsScreen()));
                     }),
                 ],
@@ -514,7 +514,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   child: Text(
                     'View All',
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
+                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
               ],
@@ -533,10 +533,10 @@ class HomeScreen extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.campaign_outlined, color: AppColors.primary),
+                        child: Icon(Icons.campaign_outlined, color: Theme.of(context).colorScheme.primary),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -561,7 +561,7 @@ class HomeScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right, color: AppColors.primary, size: 20),
+                      Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.primary, size: 20),
                     ],
                   ),
                 ),
@@ -588,7 +588,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   child: Text(
                     'Open Calendar',
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.teal),
+                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.secondary),
                   ),
                 ),
               ],
@@ -607,10 +607,10 @@ class HomeScreen extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.teal.withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.event_available_outlined, color: AppColors.teal),
+                        child: Icon(Icons.event_available_outlined, color: Theme.of(context).colorScheme.secondary),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -635,7 +635,7 @@ class HomeScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right, color: AppColors.teal, size: 20),
+                      Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.secondary, size: 20),
                     ],
                   ),
                 ),

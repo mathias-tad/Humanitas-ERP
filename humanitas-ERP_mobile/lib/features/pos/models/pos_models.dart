@@ -47,6 +47,8 @@ class PosConfig {
   final List<PosPaymentMethod> paymentMethods;
   final String? currentSessionId;
   final String? currentSessionState;
+  final String receiptPaperSize;
+  final bool blindClose;
 
   const PosConfig({
     required this.id,
@@ -73,6 +75,8 @@ class PosConfig {
     this.paymentMethods = const [],
     this.currentSessionId,
     this.currentSessionState,
+    this.receiptPaperSize = '80mm',
+    this.blindClose = false,
   });
 
   factory PosConfig.fromJson(Map<String, dynamic> j) => PosConfig(
@@ -103,6 +107,8 @@ class PosConfig {
             .toList(),
         currentSessionId: _s(j['current_session_id']),
         currentSessionState: _s(j['current_session_state']),
+        receiptPaperSize: j['receipt_paper_size']?.toString() ?? '80mm',
+        blindClose: j['blind_close'] == true,
       );
 
   Map<String, dynamic> toJson() => {
@@ -220,6 +226,8 @@ class PosSession {
   final int orderCount;
   final String totalRevenue;
   final List<PosCashMove>? cashMoves;
+  final List<DenominationCount>? openingDenominations;
+  final List<DenominationCount>? closingDenominations;
 
   const PosSession({
     required this.id,
@@ -239,6 +247,8 @@ class PosSession {
     this.orderCount = 0,
     this.totalRevenue = '0',
     this.cashMoves,
+    this.openingDenominations,
+    this.closingDenominations,
   });
 
   factory PosSession.fromJson(Map<String, dynamic> j) => PosSession(
@@ -262,6 +272,18 @@ class PosSession {
             ? ((j['cash_moves'] as List?) ?? const [])
                 .whereType<Map<String, dynamic>>()
                 .map(PosCashMove.fromJson)
+                .toList()
+            : null,
+        openingDenominations: j['opening_denominations'] != null
+            ? ((j['opening_denominations'] as List?) ?? const [])
+                .whereType<Map<String, dynamic>>()
+                .map(DenominationCount.fromJson)
+                .toList()
+            : null,
+        closingDenominations: j['closing_denominations'] != null
+            ? ((j['closing_denominations'] as List?) ?? const [])
+                .whereType<Map<String, dynamic>>()
+                .map(DenominationCount.fromJson)
                 .toList()
             : null,
       );
@@ -792,6 +814,55 @@ class PosOrderPage {
   PosOrderPage append(PosOrderPage next) => PosOrderPage(
       items: [...items, ...next.items], page: next.page, total: next.total);
 }
+
+// ── Denomination ────────────────────────────────────────────────────────────
+
+class Denomination {
+  final String id;
+  final String currencyCode;
+  final String label;
+  final double value;
+  final bool isCoin;
+  final int sortOrder;
+
+  const Denomination({
+    required this.id,
+    required this.currencyCode,
+    required this.label,
+    required this.value,
+    this.isCoin = false,
+    this.sortOrder = 0,
+  });
+
+  factory Denomination.fromJson(Map<String, dynamic> j) => Denomination(
+        id: j['id'].toString(),
+        currencyCode: j['currency_code']?.toString() ?? 'ETB',
+        label: j['label']?.toString() ?? '',
+        value: _d(j['value']),
+        isCoin: j['is_coin'] == true,
+        sortOrder: _i(j['sort_order']),
+      );
+}
+
+class DenominationCount {
+  final String label;
+  final double value;
+  final int count;
+
+  const DenominationCount({required this.label, required this.value, this.count = 0});
+
+  double get subtotal => value * count;
+
+  factory DenominationCount.fromJson(Map<String, dynamic> j) => DenominationCount(
+        label: j['label']?.toString() ?? '',
+        value: _d(j['value']),
+        count: _i(j['count']),
+      );
+
+  Map<String, dynamic> toJson() => {'label': label, 'value': value, 'count': count};
+}
+
+// ── Paged Responses ──────────────────────────────────────────────────────────
 
 class ZReportPage {
   final List<ZReport> items;

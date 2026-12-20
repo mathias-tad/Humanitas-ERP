@@ -57,7 +57,7 @@ class LeaveScreen extends ConsumerWidget {
                 icon: const Icon(Icons.beach_access_rounded),
                 label: const Text('Apply For Leave'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: const Color(0xFF1A1200),
                 ),
                 onPressed: () {
@@ -114,7 +114,7 @@ class LeaveScreen extends ConsumerWidget {
                               const SizedBox(height: 4),
                               Text(
                                 '${item.remaining.toStringAsFixed(0)} days left',
-                                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                               ),
                               const SizedBox(height: 2),
                               Text(

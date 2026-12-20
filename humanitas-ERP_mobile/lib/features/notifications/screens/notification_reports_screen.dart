@@ -196,12 +196,12 @@ class _NotificationReportsScreenState
                 onSelected: (selected) {
                   if (selected) setState(() => _selectedDays = d);
                 },
-                selectedColor: AppColors.primary.withValues(alpha: 0.15),
+                selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                 labelStyle: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                   color: isSelected
-                      ? AppColors.primary
+                      ? Theme.of(context).colorScheme.primary
                       : AppColors.textSecondaryLight,
                 ),
               );
@@ -221,7 +221,7 @@ class _NotificationReportsScreenState
 
     final items = [
       _StatItem(
-          'Total Sent', totalSent.toString(), Icons.send_outlined, AppColors.primary),
+          'Total Sent', totalSent.toString(), Icons.send_outlined, Theme.of(context).colorScheme.primary),
       _StatItem(
           'Delivered', delivered.toString(), Icons.check_circle_outline, AppColors.success),
       _StatItem(

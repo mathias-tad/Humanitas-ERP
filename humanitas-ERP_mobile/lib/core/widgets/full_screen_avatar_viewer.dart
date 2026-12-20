@@ -56,8 +56,8 @@ class FullScreenAvatarViewer extends StatelessWidget {
       imageContent = CachedNetworkImage(
         imageUrl: avatarUrl!,
         fit: BoxFit.contain,
-        placeholder: (context, url) => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+        placeholder: (context, url) => Center(
+          child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
         ),
         errorWidget: (context, url, error) => Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -77,8 +77,8 @@ class FullScreenAvatarViewer extends StatelessWidget {
         height: 220,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: AppColors.primary.withValues(alpha: 0.2),
-          border: Border.all(color: AppColors.primary, width: 3),
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+          border: Border.all(color: Theme.of(context).colorScheme.primary, width: 3),
         ),
         alignment: Alignment.center,
         child: Text(
@@ -86,7 +86,7 @@ class FullScreenAvatarViewer extends StatelessWidget {
           style: GoogleFonts.inter(
             fontSize: 80,
             fontWeight: FontWeight.bold,
-            color: AppColors.primary,
+            color: Theme.of(context).colorScheme.primary,
           ),
         ),
       );
@@ -118,7 +118,7 @@ class FullScreenAvatarViewer extends StatelessWidget {
         actions: [
           if (onEditAvatar != null)
             IconButton(
-              icon: const Icon(Icons.camera_alt_rounded, color: AppColors.primary, size: 22),
+              icon: Icon(Icons.camera_alt_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
               tooltip: 'Change Photo',
               onPressed: () {
                 Navigator.of(context).pop();
@@ -195,10 +195,10 @@ Future<void> showAvatarPickerSheet({
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.15),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.fullscreen_rounded, color: AppColors.primary),
+                  child: Icon(Icons.fullscreen_rounded, color: Theme.of(context).colorScheme.primary),
                 ),
                 title: Text('View Full Photo', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
                 onTap: () {

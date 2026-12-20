@@ -120,7 +120,7 @@ class _PerDiemClaimCardState extends ConsumerState<_PerDiemClaimCard> {
       case 'PENDING_REVIEW':
         return AppColors.warning;
       default:
-        return AppColors.primary;
+        return Theme.of(context).colorScheme.primary;
     }
   }
 
@@ -234,10 +234,10 @@ class _PerDiemClaimCardState extends ConsumerState<_PerDiemClaimCard> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.flight_takeoff_rounded, color: AppColors.primary, size: 22),
+                  child: Icon(Icons.flight_takeoff_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -323,7 +323,7 @@ class _PerDiemClaimCardState extends ConsumerState<_PerDiemClaimCard> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.secondary, foregroundColor: Colors.white),
                     icon: const Icon(Icons.upload_file),
                     label: Text(claim.hasReceipt ? 'Re-upload Receipt' : 'Upload Receipt Photo'),
                     onPressed: _uploadReceipt,

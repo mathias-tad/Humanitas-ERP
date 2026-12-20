@@ -112,7 +112,7 @@ class FuelLogScreen extends ConsumerWidget {
                             const Spacer(),
                             Text(
                               'ETB ${fmt.format(log.totalCost)}',
-                              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.primary),
+                              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14, color: Theme.of(context).colorScheme.primary),
                             ),
                           ],
                         ),
@@ -290,7 +290,7 @@ class _AddFuelLogFormState extends State<_AddFuelLogForm> {
             const SizedBox(height: 8),
             Text(
               'Total: ETB ${NumberFormat('#,##0.00').format(_totalCost)}',
-              style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: AppColors.primary),
+              style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -315,7 +315,7 @@ class _AddFuelLogFormState extends State<_AddFuelLogForm> {
               child: ElevatedButton(
                 onPressed: _saving ? null : _submit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                 ),
                 child: _saving ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Save'),

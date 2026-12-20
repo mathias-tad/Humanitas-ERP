@@ -203,11 +203,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           });
         }
       },
-      selectedColor: AppColors.primary.withValues(alpha: 0.15),
+      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
       labelStyle: GoogleFonts.inter(
         fontSize: 13,
         fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-        color: isSelected ? AppColors.primary : AppColors.textSecondaryLight,
+        color: isSelected ? Theme.of(context).colorScheme.primary : AppColors.textSecondaryLight,
       ),
     );
   }
@@ -221,7 +221,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               child: _buildStatTile(
                 title: 'Total Onboarding',
                 value: stats.totalOnboarding.toString(),
-                color: AppColors.primary,
+                color: Theme.of(context).colorScheme.primary,
                 icon: Icons.people_outline,
               ),
             ),
@@ -326,11 +326,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   child: Text(
                     _getInitials(item.employeeFullName),
                     style: GoogleFonts.inter(
-                      color: AppColors.primary,
+                      color: Theme.of(context).colorScheme.primary,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -390,7 +390,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       backgroundColor: Colors.grey.shade100,
                       color: item.completionPercentage == 100
                           ? AppColors.success
-                          : AppColors.primary,
+                          : Theme.of(context).colorScheme.primary,
                       minHeight: 6,
                     ),
                   ),

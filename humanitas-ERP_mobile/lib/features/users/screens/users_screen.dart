@@ -146,7 +146,7 @@ class _UserCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final initials = user.displayName.trim().split(' ').take(2)
         .map((w) => w.isNotEmpty ? w[0].toUpperCase() : '').join();
-    final roleBadgeColor = _roleColor(user.role);
+    final roleBadgeColor = _roleColor(context, user.role);
 
     return Card(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -159,9 +159,9 @@ class _UserCard extends StatelessWidget {
             // Avatar
             CircleAvatar(
               radius: 24,
-              backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+              backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
               child: Text(initials,
-                  style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 15)),
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary, fontSize: 15)),
             ),
             const SizedBox(width: 12),
 
@@ -191,19 +191,19 @@ class _UserCard extends StatelessWidget {
               ]),
             ])),
 
-            const Icon(Icons.chevron_right, color: AppColors.primary, size: 20),
+            Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.primary, size: 20),
           ]),
         ),
       ),
     );
   }
 
-  Color _roleColor(String role) {
+  Color _roleColor(BuildContext context, String role) {
     switch (role.toLowerCase()) {
       case 'admin': return const Color(0xFF7C3AED);
       case 'hr_manager':
-      case 'hr': return AppColors.info;
-      case 'manager': return AppColors.teal;
+      case 'hr': return Theme.of(context).colorScheme.secondary;
+      case 'manager': return Theme.of(context).colorScheme.secondary;
       default: return Colors.grey;
     }
   }

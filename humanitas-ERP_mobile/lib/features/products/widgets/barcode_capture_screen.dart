@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/scanner/barcode_check.dart';
 import '../../../core/scanner/scanner_settings.dart';
 
@@ -69,7 +68,7 @@ class _BarcodeCaptureScreenState extends ConsumerState<BarcodeCaptureScreen> {
               width: 260,
               height: 160,
               decoration: BoxDecoration(
-                border: Border.all(color: AppColors.primary, width: 3),
+                border: Border.all(color: Theme.of(context).colorScheme.primary, width: 3),
                 borderRadius: BorderRadius.circular(12),
               ),
             ),

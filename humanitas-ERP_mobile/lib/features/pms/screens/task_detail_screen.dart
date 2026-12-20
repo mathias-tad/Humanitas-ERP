@@ -128,7 +128,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                           if (task.projectName != null)
                             Chip(
                               label: Text(task.projectName!, style: GoogleFonts.inter(fontSize: 11)),
-                              backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                              backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             ),
                         ],
                       ),
@@ -175,7 +175,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                             return ChoiceChip(
                               label: Text(entry.value),
                               selected: selected,
-                              selectedColor: AppColors.primary,
+                              selectedColor: Theme.of(context).colorScheme.primary,
                               labelStyle: GoogleFonts.inter(
                                 color: selected ? Colors.black87 : null,
                                 fontWeight: selected ? FontWeight.bold : FontWeight.normal,
@@ -242,7 +242,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                 child: ElevatedButton.icon(
                   icon: const Icon(Icons.add_alarm_rounded),
                   label: const Text('Log Worked Hours'),
-                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.secondary, foregroundColor: Colors.white),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => LogTimeScreen(taskId: task.id, taskTitle: task.title),
@@ -274,7 +274,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.history_rounded, size: 18, color: AppColors.primary),
+                            Icon(Icons.history_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
@@ -340,7 +340,7 @@ class _InfoTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: highlight ? AppColors.primary : Colors.grey[500]),
+          Icon(icon, size: 20, color: highlight ? Theme.of(context).colorScheme.primary : Colors.grey[500]),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -353,7 +353,7 @@ class _InfoTile extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
-                    color: highlight ? AppColors.primary : null,
+                    color: highlight ? Theme.of(context).colorScheme.primary : null,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

@@ -97,7 +97,7 @@ class _Details extends ConsumerWidget {
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
           CrmTag(dealHealthLabel[health] ?? '', color: dealHealthColor(health)),
-          if (d.stageName != null) CrmTag(d.stageName!, color: AppColors.primary),
+          if (d.stageName != null) CrmTag(d.stageName!, color: Theme.of(context).colorScheme.primary),
           if (d.isStuck && d.isOpen) CrmTag('${d.daysInStage} days in this stage', color: AppColors.warning),
         ]),
         const SizedBox(height: 12),

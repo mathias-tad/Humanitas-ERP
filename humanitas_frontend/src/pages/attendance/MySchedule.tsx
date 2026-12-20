@@ -571,14 +571,14 @@ export default function MySchedule() {
                   let cellClasses = "border-r border-b border-border/80 flex flex-col justify-between p-1.5 transition-all cursor-pointer relative h-14 sm:h-16 ";
 
                   if (visual?.type === "punches") {
-                    cellClasses += "bg-[#1D70B8] text-white ";
+                    cellClasses += "bg-primary text-primary-foreground ";
                   } else if (visual?.type === "attention") {
                     cellClasses += "bg-rose-600 text-white ";
                   } else if (visual?.type === "scheduled") {
                     cellClasses += "text-foreground ";
                     cellBgStyle = {
                       background:
-                        "repeating-linear-gradient(45deg, rgba(59, 130, 246, 0.12), rgba(59, 130, 246, 0.12) 4px, rgba(59, 130, 246, 0.28) 4px, rgba(59, 130, 246, 0.28) 8px)",
+                        "repeating-linear-gradient(45deg, color-mix(in oklab, var(--primary) 12%, transparent), color-mix(in oklab, var(--primary) 12%, transparent) 4px, color-mix(in oklab, var(--primary) 28%, transparent) 4px, color-mix(in oklab, var(--primary) 28%, transparent) 8px)",
                     };
                   } else {
                     cellClasses += "bg-card hover:bg-surface-1 text-foreground ";
@@ -639,7 +639,7 @@ export default function MySchedule() {
           {/* Legend Bar (matching screenshot exactly) */}
           <div className="flex flex-wrap items-center gap-5 pt-2 text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
-              <span className="w-3.5 h-3.5 rounded-sm bg-[#1D70B8] shrink-0" />
+              <span className="w-3.5 h-3.5 rounded-sm bg-primary shrink-0" />
               <span className="font-medium text-foreground">Punches</span>
             </div>
 
@@ -652,10 +652,10 @@ export default function MySchedule() {
 
             <div className="flex items-center gap-2">
               <span
-                className="w-3.5 h-3.5 rounded-sm shrink-0 border border-blue-400"
+                className="w-3.5 h-3.5 rounded-sm shrink-0 border border-primary/50"
                 style={{
                   background:
-                    "repeating-linear-gradient(45deg, rgba(59, 130, 246, 0.2), rgba(59, 130, 246, 0.2) 2px, rgba(59, 130, 246, 0.5) 2px, rgba(59, 130, 246, 0.5) 4px)",
+                    "repeating-linear-gradient(45deg, color-mix(in oklab, var(--primary) 20%, transparent), color-mix(in oklab, var(--primary) 20%, transparent) 2px, color-mix(in oklab, var(--primary) 50%, transparent) 2px, color-mix(in oklab, var(--primary) 50%, transparent) 4px)",
                 }}
               />
               <span className="font-medium text-foreground">Scheduled shifts</span>

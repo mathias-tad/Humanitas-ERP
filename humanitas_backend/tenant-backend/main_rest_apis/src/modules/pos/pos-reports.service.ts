@@ -5,6 +5,13 @@ import { csvCell } from '../../common/records/csv';
 import { companyFilter, resolveCompanyScope } from '../../common/records/record-scope';
 import type { ReportQueryDto } from './pos.dto';
 
+/** A CSV cell for exports: dates as ISO text, plain numbers (refunds and shortages are negative) left as numbers. */
+function exportCell(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'number' || (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value))) return String(value);
+  return csvCell(value);
+}
+
 type Row = Record<string, any>;
 
 /** POS reporting: sales summaries, Z-reports, top products, audit trails. */
@@ -277,7 +284,52 @@ export class PosReportsService {
       'Receipt,Date,State,Type,Customer,Total,Tax,Discount,Terminal,Cashier',
       ...orders.map((o: Row) =>
         [o.name, o.date_order, o.state, o.order_type, o.customer_name, o.amount_total, o.amount_tax, o.amount_discount, o.config_name, o.cashier]
-          .map(csvCell)
+          .map(exportCell)
+          .join(','),
+      ),
+    ];
+
+    return rows.join('\n');
+  }
+
+  /** Export Z-report data to CSV. */
+  async exportZReportsCsv(ctx: CatalogContext, query: ReportQueryDto): Promise<string> {
+    const { conn, scope } = await this.open(ctx);
+    const params: any[] = [];
+    const filters: string[] = ['s.state = \'closed\''];
+    const f = companyFilter(scope, 's', params.length + 1);
+    if (f) { params.push(f.param); filters.push(f.sql); }
+    if (query.from) {
+      filters.push(`s.closed_at >= $${params.length + 1}`);
+      params.push(query.from);
+    }
+    if (query.to) {
+      filters.push(`s.closed_at <= $${params.length + 1}`);
+      params.push(query.to);
+    }
+    if (query.config_id) {
+      filters.push(`s.config_id = $${params.length + 1}`);
+      params.push(query.config_id);
+    }
+
+    const where = `WHERE ${filters.join(' AND ')}`;
+
+    const sessions = await conn.query(
+      `SELECT s.*, c.name AS config_name, u.first_name || ' ' || u.last_name AS cashier,
+              (SELECT COUNT(*)::int FROM pos_order o WHERE o.session_id = s.id) AS order_count
+         FROM pos_session s
+         LEFT JOIN pos_config c ON c.id = s.config_id
+         LEFT JOIN users u ON u.id = s.user_id
+        ${where}
+        ORDER BY s.closed_at DESC`,
+      params,
+    );
+
+    const rows = [
+      'Terminal,Cashier,Opened,Closed,Opening Balance,Expected Balance,Closing Balance,Difference,Orders',
+      ...sessions.map((s: Row) =>
+        [s.config_name, s.cashier, s.opened_at, s.closed_at, s.opening_balance, s.expected_balance, s.closing_balance, s.difference, s.order_count ?? 0]
+          .map(exportCell)
           .join(','),
       ),
     ];

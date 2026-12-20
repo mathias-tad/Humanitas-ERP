@@ -91,11 +91,11 @@ class PayslipsScreen extends ConsumerWidget {
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.12),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(Icons.receipt_long_outlined,
-                                color: AppColors.primary, size: 24),
+                            child: Icon(Icons.receipt_long_outlined,
+                                color: Theme.of(context).colorScheme.primary, size: 24),
                           ),
                           const SizedBox(width: 14),
                           Expanded(

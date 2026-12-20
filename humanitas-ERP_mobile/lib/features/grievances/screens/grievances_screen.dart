@@ -104,7 +104,7 @@ class _GrievancesScreenState extends ConsumerState<GrievancesScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primary,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         icon: const Icon(Icons.add, color: Colors.white),
         label: Text(
           'File Report',
@@ -124,13 +124,13 @@ class _GrievancesScreenState extends ConsumerState<GrievancesScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.08),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.shield_outlined, color: AppColors.primary, size: 28),
+                  Icon(Icons.shield_outlined, color: Theme.of(context).colorScheme.primary, size: 28),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -315,7 +315,7 @@ class _GrievancesScreenState extends ConsumerState<GrievancesScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                   Container(
@@ -421,7 +421,7 @@ class _GrievancesScreenState extends ConsumerState<GrievancesScreen> {
                   const SizedBox(height: 16),
                   Text(
                     g.ticketNumber,
-                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary),
+                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                   ),
                   Text(
                     g.subject,
@@ -583,7 +583,7 @@ class _GrievancesScreenState extends ConsumerState<GrievancesScreen> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                         onPressed: () async {
                           if (subjectCtrl.text.trim().isEmpty || descCtrl.text.trim().isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(

@@ -121,7 +121,7 @@ class _AgileBacklogScreenState extends ConsumerState<AgileBacklogScreen>
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.folder_special_outlined, size: 20, color: AppColors.primary),
+                    Icon(Icons.folder_special_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 10),
                     Expanded(
                       child: DropdownButtonHideUnderline(
@@ -230,9 +230,9 @@ class _SprintsView extends ConsumerWidget {
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: AppColors.primary.withValues(alpha: 0.2)),
+                  side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
                 ),
-                color: AppColors.primary.withValues(alpha: 0.05),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.05),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Row(
@@ -255,12 +255,12 @@ class _SprintsView extends ConsumerWidget {
                             style: GoogleFonts.inter(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
+                              color: Theme.of(context).colorScheme.primary,
                             ),
                           ),
                         ],
                       ),
-                      const Icon(Icons.trending_up, color: AppColors.primary, size: 28),
+                      Icon(Icons.trending_up, color: Theme.of(context).colorScheme.primary, size: 28),
                     ],
                   ),
                 ),
@@ -362,7 +362,7 @@ class _SprintsView extends ConsumerWidget {
                                 ? (sprint.completedPoints / sprint.totalPoints).clamp(0.0, 1.0)
                                 : 0.0,
                             backgroundColor: Colors.grey[200],
-                            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                            valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ],
@@ -458,7 +458,7 @@ class _BacklogView extends ConsumerWidget {
                 ),
                 ...sprints.map((sprint) {
                   return ListTile(
-                    leading: const Icon(Icons.directions_run, color: AppColors.primary),
+                    leading: Icon(Icons.directions_run, color: Theme.of(context).colorScheme.primary),
                     title: Text(sprint.name, style: GoogleFonts.inter(fontSize: 14)),
                     subtitle: Text('Status: ${sprint.status}', style: GoogleFonts.inter(fontSize: 11)),
                     onTap: () async {

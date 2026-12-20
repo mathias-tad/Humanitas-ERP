@@ -88,7 +88,7 @@ class VehicleDetailScreen extends ConsumerWidget {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.local_shipping, size: 28, color: AppColors.primary),
+                            Icon(Icons.local_shipping, size: 28, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(v.plate, style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.w800)),
@@ -147,8 +147,8 @@ class VehicleDetailScreen extends ConsumerWidget {
                     child: Row(
                       children: [
                         CircleAvatar(
-                          backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-                          child: const Icon(Icons.person, color: AppColors.primary),
+                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                          child: Icon(Icons.person, color: Theme.of(context).colorScheme.primary),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -184,7 +184,7 @@ class VehicleDetailScreen extends ConsumerWidget {
                   _QuickLink(
                     icon: Icons.history,
                     label: 'History',
-                    color: AppColors.teal,
+                    color: Theme.of(context).colorScheme.secondary,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => VehicleHistoryScreen(vehicleId: v.id, vehicle: v),
@@ -213,7 +213,7 @@ class VehicleDetailScreen extends ConsumerWidget {
                   _QuickLink(
                     icon: Icons.build,
                     label: 'Maintenance',
-                    color: AppColors.primaryDark,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => MaintenanceScreen(vehicleId: v.id)),
                     ),

@@ -36,6 +36,7 @@ export const POS_ORDER_PERMISSIONS = {
   create: 'create_pos_orders',
   edit: 'edit_pos_orders',
   delete: 'delete_pos_orders',
+  export: 'export_pos_orders',
 } as const;
 
 export const POS_OVERRIDE_PERMISSIONS = {

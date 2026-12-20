@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, CircleDollarSign, CreditCard, Grid3x3, HandCoins,
-  Keyboard, Minus, Package, Pause, Play, Plus,
+  Keyboard, Minus, Package, Pause, Play, Plus, Printer,
   RefreshCw, Search, ShoppingCart, Smartphone, Star, Store, Trash2,
   UtensilsCrossed, User, X, ScanLine, Maximize2, Minimize2, Calculator,
 } from 'lucide-react';
@@ -17,7 +17,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useBarcodeScanner } from '@/hooks/useBarcodeScanner';
 import { useShortcuts, shortcutHint } from '@/lib/shortcuts';
 import { lookupProduct, useInfiniteProducts, type Product } from '@/hooks/useProducts';
-import { searchContacts, type Contact } from '@/hooks/useContacts';
+import { type Contact } from '@/hooks/useContacts';
+import { CustomerField } from '@/components/invoicing/CustomerField';
+import PosReceipt from '@/components/pos/PosReceipt';
+import { useCompanySettings } from '@/hooks/useSettings';
+import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { EIMS_TAX_CODES, type EimsTaxCode } from '@/hooks/useProducts';
@@ -232,13 +236,17 @@ export default function POSTerminal() {
     irn: string | null; qr_code: string | null;
     invoice_status?: string; stock_status?: string;
     invoice_error?: string | null; stock_error?: string | null;
+    lines: { product_name: string; quantity: number; unit_price: number; subtotal: number }[];
+    payments: { method: string; amount: number }[];
+    date: string;
   } | null>(null);
 
   // Customer picker
   const [customerOpen, setCustomerOpen] = useState(false);
-  const [customerSearch, setCustomerSearch] = useState('');
-  const [customerResults, setCustomerResults] = useState<Contact[]>([]);
-  const [customerSearching, setCustomerSearching] = useState(false);
+
+  // Receipt printing
+  const receiptRef = useRef<HTMLDivElement>(null);
+  const companySettings = useCompanySettings();
 
   // Held orders
   const [heldOrders, setHeldOrders] = useState<HeldOrder[]>([]);
@@ -381,36 +389,39 @@ export default function POSTerminal() {
     setOrderType(types[(types.indexOf(orderType) + 1) % types.length]);
   }
 
-  // ── Customer search ─────────────────────────────────────────────────────
+  // ── Customer ────────────────────────────────────────────────────────────
 
-  async function doCustomerSearch(q: string) {
-    setCustomerSearch(q);
-    if (q.length < 2) { setCustomerResults([]); return; }
-    setCustomerSearching(true);
-    try {
-      const results = await searchContacts(q, { role: 'customer' });
-      setCustomerResults(results);
-    } catch { setCustomerResults([]); }
-    setCustomerSearching(false);
-  }
-
-  function pickCustomer(c: Contact) {
-    setCustomerId(c.id);
-    setCustomerLabel(c.name);
+  function handleCustomerChange(id: string | null, record?: Contact) {
+    setCustomerId(id);
+    setCustomerLabel(record?.name ?? null);
     setCustomerOpen(false);
-    // Auto-detect B2B when customer has a valid TIN
-    if (c.tin && /^\d{10}$/.test(c.tin.replace(/[\s-]/g, ''))) {
+    if (!id) {
+      setTransactionType('B2C');
+      toast.info('Customer cleared — selling to Guest (B2C)');
+      return;
+    }
+    if (record?.tin && /^\d{10}$/.test(record.tin.replace(/[\s-]/g, ''))) {
       setTransactionType('B2B');
-      toast.success(`Customer: ${c.name} (B2B — TIN ${c.tin})`);
+      toast.success(`Customer: ${record.name} (B2B — TIN ${record.tin})`);
     } else {
-      toast.success(`Customer: ${c.name}`);
+      toast.success(`Customer: ${record?.name ?? 'Selected'}`);
     }
   }
 
   function clearCustomer() {
-    setCustomerId(null); setCustomerLabel(null);
-    setTransactionType('B2C');
-    toast.info('Customer cleared — selling to Guest (B2C)');
+    handleCustomerChange(null);
+  }
+
+  // ── Receipt printing ───────────────────────────────────────────────────
+
+  function printReceipt() {
+    if (!receiptRef.current) return;
+    const container = document.createElement('div');
+    container.className = 'pos-receipt-print-container';
+    container.appendChild(receiptRef.current.cloneNode(true));
+    document.body.appendChild(container);
+    window.print();
+    document.body.removeChild(container);
   }
 
   // ── Payment ─────────────────────────────────────────────────────────────
@@ -463,6 +474,16 @@ export default function POSTerminal() {
         .filter(([, amt]) => amt > 0)
         .map(([method_id, amount]) => ({ payment_method_id: method_id, amount }));
       await payOrder.mutateAsync({ orderId: order.id, data: { payments } });
+      const receiptLines = cart.map(l => ({
+        product_name: l.product_name, quantity: l.quantity,
+        unit_price: l.unit_price, subtotal: l.quantity * l.unit_price * (1 - l.discount_percent / 100),
+      }));
+      const receiptPayments = Object.entries(paymentAmounts)
+        .filter(([, amt]) => amt > 0)
+        .map(([mid, amount]) => ({
+          method: config?.payment_methods.find(m => m.id === mid)?.name ?? 'Unknown',
+          amount,
+        }));
       setLastOrder({
         name: order.name, total: totals.total, change: changeAmount,
         transactionType, vat: totals.vat, excise: totals.excise,
@@ -471,6 +492,8 @@ export default function POSTerminal() {
         stock_status: order.stock_status ?? 'pending',
         invoice_error: order.invoice_error ?? null,
         stock_error: order.stock_error ?? null,
+        lines: receiptLines, payments: receiptPayments,
+        date: new Date().toISOString(),
       });
       setPaymentOpen(false);
       setReceiptOpen(true);
@@ -550,6 +573,7 @@ export default function POSTerminal() {
     { keys: '/', description: 'Search products', group: 'POS', run: () => { setFloorView(false); searchRef.current?.focus(); } },
     { keys: '?', description: 'Keyboard shortcuts', group: 'POS', run: () => setShortcutsHelpOpen(true) },
     { keys: 'mod+s', description: 'Save (validate payment)', group: 'POS', run: () => { if (paymentOpen && isFullyPaid) validatePayment(); }, allowInInputs: true },
+    { keys: 'p', description: 'Print receipt', group: 'POS', run: () => { if (receiptOpen && lastOrder) printReceipt(); } },
   ]);
 
   // ── Loading ─────────────────────────────────────────────────────────────
@@ -1209,65 +1233,93 @@ export default function POSTerminal() {
 
       {/* Receipt */}
       <Dialog open={receiptOpen} onOpenChange={setReceiptOpen}>
-        <DialogContent className="max-w-sm text-center">
-          <div className="py-6">
-            <div className="text-7xl mb-4 animate-bounce">✅</div>
+        <DialogContent className="max-w-md text-center">
+          <div className="py-4">
+            <div className="text-5xl mb-3">✅</div>
             <h2 className="text-2xl font-black mb-2">Order Complete!</h2>
             <p className="text-3xl font-mono font-bold mb-1">{lastOrder?.name}</p>
             <p className="text-xl">{lastOrder ? money(lastOrder.total) : ''} ETB</p>
             {lastOrder && lastOrder.change > 0 && (
-              <div className="mt-3 rounded-xl bg-green-50 p-3">
-                <span className="text-sm text-green-700">Change due:</span>
-                <div className="text-3xl font-black text-green-600">{money(lastOrder.change)} ETB</div>
+              <div className="mt-3 rounded-xl bg-success-surface p-3">
+                <span className="text-sm text-success-foreground">Change due:</span>
+                <div className="text-3xl font-black text-success-foreground">{money(lastOrder.change)} ETB</div>
               </div>
             )}
-            {/* EIMS receipt info */}
             {lastOrder && (
               <div className="mt-3 space-y-1 text-sm text-left">
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Transaction</span>
+                  <span className="text-muted-foreground">Transaction</span>
                   <Badge variant="outline">{lastOrder.transactionType}</Badge>
                 </div>
                 {lastOrder.vat > 0 && (
-                  <div className="flex justify-between text-gray-500">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>VAT 15%</span><span>{money(lastOrder.vat)} ETB</span>
                   </div>
                 )}
                 {lastOrder.excise > 0 && (
-                  <div className="flex justify-between text-gray-500">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>Excise</span><span>{money(lastOrder.excise)} ETB</span>
                   </div>
                 )}
                 {lastOrder.irn && (
-                  <div className="flex justify-between text-gray-500">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>IRN</span><span className="font-mono text-xs">{lastOrder.irn}</span>
                   </div>
                 )}
                 {lastOrder.qr_code && (
                   <div className="mt-2 flex justify-center">
-                    <img src={lastOrder.qr_code} alt="MoR QR" className="h-24 w-24" />
+                    <QRCodeSVG value={lastOrder.qr_code} size={96} level="M" />
                   </div>
                 )}
                 {!lastOrder.irn && (
-                  <div className="text-xs text-amber-600 mt-1">
+                  <div className="text-xs text-warning-foreground mt-1">
                     MoR registration pending — receipt will update when IRN is assigned
                   </div>
                 )}
                 {(lastOrder.invoice_status === 'failed' || lastOrder.stock_status === 'failed') && (
-                  <div className="mt-2 rounded-lg bg-red-50 border border-red-200 p-2 text-xs text-red-700">
+                  <div className="mt-2 rounded-lg bg-destructive/10 border border-destructive/20 p-2 text-xs text-destructive">
                     {lastOrder.invoice_status === 'failed' && <div>Invoice: {lastOrder.invoice_error || 'Failed'}</div>}
                     {lastOrder.stock_status === 'failed' && <div>Stock: {lastOrder.stock_error || 'Failed'}</div>}
-                    <div className="mt-1 text-red-600 font-medium">Use Orders page to retry.</div>
+                    <div className="mt-1 font-medium">Use Orders page to retry.</div>
                   </div>
                 )}
                 {(lastOrder.invoice_status === 'pending' || lastOrder.stock_status === 'pending') && (
-                  <div className="mt-2 text-xs text-amber-600">Processing invoice and stock…</div>
+                  <div className="mt-2 text-xs text-warning-foreground">Processing invoice and stock…</div>
                 )}
               </div>
             )}
-            <p className="mt-4 text-sm text-gray-400">Receipt printing: Coming Soon</p>
+            {/* Receipt preview (hidden on screen, used for printing) */}
+            {lastOrder && (
+              <div className="hidden">
+                <PosReceipt
+                  ref={receiptRef}
+                  data={{
+                    companyName: companySettings.settingsQuery.data?.company_name,
+                    companyTin: companySettings.settingsQuery.data?.tax_id,
+                    companyAddress: companySettings.settingsQuery.data?.company_address,
+                    orderName: lastOrder.name,
+                    orderDate: lastOrder.date,
+                    transactionType: lastOrder.transactionType,
+                    lines: lastOrder.lines,
+                    vat: lastOrder.vat,
+                    excise: lastOrder.excise,
+                    total: lastOrder.total,
+                    payments: lastOrder.payments,
+                    change: lastOrder.change,
+                    irn: lastOrder.irn,
+                    qrCode: lastOrder.qr_code,
+                    receiptHeader: config?.receipt_header,
+                    receiptFooter: config?.receipt_footer,
+                    paperSize: config?.receipt_paper_size ?? '80mm',
+                  }}
+                />
+              </div>
+            )}
           </div>
-          <DialogFooter>
+          <DialogFooter className="flex-col gap-2 sm:flex-col">
+            <Button onClick={printReceipt} variant="outline" className="w-full py-3 text-lg" title="Print receipt (P)" aria-label="Print receipt">
+              <Printer className="mr-2 h-5 w-5" /> Print Receipt
+            </Button>
             <Button onClick={() => setReceiptOpen(false)} className="w-full py-3 text-lg font-bold">
               New Sale (F12)
             </Button>
@@ -1282,46 +1334,18 @@ export default function POSTerminal() {
             <DialogTitle>Select Customer</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <Input
-              placeholder="Search by name, phone, or TIN…"
-              value={customerSearch}
-              onChange={e => doCustomerSearch(e.target.value)}
-              autoFocus
-            />
             {customerId && (
-              <div className="flex items-center justify-between rounded-lg bg-blue-50 p-2">
+              <div className="flex items-center justify-between rounded-lg bg-primary/10 p-2">
                 <span className="text-sm font-medium">{customerLabel}</span>
                 <Button size="sm" variant="ghost" onClick={clearCustomer}>Clear</Button>
               </div>
             )}
-            <div className="max-h-60 overflow-y-auto space-y-1">
-              {customerSearching && <p className="text-center text-sm text-gray-400 py-4">Searching…</p>}
-              {customerResults.map(c => (
-                <button
-                  key={c.id}
-                  onClick={() => pickCustomer(c)}
-                  className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-gray-50 transition-colors"
-                >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-500 font-bold text-sm">
-                    {c.name.charAt(0)}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium text-sm truncate">{c.name}</div>
-                    <div className="text-xs text-gray-500">{c.phone ?? c.email ?? c.tin ?? '—'}</div>
-                  </div>
-                </button>
-              ))}
-              {customerSearch.length >= 2 && customerResults.length === 0 && !customerSearching && (
-                <div className="py-4 text-center">
-                  <p className="text-sm text-gray-400 mb-2">No customers found</p>
-                  {hasPermission('create_customers_while_selling') && (
-                    <Button size="sm" variant="outline" onClick={() => toast.info('Quick create: Coming Soon')}>
-                      <Plus className="mr-1 h-4 w-4" /> Create Customer
-                    </Button>
-                  )}
-                </div>
-              )}
-            </div>
+            <CustomerField
+              value={customerId}
+              valueLabel={customerLabel}
+              transactionType={transactionType as 'B2C' | 'B2B' | 'B2G'}
+              onChange={handleCustomerChange}
+            />
           </div>
         </DialogContent>
       </Dialog>

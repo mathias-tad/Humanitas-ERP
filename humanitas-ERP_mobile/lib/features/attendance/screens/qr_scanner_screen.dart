@@ -100,7 +100,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
               width: 250,
               height: 250,
               decoration: BoxDecoration(
-                border: Border.all(color: AppColors.primary, width: 3),
+                border: Border.all(color: Theme.of(context).colorScheme.primary, width: 3),
                 borderRadius: BorderRadius.circular(16),
               ),
             ),
@@ -108,11 +108,11 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
           if (_isProcessing)
             Container(
               color: Colors.black54,
-              child: const Center(
+              child: Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    CircularProgressIndicator(color: AppColors.primary),
+                    CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
                     SizedBox(height: 16),
                     Text(
                       'Verifying & Clocking In...',

@@ -56,13 +56,31 @@ class VendorBillsRepository {
     }
   }
 
-  /// The bill reference (vendor's invoice number) and tax withheld of a draft.
-  Future<BillDetail> updateHeader(String id, {String? vendorReference, double? withholding}) async {
+  /// Active withholding tax rates for the rate selector.
+  Future<List<WithholdingRate>> fetchWithholdingRates() async {
     try {
-      final res = await _apiClient.dio.patch('/invoicing/bills/$id', data: {
+      final res = await _apiClient.dio.get('/invoicing/withholding-certificates/rates');
+      return ((res.data as List?) ?? const []).whereType<Map<String, dynamic>>().map(WithholdingRate.fromJson).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load withholding rates');
+    }
+  }
+
+  /// The bill reference, withholding rate and/or manual amount of a draft.
+  Future<BillDetail> updateHeader(String id, {String? vendorReference, String? withholdingRateId, double? withholding, bool clearRate = false}) async {
+    try {
+      final data = <String, dynamic>{
         'vendor_reference': ?vendorReference,
-        'amount_withholding': ?withholding,
-      });
+      };
+      if (clearRate) {
+        data['withholding_rate_id'] = null;
+        data['amount_withholding'] = 0;
+      } else if (withholdingRateId != null) {
+        data['withholding_rate_id'] = withholdingRateId;
+      } else if (withholding != null) {
+        data['amount_withholding'] = withholding;
+      }
+      final res = await _apiClient.dio.patch('/invoicing/bills/$id', data: data);
       return BillDetail.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       _fail(e, 'Could not save the bill');
@@ -82,7 +100,7 @@ class VendorBillsRepository {
     }
   }
 
-  Future<BillDetail> registerPayment(String id, {required double amount, String? mode, String? reference, DateTime? date}) async {
+  Future<({BillDetail bill, String? warning})> registerPayment(String id, {required double amount, String? mode, String? reference, DateTime? date}) async {
     try {
       final res = await _apiClient.dio.post('/invoicing/bills/$id/payments', data: {
         'amount': amount,
@@ -90,7 +108,9 @@ class VendorBillsRepository {
         'reference': ?(reference == null || reference.trim().isEmpty ? null : reference.trim()),
         'payment_date': ?(date?.toIso8601String().substring(0, 10)),
       });
-      return BillDetail.fromJson(res.data as Map<String, dynamic>);
+      final data = res.data as Map<String, dynamic>;
+      final warning = data['warning']?.toString();
+      return (bill: BillDetail.fromJson(data), warning: warning);
     } on DioException catch (e) {
       _fail(e, 'Could not register the payment');
     }

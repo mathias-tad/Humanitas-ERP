@@ -187,7 +187,7 @@ class _AgingTab extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: r.share(b),
                   minHeight: 4,
-                  color: b.old ? AppColors.warning : AppColors.primary,
+                  color: b.old ? AppColors.warning : Theme.of(context).colorScheme.primary,
                 ),
               ),
               trailing: Text(

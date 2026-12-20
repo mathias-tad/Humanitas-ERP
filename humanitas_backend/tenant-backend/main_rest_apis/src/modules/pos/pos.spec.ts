@@ -583,3 +583,134 @@ describe('PosOrderService', () => {
     });
   });
 });
+
+/* ------------------------------------------------------------------ */
+/*  v10 POS DTO, config and session fields                            */
+/* ------------------------------------------------------------------ */
+
+describe('POS v10 DTO fields', () => {
+  it('CreatePosConfigDto accepts receipt_paper_size and blind_close', () => {
+    const { CreatePosConfigDto } = require('./pos.dto');
+    const dto = new CreatePosConfigDto();
+    dto.name = 'Test Terminal';
+    dto.receipt_paper_size = '80mm';
+    dto.blind_close = true;
+    expect(dto.receipt_paper_size).toBe('80mm');
+    expect(dto.blind_close).toBe(true);
+  });
+
+  it('UpdatePosConfigDto accepts receipt_paper_size and blind_close', () => {
+    const { UpdatePosConfigDto } = require('./pos.dto');
+    const dto = new UpdatePosConfigDto();
+    dto.receipt_paper_size = '58mm';
+    dto.blind_close = false;
+    expect(dto.receipt_paper_size).toBe('58mm');
+    expect(dto.blind_close).toBe(false);
+  });
+
+  it('DenominationCountDto holds label, value, count', () => {
+    const { DenominationCountDto } = require('./pos.dto');
+    const d = new DenominationCountDto();
+    d.label = 'ETB 100';
+    d.value = 100;
+    d.count = 5;
+    expect(d.label).toBe('ETB 100');
+    expect(d.value).toBe(100);
+    expect(d.count).toBe(5);
+  });
+
+  it('OpenSessionDto accepts opening_denominations', () => {
+    const { OpenSessionDto } = require('./pos.dto');
+    const dto = new OpenSessionDto();
+    dto.config_id = 'cfg1';
+    dto.opening_balance = 500;
+    dto.opening_denominations = [
+      { label: 'ETB 100', value: 100, count: 5 },
+    ];
+    expect(dto.opening_denominations).toHaveLength(1);
+    expect(dto.opening_denominations[0].value).toBe(100);
+  });
+
+  it('CloseSessionDto accepts closing_denominations', () => {
+    const { CloseSessionDto } = require('./pos.dto');
+    const dto = new CloseSessionDto();
+    dto.closing_balance = 1200;
+    dto.closing_denominations = [
+      { label: 'ETB 200', value: 200, count: 3 },
+      { label: 'ETB 100', value: 100, count: 6 },
+    ];
+    expect(dto.closing_denominations).toHaveLength(2);
+    expect(dto.closing_denominations[0].count).toBe(3);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  v10 Z-report CSV export                                           */
+/* ------------------------------------------------------------------ */
+
+describe('POS Z-report CSV export', () => {
+  it('exportZReportsCsv produces CSV with correct headers', async () => {
+    const { PosReportsService } = require('./pos-reports.service');
+    const { DatabaseService } = require('../database/database.service');
+
+    const mockSessions = [
+      {
+        config_name: 'Main Register', cashier: 'Alice Smith',
+        opened_at: '2026-12-18T08:00:00Z', closed_at: '2026-12-18T17:00:00Z',
+        opening_balance: 500, expected_balance: 2800, closing_balance: 2750, difference: -50,
+        order_count: 42, company_id: 'c1', branch_id: 'b1', state: 'closed',
+      },
+    ];
+
+    const mockConn = {
+      query: jest.fn(async (sql: string) => {
+        if (/SELECT company_id FROM users/.test(sql)) return [{ company_id: 'c1' }];
+        if (/user_company_access/.test(sql)) return [{ company_id: 'c1', is_default: true }];
+        if (/SELECT id FROM companies/.test(sql)) return [{ id: 'c1' }];
+        if (/FROM pos_session/.test(sql)) return mockSessions;
+        return [];
+      }),
+    };
+
+    const db = { getTenantConnectionById: jest.fn().mockResolvedValue(mockConn) } as unknown as typeof DatabaseService;
+    const svc = new PosReportsService(db as any);
+
+    const csv = await svc.exportZReportsCsv(
+      { tenantId: 't1', user: { sub: 'u1', tenantId: 't1', role: 'admin', permissions: ['*'] }, companyHeader: undefined, branchHeader: undefined } as any,
+      {},
+    );
+
+    const lines = csv.split('\n');
+    expect(lines[0]).toBe('Terminal,Cashier,Opened,Closed,Opening Balance,Expected Balance,Closing Balance,Difference,Orders');
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain('Main Register');
+    expect(lines[1]).toContain('Alice Smith');
+    expect(lines[1]).toContain('2750');
+    expect(lines[1]).toContain('-50');
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  v10 permission catalog coverage                                   */
+/* ------------------------------------------------------------------ */
+
+describe('POS permission catalog', () => {
+  it('every POS permission constant is in the permission catalog', () => {
+    const { ALL_POS_PERMISSIONS } = require('./pos.permissions');
+    const { PERMISSION_IDS } = require('../roles/permission-catalog');
+
+    for (const perm of ALL_POS_PERMISSIONS) {
+      expect(PERMISSION_IDS.has(perm)).toBe(true);
+    }
+  });
+
+  it('export_pos_orders is in the catalog (frontend uses it)', () => {
+    const { PERMISSION_IDS } = require('../roles/permission-catalog');
+    expect(PERMISSION_IDS.has('export_pos_orders')).toBe(true);
+  });
+
+  it('export_pos_reports is in the catalog', () => {
+    const { PERMISSION_IDS } = require('../roles/permission-catalog');
+    expect(PERMISSION_IDS.has('export_pos_reports')).toBe(true);
+  });
+});

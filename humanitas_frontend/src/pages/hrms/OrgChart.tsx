@@ -468,7 +468,7 @@ export default function OrgChart() {
         }`}
         style={{
           backgroundImage:
-            'radial-gradient(circle, var(--tw-prose-bullets, #cbd5e1) 1px, transparent 1px)',
+            'radial-gradient(circle, var(--border) 1px, transparent 1px)',
           backgroundSize: '24px 24px',
         }}
       >

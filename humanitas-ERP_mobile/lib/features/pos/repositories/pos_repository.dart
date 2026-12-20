@@ -239,6 +239,22 @@ class PosRepository {
     }
   }
 
+  // ── Denominations ────────────────────────────────────────────────────────
+
+  Future<List<Denomination>> fetchDenominations({String? currencyCode}) async {
+    try {
+      final res = await _apiClient.dio.get('/pos/denominations', queryParameters: {
+        if (currencyCode != null) 'currency_code': currencyCode,
+      });
+      return ((res.data as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(Denomination.fromJson)
+          .toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load denominations');
+    }
+  }
+
   // ── Orders ───────────────────────────────────────────────────────────────
 
   Future<PosOrderPage> getOrders({
@@ -379,6 +395,37 @@ class PosRepository {
           .toList();
     } on DioException catch (e) {
       _fail(e, 'Could not load hourly sales');
+    }
+  }
+
+  // ── Customer (contacts) for POS ─────────────────────────────────────────
+
+  Future<List<Map<String, dynamic>>> searchCustomers(String query) async {
+    try {
+      final res = await _apiClient.dio.get('/contacts', queryParameters: {
+        'q': query,
+        'role': 'customer',
+        'limit': 20,
+      });
+      final data = res.data;
+      final items = data is Map
+          ? ((data['data'] as List?) ?? const [])
+          : (data is List ? data : const []);
+      return items.whereType<Map<String, dynamic>>().toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not search customers');
+    }
+  }
+
+  Future<Map<String, dynamic>> createCustomer(Map<String, dynamic> data) async {
+    try {
+      final res = await _apiClient.dio.post('/contacts', data: {
+        ...data,
+        'role': 'customer',
+      });
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      _fail(e, 'Could not create customer');
     }
   }
 }

@@ -123,26 +123,26 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    AppColors.primary.withValues(alpha: 0.15),
-                    AppColors.teal.withValues(alpha: 0.08),
+                    Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                    Theme.of(context).colorScheme.secondary.withValues(alpha: 0.08),
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
               ),
               child: Row(
                 children: [
                   CircleAvatar(
                     radius: 28,
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.2),
+                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                     child: Text(
                       _getInitials(data.employeeName),
                       style: GoogleFonts.inter(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.primaryDark,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
                       ),
                     ),
                   ),
@@ -210,7 +210,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
                     title: 'Punctuality',
                     value: '${data.punctualityScore}%',
                     icon: Icons.timer_outlined,
-                    color: AppColors.tealDark,
+                    color: Theme.of(context).colorScheme.secondary,
                   ),
                 ),
               ],
@@ -316,8 +316,8 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.shield_outlined,
-                            size: 20, color: AppColors.primaryDark),
+                        Icon(Icons.shield_outlined,
+                            size: 20, color: Theme.of(context).colorScheme.onPrimaryContainer),
                         const SizedBox(width: 8),
                         Text(
                           'Direct Deposit & Tax Identification',

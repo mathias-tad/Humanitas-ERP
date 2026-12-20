@@ -102,9 +102,9 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
         ),
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppColors.primary,
+          labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: AppColors.textSecondaryLight,
-          indicatorColor: AppColors.primary,
+          indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: const [
             Tab(icon: Icon(Icons.menu_book_outlined), text: 'Curricula'),
             Tab(icon: Icon(Icons.school_outlined), text: 'My Learning'),
@@ -181,7 +181,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
             'Curricula',
             '${stats.totalCourses}',
             Icons.menu_book,
-            AppColors.primary,
+            Theme.of(context).colorScheme.primary,
           ),
         ),
         const SizedBox(width: 8),
@@ -336,7 +336,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.primary,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                     Text(
@@ -413,7 +413,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
                       decoration: BoxDecoration(
                         color: enr.status == 'completed'
                             ? AppColors.success.withValues(alpha: 0.1)
-                            : AppColors.primary.withValues(alpha: 0.1),
+                            : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -423,7 +423,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
                           fontWeight: FontWeight.bold,
                           color: enr.status == 'completed'
                               ? AppColors.success
-                              : AppColors.primary,
+                              : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),
@@ -442,7 +442,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
                           valueColor: AlwaysStoppedAnimation<Color>(
                             enr.completionPercentage >= 100
                                 ? AppColors.success
-                                : AppColors.primary,
+                                : Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ),

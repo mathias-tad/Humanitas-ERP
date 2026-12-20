@@ -281,7 +281,7 @@ class _LeadsState extends ConsumerState<_Leads> {
                           if (l.isOpen) lastContactText(l.lastContactAt, l.lastContactChannel),
                           if (!l.isActive) 'Archived',
                         ].join(' · ')),
-                        trailing: CrmTag(l.statusLabel, color: leadStatusColor(l.status)),
+                        trailing: CrmTag(l.statusLabel, color: leadStatusColor(context, l.status)),
                         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LeadDetailScreen(leadId: l.id))),
                       );
                     },

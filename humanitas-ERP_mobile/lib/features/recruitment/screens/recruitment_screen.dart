@@ -109,8 +109,8 @@ class _RecruitmentScreenState extends ConsumerState<RecruitmentScreen> with Sing
         ],
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: AppColors.primary,
-          labelColor: AppColors.primary,
+          indicatorColor: Theme.of(context).colorScheme.primary,
+          labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
           labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
           tabs: const [
@@ -164,7 +164,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
         return Colors.blue;
       case 'screened':
       case 'shortlisted':
-        return AppColors.teal;
+        return Theme.of(context).colorScheme.secondary;
       case 'interview':
       case 'interviewing':
         return Colors.orange;
@@ -459,7 +459,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
           ),
           child: Row(
             children: [
-              Icon(Icons.filter_list, size: 20, color: AppColors.primary),
+              Icon(Icons.filter_list, size: 20, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: DropdownButtonHideUnderline(
@@ -591,12 +591,12 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                     children: [
                       CircleAvatar(
                         radius: 20,
-                        backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                         child: Text(
                           c.candidateName.isNotEmpty ? c.candidateName[0].toUpperCase() : 'C',
                           style: GoogleFonts.inter(
                             fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ),
@@ -647,7 +647,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                               decoration: BoxDecoration(
                                 color: c.aiScore! >= 80
                                     ? AppColors.success.withValues(alpha: 0.15)
-                                    : AppColors.primary.withValues(alpha: 0.15),
+                                    : Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Row(
@@ -656,7 +656,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                                   Icon(
                                     Icons.auto_awesome,
                                     size: 11,
-                                    color: c.aiScore! >= 80 ? AppColors.success : AppColors.primary,
+                                    color: c.aiScore! >= 80 ? AppColors.success : Theme.of(context).colorScheme.primary,
                                   ),
                                   const SizedBox(width: 3),
                                   Text(
@@ -664,7 +664,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                                     style: GoogleFonts.inter(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 10,
-                                      color: c.aiScore! >= 80 ? AppColors.success : AppColors.primary,
+                                      color: c.aiScore! >= 80 ? AppColors.success : Theme.of(context).colorScheme.primary,
                                     ),
                                   ),
                                 ],
@@ -865,16 +865,16 @@ class _InterviewsTab extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.12),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+                          border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
                         ),
                         child: Text(
                           item.interviewType.toUpperCase(),
                           style: GoogleFonts.inter(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.primaryDark,
+                            color: Theme.of(context).colorScheme.onPrimaryContainer,
                           ),
                         ),
                       ),
@@ -893,7 +893,7 @@ class _InterviewsTab extends ConsumerWidget {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      const Icon(Icons.calendar_month_outlined, size: 14, color: AppColors.primary),
+                      Icon(Icons.calendar_month_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 6),
                       Text(
                         dateStr,
@@ -904,7 +904,7 @@ class _InterviewsTab extends ConsumerWidget {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      const Icon(Icons.person_outline, size: 14, color: AppColors.teal),
+                      Icon(Icons.person_outline, size: 14, color: Theme.of(context).colorScheme.secondary),
                       const SizedBox(width: 6),
                       Text(
                         'Interviewer: ${item.interviewerName}',
@@ -970,19 +970,19 @@ class _AnalyticsTab extends ConsumerWidget {
 
     return funnelAsync.when(
       loading: () => initialFunnel != null
-          ? _buildFunnelContent(funnel, isDark, ref)
+          ? _buildFunnelContent(context, funnel, isDark, ref)
           : const Center(child: CircularProgressIndicator()),
       error: (err, _) => initialFunnel != null
-          ? _buildFunnelContent(funnel, isDark, ref)
+          ? _buildFunnelContent(context, funnel, isDark, ref)
           : Center(child: Text('Failed to load funnel analytics: $err')),
       data: (loadedFunnel) {
         final active = initialFunnel ?? loadedFunnel;
-        return _buildFunnelContent(active, isDark, ref);
+        return _buildFunnelContent(context, active, isDark, ref);
       },
     );
   }
 
-  Widget _buildFunnelContent(RecruitmentFunnelModel funnel, bool isDark, WidgetRef ref) {
+  Widget _buildFunnelContent(BuildContext context, RecruitmentFunnelModel funnel, bool isDark, WidgetRef ref) {
     return RefreshIndicator(
       onRefresh: () async => ref.refresh(recruitmentFunnelProvider),
       child: SingleChildScrollView(
@@ -1010,19 +1010,19 @@ class _AnalyticsTab extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [AppColors.primary.withValues(alpha: 0.18), AppColors.teal.withValues(alpha: 0.18)],
+                  colors: [Theme.of(context).colorScheme.primary.withValues(alpha: 0.18), Theme.of(context).colorScheme.secondary.withValues(alpha: 0.18)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppColors.primary,
+                      color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(Icons.insights, color: Colors.white, size: 24),
@@ -1042,7 +1042,7 @@ class _AnalyticsTab extends ConsumerWidget {
                           style: GoogleFonts.inter(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.primaryDark,
+                            color: Theme.of(context).colorScheme.onPrimaryContainer,
                           ),
                         ),
                       ],
@@ -1090,7 +1090,7 @@ class _AnalyticsTab extends ConsumerWidget {
               count: funnel.screened,
               conversionRate: funnel.screenRate,
               icon: Icons.filter_alt_outlined,
-              color: AppColors.teal,
+              color: Theme.of(context).colorScheme.secondary,
               isDark: isDark,
             ),
             _buildFunnelArrow(isDark),

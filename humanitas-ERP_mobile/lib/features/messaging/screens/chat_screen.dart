@@ -752,7 +752,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   PreferredSizeWidget _buildAppBar(bool isDark, ConversationModel conv) {
     if (_isSelecting) {
       return AppBar(
-        backgroundColor: AppColors.primary,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         leading: IconButton(
           tooltip: 'Remove',
           icon: const Icon(Icons.close, color: Colors.black),
@@ -937,7 +937,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           if (_isUploadingAttachment)
             LinearProgressIndicator(
               backgroundColor: Colors.transparent,
-              color: AppColors.primary,
+              color: Theme.of(context).colorScheme.primary,
               minHeight: 2,
             ),
           // ── Attachment preview bar ─────────────────────────────────
@@ -1026,7 +1026,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                     icon: Icon(
                                       Icons.attach_file_rounded,
                                       color: _pendingAttachmentFile != null
-                                          ? AppColors.primary
+                                          ? Theme.of(context).colorScheme.primary
                                           : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
                                     ),
                                     onPressed: _showAttachmentPicker,
@@ -1044,7 +1044,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               return AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
                                 decoration: BoxDecoration(
-                                  color: canSendNow ? AppColors.primary : (isDark ? const Color(0xFF1E2C3A) : Colors.grey.shade300),
+                                  color: canSendNow ? Theme.of(context).colorScheme.primary : (isDark ? const Color(0xFF1E2C3A) : Colors.grey.shade300),
                                   shape: BoxShape.circle,
                                 ),
                                 child: IconButton(
@@ -1095,7 +1095,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               style: GoogleFonts.inter(fontSize: 12, color: isDark ? Colors.white54 : Colors.black45)),
           const SizedBox(width: 12),
           Container(
-            decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle),
             child: IconButton(
               tooltip: 'Send',
               icon: const Icon(Icons.send_rounded, color: Colors.black87, size: 18),
@@ -1147,7 +1147,7 @@ class _PersonalDeleteDialogState extends State<_PersonalDeleteDialog> {
                 style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500)),
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            activeColor: AppColors.primary,
+            activeColor: Theme.of(context).colorScheme.primary,
           ),
         ],
       ),
@@ -1251,10 +1251,10 @@ class _SwipeableMessageState extends State<_SwipeableMessage>
           margin: const EdgeInsets.symmetric(horizontal: 4),
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.15),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.reply_rounded, size: 18, color: AppColors.primary),
+          child: Icon(Icons.reply_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
         ),
       ),
     );
@@ -1267,8 +1267,8 @@ class _SwipeableMessageState extends State<_SwipeableMessage>
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         color: widget.isHighlighted
-            ? AppColors.primary.withValues(alpha: 0.35)
-            : (widget.isSelected ? AppColors.primary.withValues(alpha: 0.12) : Colors.transparent),
+            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)
+            : (widget.isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12) : Colors.transparent),
         padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -1284,12 +1284,12 @@ class _SwipeableMessageState extends State<_SwipeableMessage>
                   padding: const EdgeInsets.only(right: 6, bottom: 4),
                   child: CircleAvatar(
                     radius: 14,
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                     child: Text(
                       (widget.message.senderName ?? 'U').isNotEmpty
                           ? (widget.message.senderName ?? 'U')[0].toUpperCase()
                           : 'U',
-                      style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                      style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                 ),
@@ -1335,7 +1335,7 @@ class _MessageBubble extends StatelessWidget {
     final msg = message;
 
     final bgColor = isMe
-        ? AppColors.primary
+        ? Theme.of(context).colorScheme.primary
         : (isDark ? const Color(0xFF182533) : Colors.white);
     final textColor = isMe ? Colors.black87 : (isDark ? Colors.white : Colors.black87);
 
@@ -1355,7 +1355,7 @@ class _MessageBubble extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 2),
               child: Text(msg.senderName!,
-                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary)),
+                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
             ),
           Stack(
             clipBehavior: Clip.none,
@@ -1385,13 +1385,13 @@ class _MessageBubble extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.forward_rounded, size: 13, color: isMe ? Colors.black54 : AppColors.primary),
+                            Icon(Icons.forward_rounded, size: 13, color: isMe ? Colors.black54 : Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 4),
                             Text('Forwarded',
                                 style: GoogleFonts.inter(
                                     fontSize: 11,
                                     fontStyle: FontStyle.italic,
-                                    color: isMe ? Colors.black54 : AppColors.primary)),
+                                    color: isMe ? Colors.black54 : Theme.of(context).colorScheme.primary)),
                           ],
                         ),
                       ),
@@ -1553,7 +1553,7 @@ class _VoiceMessageBubble extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: isMe
                         ? Colors.black.withValues(alpha: 0.15)
-                        : AppColors.primary.withValues(alpha: 0.85),
+                        : Theme.of(context).colorScheme.primary.withValues(alpha: 0.85),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -1572,9 +1572,9 @@ class _VoiceMessageBubble extends ConsumerWidget {
                     trackHeight: 3,
                     thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                     overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
-                    activeTrackColor: isMe ? Colors.black87 : AppColors.primary,
+                    activeTrackColor: isMe ? Colors.black87 : Theme.of(context).colorScheme.primary,
                     inactiveTrackColor: isMe ? Colors.black26 : Colors.grey.shade300,
-                    thumbColor: isMe ? Colors.black87 : AppColors.primary,
+                    thumbColor: isMe ? Colors.black87 : Theme.of(context).colorScheme.primary,
                   ),
                   child: Slider(
                     value: progress,
@@ -1671,16 +1671,16 @@ class _ReplyPreview extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isMe ? Colors.black.withValues(alpha: 0.12) : AppColors.primary.withValues(alpha: 0.08),
+          color: isMe ? Colors.black.withValues(alpha: 0.12) : Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(8),
-          border: Border(left: BorderSide(color: AppColors.primary, width: 3)),
+          border: Border(left: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(replyTo.senderName ?? 'User',
                 style: GoogleFonts.inter(
-                    fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary)),
+                    fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
             Text(_formatReplyContent(replyTo.content, replyTo.messageType),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -1706,9 +1706,9 @@ class _ReplyBanner extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.1),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border(left: BorderSide(color: AppColors.primary, width: 3)),
+        border: Border(left: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3)),
       ),
       child: Row(
         children: [
@@ -1718,7 +1718,7 @@ class _ReplyBanner extends StatelessWidget {
               children: [
                 Text('Replying to ${message.senderName ?? 'User'}',
                     style: GoogleFonts.inter(
-                        fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary)),
+                        fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                 Text(_formatReplyContent(message.content, message.messageType),
                     maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(fontSize: 12)),
@@ -1814,9 +1814,9 @@ class _SmallAvatar extends StatelessWidget {
       child: CircleAvatar(
         radius: 18,
         backgroundImage: conv.resolvedAvatarUrl != null ? NetworkImage(conv.resolvedAvatarUrl!) : null,
-        backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
         child: conv.resolvedAvatarUrl == null
-            ? Text(letter, style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primary))
+            ? Text(letter, style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14, color: Theme.of(context).colorScheme.primary))
             : null,
       ),
     );
@@ -1890,7 +1890,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
                   style: GoogleFonts.outfit(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
                 const Spacer(),
@@ -1942,7 +1942,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
 
                     return CheckboxListTile(
                       value: isSelected,
-                      activeColor: AppColors.primary,
+                      activeColor: Theme.of(context).colorScheme.primary,
                       onChanged: (val) {
                         setState(() {
                           if (val == true) {
@@ -1961,12 +1961,12 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
                         style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
                       ),
                       secondary: CircleAvatar(
-                        backgroundColor: AppColors.primary.withValues(alpha: 0.2),
+                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                         child: Text(
                           conv.displayName.isNotEmpty ? conv.displayName[0].toUpperCase() : '?',
                           style: GoogleFonts.inter(
                             fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ),
@@ -1985,7 +1985,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
                   height: 48,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -2089,10 +2089,10 @@ class _AttachmentPreviewBar extends StatelessWidget {
                 : Container(
                     width: 48,
                     height: 48,
-                    color: AppColors.primary.withValues(alpha: 0.12),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                     child: Icon(
                       type == 'video' ? Icons.videocam_rounded : Icons.insert_drive_file_rounded,
-                      color: AppColors.primary,
+                      color: Theme.of(context).colorScheme.primary,
                       size: 28,
                     ),
                   ),
@@ -2107,7 +2107,7 @@ class _AttachmentPreviewBar extends StatelessWidget {
                   style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.primary),
+                      color: Theme.of(context).colorScheme.primary),
                 ),
                 Text(
                   name,
@@ -2315,7 +2315,7 @@ class _FileMessageBubble extends StatelessWidget {
           decoration: BoxDecoration(
             color: isMe
                 ? Colors.black.withValues(alpha: 0.15)
-                : AppColors.primary.withValues(alpha: 0.1),
+                : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
@@ -2324,10 +2324,10 @@ class _FileMessageBubble extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.2),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(iconData, color: AppColors.primary, size: 26),
+                child: Icon(iconData, color: Theme.of(context).colorScheme.primary, size: 26),
               ),
               const SizedBox(width: 10),
               Flexible(

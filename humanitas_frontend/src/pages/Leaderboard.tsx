@@ -797,14 +797,14 @@ export default function Leaderboard() {
                                     candidates.forEach((c, idx) => { point[`candidate_${idx}`] = c.score_breakdown?.dimensions?.[dim]?.raw_score || 0; });
                                     return point;
                                 });
-                                const colors = ['#6366f1', '#10b981', '#f59e0b', '#ef4444'];
+                                const colors = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--destructive)'];
                                 return (
-                                    <div className="h-[500px] w-full bg-white border border-slate-100 rounded-xl p-4 shadow-sm">
+                                    <div className="h-[500px] w-full bg-card border border-border rounded-xl p-4 shadow-sm">
                                         <ResponsiveContainer width="100%" height="100%">
                                             <RadarChart cx="50%" cy="50%" outerRadius="80%" data={chartData}>
-                                                <PolarGrid stroke="#e2e8f0" />
-                                                <PolarAngleAxis dataKey="subject" tick={{ fill: '#64748b', fontSize: 12 }} />
-                                                <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#94a3b8', fontSize: 10 }} />
+                                                <PolarGrid stroke="var(--border)" />
+                                                <PolarAngleAxis dataKey="subject" tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
+                                                <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} />
                                                 {candidates.map((c, idx) => (
                                                     <Radar key={idx} name={c.candidate_name} dataKey={`candidate_${idx}`} stroke={colors[idx % colors.length]} fill={colors[idx % colors.length]} fillOpacity={0.3} />
                                                 ))}

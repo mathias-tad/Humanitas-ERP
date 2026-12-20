@@ -134,7 +134,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.primary.withValues(alpha: isDark ? 0.15 : 0.10),
+                    Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.10),
                     Colors.transparent,
                   ],
                 ),
@@ -153,7 +153,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.teal.withValues(alpha: isDark ? 0.12 : 0.08),
+                    Theme.of(context).colorScheme.secondary.withValues(alpha: isDark ? 0.12 : 0.08),
                     Colors.transparent,
                   ],
                 ),
@@ -184,12 +184,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: AppColors.primary.withValues(alpha: 0.5),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
                                   width: 2,
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: AppColors.primary.withValues(alpha: 0.25),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                                     blurRadius: 20,
                                     spreadRadius: 2,
                                   ),
@@ -243,17 +243,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? AppColors.cardDark
-                                    : AppColors.primarySurface,
+                                    : Theme.of(context).colorScheme.primaryContainer,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: AppColors.primary.withValues(alpha: 0.4),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                                   width: 1.5,
                                 ),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.apartment_outlined,
-                                      color: AppColors.primary, size: 20),
+                                  Icon(Icons.apartment_outlined,
+                                      color: Theme.of(context).colorScheme.primary, size: 20),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
@@ -274,7 +274,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                           style: GoogleFonts.inter(
                                             fontSize: 15,
                                             fontWeight: FontWeight.w600,
-                                            color: AppColors.primary,
+                                            color: Theme.of(context).colorScheme.primary,
                                           ),
                                         ),
                                       ],
@@ -292,7 +292,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                       'Change',
                                       style: GoogleFonts.inter(
                                         fontSize: 12,
-                                        color: AppColors.teal,
+                                        color: Theme.of(context).colorScheme.secondary,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -378,7 +378,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                           ElevatedButton(
                             onPressed: isLoading ? null : _handleLogin,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               foregroundColor: const Color(0xFF1A1200),
                               minimumSize: const Size(double.infinity, 54),
                               shape: RoundedRectangleBorder(
@@ -386,7 +386,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               ),
                               elevation: 3,
                               shadowColor:
-                                  AppColors.primary.withValues(alpha: 0.5),
+                                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
                             ),
                             child: isLoading
                                 ? const SizedBox(

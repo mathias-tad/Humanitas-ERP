@@ -25,15 +25,15 @@ class FinanceHubScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.primary, AppColors.primaryDark],
+                gradient: LinearGradient(
+                  colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.onPrimaryContainer],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.25),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                     blurRadius: 16,
                     offset: const Offset(0, 6),
                   ),
@@ -76,7 +76,7 @@ class FinanceHubScreen extends StatelessWidget {
               title: 'My Payslips',
               subtitle: 'View monthly payslip statements & breakdown',
               icon: Icons.receipt_long_rounded,
-              color: AppColors.primary,
+              color: Theme.of(context).colorScheme.primary,
               isDark: isDark,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const PayslipsScreen()),
@@ -88,7 +88,7 @@ class FinanceHubScreen extends StatelessWidget {
               title: 'Loans & Advances',
               subtitle: 'Check active loans, repayment status & request loans',
               icon: Icons.account_balance_rounded,
-              color: AppColors.teal,
+              color: Theme.of(context).colorScheme.secondary,
               isDark: isDark,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const LoansScreen()),

@@ -69,9 +69,9 @@ class _SignatureScreenState extends State<SignatureScreen> {
       setState(() => _signatureUrl = null);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text('Signature removed.'),
-            backgroundColor: AppColors.info,
+            backgroundColor: Theme.of(context).colorScheme.secondary,
           ),
         );
       }
@@ -121,7 +121,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
               icon: const Icon(Icons.add_a_photo, size: 18),
               label: const Text('Upload Signature Photo'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -140,17 +140,17 @@ class _SignatureScreenState extends State<SignatureScreen> {
           base64Decode(b64),
           height: 80,
           fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => const Icon(Icons.draw, size: 48, color: AppColors.primary),
+          errorBuilder: (_, _, _) => Icon(Icons.draw, size: 48, color: Theme.of(context).colorScheme.primary),
         );
       } catch (_) {
-        imageWidget = const Icon(Icons.draw, size: 48, color: AppColors.primary);
+        imageWidget = Icon(Icons.draw, size: 48, color: Theme.of(context).colorScheme.primary);
       }
     } else {
       imageWidget = Image.network(
         _signatureUrl!,
         height: 80,
         fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => const Icon(Icons.draw, size: 48, color: AppColors.primary),
+        errorBuilder: (_, _, _) => Icon(Icons.draw, size: 48, color: Theme.of(context).colorScheme.primary),
       );
     }
 
@@ -191,8 +191,8 @@ class _SignatureScreenState extends State<SignatureScreen> {
                 icon: const Icon(Icons.refresh, size: 16),
                 label: const Text('Replace'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primary),
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
               ),
@@ -220,7 +220,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Digital Signature'),
-        backgroundColor: AppColors.primary,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(

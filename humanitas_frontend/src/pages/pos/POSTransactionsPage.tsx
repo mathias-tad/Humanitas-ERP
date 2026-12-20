@@ -21,6 +21,7 @@ import {
   useRefundPosOrder,
   useRetryPosBridges,
   ORDER_TYPE_LABELS,
+  downloadPosSalesCsv,
   type OrderFilters,
   type OrderState,
   type OrderType,
@@ -82,8 +83,13 @@ export default function POSTransactionsPage() {
 
   const list = usePosOrders(filters);
 
-  const exportCsv = () => {
-    toast.info('CSV export coming soon');
+  const exportCsv = async () => {
+    try {
+      await downloadPosSalesCsv({ from: dateFrom || undefined, to: dateTo || undefined });
+      toast.success('CSV exported');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Export failed');
+    }
   };
 
   useShortcuts([

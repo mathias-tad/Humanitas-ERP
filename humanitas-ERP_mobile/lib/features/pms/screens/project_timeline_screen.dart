@@ -118,7 +118,7 @@ class _ProjectTimelineScreenState extends ConsumerState<ProjectTimelineScreen>
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.folder_special_outlined, size: 20, color: AppColors.primary),
+                    Icon(Icons.folder_special_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 10),
                     Expanded(
                       child: DropdownButtonHideUnderline(
@@ -256,7 +256,7 @@ class _GanttTimelineView extends ConsumerWidget {
                               height: 8,
                               margin: const EdgeInsets.only(right: 8),
                               decoration: BoxDecoration(
-                                color: isDone ? AppColors.success : AppColors.primary,
+                                color: isDone ? AppColors.success : Theme.of(context).colorScheme.primary,
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -311,7 +311,7 @@ class _GanttTimelineView extends ConsumerWidget {
                           value: (task.progress / 100).clamp(0.0, 1.0),
                           backgroundColor: Colors.grey[200],
                           valueColor: AlwaysStoppedAnimation<Color>(
-                            task.isMilestone ? Colors.purple : (isDone ? AppColors.success : AppColors.primary),
+                            task.isMilestone ? Colors.purple : (isDone ? AppColors.success : Theme.of(context).colorScheme.primary),
                           ),
                           minHeight: 6,
                         ),

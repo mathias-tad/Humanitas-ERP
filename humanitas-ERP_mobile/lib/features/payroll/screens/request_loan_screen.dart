@@ -174,9 +174,9 @@ class _RequestLoanScreenState extends ConsumerState<RequestLoanScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.08),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+                    border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
                   ),
                   child: Column(
                     children: [
@@ -204,10 +204,10 @@ class _RequestLoanScreenState extends ConsumerState<RequestLoanScreen> {
                         children: [
                           Text('Monthly Deduction',
                               style: GoogleFonts.inter(
-                                  fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                                  fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                           Text(currency.format(_monthlyPayment),
                               style: GoogleFonts.inter(
-                                  fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                                  fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                         ],
                       ),
                     ],

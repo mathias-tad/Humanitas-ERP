@@ -366,4 +366,25 @@ export class PosReportsController {
   exportCsv(@Request() req: AuthenticatedRequest, @Query() q: ReportQueryDto) {
     return this.reports.exportCsv(catalogContext(req), q);
   }
+
+  @Get('z-reports/export.csv')
+  @RequirePermissions(R.export)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="pos-z-reports.csv"')
+  exportZReportsCsv(@Request() req: AuthenticatedRequest, @Query() q: ReportQueryDto) {
+    return this.reports.exportZReportsCsv(catalogContext(req), q);
+  }
+}
+
+@Controller('pos/denominations')
+@RequireModule('pos')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class PosDenominationsController {
+  constructor(private readonly pos: PosService) {}
+
+  @Get()
+  @RequirePermissions(S.view)
+  list(@Request() req: AuthenticatedRequest, @Query('currency_code') currencyCode?: string) {
+    return this.pos.listDenominations(catalogContext(req), currencyCode);
+  }
 }

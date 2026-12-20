@@ -980,7 +980,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
               onPressed: _openBroadcastSheet,
               icon: const Icon(Icons.campaign_outlined),
               label: Text('Broadcast', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
-              backgroundColor: AppColors.primary,
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
             )
           : null,
@@ -1230,7 +1230,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                                   style: GoogleFonts.inter(
                                                     fontSize: 12,
                                                     color: isVet
-                                                        ? AppColors.primary
+                                                        ? Theme.of(context).colorScheme.primary
                                                         : (opp.vtoCompensationType == 'paid'
                                                             ? Colors.green.shade700
                                                             : Colors.amber.shade900),
@@ -1395,10 +1395,10 @@ class _FilterChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary : Colors.transparent,
+          color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? AppColors.primary : Colors.grey.shade400,
+            color: selected ? Theme.of(context).colorScheme.primary : Colors.grey.shade400,
           ),
         ),
         child: Text(

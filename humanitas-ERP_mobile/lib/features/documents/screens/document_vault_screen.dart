@@ -173,7 +173,7 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
           child: _buildMetricTile(
             title: 'Total Files',
             value: docs.length.toString(),
-            color: AppColors.primary,
+            color: Theme.of(context).colorScheme.primary,
             icon: Icons.folder_outlined,
           ),
         ),
@@ -246,7 +246,7 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Center(
@@ -309,10 +309,10 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.insert_drive_file_outlined, color: AppColors.primary, size: 24),
+                child: Icon(Icons.insert_drive_file_outlined, color: Theme.of(context).colorScheme.primary, size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(

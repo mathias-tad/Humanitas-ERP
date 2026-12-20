@@ -14,6 +14,10 @@ final vendorBillProvider = FutureProvider.autoDispose.family<BillDetail, String>
   (ref, id) => ref.watch(vendorBillsRepositoryProvider).get(id),
 );
 
+final withholdingRatesProvider = FutureProvider.autoDispose<List<WithholdingRate>>(
+  (ref) => ref.watch(vendorBillsRepositoryProvider).fetchWithholdingRates(),
+);
+
 final orderBillsProvider = FutureProvider.autoDispose.family<OrderBills, String>(
   (ref, orderId) => ref.watch(vendorBillsRepositoryProvider).orderBills(orderId),
 );

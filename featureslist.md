@@ -11,13 +11,13 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 
 | Module | Total | ✅ Done | ⏳ Remaining | % Complete |
 |--------|-------|---------|-------------|-----------|
-| 0. System Architecture & Core | 80 | 79 | 1 | 99% |
+| 0. System Architecture & Core | 81 | 80 | 1 | 99% |
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
-| 5. Point of Sale (POS) | 64 | 41 | 23 | 64% |
+| 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 92 | 23 | 69 | 25% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 71 | 71 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 80 | 30 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 61 | 28 | 33 | 46% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 62 | 29 | 33 | 47% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1543** | **830** | **713** | **54%** |
+| **TOTAL** | **1549** | **838** | **711** | **54%** |
 
 ---
 
@@ -209,6 +209,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Tailwind palette classes (blue, gray, red, green, amber ...) are aliases of the theme tokens, so older pages follow the brand and dark mode too.
   - [x] `scripts/check_theme_colors.py` fails on any new fixed colour value (#hex, rgb(), hsl()) in a page.
   - [ ] Replace the remaining fixed colours (charts and a few pages) with theme tokens.
+  - [x] Mobile app: loads `GET /settings/theme` on start and login, converts OKLCH/#hex to Flutter `ColorScheme`, caches offline, and uses `Theme.of(context).colorScheme` across widgets.
 ---
 
 ## 1. 📦 Products & Catalog Management (`/products`)
@@ -605,10 +606,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Multi-tender split payments (e.g. 50% Cash + 50% Telebirr).
 - [x] **Register Session & Cash Control**:
   - [x] Opening float entry.
-  - [ ] Denomination counter for the opening and closing count.
+  - [x] Denomination counter for the opening and closing count.
   - [x] Mid-shift Cash-In, Cash-Out, and safe drops with audit notes.
   - [x] End-of-shift **Z-Report** reconciliation against system expected cash.
-  - [ ] Blind close (the cashier counts without seeing the expected cash).
+  - [x] Blind close (the cashier counts without seeing the expected cash).
 - [ ] **Offline-First Resilience**:
   - [ ] IndexedDB and Service Worker caching allowing uninterrupted sales during internet outages.
   - [ ] Background automated sync queue when connectivity is restored.
@@ -629,6 +630,9 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Top-selling items and product category performance.
   - [x] Discount and void audit report (who, when, how much).
   - [x] Hourly sales heatmap for staffing optimization.
+  - [x] CSV export for Transactions, Z-Reports and Reports pages (server-side, company/branch scoped, requires export_pos_reports).
+  - [x] Z-report print layout (browser @media print).
+  - [x] Receipt printing from the browser (@media print layout, 80mm and 58mm per terminal setting, company info, lines, taxes, payments, MoR IRN/QR); mobile shares the receipt as a PDF.
 - [x] **POS ↔ Invoicing Bridge** (auto-activated when both POS and Invoicing are subscribed):
   - [x] Paid POS order creates a posted customer invoice and registers payments.
   - [x] POS and Invoicing use the same Python tax engine — totals match to the cent.
@@ -644,7 +648,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] refunded_qty tracked per line, never more than the sold quantity.
 - [ ] **Odoo-Parity & In-Context Additions**:
   - [ ] Product not found → create it inside POS when the cashier has `products.create`, otherwise "request product" to a manager (§29).
-  - [ ] Quick-create customer at checkout; settle a customer's open invoices at the register.
+  - [x] Quick-create customer at checkout (shared customer field of Sales and Invoicing; search, create in place, TIN for B2B).
+  - [ ] Settle a customer's open invoices at the POS register.
   - [ ] Order presets (dine-in, takeaway, delivery) and combo products.
   - [ ] Self-ordering kiosk and table QR menu; kitchen display system (KDS) alongside printed tickets.
   - [ ] Loyalty, gift cards and e-wallet shared with the Online Store.
@@ -1838,6 +1843,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [x] **Receipts & Withholding**:
   - [x] Sales receipts (CRV) for full and partial payments, several per invoice, rejecting overpayment; every CRV references the IRN and stores MoR's RRN; `Telebirr` and `M-Pesa` map to `MOBILE`; `Store Credit` payments stay `not_required` and never raise a MoR receipt.
   - [x] Withholding certificates: one per vendor bill, auto-created on first payment when withholding applies; rate per Proclamation 1395/2025 (3% domestic, goods >= ETB 20,000, services >= ETB 10,000); user can override amount with a note; MoR sending stays manual.
+  - [x] Withholding rate selection on vendor bills (web + mobile): pick a rate from active withholding rates, server computes the amount; manual override available; payment response shows certificate-creation warning; tooltip on the Withholding Certificate button uses the bill's rate.
   - [x] Payments on an invoice wait in `ready` until sent to MoR via `send_einvoices` (once the invoice has an IRN), or auto-send for POS when `auto_send_pos` is enabled.
   - [ ] Receipts from POS payments.
 - [ ] **Cancellation & Corrections**:

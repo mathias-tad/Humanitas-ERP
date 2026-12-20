@@ -530,8 +530,8 @@ export function SchedulerView() {
                                                         <div
                                                             className={`h-full min-h-[50px] p-2 rounded flex flex-col justify-center text-xs border-l-4 ${schedule.is_override ? 'ring-1 ring-orange-200' : ''} ${isLocked ? 'grayscale filter brightness-95' : ''}`}
                                                             style={{
-                                                                backgroundColor: schedule.shift?.color ? `${schedule.shift.color}15` : '#EFF6FF',
-                                                                borderLeftColor: schedule.shift?.color || '#3B82F6'
+                                                                backgroundColor: schedule.shift?.color ? `${schedule.shift.color}15` : 'var(--accent)',
+                                                                borderLeftColor: schedule.shift?.color || 'var(--primary)'
                                                             }}
                                                         >
                                                             <div className="font-semibold truncate flex items-center gap-1">

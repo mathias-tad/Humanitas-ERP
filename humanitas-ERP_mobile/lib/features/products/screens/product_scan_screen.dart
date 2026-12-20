@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/scanner/scanner_settings.dart';
 import '../models/product_models.dart';
@@ -109,16 +108,16 @@ class _ProductScanScreenState extends ConsumerState<ProductScanScreen> {
                     width: 260,
                     height: 160,
                     decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.primary, width: 3),
+                      border: Border.all(color: Theme.of(context).colorScheme.primary, width: 3),
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                 ),
                 if (_busy)
-                  const Positioned.fill(
+                  Positioned.fill(
                     child: ColoredBox(
                       color: Colors.black54,
-                      child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                      child: Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
                     ),
                   ),
               ],

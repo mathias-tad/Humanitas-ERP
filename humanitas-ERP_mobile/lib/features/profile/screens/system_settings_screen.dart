@@ -2,7 +2,6 @@ import 'hr_settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/providers.dart';
 
 class SystemSettingsScreen extends ConsumerStatefulWidget {
@@ -45,10 +44,10 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
                   margin: const EdgeInsets.only(right: 8),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    gradient: isActive ? const LinearGradient(colors: [AppColors.primary, Color(0xFFB8860B)]) : null,
+                    gradient: isActive ? LinearGradient(colors: [Theme.of(context).colorScheme.primary, Color(0xFFB8860B)]) : null,
                     color: isActive ? null : (isDark ? Colors.white10 : Colors.grey.shade100),
                     borderRadius: BorderRadius.circular(20),
-                    boxShadow: isActive ? [BoxShadow(color: AppColors.primary.withValues(alpha: 0.3), blurRadius: 6)] : [],
+                    boxShadow: isActive ? [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3), blurRadius: 6)] : [],
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(_tabs[i]['icon'] as IconData, size: 15, color: isActive ? Colors.white : (isDark ? Colors.white70 : Colors.black54)),
@@ -76,9 +75,11 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
   }
 }
 
-Widget _sectionHeader(String text) => Padding(
-  padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
-  child: Text(text, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary)),
+Widget _sectionHeader(String text) => Builder(
+  builder: (context) => Padding(
+    padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
+    child: Text(text, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+  ),
 );
 
 InputDecoration _inputDec(String label, {String? hint}) => InputDecoration(
@@ -87,12 +88,14 @@ InputDecoration _inputDec(String label, {String? hint}) => InputDecoration(
   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
 );
 
-Widget _saveButton(String label, bool saving, VoidCallback onPressed) => SizedBox(
-  width: double.infinity,
-  child: ElevatedButton(
-    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, padding: const EdgeInsets.symmetric(vertical: 14)),
-    onPressed: saving ? null : onPressed,
-    child: saving ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(label, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+Widget _saveButton(String label, bool saving, VoidCallback onPressed) => Builder(
+  builder: (context) => SizedBox(
+    width: double.infinity,
+    child: ElevatedButton(
+      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: const EdgeInsets.symmetric(vertical: 14)),
+      onPressed: saving ? null : onPressed,
+      child: saving ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(label, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+    ),
   ),
 );
 
@@ -141,8 +144,8 @@ class _AppearanceTabState extends State<_AppearanceTab> {
         return GestureDetector(
           onTap: () => setState(() => _primaryColor = p['value'] as String),
           child: Container(width: 44, height: 44, decoration: BoxDecoration(shape: BoxShape.circle, color: p['color'] as Color,
-            border: Border.all(color: isActive ? AppColors.primary : Colors.transparent, width: 3),
-            boxShadow: isActive ? [BoxShadow(color: AppColors.primary.withValues(alpha: 0.4), blurRadius: 8)] : [])),
+            border: Border.all(color: isActive ? Theme.of(context).colorScheme.primary : Colors.transparent, width: 3),
+            boxShadow: isActive ? [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4), blurRadius: 8)] : [])),
         );
       }).toList()),
       const SizedBox(height: 16),
@@ -195,10 +198,10 @@ class _GeneralTabState extends State<_GeneralTab> {
     return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + bottomPadding), children: [
       Card(
         elevation: 0,
-        color: AppColors.primary.withValues(alpha: 0.08),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: AppColors.primary.withValues(alpha: 0.25)),
+          side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
         ),
         margin: const EdgeInsets.only(bottom: 16),
         child: ListTile(
@@ -206,10 +209,10 @@ class _GeneralTabState extends State<_GeneralTab> {
           leading: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.15),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.people_outline, color: AppColors.primary, size: 20),
+            child: Icon(Icons.people_outline, color: Theme.of(context).colorScheme.primary, size: 20),
           ),
           title: Text(
             'HR & Statutory Settings',
@@ -219,7 +222,7 @@ class _GeneralTabState extends State<_GeneralTab> {
             'Configure leave policies, categories, acting allowances & payroll brackets',
             style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
           ),
-          trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.primary, size: 20),
+          trailing: Icon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const HrSettingsScreen()),
           ),
@@ -308,7 +311,7 @@ class _CompanyTabState extends State<_CompanyTab> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                         onPressed: isSavingDept ? null : () async {
                           if (nameC.text.trim().isEmpty) return;
                           setMS(() => isSavingDept = true);
@@ -360,7 +363,7 @@ class _CompanyTabState extends State<_CompanyTab> {
       const SizedBox(height: 20), _saveButton('Save Company Info', _saving, _save),
       _sectionHeader('Departments'),
       ..._departments.map((d) => Card(margin: const EdgeInsets.only(bottom: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        child: ListTile(leading: const Icon(Icons.apartment_outlined, color: AppColors.primary),
+        child: ListTile(leading: Icon(Icons.apartment_outlined, color: Theme.of(context).colorScheme.primary),
           title: Text(d['name']?.toString() ?? '', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
           subtitle: (d['description']?.toString() ?? '').isNotEmpty ? Text(d['description']!.toString()) : null,
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -609,7 +612,7 @@ class _EmailTabState extends State<_EmailTab> {
       TextField(controller: _smtpPortCtrl, decoration: _inputDec('SMTP Port'), keyboardType: TextInputType.number), const SizedBox(height: 10),
       TextField(controller: _smtpUserCtrl, decoration: _inputDec('SMTP Username')), const SizedBox(height: 10),
       TextField(controller: _smtpPassCtrl, decoration: _inputDec('SMTP Password'), obscureText: true), const SizedBox(height: 10),
-      SwitchListTile(title: const Text('Use TLS/SSL'), value: _useTls, onChanged: (v) => setState(() => _useTls = v), activeThumbColor: AppColors.primary),
+      SwitchListTile(title: const Text('Use TLS/SSL'), value: _useTls, onChanged: (v) => setState(() => _useTls = v), activeThumbColor: Theme.of(context).colorScheme.primary),
       _sectionHeader('Sender Details'),
       TextField(controller: _senderNameCtrl, decoration: _inputDec('Sender Name')), const SizedBox(height: 10),
       TextField(controller: _senderEmailCtrl, decoration: _inputDec('Sender Email'), keyboardType: TextInputType.emailAddress),
@@ -723,13 +726,13 @@ class _HolidaysTabState extends State<_HolidaysTab> {
           DropdownButtonFormField<String>(initialValue: type, decoration: _inputDec('Type'),
             items: const [DropdownMenuItem(value: 'public', child: Text('Public')), DropdownMenuItem(value: 'company', child: Text('Company'))],
             onChanged: (v) => setMS(() => type = v ?? 'public')), const SizedBox(height: 10),
-          SwitchListTile(title: const Text('Recurring'), value: recurring, onChanged: (v) => setMS(() => recurring = v), activeThumbColor: AppColors.primary),
+          SwitchListTile(title: const Text('Recurring'), value: recurring, onChanged: (v) => setMS(() => recurring = v), activeThumbColor: Theme.of(context).colorScheme.primary),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
             const SizedBox(width: 12),
             Expanded(child: ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               onPressed: () async {
                 if (nameC.text.trim().isEmpty || dateC.text.trim().isEmpty) return;
                 try {

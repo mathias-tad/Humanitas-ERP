@@ -157,7 +157,7 @@ class _StateChip extends StatelessWidget {
     final color = switch (state) {
       'sale' => AppColors.success,
       'cancel' => AppColors.error,
-      'sent' => AppColors.primary,
+      'sent' => Theme.of(context).colorScheme.primary,
       _ => AppColors.textSecondaryLight,
     };
     final showDelivery = (state == 'sale' || state == 'done') && deliveryLabels.containsKey(delivery);
@@ -306,8 +306,8 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
                       Chip(
                         visualDensity: VisualDensity.compact,
                         label: Text(s, style: TextStyle(fontSize: 12, fontWeight: s == d.progress.current ? FontWeight.w700 : FontWeight.w400)),
-                        backgroundColor: s == d.progress.current ? AppColors.primarySurface : null,
-                        side: BorderSide(color: s == d.progress.current ? AppColors.primary : AppColors.borderLight),
+                        backgroundColor: s == d.progress.current ? Theme.of(context).colorScheme.primaryContainer : null,
+                        side: BorderSide(color: s == d.progress.current ? Theme.of(context).colorScheme.primary : AppColors.borderLight),
                       ),
                   ],
                 ),

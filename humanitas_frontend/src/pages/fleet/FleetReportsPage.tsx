@@ -16,8 +16,8 @@ import { API_BASE_URL } from '@/config/api.config';
 import { BarChart3, Download, Loader2 } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 
-const CHART_COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#9ca3af'];
-const ALERT_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e'];
+const CHART_COLORS = ['var(--success)', 'var(--chart-1)', 'var(--warning)', 'var(--muted-foreground)'];
+const ALERT_COLORS = ['var(--destructive)', 'var(--chart-3)', 'var(--warning)', 'var(--success)'];
 
 const EMPTY: FleetDashboardData = {
   vehicles: { total: 0, active: 0, archived: 0 },
@@ -298,7 +298,7 @@ export default function FleetReportsPage() {
                       cx="50%" cy="50%" innerRadius={40} outerRadius={80} paddingAngle={3} dataKey="value"
                       label={({ name, value }) => `${name}: ${money(value, 'ETB')}`}
                     >
-                      <Cell fill="#f59e0b" /><Cell fill="#8b5cf6" />
+                      <Cell fill="var(--warning)" /><Cell fill="var(--chart-4)" />
                     </Pie>
                     <Tooltip formatter={(v: unknown) => money(v as number, 'ETB')} />
                   </PieChart>

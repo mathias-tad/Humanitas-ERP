@@ -123,12 +123,12 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                     tag: 'conv_avatar_${_conv.id}',
                     child: CircleAvatar(
                       radius: 46,
-                      backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       backgroundImage: _conv.resolvedAvatarUrl != null ? NetworkImage(_conv.resolvedAvatarUrl!) : null,
                       child: _conv.resolvedAvatarUrl == null
                           ? Text(
                               _conv.displayName.isNotEmpty ? _conv.displayName[0].toUpperCase() : 'G',
-                              style: GoogleFonts.inter(fontSize: 32, fontWeight: FontWeight.bold, color: AppColors.primary),
+                              style: GoogleFonts.inter(fontSize: 32, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                             )
                           : null,
                     ),
@@ -143,7 +143,7 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: AppColors.primary,
+                          color: Theme.of(context).colorScheme.primary,
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white, width: 1.5),
                         ),
@@ -175,8 +175,8 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
             const Divider(height: 1),
             if (_conv.isAdmin)
               ListTile(
-                leading: const Icon(Icons.person_add_rounded, color: AppColors.primary),
-                title: Text('Add Member', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: AppColors.primary)),
+                leading: Icon(Icons.person_add_rounded, color: Theme.of(context).colorScheme.primary),
+                title: Text('Add Member', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
@@ -227,10 +227,10 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.15),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: Text('Admin', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                          child: Text('Admin', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                         ),
                       ],
                     ],

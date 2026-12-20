@@ -138,20 +138,20 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
                       color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                       child: Row(children: [
-                        const Icon(Icons.calendar_today_rounded, size: 16, color: AppColors.primary),
+                        Icon(Icons.calendar_today_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 8),
                         Text('${_monthName(_selectedMonth)} $_selectedYear',
-                            style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: AppColors.primary)),
+                            style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                         const Spacer(),
                         GestureDetector(
                           onTap: () => _showFilterSheet(context),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.12),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: Text('Change', style: GoogleFonts.inter(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                            child: Text('Change', style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
                           ),
                         ),
                       ]),
@@ -252,7 +252,7 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Column(children: [
         Row(children: [
-          _StatCard(label: 'Employees', value: '$totalEmp', icon: Icons.people_alt_rounded, color: AppColors.primary, isDark: isDark),
+          _StatCard(label: 'Employees', value: '$totalEmp', icon: Icons.people_alt_rounded, color: Theme.of(context).colorScheme.primary, isDark: isDark),
           const SizedBox(width: 10),
           _StatCard(label: 'Processed', value: '$processed', icon: Icons.check_circle_outline, color: AppColors.success, isDark: isDark),
         ]),
@@ -260,7 +260,7 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
         Row(children: [
           _StatCard(label: 'Pending', value: '$pending', icon: Icons.pending_outlined, color: AppColors.warning, isDark: isDark),
           const SizedBox(width: 10),
-          _StatCard(label: 'Total Gross', value: '\$${totalGross.toStringAsFixed(0)}', icon: Icons.attach_money_rounded, color: AppColors.teal, isDark: isDark),
+          _StatCard(label: 'Total Gross', value: '\$${totalGross.toStringAsFixed(0)}', icon: Icons.attach_money_rounded, color: Theme.of(context).colorScheme.secondary, isDark: isDark),
         ]),
       ]),
     );
@@ -299,7 +299,7 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, padding: const EdgeInsets.symmetric(vertical: 14)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: const EdgeInsets.symmetric(vertical: 14)),
                 onPressed: () {
                   setState(() { _selectedMonth = tempMonth; _selectedYear = tempYear; });
                   Navigator.pop(ctx);
@@ -385,8 +385,8 @@ class _PayrollRunCard extends StatelessWidget {
         child: Row(children: [
           CircleAvatar(
             radius: 20,
-            backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-            child: Text(initials, style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 12)),
+            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+            child: Text(initials, style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary, fontSize: 12)),
           ),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

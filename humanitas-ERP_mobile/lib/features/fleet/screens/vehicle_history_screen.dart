@@ -442,7 +442,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen> wit
         height: 36,
         child: Tooltip(
           message: '${p.speed.toStringAsFixed(0)} km/h',
-          child: const Icon(Icons.local_shipping, color: AppColors.primary, size: 32),
+          child: Icon(Icons.local_shipping, color: Theme.of(context).colorScheme.primary, size: 32),
         ),
       ));
     }
@@ -630,7 +630,7 @@ class _SummaryCard extends StatelessWidget {
           padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              Icon(icon, size: 18, color: AppColors.primary),
+              Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -677,7 +677,7 @@ class _TimelineTab extends ConsumerWidget {
         _ => Icons.circle,
       };
 
-  Color _kindColor(String kind) => switch (kind) {
+  Color _kindColor(BuildContext context, String kind) => switch (kind) {
         'trip' => AppColors.success,
         'parking' => Colors.blue,
         'idle' => AppColors.warning,
@@ -685,7 +685,7 @@ class _TimelineTab extends ConsumerWidget {
         'charging' => Colors.green,
         'alert' => AppColors.error,
         'geofence' => Colors.purple,
-        'service' => AppColors.primaryDark,
+        'service' => Theme.of(context).colorScheme.onPrimaryContainer,
         'cost' => Colors.teal,
         'incident' => AppColors.error,
         _ => Colors.grey,
@@ -718,8 +718,8 @@ class _TimelineTab extends ConsumerWidget {
                 dense: true,
                 leading: CircleAvatar(
                   radius: 16,
-                  backgroundColor: _kindColor(item.kind).withValues(alpha: 0.15),
-                  child: Icon(_kindIcon(item.kind), size: 16, color: _kindColor(item.kind)),
+                  backgroundColor: _kindColor(context, item.kind).withValues(alpha: 0.15),
+                  child: Icon(_kindIcon(item.kind), size: 16, color: _kindColor(context, item.kind)),
                 ),
                 title: Text(item.title, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
                 subtitle: Text(

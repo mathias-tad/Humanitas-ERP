@@ -24,18 +24,18 @@ class NotificationsScreen extends ConsumerWidget {
     }
   }
 
-  Color _colorForType(String? type) {
+  Color _colorForType(BuildContext context, String? type) {
     switch (type?.toLowerCase()) {
       case 'leave':
-        return AppColors.teal;
+        return Theme.of(context).colorScheme.secondary;
       case 'payroll':
         return AppColors.success;
       case 'loan':
         return AppColors.warning;
       case 'attendance':
-        return AppColors.primary;
+        return Theme.of(context).colorScheme.primary;
       default:
-        return AppColors.primary;
+        return Theme.of(context).colorScheme.primary;
     }
   }
 
@@ -114,14 +114,14 @@ class NotificationsScreen extends ConsumerWidget {
               itemBuilder: (context, i) {
                 final item = notifications[i];
                 final icon = _iconForType(item.type);
-                final color = _colorForType(item.type);
+                final color = _colorForType(context, item.type);
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   color: item.isRead
                       ? (isDark ? AppColors.cardDark : AppColors.cardLight)
-                      : (isDark ? AppColors.surfaceDark : AppColors.primarySurface),
+                      : (isDark ? AppColors.surfaceDark : Theme.of(context).colorScheme.primaryContainer),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
                     onTap: () {
@@ -183,8 +183,8 @@ class NotificationsScreen extends ConsumerWidget {
                               margin: const EdgeInsets.only(left: 8, top: 4),
                               width: 8,
                               height: 8,
-                              decoration: const BoxDecoration(
-                                color: AppColors.primary,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.primary,
                                 shape: BoxShape.circle,
                               ),
                             ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/providers.dart';
 
 class HrSettingsScreen extends ConsumerStatefulWidget {
@@ -42,10 +41,10 @@ class _HrSettingsScreenState extends ConsumerState<HrSettingsScreen> {
                   margin: const EdgeInsets.only(right: 8),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    gradient: isActive ? const LinearGradient(colors: [AppColors.primary, Color(0xFFB8860B)]) : null,
+                    gradient: isActive ? LinearGradient(colors: [Theme.of(context).colorScheme.primary, Color(0xFFB8860B)]) : null,
                     color: isActive ? null : (isDark ? Colors.white10 : Colors.grey.shade100),
                     borderRadius: BorderRadius.circular(20),
-                    boxShadow: isActive ? [BoxShadow(color: AppColors.primary.withValues(alpha: 0.3), blurRadius: 6)] : [],
+                    boxShadow: isActive ? [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3), blurRadius: 6)] : [],
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(_tabs[i]['icon'] as IconData, size: 15, color: isActive ? Colors.white : (isDark ? Colors.white70 : Colors.black54)),
@@ -69,9 +68,11 @@ class _HrSettingsScreenState extends ConsumerState<HrSettingsScreen> {
   }
 }
 
-Widget _sectionHeader(String text) => Padding(
-  padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
-  child: Text(text, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary)),
+Widget _sectionHeader(String text) => Builder(
+  builder: (context) => Padding(
+    padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
+    child: Text(text, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+  ),
 );
 
 InputDecoration _inputDec(String label, {String? hint}) => InputDecoration(
@@ -80,12 +81,14 @@ InputDecoration _inputDec(String label, {String? hint}) => InputDecoration(
   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
 );
 
-Widget _saveButton(String label, bool saving, VoidCallback onPressed) => SizedBox(
-  width: double.infinity,
-  child: ElevatedButton(
-    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, padding: const EdgeInsets.symmetric(vertical: 14)),
-    onPressed: saving ? null : onPressed,
-    child: saving ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(label, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+Widget _saveButton(String label, bool saving, VoidCallback onPressed) => Builder(
+  builder: (context) => SizedBox(
+    width: double.infinity,
+    child: ElevatedButton(
+      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: const EdgeInsets.symmetric(vertical: 14)),
+      onPressed: saving ? null : onPressed,
+      child: saving ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(label, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+    ),
   ),
 );
 
@@ -177,12 +180,12 @@ class _HRTabState extends State<_HRTab> {
           const SizedBox(height: 10),
           TextField(controller: daysC, decoration: _inputDec('Days Per Year'), keyboardType: TextInputType.number),
           const SizedBox(height: 10),
-          SwitchListTile(title: const Text('Paid Leave'), value: isPaid, onChanged: (v) => setMS(() => isPaid = v), activeThumbColor: AppColors.primary),
+          SwitchListTile(title: const Text('Paid Leave'), value: isPaid, onChanged: (v) => setMS(() => isPaid = v), activeThumbColor: Theme.of(context).colorScheme.primary),
           const SizedBox(height: 16),
           Row(children: [
             Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
             const SizedBox(width: 12),
-            Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               onPressed: () {
                 if (nameC.text.trim().isEmpty) return;
                 final days = int.tryParse(daysC.text) ?? 0;
@@ -223,11 +226,11 @@ class _HRTabState extends State<_HRTab> {
         const SizedBox(width: 10),
         Expanded(child: TextField(controller: _waitForAbsentCtrl, decoration: _inputDec('Wait for Absent (min)'), keyboardType: TextInputType.number)),
       ]), const SizedBox(height: 10),
-      SwitchListTile(title: const Text('Mark Late Instead of Absent'), value: _markLateInsteadOfAbsent, onChanged: (v) => setState(() => _markLateInsteadOfAbsent = v), activeThumbColor: AppColors.primary),
+      SwitchListTile(title: const Text('Mark Late Instead of Absent'), value: _markLateInsteadOfAbsent, onChanged: (v) => setState(() => _markLateInsteadOfAbsent = v), activeThumbColor: Theme.of(context).colorScheme.primary),
       _sectionHeader('Work Days'),
       Wrap(spacing: 8, runSpacing: 8, children: _allDays.map((d) {
         final selected = _workDays.contains(d);
-        return FilterChip(label: Text(d.substring(0, 3)), selected: selected, selectedColor: AppColors.primary.withValues(alpha: 0.2), checkmarkColor: AppColors.primary,
+        return FilterChip(label: Text(d.substring(0, 3)), selected: selected, selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2), checkmarkColor: Theme.of(context).colorScheme.primary,
           onSelected: (v) => setState(() { if (v) { _workDays.add(d); } else { _workDays.remove(d); } }));
       }).toList()),
       _sectionHeader('Days in Month Mode'),
@@ -235,8 +238,8 @@ class _HRTabState extends State<_HRTab> {
         groupValue: _daysInMonthMode,
         onChanged: (v) { if (v != null) { setState(() => _daysInMonthMode = v); } },
         child: Column(children: [
-          RadioListTile<String>(title: const Text('Fixed 30'), value: 'FIXED_30', activeColor: AppColors.primary),
-          RadioListTile<String>(title: const Text('Actual'), value: 'ACTUAL', activeColor: AppColors.primary),
+          RadioListTile<String>(title: const Text('Fixed 30'), value: 'FIXED_30', activeColor: Theme.of(context).colorScheme.primary),
+          RadioListTile<String>(title: const Text('Actual'), value: 'ACTUAL', activeColor: Theme.of(context).colorScheme.primary),
         ]),
       ),
       _sectionHeader('Leave Accrual'),
@@ -261,7 +264,7 @@ class _HRTabState extends State<_HRTab> {
       CheckboxListTile(
         title: const Text('Allow Biometric (Fingerprint/Face/Palm)'),
         value: _allowedAttendanceMethods.contains('biometric'),
-        activeColor: AppColors.primary,
+        activeColor: Theme.of(context).colorScheme.primary,
         onChanged: (v) => setState(() {
           if (v == true) {
             if (!_allowedAttendanceMethods.contains('biometric')) _allowedAttendanceMethods.add('biometric');
@@ -273,7 +276,7 @@ class _HRTabState extends State<_HRTab> {
       CheckboxListTile(
         title: const Text('Allow QR Code Scan'),
         value: _allowedAttendanceMethods.contains('qr_code'),
-        activeColor: AppColors.primary,
+        activeColor: Theme.of(context).colorScheme.primary,
         onChanged: (v) => setState(() {
           if (v == true) {
             if (!_allowedAttendanceMethods.contains('qr_code')) _allowedAttendanceMethods.add('qr_code');
@@ -304,7 +307,7 @@ class _HRTabState extends State<_HRTab> {
 // ── Categories & Acting Info Tabs ───────────────────────────────────────────
 class _CategoriesTab extends StatelessWidget {
   @override Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(32), child: Card(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-    const Icon(Icons.category_outlined, size: 48, color: AppColors.primary), const SizedBox(height: 16),
+    Icon(Icons.category_outlined, size: 48, color: Theme.of(context).colorScheme.primary), const SizedBox(height: 16),
     Text('Employee Categories', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold)), const SizedBox(height: 12),
     Text('Employee categories and their payroll rules are managed from the web portal under Settings → Employee Categories.', style: GoogleFonts.inter(color: Colors.grey), textAlign: TextAlign.center),
   ])))));
@@ -312,7 +315,7 @@ class _CategoriesTab extends StatelessWidget {
 
 class _ActingTab extends StatelessWidget {
   @override Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(32), child: Card(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-    const Icon(Icons.swap_horiz_outlined, size: 48, color: AppColors.primary), const SizedBox(height: 16),
+    Icon(Icons.swap_horiz_outlined, size: 48, color: Theme.of(context).colorScheme.primary), const SizedBox(height: 16),
     Text('Acting Assignments', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold)), const SizedBox(height: 12),
     Text('Acting assignments allow employees to temporarily assume another role. This feature is available on the web portal under Settings → Acting Assignments.', style: GoogleFonts.inter(color: Colors.grey), textAlign: TextAlign.center),
   ])))));
@@ -420,7 +423,7 @@ class _PayrollTabState extends State<_PayrollTab> {
       Row(children: [
         Expanded(child: TextField(controller: _payrollRunDayCtrl, decoration: _inputDec('Payroll Run Day'), keyboardType: TextInputType.number)),
         const SizedBox(width: 10),
-        Expanded(child: SwitchListTile(title: const Text('Auto Payroll'), value: _autoPayroll, onChanged: (v) => setState(() => _autoPayroll = v), activeThumbColor: AppColors.primary)),
+        Expanded(child: SwitchListTile(title: const Text('Auto Payroll'), value: _autoPayroll, onChanged: (v) => setState(() => _autoPayroll = v), activeThumbColor: Theme.of(context).colorScheme.primary)),
       ]),
       _sectionHeader('Overtime Rates'),
       Row(children: [
@@ -438,8 +441,8 @@ class _PayrollTabState extends State<_PayrollTab> {
         const SizedBox(width: 10),
         Expanded(child: TextField(controller: _minOtDurationCtrl, decoration: _inputDec('Min OT (min)'), keyboardType: TextInputType.number)),
       ]), const SizedBox(height: 10),
-      SwitchListTile(title: const Text('OT Requires Approval'), value: _otRequiresApproval, onChanged: (v) => setState(() => _otRequiresApproval = v), activeThumbColor: AppColors.primary),
-      SwitchListTile(title: const Text('Allow Employee Loans'), value: _allowLoans, onChanged: (v) => setState(() => _allowLoans = v), activeThumbColor: AppColors.primary),
+      SwitchListTile(title: const Text('OT Requires Approval'), value: _otRequiresApproval, onChanged: (v) => setState(() => _otRequiresApproval = v), activeThumbColor: Theme.of(context).colorScheme.primary),
+      SwitchListTile(title: const Text('Allow Employee Loans'), value: _allowLoans, onChanged: (v) => setState(() => _allowLoans = v), activeThumbColor: Theme.of(context).colorScheme.primary),
       const SizedBox(height: 16), _saveButton('Save Payroll Settings', _saving, _save),
       const SizedBox(height: 20),
     ]);

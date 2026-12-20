@@ -185,7 +185,7 @@ class _WelcomeChecklistScreenState
                   ),
                   _buildChecklistCard(
                     icon: Icons.person_outline,
-                    iconColor: AppColors.primary,
+                    iconColor: Theme.of(context).colorScheme.primary,
                     title: 'Complete Your Profile',
                     subtitle:
                         'Fill in your personal details, emergency contacts, and profile picture.',
@@ -272,7 +272,7 @@ class _WelcomeChecklistScreenState
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.06),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
         border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
       ),
       child: Column(
@@ -306,7 +306,7 @@ class _WelcomeChecklistScreenState
               backgroundColor: Colors.grey.shade200,
               color: _completionProgress == 1.0
                   ? AppColors.success
-                  : AppColors.primary,
+                  : Theme.of(context).colorScheme.primary,
               minHeight: 8,
             ),
           ),
@@ -318,7 +318,7 @@ class _WelcomeChecklistScreenState
               fontWeight: FontWeight.w600,
               color: _completionProgress == 1.0
                   ? AppColors.success
-                  : AppColors.primary,
+                  : Theme.of(context).colorScheme.primary,
             ),
           ),
         ],

@@ -13,17 +13,17 @@ import 'withholding_certificate_detail_screen.dart';
 
 final _day = DateFormat.yMMMd();
 
-Color _stateColor(String state) => switch (state) {
+Color _stateColor(BuildContext context, String state) => switch (state) {
       'draft' => Colors.grey,
-      'confirmed' => AppColors.primary,
-      'sent' => AppColors.info,
+      'confirmed' => Theme.of(context).colorScheme.primary,
+      'sent' => Theme.of(context).colorScheme.secondary,
       'cancelled' => AppColors.error,
       _ => Colors.grey,
     };
 
-Color _eimsColor(String status) => switch (status) {
+Color _eimsColor(BuildContext context, String status) => switch (status) {
       'registered' => AppColors.success,
-      'ready' => AppColors.primary,
+      'ready' => Theme.of(context).colorScheme.primary,
       'pending' || 'queued' => AppColors.warning,
       'refused' || 'failed' => AppColors.error,
       _ => Colors.grey,
@@ -174,7 +174,7 @@ class _WithholdingCertificatesScreenState extends ConsumerState<WithholdingCerti
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                _StateBadge(label: certStateLabels[c.state] ?? c.state, color: _stateColor(c.state)),
+                                _StateBadge(label: certStateLabels[c.state] ?? c.state, color: _stateColor(context, c.state)),
                               ],
                             ),
                             subtitle: Column(
@@ -206,7 +206,7 @@ class _WithholdingCertificatesScreenState extends ConsumerState<WithholdingCerti
                             ),
                             trailing: _StateBadge(
                               label: certEimsLabels[c.eimsStatus] ?? c.eimsStatus,
-                              color: _eimsColor(c.eimsStatus),
+                              color: _eimsColor(context, c.eimsStatus),
                             ),
                             onTap: () => _open(c.id),
                           );

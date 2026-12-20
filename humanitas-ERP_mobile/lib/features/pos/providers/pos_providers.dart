@@ -32,6 +32,13 @@ final posCategoriesProvider = FutureProvider.autoDispose<List<PosCategory>>((ref
   return ref.watch(posRepositoryProvider).getCategories();
 });
 
+// ── Denominations ────────────────────────────────────────────────────────
+
+final posDenominationsProvider = FutureProvider.autoDispose
+    .family<List<Denomination>, String?>((ref, currencyCode) async {
+  return ref.watch(posRepositoryProvider).fetchDenominations(currencyCode: currencyCode);
+});
+
 // ── Sessions ─────────────────────────────────────────────────────────────────
 
 final currentSessionProvider = FutureProvider.autoDispose<PosSession?>((ref) async {

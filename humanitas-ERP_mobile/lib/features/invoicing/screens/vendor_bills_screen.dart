@@ -174,23 +174,52 @@ class _VendorBillDetailScreenState extends ConsumerState<VendorBillDetailScreen>
   Future<void> _editHeader(BillDetail d) async {
     final ref1 = TextEditingController(text: d.row.vendorReference ?? '');
     final wht = TextEditingController(text: d.amountWithholding == 0 ? '' : d.amountWithholding.toStringAsFixed(2));
+    // 'none' = no withholding, 'manual' = set amount by hand, rate id = use that rate
+    var rateChoice = d.withholdingRateId ?? (d.amountWithholding > 0 ? 'manual' : 'none');
+    final rates = await ref.read(withholdingRatesProvider.future);
+
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Bill details'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: ref1, maxLength: 100, decoration: const InputDecoration(labelText: "Bill reference (the vendor's invoice number)")),
-          TextField(controller: wht, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Tax withheld')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Bill details'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: ref1, maxLength: 100, decoration: const InputDecoration(labelText: "Bill reference (the vendor's invoice number)")),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: rates.any((r) => r.id == rateChoice) ? rateChoice : (['none', 'manual'].contains(rateChoice) ? rateChoice : 'none'),
+              decoration: const InputDecoration(labelText: 'Withholding rate'),
+              items: [
+                const DropdownMenuItem(value: 'none', child: Text('None')),
+                for (final r in rates) DropdownMenuItem(value: r.id, child: Text('${r.name} (${r.rate}%)')),
+                const DropdownMenuItem(value: 'manual', child: Text('Set amount by hand')),
+              ],
+              onChanged: (v) => setLocal(() => rateChoice = v ?? 'none'),
+            ),
+            if (rateChoice == 'manual') ...[
+              const SizedBox(height: 8),
+              TextField(controller: wht, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Tax withheld')),
+            ],
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+          ],
+        ),
       ),
     );
     if (ok != true || !mounted) return;
     await _run(
-      () => ref.read(vendorBillsRepositoryProvider).updateHeader(widget.id, vendorReference: ref1.text.trim(), withholding: double.tryParse(wht.text.trim()) ?? 0),
+      () {
+        if (rateChoice == 'none') {
+          return ref.read(vendorBillsRepositoryProvider).updateHeader(widget.id, vendorReference: ref1.text.trim(), clearRate: true);
+        } else if (rateChoice == 'manual') {
+          return ref.read(vendorBillsRepositoryProvider).updateHeader(widget.id, vendorReference: ref1.text.trim(), withholding: double.tryParse(wht.text.trim()) ?? 0);
+        } else {
+          return ref.read(vendorBillsRepositoryProvider).updateHeader(widget.id, vendorReference: ref1.text.trim(), withholdingRateId: rateChoice);
+        }
+      },
       'Saved',
     );
   }
@@ -223,7 +252,12 @@ class _VendorBillDetailScreenState extends ConsumerState<VendorBillDetailScreen>
     );
     if (ok != true || !mounted) return;
     final value = double.tryParse(amount.text.trim()) ?? 0;
-    await _run(() => ref.read(vendorBillsRepositoryProvider).registerPayment(widget.id, amount: value, mode: mode, reference: reference.text), 'Payment registered');
+    await _run(() async {
+      final result = await ref.read(vendorBillsRepositoryProvider).registerPayment(widget.id, amount: value, mode: mode, reference: reference.text);
+      if (result.warning != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.warning!), backgroundColor: Colors.orange, duration: const Duration(seconds: 5)));
+      }
+    }, 'Payment registered');
   }
 
   Future<void> _cancel() async {
@@ -270,7 +304,7 @@ class _VendorBillDetailScreenState extends ConsumerState<VendorBillDetailScreen>
                     Row(children: [
                       Expanded(child: Text(b.vendorReference == null ? 'No bill reference yet' : 'Bill reference ${b.vendorReference}',
                           style: TextStyle(color: b.vendorReference == null ? AppColors.warning : null))),
-                      if (canEdit) IconButton(tooltip: 'Edit the bill reference and tax withheld', icon: const Icon(Icons.edit_outlined), onPressed: _busy ? null : () => _editHeader(d)),
+                      if (canEdit) IconButton(tooltip: 'Edit the bill reference and withholding rate', icon: const Icon(Icons.edit_outlined), onPressed: _busy ? null : () => _editHeader(d)),
                     ]),
                     if (b.billDate != null) Text('Bill date ${_day.format(b.billDate!)}'),
                     if (b.dueDate != null) Text('Due ${_day.format(b.dueDate!)}${b.daysOverdue > 0 ? ' (${b.daysOverdue} days overdue)' : ''}'),
@@ -314,7 +348,7 @@ class _VendorBillDetailScreenState extends ConsumerState<VendorBillDetailScreen>
               _Total('Untaxed amount', money(d.amountUntaxed)),
               _Total('Tax', money(d.amountTax)),
               _Total('Total', '${money(b.amountTotal)} ${b.currency}', bold: true),
-              if (d.amountWithholding > 0) _Total('Tax withheld', '− ${money(d.amountWithholding)}'),
+              if (d.amountWithholding > 0) _Total(d.withholdingRate != null ? 'Tax withheld (${d.withholdingRate!.name})' : 'Tax withheld', '− ${money(d.amountWithholding)}'),
               _Total('To pay the vendor', money(d.amountDue)),
               if (b.state == 'posted') _Total('Still to pay', '${money(b.amountResidual)} ${b.currency}', bold: true),
               if (d.payments.isNotEmpty) ...[

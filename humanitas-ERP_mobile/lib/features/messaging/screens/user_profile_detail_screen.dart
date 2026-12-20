@@ -49,7 +49,7 @@ class UserProfileDetailScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      AppColors.primary.withValues(alpha: 0.8),
+                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
                       isDark ? const Color(0xFF1A1A2E) : const Color(0xFFF5F5F5),
                     ],
                     begin: Alignment.topCenter,
@@ -70,13 +70,13 @@ class UserProfileDetailScreen extends StatelessWidget {
                         child: CircleAvatar(
                           radius: 52,
                           backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl!) : null,
-                          backgroundColor: AppColors.primary.withValues(alpha: 0.2),
+                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                           child: avatarUrl == null
                               ? Text(initials,
                                   style: GoogleFonts.inter(
                                       fontSize: 38,
                                       fontWeight: FontWeight.bold,
-                                      color: AppColors.primary))
+                                      color: Theme.of(context).colorScheme.primary))
                               : null,
                         ),
                       ),
@@ -128,7 +128,7 @@ class UserProfileDetailScreen extends StatelessWidget {
                     width: double.infinity,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
@@ -188,7 +188,7 @@ class _InfoTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.primary, size: 20),
+          Icon(icon, color: Theme.of(context).colorScheme.primary, size: 20),
           const SizedBox(width: 14),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,

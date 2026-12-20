@@ -199,7 +199,7 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                  borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                 ),
               ),
             ),
@@ -215,17 +215,17 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   alignment: Alignment.centerLeft,
                   child: Chip(
-                    avatar: const Icon(Icons.lock_outline_rounded, size: 14, color: AppColors.primary),
+                    avatar: Icon(Icons.lock_outline_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                     label: Text(
                       'Department: $userDept',
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                    side: BorderSide(color: AppColors.primary.withValues(alpha: 0.3)),
+                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                    side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                   ),
                 );
               }
@@ -259,7 +259,7 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
                           ),
                         ),
                         selected: isSelected,
-                        selectedColor: AppColors.primary,
+                        selectedColor: Theme.of(context).colorScheme.primary,
                         checkmarkColor: Colors.white,
                         backgroundColor: isDark ? AppColors.cardDark : Colors.grey.shade100,
                         onSelected: (_) => setState(() => _selectedDept = dept),
@@ -427,7 +427,7 @@ class _UserRosterCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
           color: hasPattern
-              ? AppColors.primary.withValues(alpha: 0.4)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)
               : (isDark ? AppColors.borderDark : AppColors.borderLight),
           width: hasPattern ? 1.2 : 0.8,
         ),
@@ -472,7 +472,7 @@ class _UserRosterCard extends StatelessWidget {
                       Icon(
                         hasPattern ? Icons.event_repeat_rounded : Icons.schedule_rounded,
                         size: 13,
-                        color: hasPattern ? AppColors.primary : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                        color: hasPattern ? Theme.of(context).colorScheme.primary : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
                       ),
                       const SizedBox(width: 4),
                       Flexible(
@@ -481,7 +481,7 @@ class _UserRosterCard extends StatelessWidget {
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
-                            color: hasPattern ? AppColors.primary : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                            color: hasPattern ? Theme.of(context).colorScheme.primary : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -524,7 +524,7 @@ class _UserRosterCard extends StatelessWidget {
                 _ActionIconButton(
                   icon: Icons.edit_calendar_rounded,
                   tooltip: 'Assign Shift Pattern',
-                  color: AppColors.primary,
+                  color: Theme.of(context).colorScheme.primary,
                   onTap: onAssign,
                 ),
                 if (onRemove != null) ...[
@@ -598,19 +598,19 @@ class _AvatarWidget extends StatelessWidget {
         radius: 24,
         backgroundImage: NetworkImage(user.avatarUrl!),
         onBackgroundImageError: (_, _) {},
-        backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
         child: null,
       );
     }
     return CircleAvatar(
       radius: 24,
-      backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
       child: Text(
         _initials,
         style: GoogleFonts.inter(
           fontSize: 14,
           fontWeight: FontWeight.w700,
-          color: AppColors.primary,
+          color: Theme.of(context).colorScheme.primary,
         ),
       ),
     );
@@ -676,7 +676,7 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
       lastDate: now.add(const Duration(days: 365)),
       builder: (ctx, child) => Theme(
         data: Theme.of(ctx).copyWith(
-          colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary),
+          colorScheme: ColorScheme.fromSeed(seedColor: Theme.of(context).colorScheme.primary),
         ),
         child: child!,
       ),
@@ -928,7 +928,7 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
                           height: 24,
                           child: Checkbox(
                             value: _autoRotate,
-                            activeColor: AppColors.primary,
+                            activeColor: Theme.of(context).colorScheme.primary,
                             onChanged: (v) => setState(() => _autoRotate = v ?? true),
                           ),
                         ),
@@ -970,11 +970,11 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                             decoration: BoxDecoration(
                               color: selected
-                                  ? AppColors.primary
+                                  ? Theme.of(context).colorScheme.primary
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: selected ? AppColors.primary : borderColor,
+                                color: selected ? Theme.of(context).colorScheme.primary : borderColor,
                                 width: 1.5,
                               ),
                             ),
@@ -1016,7 +1016,7 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
                 height: 48,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     elevation: 0,
@@ -1049,7 +1049,7 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
                 height: 48,
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.primary),
+                    side: BorderSide(color: Theme.of(context).colorScheme.primary),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: _isSubmitting ? null : () => Navigator.pop(context),
@@ -1058,7 +1058,7 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
                     style: GoogleFonts.inter(
                       fontWeight: FontWeight.w600,
                       fontSize: 15,
-                      color: AppColors.primary,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
@@ -1093,7 +1093,7 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),

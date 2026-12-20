@@ -66,7 +66,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
             child: Text('Cancel', style: GoogleFonts.inter()),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             onPressed: () async {
               if (nameCtrl.text.trim().isEmpty) return;
               Navigator.pop(ctx);
@@ -138,7 +138,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
         ),
         actions: [
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             onPressed: () => Navigator.pop(ctx),
             child: Text('I\'ve saved it', style: GoogleFonts.inter(color: Colors.white)),
           ),
@@ -228,7 +228,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
                             dense: true,
                             title: Text(event, style: GoogleFonts.inter(fontSize: 13)),
                             value: selectedEvents.contains(event),
-                            activeColor: AppColors.primary,
+                            activeColor: Theme.of(context).colorScheme.primary,
                             controlAffinity: ListTileControlAffinity.leading,
                             onChanged: (v) {
                               setModalState(() {
@@ -243,7 +243,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
                       const SizedBox(height: 20),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           minimumSize: const Size(double.infinity, 48),
                         ),
                         onPressed: () async {
@@ -337,9 +337,9 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppColors.primary,
+          labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: Colors.grey.shade600,
-          indicatorColor: AppColors.primary,
+          indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: const [
             Tab(icon: Icon(Icons.key, size: 18), text: 'API Keys'),
             Tab(icon: Icon(Icons.webhook, size: 18), text: 'Webhooks'),
@@ -348,7 +348,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
       ),
       floatingActionButton: _hasManagePermission()
           ? FloatingActionButton.extended(
-              backgroundColor: AppColors.primary,
+              backgroundColor: Theme.of(context).colorScheme.primary,
               onPressed: () {
                 if (_tabController.index == 0) {
                   _showCreateKeyDialog();
@@ -447,7 +447,7 @@ class _ApiKeysTab extends ConsumerWidget {
                         Icon(
                           Icons.vpn_key,
                           size: 18,
-                          color: isRevoked ? Colors.grey : AppColors.primary,
+                          color: isRevoked ? Colors.grey : Theme.of(context).colorScheme.primary,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -678,12 +678,12 @@ class _WebhooksTab extends ConsumerWidget {
                       children: wh.events.map((event) => Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.08),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           event,
-                          style: GoogleFonts.inter(fontSize: 10, color: AppColors.primary, fontWeight: FontWeight.w600),
+                          style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                         ),
                       )).toList(),
                     ),

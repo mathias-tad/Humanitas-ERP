@@ -145,7 +145,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                     _StatCard(
                       label: 'Total',
                       value: '${devices.length}',
-                      color: AppColors.primary,
+                      color: Theme.of(context).colorScheme.primary,
                       icon: Icons.devices_rounded,
                     ),
                     const SizedBox(width: 8),

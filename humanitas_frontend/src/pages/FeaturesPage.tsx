@@ -71,7 +71,8 @@ export default function FeaturesPage() {
                 "Perpetual inventory valuation: stock moves post to Inventory, Cost of goods sold and Goods received not yet billed at their FIFO, AVCO or standard cost, with an opening stock entry and a ledger-to-stock check",
                 "Bank reconciliation: import any bank's CSV statement, match its lines with payments (suggestions and sure automatic matches), post bank fees and interest, confirm balanced statements, and see books vs bank with the outstanding payments, on web & mobile",
                 "Ledger protected by the database: balanced entries only, posted entries corrected by reversal, locked periods",
-                "Withholding certificates: auto-created on first vendor bill payment when withholding applies (Proclamation 1395/2025, 3% domestic, goods >= ETB 20,000, services >= ETB 10,000); one certificate per bill, MoR sending manual"
+                "Withholding certificates: auto-created on first vendor bill payment when withholding applies (Proclamation 1395/2025, 3% domestic, goods >= ETB 20,000, services >= ETB 10,000); one certificate per bill, MoR sending manual",
+                "Withholding rate selection on vendor bills: pick from active rates or set amount by hand, server computes from the rate and line totals (goods/services thresholds apply)"
             ]
         },
         {
@@ -235,7 +236,13 @@ export default function FeaturesPage() {
                 "POS-Invoicing bridge: paid orders auto-create posted invoices; refunds auto-create credit notes; same Python tax engine as Invoicing ensures totals match to the cent",
                 "POS-Inventory bridge: paid orders auto-create stock deliveries from the terminal's warehouse; refunds auto-create stock returns",
                 "Bridge status per order (pending/done/failed) with retry; session cannot close while bridges are incomplete",
-                "Configurable POS categories: color-coded touch buttons, parent-child hierarchies, sort order, and image support"
+                "Configurable POS categories: color-coded touch buttons, parent-child hierarchies, sort order, and image support",
+                "Receipt printing from the browser (80mm and 58mm thermal layout per terminal), company info, lines, taxes, payments, MoR IRN and QR code; mobile shares as PDF",
+                "Denomination counter for cash counting at session open and close (per-currency notes and coins grid with running total)",
+                "Blind close: cashier counts cash without seeing the expected balance; variance visible only to report viewers",
+                "CSV export for Transactions, Z-Reports and Reports (server-side, company/branch scoped)",
+                "Z-report printable layout (browser @media print)",
+                "Quick create customer at checkout using the shared customer field of Sales and Invoicing"
             ]
         },
         {
@@ -748,7 +755,8 @@ export default function FeaturesPage() {
                 "GPS geofenced mobile clock-in/out with offline punch queue synchronization",
                 "Field sales, mobile warehouse barcode scanning, and receipt generation",
                 "Administrative controls: approvals, live terminal monitoring, and roster management",
-                "Zero-regression testing policy with automated flutter test & riverpod state validation"
+                "Zero-regression testing policy with automated flutter test & riverpod state validation",
+                "White-label tenant brand colour from Settings -> Appearance synced across web and mobile (cached offline)"
             ]
         }
     ];

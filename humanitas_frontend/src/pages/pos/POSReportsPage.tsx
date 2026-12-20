@@ -18,6 +18,7 @@ import {
   useTopProducts,
   useHourlySales,
   useDiscountAudit,
+  downloadPosSalesCsv,
   type ReportFilters,
 } from '@/hooks/usePOS';
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -47,8 +48,13 @@ export default function POSReportsPage() {
   const { data: hourlySales, isLoading: hourlyLoading } = useHourlySales(filters);
   const { data: discountAudit, isLoading: discountLoading } = useDiscountAudit(filters);
 
-  const exportCsv = () => {
-    toast.info('CSV export coming soon');
+  const exportCsv = async () => {
+    try {
+      await downloadPosSalesCsv(filters);
+      toast.success('CSV exported');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Export failed');
+    }
   };
 
   useShortcuts([

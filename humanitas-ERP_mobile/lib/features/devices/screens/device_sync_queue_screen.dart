@@ -125,7 +125,7 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
     switch (state) {
       case 'done': return AppColors.success;
       case 'failed': return AppColors.error;
-      case 'sent': return AppColors.info;
+      case 'sent': return Theme.of(context).colorScheme.secondary;
       case 'waiting': return AppColors.warning;
       default: return Colors.grey;
     }

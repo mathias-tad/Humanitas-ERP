@@ -86,7 +86,7 @@ export const MetricTrendChart: React.FC<MetricTrendChartProps> = ({
                 borderColor: "var(--border)",
                 borderRadius: "0.5rem",
                 fontSize: "12px",
-                boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                boxShadow: "var(--shadow-md)",
               }}
               formatter={(val: any, name: any) => [
                 `${valuePrefix}${Number(val).toLocaleString()}${valueSuffix}`,

@@ -99,7 +99,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             ),
           ],
           bottom: TabBar(
-            indicatorColor: AppColors.primary,
+            indicatorColor: Theme.of(context).colorScheme.primary,
             labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
             unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.normal, fontSize: 14),
             tabs: const [
@@ -131,7 +131,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         floatingActionButton: FloatingActionButton(
           tooltip: 'Add',
           onPressed: () => _showCreateDialog(context),
-          backgroundColor: AppColors.primary,
+          backgroundColor: Theme.of(context).colorScheme.primary,
           child: const Icon(Icons.add, color: Colors.white),
         ),
       ),
@@ -147,7 +147,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               child: _buildStatTile(
                 title: 'Report Count',
                 value: stats.reportCount.toString(),
-                color: AppColors.primary,
+                color: Theme.of(context).colorScheme.primary,
                 icon: Icons.receipt_long_outlined,
               ),
             ),
@@ -440,7 +440,7 @@ class _MyClaimsTab extends ConsumerWidget {
                         style: GoogleFonts.inter(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ],
@@ -577,11 +577,11 @@ class _ApprovalsTab extends ConsumerWidget {
                   child: Row(
                     children: [
                       CircleAvatar(
-                        backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         child: Text(
                           _getInitials(displayName),
                           style: GoogleFonts.inter(
-                            color: AppColors.primary,
+                            color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -613,7 +613,7 @@ class _ApprovalsTab extends ConsumerWidget {
                               style: GoogleFonts.inter(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                           ],

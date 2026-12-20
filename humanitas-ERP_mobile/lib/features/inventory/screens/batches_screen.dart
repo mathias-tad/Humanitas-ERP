@@ -61,7 +61,7 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
                           for (final b in rows)
                             Card(
                               child: ListTile(
-                                leading: Icon(b.kind == 'wave' ? Icons.waves : Icons.layers_outlined, color: AppColors.primary),
+                                leading: Icon(b.kind == 'wave' ? Icons.waves : Icons.layers_outlined, color: Theme.of(context).colorScheme.primary),
                                 title: Text(b.name),
                                 subtitle: Text('${b.operation}\n${b.progress}${b.responsibleName != null ? ' · ${b.responsibleName}' : ''}'),
                                 isThreeLine: true,

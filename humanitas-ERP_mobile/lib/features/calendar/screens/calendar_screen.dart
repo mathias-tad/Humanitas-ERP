@@ -64,7 +64,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.today, color: AppColors.primary, size: 20),
+            icon: Icon(Icons.today, color: Theme.of(context).colorScheme.primary, size: 20),
             tooltip: 'Today',
             onPressed: () => notifier.goToToday(),
           ),
@@ -75,7 +75,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
           if (canCreate)
             IconButton(
-              icon: const Icon(Icons.add, color: AppColors.primary, size: 22),
+              icon: Icon(Icons.add, color: Theme.of(context).colorScheme.primary, size: 22),
               tooltip: 'New Event',
               onPressed: () => _showCreateEventBottomSheet(context, state.selectedDate),
             ),
@@ -135,10 +135,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : AppColors.cardDark,
+                color: isSelected ? Theme.of(context).colorScheme.primary : AppColors.cardDark,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isSelected ? AppColors.primary : AppColors.borderDark,
+                  color: isSelected ? Theme.of(context).colorScheme.primary : AppColors.borderDark,
                 ),
               ),
               child: Center(
@@ -253,16 +253,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     margin: const EdgeInsets.all(1.5),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? AppColors.primary.withValues(alpha: 0.15)
+                          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                           : isToday
                               ? AppColors.surfaceDark
                               : Colors.transparent,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: isSelected
-                            ? AppColors.primary
+                            ? Theme.of(context).colorScheme.primary
                             : isToday
-                                ? AppColors.primary.withValues(alpha: 0.4)
+                                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)
                                 : Colors.transparent,
                         width: isSelected ? 1.5 : 1,
                       ),
@@ -275,7 +275,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           height: 22,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: isToday ? AppColors.primary : Colors.transparent,
+                            color: isToday ? Theme.of(context).colorScheme.primary : Colors.transparent,
                           ),
                           child: Center(
                             child: Text(
@@ -284,7 +284,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                 color: isToday
                                     ? AppColors.backgroundDark
                                     : isSelected
-                                        ? AppColors.primary
+                                        ? Theme.of(context).colorScheme.primary
                                         : AppColors.textPrimaryDark,
                                 fontSize: 12,
                                 fontWeight: isToday || isSelected ? FontWeight.bold : FontWeight.w500,
@@ -324,8 +324,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final dateStr = DateFormat('EEEE, MMMM d, yyyy').format(state.selectedDate);
 
     if (state.isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      return Center(
+        child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
       );
     }
 
@@ -492,7 +492,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           notifier.resetSources();
                           Navigator.pop(context);
                         },
-                        child: const Text('Reset All', style: TextStyle(color: AppColors.primary, fontSize: 12)),
+                        child: Text('Reset All', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 12)),
                       ),
                     ],
                   ),
@@ -509,7 +509,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         return CheckboxListTile(
                           title: Text(label, style: GoogleFonts.inter(color: AppColors.textPrimaryDark, fontSize: 13)),
                           value: isChecked,
-                          activeColor: AppColors.primary,
+                          activeColor: Theme.of(context).colorScheme.primary,
                           checkColor: AppColors.backgroundDark,
                           onChanged: (_) {
                             notifier.toggleSource(srcId);
@@ -582,7 +582,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(Icons.schedule, size: 14, color: AppColors.primary),
+                  Icon(Icons.schedule, size: 14, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 6),
                   Text(
                     ev.formattedTime,
@@ -703,7 +703,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       children: [
                         Checkbox(
                           value: allDay,
-                          activeColor: AppColors.primary,
+                          activeColor: Theme.of(context).colorScheme.primary,
                           checkColor: AppColors.backgroundDark,
                           onChanged: (val) {
                             setModalState(() => allDay = val ?? false);
@@ -761,7 +761,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       width: double.infinity,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: AppColors.backgroundDark,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),

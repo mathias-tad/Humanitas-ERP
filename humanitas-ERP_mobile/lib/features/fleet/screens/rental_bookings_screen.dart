@@ -107,12 +107,12 @@ class RentalBookingsScreen extends ConsumerWidget {
   }
 }
 
-Color _statusColor(String status) {
+Color _statusColor(BuildContext context, String status) {
   return switch (status) {
     'draft' => Colors.grey,
     'confirmed' => Colors.blue,
     'checked_out' => AppColors.warning,
-    'checked_in' => AppColors.teal,
+    'checked_in' => Theme.of(context).colorScheme.secondary,
     'completed' => AppColors.success,
     'cancelled' => AppColors.error,
     _ => Colors.grey,
@@ -129,7 +129,7 @@ class _BookingCard extends StatelessWidget {
     final dateFormat = DateFormat('dd MMM yyyy');
     final startStr = booking.startDate != null ? dateFormat.format(booking.startDate!) : '-';
     final endStr = booking.endDate != null ? dateFormat.format(booking.endDate!) : '-';
-    final color = _statusColor(booking.status);
+    final color = _statusColor(context, booking.status);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -143,7 +143,7 @@ class _BookingCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.car_rental, color: AppColors.primary, size: 20),
+                  Icon(Icons.car_rental, color: Theme.of(context).colorScheme.primary, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -185,7 +185,7 @@ class _BookingCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   'Deposit: ETB ${fmt.format(booking.depositAmount)}',
-                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.primary),
+                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.primary),
                 ),
               ],
             ],
@@ -220,7 +220,7 @@ class _BookingCard extends StatelessWidget {
                     icon: const Icon(Icons.checklist),
                     label: const Text('Inspect'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                     ),
                     onPressed: () {

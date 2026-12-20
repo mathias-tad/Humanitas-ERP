@@ -1,53 +1,80 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
+import 'color_converter.dart';
 
 class AppTheme {
+  static const Color defaultPrimary = AppColors.primary;
+  static const Color defaultOnPrimary = Color(0xFF1A1200);
+  static const double defaultRadius = 12.0;
+
   // ── Text Themes ──────────────────────────────────────────────
   static TextTheme _buildTextTheme(Color primary, Color secondary) {
     return GoogleFonts.interTextTheme().copyWith(
-      displayLarge:  GoogleFonts.inter(color: primary, fontWeight: FontWeight.w700),
+      displayLarge: GoogleFonts.inter(color: primary, fontWeight: FontWeight.w700),
       displayMedium: GoogleFonts.inter(color: primary, fontWeight: FontWeight.w700),
       headlineLarge: GoogleFonts.inter(color: primary, fontWeight: FontWeight.w700),
-      headlineMedium:GoogleFonts.inter(color: primary, fontWeight: FontWeight.w600),
+      headlineMedium: GoogleFonts.inter(color: primary, fontWeight: FontWeight.w600),
       headlineSmall: GoogleFonts.inter(color: primary, fontWeight: FontWeight.w600),
-      titleLarge:    GoogleFonts.inter(color: primary, fontWeight: FontWeight.w600),
-      titleMedium:   GoogleFonts.inter(color: primary, fontWeight: FontWeight.w500),
-      titleSmall:    GoogleFonts.inter(color: primary, fontWeight: FontWeight.w500),
-      bodyLarge:     GoogleFonts.inter(color: primary),
-      bodyMedium:    GoogleFonts.inter(color: primary),
-      bodySmall:     GoogleFonts.inter(color: secondary),
-      labelLarge:    GoogleFonts.inter(color: primary, fontWeight: FontWeight.w600),
-      labelMedium:   GoogleFonts.inter(color: secondary),
-      labelSmall:    GoogleFonts.inter(color: secondary),
+      titleLarge: GoogleFonts.inter(color: primary, fontWeight: FontWeight.w600),
+      titleMedium: GoogleFonts.inter(color: primary, fontWeight: FontWeight.w500),
+      titleSmall: GoogleFonts.inter(color: primary, fontWeight: FontWeight.w500),
+      bodyLarge: GoogleFonts.inter(color: primary),
+      bodyMedium: GoogleFonts.inter(color: primary),
+      bodySmall: GoogleFonts.inter(color: secondary),
+      labelLarge: GoogleFonts.inter(color: primary, fontWeight: FontWeight.w600),
+      labelMedium: GoogleFonts.inter(color: secondary),
+      labelSmall: GoogleFonts.inter(color: secondary),
     );
   }
 
+  static ThemeData get lightTheme => buildLightTheme();
+  static ThemeData get darkTheme => buildDarkTheme();
+
   // ── Light Theme ──────────────────────────────────────────────
-  static ThemeData get lightTheme {
+  static ThemeData buildLightTheme({
+    Color? primary,
+    Color? onPrimary,
+    double? radius,
+  }) {
+    final effectivePrimary = primary ?? defaultPrimary;
+    final effectiveOnPrimary =
+        onPrimary ?? (primary != null ? contrastingOnColor(primary) : defaultOnPrimary);
+    final effectiveRadius = (radius ?? defaultRadius).clamp(4.0, 24.0);
+    final primaryContainer =
+        Color.lerp(effectivePrimary, AppColors.surfaceLight, 0.85) ?? AppColors.primarySurface;
+    final onPrimaryContainer =
+        Color.lerp(effectivePrimary, Colors.black, 0.45) ?? AppColors.primaryDark;
+
     final textTheme = _buildTextTheme(
       AppColors.textPrimaryLight,
       AppColors.textSecondaryLight,
+    );
+
+    final seeded = ColorScheme.fromSeed(
+      seedColor: effectivePrimary,
+      brightness: Brightness.light,
+    ).copyWith(
+      primary: effectivePrimary,
+      onPrimary: effectiveOnPrimary,
+      primaryContainer: primaryContainer,
+      onPrimaryContainer: onPrimaryContainer,
+      secondary: AppColors.teal,
+      onSecondary: Colors.white,
+      surface: AppColors.surfaceLight,
+      onSurface: AppColors.textPrimaryLight,
+      error: AppColors.error,
+      onError: Colors.white,
+      outline: AppColors.borderLight,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       textTheme: textTheme,
-      primaryColor: AppColors.primary,
+      primaryColor: effectivePrimary,
       scaffoldBackgroundColor: AppColors.backgroundLight,
-
-      colorScheme: const ColorScheme.light(
-        primary:       AppColors.primary,
-        onPrimary:     Color(0xFF1A1200),
-        secondary:     AppColors.teal,
-        onSecondary:   Colors.white,
-        surface:       AppColors.surfaceLight,
-        onSurface:     AppColors.textPrimaryLight,
-        error:         AppColors.error,
-        onError:       Colors.white,
-        outline:       AppColors.borderLight,
-      ),
+      colorScheme: seeded,
 
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.surfaceLight,
@@ -67,20 +94,20 @@ class AppTheme {
         color: AppColors.cardLight,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(effectiveRadius + 4),
           side: const BorderSide(color: AppColors.borderLight, width: 1),
         ),
       ),
 
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: const Color(0xFF1A1200),
+          backgroundColor: effectivePrimary,
+          foregroundColor: effectiveOnPrimary,
           minimumSize: const Size(double.infinity, 52),
           elevation: 2,
-          shadowColor: AppColors.primary.withValues(alpha: 0.4),
+          shadowColor: effectivePrimary.withValues(alpha: 0.4),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(effectiveRadius),
           ),
           textStyle: GoogleFonts.inter(
             fontSize: 16,
@@ -90,19 +117,38 @@ class AppTheme {
         ),
       ),
 
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: effectivePrimary,
+          foregroundColor: effectiveOnPrimary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(effectiveRadius),
+          ),
+        ),
+      ),
+
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary,
+          foregroundColor: effectivePrimary,
           minimumSize: const Size(double.infinity, 52),
-          side: const BorderSide(color: AppColors.primary, width: 1.5),
+          side: BorderSide(color: effectivePrimary, width: 1.5),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(effectiveRadius),
           ),
           textStyle: GoogleFonts.inter(
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
         ),
+      ),
+
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: effectivePrimary,
+        foregroundColor: effectiveOnPrimary,
+      ),
+
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: effectivePrimary,
       ),
 
       inputDecorationTheme: InputDecorationTheme(
@@ -112,23 +158,23 @@ class AppTheme {
         labelStyle: GoogleFonts.inter(color: AppColors.textSecondaryLight),
         hintStyle: GoogleFonts.inter(color: AppColors.textSecondaryLight.withValues(alpha: 0.6)),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(effectiveRadius),
           borderSide: const BorderSide(color: AppColors.borderLight),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(effectiveRadius),
           borderSide: const BorderSide(color: AppColors.borderLight),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+          borderRadius: BorderRadius.circular(effectiveRadius),
+          borderSide: BorderSide(color: effectivePrimary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(effectiveRadius),
           borderSide: const BorderSide(color: AppColors.error),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(effectiveRadius),
           borderSide: const BorderSide(color: AppColors.error, width: 2),
         ),
         prefixIconColor: AppColors.textSecondaryLight,
@@ -137,7 +183,7 @@ class AppTheme {
 
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: AppColors.surfaceLight,
-        selectedItemColor: AppColors.primary,
+        selectedItemColor: effectivePrimary,
         unselectedItemColor: AppColors.textSecondaryLight,
         elevation: 8,
         type: BottomNavigationBarType.fixed,
@@ -146,8 +192,8 @@ class AppTheme {
       ),
 
       chipTheme: ChipThemeData(
-        backgroundColor: AppColors.primarySurface,
-        labelStyle: GoogleFonts.inter(color: AppColors.primaryDark, fontWeight: FontWeight.w500),
+        backgroundColor: primaryContainer,
+        labelStyle: GoogleFonts.inter(color: onPrimaryContainer, fontWeight: FontWeight.w500),
         side: const BorderSide(color: AppColors.borderLight),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
@@ -160,30 +206,49 @@ class AppTheme {
   }
 
   // ── Dark Theme ───────────────────────────────────────────────
-  static ThemeData get darkTheme {
+  static ThemeData buildDarkTheme({
+    Color? primary,
+    Color? onPrimary,
+    double? radius,
+  }) {
+    final effectivePrimary = primary ?? defaultPrimary;
+    final effectiveOnPrimary =
+        onPrimary ?? (primary != null ? contrastingOnColor(primary) : defaultOnPrimary);
+    final effectiveRadius = (radius ?? defaultRadius).clamp(4.0, 24.0);
+    final primaryContainer =
+        Color.lerp(effectivePrimary, AppColors.surfaceDark, 0.72) ?? AppColors.borderDark;
+    final onPrimaryContainer =
+        Color.lerp(effectivePrimary, Colors.white, 0.45) ?? AppColors.primaryLight;
+
     final textTheme = _buildTextTheme(
       AppColors.textPrimaryDark,
       AppColors.textSecondaryDark,
+    );
+
+    final seeded = ColorScheme.fromSeed(
+      seedColor: effectivePrimary,
+      brightness: Brightness.dark,
+    ).copyWith(
+      primary: effectivePrimary,
+      onPrimary: effectiveOnPrimary,
+      primaryContainer: primaryContainer,
+      onPrimaryContainer: onPrimaryContainer,
+      secondary: AppColors.teal,
+      onSecondary: Colors.white,
+      surface: AppColors.surfaceDark,
+      onSurface: AppColors.textPrimaryDark,
+      error: AppColors.error,
+      onError: Colors.white,
+      outline: AppColors.borderDark,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       textTheme: textTheme,
-      primaryColor: AppColors.primary,
+      primaryColor: effectivePrimary,
       scaffoldBackgroundColor: AppColors.backgroundDark,
-
-      colorScheme: const ColorScheme.dark(
-        primary:       AppColors.primary,
-        onPrimary:     Color(0xFF1A1200),
-        secondary:     AppColors.teal,
-        onSecondary:   Colors.white,
-        surface:       AppColors.surfaceDark,
-        onSurface:     AppColors.textPrimaryDark,
-        error:         AppColors.error,
-        onError:       Colors.white,
-        outline:       AppColors.borderDark,
-      ),
+      colorScheme: seeded,
 
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.surfaceDark,
@@ -203,20 +268,20 @@ class AppTheme {
         color: AppColors.cardDark,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(effectiveRadius + 4),
           side: const BorderSide(color: AppColors.borderDark, width: 1),
         ),
       ),
 
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: const Color(0xFF1A1200),
+          backgroundColor: effectivePrimary,
+          foregroundColor: effectiveOnPrimary,
           minimumSize: const Size(double.infinity, 52),
           elevation: 4,
-          shadowColor: AppColors.primary.withValues(alpha: 0.5),
+          shadowColor: effectivePrimary.withValues(alpha: 0.5),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(effectiveRadius),
           ),
           textStyle: GoogleFonts.inter(
             fontSize: 16,
@@ -226,16 +291,35 @@ class AppTheme {
         ),
       ),
 
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: effectivePrimary,
+          foregroundColor: effectiveOnPrimary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(effectiveRadius),
+          ),
+        ),
+      ),
+
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary,
+          foregroundColor: effectivePrimary,
           minimumSize: const Size(double.infinity, 52),
-          side: const BorderSide(color: AppColors.primary, width: 1.5),
+          side: BorderSide(color: effectivePrimary, width: 1.5),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(effectiveRadius),
           ),
           textStyle: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600),
         ),
+      ),
+
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: effectivePrimary,
+        foregroundColor: effectiveOnPrimary,
+      ),
+
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: effectivePrimary,
       ),
 
       inputDecorationTheme: InputDecorationTheme(
@@ -245,23 +329,23 @@ class AppTheme {
         labelStyle: GoogleFonts.inter(color: AppColors.textSecondaryDark),
         hintStyle: GoogleFonts.inter(color: AppColors.textSecondaryDark.withValues(alpha: 0.6)),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(effectiveRadius),
           borderSide: const BorderSide(color: AppColors.borderDark),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(effectiveRadius),
           borderSide: const BorderSide(color: AppColors.borderDark),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+          borderRadius: BorderRadius.circular(effectiveRadius),
+          borderSide: BorderSide(color: effectivePrimary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(effectiveRadius),
           borderSide: const BorderSide(color: AppColors.error),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(effectiveRadius),
           borderSide: const BorderSide(color: AppColors.error, width: 2),
         ),
         prefixIconColor: AppColors.textSecondaryDark,
@@ -270,7 +354,7 @@ class AppTheme {
 
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: AppColors.surfaceDark,
-        selectedItemColor: AppColors.primary,
+        selectedItemColor: effectivePrimary,
         unselectedItemColor: AppColors.navInactive,
         elevation: 8,
         type: BottomNavigationBarType.fixed,
@@ -279,8 +363,8 @@ class AppTheme {
       ),
 
       chipTheme: ChipThemeData(
-        backgroundColor: AppColors.borderDark,
-        labelStyle: GoogleFonts.inter(color: AppColors.primaryLight, fontWeight: FontWeight.w500),
+        backgroundColor: primaryContainer,
+        labelStyle: GoogleFonts.inter(color: onPrimaryContainer, fontWeight: FontWeight.w500),
         side: const BorderSide(color: AppColors.borderDark),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),

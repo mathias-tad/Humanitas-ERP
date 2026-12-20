@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../providers/messaging_provider.dart';
 import 'chat_screen.dart';
 import 'user_search_screen.dart';
@@ -112,7 +111,7 @@ class _CreateChannelScreenState extends ConsumerState<CreateChannelScreen> {
               subtitle: Text('Subscribers will only read messages', style: GoogleFonts.inter(fontSize: 12)),
               value: _onlyAdminsCanPost,
               onChanged: (val) => setState(() => _onlyAdminsCanPost = val),
-              activeTrackColor: AppColors.primary,
+              activeTrackColor: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(height: 24),
             Row(

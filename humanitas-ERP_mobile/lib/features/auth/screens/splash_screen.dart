@@ -58,7 +58,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.primary.withValues(alpha: 0.18),
+                    Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
                     Colors.transparent,
                   ],
                 ),
@@ -83,12 +83,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                         shape: BoxShape.circle,
                         color: AppColors.cardDark,
                         border: Border.all(
-                          color: AppColors.primary,
+                          color: Theme.of(context).colorScheme.primary,
                           width: 2.5,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.4),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                             blurRadius: 30,
                             spreadRadius: 4,
                           ),
@@ -108,13 +108,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     Text(
                       'HUMANITAS',
                       style: TextStyle(
-                        color: AppColors.primary,
+                        color: Theme.of(context).colorScheme.primary,
                         fontSize: 30,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 4,
                         shadows: [
                           Shadow(
-                            color: AppColors.primary.withValues(alpha: 0.5),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
                             blurRadius: 12,
                           ),
                         ],
@@ -141,7 +141,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          AppColors.primary,
+                          Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),

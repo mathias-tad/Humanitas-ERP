@@ -42,7 +42,7 @@ class AnnouncementsListScreen extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.campaign_outlined,
-                      size: 64, color: AppColors.primary.withValues(alpha: 0.4)),
+                      size: 64, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
                   const SizedBox(height: 16),
                   Text(
                     'No Announcements Yet',
@@ -93,11 +93,11 @@ class AnnouncementsListScreen extends ConsumerWidget {
                               Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(alpha: 0.1),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(Icons.campaign_outlined,
-                                    color: AppColors.primary, size: 20),
+                                child: Icon(Icons.campaign_outlined,
+                                    color: Theme.of(context).colorScheme.primary, size: 20),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -133,7 +133,7 @@ class AnnouncementsListScreen extends ConsumerWidget {
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
-                                    color: AppColors.primary,
+                                    color: Theme.of(context).colorScheme.primary,
                                   ),
                                 ),
                               if (item.createdAt != null)

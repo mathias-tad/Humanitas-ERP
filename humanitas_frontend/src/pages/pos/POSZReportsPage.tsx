@@ -11,7 +11,7 @@ import { LoadMore } from '@/components/platform/InfiniteList';
 import { useAuth } from '@/context/AuthContext';
 import { money } from '@/lib/printFormat';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
-import { usePosConfigs, useZReports, type ReportFilters, type ZReport } from '@/hooks/usePOS';
+import { usePosConfigs, useZReports, downloadPosZReportsCsv, type ReportFilters, type ZReport } from '@/hooks/usePOS';
 
 const datetime = (v: string | null | undefined) => (v ? new Date(v).toLocaleString() : '');
 
@@ -32,8 +32,13 @@ export default function POSZReportsPage() {
 
   const list = useZReports(filters);
 
-  const exportCsv = () => {
-    toast.info('CSV export coming soon');
+  const exportCsv = async () => {
+    try {
+      await downloadPosZReportsCsv(filters);
+      toast.success('CSV exported');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Export failed');
+    }
   };
 
   useShortcuts([
@@ -44,8 +49,36 @@ export default function POSZReportsPage() {
     setExpandedId(expandedId === id ? null : id);
   };
 
-  const handlePrint = (_report: ZReport) => {
-    toast.info('Print coming soon');
+  const handlePrint = (report: ZReport) => {
+    // Names come from users and settings: escape them before they go into the print window's HTML.
+    const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
+    const printContent = `
+      <html><head><title>Z-Report — ${esc(report.config_name)}</title>
+      <style>body{font-family:monospace;font-size:12px;padding:16px;max-width:300px;margin:0 auto}
+      h2{font-size:16px;margin:0 0 8px}hr{border:none;border-top:1px dashed currentColor;margin:8px 0}
+      .row{display:flex;justify-content:space-between;margin:2px 0}.bold{font-weight:bold}
+      .big{font-size:14px}</style></head><body>
+      <h2>Z-Report</h2>
+      <div class="row"><span>Terminal</span><span class="bold">${esc(report.config_name)}</span></div>
+      <div class="row"><span>Cashier</span><span>${esc(report.user_name)}</span></div>
+      <div class="row"><span>Opened</span><span>${new Date(report.opened_at).toLocaleString()}</span></div>
+      <div class="row"><span>Closed</span><span>${new Date(report.closed_at).toLocaleString()}</span></div>
+      <hr/>
+      <div class="row"><span>Opening Balance</span><span>${Number(report.opening_balance).toFixed(2)}</span></div>
+      <div class="row"><span>Sales</span><span>${Number(report.total_sales).toFixed(2)}</span></div>
+      <div class="row"><span>Refunds</span><span>${Number(report.total_refunds).toFixed(2)}</span></div>
+      <div class="row"><span>Cash In</span><span>${Number(report.total_cash_in).toFixed(2)}</span></div>
+      <div class="row"><span>Cash Out</span><span>${Number(report.total_cash_out).toFixed(2)}</span></div>
+      <hr/>
+      <div class="row big bold"><span>Expected</span><span>${Number(report.expected_balance).toFixed(2)}</span></div>
+      <div class="row big bold"><span>Actual</span><span>${Number(report.closing_balance).toFixed(2)}</span></div>
+      <div class="row big bold"><span>Difference</span><span>${Number(report.difference).toFixed(2)}</span></div>
+      <hr/>
+      <div class="row"><span>Orders</span><span>${esc(report.order_count)}</span></div>
+      ${(report.by_payment_method ?? []).map(pm => `<div class="row"><span>${esc(pm.name)}</span><span>${Number(pm.amount).toFixed(2)}</span></div>`).join('')}
+      </body></html>`;
+    const w = window.open('', '_blank', 'width=400,height=600');
+    if (w) { w.document.write(printContent); w.document.close(); w.print(); }
   };
 
   return (

@@ -115,7 +115,7 @@ class AiSettingsScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               _buildSettingCard(
                 icon: Icons.auto_awesome,
-                iconColor: AppColors.primary,
+                iconColor: Theme.of(context).colorScheme.primary,
                 label: 'AI Provider',
                 value: settings['provider'] as String? ?? '—',
               ),
@@ -139,6 +139,7 @@ class AiSettingsScreen extends ConsumerWidget {
               _buildSectionHeader('Capabilities'),
               const SizedBox(height: 12),
               _buildToggleCard(
+                context: context,
                 icon: Icons.play_circle_outline,
                 iconColor: AppColors.success,
                 label: 'Action Execution',
@@ -150,6 +151,7 @@ class AiSettingsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               _buildToggleCard(
+                context: context,
                 icon: Icons.description_outlined,
                 iconColor: Colors.teal,
                 label: 'Document Generation',
@@ -258,6 +260,7 @@ class AiSettingsScreen extends ConsumerWidget {
   }
 
   Widget _buildToggleCard({
+    required BuildContext context,
     required IconData icon,
     required Color iconColor,
     required String label,
@@ -310,7 +313,7 @@ class AiSettingsScreen extends ConsumerWidget {
             Switch(
               value: value,
               onChanged: null, // read-only on mobile
-              activeThumbColor: AppColors.primary,
+              activeThumbColor: Theme.of(context).colorScheme.primary,
             ),
           ],
         ),

@@ -2,16 +2,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/auth/providers/auth_state.dart';
 import '../../features/auth/repositories/auth_repository.dart';
 import 'providers.dart';
+import 'theme_provider.dart';
 
 final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   final repository = ref.watch(authRepositoryProvider);
-  return AuthNotifier(repository);
+  return AuthNotifier(
+    repository,
+    onAuthenticated: () => ref.read(tenantThemeProvider.notifier).refresh(),
+    onLoggedOut: () => ref.read(tenantThemeProvider.notifier).reset(),
+  );
 });
 
 class AuthNotifier extends StateNotifier<AuthState> {
   final AuthRepository _repository;
+  final Future<void> Function()? _onAuthenticated;
+  final Future<void> Function()? _onLoggedOut;
 
-  AuthNotifier(this._repository) : super(AuthState());
+  AuthNotifier(
+    this._repository, {
+    Future<void> Function()? onAuthenticated,
+    Future<void> Function()? onLoggedOut,
+  })  : _onAuthenticated = onAuthenticated,
+        _onLoggedOut = onLoggedOut,
+        super(AuthState());
 
   Future<void> checkAuthStatus() async {
     state = state.copyWith(status: AuthStatus.loading);
@@ -25,6 +38,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         permissions: permissions,
         enabledFeatures: enabledFeatures,
       );
+      _onAuthenticated?.call();
     } catch (_) {
       state = state.copyWith(status: AuthStatus.unauthenticated);
     }
@@ -70,6 +84,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
           permissions: permissions,
           enabledFeatures: enabledFeatures,
         );
+        _onAuthenticated?.call();
       }
     } catch (e) {
       state = state.copyWith(
@@ -81,6 +96,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> logout() async {
     await _repository.logout();
+    await _onLoggedOut?.call();
     state = AuthState(status: AuthStatus.unauthenticated);
   }
 

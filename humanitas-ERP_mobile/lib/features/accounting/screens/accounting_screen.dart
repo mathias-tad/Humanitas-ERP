@@ -465,8 +465,8 @@ class FinancialStatementView extends StatelessWidget {
   final FinancialStatement statement;
   final String problem;
 
-  Widget _total(StatementTotal t, {bool strong = false}) => Card(
-        color: strong ? AppColors.primary.withValues(alpha: 0.08) : null,
+  Widget _total(BuildContext context, StatementTotal t, {bool strong = false}) => Card(
+        color: strong ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08) : null,
         child: ListTile(
           dense: true,
           title: Text(t.label, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -510,9 +510,9 @@ class FinancialStatementView extends StatelessWidget {
             title: Text('Total ${s.label.toLowerCase()}', style: const TextStyle(fontWeight: FontWeight.w600)),
             trailing: Text(formatEtb(s.total), style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
-          for (final t in statement.totalsAfter(s.key)) _total(t),
+          for (final t in statement.totalsAfter(s.key)) _total(context, t),
         ],
-        for (final t in statement.closingTotals) _total(t, strong: true),
+        for (final t in statement.closingTotals) _total(context, t, strong: true),
       ],
     );
   }

@@ -190,11 +190,11 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
                     child: FilterChip(
                       label: Text(s[0].toUpperCase() + s.substring(1)),
                       selected: isActive,
-                      selectedColor: AppColors.primary.withValues(alpha: 0.2),
-                      checkmarkColor: AppColors.primary,
+                      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                      checkmarkColor: Theme.of(context).colorScheme.primary,
                       labelStyle: GoogleFonts.inter(
                         fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-                        color: isActive ? AppColors.primary : null,
+                        color: isActive ? Theme.of(context).colorScheme.primary : null,
                       ),
                       onSelected: (_) => setState(() => _statusFilter = s),
                     ),
@@ -292,13 +292,13 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
                                 children: [
                                   CircleAvatar(
                                     radius: 18,
-                                    backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                     child: Text(
                                       (req.employeeName?.isNotEmpty == true)
                                           ? req.employeeName![0].toUpperCase()
                                           : 'E',
                                       style: GoogleFonts.inter(
-                                          fontWeight: FontWeight.bold, color: AppColors.primary),
+                                          fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
@@ -353,13 +353,13 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: AppColors.info.withValues(alpha: 0.1),
+                                        color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
                                         '${req.days} day${(req.days ?? 0) > 1 ? 's' : ''}',
                                         style: GoogleFonts.inter(
-                                            fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.info),
+                                            fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.secondary),
                                       ),
                                     ),
                                   ],

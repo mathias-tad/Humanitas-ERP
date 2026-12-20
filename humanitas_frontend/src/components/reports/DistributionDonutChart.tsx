@@ -22,7 +22,7 @@ const DEFAULT_COLORS = [
   "var(--chart-3)",
   "var(--chart-4)",
   "var(--chart-5)",
-  "oklch(0.65 0.18 145)",
+  "var(--success)",
 ];
 
 export const DistributionDonutChart: React.FC<DistributionDonutChartProps> = ({
@@ -67,7 +67,7 @@ export const DistributionDonutChart: React.FC<DistributionDonutChartProps> = ({
                 borderColor: "var(--border)",
                 borderRadius: "0.5rem",
                 fontSize: "12px",
-                boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                boxShadow: "var(--shadow-md)",
               }}
               formatter={(val: any, name: any) => {
                 const percent = total > 0 ? ((Number(val) / total) * 100).toFixed(1) : "0";

@@ -47,7 +47,7 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
   Color _methodColor(String? method) {
     switch ((method ?? '').toLowerCase()) {
       case 'biometric': return const Color(0xFF7C3AED); // purple
-      case 'qr': return AppColors.info;
+      case 'qr': return Theme.of(context).colorScheme.secondary;
       default: return Colors.grey;
     }
   }
@@ -122,11 +122,11 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Row(
               children: [
-                const Icon(Icons.calendar_today_rounded, size: 16, color: AppColors.primary),
+                Icon(Icons.calendar_today_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   _monthName(_selectedMonth),
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: AppColors.primary, fontSize: 14),
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary, fontSize: 14),
                 ),
                 const SizedBox(width: 4),
                 Text(
@@ -140,10 +140,10 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text('Change', style: GoogleFonts.inter(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                    child: Text('Change', style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
                   ),
                 ),
               ],
@@ -238,7 +238,7 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
         children: [
-          _StatChip(label: 'Total', value: '$total', color: AppColors.primary, isDark: isDark),
+          _StatChip(label: 'Total', value: '$total', color: Theme.of(context).colorScheme.primary, isDark: isDark),
           const SizedBox(width: 8),
           _StatChip(label: 'Present', value: '$present', color: AppColors.success, isDark: isDark),
           const SizedBox(width: 8),
@@ -302,7 +302,7 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, padding: const EdgeInsets.symmetric(vertical: 14)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: const EdgeInsets.symmetric(vertical: 14)),
                 onPressed: () {
                   setState(() { _selectedMonth = tempMonth; _selectedYear = tempYear; });
                   Navigator.pop(ctx);
@@ -396,8 +396,8 @@ class _RecordCard extends StatelessWidget {
           Row(children: [
             CircleAvatar(
               radius: 20,
-              backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-              child: Text(initials, style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 13)),
+              backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+              child: Text(initials, style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary, fontSize: 13)),
             ),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -426,11 +426,11 @@ class _RecordCard extends StatelessWidget {
           Row(children: [
             _InfoCell(icon: Icons.login_rounded, label: 'Clock In', value: clockIn, color: AppColors.success),
             const SizedBox(width: 12),
-            _InfoCell(icon: Icons.logout_rounded, label: 'Clock Out', value: clockOut, color: AppColors.primary),
+            _InfoCell(icon: Icons.logout_rounded, label: 'Clock Out', value: clockOut, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 12),
             _InfoCell(icon: Icons.timer_outlined, label: 'Hours',
                 value: record.workHours != null ? '${record.workHours!.toStringAsFixed(1)}h' : '--',
-                color: AppColors.info),
+                color: Theme.of(context).colorScheme.secondary),
           ]),
 
           const SizedBox(height: 10),

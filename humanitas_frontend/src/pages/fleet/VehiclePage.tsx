@@ -991,7 +991,7 @@ function VehicleHistoryTab({ vehicleId, powertrain }: { vehicleId: string; power
                             <XAxis dataKey="day" tick={{ fontSize: 10 }} />
                             <YAxis tick={{ fontSize: 10 }} />
                             <RechartsTooltip contentStyle={{ fontSize: 12 }} />
-                            <Bar dataKey="distance_km" fill="#22c55e" name="km" radius={[2, 2, 0, 0]} />
+                            <Bar dataKey="distance_km" fill="var(--success)" name="km" radius={[2, 2, 0, 0]} />
                           </BarChart>
                         </ResponsiveContainer>
                       </CardContent>

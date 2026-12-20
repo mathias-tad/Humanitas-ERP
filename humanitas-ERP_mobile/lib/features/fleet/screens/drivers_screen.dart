@@ -202,10 +202,10 @@ class _DriverCard extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 20,
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   child: Text(
                     driver.displayName.isNotEmpty ? driver.displayName[0].toUpperCase() : '?',
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: AppColors.primary),
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -262,10 +262,10 @@ class _DriverCard extends StatelessWidget {
                   children: driver.licenceClasses.map((c) => Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: AppColors.info.withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Text(c, style: GoogleFonts.inter(fontSize: 10, color: AppColors.info, fontWeight: FontWeight.w600)),
+                    child: Text(c, style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w600)),
                   )).toList(),
                 ),
               ),

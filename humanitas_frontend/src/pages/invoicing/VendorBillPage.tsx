@@ -21,7 +21,7 @@ import { money } from '@/lib/printFormat';
 import { BillStateBadge, billPaymentTone } from './VendorBillsPage';
 import {
   BILL_PAYMENT_LABELS, BILL_PAYMENT_MODES, BILL_TAX_CODES, BILL_TAX_LABELS, MATCH_LABELS, billActions, billFormTotals, billLineAmounts, billTitle,
-  defaultBillTax, useBill, useBillAction, useCancelBillPayment, useDeleteBill, useRegisterBillPayment, useSaveBill,
+  defaultBillTax, useBill, useBillAction, useCancelBillPayment, useDeleteBill, useRegisterBillPayment, useSaveBill, useWithholdingRates,
   type BillDetail, type BillInput, type BillLine,
 } from '@/hooks/useVendorBills';
 
@@ -40,32 +40,46 @@ interface Header {
   payment_terms_days: string;
   due_date: string;
   amount_withholding: string;
+  withholding_rate_id: string | null;
+  withholding_mode: 'none' | 'rate' | 'manual';
   notes: string;
 }
 
 const emptyHeader = (): Header => ({
-  vendor_id: null, vendor_label: null, vendor_vat: null, vendor_reference: '', bill_date: today(), payment_terms_days: '', due_date: '', amount_withholding: '0', notes: '',
+  vendor_id: null, vendor_label: null, vendor_vat: null, vendor_reference: '', bill_date: today(), payment_terms_days: '', due_date: '',
+  amount_withholding: '0', withholding_rate_id: null, withholding_mode: 'none', notes: '',
 });
 
 function fromDetail(b: BillDetail): { header: Header; lines: FormLine[] } {
+  const hasRate = !!b.withholding_rate_id;
+  const hasManualAmount = !hasRate && Number(b.amount_withholding ?? 0) > 0;
   return {
     header: {
       vendor_id: b.vendor_id, vendor_label: b.vendor_name, vendor_vat: b.vendor_vat_number, vendor_reference: b.vendor_reference ?? '',
       bill_date: dateOnly(b.bill_date), payment_terms_days: String(b.payment_terms_days ?? ''), due_date: dateOnly(b.due_date),
-      amount_withholding: String(Number(b.amount_withholding ?? 0)), notes: b.notes ?? '',
+      amount_withholding: String(Number(b.amount_withholding ?? 0)),
+      withholding_rate_id: b.withholding_rate_id ?? null,
+      withholding_mode: hasRate ? 'rate' : hasManualAmount ? 'manual' : 'none',
+      notes: b.notes ?? '',
     },
     lines: b.lines.map((l) => ({ ...l, key: newKey(), tax_typed: true })),
   };
 }
 
 function toInput(h: Header, lines: FormLine[]): BillInput {
+  const wht: { amount_withholding?: number; withholding_rate_id?: string | null } =
+    h.withholding_mode === 'rate'
+      ? { withholding_rate_id: h.withholding_rate_id }
+      : h.withholding_mode === 'manual'
+        ? { amount_withholding: Number(h.amount_withholding || 0), withholding_rate_id: null }
+        : { amount_withholding: 0, withholding_rate_id: null };
   return {
     vendor_id: h.vendor_id ?? undefined,
     vendor_reference: h.vendor_reference,
     bill_date: h.bill_date || undefined,
     payment_terms_days: h.payment_terms_days === '' ? undefined : Number(h.payment_terms_days),
     due_date: h.due_date || undefined,
-    amount_withholding: Number(h.amount_withholding || 0),
+    ...wht,
     notes: h.notes,
     lines: lines
       .filter((l) => l.display_type ? String(l.name ?? '').trim() : (l.product_id || String(l.name ?? '').trim()))
@@ -99,6 +113,10 @@ export default function VendorBillPage() {
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [paying, setPaying] = useState(false);
+
+  const canSeeRates = hasPermission('view_withholding_certificates');
+  const ratesQuery = useWithholdingRates(canSeeRates);
+  const rates = ratesQuery.data ?? [];
 
   const b = bill.data;
   useEffect(() => {
@@ -201,7 +219,8 @@ export default function VendorBillPage() {
           {actions.includes('post') && <Button onClick={() => void post()} disabled={busy}><Check className="mr-2 h-4 w-4" /> Post</Button>}
           {actions.includes('pay') && <Button onClick={() => setPaying(true)} disabled={busy}><Banknote className="mr-2 h-4 w-4" /> Register payment</Button>}
           {!isNew && b?.state === 'posted' && b?.vendor_tin && hasPermission('create_withholding_certificates') && (
-            <Button variant="outline" onClick={() => navigate(`/invoicing/withholding-certificates/new?bill_id=${b.id}`)} title="Create a 3% income withholding certificate for MoR">
+            <Button variant="outline" onClick={() => navigate(`/invoicing/withholding-certificates/new?bill_id=${b.id}`)}
+              title={`Create a ${b.withholding_rate?.rate ?? 3}% income withholding certificate for MoR`}>
               <FileCheck className="mr-2 h-4 w-4" /> Withholding Certificate
             </Button>
           )}
@@ -253,9 +272,34 @@ export default function VendorBillPage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="bill-wht">Tax withheld</Label>
-              <Input id="bill-wht" type="number" min={0} step="0.01" value={header.amount_withholding} disabled={!editable}
-                onChange={(e) => change({ amount_withholding: e.target.value })} />
-              <p className="text-xs text-muted-foreground">Withholding kept from the payment and paid to the tax office.</p>
+              {canSeeRates ? (
+                <Select
+                  value={header.withholding_mode === 'rate' ? (header.withholding_rate_id ?? '') : header.withholding_mode === 'manual' ? '__manual__' : '__none__'}
+                  disabled={!editable}
+                  onValueChange={(v) => {
+                    if (v === '__none__') change({ withholding_mode: 'none', withholding_rate_id: null, amount_withholding: '0' });
+                    else if (v === '__manual__') change({ withholding_mode: 'manual', withholding_rate_id: null });
+                    else change({ withholding_mode: 'rate', withholding_rate_id: v, amount_withholding: '' });
+                  }}>
+                  <SelectTrigger id="bill-wht" aria-label="Withholding rate"><SelectValue placeholder="None" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">None</SelectItem>
+                    {rates.map((r) => <SelectItem key={r.id} value={r.id}>{r.name} ({r.rate}%)</SelectItem>)}
+                    <SelectItem value="__manual__">Set amount by hand</SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input id="bill-wht" type="number" min={0} step="0.01" value={header.amount_withholding} disabled={!editable}
+                  onChange={(e) => change({ amount_withholding: e.target.value, withholding_mode: Number(e.target.value) > 0 ? 'manual' : 'none' })} />
+              )}
+              {header.withholding_mode === 'manual' && canSeeRates && (
+                <Input type="number" min={0} step="0.01" value={header.amount_withholding} disabled={!editable} aria-label="Manual withholding amount"
+                  onChange={(e) => change({ amount_withholding: e.target.value })} />
+              )}
+              {header.withholding_mode === 'rate' && Number(header.amount_withholding || 0) > 0 && (
+                <p className="text-xs text-muted-foreground">Computed: {money(header.amount_withholding)}</p>
+              )}
+              {header.withholding_mode === 'none' && <p className="text-xs text-muted-foreground">Withholding kept from the payment and paid to the tax office.</p>}
             </div>
           </div>
 
@@ -423,8 +467,10 @@ function PaymentDialog({ bill, onClose }: { bill: BillDetail; onClose: () => voi
   const [bank, setBank] = useState('');
   const submit = async () => {
     try {
-      await pay.mutateAsync({ id: bill.id, input: { amount: Number(amount), payment_date: date, payment_mode: mode, reference: reference || undefined, bank_name: bank || undefined } });
+      const res = await pay.mutateAsync({ id: bill.id, input: { amount: Number(amount), payment_date: date, payment_mode: mode, reference: reference || undefined, bank_name: bank || undefined } });
       toast.success('Payment registered');
+      const warning = (res as { warning?: string } | null | undefined)?.warning;
+      if (warning) toast.warning(warning);
       onClose();
     } catch (e) {
       toast.error(errorMessage(e));

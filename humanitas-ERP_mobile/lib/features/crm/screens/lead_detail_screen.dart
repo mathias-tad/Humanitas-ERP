@@ -112,9 +112,9 @@ class _Details extends ConsumerWidget {
         Text(l.title, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          CrmTag(l.statusLabel, color: leadStatusColor(l.status)),
+          CrmTag(l.statusLabel, color: leadStatusColor(context, l.status)),
           if (l.sourceName != null) CrmTag(l.sourceName!, color: AppColors.textSecondaryLight),
-          for (final t in l.tags) CrmTag(t, color: AppColors.primary),
+          for (final t in l.tags) CrmTag(t, color: Theme.of(context).colorScheme.primary),
         ]),
         if (canEdit && l.isOpen) ...[
           const SizedBox(height: 12),

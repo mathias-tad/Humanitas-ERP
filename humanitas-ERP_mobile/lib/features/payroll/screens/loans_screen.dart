@@ -33,7 +33,7 @@ class LoansScreen extends ConsumerWidget {
       ),
       floatingActionButton: selfServiceEnabled
           ? FloatingActionButton.extended(
-              backgroundColor: AppColors.primary,
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.black87,
               icon: const Icon(Icons.add_rounded),
               label: Text('Request Loan', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
@@ -104,13 +104,13 @@ class _LoanCard extends StatelessWidget {
   final NumberFormat currency;
   const _LoanCard({required this.loan, required this.isDark, required this.currency});
 
-  Color get _statusColor {
+  Color _statusColor(BuildContext context) {
     switch (loan.status) {
       case 'active': return AppColors.success;
-      case 'completed': return AppColors.teal;
+      case 'completed': return Theme.of(context).colorScheme.secondary;
       case 'rejected': return AppColors.error;
       case 'frozen': return AppColors.warning;
-      default: return AppColors.primary;
+      default: return Theme.of(context).colorScheme.primary;
     }
   }
 
@@ -134,10 +134,10 @@ class _LoanCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.account_balance_outlined, color: AppColors.primary, size: 22),
+                  child: Icon(Icons.account_balance_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -160,12 +160,12 @@ class _LoanCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: _statusColor.withValues(alpha: 0.12),
+                    color: _statusColor(context).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     loan.status.toUpperCase(),
-                    style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _statusColor),
+                    style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _statusColor(context)),
                   ),
                 ),
               ],
@@ -272,7 +272,7 @@ class _AmountItem extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: highlight ? AppColors.primary : null,
+              color: highlight ? Theme.of(context).colorScheme.primary : null,
             ),
           ),
         ],

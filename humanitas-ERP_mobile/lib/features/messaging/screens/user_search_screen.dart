@@ -59,7 +59,7 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen> {
               },
               child: Text(
                 'Done (${_selectedUsers.length})',
-                style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: AppColors.primary),
+                style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
               ),
             ),
         ],
@@ -141,10 +141,10 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen> {
 
                     return ListTile(
                       leading: CircleAvatar(
-                        backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                         child: Text(
                           name.isNotEmpty ? name[0].toUpperCase() : 'U',
-                          style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: AppColors.primary),
+                          style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                       title: Text(name, style: GoogleFonts.inter(fontWeight: FontWeight.w600)),

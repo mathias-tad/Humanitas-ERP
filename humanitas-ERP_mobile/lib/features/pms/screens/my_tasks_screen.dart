@@ -52,8 +52,8 @@ class _MyTasksScreenState extends ConsumerState<MyTasksScreen> with SingleTicker
         ],
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: AppColors.primary,
-          labelColor: AppColors.primary,
+          indicatorColor: Theme.of(context).colorScheme.primary,
+          labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: isDark ? AppColors.navInactive : AppColors.textSecondaryLight,
           tabs: _tabTitles.map((t) => Tab(text: t)).toList(),
         ),
@@ -171,12 +171,12 @@ class _TaskCard extends StatelessWidget {
     }
   }
 
-  Color _statusColor(String status) {
+  Color _statusColor(BuildContext context, String status) {
     switch (status) {
       case 'done':
         return AppColors.success;
       case 'in_progress':
-        return AppColors.teal;
+        return Theme.of(context).colorScheme.secondary;
       case 'in_review':
         return AppColors.warning;
       default:
@@ -221,7 +221,7 @@ class _TaskCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: _statusColor(task.status).withValues(alpha: 0.12),
+                      color: _statusColor(context, task.status).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -229,7 +229,7 @@ class _TaskCard extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: _statusColor(task.status),
+                        color: _statusColor(context, task.status),
                       ),
                     ),
                   ),
@@ -237,7 +237,7 @@ class _TaskCard extends StatelessWidget {
                   if (task.projectName != null)
                     Text(
                       task.projectName!,
-                      style: GoogleFonts.inter(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w600),
+                      style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                     ),
                 ],
               ),
@@ -270,7 +270,7 @@ class _TaskCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   IconButton(
-                    icon: const Icon(Icons.add_alarm_rounded, size: 18, color: AppColors.teal),
+                    icon: Icon(Icons.add_alarm_rounded, size: 18, color: Theme.of(context).colorScheme.secondary),
                     constraints: const BoxConstraints(),
                     padding: EdgeInsets.zero,
                     tooltip: 'Log time',

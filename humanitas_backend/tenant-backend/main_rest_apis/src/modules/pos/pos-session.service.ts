@@ -3,8 +3,23 @@ import { DatabaseService } from '../database/database.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import { companyFilter, isVisible, resolveCompanyScope, type Queryable } from '../../common/records/record-scope';
 import type { OpenSessionDto, CashMoveDto, CloseSessionDto, ListSessionsQueryDto } from './pos.dto';
+import { POS_REPORT_PERMISSIONS } from './pos.permissions';
 
 type Row = Record<string, any>;
+
+const ADMIN_ROLES = ['owner', 'admin', 'administrator'];
+
+/** Who may see the expected cash and the difference of a blind-close terminal: report viewers and admins. */
+export function seesBlindFigures(user: CatalogContext['user']): boolean {
+  const perms = user?.permissions ?? [];
+  return ADMIN_ROLES.includes(user?.role ?? '') || perms.includes('*') || perms.includes(POS_REPORT_PERMISSIONS.view);
+}
+
+/** Blind close: the cashier never receives the expected cash or the difference, not only on screen. */
+export function hideBlindFigures<T extends Row | null>(row: T, user: CatalogContext['user']): T {
+  if (!row || !row.blind_close || seesBlindFigures(user)) return row;
+  return { ...row, expected_balance: null, difference: null };
+}
 
 /** POS session management: open, close, cash in/out. */
 @Injectable()
@@ -36,10 +51,11 @@ export class PosSessionService {
       throw new BadRequestException('That terminal already has an open session. Close it first.');
     }
 
+    const openingDenoms = dto.opening_denominations ? JSON.stringify(dto.opening_denominations) : null;
     const [s] = await conn.query(
-      `INSERT INTO pos_session (config_id, user_id, user_name, state, opening_balance, opening_notes, company_id, branch_id)
-       VALUES ($1, $2, $3, 'opened', $4, $5, $6, $7) RETURNING *`,
-      [dto.config_id, ctx.user?.sub, ctx.user?.email ?? ctx.user?.sub ?? null, dto.opening_balance ?? 0, dto.opening_notes ?? null, config.company_id, config.branch_id],
+      `INSERT INTO pos_session (config_id, user_id, user_name, state, opening_balance, opening_notes, opening_denominations, company_id, branch_id)
+       VALUES ($1, $2, $3, 'opened', $4, $5, $6, $7, $8) RETURNING *`,
+      [dto.config_id, ctx.user?.sub, ctx.user?.email ?? ctx.user?.sub ?? null, dto.opening_balance ?? 0, dto.opening_notes ?? null, openingDenoms, config.company_id, config.branch_id],
     );
     return s;
   }
@@ -55,14 +71,14 @@ export class PosSessionService {
     }
 
     const [s] = await conn.query(
-      `SELECT s.*, c.name AS config_name
+      `SELECT s.*, c.name AS config_name, c.blind_close
          FROM pos_session s
          LEFT JOIN pos_config c ON c.id = s.config_id
         WHERE s.user_id = $1 AND s.state IN ('opening', 'opened')${configFilter}
         ORDER BY s.opened_at DESC LIMIT 1`,
       params,
     );
-    return s ?? null;
+    return hideBlindFigures(s ?? null, ctx.user);
   }
 
   /** Add cash to the register. */
@@ -123,17 +139,15 @@ export class PosSessionService {
     }
 
     // Calculate expected balance from opening + orders + cash moves
+    // Payments and cash moves are summed separately: joining both at once counts every payment once per cash move.
     const [totals] = await conn.query(
       `SELECT
-         COALESCE(SUM(CASE WHEN pm.is_cash_count THEN p.amount ELSE 0 END), 0) AS cash_in_orders,
-         COALESCE(SUM(CASE WHEN cm.type = 'in' THEN cm.amount ELSE 0 END), 0) AS cash_in_moves,
-         COALESCE(SUM(CASE WHEN cm.type = 'out' THEN cm.amount ELSE 0 END), 0) AS cash_out_moves
-       FROM pos_session s
-       LEFT JOIN pos_order o ON o.session_id = s.id
-       LEFT JOIN pos_payment p ON p.order_id = o.id
-       LEFT JOIN pos_payment_method pm ON pm.id = p.payment_method_id
-       LEFT JOIN pos_cash_move cm ON cm.session_id = s.id
-       WHERE s.id = $1`,
+         (SELECT COALESCE(SUM(p.amount), 0) FROM pos_payment p
+            JOIN pos_order o ON o.id = p.order_id
+            JOIN pos_payment_method pm ON pm.id = p.payment_method_id
+           WHERE o.session_id = $1 AND pm.is_cash_count) AS cash_in_orders,
+         (SELECT COALESCE(SUM(cm.amount), 0) FROM pos_cash_move cm WHERE cm.session_id = $1 AND cm.type = 'in') AS cash_in_moves,
+         (SELECT COALESCE(SUM(cm.amount), 0) FROM pos_cash_move cm WHERE cm.session_id = $1 AND cm.type = 'out') AS cash_out_moves`,
       [sessionId],
     );
 
@@ -143,6 +157,7 @@ export class PosSessionService {
     const expectedBalance = Number(session.opening_balance) + cashInOrders + cashInMoves - cashOutMoves;
     const difference = dto.closing_balance - expectedBalance;
 
+    const closingDenoms = dto.closing_denominations ? JSON.stringify(dto.closing_denominations) : null;
     const [s] = await conn.query(
       `UPDATE pos_session
           SET state = 'closed',
@@ -150,12 +165,14 @@ export class PosSessionService {
               expected_balance = $2,
               difference = $3,
               closing_notes = $4,
+              closing_denominations = $5,
               closed_at = now(),
               updated_at = now()
-        WHERE id = $5 RETURNING *`,
-      [dto.closing_balance, expectedBalance, difference, dto.closing_notes ?? null, sessionId],
+        WHERE id = $6 AND state <> 'closed' RETURNING *`,
+      [dto.closing_balance, expectedBalance, difference, dto.closing_notes ?? null, closingDenoms, sessionId],
     );
-    return s;
+    if (!s) throw new BadRequestException('That session is already closed');
+    return hideBlindFigures({ ...s, config_name: session.config_name, blind_close: session.blind_close }, ctx.user);
   }
 
   /** List sessions with pagination. */
@@ -194,7 +211,7 @@ export class PosSessionService {
 
     params.push(limit, offset);
     const sessions = await conn.query(
-      `SELECT s.*, c.name AS config_name, u.first_name, u.last_name
+      `SELECT s.*, c.name AS config_name, c.blind_close, u.first_name, u.last_name
          FROM pos_session s
          LEFT JOIN pos_config c ON c.id = s.config_id
          LEFT JOIN users u ON u.id = s.user_id
@@ -205,7 +222,7 @@ export class PosSessionService {
     );
 
     return {
-      sessions,
+      sessions: sessions.map((r: Row) => hideBlindFigures(r, ctx.user)),
       meta: { total, page, limit, pages: Math.ceil(total / limit) },
     };
   }
@@ -213,7 +230,7 @@ export class PosSessionService {
   async getSession(ctx: CatalogContext, id: string): Promise<Row> {
     const { conn, scope } = await this.open(ctx);
     const [s] = await conn.query(
-      `SELECT s.*, c.name AS config_name
+      `SELECT s.*, c.name AS config_name, c.blind_close
          FROM pos_session s
          LEFT JOIN pos_config c ON c.id = s.config_id
         WHERE s.id = $1`,
@@ -222,7 +239,7 @@ export class PosSessionService {
     if (!s || !isVisible(scope, s.company_id, s.branch_id)) {
       throw new NotFoundException('That session was not found');
     }
-    return s;
+    return hideBlindFigures(s, ctx.user);
   }
 
   /** Get cash moves for a session. */

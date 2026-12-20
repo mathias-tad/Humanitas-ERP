@@ -204,12 +204,12 @@ class ProfileScreen extends ConsumerWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: AppColors.primary.withValues(alpha: 0.6),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.6),
                                 width: 2.5,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: AppColors.primary.withValues(alpha: 0.2),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                                   blurRadius: 16,
                                   spreadRadius: 2,
                                 ),
@@ -217,7 +217,7 @@ class ProfileScreen extends ConsumerWidget {
                             ),
                             child: CircleAvatar(
                               radius: 46,
-                              backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                              backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                               backgroundImage: user.avatarUrl != null && user.avatarUrl!.isNotEmpty
                                   ? NetworkImage(user.avatarUrl!)
                                   : null,
@@ -229,7 +229,7 @@ class ProfileScreen extends ConsumerWidget {
                                       style: GoogleFonts.inter(
                                         fontSize: 34,
                                         fontWeight: FontWeight.bold,
-                                        color: AppColors.primary,
+                                        color: Theme.of(context).colorScheme.primary,
                                       ),
                                     )
                                   : null,
@@ -245,7 +245,7 @@ class ProfileScreen extends ConsumerWidget {
                           child: Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: AppColors.primary,
+                              color: Theme.of(context).colorScheme.primary,
                               shape: BoxShape.circle,
                               border: Border.all(color: Colors.white, width: 1.5),
                             ),
@@ -282,16 +282,16 @@ class ProfileScreen extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.15),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+                          border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
                         ),
                         child: Text(
                           user.role.toUpperCase(),
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ),
@@ -299,16 +299,16 @@ class ProfileScreen extends ConsumerWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                           decoration: BoxDecoration(
-                            color: AppColors.teal.withValues(alpha: 0.15),
+                            color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: AppColors.teal.withValues(alpha: 0.4)),
+                            border: Border.all(color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.4)),
                           ),
                           child: Text(
                             'Org: ${authState.tenantSlug}',
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.teal,
+                              color: Theme.of(context).colorScheme.secondary,
                             ),
                           ),
                         ),
@@ -427,7 +427,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1, indent: 56),
                 ListTile(
-                  leading: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.primary),
+                  leading: Icon(Icons.admin_panel_settings_outlined, color: Theme.of(context).colorScheme.primary),
                   title: const Text('Access Control & Roles'),
                   subtitle: const Text('Manage roles, permissions & access rules'),
                   trailing: const Icon(Icons.chevron_right),
@@ -439,7 +439,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1, indent: 56),
                 ListTile(
-                  leading: const Icon(Icons.settings_suggest_outlined, color: AppColors.teal),
+                  leading: Icon(Icons.settings_suggest_outlined, color: Theme.of(context).colorScheme.secondary),
                   title: const Text('System Settings'),
                   subtitle: const Text('Configure organization settings & rules'),
                   trailing: const Icon(Icons.chevron_right),
@@ -470,7 +470,7 @@ class ProfileScreen extends ConsumerWidget {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.edit_outlined, color: AppColors.primary),
+                  leading: Icon(Icons.edit_outlined, color: Theme.of(context).colorScheme.primary),
                   title: const Text('Edit Profile'),
                   subtitle: const Text('Update name, phone & personal details'),
                   trailing: const Icon(Icons.chevron_right),
@@ -482,7 +482,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1, indent: 56),
                 ListTile(
-                  leading: const Icon(Icons.lock_reset_outlined, color: AppColors.teal),
+                  leading: Icon(Icons.lock_reset_outlined, color: Theme.of(context).colorScheme.secondary),
                   title: const Text('Change Password'),
                   subtitle: const Text('Update your account security password'),
                   trailing: const Icon(Icons.chevron_right),
@@ -516,15 +516,17 @@ class ProfileScreen extends ConsumerWidget {
     required String title,
     required String subtitle,
   }) {
-    return ListTile(
-      leading: Icon(icon, color: AppColors.primary),
-      title: Text(
-        title,
-        style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600),
+    return Builder(
+      builder: (context) => ListTile(
+        leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+        title: Text(
+          title,
+          style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
       ),
     );
   }

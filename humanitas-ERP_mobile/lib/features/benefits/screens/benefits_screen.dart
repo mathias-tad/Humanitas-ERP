@@ -102,9 +102,9 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
         ),
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppColors.primary,
+          labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: AppColors.textSecondaryLight,
-          indicatorColor: AppColors.primary,
+          indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: const [
             Tab(icon: Icon(Icons.shield_outlined), text: 'Plans Catalog'),
             Tab(icon: Icon(Icons.verified_user_outlined), text: 'Enrollments'),
@@ -181,7 +181,7 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
             'Active Plans',
             '${stats.totalPlans}',
             Icons.health_and_safety,
-            AppColors.primary,
+            Theme.of(context).colorScheme.primary,
           ),
         ),
         const SizedBox(width: 8),
@@ -340,7 +340,7 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.primary,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                     Text(
@@ -446,7 +446,7 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                     '${enr.dependents.length} dependent(s) covered',
                     style: GoogleFonts.inter(
                       fontSize: 11,
-                      color: AppColors.primary,
+                      color: Theme.of(context).colorScheme.primary,
                       fontWeight: FontWeight.w500,
                     ),
                   ),

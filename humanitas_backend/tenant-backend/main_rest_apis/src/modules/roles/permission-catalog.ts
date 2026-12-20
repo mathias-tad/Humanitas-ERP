@@ -658,6 +658,7 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "create_pos_orders", label: "Create POS Orders", group: "POS Orders", module: "pos" },
   { id: "edit_pos_orders", label: "Edit POS Orders", group: "POS Orders", module: "pos" },
   { id: "delete_pos_orders", label: "Delete POS Orders", group: "POS Orders", module: "pos" },
+  { id: "export_pos_orders", label: "Export POS Orders", group: "POS Orders", module: "pos" },
   // POS Overrides
   { id: "approve_pos_refunds", label: "Approve POS Refunds", group: "POS Overrides", module: "pos" },
   { id: "approve_pos_discounts", label: "Approve POS Discounts", group: "POS Overrides", module: "pos" },

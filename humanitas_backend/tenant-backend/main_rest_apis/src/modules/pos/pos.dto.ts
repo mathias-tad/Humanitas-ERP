@@ -69,6 +69,12 @@ export class CreatePosConfigDto {
   @IsOptional() @IsUUID(undefined, { each: true }) @ArrayMaxSize(50)
   payment_method_ids?: string[];
 
+  @IsOptional() @IsIn(['80mm', '58mm'])
+  receipt_paper_size?: '80mm' | '58mm';
+
+  @IsOptional() @IsBoolean()
+  blind_close?: boolean;
+
   @IsOptional() @IsUUID()
   company_id?: string;
 }
@@ -124,6 +130,12 @@ export class UpdatePosConfigDto {
 
   @IsOptional() @IsUUID(undefined, { each: true }) @ArrayMaxSize(50)
   payment_method_ids?: string[];
+
+  @IsOptional() @IsIn(['80mm', '58mm'])
+  receipt_paper_size?: '80mm' | '58mm';
+
+  @IsOptional() @IsBoolean()
+  blind_close?: boolean;
 }
 
 // ── Payment Methods ────────────────────────────────────────────────────────
@@ -218,6 +230,17 @@ export class UpdatePosCategoryDto {
 
 // ── Sessions ───────────────────────────────────────────────────────────────
 
+export class DenominationCountDto {
+  @IsString() @MaxLength(20)
+  label!: string;
+
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
+  value!: number;
+
+  @Type(() => Number) @IsInt() @Min(0)
+  count!: number;
+}
+
 export class OpenSessionDto {
   @IsUUID()
   config_id!: string;
@@ -227,6 +250,9 @@ export class OpenSessionDto {
 
   @IsOptional() @IsString() @MaxLength(2000)
   opening_notes?: string;
+
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => DenominationCountDto) @ArrayMaxSize(50)
+  opening_denominations?: DenominationCountDto[];
 }
 
 export class CashMoveDto {
@@ -246,6 +272,9 @@ export class CloseSessionDto {
 
   @IsOptional() @IsString() @MaxLength(2000)
   closing_notes?: string;
+
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => DenominationCountDto) @ArrayMaxSize(50)
+  closing_denominations?: DenominationCountDto[];
 }
 
 export class ListSessionsQueryDto {

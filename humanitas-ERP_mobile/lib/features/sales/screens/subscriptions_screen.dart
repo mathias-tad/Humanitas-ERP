@@ -12,12 +12,12 @@ import '../providers/subscriptions_providers.dart';
 
 final _dateFmt = DateFormat('d MMM y');
 
-Color _stateColor(String state) => switch (state) {
+Color _stateColor(BuildContext context, String state) => switch (state) {
       'active' => Colors.green,
       'paused' => Colors.orange,
       'to_renew' => Colors.amber.shade700,
       'closed' => Colors.grey,
-      _ => AppColors.primary,
+      _ => Theme.of(context).colorScheme.primary,
     };
 
 class SubscriptionsScreen extends ConsumerStatefulWidget {
@@ -117,14 +117,14 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                         }
                         final sub = data.items[i];
                         return ListTile(
-                          leading: CircleAvatar(backgroundColor: _stateColor(sub.state), child: Text(sub.stateLabel[0], style: const TextStyle(color: Colors.white))),
+                          leading: CircleAvatar(backgroundColor: _stateColor(context, sub.state), child: Text(sub.stateLabel[0], style: const TextStyle(color: Colors.white))),
                           title: Text(sub.name ?? sub.id.substring(0, 8)),
                           subtitle: Text(sub.subtitle),
                           trailing: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text(sub.stateLabel, style: TextStyle(color: _stateColor(sub.state), fontWeight: FontWeight.w600, fontSize: 12)),
+                              Text(sub.stateLabel, style: TextStyle(color: _stateColor(context, sub.state), fontWeight: FontWeight.w600, fontSize: 12)),
                               if (sub.nextInvoiceDate != null) Text(_dateFmt.format(sub.nextInvoiceDate!), style: const TextStyle(fontSize: 11, color: Colors.grey)),
                             ],
                           ),
@@ -174,7 +174,7 @@ class SubscriptionDetailScreen extends ConsumerWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
                         Expanded(child: Text(d.row.name ?? id.substring(0, 8), style: Theme.of(context).textTheme.titleLarge)),
-                        Chip(label: Text(d.row.stateLabel), backgroundColor: _stateColor(d.row.state).withValues(alpha: 0.15)),
+                        Chip(label: Text(d.row.stateLabel), backgroundColor: _stateColor(context, d.row.state).withValues(alpha: 0.15)),
                       ]),
                       const SizedBox(height: 8),
                       Text(d.row.customerName, style: const TextStyle(fontSize: 15)),

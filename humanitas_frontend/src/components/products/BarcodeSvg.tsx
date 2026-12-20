@@ -31,8 +31,9 @@ export function BarcodeSvg({ code, format, showText, fontSizePt }: { code: strin
   }
   return (
     <div className="flex h-full min-h-0 w-full flex-col items-stretch">
+      {/* Bars stay black on every theme: scanners need dark bars on the light label. */}
       <svg viewBox={`0 0 ${total} 50`} preserveAspectRatio="none" className="min-h-0 w-full flex-1" role="img" aria-label={`Barcode ${choice.value}`}>
-        {bars.map((b) => <rect key={b.x} x={b.x} y={0} width={b.w} height={50} fill="#000" shapeRendering="crispEdges" />)}
+        {bars.map((b) => <rect key={b.x} x={b.x} y={0} width={b.w} height={50} fill="black" shapeRendering="crispEdges" />)}
       </svg>
       {showText && (
         <span className="text-center font-mono leading-none tracking-wider" style={{ fontSize: `${fontSizePt * 0.85}pt` }}>{choice.value}</span>

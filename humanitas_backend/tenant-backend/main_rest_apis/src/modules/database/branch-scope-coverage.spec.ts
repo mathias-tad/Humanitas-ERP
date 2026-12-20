@@ -59,6 +59,8 @@ const LISTS = [
   '20261221000101_bank_reconciliation_scope.sql',
   // Humanitas-ERP only (Withholding tax rate settings).
   '20261219000201_withholding_rates_scope.sql',
+  // Humanitas-ERP only (POS v10: denomination catalog).
+  '20261220000401_pos_v10_scope.sql',
 ];
 
 const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();

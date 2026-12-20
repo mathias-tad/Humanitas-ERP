@@ -108,13 +108,13 @@ class _LogTimeScreenState extends ConsumerState<LogTimeScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.task_outlined, color: AppColors.primary),
+                    Icon(Icons.task_outlined, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -190,7 +190,7 @@ class _LogTimeScreenState extends ConsumerState<LogTimeScreen> {
                   style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
                 ),
                 value: _isBillable,
-                activeThumbColor: AppColors.primary,
+                activeThumbColor: Theme.of(context).colorScheme.primary,
                 onChanged: (val) => setState(() => _isBillable = val),
               ),
               if (_isBillable) ...[

@@ -75,8 +75,9 @@ export class PosService {
     const [c] = await conn.query(
       `INSERT INTO pos_config (name, code, branch_id, warehouse_id, is_active, receipt_header, receipt_footer, receipt_logo_url,
                                 is_restaurant, allow_discount, max_discount_percent, allow_price_override, allow_refunds,
-                                require_customer, iface_tax_included, receipt_prefix, payment_method_ids, company_id, branch_id, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+                                require_customer, iface_tax_included, receipt_prefix, payment_method_ids, receipt_paper_size,
+                                blind_close, company_id, branch_id, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
        RETURNING *`,
       [
         dto.name, dto.code ?? null, branchId, dto.warehouse_id ?? null, dto.is_active ?? true,
@@ -84,6 +85,7 @@ export class PosService {
         dto.is_restaurant ?? false, dto.allow_discount ?? true, dto.max_discount_percent ?? 100,
         dto.allow_price_override ?? true, dto.allow_refunds ?? true, dto.require_customer ?? false,
         dto.iface_tax_included ?? true, dto.receipt_prefix ?? 'POS', dto.payment_method_ids ?? [],
+        dto.receipt_paper_size ?? '80mm', dto.blind_close ?? false,
         companyId, branchId, ctx.user?.sub ?? null,
       ],
     );
@@ -127,6 +129,8 @@ export class PosService {
     if (dto.iface_tax_included !== undefined) { updates.push(`iface_tax_included = $${p++}`); params.push(dto.iface_tax_included); }
     if (dto.receipt_prefix !== undefined) { updates.push(`receipt_prefix = $${p++}`); params.push(dto.receipt_prefix); }
     if (dto.payment_method_ids !== undefined) { updates.push(`payment_method_ids = $${p++}`); params.push(dto.payment_method_ids); }
+    if (dto.receipt_paper_size !== undefined) { updates.push(`receipt_paper_size = $${p++}`); params.push(dto.receipt_paper_size); }
+    if (dto.blind_close !== undefined) { updates.push(`blind_close = $${p++}`); params.push(dto.blind_close); }
 
     if (updates.length === 0) return c;
 
@@ -414,5 +418,21 @@ export class PosService {
     const t = await this.getTable(ctx, id);
     const { conn } = await this.open(ctx);
     await conn.query(`DELETE FROM pos_table WHERE id = $1`, [id]);
+  }
+
+  // ── Denominations ──────────────────────────────────────────────────────────
+
+  async listDenominations(ctx: CatalogContext, currencyCode?: string): Promise<Row[]> {
+    const { conn, scope } = await this.open(ctx);
+    const params: any[] = [];
+    const filters: string[] = [];
+    const f = companyFilter(scope, 'd', params.length + 1);
+    if (f) { params.push(f.param); filters.push(f.sql); }
+    if (currencyCode) {
+      filters.push(`d.currency_code = $${params.length + 1}`);
+      params.push(currencyCode);
+    }
+    const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+    return conn.query(`SELECT d.* FROM pos_denomination d ${where} ORDER BY d.sort_order, d.value DESC`, params);
   }
 }

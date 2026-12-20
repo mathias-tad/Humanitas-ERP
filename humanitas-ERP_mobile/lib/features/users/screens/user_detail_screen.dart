@@ -67,8 +67,8 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> with Single
             child: Row(children: [
               CircleAvatar(
                 radius: 30,
-                backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-                child: Text(initials, style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 18)),
+                backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                child: Text(initials, style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary, fontSize: 18)),
               ),
               const SizedBox(width: 14),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -163,7 +163,7 @@ class _Rows extends StatelessWidget {
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
             ListTile(
-              leading: Icon(rows[i].icon, color: AppColors.primary, size: 20),
+              leading: Icon(rows[i].icon, color: Theme.of(context).colorScheme.primary, size: 20),
               title: Text(rows[i].label, style: GoogleFonts.inter(fontSize: 12,
                   color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
               subtitle: Text(rows[i].value, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500,
@@ -292,7 +292,7 @@ class _BiometricsTab extends ConsumerWidget {
             Card(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               child: ListTile(
-                leading: const Icon(Icons.pin_outlined, color: AppColors.primary),
+                leading: Icon(Icons.pin_outlined, color: Theme.of(context).colorScheme.primary),
                 title: Text('Biometric ID', style: GoogleFonts.inter(fontSize: 12,
                     color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
                 subtitle: Text(_text(pin), style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700,
@@ -324,7 +324,7 @@ class _BiometricsTab extends ConsumerWidget {
                 margin: const EdgeInsets.only(bottom: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 child: ListTile(
-                  leading: const Icon(Icons.devices_rounded, color: AppColors.primary),
+                  leading: Icon(Icons.devices_rounded, color: Theme.of(context).colorScheme.primary),
                   title: Text(d['device_name']?.toString() ?? 'Terminal',
                       style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
                   subtitle: Text('SN ${_text(d['serial_number'])} · ID ${_text(d['enrollment_number'] ?? d['device_user_id'])}',

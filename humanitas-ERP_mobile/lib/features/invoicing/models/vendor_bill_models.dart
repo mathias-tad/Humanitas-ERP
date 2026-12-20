@@ -134,6 +134,21 @@ class BillPayment {
       );
 }
 
+class WithholdingRate {
+  final String id;
+  final String code;
+  final String name;
+  final double rate;
+  const WithholdingRate({required this.id, required this.code, required this.name, required this.rate});
+
+  factory WithholdingRate.fromJson(Map<String, dynamic> j) => WithholdingRate(
+        id: j['id'].toString(),
+        code: j['code']?.toString() ?? '',
+        name: j['name']?.toString() ?? '',
+        rate: _n(j['rate']),
+      );
+}
+
 class BillDetail {
   final BillRow row;
   final String? vendorTin;
@@ -145,6 +160,8 @@ class BillDetail {
   final double amountPaid;
   final String? matchNote;
   final String? cancelReason;
+  final String? withholdingRateId;
+  final WithholdingRate? withholdingRate;
   final List<BillLine> lines;
   final List<BillPayment> payments;
   const BillDetail({
@@ -158,6 +175,8 @@ class BillDetail {
     this.amountPaid = 0,
     this.matchNote,
     this.cancelReason,
+    this.withholdingRateId,
+    this.withholdingRate,
     this.lines = const [],
     this.payments = const [],
   });
@@ -173,6 +192,8 @@ class BillDetail {
         amountPaid: _n(j['amount_paid']),
         matchNote: _s(j['match_note']),
         cancelReason: _s(j['cancel_reason']),
+        withholdingRateId: _s(j['withholding_rate_id']),
+        withholdingRate: j['withholding_rate'] is Map<String, dynamic> ? WithholdingRate.fromJson(j['withholding_rate'] as Map<String, dynamic>) : null,
         lines: (j['lines'] as List? ?? const []).whereType<Map<String, dynamic>>().map(BillLine.fromJson).toList(),
         payments: (j['payments'] as List? ?? const []).whereType<Map<String, dynamic>>().map(BillPayment.fromJson).toList(),
       );

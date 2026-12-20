@@ -237,7 +237,7 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
               Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
               const SizedBox(width: 12),
               Expanded(child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 onPressed: saving ? null : () async {
                   if (nameCtrl.text.trim().isEmpty) return;
                   setMS(() => saving = true);
@@ -295,7 +295,7 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
       body: _isLoading ? const Center(child: CircularProgressIndicator()) : _error != null ? _buildError() : _buildBody(isDark),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showRoleModal(),
-        backgroundColor: AppColors.primary,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         icon: const Icon(Icons.add, color: Colors.white),
         label: Text('New Role', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
       ),
@@ -310,7 +310,7 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
 
   Widget _buildDrawer(bool isDark) => Drawer(child: SafeArea(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Row(children: [
-      const Icon(Icons.shield_outlined, color: AppColors.primary), const SizedBox(width: 8),
+      Icon(Icons.shield_outlined, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 8),
       Text('Roles', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold)),
     ])),
     const Divider(),
@@ -324,10 +324,10 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
         final isSelected = role['id']?.toString() == _selectedRoleId;
         return ListTile(
           selected: isSelected,
-          selectedTileColor: AppColors.primary.withValues(alpha: 0.1),
+          selectedTileColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
           leading: CircleAvatar(
-            backgroundColor: isSelected ? AppColors.primary : AppColors.primary.withValues(alpha: 0.15),
-            child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'R', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: isSelected ? Colors.white : AppColors.primary)),
+            backgroundColor: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+            child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'R', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: isSelected ? Colors.white : Theme.of(context).colorScheme.primary)),
           ),
           title: Text(name, style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
           subtitle: Text(desc.isNotEmpty ? '$desc • $permsCount perms' : '$permsCount permissions', style: GoogleFonts.inter(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -355,7 +355,7 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
       Text('Select a role to manage permissions', style: GoogleFonts.inter(fontSize: 16, color: isDark ? Colors.white54 : Colors.black54)),
       const SizedBox(height: 24),
       ElevatedButton.icon(
-        style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
         icon: const Icon(Icons.menu, color: Colors.white),
         label: Text('Open Roles', style: GoogleFonts.inter(color: Colors.white)),
         onPressed: () => _scaffoldKey.currentState?.openDrawer(),
@@ -369,12 +369,12 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
     return Column(children: [
       // Role header
       Container(
-        width: double.infinity, color: AppColors.primary.withValues(alpha: 0.08),
+        width: double.infinity, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Row(children: [
           GestureDetector(
             onTap: () => _scaffoldKey.currentState?.openDrawer(),
-            child: CircleAvatar(backgroundColor: AppColors.primary, radius: 22,
+            child: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primary, radius: 22,
               child: Text((role['name']?.toString() ?? 'R').isNotEmpty ? (role['name']?.toString() ?? 'R')[0].toUpperCase() : 'R',
                 style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 18)),
             ),
@@ -402,7 +402,7 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
           TextButton(onPressed: _discardChanges, child: const Text('Discard')),
           const SizedBox(width: 8),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
             onPressed: _isSaving ? null : _savePermissions,
             child: _isSaving ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text('Save', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
           ),
@@ -424,15 +424,15 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
             child: ExpansionTile(
               tilePadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               title: Row(children: [
-                Checkbox(value: allSelected ? true : (someSelected ? null : false), tristate: true, activeColor: AppColors.primary, onChanged: (_) => _toggleModule(module, allSelected)),
-                Expanded(child: Text(module, style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: AppColors.primary))),
+                Checkbox(value: allSelected ? true : (someSelected ? null : false), tristate: true, activeColor: Theme.of(context).colorScheme.primary, onChanged: (_) => _toggleModule(module, allSelected)),
+                Expanded(child: Text(module, style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary))),
               ]),
               subtitle: Padding(
                 padding: const EdgeInsets.only(left: 48),
                 child: Text('$selectedCount / ${moduleIds.length}', style: GoogleFonts.inter(fontSize: 12, color: isDark ? Colors.white54 : Colors.black45)),
               ),
               children: perms.map((perm) => CheckboxListTile(
-                value: _localPermissions.contains(perm.id), activeColor: AppColors.primary,
+                value: _localPermissions.contains(perm.id), activeColor: Theme.of(context).colorScheme.primary,
                 title: Text(perm.label, style: GoogleFonts.inter(fontSize: 13)),
                 dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                 onChanged: (_) => _togglePermission(perm.id),
@@ -451,7 +451,7 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
           Expanded(child: OutlinedButton(onPressed: _discardChanges, child: const Text('Discard'))),
           const SizedBox(width: 12),
           Expanded(child: ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             onPressed: _isSaving ? null : _savePermissions,
             child: _isSaving ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text('Save Changes', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
           )),

@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/printing/print_format.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/pos_models.dart';
 import '../providers/pos_providers.dart';
+import '../repositories/pos_repository.dart';
+import '../widgets/pos_receipt_pdf.dart';
 import '../../products/models/product_models.dart';
 import '../../products/providers/products_providers.dart';
 import '../../products/widgets/barcode_capture_screen.dart';
@@ -292,16 +295,27 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
   }
 
   void _showOpenSessionDialog() {
-    // TODO: Implement open session dialog
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Open session dialog - to be implemented')),
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => _OpenSessionSheet(
+        onOpened: () {
+          Navigator.pop(ctx);
+          ref.invalidate(currentSessionProvider);
+        },
+      ),
     );
   }
 
   void _showCustomerPicker() {
-    // TODO: Implement customer picker
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Customer picker - to be implemented')),
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => _CustomerPickerSheet(
+        cartNotifier: _cartNotifier,
+        canCreate: ref.read(authProvider).hasPermission('create_customers_while_selling'),
+        repo: ref.read(posRepositoryProvider),
+      ),
     );
   }
 
@@ -728,6 +742,22 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           ),
           actions: [
             TextButton(
+              onPressed: () async {
+                PosConfig? configData;
+                try { configData = await ref.read(posConfigProvider(widget.session.configId).future); } catch (_) {}
+                final receiptData = PosReceiptData(
+                  companyName: configData?.receiptHeader ?? configData?.name ?? 'Company',
+                  companyTin: null,
+                  companyAddress: null,
+                  order: order,
+                  change: double.tryParse(order.amountReturn) ?? 0,
+                  paperSize: configData?.receiptPaperSize ?? '80mm',
+                );
+                await shareReceiptPdf(receiptData);
+              },
+              child: const Text('Share Receipt'),
+            ),
+            TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('OK'),
             ),
@@ -874,5 +904,287 @@ class CartNotifier extends ValueNotifier<CartState> {
 
   void clear() {
     value = const CartState();
+  }
+}
+
+// ── Open Session Sheet ──────────────────────────────────────────────────────
+
+class _OpenSessionSheet extends ConsumerStatefulWidget {
+  final VoidCallback onOpened;
+  const _OpenSessionSheet({required this.onOpened});
+
+  @override
+  ConsumerState<_OpenSessionSheet> createState() => _OpenSessionSheetState();
+}
+
+class _OpenSessionSheetState extends ConsumerState<_OpenSessionSheet> {
+  String? _selectedConfigId;
+  final _balanceController = TextEditingController(text: '0');
+  final _notesController = TextEditingController();
+  List<_DenomEntry> _denoms = [];
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _balanceController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  void _loadDenominations() {
+    final denomsAsync = ref.read(posDenominationsProvider('ETB'));
+    denomsAsync.whenData((denoms) {
+      if (mounted) {
+        setState(() {
+          _denoms = denoms.map((d) => _DenomEntry(label: d.label, value: d.value)).toList();
+        });
+      }
+    });
+  }
+
+  void _recalcBalance() {
+    final total = _denoms.fold(0.0, (sum, d) => sum + d.value * d.count);
+    _balanceController.text = total.toStringAsFixed(2);
+  }
+
+  Future<void> _open() async {
+    if (_selectedConfigId == null) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final data = <String, dynamic>{
+        'config_id': _selectedConfigId,
+        'opening_balance': double.tryParse(_balanceController.text) ?? 0,
+        'opening_notes': _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+      };
+      if (_denoms.any((d) => d.count > 0)) {
+        data['opening_denominations'] = _denoms.where((d) => d.count > 0).map((d) => {'label': d.label, 'value': d.value, 'count': d.count}).toList();
+      }
+      await ref.read(posRepositoryProvider).openSession(data);
+      widget.onOpened();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final configsAsync = ref.watch(posConfigsProvider);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Open Register', style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 16),
+            configsAsync.when(
+              data: (configs) {
+                final active = configs.where((c) => c.isActive).toList();
+                return DropdownButtonFormField<String>(
+                  initialValue: _selectedConfigId,
+                  decoration: const InputDecoration(labelText: 'Terminal'),
+                  items: active.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
+                  onChanged: (v) {
+                    setState(() => _selectedConfigId = v);
+                    _loadDenominations();
+                  },
+                );
+              },
+              loading: () => const CircularProgressIndicator(),
+              error: (err, _) => Text('Error: $err'),
+            ),
+            const SizedBox(height: 16),
+            if (_denoms.isNotEmpty) ...[
+              Text('Cash count', style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 250),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _denoms.length,
+                  itemBuilder: (_, i) {
+                    final d = _denoms[i];
+                    return Row(children: [
+                      SizedBox(width: 80, child: Text(d.label)),
+                      Expanded(
+                        child: TextField(
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(isDense: true, hintText: '0'),
+                          onChanged: (v) {
+                            d.count = int.tryParse(v) ?? 0;
+                            _recalcBalance();
+                            setState(() {});
+                          },
+                        ),
+                      ),
+                      SizedBox(width: 80, child: Text(money(d.subtotal), textAlign: TextAlign.right)),
+                    ]);
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            TextField(
+              controller: _balanceController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Opening Balance'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _notesController,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Notes (optional)'),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _selectedConfigId == null || _busy ? null : _open,
+              child: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Open Session'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DenomEntry {
+  final String label;
+  final double value;
+  int count = 0;
+  _DenomEntry({required this.label, required this.value});
+  double get subtotal => value * count;
+}
+
+// ── Customer Picker Sheet ───────────────────────────────────────────────────
+
+class _CustomerPickerSheet extends StatefulWidget {
+  final CartNotifier cartNotifier;
+  final bool canCreate;
+  final PosRepository repo;
+  const _CustomerPickerSheet({required this.cartNotifier, required this.canCreate, required this.repo});
+
+  @override
+  State<_CustomerPickerSheet> createState() => _CustomerPickerSheetState();
+}
+
+class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
+  final _searchController = TextEditingController();
+  List<Map<String, dynamic>> _results = [];
+  bool _searching = false;
+  bool _showCreate = false;
+  final _nameCtrl = TextEditingController();
+  final _tinCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _nameCtrl.dispose();
+    _tinCtrl.dispose();
+    _phoneCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search(String q) async {
+    if (q.trim().isEmpty) {
+      setState(() => _results = []);
+      return;
+    }
+    setState(() => _searching = true);
+    try {
+      final results = await widget.repo.searchCustomers(q);
+      if (mounted) setState(() => _results = results);
+    } catch (_) {
+      // Keep existing results
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  Future<void> _createCustomer() async {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final c = await widget.repo.createCustomer({
+        'name': name,
+        if (_tinCtrl.text.trim().isNotEmpty) 'tin': _tinCtrl.text.trim(),
+        if (_phoneCtrl.text.trim().isNotEmpty) 'phone': _phoneCtrl.text.trim(),
+      });
+      widget.cartNotifier.setCustomer(c['id']?.toString(), c['name']?.toString());
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        constraints: const BoxConstraints(maxHeight: 500),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(children: [
+              Expanded(child: Text('Select Customer', style: Theme.of(context).textTheme.titleMedium)),
+              TextButton(
+                onPressed: () {
+                  widget.cartNotifier.setCustomer(null, null);
+                  Navigator.pop(context);
+                },
+                child: const Text('Clear'),
+              ),
+            ]),
+            TextField(
+              controller: _searchController,
+              decoration: const InputDecoration(hintText: 'Search customers...', prefixIcon: Icon(Icons.search), isDense: true),
+              onChanged: _search,
+            ),
+            if (_searching) const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final c in _results)
+                    ListTile(
+                      title: Text(c['name']?.toString() ?? ''),
+                      subtitle: Text([if (c['tin'] != null) 'TIN: ${c['tin']}', if (c['phone'] != null) c['phone']].join(' · ')),
+                      onTap: () {
+                        widget.cartNotifier.setCustomer(c['id']?.toString(), c['name']?.toString());
+                        Navigator.pop(context);
+                      },
+                    ),
+                  if (widget.canCreate && !_showCreate)
+                    ListTile(
+                      leading: const Icon(Icons.add),
+                      title: const Text('Create Customer'),
+                      onTap: () => setState(() => _showCreate = true),
+                    ),
+                ],
+              ),
+            ),
+            if (_showCreate) ...[
+              const Divider(),
+              TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Name', isDense: true)),
+              const SizedBox(height: 4),
+              TextField(controller: _tinCtrl, decoration: const InputDecoration(labelText: 'TIN (optional)', isDense: true)),
+              const SizedBox(height: 4),
+              TextField(controller: _phoneCtrl, decoration: const InputDecoration(labelText: 'Phone (optional)', isDense: true)),
+              const SizedBox(height: 8),
+              ElevatedButton(onPressed: _createCustomer, child: const Text('Create')),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }

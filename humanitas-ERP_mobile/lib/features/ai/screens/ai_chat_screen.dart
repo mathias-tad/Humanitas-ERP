@@ -72,8 +72,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.smart_toy_rounded, color: Colors.black87, size: 18),
@@ -125,8 +125,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                 itemBuilder: (context, i) {
                   return ActionChip(
                     label: Text(_quickPrompts[i], style: GoogleFonts.inter(fontSize: 12)),
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-                    side: BorderSide(color: AppColors.primary.withValues(alpha: 0.3)),
+                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                    side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                     onPressed: () => _send(_quickPrompts[i]),
                   );
                 },
@@ -152,10 +152,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               child: Row(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 10),
                   Text(
@@ -190,7 +190,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                   ),
                   IconButton(
                     tooltip: 'Send',
-                    icon: const Icon(Icons.send_rounded, color: AppColors.primary),
+                    icon: Icon(Icons.send_rounded, color: Theme.of(context).colorScheme.primary),
                     onPressed: state.isThinking ? null : () => _send(_textController.text),
                   ),
                 ],
@@ -221,7 +221,7 @@ class _AiBubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: isUser
-              ? AppColors.primary
+              ? Theme.of(context).colorScheme.primary
               : (isDark ? AppColors.cardDark : AppColors.cardLight),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
@@ -238,11 +238,11 @@ class _AiBubble extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.smart_toy_rounded, size: 14, color: AppColors.primary),
+                  Icon(Icons.smart_toy_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 4),
                   Text(
                     'AI Assistant',
-                    style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                    style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                   ),
                 ],
               ),

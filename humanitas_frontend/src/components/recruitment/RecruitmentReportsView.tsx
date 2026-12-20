@@ -44,7 +44,7 @@ export function RecruitmentReportsView({ jobs: _jobs = [] }: RecruitmentReportsV
   const { data: analyticsData } = useRecruitmentAnalytics();
   const [departmentFilter] = useState("all");
 
-  const funnelColors = ["#3b82f6", "#6366f1", "#8b5cf6", "#ec4899", "#10b981"];
+  const funnelColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
   const handleExportCSV = () => {
     if (!funnelData || !analyticsData) return;
@@ -314,7 +314,7 @@ export function RecruitmentReportsView({ jobs: _jobs = [] }: RecruitmentReportsV
                   />
                   <Bar
                     dataKey="avgDaysToHire"
-                    fill="#3b82f6"
+                    fill="var(--chart-1)"
                     radius={[0, 6, 6, 0]}
                   />
                 </BarChart>
@@ -361,7 +361,7 @@ export function RecruitmentReportsView({ jobs: _jobs = [] }: RecruitmentReportsV
                   <Line
                     type="monotone"
                     dataKey="applications"
-                    stroke="#3b82f6"
+                    stroke="var(--chart-1)"
                     strokeWidth={2}
                     dot={{ r: 3 }}
                     name="Applications"
@@ -369,7 +369,7 @@ export function RecruitmentReportsView({ jobs: _jobs = [] }: RecruitmentReportsV
                   <Line
                     type="monotone"
                     dataKey="interviews"
-                    stroke="#8b5cf6"
+                    stroke="var(--chart-4)"
                     strokeWidth={2}
                     dot={{ r: 3 }}
                     name="Interviews"
@@ -377,7 +377,7 @@ export function RecruitmentReportsView({ jobs: _jobs = [] }: RecruitmentReportsV
                   <Line
                     type="monotone"
                     dataKey="hires"
-                    stroke="#10b981"
+                    stroke="var(--success)"
                     strokeWidth={2}
                     dot={{ r: 4 }}
                     name="Hires"

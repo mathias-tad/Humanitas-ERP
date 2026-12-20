@@ -266,8 +266,8 @@ export default function AgileBacklogPage() {
                   <svg className="w-full h-full overflow-visible" viewBox="0 0 500 180">
                     <defs>
                       <linearGradient id="actualGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.3" />
-                        <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.0" />
+                        <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.3" />
+                        <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.0" />
                       </linearGradient>
                     </defs>
 
@@ -279,19 +279,19 @@ export default function AgileBacklogPage() {
                         y1={y}
                         x2="490"
                         y2={y}
-                        stroke="#f1f5f9"
+                        stroke="var(--border)"
                         strokeWidth="1"
                       />
                     ))}
 
                     {/* Y-axis labels */}
-                    <text x="30" y="15" fill="#94a3b8" fontSize="10" textAnchor="end">
+                    <text x="30" y="15" fill="var(--muted-foreground)" fontSize="10" textAnchor="end">
                       {burndownData.total_story_points}
                     </text>
-                    <text x="30" y="95" fill="#94a3b8" fontSize="10" textAnchor="end">
+                    <text x="30" y="95" fill="var(--muted-foreground)" fontSize="10" textAnchor="end">
                       {Math.round(burndownData.total_story_points / 2)}
                     </text>
-                    <text x="30" y="175" fill="#94a3b8" fontSize="10" textAnchor="end">
+                    <text x="30" y="175" fill="var(--muted-foreground)" fontSize="10" textAnchor="end">
                       0
                     </text>
 
@@ -299,7 +299,7 @@ export default function AgileBacklogPage() {
                     {burndownData.dates.length > 1 && (
                       <polyline
                         fill="none"
-                        stroke="#94a3b8"
+                        stroke="var(--muted-foreground)"
                         strokeWidth="2"
                         strokeDasharray="4 4"
                         points={burndownData.ideal_burndown
@@ -313,11 +313,11 @@ export default function AgileBacklogPage() {
                       />
                     )}
 
-                    {/* Actual Burndown Line (solid blue) */}
+                    {/* Actual Burndown Line (solid primary) */}
                     {burndownData.actual_burndown.length > 0 && (
                       <polyline
                         fill="none"
-                        stroke="#2563eb"
+                        stroke="var(--primary)"
                         strokeWidth="3"
                         points={burndownData.actual_burndown
                           .map((val, idx) => {
@@ -343,8 +343,8 @@ export default function AgileBacklogPage() {
                           cx={x}
                           cy={y}
                           r="4"
-                          fill="#2563eb"
-                          stroke="#ffffff"
+                          fill="var(--primary)"
+                          stroke="var(--background)"
                           strokeWidth="2"
                         />
                       );

@@ -37,10 +37,27 @@ export interface PosConfig {
   require_customer: boolean;
   iface_tax_included: boolean;
   receipt_prefix: string;
+  receipt_paper_size: '80mm' | '58mm';
+  blind_close: boolean;
   payment_method_ids: string[];
   payment_methods: PosPaymentMethod[];
   current_session_id: string | null;
   current_session_state: string | null;
+}
+
+export interface PosDenomination {
+  id: string;
+  currency_code: string;
+  label: string;
+  value: string;
+  is_coin: boolean;
+  sort_order: number;
+}
+
+export interface DenominationCount {
+  label: string;
+  value: number;
+  count: number;
 }
 
 // Payment Method
@@ -285,6 +302,8 @@ export interface PosConfigInput {
   require_customer?: boolean;
   iface_tax_included?: boolean;
   receipt_prefix?: string;
+  receipt_paper_size?: '80mm' | '58mm';
+  blind_close?: boolean;
   payment_method_ids?: string[];
   company_id?: string;
   branch_id?: string;
@@ -313,6 +332,7 @@ export interface OpenSessionInput {
   config_id: string;
   opening_balance?: number;
   opening_notes?: string;
+  opening_denominations?: DenominationCount[];
 }
 
 export interface CashMoveInput {
@@ -323,6 +343,7 @@ export interface CashMoveInput {
 export interface CloseSessionInput {
   closing_balance: number;
   closing_notes?: string;
+  closing_denominations?: DenominationCount[];
 }
 
 export interface OrderLineInput {
@@ -1003,4 +1024,42 @@ export function useHourlySales(filters?: ReportFilters) {
       return res.json() as Promise<HourlySales[]>;
     },
   });
+}
+
+// ── Denominations ──────────────────────────────────────────────────────────
+
+export function usePosDenominations(currencyCode?: string) {
+  return useQuery({
+    queryKey: ['pos', 'denominations', ...scopeKey(), currencyCode],
+    queryFn: async () => {
+      const qs = currencyCode ? toQueryString({ currency_code: currencyCode }) : '';
+      const res = await fetch(`${API_BASE_URL}/pos/denominations${qs}`, {
+        headers: getAuthHeaders(),
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to fetch denominations');
+      return res.json() as Promise<PosDenomination[]>;
+    },
+  });
+}
+
+// ── CSV Export ──────────────────────────────────────────────────────────────
+
+async function downloadPosCsv(path: string, filename: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}${path}`, { headers: getAuthHeaders(), credentials: 'include' });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Export failed (${res.status})`);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function downloadPosSalesCsv(filters: ReportFilters) {
+  return downloadPosCsv(`/pos/reports/export.csv${toQueryString(filters)}`, 'pos-sales.csv');
+}
+
+export function downloadPosZReportsCsv(filters: ReportFilters) {
+  return downloadPosCsv(`/pos/reports/z-reports/export.csv${toQueryString(filters)}`, 'pos-z-reports.csv');
 }

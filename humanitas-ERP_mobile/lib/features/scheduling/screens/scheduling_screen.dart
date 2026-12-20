@@ -1372,10 +1372,10 @@ class _VtoTab extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.teal.withValues(alpha: 0.15),
+                          color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.flash_on_rounded, color: AppColors.teal),
+                        child: Icon(Icons.flash_on_rounded, color: Theme.of(context).colorScheme.secondary),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -1393,7 +1393,7 @@ class _VtoTab extends ConsumerWidget {
                       ),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.teal,
+                          backgroundColor: Theme.of(context).colorScheme.secondary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),

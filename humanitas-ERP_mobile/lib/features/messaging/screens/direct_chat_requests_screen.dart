@@ -192,7 +192,7 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                 Card(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: AppColors.primary.withValues(alpha: 0.3)),
+                    side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                   ),
                   color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
                   child: Padding(
@@ -202,7 +202,7 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.lock_open_rounded, color: AppColors.primary, size: 20),
+                            Icon(Icons.lock_open_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -213,7 +213,7 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                             Switch(
                               value: _allowOverride,
                               onChanged: _isTogglingOverride ? null : _toggleOverride,
-                              activeThumbColor: AppColors.primary,
+                              activeThumbColor: Theme.of(context).colorScheme.primary,
                             ),
                           ],
                         ),
@@ -432,7 +432,7 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                               children: [
                                 CircleAvatar(
                                   radius: 18,
-                                  backgroundColor: AppColors.primary.withValues(alpha: 0.2),
+                                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                                   child: Text(name.isNotEmpty ? name[0] : 'U', style: const TextStyle(fontWeight: FontWeight.bold)),
                                 ),
                                 const SizedBox(width: 10),

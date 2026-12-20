@@ -97,10 +97,10 @@ Color dealHealthColor(DealHealth h) => switch (h) {
       DealHealth.lost => AppColors.textSecondaryLight,
     };
 
-Color leadStatusColor(String status) => switch (status) {
-      'new' => AppColors.info,
-      'contacted' => AppColors.primary,
-      'qualified' => AppColors.teal,
+Color leadStatusColor(BuildContext context, String status) => switch (status) {
+      'new' => Theme.of(context).colorScheme.secondary,
+      'contacted' => Theme.of(context).colorScheme.primary,
+      'qualified' => Theme.of(context).colorScheme.secondary,
       'converted' => AppColors.success,
       _ => AppColors.textSecondaryLight,
     };
