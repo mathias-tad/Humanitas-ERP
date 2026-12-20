@@ -20,6 +20,7 @@ import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { ModeToggle } from "@/components/mode-toggle";
 import LandingAiAssistant from "@/components/landing/LandingAiAssistant";
+import { getModuleIconPath } from "@/lib/moduleIcons";
 
 export default function LandingPage() {
     const navigate = useNavigate();
@@ -204,46 +205,55 @@ export default function LandingPage() {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                         <ModuleCard
+                            moduleKey="accounting"
                             icon={<Scale className="w-8 h-8 text-emerald-600" />}
                             title="Double-Entry Financials & General Ledger"
                             description="Hierarchical Chart of Accounts, auto-balancing journal vouchers, real-time Trial Balance, Balance Sheet, P&L, and fixed asset depreciation."
                         />
                         <ModuleCard
+                            moduleKey="inventory"
                             icon={<Boxes className="w-8 h-8 text-blue-600" />}
                             title="Multi-Warehouse Inventory & Costing"
                             description="Real-time stock valuation using FIFO / AVCO queues, inter-warehouse transfers, low-stock thresholds, and batch/lot expiration tracking."
                         />
                         <ModuleCard
+                            moduleKey="purchasing"
                             icon={<ShoppingCart className="w-8 h-8 text-purple-600" />}
                             title="Purchasing & 3-Way Matching"
                             description="Vendor management, Purchase Requisitions, RFQs, Purchase Orders, Goods Receipt Notes (GRN), and 3-way invoice matching."
                         />
                         <ModuleCard
+                            moduleKey="sales"
                             icon={<LineChart className="w-8 h-8 text-indigo-600" />}
                             title="Sales, CRM & Regional E-Invoicing"
                             description="Customer pipeline tracking, formal quotations, sales orders, automated delivery notes, regional tax calculators, and recurring invoices."
                         />
                         <ModuleCard
+                            moduleKey="pos"
                             icon={<Store className="w-8 h-8 text-amber-600" />}
                             title="Retail Point of Sale (POS)"
                             description="High-speed touchscreen POS register, barcode scanning, multiple payment tenders, split bills, cash drawer tracking, and daily shift closes."
                         />
                         <ModuleCard
+                            moduleKey="hrms"
                             icon={<DollarSign className="w-8 h-8 text-green-600" />}
                             title="Integrated Payroll & Statutory Taxes"
                             description="Direct rollover of payroll expenses into General Ledger vouchers, Ethiopian 2024 tax brackets, 7% pension, and bank transfer exports."
                         />
                         <ModuleCard
+                            moduleKey="hrms"
                             icon={<Clock className="w-8 h-8 text-orange-600" />}
                             title="Biometric Timekeeping & Workforce Flex"
                             description="ZKTeco/Hikvision ADMS clock-in sync, smart roster shifts, overtime calculation queues, and Voluntary Extra Time (VET/VTO) broadcasts."
                         />
                         <ModuleCard
+                            moduleKey="pms"
                             icon={<Target className="w-8 h-8 text-rose-600" />}
                             title="Agile PMS & Capital Projects"
                             description="Manage project work packages, cost centers, sprint backlogs, billable time logs, resource allocation, and project milestone Gantt charts."
                         />
                         <ModuleCard
+                            moduleKey="ai"
                             icon={<Bot className="w-8 h-8 text-violet-600" />}
                             title="Enterprise Cross-Module AI Copilot"
                             description="Autonomous enterprise copilot with natural language SQL querying, predictive replenishment alerts, contract drafting, and business forecasting."
@@ -429,12 +439,17 @@ export default function LandingPage() {
     );
 }
 
-function ModuleCard({ icon, title, description }: { icon: any, title: string, description: string }) {
+function ModuleCard({ moduleKey, icon, title, description }: { moduleKey?: string, icon: any, title: string, description: string }) {
+    const iconPath = moduleKey ? getModuleIconPath(moduleKey) : null;
     return (
         <div className="bg-card p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 border border-border group flex flex-col justify-between">
             <div>
-                <div className="w-14 h-14 rounded-xl bg-muted flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                    {icon}
+                <div className="w-14 h-14 rounded-xl overflow-hidden mb-6 group-hover:scale-110 transition-transform">
+                    {iconPath ? (
+                        <img src={iconPath} alt="" width={56} height={56} loading="lazy" decoding="async" className="w-full h-full object-cover rounded-xl" />
+                    ) : (
+                        <div className="w-full h-full bg-muted flex items-center justify-center">{icon}</div>
+                    )}
                 </div>
                 <h3 className="text-xl font-bold text-foreground mb-3">{title}</h3>
                 <p className="text-muted-foreground leading-relaxed text-sm">{description}</p>

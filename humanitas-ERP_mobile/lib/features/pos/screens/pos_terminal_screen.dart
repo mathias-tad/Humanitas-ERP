@@ -71,14 +71,14 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.point_of_sale, size: 80, color: Colors.grey),
+            Icon(Icons.point_of_sale, size: 80, color: Theme.of(context).colorScheme.outline),
             const SizedBox(height: 16),
             const Text('No active POS session', style: TextStyle(fontSize: 18)),
             const SizedBox(height: 8),
             const Text('Open a register to start selling'),
             const SizedBox(height: 24),
             ElevatedButton.icon(
-              onPressed: _showOpenSessionDialog,
+              onPressed: () => _showOpenSessionDialog(context),
               icon: const Icon(Icons.login),
               label: const Text('Open Register'),
             ),
@@ -95,7 +95,7 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.block, size: 80, color: Colors.orange),
+            Icon(Icons.block, size: 80, color: Theme.of(context).colorScheme.tertiary),
             const SizedBox(height: 16),
             Text('Session ${session.stateLabel}', style: const TextStyle(fontSize: 18)),
             const SizedBox(height: 8),
@@ -125,7 +125,7 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.person),
-            onPressed: _showCustomerPicker,
+            onPressed: () => _showCustomerPicker(context),
             tooltip: 'Select Customer',
           ),
           IconButton(
@@ -170,7 +170,7 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: _showCartSheet,
+        onPressed: () => _showCartSheet(context),
         tooltip: 'View Cart',
         child: const Icon(Icons.shopping_cart),
       ),
@@ -274,14 +274,14 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text('Items: ${cart.lines.length}',
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                     Text('Total: ${fmt.format(cart.total)}',
                         style: Theme.of(context).textTheme.titleLarge),
                   ],
                 ),
               ),
               ElevatedButton(
-                onPressed: cart.lines.isEmpty ? null : () => _showPaymentSheet(session),
+                onPressed: cart.lines.isEmpty ? null : () => _showPaymentSheet(context, session),
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
                 ),
@@ -294,7 +294,7 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
     );
   }
 
-  void _showOpenSessionDialog() {
+  void _showOpenSessionDialog(BuildContext context) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -307,7 +307,7 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
     );
   }
 
-  void _showCustomerPicker() {
+  void _showCustomerPicker(BuildContext context) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -319,7 +319,7 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
     );
   }
 
-  void _showCartSheet() {
+  void _showCartSheet(BuildContext context) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -327,7 +327,7 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
     );
   }
 
-  void _showPaymentSheet(PosSession session) {
+  void _showPaymentSheet(BuildContext context, PosSession session) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -364,7 +364,7 @@ class _ProductCard extends StatelessWidget {
           children: [
             Expanded(
               child: Container(
-                color: Colors.grey[200],
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 child: product.imageUrl != null
                     ? Image.network(product.imageUrl!, fit: BoxFit.cover)
                     : const Icon(Icons.inventory_2, size: 48),
@@ -381,7 +381,7 @@ class _ProductCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   Text(
                     fmt.format(product.salesPrice),
                     style: TextStyle(
@@ -419,9 +419,9 @@ class _CartSheet extends StatelessWidget {
           expand: false,
           builder: (context, scrollController) {
             return Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
               ),
               child: Column(
                 children: [
@@ -430,7 +430,7 @@ class _CartSheet extends StatelessWidget {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.grey[300],
+                      color: Theme.of(context).colorScheme.outlineVariant,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -484,7 +484,7 @@ class _CartLineItem extends StatelessWidget {
     final fmt = NumberFormat.currency(symbol: 'Birr ');
     return Dismissible(
       key: Key(line.productId),
-      background: Container(color: Colors.red, child: const Icon(Icons.delete, color: Colors.white)),
+      background: Container(color: Theme.of(context).colorScheme.error, child: Icon(Icons.delete, color: Theme.of(context).colorScheme.onError)),
       onDismissed: (_) => onRemove(),
       child: ListTile(
         title: Text(line.productName),
@@ -639,7 +639,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text('Payment', style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 24),
+          SizedBox(height: 24),
           ValueListenableBuilder<CartState>(
             valueListenable: widget.cartNotifier,
             builder: (context, cart, _) {
@@ -729,15 +729,15 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               const SizedBox(height: 8),
               if (order.invoiceStatus == 'failed')
                 Text('Invoice: ${order.invoiceError ?? "Failed"}',
-                    style: const TextStyle(color: Colors.red)),
+                    style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
               if (order.stockStatus == 'failed')
                 Text('Stock: ${order.stockError ?? "Failed"}',
-                    style: const TextStyle(color: Colors.red)),
+                    style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
               if (order.invoiceStatus == 'pending' || order.stockStatus == 'pending')
-                const Text('Processing invoice/stock...',
-                    style: TextStyle(color: Colors.orange)),
+                Text('Processing invoice/stock...',
+                    style: TextStyle(color: Theme.of(ctx).colorScheme.tertiary)),
               if (order.invoiceStatus == 'done' && (order.stockStatus == 'done' || order.stockStatus == 'na'))
-                const Text('All done', style: TextStyle(color: Colors.green)),
+                Text('All done', style: TextStyle(color: Theme.of(ctx).colorScheme.primary)),
             ],
           ),
           actions: [
@@ -999,7 +999,7 @@ class _OpenSessionSheetState extends ConsumerState<_OpenSessionSheet> {
               loading: () => const CircularProgressIndicator(),
               error: (err, _) => Text('Error: $err'),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             if (_denoms.isNotEmpty) ...[
               Text('Cash count', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 8),

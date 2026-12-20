@@ -150,7 +150,7 @@ export function RecruitmentReportsView({ jobs: _jobs = [] }: RecruitmentReportsV
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Offer Acceptance Rate</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-indigo-600" />
+            <CheckCircle2 className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
@@ -165,7 +165,7 @@ export function RecruitmentReportsView({ jobs: _jobs = [] }: RecruitmentReportsV
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Open vs. Filled Positions</CardTitle>
-            <Briefcase className="h-4 w-4 text-amber-500" />
+            <Briefcase className="h-4 w-4 text-warning-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold flex items-baseline gap-2">

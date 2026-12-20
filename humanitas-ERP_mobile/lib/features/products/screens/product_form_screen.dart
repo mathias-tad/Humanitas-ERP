@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/product_models.dart';
 import '../providers/products_providers.dart';
@@ -163,10 +163,10 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               selected: {_f.productType},
               onSelectionChanged: (s) => setState(() => _f.productType = s.first),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               'Supply type on e-invoices: ${_f.productType == 'service' ? 'Service' : 'Goods'}',
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
             ListTile(
@@ -222,7 +222,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                     },
             ),
             if (_errors['purchase_uom_id'] != null)
-              Text(_errors['purchase_uom_id']!, style: const TextStyle(fontSize: 12, color: AppColors.error)),
+              Text(_errors['purchase_uom_id']!, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.error)),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.sell_outlined),
@@ -238,7 +238,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                     },
             ),
             if (_errors['sales_uom_id'] != null)
-              Text(_errors['sales_uom_id']!, style: const TextStyle(fontSize: 12, color: AppColors.error)),
+              Text(_errors['sales_uom_id']!, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.error)),
             Row(
               children: [
                 Expanded(
@@ -386,7 +386,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               ],
             ),
             if (_errors['barcodes'] != null)
-              Text(_errors['barcodes']!, style: const TextStyle(fontSize: 12, color: AppColors.error)),
+              Text(_errors['barcodes']!, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.error)),
             const SizedBox(height: 16),
             TextFormField(
               initialValue: _f.description,

@@ -158,13 +158,13 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
   const filterCount = (globalFilter.trim() ? 1 : 0) + Object.values(columnFilters).filter(v => v.trim()).length;
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+    <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
 
       {/* ── Toolbar ── */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 gap-3 flex-wrap">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border gap-3 flex-wrap">
         <div className="flex items-center gap-2">
-          {title && <span className="font-semibold text-gray-800">{title}</span>}
-          {isLoading && <span className="text-xs text-gray-400 animate-pulse">Loading…</span>}
+          {title && <span className="font-semibold text-foreground">{title}</span>}
+          {isLoading && <span className="text-xs text-muted-foreground animate-pulse">Loading…</span>}
         </div>
 
         <div className="flex items-center gap-2 ml-auto flex-wrap">
@@ -173,21 +173,21 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
             placeholder="Search all columns…"
             value={globalFilter}
             onChange={e => setGlobalFilter(e.target.value)}
-            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm w-44 focus:outline-none focus:ring-2 focus:ring-amber-400/40"
+            className="border border-input rounded-lg px-3 py-1.5 text-sm w-44 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
           />
 
           <button
             onClick={() => setShowFilters(v => !v)}
             className={`flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border transition-colors ${
               showFilters
-                ? 'bg-amber-50 border-amber-300 text-amber-700'
-                : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                ? 'bg-primary/10 border-primary/30 text-primary'
+                : 'border-input text-muted-foreground hover:bg-surface-1'
             }`}
           >
             <Filter className="w-3.5 h-3.5" />
             Filters
             {filterCount > 0 && (
-              <span className="bg-amber-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
+              <span className="bg-primary text-primary-foreground text-xs rounded-full w-4 h-4 flex items-center justify-center">
                 {filterCount}
               </span>
             )}
@@ -196,7 +196,7 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
           <button
             onClick={() => exportToCsv(selectedRows.length > 0 ? selectedRows : processedData, exportFilename)}
             title={selectedRows.length > 0 ? `Export ${selectedRows.length} selected` : 'Export all'}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-input text-muted-foreground hover:bg-surface-1 transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             {selectedRows.length > 0 ? `Export (${selectedRows.length})` : 'Export CSV'}
@@ -206,21 +206,21 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
 
       {/* ── Column Filters ── */}
       {showFilters && (
-        <div className="flex gap-3 p-3 bg-gray-50 border-b border-gray-100 flex-wrap items-end">
+        <div className="flex gap-3 p-3 bg-surface-1 border-b border-border flex-wrap items-end">
           {columns.filter(c => c.filterable !== false).map(col => (
             <div key={col.key as string} className="flex flex-col min-w-[100px]">
-              <label className="text-xs text-gray-500 mb-1">{col.header}</label>
+              <label className="text-xs text-muted-foreground mb-1">{col.header}</label>
               <input
                 type="text"
                 value={columnFilters[col.key as string] ?? ''}
                 onChange={e => setColumnFilters(prev => ({ ...prev, [col.key as string]: e.target.value }))}
                 placeholder="Filter…"
-                className="border border-gray-200 rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-amber-400"
+                className="border border-input rounded px-2 py-1 text-xs bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
               />
             </div>
           ))}
           {hasActiveFilters && (
-            <button onClick={clearFilters} className="self-end flex items-center gap-1 text-xs text-red-500 hover:text-red-700 pb-1">
+            <button onClick={clearFilters} className="self-end flex items-center gap-1 text-xs text-destructive hover:text-destructive/80 pb-1">
               <X className="w-3 h-3" />Clear all
             </button>
           )}
@@ -229,9 +229,9 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
 
       {/* ── Bulk Action Bar ── */}
       {selectedRows.length > 0 && (
-        <div className="flex items-center gap-3 px-4 py-2.5 bg-amber-50 border-b border-amber-200">
-          <CheckSquare className="w-4 h-4 text-amber-600 flex-shrink-0" />
-          <span className="text-sm font-medium text-amber-700">
+        <div className="flex items-center gap-3 px-4 py-2.5 bg-primary/10 border-b border-primary/20">
+          <CheckSquare className="w-4 h-4 text-primary flex-shrink-0" />
+          <span className="text-sm font-medium text-primary">
             {selectedRows.length} row{selectedRows.length !== 1 ? 's' : ''} selected
           </span>
           <div className="flex gap-2 flex-wrap">
@@ -241,8 +241,8 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
                 onClick={() => { action.onClick(selectedRows); setSelectedKeys(new Set()); }}
                 className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-lg transition-colors ${
                   action.variant === 'danger'
-                    ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                    : 'bg-amber-500 text-white hover:bg-amber-600'
+                    ? 'bg-destructive-surface text-destructive hover:bg-destructive/20'
+                    : 'bg-primary text-primary-foreground hover:bg-primary-hover'
                 }`}
               >
                 {action.icon && <action.icon className="w-3 h-3" />}
@@ -250,7 +250,7 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
               </button>
             ))}
           </div>
-          <button onClick={() => setSelectedKeys(new Set())} className="ml-auto text-xs text-gray-500 hover:text-gray-700">
+          <button onClick={() => setSelectedKeys(new Set())} className="ml-auto text-xs text-muted-foreground hover:text-foreground">
             Clear selection
           </button>
         </div>
@@ -259,7 +259,7 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
       {/* ── Table ── */}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 border-b border-gray-200">
+          <thead className="erp-table-header">
             <tr>
               {bulkActions.length > 0 && (
                 <th className="px-4 py-3 w-10">
@@ -267,7 +267,7 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
                     type="checkbox"
                     checked={allSelected}
                     onChange={toggleAll}
-                    className="w-4 h-4 accent-amber-500 cursor-pointer"
+                    className="w-4 h-4 accent-primary cursor-pointer"
                     aria-label="Select all"
                   />
                 </th>
@@ -276,18 +276,18 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
                 <th
                   key={col.key as string}
                   style={col.width ? { width: col.width } : undefined}
-                  className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap select-none"
+                  className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap select-none"
                 >
                   <div
-                    className={`flex items-center gap-1.5 ${col.sortable !== false ? 'cursor-pointer hover:text-gray-800' : ''}`}
+                    className={`flex items-center gap-1.5 ${col.sortable !== false ? 'cursor-pointer hover:text-foreground' : ''}`}
                     onClick={() => col.sortable !== false && handleSort(col.key as string)}
                   >
                     {col.header}
                     {col.sortable !== false && (
                       sortKey === col.key ? (
                         sortDir === 'asc'
-                          ? <ArrowUp className="w-3 h-3 text-amber-500" />
-                          : <ArrowDown className="w-3 h-3 text-amber-500" />
+                          ? <ArrowUp className="w-3 h-3 text-primary" />
+                          : <ArrowDown className="w-3 h-3 text-primary" />
                       ) : (
                         <ArrowUpDown className="w-3 h-3 opacity-30" />
                       )
@@ -298,16 +298,16 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-gray-100">
+          <tbody className="divide-y divide-border">
             {processedData.length === 0 ? (
               <tr>
                 <td
                   colSpan={columns.length + (bulkActions.length > 0 ? 1 : 0)}
-                  className="px-4 py-16 text-center text-gray-400 text-sm"
+                  className="px-4 py-16 text-center text-muted-foreground text-sm"
                 >
                   {isLoading ? (
                     <div className="flex items-center justify-center gap-2">
-                      <div className="w-4 h-4 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+                      <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
                       Loading…
                     </div>
                   ) : emptyMessage}
@@ -320,7 +320,7 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
                 return (
                   <tr
                     key={id}
-                    className={`hover:bg-gray-50 transition-colors ${isSelected ? 'bg-amber-50/60' : ''}`}
+                    className={`erp-table-row transition-colors ${isSelected ? 'bg-accent' : ''}`}
                   >
                     {bulkActions.length > 0 && (
                       <td className="px-4 py-3">
@@ -328,13 +328,13 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleRow(id)}
-                          className="w-4 h-4 accent-amber-500 cursor-pointer"
+                          className="w-4 h-4 accent-primary cursor-pointer"
                           aria-label="Select row"
                         />
                       </td>
                     )}
                     {columns.map(col => (
-                      <td key={col.key as string} className="px-4 py-3 text-gray-700">
+                      <td key={col.key as string} className="px-4 py-3 text-foreground">
                         {col.cell
                           ? col.cell(row)
                           : String(getNestedValue(row, col.key as string) ?? '')}
@@ -349,13 +349,13 @@ export function EnterpriseDataGrid<T extends Record<string, unknown>>({
       </div>
 
       {/* ── Footer ── */}
-      <div className="px-4 py-2 border-t border-gray-100 flex items-center justify-between text-xs text-gray-400">
+      <div className="px-4 py-2 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
         <span>
           {processedData.length} of {data.length} rows
           {hasActiveFilters && ' (filtered)'}
         </span>
         {selectedRows.length > 0 && (
-          <span className="text-amber-600 font-medium">{selectedRows.length} selected</span>
+          <span className="text-primary font-medium">{selectedRows.length} selected</span>
         )}
       </div>
     </div>

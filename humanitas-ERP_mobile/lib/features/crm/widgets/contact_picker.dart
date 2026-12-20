@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../contacts/models/contact_models.dart';
 import '../../contacts/providers/contacts_providers.dart';
 
@@ -53,8 +52,8 @@ class _ContactPickerState extends ConsumerState<_ContactPicker> {
         ),
         Expanded(
           child: list.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text(e.toString(), style: const TextStyle(color: AppColors.error))),
+            loading: () => Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(child: Text(e.toString(), style: TextStyle(color: Theme.of(context).colorScheme.error))),
             data: (page) => page.items.isEmpty
                 ? const Center(child: Text('No contact found'))
                 : ListView.builder(

@@ -74,7 +74,7 @@ export function PerformanceOverview({ userId, tenantId }: PerformanceOverviewPro
         return (
             <Card>
                 <CardContent className="p-6 h-48 flex items-center justify-center">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
                 </CardContent>
             </Card>
         );
@@ -100,26 +100,26 @@ export function PerformanceOverview({ userId, tenantId }: PerformanceOverviewPro
 
     // Color logic for score
     const getScoreColor = (score: number) => {
-        if (score >= 90) return "text-green-600";
-        if (score >= 70) return "text-blue-600";
-        if (score >= 50) return "text-orange-600";
-        return "text-red-600";
+        if (score >= 90) return "text-success-foreground";
+        if (score >= 70) return "text-primary";
+        if (score >= 50) return "text-warning-foreground";
+        return "text-destructive";
     };
 
     const getProgressColor = (score: number) => {
-        if (score >= 90) return "bg-green-600";
+        if (score >= 90) return "bg-success";
         if (score >= 70) return "bg-primary";
-        if (score >= 50) return "bg-orange-600";
-        return "bg-red-600";
+        if (score >= 50) return "bg-warning";
+        return "bg-destructive";
     };
 
     return (
         <Card className="overflow-hidden">
-            <CardHeader className="bg-gray-50/50 border-b pb-4">
+            <CardHeader className="bg-muted/50 border-b pb-4">
                 <div className="flex items-center justify-between">
                     <div>
                         <CardTitle className="text-xl flex items-center gap-2">
-                            <Activity className="h-5 w-5 text-blue-600" />
+                            <Activity className="h-5 w-5 text-primary" />
                             Performance Score
                         </CardTitle>
                         <CardDescription>
@@ -135,7 +135,7 @@ export function PerformanceOverview({ userId, tenantId }: PerformanceOverviewPro
                                 checked={isLive}
                                 onCheckedChange={setIsLive}
                             />
-                            <Label htmlFor="live-mode" className={`text-xs flex items-center gap-1 ${isLive ? 'text-green-600 font-medium' : 'text-gray-500'}`}>
+                            <Label htmlFor="live-mode" className={`text-xs flex items-center gap-1 ${isLive ? 'text-success-foreground font-medium' : 'text-muted-foreground'}`}>
                                 <Wifi className="h-3 w-3" />
                                 {isLive ? 'Live' : 'Off'}
                             </Label>
@@ -165,14 +165,14 @@ export function PerformanceOverview({ userId, tenantId }: PerformanceOverviewPro
                     {/* System Score */}
                     <div className="space-y-3">
                         <div className="flex justify-between items-center text-sm">
-                            <span className="font-medium text-gray-700 flex items-center gap-2">
-                                <Target className="h-4 w-4 text-blue-500" />
+                            <span className="font-medium text-foreground flex items-center gap-2">
+                                <Target className="h-4 w-4 text-primary" />
                                 System KPIs ({weights.system}%)
                             </span>
-                            <span className="font-bold text-gray-900">{systemScore}%</span>
+                            <span className="font-bold text-foreground">{systemScore}%</span>
                         </div>
                         <Progress value={systemScore} className="h-2" indicatorClassName={getProgressColor(systemScore)} />
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-muted-foreground">
                             Calculated from task completion, timeliness, and workload.
                         </p>
                     </div>
@@ -180,14 +180,14 @@ export function PerformanceOverview({ userId, tenantId }: PerformanceOverviewPro
                     {/* Manual Score */}
                     <div className="space-y-3">
                         <div className="flex justify-between items-center text-sm">
-                            <span className="font-medium text-gray-700 flex items-center gap-2">
-                                <UserCheck className="h-4 w-4 text-purple-500" />
+                            <span className="font-medium text-foreground flex items-center gap-2">
+                                <UserCheck className="h-4 w-4 text-primary" />
                                 Manager Review ({weights.manual}%)
                             </span>
-                            <span className="font-bold text-gray-900">{manualScore}%</span>
+                            <span className="font-bold text-foreground">{manualScore}%</span>
                         </div>
                         <Progress value={manualScore} className="h-2" indicatorClassName={getProgressColor(manualScore)} />
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-muted-foreground">
                             Average score from manual performance evaluations.
                         </p>
                     </div>
@@ -195,36 +195,36 @@ export function PerformanceOverview({ userId, tenantId }: PerformanceOverviewPro
 
                 {/* Detailed Metrics Grid */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t">
-                    <div className="p-3 bg-gray-50 rounded-lg">
-                        <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
-                            <CheckCircle2 className="h-4 w-4 text-green-500" />
+                    <div className="p-3 bg-muted rounded-lg">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                            <CheckCircle2 className="h-4 w-4 text-success-foreground" />
                             Completion
                         </div>
-                        <div className="text-xl font-bold text-gray-900">{completionRate}%</div>
+                        <div className="text-xl font-bold text-foreground">{completionRate}%</div>
                     </div>
 
-                    <div className="p-3 bg-gray-50 rounded-lg">
-                        <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
-                            <Clock className="h-4 w-4 text-blue-500" />
+                    <div className="p-3 bg-muted rounded-lg">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                            <Clock className="h-4 w-4 text-primary" />
                             On-Time
                         </div>
-                        <div className="text-xl font-bold text-gray-900">{onTimeRate}%</div>
+                        <div className="text-xl font-bold text-foreground">{onTimeRate}%</div>
                     </div>
 
-                    <div className="p-3 bg-gray-50 rounded-lg">
-                        <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
-                            <Timer className="h-4 w-4 text-orange-500" />
+                    <div className="p-3 bg-muted rounded-lg">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                            <Timer className="h-4 w-4 text-warning-foreground" />
                             Avg Duration
                         </div>
-                        <div className="text-xl font-bold text-gray-900">{avgDuration}h</div>
+                        <div className="text-xl font-bold text-foreground">{avgDuration}h</div>
                     </div>
 
-                    <div className="p-3 bg-gray-50 rounded-lg">
-                        <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
-                            <AlertTriangle className="h-4 w-4 text-red-500" />
+                    <div className="p-3 bg-muted rounded-lg">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                            <AlertTriangle className="h-4 w-4 text-destructive" />
                             Overdue
                         </div>
-                        <div className={`text-xl font-bold ${overdueCount > 0 ? 'text-red-600' : 'text-gray-900'}`}>{overdueCount}</div>
+                        <div className={`text-xl font-bold ${overdueCount > 0 ? 'text-destructive' : 'text-foreground'}`}>{overdueCount}</div>
                     </div>
                 </div>
             </CardContent>

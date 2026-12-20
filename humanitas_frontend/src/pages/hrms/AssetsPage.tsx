@@ -16,6 +16,7 @@ import {
   DollarSign,
   Tag,
 } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   useAssets,
   useAsset,
@@ -38,20 +39,20 @@ import { DateInput } from '@/components/ui/date-input';
 
 const STATUS_BADGES: Record<string, string> = {
   available: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  assigned: 'bg-blue-50 text-blue-700 border-blue-200',
-  maintenance: 'bg-amber-50 text-amber-700 border-amber-200',
+  assigned: 'bg-primary/10 text-primary border-primary/20',
+  maintenance: 'bg-warning-surface text-warning-foreground border-warning/30',
   repair: 'bg-rose-50 text-rose-700 border-rose-200',
-  retired: 'bg-slate-100 text-slate-700 border-slate-200',
-  lost: 'bg-red-100 text-red-800 border-red-300',
+  retired: 'bg-muted text-foreground border-border',
+  lost: 'bg-destructive-surface text-destructive border-destructive/30',
 };
 
 const CONDITION_BADGES: Record<string, string> = {
-  new: 'bg-teal-50 text-teal-700 border-teal-200',
-  excellent: 'bg-green-50 text-green-700 border-green-200',
+  new: 'bg-info-surface text-info-foreground border-info/30',
+  excellent: 'bg-success-surface text-success-foreground border-success/30',
   good: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  fair: 'bg-amber-50 text-amber-700 border-amber-200',
+  fair: 'bg-warning-surface text-warning-foreground border-warning/30',
   damaged: 'bg-rose-50 text-rose-700 border-rose-200',
-  missing: 'bg-red-50 text-red-700 border-red-200',
+  missing: 'bg-destructive-surface text-destructive border-destructive/20',
 };
 
 export default function AssetsPage() {
@@ -277,8 +278,8 @@ export default function AssetsPage() {
           title="Total Assets"
           value={analytics?.total_assets || 0}
           icon={Laptop}
-          iconColor="text-blue-600"
-          iconBg="bg-blue-50"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="Available"
@@ -291,22 +292,22 @@ export default function AssetsPage() {
           title="In Custody"
           value={analytics?.assigned_count || 0}
           icon={UserCheck}
-          iconColor="text-purple-600"
-          iconBg="bg-purple-50"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="Maintenance/Repair"
           value={analytics?.maintenance_count || 0}
           icon={Wrench}
-          iconColor="text-amber-600"
-          iconBg="bg-amber-50"
+          iconColor="text-warning-foreground"
+          iconBg="bg-warning-surface"
         />
         <KPITile
           title="Inventory Valuation"
           value={`$${(analytics?.total_valuation || 0).toLocaleString()}`}
           icon={DollarSign}
-          iconColor="text-teal-600"
-          iconBg="bg-teal-50"
+          iconColor="text-info-foreground"
+          iconBg="bg-info-surface"
         />
       </div>
 
@@ -388,64 +389,64 @@ export default function AssetsPage() {
 
           <div className="border rounded-lg bg-card overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 border-b">
-                  <tr>
-                    <th className="px-4 py-3 text-left font-medium">Asset & Model</th>
-                    <th className="px-4 py-3 text-left font-medium">Tag / Serial</th>
-                    <th className="px-4 py-3 text-left font-medium">Category</th>
-                    <th className="px-4 py-3 text-left font-medium">Status</th>
-                    <th className="px-4 py-3 text-left font-medium">Condition</th>
-                    <th className="px-4 py-3 text-left font-medium">Assigned To</th>
-                    <th className="px-4 py-3 text-right font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Asset & Model</TableHead>
+                    <TableHead>Tag / Serial</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Condition</TableHead>
+                    <TableHead>Assigned To</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {assetsLoading ? (
-                    <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                    <TableRow className="erp-table-row">
+                      <TableCell colSpan={7} className="text-center text-muted-foreground">
                         Loading assets...
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : assets.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                    <TableRow className="erp-table-row">
+                      <TableCell colSpan={7} className="text-center text-muted-foreground">
                         No company assets found matching criteria.
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     assets.map((asset) => (
-                      <tr key={asset.id} className="hover:bg-muted/30">
-                        <td className="px-4 py-3 font-medium">
+                      <TableRow key={asset.id} className="erp-table-row">
+                        <TableCell className="font-medium">
                           <div>{asset.name}</div>
                           {asset.model && <div className="text-xs text-muted-foreground">{asset.model}</div>}
-                        </td>
-                        <td className="px-4 py-3">
+                        </TableCell>
+                        <TableCell>
                           <div className="font-mono text-xs">{asset.asset_tag}</div>
                           {asset.serial_number && (
                             <div className="text-xs text-muted-foreground font-mono">SN: {asset.serial_number}</div>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">{asset.category_name || 'General'}</td>
-                        <td className="px-4 py-3">
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{asset.category_name || 'General'}</TableCell>
+                        <TableCell>
                           <span
                             className={`px-2 py-0.5 rounded-full text-xs border font-medium ${
-                              STATUS_BADGES[asset.status] || 'bg-slate-50 text-slate-700'
+                              STATUS_BADGES[asset.status] || 'bg-muted text-foreground'
                             }`}
                           >
                             {asset.status.toUpperCase()}
                           </span>
-                        </td>
-                        <td className="px-4 py-3">
+                        </TableCell>
+                        <TableCell>
                           <span
                             className={`px-2 py-0.5 rounded-full text-xs border font-medium ${
-                              CONDITION_BADGES[asset.current_condition] || 'bg-slate-50 text-slate-700'
+                              CONDITION_BADGES[asset.current_condition] || 'bg-muted text-foreground'
                             }`}
                           >
                             {asset.current_condition.toUpperCase()}
                           </span>
-                        </td>
-                        <td className="px-4 py-3">
+                        </TableCell>
+                        <TableCell>
                           {asset.first_name ? (
                             <div>
                               <div className="font-medium text-xs">
@@ -456,8 +457,8 @@ export default function AssetsPage() {
                           ) : (
                             <span className="text-muted-foreground text-xs italic">Unassigned</span>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-right">
+                        </TableCell>
+                        <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
                             <Button
                               variant="ghost"
@@ -508,12 +509,12 @@ export default function AssetsPage() {
                               </Button>
                             )}
                           </div>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         </div>
@@ -537,7 +538,7 @@ export default function AssetsPage() {
                       <div className="font-semibold text-base">{asset.name}</div>
                       <div className="text-xs text-muted-foreground">{asset.model || asset.category_name}</div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-xs border font-medium bg-blue-50 text-blue-700 border-blue-200">
+                    <span className="px-2 py-0.5 rounded-full text-xs border font-medium bg-primary/10 text-primary border-primary/20">
                       IN CUSTODY
                     </span>
                   </div>
@@ -587,47 +588,47 @@ export default function AssetsPage() {
         <div className="space-y-4">
           <div className="border rounded-lg bg-card overflow-hidden">
             <div className="p-4 border-b font-medium">Recent Service & Maintenance Records</div>
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 border-b">
-                <tr>
-                  <th className="px-4 py-3 text-left font-medium">Asset</th>
-                  <th className="px-4 py-3 text-left font-medium">Service Title</th>
-                  <th className="px-4 py-3 text-left font-medium">Provider</th>
-                  <th className="px-4 py-3 text-left font-medium">Cost</th>
-                  <th className="px-4 py-3 text-left font-medium">Service Date</th>
-                  <th className="px-4 py-3 text-left font-medium">Next Due</th>
-                  <th className="px-4 py-3 text-left font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead>Asset</TableHead>
+                  <TableHead>Service Title</TableHead>
+                  <TableHead>Provider</TableHead>
+                  <TableHead>Cost</TableHead>
+                  <TableHead>Service Date</TableHead>
+                  <TableHead>Next Due</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {maintenanceLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                  <TableRow className="erp-table-row">
+                    <TableCell colSpan={7} className="text-center text-muted-foreground">
                       No maintenance records logged yet.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   maintenanceLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-muted/30">
-                      <td className="px-4 py-3">
+                    <TableRow key={log.id} className="erp-table-row">
+                      <TableCell>
                         <div className="font-medium">{log.asset_name}</div>
                         <div className="font-mono text-xs text-muted-foreground">{log.asset_tag}</div>
-                      </td>
-                      <td className="px-4 py-3 font-medium">{log.title}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{log.service_provider || 'Internal'}</td>
-                      <td className="px-4 py-3">${log.cost}</td>
-                      <td className="px-4 py-3">{log.service_date}</td>
-                      <td className="px-4 py-3">{log.next_service_date || '-'}</td>
-                      <td className="px-4 py-3">
+                      </TableCell>
+                      <TableCell className="font-medium">{log.title}</TableCell>
+                      <TableCell className="text-muted-foreground">{log.service_provider || 'Internal'}</TableCell>
+                      <TableCell>${log.cost}</TableCell>
+                      <TableCell>{log.service_date}</TableCell>
+                      <TableCell>{log.next_service_date || '-'}</TableCell>
+                      <TableCell>
                         <span className="px-2 py-0.5 rounded-full text-xs border font-medium bg-emerald-50 text-emerald-700">
                           {log.status.toUpperCase()}
                         </span>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}
@@ -970,7 +971,7 @@ export default function AssetsPage() {
                 <div className="text-xs text-muted-foreground font-mono">SN: {detailedAsset.serial_number || 'N/A'}</div>
               </div>
               <div className="bg-white p-2 rounded border shadow-sm">
-                <QrCode className="w-12 h-12 text-slate-800" />
+                <QrCode className="w-12 h-12 text-foreground" />
               </div>
             </div>
 
@@ -1021,7 +1022,7 @@ export default function AssetsPage() {
                       </div>
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-medium ${
-                          hist.is_active ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'
+                          hist.is_active ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
                         }`}
                       >
                         {hist.is_active ? 'ACTIVE CUSTODY' : 'RETURNED'}

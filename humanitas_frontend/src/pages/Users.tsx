@@ -1,5 +1,6 @@
 import { ActionMenu } from "@/components/ActionMenu";
 import { LucideEye } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 function Accounts() {
   return (
@@ -35,34 +36,34 @@ function Accounts() {
             </button>
           </div>
         </div>
-        <div className="overflow-x-auto bg-card shadow-sm rounded-lg border border-border">
-          <table className="min-w-full table-auto">
-            <thead className="bg-muted text-muted-foreground text-sm uppercase">
-              <tr>
-                <th className="px-6 py-3 text-left"></th>
-                <th className="px-6 py-3 text-left">Name</th>
-                <th className="px-6 py-3 text-left">Position</th>
-                <th className="px-6 py-3 text-left">Department</th>
-                <th className="px-6 py-3 text-left">KPI</th>
-                <th className="px-6 py-3 text-left">State</th>
-                <th className="px-6 py-3 text-left">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              <tr className="hover:bg-muted/50 transition-colors">
-                <td className="px-6 py-4">
+        <div className="bg-card shadow-sm rounded-lg border border-border overflow-hidden">
+          <Table>
+            <TableHeader className="erp-table-header">
+              <TableRow>
+                <TableHead></TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Position</TableHead>
+                <TableHead>Department</TableHead>
+                <TableHead>KPI</TableHead>
+                <TableHead>State</TableHead>
+                <TableHead>Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow className="erp-table-row">
+                <TableCell>
                   <img className="w-12 h-12 rounded-full object-cover border border-border" />
-                </td>
-                <td className="px-6 py-4 text-foreground">John Doe</td>
-                <td className="px-6 py-4 text-muted-foreground">Software Engineer</td>
-                <td className="px-6 py-4 text-muted-foreground">Development</td>
-                <td className="px-6 py-4 text-muted-foreground">90%</td>
-                <td className="px-6 py-4">
-                  <span className="px-3 py-1 text-xs font-medium bg-green-100 text-green-700 rounded-full">
+                </TableCell>
+                <TableCell className="text-foreground">John Doe</TableCell>
+                <TableCell className="text-muted-foreground">Software Engineer</TableCell>
+                <TableCell className="text-muted-foreground">Development</TableCell>
+                <TableCell className="text-muted-foreground">90%</TableCell>
+                <TableCell>
+                  <span className="px-3 py-1 text-xs font-medium bg-success-surface text-success-foreground rounded-full">
                     Active
                   </span>
-                </td>
-                <td className="px-6 py-4">
+                </TableCell>
+                <TableCell>
                   <div className="flex items-center gap-4 text-primary">
                     <ActionMenu />
                     <span>|</span>
@@ -71,22 +72,22 @@ function Accounts() {
                       className="cursor-pointer hover:text-primary/80"
                     />
                   </div>
-                </td>
-              </tr>
-              <tr className="hover:bg-muted/50 transition-colors">
-                <td className="px-6 py-4">
+                </TableCell>
+              </TableRow>
+              <TableRow className="erp-table-row">
+                <TableCell>
                   <img className="w-12 h-12 rounded-full object-cover border border-border" />
-                </td>
-                <td className="px-6 py-4 text-foreground">Jane Smith</td>
-                <td className="px-6 py-4 text-muted-foreground">Product Manager</td>
-                <td className="px-6 py-4 text-muted-foreground">Product</td>
-                <td className="px-6 py-4 text-muted-foreground">80%</td>
-                <td className="px-6 py-4">
-                  <span className="px-3 py-1 text-xs font-medium bg-red-100 text-red-700 rounded-full">
+                </TableCell>
+                <TableCell className="text-foreground">Jane Smith</TableCell>
+                <TableCell className="text-muted-foreground">Product Manager</TableCell>
+                <TableCell className="text-muted-foreground">Product</TableCell>
+                <TableCell className="text-muted-foreground">80%</TableCell>
+                <TableCell>
+                  <span className="px-3 py-1 text-xs font-medium bg-destructive-surface text-destructive rounded-full">
                     Inactive
                   </span>
-                </td>
-                <td className="px-6 py-4">
+                </TableCell>
+                <TableCell>
                   <div className="flex items-center gap-4 text-primary">
                     <ActionMenu />
                     <span>|</span>
@@ -95,10 +96,10 @@ function Accounts() {
                       className="cursor-pointer hover:text-primary/80"
                     />
                   </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
         </div>
       </div>
     </>

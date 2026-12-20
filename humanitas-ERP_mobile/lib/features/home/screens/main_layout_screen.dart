@@ -1,7 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../messaging/providers/messaging_provider.dart';
 import 'home_screen.dart';
 import '../../messaging/screens/conversations_screen.dart';
@@ -44,10 +43,10 @@ class _MainLayoutScreenState extends ConsumerState<MainLayoutScreen> {
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+          color: Theme.of(context).colorScheme.surfaceContainer,
           border: Border(
             top: BorderSide(
-              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+              color: Theme.of(context).colorScheme.outline,
               width: 1,
             ),
           ),
@@ -68,7 +67,7 @@ class _MainLayoutScreenState extends ConsumerState<MainLayoutScreen> {
             elevation: 0,
             type: BottomNavigationBarType.fixed,
             selectedItemColor: Theme.of(context).colorScheme.primary,
-            unselectedItemColor: isDark ? AppColors.navInactive : AppColors.textSecondaryLight,
+            unselectedItemColor: Theme.of(context).colorScheme.onSurfaceVariant,
             selectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 11),
             unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 11),
             items: [
@@ -85,7 +84,7 @@ class _MainLayoutScreenState extends ConsumerState<MainLayoutScreen> {
                     style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10),
                   ),
                   backgroundColor: Theme.of(context).colorScheme.primary,
-                  textColor: Colors.black,
+                  textColor: Theme.of(context).colorScheme.onPrimary,
                   child: const Icon(Icons.chat_bubble_outline_rounded),
                 ),
                 activeIcon: Badge(
@@ -95,7 +94,7 @@ class _MainLayoutScreenState extends ConsumerState<MainLayoutScreen> {
                     style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10),
                   ),
                   backgroundColor: Theme.of(context).colorScheme.primary,
-                  textColor: Colors.black,
+                  textColor: Theme.of(context).colorScheme.onPrimary,
                   child: const Icon(Icons.chat_bubble_rounded),
                 ),
                 label: 'Messages',

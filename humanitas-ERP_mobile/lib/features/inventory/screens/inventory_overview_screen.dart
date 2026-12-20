@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../providers/overview_providers.dart';
@@ -34,12 +33,12 @@ class InventoryOverviewScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
             children: [
               Text('${o.totalToProcess} to process${o.totalLate > 0 ? ' · ${o.totalLate} late' : ''}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               for (final op in o.operations)
                 Card(
                   child: ListTile(
                     title: Text(op.label),
-                    subtitle: op.details.isEmpty ? null : Text(op.details, style: TextStyle(color: op.late > 0 ? AppColors.error : AppColors.textSecondaryLight)),
+                    subtitle: op.details.isEmpty ? null : Text(op.details, style: TextStyle(color: op.late > 0 ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.onSurfaceVariant)),
                     trailing: Text('${op.toProcess}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
                   ),
                 ),
@@ -100,7 +99,7 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: ListTile(
-        leading: Icon(icon, color: warn ? AppColors.error : null),
+        leading: Icon(icon, color: warn ? Theme.of(context).colorScheme.error : null),
         title: Text(title),
         subtitle: subtitle == null ? null : Text(subtitle!),
         trailing: onTap == null ? null : const Icon(Icons.chevron_right),

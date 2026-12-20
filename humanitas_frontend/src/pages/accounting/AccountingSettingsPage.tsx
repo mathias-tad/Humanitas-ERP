@@ -191,7 +191,7 @@ export default function AccountingSettingsPage() {
               </Button>
             )}
           </div>
-          <p className="text-xs text-amber-700">
+          <p className="text-xs text-warning-foreground">
             Locking is for closed periods: nothing can be posted on or before this date.
           </p>
         </div>
@@ -262,7 +262,7 @@ export default function AccountingSettingsPage() {
         {lastSync && (
           <div className="space-y-2 rounded-md border bg-muted/30 p-3 text-sm">
             <p className="flex items-center gap-1.5 font-medium">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 text-success-foreground" />
               Last run: {lastSync.posted} posted, {lastSync.reversed} reversed
             </p>
             {lastSync.problems.length > 0 && (
@@ -310,7 +310,7 @@ export default function AccountingSettingsPage() {
         </div>
         <div className="rounded-md border">
           <Table>
-            <TableHeader>
+            <TableHeader className="erp-table-header">
               <TableRow>
                 <TableHead>Role</TableHead>
                 <TableHead>Account</TableHead>
@@ -318,7 +318,7 @@ export default function AccountingSettingsPage() {
             </TableHeader>
             <TableBody>
               {defaultKeys.map((d) => (
-                <TableRow key={d.key}>
+                <TableRow key={d.key} className="erp-table-row">
                   <TableCell className="font-medium">
                     {DEFAULT_ACCOUNT_LABELS[d.key] ?? d.key}
                     <span className="block text-xs text-muted-foreground">{d.key}</span>

@@ -1,9 +1,9 @@
 import 'dart:async';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/widgets/dual_date_picker.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
@@ -139,7 +139,7 @@ class _EntriesTabState extends ConsumerState<_EntriesTab> {
                   ? ListView(children: const [
                       Padding(
                         padding: EdgeInsets.all(32),
-                        child: Center(child: Text('No journal entries.', style: TextStyle(color: AppColors.textSecondaryLight))),
+                        child: Center(child: Text('No journal entries.', style: TextStyle(color: Colors.grey))),
                       ),
                     ])
                   : ListView.separated(
@@ -159,7 +159,7 @@ class _EntriesTabState extends ConsumerState<_EntriesTab> {
                                 e.state == 'posted' ? 'Posted' : 'Draft',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: e.state == 'posted' ? AppColors.success : AppColors.textSecondaryLight,
+                                  color: e.state == 'posted' ? AppColors.success : Colors.grey,
                                 ),
                               ),
                             ],
@@ -233,7 +233,7 @@ class _AccountsTabState extends ConsumerState<_AccountsTab> {
                   ? ListView(children: const [
                       Padding(
                         padding: EdgeInsets.all(32),
-                        child: Center(child: Text('No accounts found.', style: TextStyle(color: AppColors.textSecondaryLight))),
+                        child: Center(child: Text('No accounts found.', style: TextStyle(color: Colors.grey))),
                       ),
                     ])
                   : ListView.separated(
@@ -398,10 +398,10 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
                     children: [
                       if (!rep.balanced)
                         Card(
-                          color: AppColors.error.withValues(alpha: 0.1),
+                          color: Colors.red.withValues(alpha: 0.1),
                           child: const Padding(
                             padding: EdgeInsets.all(10),
-                            child: Text('Trial balance is out of balance.', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+                            child: Text('Trial balance is out of balance.', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
                           ),
                         ),
                       Card(
@@ -411,11 +411,11 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                const Text('Total Debit', style: TextStyle(fontSize: 11, color: AppColors.textSecondaryLight)),
+                                const Text('Total Debit', style: TextStyle(fontSize: 11, color: Colors.grey)),
                                 Text(formatEtb(rep.totalDebit), style: const TextStyle(fontWeight: FontWeight.w700)),
                               ]),
                               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                                const Text('Total Credit', style: TextStyle(fontSize: 11, color: AppColors.textSecondaryLight)),
+                                const Text('Total Credit', style: TextStyle(fontSize: 11, color: Colors.grey)),
                                 Text(formatEtb(rep.totalCredit), style: const TextStyle(fontWeight: FontWeight.w700)),
                               ]),
                             ],
@@ -484,22 +484,22 @@ class FinancialStatementView extends StatelessWidget {
       children: [
         if (!statement.ok)
           Card(
-            color: AppColors.error.withValues(alpha: 0.1),
+            color: Colors.red.withValues(alpha: 0.1),
             child: Padding(
               padding: const EdgeInsets.all(10),
-              child: Text(problem, style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+              child: Text(problem, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
             ),
           ),
         for (final s in statement.sections) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
             child: Text(s.label.toUpperCase(),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondaryLight)),
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.grey)),
           ),
           if (s.lines.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Text('Nothing in this section.', style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+              child: Text('Nothing in this section.', style: TextStyle(fontSize: 12, color: Colors.grey)),
             ),
           for (final l in s.lines)
             ListTile(
@@ -548,7 +548,7 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => _stockBusy = false);
@@ -568,7 +568,7 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -641,7 +641,7 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
                     const SizedBox(height: 8),
                     sync.when(
                       loading: () => const Text('Checking…'),
-                      error: (e, _) => Text(e.toString(), style: const TextStyle(color: AppColors.error)),
+                      error: (e, _) => Text(e.toString(), style: const TextStyle(color: Colors.red)),
                       data: (st) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -657,7 +657,7 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
                       const Divider(),
                       Text('Last run: ${_lastRun!.posted} posted, ${_lastRun!.reversed} reversed'),
                       for (final p in _lastRun!.problems)
-                        Text(p, style: const TextStyle(color: AppColors.error, fontSize: 12)),
+                        Text(p, style: const TextStyle(color: Colors.red, fontSize: 12)),
                     ],
                   ],
                 ),
@@ -702,7 +702,7 @@ class _StockValuationCard extends ConsumerWidget {
             const SizedBox(height: 8),
             status.when(
               loading: () => const Text('Checking…'),
-              error: (e, _) => Text(e.toString(), style: const TextStyle(color: AppColors.error)),
+              error: (e, _) => Text(e.toString(), style: const TextStyle(color: Colors.red)),
               data: (st) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -761,7 +761,7 @@ class _JournalEntryDetailScreenState extends ConsumerState<JournalEntryDetailScr
       ref.invalidate(accountingEntryDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Colors.red));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -795,7 +795,7 @@ class _JournalEntryDetailScreenState extends ConsumerState<JournalEntryDetailScr
       ref.invalidate(accountingEntryDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Colors.red));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -821,7 +821,7 @@ class _JournalEntryDetailScreenState extends ConsumerState<JournalEntryDetailScr
               Text('${d.row.journalCode} · ${d.row.journalName}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               Text(
                 [d.row.entryDate, d.row.state == 'posted' ? 'Posted' : 'Draft', ?d.row.partnerName, ?d.row.ref].join(' · '),
-                style: const TextStyle(color: AppColors.textSecondaryLight),
+                style: const TextStyle(color: Colors.grey),
               ),
               const SizedBox(height: 10),
               for (final item in d.items)

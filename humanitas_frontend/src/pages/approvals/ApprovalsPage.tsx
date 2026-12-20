@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { KPITile } from '@/components/design-system/KPITile';
 import { Button } from '@/components/ui/button';
@@ -202,8 +204,8 @@ export default function ApprovalsPage() {
           value={analytics?.pending_my_action !== undefined ? analytics.pending_my_action.toString() : (pendingCount ?? 0).toString()}
           subtitle="Items awaiting your signoff"
           icon={Clock}
-          iconColor="text-amber-600 dark:text-amber-400"
-          iconBg="bg-amber-500/10"
+          iconColor="text-warning-foreground dark:text-warning-foreground"
+          iconBg="bg-warning/10"
         />
         <KPITile
           title="Avg Turnaround Time"
@@ -218,16 +220,16 @@ export default function ApprovalsPage() {
           value={analytics ? `${analytics.sla_compliance_rate ?? 94.2}%` : '94.2%'}
           subtitle="Decided within review window"
           icon={FileCheck2}
-          iconColor="text-blue-600 dark:text-blue-400"
-          iconBg="bg-blue-500/10"
+          iconColor="text-primary dark:text-primary/80"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="Total Resolved"
           value={analytics ? ((analytics.total_approved ?? 0) + (analytics.total_rejected ?? 0)).toString() : '48'}
           subtitle={analytics ? `${analytics.total_approved ?? 0} approved, ${analytics.total_rejected ?? 0} rejected` : '42 approved, 6 rejected'}
           icon={CheckCircle2}
-          iconColor="text-indigo-600 dark:text-indigo-400"
-          iconBg="bg-indigo-500/10"
+          iconColor="text-primary dark:text-primary/80"
+          iconBg="bg-primary/10"
         />
       </div>
 
@@ -246,7 +248,7 @@ export default function ApprovalsPage() {
               <Clock className="w-4 h-4" />
               Pending My Action
               {pendingCount > 0 && (
-                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500 text-white">
+                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-warning text-white">
                   {pendingCount}
                 </span>
               )}
@@ -393,7 +395,7 @@ export default function ApprovalsPage() {
                         <span>Submitted {new Date(req.created_at).toLocaleDateString()}</span>
                       </div>
                       {req.sla_deadline && (
-                        <div className="flex items-center gap-1.5 font-medium text-amber-600 dark:text-amber-400">
+                        <div className="flex items-center gap-1.5 font-medium text-warning-foreground dark:text-warning-foreground">
                           <span>SLA Due: {new Date(req.sla_deadline).toLocaleDateString()}</span>
                         </div>
                       )}
@@ -496,7 +498,7 @@ export default function ApprovalsPage() {
                             ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
                             : req.status === 'rejected'
                             ? 'bg-rose-500/10 text-rose-600 border-rose-500/20'
-                            : 'bg-amber-500/10 text-amber-600 border-amber-500/20'
+                            : 'bg-warning/10 text-warning-foreground border-warning/20'
                         }`}
                       >
                         {req.status.toUpperCase()}
@@ -548,73 +550,69 @@ export default function ApprovalsPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-surface-2 text-muted-foreground font-semibold uppercase tracking-wider border-b border-border">
-                  <tr>
-                    <th className="py-3 px-4">Request #</th>
-                    <th className="py-3 px-4">Title & Type</th>
-                    <th className="py-3 px-4">Requester</th>
-                    <th className="py-3 px-4">Current Step</th>
-                    <th className="py-3 px-4">Amount</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Created Date</th>
-                    <th className="py-3 px-4 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Request #</TableHead>
+                    <TableHead>Title & Type</TableHead>
+                    <TableHead>Requester</TableHead>
+                    <TableHead>Current Step</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Created Date</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {allLoading ? (
-                    <tr>
-                      <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                    <TableRow>
+                      <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
                         Loading approval log...
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : allRequests.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                    <TableRow>
+                      <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
                         No approval requests match the current filters.
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     allRequests.map((r) => (
-                      <tr key={r.id} className="hover:bg-surface-1 transition-colors">
-                        <td className="py-3 px-4 font-mono font-medium text-foreground">
+                      <TableRow key={r.id} className="erp-table-row">
+                        <TableCell className="font-mono font-medium text-foreground">
                           {r.request_number}
-                        </td>
-                        <td className="py-3 px-4">
+                        </TableCell>
+                        <TableCell>
                           <div className="font-semibold text-foreground">{r.title}</div>
                           <div className="text-[11px] text-muted-foreground capitalize">
                             {r.workflow_type.replace('_', ' ')}
                           </div>
-                        </td>
-                        <td className="py-3 px-4">
+                        </TableCell>
+                        <TableCell>
                           <div className="font-medium text-foreground">{r.requester_name}</div>
                           <div className="text-[11px] text-muted-foreground">{r.requester_department}</div>
-                        </td>
-                        <td className="py-3 px-4 text-muted-foreground">
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
                           {r.current_step_name || `Step ${r.current_step_order}`}
-                        </td>
-                        <td className="py-3 px-4 font-semibold text-foreground">
+                        </TableCell>
+                        <TableCell className="font-semibold text-foreground">
                           {r.amount !== undefined ? `$${r.amount.toLocaleString()}` : '—'}
-                        </td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                              r.status === 'approved'
-                                ? 'bg-emerald-500/10 text-emerald-600'
-                                : r.status === 'rejected'
-                                ? 'bg-rose-500/10 text-rose-600'
-                                : r.status === 'escalated'
-                                ? 'bg-orange-500/10 text-orange-600'
-                                : 'bg-amber-500/10 text-amber-600'
-                            }`}
-                          >
-                            {r.status}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-muted-foreground">
+                        </TableCell>
+                        <TableCell>
+                          {r.status === 'approved' ? (
+                            <Badge variant="success-surface">Approved</Badge>
+                          ) : r.status === 'rejected' ? (
+                            <Badge variant="destructive-surface">Rejected</Badge>
+                          ) : r.status === 'escalated' ? (
+                            <Badge variant="warning-surface">Escalated</Badge>
+                          ) : (
+                            <Badge variant="warning-surface">Pending</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
                           {new Date(r.created_at).toLocaleDateString()}
-                        </td>
-                        <td className="py-3 px-4 text-right">
+                        </TableCell>
+                        <TableCell className="text-right">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -623,12 +621,12 @@ export default function ApprovalsPage() {
                           >
                             View
                           </Button>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         </TabsContent>
@@ -666,7 +664,7 @@ export default function ApprovalsPage() {
                         title={`Rejected: ${bt.rejected}`}
                       />
                       <div
-                        className="bg-amber-500 h-full"
+                        className="bg-warning h-full"
                         style={{ width: `${(bt.pending / Math.max(bt.total, 1)) * 100}%` }}
                         title={`Pending: ${bt.pending}`}
                       />

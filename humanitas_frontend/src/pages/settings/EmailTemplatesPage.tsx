@@ -137,11 +137,11 @@ export default function EmailTemplatesPage() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
           <Mail className="w-6 h-6 text-primary" />
           Email Notification Templates
         </h1>
-        <p className="text-gray-500 text-sm mt-1">
+        <p className="text-muted-foreground text-sm mt-1">
           Customize the HTML email templates sent to users. Changes override the system defaults per tenant.
         </p>
       </div>
@@ -149,7 +149,7 @@ export default function EmailTemplatesPage() {
       {isLoading ? (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-36 bg-gray-100 rounded-xl animate-pulse" />
+            <div key={i} className="h-36 bg-muted rounded-xl animate-pulse" />
           ))}
         </div>
       ) : (
@@ -157,17 +157,17 @@ export default function EmailTemplatesPage() {
           {templates.map((t) => (
             <div
               key={t.template_key}
-              className="bg-white rounded-xl border p-5 space-y-3 hover:shadow-md transition-shadow"
+              className="bg-card rounded-xl border p-5 space-y-3 hover:shadow-md transition-shadow"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-gray-800 text-sm truncate">{t.display_name}</h3>
-                  <p className="text-xs text-gray-400 mt-0.5 truncate">
+                  <h3 className="font-semibold text-foreground text-sm truncate">{t.display_name}</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5 truncate">
                     Subject: {t.custom_subject || t.default_subject}
                   </p>
                 </div>
                 {t.is_customized && (
-                  <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-700">
+                  <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium bg-warning-surface text-warning-foreground">
                     Customized
                   </span>
                 )}
@@ -184,7 +184,7 @@ export default function EmailTemplatesPage() {
                 {t.is_customized && (
                   <button
                     onClick={() => setResetConfirmKey(t.template_key)}
-                    className="flex items-center gap-1.5 px-3 py-2 border text-gray-600 rounded-lg text-xs font-medium hover:bg-gray-50 transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-2 border text-muted-foreground rounded-lg text-xs font-medium hover:bg-muted transition-colors"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Reset
@@ -199,22 +199,22 @@ export default function EmailTemplatesPage() {
       {/* Reset Confirmation Modal */}
       {resetConfirmKey && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl p-6 max-w-sm w-full space-y-4 shadow-xl">
-            <h3 className="font-semibold text-gray-900">Reset Template?</h3>
-            <p className="text-sm text-gray-500">
+          <div className="bg-card rounded-xl p-6 max-w-sm w-full space-y-4 shadow-xl">
+            <h3 className="font-semibold text-foreground">Reset Template?</h3>
+            <p className="text-sm text-muted-foreground">
               This will revert "{resetConfirmKey}" back to the system default. Your customizations will be lost.
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => setResetConfirmKey(null)}
-                className="flex-1 px-4 py-2 border rounded-lg text-sm hover:bg-gray-50"
+                className="flex-1 px-4 py-2 border rounded-lg text-sm hover:bg-muted"
               >
                 Cancel
               </button>
               <button
                 onClick={() => resetMutation.mutate(resetConfirmKey)}
                 disabled={resetMutation.isPending}
-                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700 disabled:opacity-60"
+                className="flex-1 px-4 py-2 bg-destructive text-white rounded-lg text-sm hover:bg-destructive/90 disabled:opacity-60"
               >
                 {resetMutation.isPending ? 'Resetting...' : 'Reset to Default'}
               </button>
@@ -226,12 +226,12 @@ export default function EmailTemplatesPage() {
       {/* Editor Drawer */}
       {editor && (
         <div className="fixed inset-0 bg-black/40 flex items-stretch justify-end z-50">
-          <div className="bg-white w-full max-w-2xl flex flex-col overflow-hidden shadow-xl">
+          <div className="bg-card w-full max-w-2xl flex flex-col overflow-hidden shadow-xl">
             {/* Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b">
-              <h2 className="font-semibold text-gray-900">Edit Template: {editor.key}</h2>
-              <button onClick={() => setEditor(null)} className="p-1 hover:bg-gray-100 rounded-lg">
-                <X className="w-5 h-5 text-gray-500" />
+              <h2 className="font-semibold text-foreground">Edit Template: {editor.key}</h2>
+              <button onClick={() => setEditor(null)} className="p-1 hover:bg-muted rounded-lg">
+                <X className="w-5 h-5 text-muted-foreground" />
               </button>
             </div>
 
@@ -239,7 +239,7 @@ export default function EmailTemplatesPage() {
             <div className="flex-1 overflow-y-auto p-6 space-y-5">
               {/* Subject */}
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">Subject Line</label>
+                <label className="block text-xs font-medium text-foreground mb-1">Subject Line</label>
                 <input
                   type="text"
                   value={editor.subject}
@@ -252,7 +252,7 @@ export default function EmailTemplatesPage() {
               {/* Variables */}
               {TEMPLATE_VARIABLE_MAP[editor.key] && (
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                  <label className="block text-xs font-medium text-foreground mb-1.5">
                     Available Variables (click to insert)
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -260,7 +260,7 @@ export default function EmailTemplatesPage() {
                       <button
                         key={v}
                         onClick={() => insertVariable(v)}
-                        className="px-2 py-1 bg-blue-50 text-blue-700 rounded-md text-xs font-mono hover:bg-blue-100 transition-colors"
+                        className="px-2 py-1 bg-primary/10 text-primary rounded-md text-xs font-mono hover:bg-primary/10 transition-colors"
                       >
                         {v}
                       </button>
@@ -271,7 +271,7 @@ export default function EmailTemplatesPage() {
 
               {/* HTML Editor */}
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">HTML Body (content block only)</label>
+                <label className="block text-xs font-medium text-foreground mb-1">HTML Body (content block only)</label>
                 <textarea
                   value={editor.html_body}
                   onChange={(e) => setEditor((s) => s ? { ...s, html_body: e.target.value } : s)}
@@ -284,7 +284,7 @@ export default function EmailTemplatesPage() {
               {/* Plain Text (collapsible) */}
               <div>
                 <button
-                  className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700"
+                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                   onClick={() => setEditor((s) => s ? { ...s, showPlainText: !s.showPlainText } : s)}
                 >
                   {editor.showPlainText ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -304,7 +304,7 @@ export default function EmailTemplatesPage() {
               {/* Live Preview */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-medium text-gray-700">Preview</label>
+                  <label className="block text-xs font-medium text-foreground">Preview</label>
                   <button
                     onClick={loadPreview}
                     disabled={editor.isLoadingPreview}
@@ -321,7 +321,7 @@ export default function EmailTemplatesPage() {
                     title="Template Preview"
                   />
                 ) : (
-                  <div className="w-full h-24 border rounded-lg flex items-center justify-center text-gray-400 text-sm">
+                  <div className="w-full h-24 border rounded-lg flex items-center justify-center text-muted-foreground text-sm">
                     Click "Refresh Preview" to see a rendered preview
                   </div>
                 )}
@@ -329,10 +329,10 @@ export default function EmailTemplatesPage() {
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-end gap-3 px-6 py-4 border-t bg-gray-50">
+            <div className="flex items-center justify-end gap-3 px-6 py-4 border-t bg-muted">
               <button
                 onClick={() => setEditor(null)}
-                className="px-4 py-2 border rounded-lg text-sm text-gray-700 hover:bg-white"
+                className="px-4 py-2 border rounded-lg text-sm text-foreground hover:bg-card"
               >
                 Cancel
               </button>

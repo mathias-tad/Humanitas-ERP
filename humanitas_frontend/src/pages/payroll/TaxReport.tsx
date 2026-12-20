@@ -35,8 +35,8 @@ export default function TaxReports() {
       <div className="p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Tax Reports</h1>
-            <p className="text-gray-500 mt-1">
+            <h1 className="text-2xl font-bold text-foreground">Tax Reports</h1>
+            <p className="text-muted-foreground mt-1">
               Generate and download tax documents
             </p>
           </div>
@@ -44,48 +44,48 @@ export default function TaxReports() {
 
         {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card className="bg-blue-50 border-blue-100">
+          <Card className="bg-primary/10 border-primary/20">
             <CardContent className="pt-6">
               <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-blue-100 rounded-lg">
+                <div className="p-2 bg-primary/20 rounded-lg">
                   <DollarSign className="h-5 w-5 text-primary" />
                 </div>
-                <p className="text-sm font-medium text-primary-foreground/90">
+                <p className="text-sm font-medium text-foreground">
                   Total Tax Liability
                 </p>
               </div>
-              <p className="text-2xl font-bold text-primary-foreground">$284,500.00</p>
-              <p className="text-xs text-primary-foreground/80 mt-1">YTD 2025</p>
+              <p className="text-2xl font-bold text-foreground">$284,500.00</p>
+              <p className="text-xs text-muted-foreground mt-1">YTD 2025</p>
             </CardContent>
           </Card>
-          <Card className="bg-green-50 border-green-100">
+          <Card className="bg-success-surface border-success/20">
             <CardContent className="pt-6">
               <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-green-100 rounded-lg">
-                  <TrendingUp className="h-5 w-5 text-green-600" />
+                <div className="p-2 bg-success/20 rounded-lg">
+                  <TrendingUp className="h-5 w-5 text-success-foreground" />
                 </div>
-                <p className="text-sm font-medium text-green-900">
+                <p className="text-sm font-medium text-success-foreground">
                   Paid to Date
                 </p>
               </div>
-              <p className="text-2xl font-bold text-green-900">$260,000.00</p>
-              <p className="text-xs text-green-700 mt-1">
+              <p className="text-2xl font-bold text-success-foreground">$260,000.00</p>
+              <p className="text-xs text-success-foreground/80 mt-1">
                 Last payment: Nov 15
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-orange-50 border-orange-100">
+          <Card className="bg-warning-surface border-warning/20">
             <CardContent className="pt-6">
               <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-orange-100 rounded-lg">
-                  <FileText className="h-5 w-5 text-orange-600" />
+                <div className="p-2 bg-warning/20 rounded-lg">
+                  <FileText className="h-5 w-5 text-warning-foreground" />
                 </div>
-                <p className="text-sm font-medium text-orange-900">
+                <p className="text-sm font-medium text-warning-foreground">
                   Pending Filing
                 </p>
               </div>
-              <p className="text-2xl font-bold text-orange-900">$24,500.00</p>
-              <p className="text-xs text-orange-700 mt-1">Due by Dec 15</p>
+              <p className="text-2xl font-bold text-warning-foreground">$24,500.00</p>
+              <p className="text-xs text-warning-foreground/80 mt-1">Due by Dec 15</p>
             </CardContent>
           </Card>
         </div>
@@ -100,20 +100,20 @@ export default function TaxReports() {
               {reports.map((report, index) => (
                 <div
                   key={index}
-                  className="flex items-center justify-between p-4 hover:bg-gray-50"
+                  className="flex items-center justify-between p-4 hover:bg-muted/50"
                 >
                   <div className="flex items-start gap-4">
-                    <div className="p-2 bg-gray-100 rounded-lg">
-                      <FileText className="h-6 w-6 text-gray-600" />
+                    <div className="p-2 bg-muted rounded-lg">
+                      <FileText className="h-6 w-6 text-muted-foreground" />
                     </div>
                     <div>
-                      <h3 className="font-medium text-gray-900">
+                      <h3 className="font-medium text-foreground">
                         {report.title}
                       </h3>
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm text-muted-foreground">
                         {report.description}
                       </p>
-                      <div className="flex items-center gap-3 mt-1 text-xs text-gray-400">
+                      <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground/70">
                         <span>{report.date}</span>
                         <span>•</span>
                         <span>{report.size}</span>

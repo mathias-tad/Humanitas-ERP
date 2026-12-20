@@ -75,8 +75,8 @@ export default function ESignProviderPage() {
   return (
     <div className="p-6 max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">E-Signature Provider</h1>
-        <p className="text-gray-500 text-sm mt-1">Configure how digital signatures are captured for generated documents.</p>
+        <h1 className="text-2xl font-bold text-foreground">E-Signature Provider</h1>
+        <p className="text-muted-foreground text-sm mt-1">Configure how digital signatures are captured for generated documents.</p>
       </div>
 
       {/* Provider selector */}
@@ -85,7 +85,7 @@ export default function ESignProviderPage() {
           <label
             key={p.key}
             className={`flex items-start gap-3 border rounded-xl p-4 cursor-pointer transition-colors ${
-              form.provider === p.key ? 'border-amber-500 bg-amber-50' : 'border-gray-200 hover:bg-gray-50'
+              form.provider === p.key ? 'border-warning bg-warning-surface' : 'border-border hover:bg-muted'
             }`}
           >
             <input
@@ -97,10 +97,10 @@ export default function ESignProviderPage() {
               className="mt-1"
             />
             <div>
-              <p className="font-medium text-gray-800">{p.label}</p>
-              <p className="text-sm text-gray-500">{p.description}</p>
+              <p className="font-medium text-foreground">{p.label}</p>
+              <p className="text-sm text-muted-foreground">{p.description}</p>
               {p.key !== 'none' && (
-                <span className="inline-block mt-1 text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                <span className="inline-block mt-1 text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
                   Coming Soon — enter credentials to enable
                 </span>
               )}
@@ -111,8 +111,8 @@ export default function ESignProviderPage() {
 
       {/* Credentials (only shown when 3rd party selected) */}
       {form.provider !== 'none' && (
-        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
-          <div className="flex items-center gap-2 text-amber-700 text-sm font-medium">
+        <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+          <div className="flex items-center gap-2 text-warning-foreground text-sm font-medium">
             <Shield className="w-4 h-4" /> Provider Credentials (stored encrypted)
           </div>
           <div className="space-y-3">
@@ -120,20 +120,20 @@ export default function ESignProviderPage() {
               placeholder="Client ID / Integration Key"
               value={form.client_id}
               onChange={(e) => setForm((f) => ({ ...f, client_id: e.target.value }))}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
+              className="w-full border border-border rounded-lg px-3 py-2 text-sm"
             />
             <input
               type="password"
               placeholder="Client Secret (leave blank to keep existing)"
               value={form.client_secret}
               onChange={(e) => setForm((f) => ({ ...f, client_secret: e.target.value }))}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
+              className="w-full border border-border rounded-lg px-3 py-2 text-sm"
             />
             <input
               placeholder="Account ID"
               value={form.account_id}
               onChange={(e) => setForm((f) => ({ ...f, account_id: e.target.value }))}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
+              className="w-full border border-border rounded-lg px-3 py-2 text-sm"
             />
           </div>
         </div>
@@ -143,7 +143,7 @@ export default function ESignProviderPage() {
         type="button"
         onClick={() => saveMut.mutate()}
         disabled={saveMut.isPending}
-        className="bg-amber-500 text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-amber-600 disabled:opacity-50 flex items-center gap-2"
+        className="bg-warning text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-warning disabled:opacity-50 flex items-center gap-2"
       >
         {saved ? (
           <>

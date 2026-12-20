@@ -424,7 +424,7 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
         </DialogHeader>
 
         {error && (
-          <div className="bg-red-50 text-red-600 px-4 py-2 rounded text-sm">
+          <div className="bg-destructive-surface text-destructive px-4 py-2 rounded text-sm">
             {error}
           </div>
         )}
@@ -436,8 +436,8 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${activeTab === tab.id
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-gray-500 hover:text-gray-700"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
             >
               <tab.icon className="h-4 w-4" />
@@ -889,11 +889,11 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
                   <h4 className="font-medium text-sm">Allowances Configuration</h4>
 
                   {/* Desert Allowance */}
-              {/* <div className="grid gap-3 p-3 bg-gray-50 rounded-md">
+              {/* <div className="grid gap-3 p-3 bg-muted rounded-md">
                     <div className="flex justify-between items-center">
-                      <Label className="text-xs font-bold uppercase text-gray-500">Desert Allowance</Label>
+                      <Label className="text-xs font-bold uppercase text-muted-foreground">Desert Allowance</Label>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-gray-500">Custom %:</span>
+                        <span className="text-xs text-muted-foreground">Custom %:</span>
                         <Input
                           type="number"
                           className="h-7 w-20 text-right"
@@ -911,10 +911,10 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
                             onClick={() => applyTierResult('desert', tier)}
                             className={`
                                 flex-1 border rounded px-3 py-2 cursor-pointer transition-colors text-center
-                                ${formData.desert_allowance_percent === tierVal && tierVal > 0 ? 'bg-blue-50 border-blue-500 text-blue-700' : 'hover:bg-gray-100'}
+                                ${formData.desert_allowance_percent === tierVal && tierVal > 0 ? 'bg-primary/10 border-primary text-primary' : 'hover:bg-muted'}
                               `}
                           >
-                            <div className="text-xs uppercase font-semibold text-gray-500">{tier}</div>
+                            <div className="text-xs uppercase font-semibold text-muted-foreground">{tier}</div>
                             <div className="font-bold">{tierVal}%</div>
                           </div>
                         )
@@ -923,11 +923,11 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
                   </div> */}
 
               {/* Hardship Allowance */}
-              {/* <div className="grid gap-3 p-3 bg-gray-50 rounded-md">
+              {/* <div className="grid gap-3 p-3 bg-muted rounded-md">
                     <div className="flex justify-between items-center">
-                      <Label className="text-xs font-bold uppercase text-gray-500">Hardship Allowance</Label>
+                      <Label className="text-xs font-bold uppercase text-muted-foreground">Hardship Allowance</Label>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-gray-500">Custom %:</span>
+                        <span className="text-xs text-muted-foreground">Custom %:</span>
                         <Input
                           type="number"
                           className="h-7 w-20 text-right"
@@ -945,10 +945,10 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
                             onClick={() => applyTierResult('hardship', tier)}
                             className={`
                                 flex-1 border rounded px-3 py-2 cursor-pointer transition-colors text-center
-                                ${formData.hardship_allowance_percent === tierVal && tierVal > 0 ? 'bg-blue-50 border-blue-500 text-blue-700' : 'hover:bg-gray-100'}
+                                ${formData.hardship_allowance_percent === tierVal && tierVal > 0 ? 'bg-primary/10 border-primary text-primary' : 'hover:bg-muted'}
                               `}
                           >
-                            <div className="text-xs uppercase font-semibold text-gray-500">{tier}</div>
+                            <div className="text-xs uppercase font-semibold text-muted-foreground">{tier}</div>
                             <div className="font-bold">{tierVal}%</div>
                           </div>
                         )
@@ -968,11 +968,11 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
                     const isTiered = min > 0 || mid > 0 || max > 0;
 
                     return (
-                      <div key={allowance.income_type_id} className="grid gap-3 p-3 bg-gray-50 rounded-md mt-3">
+                      <div key={allowance.income_type_id} className="grid gap-3 p-3 bg-muted rounded-md mt-3">
                         <div className="flex justify-between items-center">
-                          <Label className="text-xs font-bold uppercase text-gray-500">{allowance.income_type_name}</Label>
+                          <Label className="text-xs font-bold uppercase text-muted-foreground">{allowance.income_type_name}</Label>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs text-gray-500">Custom:</span>
+                            <span className="text-xs text-muted-foreground">Custom:</span>
                             <Input
                               type="number"
                               className="h-7 w-20 text-right"
@@ -990,42 +990,42 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
                           <div className="flex gap-2">
                             <div
                               onClick={() => updateAllowanceSetting(allowance.income_type_id, 'tier', 'none')}
-                              className={`flex-1 border rounded px-3 py-2 cursor-pointer transition-colors text-center ${currentTier === 'none' ? 'bg-blue-50 border-blue-500 text-blue-700' : 'hover:bg-gray-100 bg-white'}`}
+                              className={`flex-1 border rounded px-3 py-2 cursor-pointer transition-colors text-center ${currentTier === 'none' ? 'bg-primary/10 border-primary text-primary' : 'hover:bg-muted bg-white'}`}
                             >
-                              <div className="text-xs uppercase font-semibold text-gray-500">Default</div>
+                              <div className="text-xs uppercase font-semibold text-muted-foreground">Default</div>
                               <div className="font-bold text-xs">({allowance.default_tier || 'Fixed'})</div>
                             </div>
 
                             {min > 0 && (
                               <div
                                 onClick={() => updateAllowanceSetting(allowance.income_type_id, 'tier', 'min')}
-                                className={`flex-1 border rounded px-3 py-2 cursor-pointer transition-colors text-center ${currentTier === 'min' ? 'bg-blue-50 border-blue-500 text-blue-700' : 'hover:bg-gray-100 bg-white'}`}
+                                className={`flex-1 border rounded px-3 py-2 cursor-pointer transition-colors text-center ${currentTier === 'min' ? 'bg-primary/10 border-primary text-primary' : 'hover:bg-muted bg-white'}`}
                               >
-                                <div className="text-xs uppercase font-semibold text-gray-500">Min</div>
+                                <div className="text-xs uppercase font-semibold text-muted-foreground">Min</div>
                                 <div className="font-bold">{min}</div>
                               </div>
                             )}
                             {mid > 0 && (
                               <div
                                 onClick={() => updateAllowanceSetting(allowance.income_type_id, 'tier', 'mid')}
-                                className={`flex-1 border rounded px-3 py-2 cursor-pointer transition-colors text-center ${currentTier === 'mid' ? 'bg-blue-50 border-blue-500 text-blue-700' : 'hover:bg-gray-100 bg-white'}`}
+                                className={`flex-1 border rounded px-3 py-2 cursor-pointer transition-colors text-center ${currentTier === 'mid' ? 'bg-primary/10 border-primary text-primary' : 'hover:bg-muted bg-white'}`}
                               >
-                                <div className="text-xs uppercase font-semibold text-gray-500">Mid</div>
+                                <div className="text-xs uppercase font-semibold text-muted-foreground">Mid</div>
                                 <div className="font-bold">{mid}</div>
                               </div>
                             )}
                             {max > 0 && (
                               <div
                                 onClick={() => updateAllowanceSetting(allowance.income_type_id, 'tier', 'max')}
-                                className={`flex-1 border rounded px-3 py-2 cursor-pointer transition-colors text-center ${currentTier === 'max' ? 'bg-blue-50 border-blue-500 text-blue-700' : 'hover:bg-gray-100 bg-white'}`}
+                                className={`flex-1 border rounded px-3 py-2 cursor-pointer transition-colors text-center ${currentTier === 'max' ? 'bg-primary/10 border-primary text-primary' : 'hover:bg-muted bg-white'}`}
                               >
-                                <div className="text-xs uppercase font-semibold text-gray-500">Max</div>
+                                <div className="text-xs uppercase font-semibold text-muted-foreground">Max</div>
                                 <div className="font-bold">{max}</div>
                               </div>
                             )}
                           </div>
                         ) : (
-                          <div className="text-xs text-gray-500 italic">Fixed Allowance: {allowance.amount} {allowance.calculation_type === 'percentage' ? '%' : ''}</div>
+                          <div className="text-xs text-muted-foreground italic">Fixed Allowance: {allowance.amount} {allowance.calculation_type === 'percentage' ? '%' : ''}</div>
                         )}
                       </div>
                     );
@@ -1083,7 +1083,7 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
                     <div className="p-3.5 rounded-lg border bg-surface-1/50 border-border space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className="p-1.5 rounded-md bg-purple-500/10 text-purple-600">
+                          <div className="p-1.5 rounded-md bg-primary/10 text-primary">
                             <Fingerprint className="h-4 w-4" />
                           </div>
                           <span className="text-sm font-medium">Fingerprint</span>
@@ -1107,7 +1107,7 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
                     <div className="p-3.5 rounded-lg border bg-surface-1/50 border-border space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className="p-1.5 rounded-md bg-blue-500/10 text-blue-600">
+                          <div className="p-1.5 rounded-md bg-primary/10 text-primary">
                             <Smile className="h-4 w-4" />
                           </div>
                           <span className="text-sm font-medium">Facial Recognition</span>
@@ -1131,7 +1131,7 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
                     <div className="p-3.5 rounded-lg border bg-surface-1/50 border-border space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className="p-1.5 rounded-md bg-amber-500/10 text-amber-600">
+                          <div className="p-1.5 rounded-md bg-warning/10 text-warning-foreground">
                             <Hand className="h-4 w-4" />
                           </div>
                           <span className="text-sm font-medium">Palm Print</span>
@@ -1155,7 +1155,7 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
                     <div className="p-3.5 rounded-lg border bg-surface-1/50 border-border space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className="p-1.5 rounded-md bg-teal-500/10 text-teal-600">
+                          <div className="p-1.5 rounded-md bg-info/10 text-info-foreground">
                             <CreditCard className="h-4 w-4" />
                           </div>
                           <span className="text-sm font-medium">RFID Card</span>
@@ -1200,7 +1200,7 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
                                   <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
                                     dev.sync_status === 'synced'
                                       ? 'bg-emerald-500/10 text-emerald-600'
-                                      : 'bg-amber-500/10 text-amber-600'
+                                      : 'bg-warning/10 text-warning-foreground'
                                   }`}>
                                     {dev.sync_status || 'pending'}
                                   </span>
@@ -1218,7 +1218,7 @@ export function UserModal({ isOpen, onClose, onSave, user, roles, defaultEmploye
                   </div>
 
                   {/* Educational Information Note */}
-                  <div className="p-3 rounded-lg bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-300">
+                  <div className="p-3 rounded-lg bg-primary/6 border border-primary/20 text-xs text-primary dark:text-primary/70">
                     <p className="font-semibold mb-0.5">Physical Terminal Enrollment Workflow:</p>
                     <p>
                       Employees are created and managed on the system first. Push this employee to your hardware device via the <strong>Sync Employees</strong> button on the Devices page. Once synced, have the employee place their finger, face, or palm on the device to register their biometric template. The device will automatically push the template back here.

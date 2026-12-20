@@ -235,7 +235,7 @@ function AccessControl() {
                 <div className="px-6 py-4 border-b bg-primary/5 border-primary/20 flex items-center justify-between">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <div className={`h-2 w-2 rounded-full ${hasUnsavedChanges ? 'bg-amber-500' : 'bg-primary'} animate-pulse`} />
+                      <div className={`h-2 w-2 rounded-full ${hasUnsavedChanges ? 'bg-warning' : 'bg-primary'} animate-pulse`} />
                       <span className="text-xs font-medium text-primary uppercase tracking-wide">
                         {hasUnsavedChanges ? 'Unsaved Changes' : 'Editing Role'}
                       </span>

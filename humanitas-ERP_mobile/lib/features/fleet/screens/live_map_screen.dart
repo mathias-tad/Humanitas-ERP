@@ -1,11 +1,11 @@
 import 'dart:async';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../models/fleet_models.dart';
 import '../providers/fleet_providers.dart';
 
@@ -84,7 +84,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
         'moving' => AppColors.success,
         'idle' => AppColors.warning,
         'parked' => Colors.blue,
-        _ => Colors.grey,
+        _ => Theme.of(context).colorScheme.onSurfaceVariant,
       };
 
   void _showVehicleSheet(VehicleState vs) {
@@ -94,7 +94,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final sheetColorScheme = Theme.of(ctx).colorScheme;
         return Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -135,16 +135,16 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              _infoRow(isDark, Icons.speed, 'Speed', '${vs.speed.toStringAsFixed(1)} km/h'),
+              _infoRow(sheetColorScheme, Icons.speed, 'Speed', '${vs.speed.toStringAsFixed(1)} km/h'),
               if (vs.address != null)
-                _infoRow(isDark, Icons.location_on_outlined, 'Address', vs.address!),
+                _infoRow(sheetColorScheme, Icons.location_on_outlined, 'Address', vs.address!),
               if (vs.driverName != null)
-                _infoRow(isDark, Icons.person_outline, 'Driver', vs.driverName!),
-              _infoRow(isDark, Icons.vpn_key_outlined, 'Ignition', vs.ignition ? 'On' : 'Off'),
+                _infoRow(sheetColorScheme, Icons.person_outline, 'Driver', vs.driverName!),
+              _infoRow(sheetColorScheme, Icons.vpn_key_outlined, 'Ignition', vs.ignition ? 'On' : 'Off'),
               if (vs.fuelLevel != null)
-                _infoRow(isDark, Icons.local_gas_station_outlined, 'Fuel', '${vs.fuelLevel!.toStringAsFixed(0)}%'),
+                _infoRow(sheetColorScheme, Icons.local_gas_station_outlined, 'Fuel', '${vs.fuelLevel!.toStringAsFixed(0)}%'),
               if (vs.batteryLevel != null)
-                _infoRow(isDark, Icons.battery_std_outlined, 'Battery', '${vs.batteryLevel!.toStringAsFixed(0)}%'),
+                _infoRow(sheetColorScheme, Icons.battery_std_outlined, 'Battery', '${vs.batteryLevel!.toStringAsFixed(0)}%'),
               const SizedBox(height: 8),
             ],
           ),
@@ -153,18 +153,18 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
     );
   }
 
-  Widget _infoRow(bool isDark, IconData icon, String label, String value) {
+  Widget _infoRow(ColorScheme colorScheme, IconData icon, String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
-          const SizedBox(width: 10),
+          Icon(icon, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          SizedBox(width: 10),
           Text(
             '$label: ',
             style: TextStyle(
               fontSize: 13,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           Expanded(
@@ -173,7 +173,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
-                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ),
@@ -193,14 +193,14 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
 
     if (_error != null && _states.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Live Map')),
+        appBar: AppBar(title: Text('Live Map')),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
                 const SizedBox(height: 12),
                 Text(_error!, textAlign: TextAlign.center),
                 const SizedBox(height: 12),
@@ -304,7 +304,7 @@ class _LiveMapScreenState extends ConsumerState<LiveMapScreen> {
                     _legendItem(AppColors.success, 'Moving'),
                     _legendItem(AppColors.warning, 'Idle'),
                     _legendItem(Colors.blue, 'Parked'),
-                    _legendItem(Colors.grey, 'Offline'),
+                    _legendItem(Theme.of(context).colorScheme.onSurfaceVariant, 'Offline'),
                   ],
                 ),
               ),

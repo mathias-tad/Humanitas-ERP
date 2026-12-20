@@ -40,19 +40,19 @@ import { useMyAttendance, type AttendanceRecord } from "@/hooks/useAttendance";
 const getStatusColor = (status: string) => {
   switch (status) {
     case "Present":
-      return "bg-green-100 text-green-800";
+      return "bg-success-surface text-success-foreground";
     case "Absent":
-      return "bg-red-100 text-red-800";
+      return "bg-destructive-surface text-destructive";
     case "Late":
-      return "bg-yellow-100 text-yellow-800";
+      return "bg-warning-surface text-warning-foreground";
     case "Half Day":
-      return "bg-orange-100 text-orange-800";
+      return "bg-warning-surface text-warning-foreground";
     case "On Leave":
       return "bg-primary/20 text-primary";
     case "In Progress":
-      return "bg-purple-100 text-purple-800";
+      return "bg-primary/10 text-primary";
     default:
-      return "bg-gray-100 text-gray-800";
+      return "bg-muted text-foreground";
   }
 };
 
@@ -161,30 +161,30 @@ export default function MyAttendance() {
       value: records.filter(r => r.status === "Present" || r.status === "Late").length.toString(),
       total: records.length.toString(),
       icon: CheckCircle2,
-      color: "text-green-600",
-      bg: "bg-green-100",
+      color: "text-success-foreground",
+      bg: "bg-success-surface",
     },
     {
       title: "Late Arrivals",
       value: records.filter(r => r.status === "Late").length.toString(),
       total: records.length.toString(),
       icon: Clock,
-      color: "text-yellow-600",
-      bg: "bg-yellow-100",
+      color: "text-warning-foreground",
+      bg: "bg-warning-surface",
     },
     {
       title: "In Progress",
       value: inProgressCount.toString(),
       icon: Timer,
-      color: "text-purple-600",
-      bg: "bg-purple-100",
+      color: "text-primary",
+      bg: "bg-primary/10",
     },
     {
       title: "Total Records",
       value: records.length.toString(),
       icon: Calendar,
-      color: "text-blue-600",
-      bg: "bg-blue-100",
+      color: "text-primary",
+      bg: "bg-primary/10",
     },
   ];
 
@@ -196,7 +196,7 @@ export default function MyAttendance() {
   if (isLoading || authLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
@@ -206,8 +206,8 @@ export default function MyAttendance() {
       <div className="p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">My Attendance</h1>
-            <p className="text-gray-500 mt-1">
+            <h1 className="text-2xl font-bold text-foreground">My Attendance</h1>
+            <p className="text-muted-foreground mt-1">
               View and track your daily attendance records
             </p>
           </div>
@@ -223,7 +223,7 @@ export default function MyAttendance() {
             )}
             <Button
               variant="outline"
-              className="flex items-center gap-2 text-orange-600 border-orange-200 hover:bg-orange-50"
+              className="flex items-center gap-2 text-warning-foreground border-warning/30 hover:bg-warning-surface"
               onClick={() => setIsLateReportOpen(true)}
             >
               <AlertCircle className="h-4 w-4" />
@@ -231,13 +231,13 @@ export default function MyAttendance() {
             </Button>
             <Button
               variant="outline"
-              className="flex items-center gap-2 text-red-600 border-red-200 hover:bg-red-50"
+              className="flex items-center gap-2 text-destructive border-destructive/20 hover:bg-destructive-surface"
               onClick={() => setIsAbsenceReportOpen(true)}
             >
               <XCircle className="h-4 w-4" />
               My Absence Report
             </Button>
-            <button className="px-4 py-2 border rounded-lg hover:bg-gray-50 flex items-center gap-2">
+            <button className="px-4 py-2 border rounded-lg hover:bg-muted flex items-center gap-2">
               <Download className="h-4 w-4" />
               Export Report
             </button>
@@ -265,13 +265,13 @@ export default function MyAttendance() {
                   <stat.icon className={`h-6 w-6 ${stat.color}`} />
                 </div>
                 <div>
-                  <p className="text-sm text-gray-500">{stat.title}</p>
+                  <p className="text-sm text-muted-foreground">{stat.title}</p>
                   <div className="flex items-baseline gap-1">
-                    <p className="text-2xl font-bold text-gray-900">
+                    <p className="text-2xl font-bold text-foreground">
                       {stat.value}
                     </p>
                     {stat.total && (
-                      <span className="text-sm text-gray-400">
+                      <span className="text-sm text-muted-foreground">
                         / {stat.total}
                       </span>
                     )}
@@ -289,7 +289,7 @@ export default function MyAttendance() {
               <CardTitle className="text-lg">Attendance History</CardTitle>
               <div className="flex items-center gap-3">
                 <select
-                  className="px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
                 >
@@ -298,7 +298,7 @@ export default function MyAttendance() {
                   ))}
                 </select>
                 <select
-                  className="px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(parseInt(e.target.value))}
                 >
@@ -311,10 +311,10 @@ export default function MyAttendance() {
           </CardHeader>
           <CardContent className="p-0">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead className="w-[180px]">
-                    <button className="flex items-center gap-1 hover:text-gray-900">
+                    <button className="flex items-center gap-1 hover:text-foreground">
                       Date <ArrowUpDown className="h-3 w-3" />
                     </button>
                   </TableHead>
@@ -330,22 +330,22 @@ export default function MyAttendance() {
               <TableBody>
                 {records.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8 text-gray-500">
+                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                       No attendance records found for {months[selectedMonth]} {selectedYear}
                     </TableCell>
                   </TableRow>
                 ) : (
                   records.map((record) => (
-                    <TableRow key={record.id} className="hover:bg-gray-50">
+                    <TableRow key={record.id} className="erp-table-row hover:bg-muted">
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-2">
-                          <Calendar className="h-4 w-4 text-gray-400" />
+                          <Calendar className="h-4 w-4 text-muted-foreground" />
                           {formatDate(record.date)}
                           {record.is_corrected && (
                             <TooltipProvider>
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <Badge variant="outline" className="text-[10px] h-4 px-1 border-amber-500 text-amber-600 cursor-help">Edited</Badge>
+                                  <Badge variant="outline" className="text-[10px] h-4 px-1 border-warning text-warning-foreground cursor-help">Edited</Badge>
                                 </TooltipTrigger>
                                 <TooltipContent>
                                   <p>Edited by: {record.corrected_by_name || 'Admin'}</p>
@@ -360,18 +360,18 @@ export default function MyAttendance() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-gray-500 text-sm">
+                      <TableCell className="text-muted-foreground text-sm">
                         {formatInTimeZone(record.scheduled_in, tenantTimezone)} - {formatInTimeZone(record.scheduled_out, tenantTimezone)}
                       </TableCell>
                       <TableCell>
-                        <span className={record.status === "Late" ? "text-yellow-600 font-medium" : ""}>
+                        <span className={record.status === "Late" ? "text-warning-foreground font-medium" : ""}>
                           {formatInTimeZone(record.actual_in, tenantTimezone)}
                         </span>
                       </TableCell>
                       <TableCell>{formatInTimeZone(record.actual_out, tenantTimezone)}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
-                          <Timer className="h-4 w-4 text-gray-400" />
+                          <Timer className="h-4 w-4 text-muted-foreground" />
                           {calculateWorkHours(record.actual_in, record.actual_out)}
                         </div>
                       </TableCell>
@@ -382,22 +382,22 @@ export default function MyAttendance() {
                       </TableCell>
                       <TableCell>
                         {record.clock_method === 'biometric' ? (
-                          <Badge variant="outline" className="gap-1 font-mono text-[11px] bg-purple-50 text-purple-700 border-purple-200">
+                          <Badge variant="outline" className="gap-1 font-mono text-[11px] bg-primary/10 text-primary border-primary/20">
                             <Fingerprint className="h-3 w-3" />
                             {record.device_name ? record.device_name : 'Biometric'}
                           </Badge>
                         ) : record.clock_method === 'qr_code' || record.clock_method === 'qr' ? (
-                          <Badge variant="outline" className="gap-1 font-mono text-[11px] bg-blue-50 text-blue-700 border-blue-200">
+                          <Badge variant="outline" className="gap-1 font-mono text-[11px] bg-primary/10 text-primary border-primary/20">
                             <QrCode className="h-3 w-3" />
                             QR Scan
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="gap-1 font-mono text-[11px] text-gray-500 border-gray-200">
+                          <Badge variant="outline" className="gap-1 font-mono text-[11px] text-muted-foreground border-border">
                             Manual
                           </Badge>
                         )}
                       </TableCell>
-                      <TableCell className="text-gray-500 text-sm max-w-[200px] truncate">
+                      <TableCell className="text-muted-foreground text-sm max-w-[200px] truncate">
                         {record.remarks || "-"}
                       </TableCell>
                     </TableRow>

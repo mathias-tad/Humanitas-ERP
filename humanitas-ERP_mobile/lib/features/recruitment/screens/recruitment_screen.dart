@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/recruitment_models.dart';
 import '../providers/recruitment_provider.dart';
@@ -48,11 +48,10 @@ class _RecruitmentScreenState extends ConsumerState<RecruitmentScreen> with Sing
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (!_hasPermission()) {
       return Scaffold(
-        backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         appBar: AppBar(
           title: Text(
             'Recruitment & ATS',
@@ -65,18 +64,18 @@ class _RecruitmentScreenState extends ConsumerState<RecruitmentScreen> with Sing
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.lock_outline, size: 48, color: Colors.grey),
+                Icon(Icons.lock_outline, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 const SizedBox(height: 16),
                 Text(
                   'Access Denied',
                   style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Text(
                   'You do not have permission to access Recruitment & ATS.',
                   style: GoogleFonts.inter(
                     fontSize: 14,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -88,7 +87,7 @@ class _RecruitmentScreenState extends ConsumerState<RecruitmentScreen> with Sing
     }
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title: Text(
           'Recruitment & ATS',
@@ -111,7 +110,7 @@ class _RecruitmentScreenState extends ConsumerState<RecruitmentScreen> with Sing
           controller: _tabController,
           indicatorColor: Theme.of(context).colorScheme.primary,
           labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
           labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
           tabs: const [
             Tab(text: 'Pipeline'),
@@ -157,7 +156,7 @@ class _PipelineTab extends ConsumerStatefulWidget {
 }
 
 class _PipelineTabState extends ConsumerState<_PipelineTab> {
-  Color _stageColor(String stage) {
+  Color _stageColor(BuildContext context, String stage) {
     switch (stage.toLowerCase()) {
       case 'applied':
       case 'received':
@@ -175,9 +174,9 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
         return AppColors.success;
       case 'rejected':
       case 'declined':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       default:
-        return Colors.grey;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
@@ -210,10 +209,10 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                         style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
                       ),
                       if (candidate.jobTitle != null) ...[
-                        const SizedBox(height: 4),
+                        SizedBox(height: 4),
                         Text(
                           'Position: ${candidate.jobTitle}',
-                          style: GoogleFonts.inter(color: Colors.grey.shade600, fontSize: 13),
+                          style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                         ),
                       ],
                       const SizedBox(height: 16),
@@ -330,7 +329,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                                   ? 'Interview scheduled with ${candidate.candidateName}!'
                                   : 'Failed to schedule interview.',
                             ),
-                            backgroundColor: success ? AppColors.success : AppColors.error,
+                            backgroundColor: success ? AppColors.success : Theme.of(context).colorScheme.error,
                           ),
                         );
                         ref.invalidate(recruitmentInterviewsProvider);
@@ -422,7 +421,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                               ? '${candidate.candidateName} successfully hired & onboarded!'
                               : 'Failed to hire candidate.',
                         ),
-                        backgroundColor: success ? AppColors.success : AppColors.error,
+                        backgroundColor: success ? AppColors.success : Theme.of(context).colorScheme.error,
                       ),
                     );
                     ref.invalidate(recruitmentApplicationsProvider);
@@ -440,7 +439,6 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final appsAsync = ref.watch(recruitmentApplicationsProvider);
     final jobsAsync = ref.watch(recruitmentJobsProvider);
     final selectedJob = ref.watch(selectedJobFilterProvider);
@@ -454,8 +452,8 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.surfaceDark : Colors.white,
-            border: Border(bottom: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight)),
+            color: Theme.of(context).colorScheme.surfaceContainer,
+            border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outline)),
           ),
           child: Row(
             children: [
@@ -503,15 +501,15 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
         Expanded(
           child: appsAsync.when(
             loading: () => widget.initialApplications != null
-                ? _buildCandidateList(apps, isDark)
-                : const Center(child: CircularProgressIndicator()),
+                ? _buildCandidateList(context, apps)
+                : Center(child: CircularProgressIndicator()),
             error: (err, _) => widget.initialApplications != null
-                ? _buildCandidateList(apps, isDark)
+                ? _buildCandidateList(context, apps)
                 : Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.people_outline, size: 48, color: AppColors.error),
+                        Icon(Icons.people_outline, size: 48, color: Theme.of(context).colorScheme.error),
                         const SizedBox(height: 12),
                         Text('Failed to load candidate applications: $err'),
                         const SizedBox(height: 16),
@@ -524,7 +522,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                   ),
             data: (loadedApps) {
               final activeApps = widget.initialApplications ?? loadedApps;
-              return _buildCandidateList(activeApps, isDark);
+              return _buildCandidateList(context, activeApps);
             },
           ),
         ),
@@ -532,7 +530,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
     );
   }
 
-  Widget _buildCandidateList(List<CandidateApplicationModel> candidates, bool isDark) {
+  Widget _buildCandidateList(BuildContext context, List<CandidateApplicationModel> candidates) {
     if (candidates.isEmpty) {
       return Center(
         child: Column(
@@ -541,19 +539,19 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
             Icon(
               Icons.people_outline,
               size: 48,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 12),
             Text(
               'No candidate applications found',
               style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               'Candidates who apply to open roles will appear here.',
               style: GoogleFonts.inter(
                 fontSize: 13,
-                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -570,16 +568,16 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
         itemBuilder: (context, index) {
           final c = candidates[index];
           final stage = c.stage ?? c.status;
-          final color = _stageColor(stage);
+          final color = _stageColor(context, stage);
           final hasAiScore = c.aiScore != null && c.aiScore! > 0;
 
           return Card(
             elevation: 1.5,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+              side: BorderSide(color: Theme.of(context).colorScheme.outline),
             ),
-            color: isDark ? AppColors.surfaceDark : Colors.white,
+            color: Theme.of(context).colorScheme.surfaceContainer,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -609,12 +607,12 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                               c.candidateName,
                               style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15),
                             ),
-                            const SizedBox(height: 2),
+                            SizedBox(height: 2),
                             Text(
                               c.jobTitle ?? 'Applicant',
                               style: GoogleFonts.inter(
                                 fontSize: 13,
-                                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -641,12 +639,12 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                             ),
                           ),
                           if (hasAiScore) ...[
-                            const SizedBox(height: 6),
+                            SizedBox(height: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
                                 color: c.aiScore! >= 80
-                                    ? AppColors.success.withValues(alpha: 0.15)
+                                    ? Colors.green.withValues(alpha: 0.15)
                                     : Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(6),
                               ),
@@ -658,7 +656,7 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
                                     size: 11,
                                     color: c.aiScore! >= 80 ? AppColors.success : Theme.of(context).colorScheme.primary,
                                   ),
-                                  const SizedBox(width: 3),
+                                  SizedBox(width: 3),
                                   Text(
                                     '${c.aiScore!.toStringAsFixed(0)}%',
                                     style: GoogleFonts.inter(
@@ -678,29 +676,29 @@ class _PipelineTabState extends ConsumerState<_PipelineTab> {
 
                   // Candidate details (Email/Phone/Experience)
                   if (c.candidateEmail != null || c.experienceYears != null) ...[
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     Row(
                       children: [
                         if (c.candidateEmail != null) ...[
-                          const Icon(Icons.email_outlined, size: 13, color: Colors.grey),
-                          const SizedBox(width: 4),
+                          Icon(Icons.email_outlined, size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          SizedBox(width: 4),
                           Text(
                             c.candidateEmail!,
                             style: GoogleFonts.inter(
                               fontSize: 12,
-                              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                           const SizedBox(width: 12),
                         ],
                         if (c.experienceYears != null) ...[
-                          const Icon(Icons.work_history_outlined, size: 13, color: Colors.grey),
-                          const SizedBox(width: 4),
+                          Icon(Icons.work_history_outlined, size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          SizedBox(width: 4),
                           Text(
                             '${c.experienceYears!.toStringAsFixed(1)} yrs exp',
                             style: GoogleFonts.inter(
                               fontSize: 12,
-                              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -768,22 +766,21 @@ class _InterviewsTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final interviewsAsync = ref.watch(recruitmentInterviewsProvider);
 
     final interviews = initialInterviews ?? interviewsAsync.valueOrNull ?? [];
 
     return interviewsAsync.when(
       loading: () => initialInterviews != null
-          ? _buildInterviewList(interviews, isDark, ref)
-          : const Center(child: CircularProgressIndicator()),
+          ? _buildInterviewList(context, interviews, ref)
+          : Center(child: CircularProgressIndicator()),
       error: (err, _) => initialInterviews != null
-          ? _buildInterviewList(interviews, isDark, ref)
+          ? _buildInterviewList(context, interviews, ref)
           : Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.event_busy, size: 48, color: AppColors.error),
+                  Icon(Icons.event_busy, size: 48, color: Theme.of(context).colorScheme.error),
                   const SizedBox(height: 12),
                   Text('Failed to load interviews: $err'),
                   const SizedBox(height: 16),
@@ -796,12 +793,12 @@ class _InterviewsTab extends ConsumerWidget {
             ),
       data: (loadedInterviews) {
         final active = initialInterviews ?? loadedInterviews;
-        return _buildInterviewList(active, isDark, ref);
+        return _buildInterviewList(context, active, ref);
       },
     );
   }
 
-  Widget _buildInterviewList(List<InterviewModel> list, bool isDark, WidgetRef ref) {
+  Widget _buildInterviewList(BuildContext context, List<InterviewModel> list, WidgetRef ref) {
     if (list.isEmpty) {
       return Center(
         child: Column(
@@ -810,19 +807,19 @@ class _InterviewsTab extends ConsumerWidget {
             Icon(
               Icons.event_available_outlined,
               size: 48,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 12),
             Text(
               'No Scheduled Interviews',
               style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 16),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               'Interviews scheduled from the Pipeline tab will appear here.',
               style: GoogleFonts.inter(
                 fontSize: 13,
-                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
             ),
@@ -845,9 +842,9 @@ class _InterviewsTab extends ConsumerWidget {
             elevation: 1.5,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+              side: BorderSide(color: Theme.of(context).colorScheme.outline),
             ),
-            color: isDark ? AppColors.surfaceDark : Colors.white,
+            color: Theme.of(context).colorScheme.surfaceContainer,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -881,16 +878,16 @@ class _InterviewsTab extends ConsumerWidget {
                     ],
                   ),
                   if (item.jobTitle != null) ...[
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       item.jobTitle!,
                       style: GoogleFonts.inter(
                         fontSize: 13,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   Row(
                     children: [
                       Icon(Icons.calendar_month_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
@@ -901,28 +898,28 @@ class _InterviewsTab extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   Row(
                     children: [
                       Icon(Icons.person_outline, size: 14, color: Theme.of(context).colorScheme.secondary),
-                      const SizedBox(width: 6),
+                      SizedBox(width: 6),
                       Text(
                         'Interviewer: ${item.interviewerName}',
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
                   ),
                   if (item.meetingLink != null && item.meetingLink!.isNotEmpty) ...[
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.cardDark : Colors.grey.shade50,
+                        color: Theme.of(context).colorScheme.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: isDark ? AppColors.borderDark : Colors.grey.shade200),
+                        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                       ),
                       child: Row(
                         children: [
@@ -964,25 +961,24 @@ class _AnalyticsTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final funnelAsync = ref.watch(recruitmentFunnelProvider);
     final funnel = initialFunnel ?? funnelAsync.valueOrNull ?? const RecruitmentFunnelModel();
 
     return funnelAsync.when(
       loading: () => initialFunnel != null
-          ? _buildFunnelContent(context, funnel, isDark, ref)
+          ? _buildFunnelContent(context, funnel, ref)
           : const Center(child: CircularProgressIndicator()),
       error: (err, _) => initialFunnel != null
-          ? _buildFunnelContent(context, funnel, isDark, ref)
+          ? _buildFunnelContent(context, funnel, ref)
           : Center(child: Text('Failed to load funnel analytics: $err')),
       data: (loadedFunnel) {
         final active = initialFunnel ?? loadedFunnel;
-        return _buildFunnelContent(context, active, isDark, ref);
+        return _buildFunnelContent(context, active, ref);
       },
     );
   }
 
-  Widget _buildFunnelContent(BuildContext context, RecruitmentFunnelModel funnel, bool isDark, WidgetRef ref) {
+  Widget _buildFunnelContent(BuildContext context, RecruitmentFunnelModel funnel, WidgetRef ref) {
     return RefreshIndicator(
       onRefresh: () async => ref.refresh(recruitmentFunnelProvider),
       child: SingleChildScrollView(
@@ -995,12 +991,12 @@ class _AnalyticsTab extends ConsumerWidget {
               'Recruitment Funnel Overview',
               style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               'Candidate progression from application to onboarding.',
               style: GoogleFonts.inter(
                 fontSize: 13,
-                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 16),
@@ -1036,7 +1032,7 @@ class _AnalyticsTab extends ConsumerWidget {
                           'Overall Conversion Rate',
                           style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
                         ),
-                        const SizedBox(height: 2),
+                        SizedBox(height: 2),
                         Text(
                           '${funnel.overallConversionRate.toStringAsFixed(1)}%',
                           style: GoogleFonts.inter(
@@ -1053,7 +1049,7 @@ class _AnalyticsTab extends ConsumerWidget {
                     children: [
                       Text(
                         'Total Hired',
-                        style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                        style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                       Text(
                         '${funnel.hired} / ${funnel.applied}',
@@ -1073,58 +1069,58 @@ class _AnalyticsTab extends ConsumerWidget {
             const SizedBox(height: 12),
 
             // Step 1: Applied
-            _buildStageCard(
+            _buildStageCard(context,
               stageName: 'Applied',
               count: funnel.applied,
               conversionRate: 100.0,
               icon: Icons.people_outline,
               color: Colors.blue,
-              isDark: isDark,
+
               isFirst: true,
             ),
-            _buildFunnelArrow(isDark),
+            _buildFunnelArrow(context),
 
             // Step 2: Screened
-            _buildStageCard(
+            _buildStageCard(context,
               stageName: 'Screened',
               count: funnel.screened,
               conversionRate: funnel.screenRate,
               icon: Icons.filter_alt_outlined,
               color: Theme.of(context).colorScheme.secondary,
-              isDark: isDark,
+
             ),
-            _buildFunnelArrow(isDark),
+            _buildFunnelArrow(context),
 
             // Step 3: Interview
-            _buildStageCard(
+            _buildStageCard(context,
               stageName: 'Interview',
               count: funnel.interview,
               conversionRate: funnel.interviewRate,
               icon: Icons.video_call_outlined,
               color: Colors.orange,
-              isDark: isDark,
+
             ),
-            _buildFunnelArrow(isDark),
+            _buildFunnelArrow(context),
 
             // Step 4: Offer
-            _buildStageCard(
+            _buildStageCard(context,
               stageName: 'Offer',
               count: funnel.offer,
               conversionRate: funnel.offerRate,
               icon: Icons.description_outlined,
               color: Colors.amber.shade800,
-              isDark: isDark,
+
             ),
-            _buildFunnelArrow(isDark),
+            _buildFunnelArrow(context),
 
             // Step 5: Hired
-            _buildStageCard(
+            _buildStageCard(context,
               stageName: 'Hired',
               count: funnel.hired,
               conversionRate: funnel.hireRate,
               icon: Icons.celebration_outlined,
               color: AppColors.success,
-              isDark: isDark,
+
               isLast: true,
             ),
             const SizedBox(height: 24),
@@ -1134,33 +1130,32 @@ class _AnalyticsTab extends ConsumerWidget {
     );
   }
 
-  Widget _buildFunnelArrow(bool isDark) {
+  Widget _buildFunnelArrow(BuildContext context) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Icon(
           Icons.arrow_downward,
           size: 18,
-          color: isDark ? AppColors.textSecondaryDark.withValues(alpha: 0.5) : Colors.grey.shade400,
+          color: Theme.of(context).colorScheme.outlineVariant,
         ),
       ),
     );
   }
 
-  Widget _buildStageCard({
+  Widget _buildStageCard(BuildContext context, {
     required String stageName,
     required int count,
     required double conversionRate,
     required IconData icon,
     required Color color,
-    required bool isDark,
     bool isFirst = false,
     bool isLast = false,
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : Colors.white,
+        color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.35)),
         boxShadow: [
@@ -1190,14 +1185,14 @@ class _AnalyticsTab extends ConsumerWidget {
                   stageName,
                   style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
-                const SizedBox(height: 2),
+                SizedBox(height: 2),
                 Text(
                   isFirst
                       ? '$count Total Candidates'
                       : '$count Candidates (${conversionRate.toStringAsFixed(0)}% from previous)',
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../models/contact_models.dart';
 import '../providers/contacts_providers.dart';
 import '../repositories/contacts_repository.dart';
@@ -67,7 +66,7 @@ class _NewCustomerSheetState extends ConsumerState<NewCustomerSheet> {
         _saving = false;
         _sameTin = e.isConflict || e.message.contains('already has TIN');
       });
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Theme.of(context).colorScheme.error));
     }
   }
 
@@ -121,8 +120,8 @@ class _NewCustomerSheetState extends ConsumerState<NewCustomerSheet> {
                     validator: f.$1 == 'tin' ? (v) => tinProblem(v ?? '') : null,
                   ),
                 ),
-            const Text('B2B, B2G and G2B sales need the TIN, region and city; exports need the TIN and city.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+            Text('B2B, B2G and G2B sales need the TIN, region and city; exports need the TIN and city.',
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,

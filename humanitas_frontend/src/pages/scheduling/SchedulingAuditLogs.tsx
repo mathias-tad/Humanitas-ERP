@@ -19,10 +19,10 @@ export const SchedulingAuditLogs = () => {
     const totalPages = data?.meta?.totalPages || 1;
 
     const getActionColor = (action: string) => {
-        if (action.includes('CREATE')) return 'bg-green-100 text-green-800';
+        if (action.includes('CREATE')) return 'bg-success-surface text-success-foreground';
         if (action.includes('ASSIGN')) return 'bg-primary/20 text-primary';
-        if (action.includes('DELETE')) return 'bg-red-100 text-red-800';
-        return 'bg-gray-100 text-gray-800';
+        if (action.includes('DELETE')) return 'bg-destructive-surface text-destructive';
+        return 'bg-muted text-foreground';
     };
 
     // Generate human-readable action description
@@ -90,7 +90,7 @@ export const SchedulingAuditLogs = () => {
                     <>
                         <div className="h-[600px] w-full rounded-md border overflow-y-auto">
                             <Table>
-                                <TableHeader>
+                                <TableHeader className="erp-table-header">
                                     <TableRow>
                                         <TableHead className="w-[180px]">Timestamp</TableHead>
                                         <TableHead>User</TableHead>
@@ -107,7 +107,7 @@ export const SchedulingAuditLogs = () => {
                                             </TableCell>
                                         </TableRow>
                                     ) : logs.map((log) => (
-                                        <TableRow key={log.id}>
+                                        <TableRow key={log.id} className="erp-table-row">
                                             <TableCell className="font-medium">
                                                 {format(new Date(log.created_at), 'MMM dd, yyyy HH:mm')}
                                             </TableCell>
@@ -131,7 +131,7 @@ export const SchedulingAuditLogs = () => {
 
                                                     {/* Reason Display */}
                                                     {log.details?.reason && (
-                                                        <div className="text-sm font-medium text-gray-700 italic">
+                                                        <div className="text-sm font-medium text-foreground italic">
                                                             "{log.details.reason}"
                                                         </div>
                                                     )}

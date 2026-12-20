@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useRentalContracts, type RentalContract } from '@/hooks/useFleet';
 import { Loader2, FileText, Check, X } from 'lucide-react';
 
@@ -35,18 +36,18 @@ export default function RentalContractsPage() {
 
       {!isLoading && !isError && contracts && contracts.length > 0 && (
         <div className="border rounded-lg overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/50">
-                <th className="text-left p-2.5 font-medium">Contract #</th>
-                <th className="text-left p-2.5 font-medium">Booking</th>
-                <th className="text-left p-2.5 font-medium">Deposit</th>
-                <th className="text-left p-2.5 font-medium">Deposit Status</th>
-                <th className="text-left p-2.5 font-medium">Licence Verified</th>
-                <th className="text-left p-2.5 font-medium hidden lg:table-cell">Terms</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader className="erp-table-header">
+              <TableRow>
+                <TableHead>Contract #</TableHead>
+                <TableHead>Booking</TableHead>
+                <TableHead>Deposit</TableHead>
+                <TableHead>Deposit Status</TableHead>
+                <TableHead>Licence Verified</TableHead>
+                <TableHead className="hidden lg:table-cell">Terms</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {contracts.map((c: RentalContract) => {
                 const extra = c as unknown as Record<string, unknown>;
                 const contractNumber = (extra.contract_number ?? c.id.slice(0, 8)) as string;
@@ -55,47 +56,47 @@ export default function RentalContractsPage() {
                 const licenceVerified = c.driver_licence_verified;
 
                 return (
-                  <tr
+                  <TableRow
                     key={c.id}
-                    className="border-b hover:bg-muted/30 cursor-pointer transition-colors"
+                    className="erp-table-row cursor-pointer"
                     onClick={() => navigate(`/fleet/rental/bookings/${c.booking_id}`)}
                   >
-                    <td className="p-2.5 font-mono text-xs">{contractNumber}</td>
-                    <td className="p-2.5 font-mono text-xs">{c.booking_id.slice(0, 8)}...</td>
-                    <td className="p-2.5 text-xs font-mono">
+                    <TableCell className="font-mono text-xs">{contractNumber}</TableCell>
+                    <TableCell className="font-mono text-xs">{c.booking_id.slice(0, 8)}...</TableCell>
+                    <TableCell className="text-xs font-mono">
                       {depositAmount != null ? depositAmount.toLocaleString() : '-'}
-                    </td>
-                    <td className="p-2.5">
+                    </TableCell>
+                    <TableCell>
                       <Badge
                         variant="outline"
                         className={`text-[10px] ${
                           depositStatus === 'paid'
-                            ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
+                            ? 'bg-success-surface text-success-foreground dark:bg-success dark:text-success-foreground/70'
                             : depositStatus === 'refunded'
-                              ? 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
-                              : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                              ? 'bg-primary/10 text-primary dark:bg-primary dark:text-primary/70'
+                              : 'bg-muted text-foreground dark:bg-foreground dark:text-muted-foreground'
                         }`}
                       >
                         {depositStatus}
                       </Badge>
-                    </td>
-                    <td className="p-2.5">
+                    </TableCell>
+                    <TableCell>
                       {licenceVerified === true ? (
-                        <Check className="h-4 w-4 text-green-600" />
+                        <Check className="h-4 w-4 text-success-foreground" />
                       ) : licenceVerified === false ? (
-                        <X className="h-4 w-4 text-red-500" />
+                        <X className="h-4 w-4 text-destructive" />
                       ) : (
                         <span className="text-xs text-muted-foreground">-</span>
                       )}
-                    </td>
-                    <td className="p-2.5 text-xs text-muted-foreground hidden lg:table-cell max-w-[200px] truncate">
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground hidden lg:table-cell max-w-[200px] truncate">
                       {c.terms ?? '-'}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </div>

@@ -107,7 +107,7 @@ export function AbsencePenalties() {
             </CardHeader>
             <CardContent>
                 <Table>
-                    <TableHeader>
+                    <TableHeader className="erp-table-header">
                         <TableRow>
                             <TableHead>Employee</TableHead>
                             <TableHead>Date Created</TableHead>
@@ -120,26 +120,26 @@ export function AbsencePenalties() {
                     <TableBody>
                         {penalties.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={6} className="text-center py-8 text-gray-500">
+                                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                                     No pending penalties found.
                                 </TableCell>
                             </TableRow>
                         ) : (
                             penalties.map((p: any) => (
-                                <TableRow key={p.id}>
+                                <TableRow key={p.id} className="erp-table-row">
                                     <TableCell>
                                         <div>
                                             <p className="font-medium">{p.full_name}</p>
-                                            <p className="text-xs text-gray-500">{p.department} - {p.position}</p>
+                                            <p className="text-xs text-muted-foreground">{p.department} - {p.position}</p>
                                         </div>
                                     </TableCell>
                                     <TableCell>{new Date(p.created_at).toLocaleDateString()}</TableCell>
-                                    <TableCell className="font-semibold text-red-600">
+                                    <TableCell className="font-semibold text-destructive">
                                         {parseFloat(p.amount).toLocaleString()} ETB
                                     </TableCell>
                                     <TableCell className="max-w-[200px] truncate" title={p.reason}>{p.reason}</TableCell>
                                     <TableCell>
-                                        <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
+                                        <Badge variant="outline" className="bg-warning-surface text-warning-foreground border-warning/30">
                                             {p.status}
                                         </Badge>
                                     </TableCell>
@@ -148,7 +148,7 @@ export function AbsencePenalties() {
                                             <Button
                                                 size="sm"
                                                 variant="ghost"
-                                                className="text-green-600 hover:text-green-700 hover:bg-green-50"
+                                                className="text-success-foreground hover:text-success-foreground hover:bg-success-surface"
                                                 onClick={() => handleApprove(p.id)}
                                                 disabled={approveMutation.isPending}
                                             >
@@ -157,7 +157,7 @@ export function AbsencePenalties() {
                                             <Button
                                                 size="sm"
                                                 variant="ghost"
-                                                className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                                className="text-destructive hover:text-destructive hover:bg-destructive-surface"
                                                 onClick={() => handleRejectClick(p.id)}
                                             >
                                                 <XCircle className="w-4 h-4 mr-1" /> Reject
@@ -177,8 +177,8 @@ export function AbsencePenalties() {
                         <DialogTitle>Reject Penalty</DialogTitle>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
-                        <AlertTriangle className="w-8 h-8 text-yellow-500 mx-auto" />
-                        <p className="text-center text-sm text-gray-600">
+                        <AlertTriangle className="w-8 h-8 text-warning-foreground mx-auto" />
+                        <p className="text-center text-sm text-muted-foreground">
                             You are about to reject this penalty. The amount will <strong>NOT</strong> be deducted from payroll.
                             Please provide a reason.
                         </p>

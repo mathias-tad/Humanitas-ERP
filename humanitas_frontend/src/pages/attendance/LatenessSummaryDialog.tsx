@@ -67,11 +67,11 @@ export function LatenessSummaryDialog({
                 <DialogHeader>
                     <div className="flex items-center justify-between mr-8">
                         <DialogTitle className="flex items-center gap-2">
-                            <AlertCircle className="h-5 w-5 text-orange-500" />
+                            <AlertCircle className="h-5 w-5 text-warning-foreground" />
                             Monthly Lateness Report
                         </DialogTitle>
                         <div className="flex items-center gap-2">
-                            <CalendarIcon className="h-4 w-4 text-gray-500" />
+                            <CalendarIcon className="h-4 w-4 text-muted-foreground" />
                             <Input
                                 type="month"
                                 value={selectedMonth}
@@ -85,52 +85,52 @@ export function LatenessSummaryDialog({
                 <div className="py-4">
                     {isLoading ? (
                         <div className="flex justify-center p-8">
-                            <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                         </div>
                     ) : isError ? (
-                        <div className="text-center p-8 text-red-500">
+                        <div className="text-center p-8 text-destructive">
                             Failed to load summary data.
                         </div>
                     ) : !hasData && summary.length === 0 ? (
-                        <div className="text-center p-8 text-gray-500">
+                        <div className="text-center p-8 text-muted-foreground">
                             No late records found for {selectedMonth}.
                         </div>
                     ) : (
                         <div className="border rounded-md max-h-[60vh] overflow-y-auto">
                             <Table>
-                                <TableHeader>
+                                <TableHeader className="erp-table-header">
                                     <TableRow>
                                         <TableHead className="w-[250px]">Employee</TableHead>
                                         <TableHead className="text-right">Month Total</TableHead>
-                                        <TableHead className="text-right text-gray-400 font-normal">Weekly Total</TableHead>
-                                        <TableHead className="text-right text-gray-400 font-normal">Selected Day (1st)</TableHead>
+                                        <TableHead className="text-right text-muted-foreground font-normal">Weekly Total</TableHead>
+                                        <TableHead className="text-right text-muted-foreground font-normal">Selected Day (1st)</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {summary.map((item) => (
-                                        <TableRow key={item.id}>
+                                        <TableRow key={item.id} className="erp-table-row">
                                             <TableCell>
                                                 <div>
                                                     <p className="font-medium">{item.full_name}</p>
-                                                    <p className="text-xs text-gray-500">{item.department}</p>
+                                                    <p className="text-xs text-muted-foreground">{item.department}</p>
                                                 </div>
                                             </TableCell>
                                             <TableCell className="text-right font-bold text-base">
                                                 {Number(item.month_late) > 0 ? (
-                                                    <span className="text-orange-600">{formatMinutes(item.month_late)}</span>
+                                                    <span className="text-warning-foreground">{formatMinutes(item.month_late)}</span>
                                                 ) : "-"}
                                             </TableCell>
-                                            <TableCell className="text-right text-gray-500">
+                                            <TableCell className="text-right text-muted-foreground">
                                                 {Number(item.week_late) > 0 ? formatMinutes(item.week_late) : "-"}
                                             </TableCell>
-                                            <TableCell className="text-right text-gray-400">
+                                            <TableCell className="text-right text-muted-foreground">
                                                 {Number(item.today_late) > 0 ? formatMinutes(item.today_late) : "-"}
                                             </TableCell>
                                         </TableRow>
                                     ))}
                                     {summary.length === 0 && (
                                         <TableRow>
-                                            <TableCell colSpan={4} className="text-center text-gray-500 h-24">
+                                            <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
                                                 No employees with late minutes this month.
                                             </TableCell>
                                         </TableRow>

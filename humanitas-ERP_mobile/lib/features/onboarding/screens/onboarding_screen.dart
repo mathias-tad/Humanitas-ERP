@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/onboarding/models/onboarding_model.dart';
 import 'package:humanitas_erp_mobile/features/onboarding/providers/onboarding_provider.dart';
@@ -50,22 +50,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline, size: 64, color: AppColors.error),
-              const SizedBox(height: 16),
+              Icon(Icons.lock_outline, size: 64, color: Theme.of(context).colorScheme.error),
+              SizedBox(height: 16),
               Text(
                 'Access Denied',
                 style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 'You do not have permission to view onboarding.',
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  color: AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -141,7 +141,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 12),
@@ -179,7 +179,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     padding: const EdgeInsets.all(24.0),
                     child: Text(
                       'Error loading onboardings: $err',
-                      style: GoogleFonts.inter(color: AppColors.error),
+                      style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
                     ),
                   ),
                 ),
@@ -207,7 +207,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       labelStyle: GoogleFonts.inter(
         fontSize: 13,
         fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-        color: isSelected ? Theme.of(context).colorScheme.primary : AppColors.textSecondaryLight,
+        color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
       ),
     );
   }
@@ -247,12 +247,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 icon: Icons.check_circle_outline,
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: _buildStatTile(
                 title: 'Overdue Tasks',
                 value: stats.overdueTasks.toString(),
-                color: AppColors.error,
+                color: Theme.of(context).colorScheme.error,
                 icon: Icons.warning_amber_outlined,
               ),
             ),
@@ -295,7 +295,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   title,
                   style: GoogleFonts.inter(
                     fontSize: 11,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -316,7 +316,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade200),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -335,7 +335,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -345,7 +345,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
-                          color: AppColors.textPrimaryLight,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                       if (item.department != null && item.department!.isNotEmpty)
@@ -353,7 +353,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           item.department!,
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: AppColors.textSecondaryLight,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                     ],
@@ -387,7 +387,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
                       value: item.completionPercentage / 100.0,
-                      backgroundColor: Colors.grey.shade100,
+                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                       color: item.completionPercentage == 100
                           ? AppColors.success
                           : Theme.of(context).colorScheme.primary,
@@ -395,13 +395,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: 8),
                 Text(
                   '${item.completionPercentage.toInt()}%',
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -416,7 +416,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   'Tasks: ${item.completedTasks}/${item.totalTasks}',
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 if (item.probationEndDate != null)
@@ -424,7 +424,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     'Probation ends: ${item.probationEndDate!.year}-${item.probationEndDate!.month.toString().padLeft(2, '0')}-${item.probationEndDate!.day.toString().padLeft(2, '0')}',
                     style: GoogleFonts.inter(
                       fontSize: 12,
-                      color: AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
               ],
@@ -441,14 +441,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         padding: const EdgeInsets.symmetric(vertical: 40),
         child: Column(
           children: [
-            Icon(Icons.inbox_outlined, size: 48, color: Colors.grey.shade400),
-            const SizedBox(height: 12),
+            Icon(Icons.inbox_outlined, size: 48, color: Theme.of(context).colorScheme.outlineVariant),
+            SizedBox(height: 12),
             Text(
               'No onboardings found',
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -464,9 +464,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       case 'in_progress':
         return Colors.amber.shade700;
       case 'overdue':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       default:
-        return Colors.grey.shade600;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 

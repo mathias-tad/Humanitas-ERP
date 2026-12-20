@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/providers.dart';
 import '../../ai/screens/ai_chat_screen.dart';
 
@@ -114,11 +113,11 @@ class _DirectChatAccessDialogState extends ConsumerState<DirectChatAccessDialog>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: SingleChildScrollView(
@@ -147,12 +146,12 @@ class _DirectChatAccessDialogState extends ConsumerState<DirectChatAccessDialog>
                           style: GoogleFonts.inter(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : Colors.black87,
+                            color: colorScheme.onSurface,
                           ),
                         ),
                         Text(
                           '${widget.targetUserName} (${widget.targetUserRole.replaceAll('_', ' ')})',
-                          style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                          style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -176,7 +175,7 @@ class _DirectChatAccessDialogState extends ConsumerState<DirectChatAccessDialog>
                     Row(
                       children: [
                         Icon(Icons.info_outline, size: 16, color: Theme.of(context).colorScheme.primary),
-                        const SizedBox(width: 6),
+                        SizedBox(width: 6),
                         Text(
                           'Department Policy',
                           style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
@@ -187,7 +186,7 @@ class _DirectChatAccessDialogState extends ConsumerState<DirectChatAccessDialog>
                     Text(
                       widget.triagePrompt ??
                           'Direct messaging to this role is restricted. Please consult the AI Assistant for immediate policy answers.',
-                      style: GoogleFonts.inter(fontSize: 12, color: isDark ? Colors.white70 : Colors.black87),
+                      style: GoogleFonts.inter(fontSize: 12, color: colorScheme.onSurface),
                     ),
                   ],
                 ),
@@ -239,7 +238,7 @@ class _DirectChatAccessDialogState extends ConsumerState<DirectChatAccessDialog>
                       const SizedBox(height: 4),
                       Text(
                         'Your request is awaiting review by ${widget.targetUserName}. You will be able to message them once approved.',
-                        style: GoogleFonts.inter(fontSize: 11, color: isDark ? Colors.white70 : Colors.black87),
+                        style: GoogleFonts.inter(fontSize: 11, color: colorScheme.onSurface),
                       ),
                     ],
                   ),
@@ -261,7 +260,7 @@ class _DirectChatAccessDialogState extends ConsumerState<DirectChatAccessDialog>
                   ),
                   style: GoogleFonts.inter(fontSize: 12),
                 ),
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)),
@@ -269,7 +268,7 @@ class _DirectChatAccessDialogState extends ConsumerState<DirectChatAccessDialog>
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   icon: _isSubmitting
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                       : Icon(Icons.send_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                   label: Text(
                     _isSubmitting ? 'Submitting...' : 'Request Direct Chat Access',
@@ -279,10 +278,10 @@ class _DirectChatAccessDialogState extends ConsumerState<DirectChatAccessDialog>
                 ),
               ],
 
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text('Close', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
+                child: Text('Close', style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ),
             ],
           ),

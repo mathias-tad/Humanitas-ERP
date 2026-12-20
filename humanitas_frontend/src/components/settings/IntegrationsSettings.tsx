@@ -134,8 +134,8 @@ export function IntegrationsSettings({ disabled = false }: IntegrationsSettingsP
           )}
           
           {success && (
-            <Alert className="bg-green-50 text-green-900 border-green-200">
-              <CheckCircle className="h-4 w-4 text-green-600" />
+            <Alert className="bg-success-surface text-success-foreground border-success/30">
+              <CheckCircle className="h-4 w-4 text-success-foreground" />
               <AlertTitle>Success</AlertTitle>
               <AlertDescription>{success}</AlertDescription>
             </Alert>

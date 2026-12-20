@@ -150,7 +150,7 @@ export default function POSReportsPage() {
                     <TrendingUp className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold text-rose-600">{money(summary.total_refunds)}</div>
+                    <div className="text-2xl font-bold text-destructive">{money(summary.total_refunds)}</div>
                   </CardContent>
                 </Card>
               </div>
@@ -239,7 +239,7 @@ export default function POSReportsPage() {
 
               <div className="rounded-lg border">
                 <Table>
-                  <TableHeader>
+                  <TableHeader className="erp-table-header">
                     <TableRow>
                       <TableHead>Product</TableHead>
                       <TableHead className="text-right">Quantity Sold</TableHead>
@@ -248,7 +248,7 @@ export default function POSReportsPage() {
                   </TableHeader>
                   <TableBody>
                     {topProducts.map((p, idx) => (
-                      <TableRow key={idx}>
+                      <TableRow key={idx} className="erp-table-row">
                         <TableCell className="font-medium">{p.product_name}</TableCell>
                         <TableCell className="text-right tabular-nums">{p.quantity_sold}</TableCell>
                         <TableCell className="text-right font-medium tabular-nums">{money(p.revenue)}</TableCell>
@@ -298,7 +298,7 @@ export default function POSReportsPage() {
           {!discountLoading && discountAudit && (
             <div className="rounded-lg border">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>Date</TableHead>
                     <TableHead>Order</TableHead>
@@ -317,11 +317,11 @@ export default function POSReportsPage() {
                     </TableRow>
                   )}
                   {discountAudit.map((d, idx) => (
-                    <TableRow key={idx}>
+                    <TableRow key={idx} className="erp-table-row">
                       <TableCell>{datetime(d.date)}</TableCell>
                       <TableCell className="font-medium">{d.order_name}</TableCell>
                       <TableCell>
-                        <span className={`text-sm ${d.type === 'discount' ? 'text-amber-600' : d.type === 'void' ? 'text-rose-600' : 'text-sky-600'}`}>
+                        <span className={`text-sm ${d.type === 'discount' ? 'text-warning-foreground' : d.type === 'void' ? 'text-destructive' : 'text-info-foreground'}`}>
                           {d.type.charAt(0).toUpperCase() + d.type.slice(1)}
                         </span>
                       </TableCell>

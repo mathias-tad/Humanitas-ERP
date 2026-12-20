@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/models/product_models.dart' show TimelineEvent;
 import '../../products/widgets/products_common.dart' show ProductsErrorView, ProductsSectionTitle;
@@ -145,7 +145,7 @@ class _Row extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 130, child: Text(label, style: const TextStyle(color: AppColors.textSecondaryLight))),
+          SizedBox(width: 130, child: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
           Expanded(child: selectable ? SelectableText(value, style: style) : Text(value, style: style)),
         ],
       ),
@@ -262,10 +262,10 @@ class _ContactTimelineViewState extends ConsumerState<ContactTimelineView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(e.summary ?? e.eventType, style: const TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text(
                   [e.createdByName ?? 'System', if (e.occurredAt != null) when.format(e.occurredAt!), e.clientLabel].join(' · '),
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),

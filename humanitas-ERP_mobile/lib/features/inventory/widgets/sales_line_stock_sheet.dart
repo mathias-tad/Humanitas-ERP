@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/modules/module_slots.dart';
 import '../models/forecast_models.dart';
 import '../models/stock_models.dart' show qtyText;
@@ -108,19 +107,19 @@ class _SalesLineStockButtonState extends ConsumerState<SalesLineStockButton> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
-              color: AppColors.error.withValues(alpha: 0.12),
+              color: Theme.of(context).colorScheme.error.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
               'Only ${qtyText(shortage.available)} available, ${qtyText(shortage.short)} short',
-              style: const TextStyle(fontSize: 10, color: AppColors.error, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600),
             ),
           ),
         IconButton(
           icon: Icon(
             Icons.inventory_2_outlined,
             size: 20,
-            color: shortage != null ? AppColors.error : null,
+            color: shortage != null ? Theme.of(context).colorScheme.error : null,
           ),
           tooltip: 'Check stock',
           onPressed: _openSheet,
@@ -152,10 +151,10 @@ class _SalesLineStockSheet extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: forecastQ.when(
-          loading: () => const SizedBox(height: 120, child: Center(child: CircularProgressIndicator())),
+          loading: () => SizedBox(height: 120, child: Center(child: CircularProgressIndicator())),
           error: (e, _) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text(e.toString(), style: const TextStyle(color: AppColors.error)),
+            child: Text(e.toString(), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
           data: (f) {
             final shortage = lineStockShortage(quantity, f, warehouseId: warehouseId, counted: counted);
@@ -184,7 +183,7 @@ class _SalesLineStockSheet extends ConsumerWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 for (final w in f.warehouses)
                   Container(
                     margin: const EdgeInsets.only(bottom: 4),
@@ -211,7 +210,7 @@ class _SalesLineStockSheet extends ConsumerWidget {
                           'On hand ${qtyText(w.onHand)} · Forecast ${qtyText(w.forecast)}',
                           style: TextStyle(
                             fontSize: 13,
-                            color: w.forecast < 0 ? AppColors.error : null,
+                            color: w.forecast < 0 ? Theme.of(context).colorScheme.error : null,
                           ),
                         ),
                       ],
@@ -223,21 +222,21 @@ class _SalesLineStockSheet extends ConsumerWidget {
                     child: Text('No warehouses found.'),
                   ),
                 if (shortage != null) ...[
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.error.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.warning_amber_rounded, color: AppColors.error, size: 18),
-                        const SizedBox(width: 8),
+                        Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.error, size: 18),
+                        SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Only ${qtyText(shortage.available)} available, ${qtyText(shortage.short)} short',
-                            style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600),
                           ),
                         ),
                       ],

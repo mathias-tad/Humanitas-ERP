@@ -308,10 +308,10 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
         parts.push(
           <div
             key={match.index}
-            className="my-3 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center justify-between gap-3"
+            className="my-3 p-3 bg-warning/10 border border-warning/20 rounded-xl flex items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-amber-500/20 flex items-center justify-center text-xl">
+              <div className="h-10 w-10 rounded-lg bg-warning/20 flex items-center justify-center text-xl">
                 {icon}
               </div>
               <div>
@@ -377,14 +377,14 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
             subParts.push(
               <div
                 key={`cite-${i}-${citeMatch.index}`}
-                className="my-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200 not-prose"
+                className="my-2 p-2.5 rounded-xl bg-warning/10 border border-warning/30 flex items-start gap-2.5 text-xs text-warning-foreground dark:text-warning-foreground/60 not-prose"
               >
-                <BookOpen className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                <BookOpen className="w-4 h-4 text-warning-foreground shrink-0 mt-0.5" />
                 <div className="flex-1">
-                  <div className="font-bold text-[10px] uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                  <div className="font-bold text-[10px] uppercase tracking-wider text-warning-foreground dark:text-warning-foreground">
                     Verified Company Policy Reference
                   </div>
-                  <div className="font-medium text-xs mt-0.5 text-gray-800 dark:text-gray-200">
+                  <div className="font-medium text-xs mt-0.5 text-foreground dark:text-muted-foreground/60">
                     {citeMatch[1]}
                   </div>
                 </div>
@@ -421,11 +421,11 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                       Humanitas AI
                     </SheetTitle>
                     {canPerformActions ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-warning-foreground bg-warning/10 border border-warning/20 px-2 py-0.5 rounded-full">
                         <Sparkles className="h-2.5 w-2.5" /> Full Copilot
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary/80 bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-full">
                         <Bot className="h-2.5 w-2.5" /> Chat Help Only
                       </span>
                     )}
@@ -540,7 +540,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
               <div className="flex-1 overflow-y-auto p-4 space-y-4">
                 {!canGenerateDocs ? (
                   <div className="p-6 rounded-2xl bg-muted/40 border border-border flex flex-col items-center text-center space-y-3 mt-6">
-                    <div className="h-12 w-12 rounded-full bg-amber-500/10 flex items-center justify-center text-amber-500">
+                    <div className="h-12 w-12 rounded-full bg-warning/10 flex items-center justify-center text-warning-foreground">
                       <Lock className="h-6 w-6" />
                     </div>
                     <h4 className="text-sm font-bold text-foreground">
@@ -550,11 +550,11 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                       Your organization's current subscription package is set to{" "}
                       <strong>AI Chat Help Only</strong>. Autonomous document generation from
                       live database tables is available with the{" "}
-                      <code className="text-amber-500 bg-amber-500/10 px-1 py-0.5 rounded">
+                      <code className="text-warning-foreground bg-warning/10 px-1 py-0.5 rounded">
                         ai.documents
                       </code>{" "}
                       or{" "}
-                      <code className="text-amber-500 bg-amber-500/10 px-1 py-0.5 rounded">
+                      <code className="text-warning-foreground bg-warning/10 px-1 py-0.5 rounded">
                         ai.full
                       </code>{" "}
                       tier. Contact your administrator to upgrade.
@@ -572,7 +572,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
 
                     <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-amber-500 uppercase tracking-wider">
+                        <span className="text-xs font-semibold text-warning-foreground uppercase tracking-wider">
                           {selectedTemplate.category}
                         </span>
                         <div className="flex items-center gap-1">
@@ -603,7 +603,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                         <div key={param.key} className="space-y-1">
                           <label className="text-xs font-medium text-foreground">
                             {param.label}
-                            {param.required && <span className="text-red-500 ml-0.5">*</span>}
+                            {param.required && <span className="text-destructive ml-0.5">*</span>}
                           </label>
                           <Input
                             type={param.type === "number" ? "number" : "text"}
@@ -646,7 +646,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                               onClick={() => setTemplateFormat(f as any)}
                               className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold uppercase transition-all ${
                                 templateFormat === f
-                                  ? "bg-amber-500 text-black shadow-md"
+                                  ? "bg-warning text-black shadow-md"
                                   : "bg-muted/50 text-muted-foreground hover:bg-muted"
                               }`}
                             >
@@ -715,14 +715,14 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                               setSelectedTemplate(tpl);
                               setTemplateFormat(tpl.supportedFormats[0] || "pdf");
                             }}
-                            className="p-3.5 rounded-xl bg-muted/40 hover:bg-muted border border-border hover:border-amber-500/50 transition-all cursor-pointer group flex items-center justify-between"
+                            className="p-3.5 rounded-xl bg-muted/40 hover:bg-muted border border-border hover:border-warning/50 transition-all cursor-pointer group flex items-center justify-between"
                           >
                             <div className="space-y-1 pr-2">
                               <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-bold text-amber-500 uppercase">
+                                <span className="text-[10px] font-bold text-warning-foreground uppercase">
                                   {tpl.category}
                                 </span>
-                                <span className="text-xs font-semibold text-foreground group-hover:text-amber-500 transition-colors">
+                                <span className="text-xs font-semibold text-foreground group-hover:text-warning-foreground transition-colors">
                                   {tpl.name}
                                 </span>
                               </div>
@@ -730,7 +730,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                                 {tpl.description}
                               </p>
                             </div>
-                            <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-amber-500 transition-transform group-hover:translate-x-0.5 shrink-0" />
+                            <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-warning-foreground transition-transform group-hover:translate-x-0.5 shrink-0" />
                           </div>
                         ))}
                       </div>
@@ -744,7 +744,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
 
                         <div
                           onClick={() => customTemplateInputRef.current?.click()}
-                          className="border-2 border-dashed border-border hover:border-amber-500/50 rounded-2xl p-6 text-center cursor-pointer transition-all bg-muted/20 hover:bg-muted/40 flex flex-col items-center justify-center space-y-2"
+                          className="border-2 border-dashed border-border hover:border-warning/50 rounded-2xl p-6 text-center cursor-pointer transition-all bg-muted/20 hover:bg-muted/40 flex flex-col items-center justify-center space-y-2"
                         >
                           <input
                             type="file"
@@ -805,7 +805,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                                 onClick={() => setCustomFormat(fmt)}
                                 className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold uppercase transition-all ${
                                   customFormat === fmt
-                                    ? "bg-amber-500 text-black shadow-md"
+                                    ? "bg-warning text-black shadow-md"
                                     : "bg-muted/50 text-muted-foreground hover:bg-muted"
                                 }`}
                               >
@@ -847,7 +847,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
               >
                 {messages.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full text-center space-y-4 text-muted-foreground opacity-70 animate-in fade-in duration-700">
-                    <Sparkles className="h-12 w-12 text-amber-500/50" />
+                    <Sparkles className="h-12 w-12 text-warning-foreground/50" />
                     <div className="max-w-[320px]">
                       <p className="text-sm font-semibold text-foreground">
                         How can I help you today?
@@ -871,7 +871,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                           onClick={() => {
                             setInput(item.prompt);
                           }}
-                          className="text-[11px] px-3 py-1.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 transition-all font-medium text-left"
+                          className="text-[11px] px-3 py-1.5 rounded-full bg-warning/10 hover:bg-warning/20 text-warning-foreground dark:text-warning-foreground border border-warning/30 transition-all font-medium text-left"
                         >
                           {item.label}
                         </button>
@@ -924,9 +924,9 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                             px-4 py-2.5 rounded-2xl shadow-sm text-sm break-words
                             ${
                               msg.role === "user"
-                                ? "bg-amber-500 text-black font-medium rounded-tr-none"
+                                ? "bg-warning text-black font-medium rounded-tr-none"
                                 : msg.role === "system"
-                                  ? "bg-red-500/10 text-red-500 border border-red-500/20 rounded-tl-none"
+                                  ? "bg-destructive/10 text-destructive border border-destructive/20 rounded-tl-none"
                                   : "bg-muted border border-border rounded-tl-none text-foreground prose prose-sm prose-invert max-w-none"
                             }
                           `}
@@ -971,7 +971,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
           {view === "chat" && (
             <div className="p-3 bg-card/90 backdrop-blur-md border-t border-border flex flex-col gap-2">
               {selectedFile && (
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-amber-500/10 border border-amber-500/20 rounded-md self-start text-xs text-amber-500">
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-warning/10 border border-warning/20 rounded-md self-start text-xs text-warning-foreground">
                   <FileText className="h-3 w-3" />
                   <span className="truncate max-w-[200px]">
                     {selectedFile.name}
@@ -1013,7 +1013,7 @@ export const AiAssistantWidget = forwardRef<AiAssistantWidgetHandle>(
                         : "Ask Humanitas AI for assistance or guidance..."
                   }
                   disabled={loading}
-                  className="py-6 rounded-full bg-muted/50 border-border focus-visible:ring-amber-500/50 text-xs sm:text-sm"
+                  className="py-6 rounded-full bg-muted/50 border-border focus-visible:ring-warning/50 text-xs sm:text-sm"
                 />
                 <Button aria-label="Send"
                   size="icon"

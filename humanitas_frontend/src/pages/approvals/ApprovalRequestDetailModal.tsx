@@ -39,27 +39,27 @@ const STATUS_CONFIG: Record<
 > = {
   pending: {
     label: 'Pending Approval',
-    badgeClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+    badgeClass: 'bg-warning-surface text-warning-foreground border-warning/20',
     icon: <Clock className="w-3.5 h-3.5" />,
   },
   approved: {
     label: 'Fully Approved',
-    badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+    badgeClass: 'bg-success-surface text-success-foreground border-success/20',
     icon: <CheckCircle2 className="w-3.5 h-3.5" />,
   },
   rejected: {
     label: 'Rejected',
-    badgeClass: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
+    badgeClass: 'bg-destructive-surface text-destructive border-destructive/20',
     icon: <XCircle className="w-3.5 h-3.5" />,
   },
   escalated: {
     label: 'SLA Escalated',
-    badgeClass: 'bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20',
+    badgeClass: 'bg-warning-surface text-warning-foreground border-warning/20',
     icon: <AlertTriangle className="w-3.5 h-3.5" />,
   },
   cancelled: {
     label: 'Cancelled',
-    badgeClass: 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20',
+    badgeClass: 'bg-muted text-muted-foreground border-border',
     icon: <AlertCircle className="w-3.5 h-3.5" />,
   },
 };
@@ -157,7 +157,7 @@ export const ApprovalRequestDetailModal: React.FC<ApprovalRequestDetailModalProp
           {/* Summary Metadata Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 p-4 rounded-xl bg-surface-1 border border-border/80">
             <div className="flex items-start gap-2.5">
-              <div className="p-2 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0">
+              <div className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">
                 <User className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -172,7 +172,7 @@ export const ApprovalRequestDetailModal: React.FC<ApprovalRequestDetailModalProp
             </div>
 
             <div className="flex items-start gap-2.5">
-              <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0">
+              <div className="p-2 rounded-lg bg-info-surface text-info-foreground shrink-0">
                 <Building className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -185,7 +185,7 @@ export const ApprovalRequestDetailModal: React.FC<ApprovalRequestDetailModalProp
             </div>
 
             <div className="flex items-start gap-2.5">
-              <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+              <div className="p-2 rounded-lg bg-success-surface text-success-foreground shrink-0">
                 <Calendar className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -204,7 +204,7 @@ export const ApprovalRequestDetailModal: React.FC<ApprovalRequestDetailModalProp
             </div>
 
             <div className="flex items-start gap-2.5">
-              <div className="p-2 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
+              <div className="p-2 rounded-lg bg-warning-surface text-warning-foreground shrink-0">
                 <Clock className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -218,7 +218,7 @@ export const ApprovalRequestDetailModal: React.FC<ApprovalRequestDetailModalProp
                     : 'Standard (48h)'}
                 </div>
                 {request.is_escalated && (
-                  <span className="text-[11px] font-bold text-rose-500">
+                  <span className="text-[11px] font-bold text-destructive">
                     Escalated
                   </span>
                 )}
@@ -265,11 +265,11 @@ export const ApprovalRequestDetailModal: React.FC<ApprovalRequestDetailModalProp
                         <div
                           className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 z-10 transition-colors ${
                             isApproved
-                              ? 'bg-emerald-500 text-white shadow-sm'
+                              ? 'bg-success text-success-foreground shadow-sm'
                               : isRejected
-                              ? 'bg-rose-500 text-white shadow-sm'
+                              ? 'bg-destructive text-destructive-foreground shadow-sm'
                               : isCurrent
-                              ? 'bg-amber-500 text-white ring-4 ring-amber-500/20 animate-pulse'
+                              ? 'bg-primary text-primary-foreground ring-4 ring-primary/20 animate-pulse'
                               : 'bg-muted text-muted-foreground border border-border'
                           }`}
                         >
@@ -291,11 +291,11 @@ export const ApprovalRequestDetailModal: React.FC<ApprovalRequestDetailModalProp
                             <span
                               className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                                 isApproved
-                                  ? 'bg-emerald-500/10 text-emerald-600'
+                                  ? 'bg-success-surface text-success-foreground'
                                   : isRejected
-                                  ? 'bg-rose-500/10 text-rose-600'
+                                  ? 'bg-destructive-surface text-destructive'
                                   : isCurrent
-                                  ? 'bg-amber-500/10 text-amber-600 font-semibold'
+                                  ? 'bg-warning-surface text-warning-foreground font-semibold'
                                   : 'bg-muted text-muted-foreground'
                               }`}
                             >
@@ -417,7 +417,7 @@ export const ApprovalRequestDetailModal: React.FC<ApprovalRequestDetailModalProp
               <div className="flex items-center justify-end gap-3 pt-1">
                 <Button
                   variant="outline"
-                  className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/20 border-rose-200 dark:border-rose-900"
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30"
                   disabled={isSubmitting}
                   onClick={() => handleDecision('rejected')}
                 >
@@ -425,7 +425,7 @@ export const ApprovalRequestDetailModal: React.FC<ApprovalRequestDetailModalProp
                   Reject Request
                 </Button>
                 <Button
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                  className="bg-success hover:bg-success/90 text-success-foreground"
                   disabled={isSubmitting}
                   onClick={() => handleDecision('approved')}
                 >

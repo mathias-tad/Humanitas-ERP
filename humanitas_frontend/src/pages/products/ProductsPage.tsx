@@ -186,7 +186,7 @@ export default function ProductsPage() {
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Product</TableHead>
               <TableHead>Category</TableHead>
@@ -200,7 +200,7 @@ export default function ProductsPage() {
           </TableHeader>
           <TableBody>
             {rows.map((p) => (
-              <TableRow key={p.id} className="cursor-pointer" onClick={() => openProduct(p.id)} tabIndex={0}
+              <TableRow key={p.id} className="erp-table-row cursor-pointer" onClick={() => openProduct(p.id)} tabIndex={0}
                 onKeyDown={(e) => e.key === 'Enter' && openProduct(p.id)}>
                 <TableCell>
                   <div className="flex items-center gap-2 font-medium">
@@ -208,7 +208,7 @@ export default function ProductsPage() {
                     <span>
                     {p.name} {!p.is_active && <Badge variant="outline" className="ml-1">Archived</Badge>}
                     {p.composition && p.composition !== 'single' && <Badge variant="secondary" className="ml-1">{p.composition === 'kit' ? 'Kit' : 'Combo'}</Badge>}
-                    {p.is_below_cost && <Badge variant="outline" className="ml-1 border-amber-400 text-amber-700">Below cost</Badge>}
+                    {p.is_below_cost && <Badge variant="outline" className="ml-1 border-warning/80 text-warning-foreground">Below cost</Badge>}
                     {p.has_variants && <Badge variant="secondary" className="ml-1">{p.variant_count} variant{p.variant_count === 1 ? '' : 's'}</Badge>}
                     </span>
                   </div>
@@ -222,10 +222,10 @@ export default function ProductsPage() {
                 <TableCell className="font-mono text-xs">{p.barcodes?.find((b) => b.is_primary)?.barcode ?? '—'}</TableCell>
                 <TableCell>
                   {p.eims_ready ? (
-                    <BadgeCheck className="h-4 w-4 text-emerald-600" aria-label="Ready for e-invoicing" />
+                    <BadgeCheck className="h-4 w-4 text-success-foreground" aria-label="Ready for e-invoicing" />
                   ) : (
                     <span title={(p.eims_issues ?? []).map((i) => EIMS_ISSUE_TEXT[i] ?? i).join('\n')}>
-                      <TriangleAlert className="h-4 w-4 text-amber-600" aria-label="Not ready for e-invoicing" />
+                      <TriangleAlert className="h-4 w-4 text-warning-foreground" aria-label="Not ready for e-invoicing" />
                     </span>
                   )}
                 </TableCell>

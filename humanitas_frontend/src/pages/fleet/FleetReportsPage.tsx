@@ -10,6 +10,7 @@ import {
 } from '@/hooks/useFleet';
 import { HistoryRangeBar } from './HistoryRangeBar';
 import { durationText, rangeToUrl, type HistoryRange } from '@/lib/fleetHistoryRange';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/context/AuthContext';
 import { money } from '@/lib/printFormat';
 import { API_BASE_URL } from '@/config/api.config';
@@ -181,11 +182,11 @@ export default function FleetReportsPage() {
               {/* Table */}
               {sortedData.length > 0 ? (
                 <div className="rounded-lg border overflow-x-auto">
-                  <table className="w-full text-xs whitespace-nowrap">
-                    <thead>
-                      <tr className="border-b bg-muted/40">
+                  <Table className="text-xs whitespace-nowrap">
+                    <TableHeader className="erp-table-header">
+                      <TableRow>
                         <SortHeader field="plate" label="Plate" current={sortField} asc={sortAsc} onSort={toggleSort} />
-                        <th className="text-left px-2 py-1.5 font-medium">Make/Model</th>
+                        <TableHead>Make/Model</TableHead>
                         <SortHeader field="trips" label="Trips" current={sortField} asc={sortAsc} onSort={toggleSort} right />
                         <SortHeader field="distance_km" label="Distance" current={sortField} asc={sortAsc} onSort={toggleSort} right />
                         <SortHeader field="driving_seconds" label="Driving" current={sortField} asc={sortAsc} onSort={toggleSort} right />
@@ -199,34 +200,34 @@ export default function FleetReportsPage() {
                         <SortHeader field="alerts" label="Alerts" current={sortField} asc={sortAsc} onSort={toggleSort} right />
                         <SortHeader field="serious_alerts" label="Serious" current={sortField} asc={sortAsc} onSort={toggleSort} right />
                         <SortHeader field="other_costs" label="Other costs" current={sortField} asc={sortAsc} onSort={toggleSort} right />
-                      </tr>
-                    </thead>
-                    <tbody>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {sortedData.map((row) => (
-                        <tr
+                        <TableRow
                           key={row.vehicle_id}
-                          className="border-b hover:bg-muted/30 cursor-pointer transition-colors"
+                          className="erp-table-row cursor-pointer"
                           onClick={() => handleRowClick(row.vehicle_id)}
                         >
-                          <td className="px-2 py-1.5 font-medium">{row.plate}</td>
-                          <td className="px-2 py-1.5 text-muted-foreground">{row.make} {row.model}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">{row.trips}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">{row.distance_km.toFixed(1)}</td>
-                          <td className="px-2 py-1.5 text-right">{durationText(row.driving_seconds)}</td>
-                          <td className="px-2 py-1.5 text-right">{durationText(row.idle_seconds)}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">{row.max_speed}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">{row.parking_count}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">{row.fuel_litres.toFixed(1)}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">{row.fuel_cost.toFixed(0)}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">{row.litres_per_100km ?? '-'}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">{row.charging_kwh.toFixed(1)}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">{row.alerts}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">{row.serious_alerts}</td>
-                          <td className="px-2 py-1.5 text-right font-mono">{row.other_costs.toFixed(0)}</td>
-                        </tr>
+                          <TableCell className="font-medium">{row.plate}</TableCell>
+                          <TableCell className="text-muted-foreground">{row.make} {row.model}</TableCell>
+                          <TableCell className="text-right font-mono">{row.trips}</TableCell>
+                          <TableCell className="text-right font-mono">{row.distance_km.toFixed(1)}</TableCell>
+                          <TableCell className="text-right">{durationText(row.driving_seconds)}</TableCell>
+                          <TableCell className="text-right">{durationText(row.idle_seconds)}</TableCell>
+                          <TableCell className="text-right font-mono">{row.max_speed}</TableCell>
+                          <TableCell className="text-right font-mono">{row.parking_count}</TableCell>
+                          <TableCell className="text-right font-mono">{row.fuel_litres.toFixed(1)}</TableCell>
+                          <TableCell className="text-right font-mono">{row.fuel_cost.toFixed(0)}</TableCell>
+                          <TableCell className="text-right font-mono">{row.litres_per_100km ?? '-'}</TableCell>
+                          <TableCell className="text-right font-mono">{row.charging_kwh.toFixed(1)}</TableCell>
+                          <TableCell className="text-right font-mono">{row.alerts}</TableCell>
+                          <TableCell className="text-right font-mono">{row.serious_alerts}</TableCell>
+                          <TableCell className="text-right font-mono">{row.other_costs.toFixed(0)}</TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               ) : (
                 <div className="text-center py-12 text-sm text-muted-foreground">No vehicles found for this range.</div>
@@ -270,9 +271,9 @@ export default function FleetReportsPage() {
                 <Card>
                   <CardHeader className="pb-2"><CardTitle className="text-sm">Maintenance Status</CardTitle></CardHeader>
                   <CardContent className="space-y-3 pt-4">
-                    <div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Overdue</span><span className="text-lg font-bold text-red-600">{d.maintenance.overdue}</span></div>
-                    <div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Due Today</span><span className="text-lg font-bold text-orange-600">{d.maintenance.due_today}</span></div>
-                    <div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Due Soon</span><span className="text-lg font-bold text-yellow-600">{d.maintenance.due_soon}</span></div>
+                    <div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Overdue</span><span className="text-lg font-bold text-destructive">{d.maintenance.overdue}</span></div>
+                    <div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Due Today</span><span className="text-lg font-bold text-warning-foreground">{d.maintenance.due_today}</span></div>
+                    <div className="flex justify-between items-center"><span className="text-sm text-muted-foreground">Due Soon</span><span className="text-lg font-bold text-warning-foreground">{d.maintenance.due_soon}</span></div>
                   </CardContent>
                 </Card>
               </div>

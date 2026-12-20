@@ -79,7 +79,7 @@ export function RegularizationRequestsView() {
       case "rejected":
         return <Badge className="bg-rose-500/10 text-rose-600 border border-rose-500/20">Rejected</Badge>;
       default:
-        return <Badge className="bg-amber-500/10 text-amber-600 border border-amber-500/20">Pending Review</Badge>;
+        return <Badge className="bg-warning/10 text-warning-foreground border border-warning/20">Pending Review</Badge>;
     }
   };
 
@@ -124,7 +124,7 @@ export function RegularizationRequestsView() {
           ) : (
             <div className="border rounded-md overflow-x-auto">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>Employee</TableHead>
                     <TableHead>Work Date</TableHead>
@@ -138,7 +138,7 @@ export function RegularizationRequestsView() {
                 </TableHeader>
                 <TableBody>
                   {requests.map((req) => (
-                    <TableRow key={req.id}>
+                    <TableRow key={req.id} className="erp-table-row">
                       <TableCell>
                         <p className="font-medium">{req.employee_name || "Unknown"}</p>
                         <p className="text-xs text-muted-foreground">{req.department || "-"}</p>

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/scanner/scanner_settings.dart';
 
 /// Scanner settings for this device. Products → menu → Scanner settings.
@@ -65,7 +64,7 @@ class _ScannerSettingsScreenState extends ConsumerState<ScannerSettingsScreen> {
           ),
           if (_lastScan != null && _lastScan!.isNotEmpty)
             ListTile(
-              leading: const Icon(Icons.check_circle, color: AppColors.success),
+              leading: Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary),
               title: Text('Read: $_lastScan'),
               subtitle: const Text('Your scanner works with the app.'),
             ),

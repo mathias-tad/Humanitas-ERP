@@ -102,16 +102,16 @@ export function Home() {
         icon: UserCheck,
         label: "Mark Attendance",
         description: "Clock in / out with QR code or PIN",
-        color: "text-amber-500",
-        bgLight: "bg-amber-500/10 dark:bg-amber-500/20",
+        color: "text-warning-foreground",
+        bgLight: "bg-warning-surface",
         path: "/attendance/view",
       },
       {
         icon: FileText,
         label: "Request Leave",
         description: "Submit vacation or sick leave request",
-        color: "text-emerald-500",
-        bgLight: "bg-emerald-500/10 dark:bg-emerald-500/20",
+        color: "text-success-foreground",
+        bgLight: "bg-success-surface",
         path: "/leave/requests",
       }
     );
@@ -131,8 +131,8 @@ export function Home() {
         icon: FolderKanban,
         label: "Project Sprints",
         description: "Monitor milestones, velocity & timelines",
-        color: "text-indigo-600 dark:text-indigo-400",
-        bgLight: "bg-indigo-500/10 dark:bg-indigo-500/20",
+        color: "text-primary dark:text-primary/80",
+        bgLight: "bg-primary/10 dark:bg-primary/20",
         path: "/pms/projects",
       }
     );
@@ -143,8 +143,8 @@ export function Home() {
       icon: Calendar,
       label: "Work Roster",
       description: "Inspect cyclic shifts and schedule patterns",
-      color: "text-amber-600 dark:text-amber-400",
-      bgLight: "bg-amber-500/10 dark:bg-amber-500/20",
+      color: "text-warning-foreground",
+      bgLight: "bg-warning-surface",
       path: "/hr/scheduling",
     });
   }
@@ -155,16 +155,16 @@ export function Home() {
         icon: Users,
         label: "Team Directory",
         description: "Browse organizational employee directory",
-        color: "text-blue-500",
-        bgLight: "bg-blue-500/10 dark:bg-blue-500/20",
+        color: "text-primary",
+        bgLight: "bg-primary/10 dark:bg-primary/20",
         path: "/accounts",
       },
       {
         icon: Calendar,
         label: "Calendar & Events",
         description: "View organization timeline and holidays",
-        color: "text-amber-500",
-        bgLight: "bg-amber-500/10 dark:bg-amber-500/20",
+        color: "text-warning-foreground",
+        bgLight: "bg-warning-surface",
         path: "/calendar",
       }
     );
@@ -226,7 +226,7 @@ export function Home() {
             : "Workforce headcount, attendance telemetry, shift compliance, and payroll."
         }
         badge={
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold gold-gradient gold-glow text-slate-950">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold gold-gradient gold-glow text-foreground">
             <Sparkles className="h-3 w-3" />
             {hasHR && hasPMS ? "Unified ERP" : hasPMS ? "Agile PMS" : "HRMS Core"}
           </span>
@@ -265,7 +265,7 @@ export function Home() {
               <Button
                 size="sm"
                 onClick={() => navigate('/payroll/dashboard')}
-                className="h-8 gap-1.5 text-xs font-bold gold-gradient gold-glow border-none text-slate-950"
+                className="h-8 gap-1.5 text-xs font-bold gold-gradient gold-glow border-none text-foreground"
               >
                 <Zap className="h-3.5 w-3.5" />
                 <span>Payroll</span>
@@ -355,8 +355,8 @@ export function Home() {
                 change={hrMetrics.attendance.rate >= 90 ? 2.5 : -1.2}
                 changeLabel="vs last week"
                 icon={UserCheck}
-                iconColor="text-emerald-500"
-                iconBg="bg-emerald-500/10"
+                iconColor="text-success-foreground"
+                iconBg="bg-success-surface"
                 onClick={() => navigate('/attendance/view')}
               />
             )}
@@ -369,8 +369,8 @@ export function Home() {
                 change={pmsMetrics.completionRate}
                 changeLabel="completion rate"
                 icon={Target}
-                iconColor="text-amber-500"
-                iconBg="bg-amber-500/10"
+                iconColor="text-warning-foreground"
+                iconBg="bg-warning-surface"
                 onClick={() => navigate('/pms/all-tasks')}
               />
             )}
@@ -381,8 +381,8 @@ export function Home() {
                 value={`${pmsMetrics.completionRate}%`}
                 subtitle={`${pmsMetrics.inProgressTasks} tasks in flight`}
                 icon={FolderKanban}
-                iconColor="text-indigo-500"
-                iconBg="bg-indigo-500/10"
+                iconColor="text-primary"
+                iconBg="bg-primary/10"
                 onClick={() => navigate('/pms/projects')}
               />
             )}
@@ -437,16 +437,16 @@ export function Home() {
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                    <div className="p-2 rounded-lg bg-emerald-500/10 dark:bg-emerald-500/20">
-                      <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase">Present</p>
+                    <div className="p-2 rounded-lg bg-success-surface">
+                      <p className="text-[10px] font-semibold text-success-foreground uppercase">Present</p>
                       <p className="text-base font-bold text-foreground mt-0.5">{hrMetrics.attendance.today.present}</p>
                     </div>
-                    <div className="p-2 rounded-lg bg-amber-500/10 dark:bg-amber-500/20">
-                      <p className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 uppercase">Late</p>
+                    <div className="p-2 rounded-lg bg-warning-surface">
+                      <p className="text-[10px] font-semibold text-warning-foreground uppercase">Late</p>
                       <p className="text-base font-bold text-foreground mt-0.5">{hrMetrics.attendance.today.late}</p>
                     </div>
-                    <div className="p-2 rounded-lg bg-rose-500/10 dark:bg-rose-500/20">
-                      <p className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 uppercase">Absent</p>
+                    <div className="p-2 rounded-lg bg-destructive-surface">
+                      <p className="text-[10px] font-semibold text-destructive uppercase">Absent</p>
                       <p className="text-base font-bold text-foreground mt-0.5">{hrMetrics.attendance.today.absent}</p>
                     </div>
                   </div>
@@ -459,7 +459,7 @@ export function Home() {
               <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-border/80">
                   <div className="flex items-center gap-2">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-500">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-warning-surface text-warning-foreground">
                       <Target className="h-4 w-4" />
                     </div>
                     <h3 className="text-sm font-bold text-foreground">Project Sprints & Tasks</h3>
@@ -497,7 +497,7 @@ export function Home() {
                   </div>
 
                   {pmsMetrics.overdueTasks > 0 && (
-                    <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs">
+                    <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-destructive-surface border border-destructive/20 text-destructive text-xs">
                       <AlertCircle className="h-4 w-4 shrink-0" />
                       <span>{pmsMetrics.overdueTasks} tasks require manager attention</span>
                     </div>
@@ -510,7 +510,7 @@ export function Home() {
             <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-border/80">
                 <div className="flex items-center gap-2">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-success-surface text-success-foreground">
                     <ShieldCheck className="h-4 w-4" />
                   </div>
                   <h3 className="text-sm font-bold text-foreground">Operational Status</h3>
@@ -521,7 +521,7 @@ export function Home() {
               <div className="space-y-3">
                 <div className="p-3 rounded-lg bg-surface-1 border border-border/50 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
-                    <div className="h-2 w-2 rounded-full bg-emerald-500" />
+                    <div className="h-2 w-2 rounded-full bg-success" />
                     <span className="font-semibold text-foreground">Microservices & APIs</span>
                   </div>
                   <span className="text-muted-foreground font-mono">100% Online</span>
@@ -529,7 +529,7 @@ export function Home() {
 
                 <div className="p-3 rounded-lg bg-surface-1 border border-border/50 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
-                    <div className="h-2 w-2 rounded-full bg-emerald-500" />
+                    <div className="h-2 w-2 rounded-full bg-success" />
                     <span className="font-semibold text-foreground">Multi-Tenant DB Pools</span>
                   </div>
                   <span className="text-muted-foreground font-mono">Connected</span>
@@ -583,10 +583,10 @@ export function Home() {
             <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-border/80">
                 <div className="flex items-center gap-2">
-                  <Clock className="h-5 w-5 text-amber-500" />
+                  <Clock className="h-5 w-5 text-warning-foreground" />
                   <h3 className="text-sm font-bold text-foreground">Attendance & Shifts</h3>
                 </div>
-                <Badge variant="outline" className="text-xs text-emerald-600 bg-emerald-500/10 border-emerald-500/20">
+                <Badge variant="success-surface" className="text-xs">
                   Logged In
                 </Badge>
               </div>
@@ -608,7 +608,7 @@ export function Home() {
             <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-border/80">
                 <div className="flex items-center gap-2">
-                  <Calendar className="h-5 w-5 text-emerald-500" />
+                  <Calendar className="h-5 w-5 text-success-foreground" />
                   <h3 className="text-sm font-bold text-foreground">Leave Balances</h3>
                 </div>
                 <Badge variant="outline" className="text-xs">

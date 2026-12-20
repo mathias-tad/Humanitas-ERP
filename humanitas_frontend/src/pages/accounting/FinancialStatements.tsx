@@ -49,7 +49,7 @@ function StatementTable({
   return (
     <div className="rounded-lg border">
       <Table>
-        <TableHeader>
+        <TableHeader className="erp-table-header">
           <TableRow>
             <TableHead className="w-24">Code</TableHead>
             <TableHead>Account</TableHead>
@@ -81,7 +81,7 @@ function SectionRows({ section, compare, onDrill, children }: { section: Stateme
       {section.lines.map((l) => (
         <TableRow
           key={l.account_id ?? l.key ?? l.name}
-          className={l.account_id ? 'cursor-pointer' : undefined}
+          className={l.account_id ? 'erp-table-row cursor-pointer' : 'erp-table-row'}
           onClick={l.account_id ? () => onDrill(l.account_id!) : undefined}
           title={l.account_id ? 'Open in the general ledger' : undefined}
         >

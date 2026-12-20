@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/per_diem_model.dart';
 import '../providers/finance_provider.dart';
 
@@ -13,7 +13,6 @@ class PerDiemScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final claimsAsync = ref.watch(perDiemProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final currency = NumberFormat.currency(symbol: 'ETB ', decimalDigits: 2);
 
     return Scaffold(
@@ -28,12 +27,12 @@ class PerDiemScreen extends ConsumerWidget {
         ],
       ),
       body: claimsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, color: AppColors.error, size: 48),
+              Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 48),
               const SizedBox(height: 12),
               Text(
                 e.toString().replaceAll('Exception: ', ''),
@@ -58,18 +57,18 @@ class PerDiemScreen extends ConsumerWidget {
                   Icon(
                     Icons.card_travel_outlined,
                     size: 72,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(height: 16),
                   Text('No per diem claims',
                       style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Text(
                     'Per diem claims assigned to you by HR will appear here.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 13,
-                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -83,7 +82,7 @@ class PerDiemScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               itemCount: claims.length,
               itemBuilder: (context, i) {
-                return _PerDiemClaimCard(claim: claims[i], isDark: isDark, currency: currency);
+                return _PerDiemClaimCard(claim: claims[i], currency: currency);
               },
             ),
           );
@@ -95,12 +94,10 @@ class PerDiemScreen extends ConsumerWidget {
 
 class _PerDiemClaimCard extends ConsumerStatefulWidget {
   final PerDiemModel claim;
-  final bool isDark;
   final NumberFormat currency;
 
   const _PerDiemClaimCard({
     required this.claim,
-    required this.isDark,
     required this.currency,
   });
 
@@ -111,12 +108,12 @@ class _PerDiemClaimCard extends ConsumerStatefulWidget {
 class _PerDiemClaimCardState extends ConsumerState<_PerDiemClaimCard> {
   bool _isLoading = false;
 
-  Color get _statusColor {
+  Color _statusColor(BuildContext context) {
     switch (widget.claim.status) {
       case 'APPROVED':
         return AppColors.success;
       case 'REJECTED':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       case 'PENDING_REVIEW':
         return AppColors.warning;
       default:
@@ -142,7 +139,7 @@ class _PerDiemClaimCardState extends ConsumerState<_PerDiemClaimCard> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -208,7 +205,7 @@ class _PerDiemClaimCardState extends ConsumerState<_PerDiemClaimCard> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -248,12 +245,12 @@ class _PerDiemClaimCardState extends ConsumerState<_PerDiemClaimCard> {
                         claim.periodLabel,
                         style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600),
                       ),
-                      const SizedBox(height: 2),
+                      SizedBox(height: 2),
                       Text(
                         claim.choice != null ? 'Choice: ${claim.choice}' : 'Awaiting choice',
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: widget.isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -262,12 +259,12 @@ class _PerDiemClaimCardState extends ConsumerState<_PerDiemClaimCard> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: _statusColor.withValues(alpha: 0.12),
+                    color: _statusColor(context).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     claim.status,
-                    style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _statusColor),
+                    style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _statusColor(context)),
                   ),
                 ),
               ],
@@ -319,7 +316,7 @@ class _PerDiemClaimCardState extends ConsumerState<_PerDiemClaimCard> {
               ],
 
               if (claim.choice == 'WITH_RECEIPT' && (!claim.hasReceipt || claim.isPendingReview || claim.isPendingChoice)) ...[
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
@@ -333,10 +330,10 @@ class _PerDiemClaimCardState extends ConsumerState<_PerDiemClaimCard> {
             ],
 
             if (claim.rejectionReason != null && claim.rejectionReason!.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 'Reason: ${claim.rejectionReason}',
-                style: GoogleFonts.inter(fontSize: 12, color: AppColors.error),
+                style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.error),
               ),
             ],
           ],
@@ -358,7 +355,7 @@ class _ItemText extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[500])),
+        Text(label, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 2),
         Text(
           value,

@@ -284,7 +284,7 @@ export default function SubscriptionPage() {
           {editable && canEdit && <Button size="sm" variant="outline" onClick={addLine} aria-label="Add line">+ Add line</Button>}
         </div>
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead className="w-[200px]">Product</TableHead>
               <TableHead>Description</TableHead>
@@ -297,7 +297,7 @@ export default function SubscriptionPage() {
           </TableHeader>
           <TableBody>
             {lines.map((l) => (
-              <TableRow key={l.key}>
+              <TableRow key={l.key} className="erp-table-row">
                 <TableCell>
                   {editable && canEdit ? (
                     <EntityPicker type="product" value={l.product_id} valueLabel={l.product_name}

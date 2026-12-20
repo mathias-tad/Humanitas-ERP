@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { KPITile } from '@/components/design-system/KPITile';
 import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   Upload,
   Download,
@@ -271,8 +272,8 @@ export default function ImportExportPage() {
           title="Total Imports Processed"
           value={statsLoading ? '...' : (stats?.total_imports ?? 0).toString()}
           icon={Upload}
-          iconColor="text-blue-600"
-          iconBg="bg-blue-50"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
           subtitle="Batch data files ingested"
         />
         <KPITile
@@ -287,16 +288,16 @@ export default function ImportExportPage() {
           title="Total Records Managed"
           value={statsLoading ? '...' : (stats?.total_rows_processed ?? 0).toLocaleString()}
           icon={FileSpreadsheet}
-          iconColor="text-purple-600"
-          iconBg="bg-purple-50"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
           subtitle="Clean rows processed"
         />
         <KPITile
           title="Pipeline Success Rate"
           value={statsLoading ? '...' : `${stats?.success_rate_pct ?? 100}%`}
           icon={CheckCircle2}
-          iconColor="text-green-600"
-          iconBg="bg-green-50"
+          iconColor="text-success-foreground"
+          iconBg="bg-success-surface"
           subtitle={`${stats?.active_schedules ?? 0} active scheduled cron exports`}
         />
       </div>
@@ -534,31 +535,31 @@ export default function ImportExportPage() {
 
               {/* Sample Data Grid */}
               <div className="border rounded-lg overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-muted/50 border-b">
-                    <tr>
-                      <th className="p-3 font-semibold">#</th>
+                <Table>
+                  <TableHeader className="erp-table-header">
+                    <TableRow>
+                      <TableHead>#</TableHead>
                       {Object.keys(validationResult.preview_rows[0] || {}).map((col) => (
-                        <th key={col} className="p-3 font-semibold uppercase">{col}</th>
+                        <TableHead key={col} className="uppercase">{col}</TableHead>
                       ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {validationResult.preview_rows.map((row, rIdx) => {
                       const hasRowError = validationResult.validation_errors.some((e) => e.row_index === rIdx + 1);
                       return (
-                        <tr key={rIdx} className={hasRowError ? 'bg-rose-50/30' : 'hover:bg-muted/20'}>
-                          <td className="p-3 font-mono text-muted-foreground">{rIdx + 1}</td>
+                        <TableRow key={rIdx} className={`erp-table-row ${hasRowError ? 'bg-rose-50/30' : ''}`}>
+                          <TableCell className="font-mono text-muted-foreground">{rIdx + 1}</TableCell>
                           {Object.keys(row).map((col) => (
-                            <td key={col} className="p-3">
+                            <TableCell key={col}>
                               {String(row[col])}
-                            </td>
+                            </TableCell>
                           ))}
-                        </tr>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             </div>
           )}
@@ -704,60 +705,60 @@ export default function ImportExportPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-muted/50 border-b">
-                <tr>
-                  <th className="p-3 font-semibold">Timestamp</th>
-                  <th className="p-3 font-semibold">Type</th>
-                  <th className="p-3 font-semibold">Entity</th>
-                  <th className="p-3 font-semibold">Format</th>
-                  <th className="p-3 font-semibold">Status</th>
-                  <th className="p-3 font-semibold">Processed / Errors</th>
-                  <th className="p-3 font-semibold">File</th>
-                  <th className="p-3 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead>Timestamp</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Entity</TableHead>
+                  <TableHead>Format</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Processed / Errors</TableHead>
+                  <TableHead>File</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {jobs.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                  <TableRow>
+                    <TableCell colSpan={8} className="p-8 text-center text-muted-foreground">
                       No import or export jobs on record yet.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   jobs.map((job) => (
-                    <tr key={job.id} className="hover:bg-muted/20">
-                      <td className="p-3 font-mono text-muted-foreground">
+                    <TableRow key={job.id} className="erp-table-row">
+                      <TableCell className="font-mono text-muted-foreground">
                         {new Date(job.created_at).toLocaleString()}
-                      </td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          job.job_type === 'import' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'
+                          job.job_type === 'import' ? 'bg-primary/10 text-primary' : 'bg-emerald-100 text-emerald-700'
                         }`}>
                           {job.job_type}
                         </span>
-                      </td>
-                      <td className="p-3 font-medium capitalize">{job.entity_type.replace('_', ' ')}</td>
-                      <td className="p-3 uppercase font-mono">{job.format}</td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell className="font-medium capitalize">{job.entity_type.replace('_', ' ')}</TableCell>
+                      <TableCell className="uppercase font-mono">{job.format}</TableCell>
+                      <TableCell>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                           job.status === 'completed'
-                            ? 'bg-green-100 text-green-700'
+                            ? 'bg-success-surface text-success-foreground'
                             : job.status === 'rolled_back'
-                            ? 'bg-purple-100 text-purple-700'
+                            ? 'bg-primary/10 text-primary'
                             : job.status === 'failed'
                             ? 'bg-rose-100 text-rose-700'
-                            : 'bg-amber-100 text-amber-700'
+                            : 'bg-warning-surface text-warning-foreground'
                         }`}>
                           {job.status.replace('_', ' ')}
                         </span>
-                      </td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell>
                         {job.processed_rows} / {job.total_rows}
                         {job.error_rows > 0 && <span className="text-rose-600 font-semibold ml-1">({job.error_rows} errors)</span>}
-                      </td>
-                      <td className="p-3 text-muted-foreground truncate max-w-xs">{job.file_name || 'N/A'}</td>
-                      <td className="p-3 text-right">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground truncate max-w-xs">{job.file_name || 'N/A'}</TableCell>
+                      <TableCell className="text-right">
                         {job.job_type === 'import' && job.status === 'completed' && job.is_rollback_active && canRollback && (
                           <Button
                             variant="destructive"
@@ -769,12 +770,12 @@ export default function ImportExportPage() {
                             Rollback
                           </Button>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}
@@ -809,7 +810,7 @@ export default function ImportExportPage() {
                       <div className="text-xs text-muted-foreground capitalize">{tpl.entity_type.replace('_', ' ')}</div>
                     </div>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                      tpl.is_active ? 'bg-green-100 text-green-700' : 'bg-muted text-muted-foreground'
+                      tpl.is_active ? 'bg-success-surface text-success-foreground' : 'bg-muted text-muted-foreground'
                     }`}>
                       {tpl.is_active ? 'ACTIVE' : 'PAUSED'}
                     </span>

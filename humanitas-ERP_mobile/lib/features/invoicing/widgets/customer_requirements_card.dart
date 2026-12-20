@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../contacts/models/contact_models.dart';
 import '../../contacts/providers/contacts_providers.dart';
@@ -74,7 +74,7 @@ class _CustomerRequirementsCardState extends ConsumerState<CustomerRequirementsC
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${saved.name} now has what ${widget.transactionType} needs')));
       widget.onUpdated(saved);
     } on ContactsApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: AppColors.error));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -98,8 +98,8 @@ class _CustomerRequirementsCardState extends ConsumerState<CustomerRequirementsC
         (!missing.contains('city') || _city.text.trim().isNotEmpty);
 
     return Card(
-      color: AppColors.warning.withValues(alpha: 0.08),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: AppColors.warning.withValues(alpha: 0.5))),
+      color: Colors.amber.withValues(alpha: 0.08),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: Colors.amber.withValues(alpha: 0.5))),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(

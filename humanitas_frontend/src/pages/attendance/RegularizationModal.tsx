@@ -101,7 +101,7 @@ export function RegularizationModal({
               </span>
             </div>
             {record.missed_punch_type && (
-              <div className="flex justify-between text-rose-600 font-semibold text-xs">
+              <div className="flex justify-between text-destructive font-semibold text-xs">
                 <span>Missed Punch Flag:</span>
                 <span>
                   {record.missed_punch_type === "missed_in" ? "Missed Clock-In" : "Missed Clock-Out"}
@@ -109,7 +109,7 @@ export function RegularizationModal({
               </div>
             )}
             {record.auto_closed_at && (
-              <div className="text-xs text-amber-600">
+              <div className="text-xs text-warning-foreground">
                 Shift was auto-closed at midnight (0 Overtime credited).
               </div>
             )}
@@ -138,7 +138,7 @@ export function RegularizationModal({
 
           <div className="space-y-1.5">
             <Label htmlFor="req_reason">
-              Reason / Justification <span className="text-rose-500">*</span>
+              Reason / Justification <span className="text-destructive">*</span>
             </Label>
             <Textarea
               id="req_reason"

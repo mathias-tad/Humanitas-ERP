@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../models/attendance_record_model.dart';
 import '../providers/admin_attendance_provider.dart';
 
@@ -33,22 +33,22 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
     }).toList();
   }
 
-  Color _statusColor(String status) {
+  Color _statusColor(BuildContext context, String status) {
     switch (status.toLowerCase()) {
       case 'present': return AppColors.success;
       case 'late': return AppColors.warning;
-      case 'absent': return AppColors.error;
-      default: return Colors.grey;
+      case 'absent': return Theme.of(context).colorScheme.error;
+      default: return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
   String _statusLabel(String status) => status[0].toUpperCase() + status.substring(1);
 
-  Color _methodColor(String? method) {
+  Color _methodColor(BuildContext context, String? method) {
     switch ((method ?? '').toLowerCase()) {
       case 'biometric': return const Color(0xFF7C3AED); // purple
       case 'qr': return Theme.of(context).colorScheme.secondary;
-      default: return Colors.grey;
+      default: return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
@@ -92,14 +92,13 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final key = (month: _selectedMonth, year: _selectedYear);
     final asyncRecords = ref.watch(allRecordsProvider(key));
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
         title: Text('Attendance Management', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
@@ -118,21 +117,21 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
         children: [
           // ── Month/Year chip row ─────────────────────────────────────
           Container(
-            color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+            color: Theme.of(context).colorScheme.surfaceContainer,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Row(
               children: [
                 Icon(Icons.calendar_today_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
+                SizedBox(width: 8),
                 Text(
                   _monthName(_selectedMonth),
                   style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary, fontSize: 14),
                 ),
-                const SizedBox(width: 4),
+                SizedBox(width: 4),
                 Text(
                   '$_selectedYear',
                   style: GoogleFonts.inter(fontWeight: FontWeight.w400, fontSize: 14,
-                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 const Spacer(),
                 GestureDetector(
@@ -159,13 +158,13 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
                 hintText: 'Search by employee name…',
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(tooltip: 'Clear', icon: const Icon(Icons.clear_rounded, size: 18), onPressed: () { _searchCtrl.clear(); setState(() => _searchQuery = ''); })
+                    ? IconButton(tooltip: 'Clear', icon: Icon(Icons.clear_rounded, size: 18), onPressed: () { _searchCtrl.clear(); setState(() => _searchQuery = ''); })
                     : null,
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                 filled: true,
-                fillColor: isDark ? AppColors.surfaceDark : Colors.grey.shade100,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
               ),
               onChanged: (v) => setState(() => _searchQuery = v),
             ),
@@ -183,16 +182,16 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
                   child: CustomScrollView(
                     slivers: [
                       // Stats cards
-                      SliverToBoxAdapter(child: _buildStats(records, isDark)),
+                      SliverToBoxAdapter(child: _buildStats(records)),
 
                       if (filtered.isEmpty)
                         SliverFillRemaining(
                           child: Center(
                             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              Icon(Icons.event_busy_rounded, size: 60, color: isDark ? Colors.white24 : Colors.black26),
-                              const SizedBox(height: 12),
+                              Icon(Icons.event_busy_rounded, size: 60, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                              SizedBox(height: 12),
                               Text(_searchQuery.isNotEmpty ? 'No results for "$_searchQuery"' : 'No records this month',
-                                  style: GoogleFonts.inter(fontSize: 15, color: isDark ? Colors.white54 : Colors.black45)),
+                                  style: GoogleFonts.inter(fontSize: 15, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                             ]),
                           ),
                         )
@@ -203,10 +202,9 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
                             delegate: SliverChildBuilderDelegate(
                               (ctx, i) => _RecordCard(
                                 record: filtered[i],
-                                isDark: isDark,
-                                statusColor: _statusColor(filtered[i].status),
+                                statusColor: _statusColor(context, filtered[i].status),
                                 statusLabel: _statusLabel(filtered[i].status),
-                                methodColor: _methodColor(filtered[i].clockMethod),
+                                methodColor: _methodColor(context, filtered[i].clockMethod),
                                 methodIcon: _methodIcon(filtered[i].clockMethod),
                                 methodLabel: _methodLabel(filtered[i].clockMethod),
                                 clockIn: _formatTime(filtered[i].clockInTime),
@@ -228,7 +226,7 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
     );
   }
 
-  Widget _buildStats(List<AttendanceRecordModel> records, bool isDark) {
+  Widget _buildStats(List<AttendanceRecordModel> records) {
     final total = records.length;
     final present = records.where((r) => r.status.toLowerCase() == 'present').length;
     final late = records.where((r) => r.status.toLowerCase() == 'late').length;
@@ -238,13 +236,13 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
         children: [
-          _StatChip(label: 'Total', value: '$total', color: Theme.of(context).colorScheme.primary, isDark: isDark),
+          _StatChip(label: 'Total', value: '$total', color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 8),
-          _StatChip(label: 'Present', value: '$present', color: AppColors.success, isDark: isDark),
+          _StatChip(label: 'Present', value: '$present', color: AppColors.success),
           const SizedBox(width: 8),
-          _StatChip(label: 'Late', value: '$late', color: AppColors.warning, isDark: isDark),
-          const SizedBox(width: 8),
-          _StatChip(label: 'Absent', value: '$absent', color: AppColors.error, isDark: isDark),
+          _StatChip(label: 'Late', value: '$late', color: AppColors.warning),
+          SizedBox(width: 8),
+          _StatChip(label: 'Absent', value: '$absent', color: Theme.of(context).colorScheme.error),
         ],
       ),
     );
@@ -252,7 +250,7 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
 
   Widget _buildError(Object e, ({int month, int year}) key) => Center(
     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      const Icon(Icons.error_outline, color: AppColors.error, size: 48),
+      Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 48),
       const SizedBox(height: 12),
       Text(e.toString().replaceAll('Exception: ', ''), textAlign: TextAlign.center),
       const SizedBox(height: 16),
@@ -298,11 +296,11 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
                 ),
               ),
             ]),
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: const EdgeInsets.symmetric(vertical: 14)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: EdgeInsets.symmetric(vertical: 14)),
                 onPressed: () {
                   setState(() { _selectedMonth = tempMonth; _selectedYear = tempYear; });
                   Navigator.pop(ctx);
@@ -329,9 +327,8 @@ class _StatChip extends StatelessWidget {
   final String label;
   final String value;
   final Color color;
-  final bool isDark;
 
-  const _StatChip({required this.label, required this.value, required this.color, required this.isDark});
+  const _StatChip({required this.label, required this.value, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -345,9 +342,9 @@ class _StatChip extends StatelessWidget {
         ),
         child: Column(children: [
           Text(value, style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: color)),
-          const SizedBox(height: 2),
+          SizedBox(height: 2),
           Text(label, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w500,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+              color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ]),
       ),
     );
@@ -358,7 +355,6 @@ class _StatChip extends StatelessWidget {
 
 class _RecordCard extends StatelessWidget {
   final AttendanceRecordModel record;
-  final bool isDark;
   final Color statusColor;
   final String statusLabel;
   final Color methodColor;
@@ -370,7 +366,6 @@ class _RecordCard extends StatelessWidget {
 
   const _RecordCard({
     required this.record,
-    required this.isDark,
     required this.statusColor,
     required this.statusLabel,
     required this.methodColor,
@@ -402,9 +397,9 @@ class _RecordCard extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14,
-                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)),
+                  color: Theme.of(context).colorScheme.onSurface)),
               Text(date, style: GoogleFonts.inter(fontSize: 12,
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ])),
             // Status badge
             Container(
@@ -425,9 +420,9 @@ class _RecordCard extends StatelessWidget {
           // Clock in/out + work hours
           Row(children: [
             _InfoCell(icon: Icons.login_rounded, label: 'Clock In', value: clockIn, color: AppColors.success),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             _InfoCell(icon: Icons.logout_rounded, label: 'Clock Out', value: clockOut, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             _InfoCell(icon: Icons.timer_outlined, label: 'Hours',
                 value: record.workHours != null ? '${record.workHours!.toStringAsFixed(1)}h' : '--',
                 color: Theme.of(context).colorScheme.secondary),
@@ -451,11 +446,11 @@ class _RecordCard extends StatelessWidget {
               ]),
             ),
             if (record.deviceName != null && record.deviceName!.isNotEmpty) ...[
-              const SizedBox(width: 8),
-              Icon(Icons.devices_rounded, size: 13, color: isDark ? Colors.white38 : Colors.black38),
-              const SizedBox(width: 4),
+              SizedBox(width: 8),
+              Icon(Icons.devices_rounded, size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              SizedBox(width: 4),
               Flexible(child: Text(record.deviceName!, style: GoogleFonts.inter(fontSize: 11,
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
                   maxLines: 1, overflow: TextOverflow.ellipsis)),
             ],
           ]),
@@ -480,7 +475,7 @@ class _InfoCell extends StatelessWidget {
         Icon(icon, size: 14, color: color),
         const SizedBox(width: 4),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade500)),
+          Text(label, style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           Text(value, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
         ])),
       ]),

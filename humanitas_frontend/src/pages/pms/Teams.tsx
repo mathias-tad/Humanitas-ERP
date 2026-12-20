@@ -59,8 +59,8 @@ export default function PMSTeams() {
             <div className="p-6 space-y-6">
                 <div className="flex items-center justify-between">
                     <div>
-                        <h1 className="text-2xl font-bold text-gray-900">Teams</h1>
-                        <p className="text-gray-500 mt-1">
+                        <h1 className="text-2xl font-bold text-foreground">Teams</h1>
+                        <p className="text-muted-foreground mt-1">
                             Manage your teams and team members
                         </p>
                     </div>
@@ -77,7 +77,7 @@ export default function PMSTeams() {
                 <Card>
                     <CardContent className="py-4">
                         <div className="relative">
-                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 type="text"
                                 placeholder="Search teams..."
@@ -104,7 +104,7 @@ export default function PMSTeams() {
                                         </div>
                                         <div>
                                             <CardTitle className="text-lg">{team.name}</CardTitle>
-                                            <p className="text-sm text-gray-500">
+                                            <p className="text-sm text-muted-foreground">
                                                 {team.members?.length || 0} members
                                             </p>
                                         </div>
@@ -120,7 +120,7 @@ export default function PMSTeams() {
                                         <Button
                                             variant="ghost"
                                             size="sm"
-                                            className="text-red-500 hover:text-red-700"
+                                            className="text-destructive hover:text-destructive"
                                             onClick={() => handleDeleteTeam(team.id)}
                                         >
                                             <Trash2 className="h-4 w-4" />
@@ -130,16 +130,16 @@ export default function PMSTeams() {
                             </CardHeader>
                             <CardContent>
                                 {team.description && (
-                                    <p className="text-sm text-gray-600 mb-4 line-clamp-2">
+                                    <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
                                         {team.description}
                                     </p>
                                 )}
 
                                 {/* Team Leader */}
                                 {team.leader && (
-                                    <div className="flex items-center gap-2 mb-4 p-2 bg-amber-50 rounded-lg">
-                                        <Crown className="h-4 w-4 text-amber-600" />
-                                        <span className="text-sm font-medium text-amber-800">
+                                    <div className="flex items-center gap-2 mb-4 p-2 bg-warning-surface rounded-lg">
+                                        <Crown className="h-4 w-4 text-warning-foreground" />
+                                        <span className="text-sm font-medium text-warning-foreground">
                                             {team.leader.full_name}
                                         </span>
                                     </div>
@@ -150,7 +150,7 @@ export default function PMSTeams() {
                                     {team.members?.slice(0, 5).map((member) => (
                                         <Avatar
                                             key={member.user.id}
-                                            className="h-8 w-8 border-2 border-white"
+                                            className="h-8 w-8 border-2 border-background"
                                         >
                                             <AvatarFallback className="text-xs bg-primary/10 text-primary">
                                                 {member.user.full_name?.[0] || "?"}
@@ -158,8 +158,8 @@ export default function PMSTeams() {
                                         </Avatar>
                                     ))}
                                     {(team.members?.length || 0) > 5 && (
-                                        <div className="h-8 w-8 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center">
-                                            <span className="text-xs text-gray-600">
+                                        <div className="h-8 w-8 rounded-full bg-muted border-2 border-background flex items-center justify-center">
+                                            <span className="text-xs text-muted-foreground">
                                                 +{(team.members?.length || 0) - 5}
                                             </span>
                                         </div>
@@ -169,7 +169,7 @@ export default function PMSTeams() {
                                 {/* Dashboard Link */}
                                 <Link
                                     to={`/pms/teams/${team.id}`}
-                                    className="mt-4 flex items-center justify-center gap-2 w-full py-2 px-4 bg-gray-50 hover:bg-gray-100 rounded-lg text-sm font-medium text-gray-700 transition-colors"
+                                    className="mt-4 flex items-center justify-center gap-2 w-full py-2 px-4 bg-muted hover:bg-muted rounded-lg text-sm font-medium text-foreground transition-colors"
                                 >
                                     <BarChart3 className="h-4 w-4" />
                                     View Dashboard
@@ -181,8 +181,8 @@ export default function PMSTeams() {
 
                 {filteredTeams.length === 0 && (
                     <div className="text-center py-12">
-                        <Users className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-                        <p className="text-gray-500">No teams found</p>
+                        <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                        <p className="text-muted-foreground">No teams found</p>
                         <Button
                             onClick={handleCreateTeam}
                             variant="outline"

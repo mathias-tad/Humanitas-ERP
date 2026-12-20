@@ -171,7 +171,7 @@ export default function AgileBacklogPage() {
               </p>
               <p className="text-2xl font-bold mt-1">{sprints.length}</p>
             </div>
-            <div className="p-3 bg-blue-50 text-blue-600 rounded-xl">
+            <div className="p-3 bg-primary/10 text-primary rounded-xl">
               <Layers className="h-5 w-5" />
             </div>
           </CardContent>
@@ -185,7 +185,7 @@ export default function AgileBacklogPage() {
               </p>
               <p className="text-2xl font-bold mt-1">{backlogTasks.length}</p>
             </div>
-            <div className="p-3 bg-purple-50 text-purple-600 rounded-xl">
+            <div className="p-3 bg-primary/10 text-primary rounded-xl">
               <GitBranch className="h-5 w-5" />
             </div>
           </CardContent>
@@ -199,7 +199,7 @@ export default function AgileBacklogPage() {
               </p>
               <p className="text-2xl font-bold mt-1">{totalBacklogPoints} pts</p>
             </div>
-            <div className="p-3 bg-amber-50 text-amber-600 rounded-xl">
+            <div className="p-3 bg-warning-surface text-warning-foreground rounded-xl">
               <Flame className="h-5 w-5" />
             </div>
           </CardContent>
@@ -215,7 +215,7 @@ export default function AgileBacklogPage() {
                 {velocityData?.average_velocity ?? 0} pts/sprint
               </p>
             </div>
-            <div className="p-3 bg-green-50 text-green-600 rounded-xl">
+            <div className="p-3 bg-success-surface text-success-foreground rounded-xl">
               <TrendingUp className="h-5 w-5" />
             </div>
           </CardContent>
@@ -229,7 +229,7 @@ export default function AgileBacklogPage() {
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <div>
               <CardTitle className="text-lg flex items-center gap-2">
-                <Flame className="h-5 w-5 text-amber-500" /> Sprint Burndown Chart
+                <Flame className="h-5 w-5 text-warning-foreground" /> Sprint Burndown Chart
               </CardTitle>
               <CardDescription>
                 Day-by-day ideal burn rate vs. actual story points remaining
@@ -356,20 +356,20 @@ export default function AgileBacklogPage() {
                 <div className="flex flex-wrap items-center justify-between border-t pt-3 text-xs text-muted-foreground">
                   <div className="flex items-center gap-4">
                     <span className="flex items-center gap-1.5">
-                      <span className="inline-block w-4 h-0.5 border-t-2 border-dashed border-gray-400" />
+                      <span className="inline-block w-4 h-0.5 border-t-2 border-dashed border-border" />
                       Ideal Guideline
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <span className="inline-block w-4 h-0.5 bg-blue-600 rounded" />
+                      <span className="inline-block w-4 h-0.5 bg-primary rounded" />
                       Actual Points Remaining
                     </span>
                   </div>
                   <div className="flex items-center gap-3 font-medium text-foreground">
                     <span>Total: {burndownData.total_story_points} pts</span>
                     <span>•</span>
-                    <span className="text-green-600">Done: {burndownData.completed_points} pts</span>
+                    <span className="text-success-foreground">Done: {burndownData.completed_points} pts</span>
                     <span>•</span>
-                    <span className="text-amber-600">Left: {burndownData.remaining_points} pts</span>
+                    <span className="text-warning-foreground">Left: {burndownData.remaining_points} pts</span>
                   </div>
                 </div>
               </div>
@@ -381,7 +381,7 @@ export default function AgileBacklogPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-green-500" /> Sprint Velocity
+              <TrendingUp className="h-5 w-5 text-success-foreground" /> Sprint Velocity
             </CardTitle>
             <CardDescription>Committed vs completed points by sprint</CardDescription>
           </CardHeader>
@@ -401,7 +401,7 @@ export default function AgileBacklogPage() {
                   </div>
                   <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
                     <div
-                      className="bg-green-500 h-2 rounded-full transition-all duration-300"
+                      className="bg-success h-2 rounded-full transition-all duration-300"
                       style={{ width: `${Math.min(100, s.velocity_percentage)}%` }}
                     />
                   </div>
@@ -438,7 +438,7 @@ export default function AgileBacklogPage() {
             </div>
           ) : backlogTasks.length === 0 ? (
             <div className="p-8 text-center border-2 border-dashed rounded-xl">
-              <CheckCircle2 className="h-8 w-8 text-green-500 mx-auto mb-2 opacity-80" />
+              <CheckCircle2 className="h-8 w-8 text-success-foreground mx-auto mb-2 opacity-80" />
               <p className="font-medium">No tasks in backlog</p>
               <p className="text-xs text-muted-foreground mt-1">
                 All tasks for this project have been assigned to sprints.
@@ -480,7 +480,7 @@ export default function AgileBacklogPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-medium text-sm truncate">{task.title}</span>
                         {task.is_milestone && (
-                          <Badge variant="outline" className="text-purple-700 bg-purple-50 border-purple-200 text-[10px] gap-1">
+                          <Badge variant="outline" className="text-primary bg-primary/10 border-primary/20 text-[10px] gap-1">
                             <Milestone className="h-2.5 w-2.5" /> Milestone
                           </Badge>
                         )}

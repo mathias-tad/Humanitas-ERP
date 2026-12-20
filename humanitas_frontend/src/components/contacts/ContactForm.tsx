@@ -162,7 +162,7 @@ function DetailsForm({ contact, initial, onSaved, onCancel }: { contact?: Contac
 
   return (
     <form onSubmit={(e) => submit(e)} className="space-y-4">
-      {contact && !contact.is_active && <p className="rounded-md bg-amber-500/10 px-3 py-2 text-sm">This contact is archived: hidden from lists and pickers.</p>}
+      {contact && !contact.is_active && <p className="rounded-md bg-warning/10 px-3 py-2 text-sm">This contact is archived: hidden from lists and pickers.</p>}
       <div className="flex gap-2" role="radiogroup" aria-label="Company or person">
         {(['company', 'person'] as const).map((t) => (
           <Button key={t} type="button" size="sm" variant={d.contact_type === t ? 'default' : 'outline'} aria-pressed={d.contact_type === t}
@@ -205,7 +205,7 @@ function DetailsForm({ contact, initial, onSaved, onCancel }: { contact?: Contac
       </div>
 
       {dupes.length > 0 && (
-        <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="status">
+        <div className="space-y-1 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status">
           <p className="flex items-center gap-2 font-medium"><TriangleAlert className="h-4 w-4" /> This may already be a contact:</p>
           {dupes.map((x) => (
             <button key={x.id} type="button" className="block text-left underline-offset-2 hover:underline"

@@ -95,7 +95,7 @@ export default function ForecastPage() {
 
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Date</TableHead>
                   <TableHead>Document</TableHead>
@@ -108,7 +108,7 @@ export default function ForecastPage() {
               </TableHeader>
               <TableBody>
                 {f.timeline.map((e) => (
-                  <TableRow key={`${e.id}-${e.warehouse_id ?? 'all'}-${e.quantity}`}>
+                  <TableRow key={`${e.id}-${e.warehouse_id ?? 'all'}-${e.quantity}`} className="erp-table-row">
                     <TableCell className="text-xs tabular-nums">{e.date || '—'}</TableCell>
                     <TableCell className="font-medium">
                       <button
@@ -122,7 +122,7 @@ export default function ForecastPage() {
                     <TableCell className="text-xs">{TRANSFER_TYPE_LABELS[e.transfer_type as TransferType] ?? e.transfer_type}</TableCell>
                     <TableCell>{e.partner_name ?? '—'}</TableCell>
                     <TableCell className="text-xs">{e.warehouse_name ?? '—'}</TableCell>
-                    <TableCell className={`text-right tabular-nums ${e.quantity < 0 ? 'text-destructive' : 'text-emerald-700'}`}>
+                    <TableCell className={`text-right tabular-nums ${e.quantity < 0 ? 'text-destructive' : 'text-success-foreground'}`}>
                       {formatSignedQty(e.quantity)}
                     </TableCell>
                     <TableCell className={`text-right font-semibold tabular-nums ${e.balance < 0 ? 'text-destructive' : ''}`}>

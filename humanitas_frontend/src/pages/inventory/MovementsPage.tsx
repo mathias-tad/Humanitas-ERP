@@ -59,7 +59,7 @@ export default function MovementsPage() {
       </div>
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>When</TableHead>
               <TableHead>Reference</TableHead>
@@ -74,7 +74,7 @@ export default function MovementsPage() {
           </TableHeader>
           <TableBody>
             {moves.rows.map((m) => (
-              <TableRow key={m.id}>
+              <TableRow key={m.id} className="erp-table-row">
                 <TableCell className="text-xs">{m.done_at ? new Date(m.done_at).toLocaleString() : '—'}</TableCell>
                 <TableCell className="text-xs">{m.reference ?? '—'}</TableCell>
                 <TableCell>{MOVE_LABEL[m.move_type] ?? m.move_type}</TableCell>

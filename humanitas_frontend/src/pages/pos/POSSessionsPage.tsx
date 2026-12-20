@@ -34,17 +34,17 @@ import { denominationCountsToArray, denominationTotal } from '@/lib/posDenominat
 
 type FilterTab = 'all' | 'active' | 'closed';
 
-const STATE_STYLE: Record<SessionState, string> = {
-  opening: 'bg-amber-500/10 text-amber-700 border-amber-500/20',
-  opened: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20',
-  closing: 'bg-blue-500/10 text-blue-700 border-blue-500/20',
-  closed: 'bg-slate-500/10 text-slate-700 border-slate-500/20',
+const STATE_VARIANT: Record<SessionState, 'warning-surface' | 'success-surface' | 'info-surface' | 'secondary'> = {
+  opening: 'warning-surface',
+  opened: 'success-surface',
+  closing: 'info-surface',
+  closed: 'secondary',
 };
 
 const STATE_LABEL: Record<SessionState, string> = { opening: 'Opening', opened: 'Active', closing: 'Closing', closed: 'Closed' };
 
 function SessionStateBadge({ state }: { state: SessionState }) {
-  return <Badge variant="outline" className={STATE_STYLE[state]}>{STATE_LABEL[state]}</Badge>;
+  return <Badge variant={STATE_VARIANT[state]}>{STATE_LABEL[state]}</Badge>;
 }
 
 const datetime = (v: string | null | undefined) => (v ? new Date(v).toLocaleString() : '');
@@ -111,7 +111,7 @@ export default function POSSessionsPage() {
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Register</TableHead>
               <TableHead>Cashier</TableHead>
@@ -138,7 +138,7 @@ export default function POSSessionsPage() {
               </TableRow>
             )}
             {list.rows.map((s) => (
-              <TableRow key={s.id} className="cursor-pointer" onClick={() => handleRowClick(s)}>
+              <TableRow key={s.id} className="erp-table-row cursor-pointer" onClick={() => handleRowClick(s)}>
                 <TableCell className="font-medium">{s.config_name}</TableCell>
                 <TableCell>{s.user_name}</TableCell>
                 <TableCell>{datetime(s.opened_at)}</TableCell>
@@ -298,7 +298,7 @@ function SessionDetailDialog({ session, open, onOpenChange }: { session: PosSess
                 <h4 className="font-medium mb-2">Cash Movements</h4>
                 <div className="rounded-lg border">
                   <Table>
-                    <TableHeader>
+                    <TableHeader className="erp-table-header">
                       <TableRow>
                         <TableHead>Time</TableHead>
                         <TableHead>Type</TableHead>
@@ -308,10 +308,10 @@ function SessionDetailDialog({ session, open, onOpenChange }: { session: PosSess
                     </TableHeader>
                     <TableBody>
                       {cashMoves.map((m, idx) => (
-                        <TableRow key={idx}>
+                        <TableRow key={idx} className="erp-table-row">
                           <TableCell>{datetime(m.created_at)}</TableCell>
                           <TableCell>
-                            <Badge variant="outline" className={m.type === 'in' ? 'text-emerald-700' : 'text-rose-700'}>
+                            <Badge variant={m.type === 'in' ? 'success-surface' : 'destructive-surface'}>
                               {m.type === 'in' ? 'Cash In' : 'Cash Out'}
                             </Badge>
                           </TableCell>

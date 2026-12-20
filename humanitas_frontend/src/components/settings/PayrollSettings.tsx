@@ -290,7 +290,7 @@ export function PayrollSettings({ disabled: _disabled = false }: PayrollSettings
                   })
                 }
               />
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Minimum duration required to qualify for any overtime
               </p>
             </div>
@@ -310,7 +310,7 @@ export function PayrollSettings({ disabled: _disabled = false }: PayrollSettings
                   })
                 }
               />
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Cap on total deductions (loans + penalties) as % of Net Salary
               </p>
             </div>
@@ -325,7 +325,7 @@ export function PayrollSettings({ disabled: _disabled = false }: PayrollSettings
                 <option value="NET">Net Salary (After Tax/Pension)</option>
                 <option value="GROSS">Gross Salary</option>
               </select>
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Whether to calculate limits based on Net or Gross income
               </p>
             </div>
@@ -344,7 +344,7 @@ export function PayrollSettings({ disabled: _disabled = false }: PayrollSettings
                   Allow employees to request loans
                 </Label>
               </div>
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 If disabled, employees cannot submit new loan requests.
               </p>
             </div>
@@ -453,7 +453,7 @@ export function PayrollSettings({ disabled: _disabled = false }: PayrollSettings
                   ot_requires_approval: e.target.checked,
                 })
               }
-              className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
             />
             <Label htmlFor="otApproval" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
               Overtime Requires Verification/Approval
@@ -519,7 +519,7 @@ export function PayrollSettings({ disabled: _disabled = false }: PayrollSettings
               ))}
               {settings.income_types.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-gray-500">
+                  <TableCell colSpan={5} className="text-center text-muted-foreground">
                     No income types configured
                   </TableCell>
                 </TableRow>

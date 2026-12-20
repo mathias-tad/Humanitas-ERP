@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../providers/ai_settings_provider.dart';
 
@@ -37,22 +37,22 @@ class AiSettingsScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline, size: 64, color: AppColors.error),
-              const SizedBox(height: 16),
+              Icon(Icons.lock_outline, size: 64, color: Theme.of(context).colorScheme.error),
+              SizedBox(height: 16),
               Text(
                 'Access Denied',
                 style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 'You do not have permission to view AI settings.',
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  color: AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -88,12 +88,12 @@ class AiSettingsScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline,
-                    size: 48, color: AppColors.error),
-                const SizedBox(height: 12),
+                Icon(Icons.error_outline,
+                    size: 48, color: Theme.of(context).colorScheme.error),
+                SizedBox(height: 12),
                 Text(
                   'Error loading AI settings:\n$err',
-                  style: GoogleFonts.inter(color: AppColors.error, fontSize: 14),
+                  style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error, fontSize: 14),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
@@ -111,16 +111,16 @@ class AiSettingsScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              _buildSectionHeader('Provider Configuration'),
-              const SizedBox(height: 12),
-              _buildSettingCard(
+              _buildSectionHeader(context, 'Provider Configuration'),
+              SizedBox(height: 12),
+              _buildSettingCard(context,
                 icon: Icons.auto_awesome,
                 iconColor: Theme.of(context).colorScheme.primary,
                 label: 'AI Provider',
                 value: settings['provider'] as String? ?? '—',
               ),
               const SizedBox(height: 10),
-              _buildSettingCard(
+              _buildSettingCard(context,
                 icon: Icons.memory,
                 iconColor: Colors.indigo,
                 label: 'Max Tokens',
@@ -129,14 +129,14 @@ class AiSettingsScreen extends ConsumerWidget {
                         '—',
               ),
               const SizedBox(height: 10),
-              _buildSettingCard(
+              _buildSettingCard(context,
                 icon: Icons.thermostat_outlined,
                 iconColor: Colors.orange,
                 label: 'Response Temperature',
                 value: settings['temperature']?.toString() ?? '—',
               ),
               const SizedBox(height: 20),
-              _buildSectionHeader('Capabilities'),
+              _buildSectionHeader(context, 'Capabilities'),
               const SizedBox(height: 12),
               _buildToggleCard(
                 context: context,
@@ -193,19 +193,19 @@ class AiSettingsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(BuildContext context, String title) {
     return Text(
       title,
       style: GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.w600,
-        color: AppColors.textSecondaryLight,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
         letterSpacing: 0.5,
       ),
     );
   }
 
-  Widget _buildSettingCard({
+  Widget _buildSettingCard(BuildContext context, {
     required IconData icon,
     required Color iconColor,
     required String label,
@@ -215,7 +215,7 @@ class AiSettingsScreen extends ConsumerWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade200),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -229,7 +229,7 @@ class AiSettingsScreen extends ConsumerWidget {
               ),
               child: Icon(icon, color: iconColor, size: 20),
             ),
-            const SizedBox(width: 14),
+            SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,16 +238,16 @@ class AiSettingsScreen extends ConsumerWidget {
                     label,
                     style: GoogleFonts.inter(
                       fontSize: 12,
-                      color: AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
                     value,
                     style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimaryLight,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ],
@@ -271,7 +271,7 @@ class AiSettingsScreen extends ConsumerWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade200),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -285,7 +285,7 @@ class AiSettingsScreen extends ConsumerWidget {
               ),
               child: Icon(icon, color: iconColor, size: 20),
             ),
-            const SizedBox(width: 14),
+            SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,21 +295,21 @@ class AiSettingsScreen extends ConsumerWidget {
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimaryLight,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
                     description,
                     style: GoogleFonts.inter(
                       fontSize: 12,
-                      color: AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             Switch(
               value: value,
               onChanged: null, // read-only on mobile

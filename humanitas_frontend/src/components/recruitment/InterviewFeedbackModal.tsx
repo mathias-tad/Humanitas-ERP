@@ -81,7 +81,7 @@ export function InterviewFeedbackModal({
       <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500">
+            <div className="p-2 rounded-lg bg-warning/10 text-warning-foreground">
               <Star className="h-5 w-5 fill-amber-500" />
             </div>
             <div>
@@ -124,7 +124,7 @@ export function InterviewFeedbackModal({
                   <Star
                     className={`h-7 w-7 ${
                       star <= (hoverRating || rating)
-                        ? "text-amber-500 fill-amber-500"
+                        ? "text-warning-foreground fill-amber-500"
                         : "text-muted-foreground/30"
                     }`}
                   />

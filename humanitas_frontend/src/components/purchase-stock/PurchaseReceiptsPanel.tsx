@@ -37,7 +37,7 @@ export function PurchaseReceiptsPanel({ orderId, state }: { orderId: string; sta
                 <button type="button" className="font-medium text-primary hover:underline" onClick={() => drawer.open({ type: 'transfer', mode: 'edit', id: r.id, title: `Receipt ${r.name}` })}>{r.name}</button>
                 <span className="flex items-center gap-1">
                   {r.is_backorder && <Badge variant="outline" className="text-xs">Backorder</Badge>}
-                  <Badge variant="outline" className={r.state === 'done' ? 'text-emerald-700' : r.state === 'cancelled' ? 'text-muted-foreground' : 'text-amber-700'}>{STATE[r.state] ?? r.state}</Badge>
+                  <Badge variant="outline" className={r.state === 'done' ? 'text-emerald-700' : r.state === 'cancelled' ? 'text-muted-foreground' : 'text-warning-foreground'}>{STATE[r.state] ?? r.state}</Badge>
                 </span>
               </li>
             ))}
@@ -52,7 +52,7 @@ export function PurchaseReceiptsPanel({ orderId, state }: { orderId: string; sta
                   <tr key={l.line_id}>
                     <td className="truncate pr-2">{names.get(l.line_id) ?? ''}</td>
                     <td className="text-right tabular-nums">{qty(l.qty_received)}</td>
-                    <td className={`text-right tabular-nums ${l.to_receive > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>{l.to_receive > 0 ? qty(l.to_receive) : '—'}</td>
+                    <td className={`text-right tabular-nums ${l.to_receive > 0 ? 'text-warning-foreground' : 'text-emerald-700'}`}>{l.to_receive > 0 ? qty(l.to_receive) : '—'}</td>
                   </tr>
                 ))}
               </tbody>

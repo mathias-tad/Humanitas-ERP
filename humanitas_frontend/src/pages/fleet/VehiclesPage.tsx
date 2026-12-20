@@ -12,21 +12,22 @@ import {
   VEHICLE_STATUSES, VEHICLE_STATUS_LABELS,
   type VehicleFilters, type VehicleStatus, type Powertrain,
 } from '@/hooks/useFleet';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/context/AuthContext';
 import {
   Truck, Plus, Search, Download, Zap, Fuel, Battery,
 } from 'lucide-react';
 
 function powertrainBadge(p: string) {
-  if (p === 'electric') return <Badge variant="outline" className="text-[10px] border-green-500 text-green-600"><Zap className="h-3 w-3 mr-0.5" />EV</Badge>;
-  if (p === 'hybrid' || p === 'plugin_hybrid') return <Badge variant="outline" className="text-[10px] border-teal-500 text-teal-600"><Battery className="h-3 w-3 mr-0.5" />{p === 'plugin_hybrid' ? 'PHEV' : 'Hybrid'}</Badge>;
+  if (p === 'electric') return <Badge variant="outline" className="text-[10px] border-success text-success-foreground"><Zap className="h-3 w-3 mr-0.5" />EV</Badge>;
+  if (p === 'hybrid' || p === 'plugin_hybrid') return <Badge variant="outline" className="text-[10px] border-info text-info-foreground"><Battery className="h-3 w-3 mr-0.5" />{p === 'plugin_hybrid' ? 'PHEV' : 'Hybrid'}</Badge>;
   return <Badge variant="outline" className="text-[10px]"><Fuel className="h-3 w-3 mr-0.5" />{POWERTRAIN_LABELS[p as Powertrain] ?? p}</Badge>;
 }
 
 function statusBadge(s: VehicleStatus) {
   const colors: Record<VehicleStatus, string> = {
-    active: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-    archived: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400',
+    active: 'bg-success-surface text-success-foreground dark:bg-success/30',
+    archived: 'bg-muted text-muted-foreground dark:bg-foreground dark:text-muted-foreground',
   };
   return <Badge className={`text-[10px] ${colors[s] ?? ''}`}>{VEHICLE_STATUS_LABELS[s]}</Badge>;
 }
@@ -131,43 +132,43 @@ export default function VehiclesPage() {
         <Card>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b bg-muted/40">
-                    <th className="text-left px-3 py-2 text-xs font-semibold text-muted-foreground">Plate</th>
-                    <th className="text-left px-3 py-2 text-xs font-semibold text-muted-foreground">Make / Model</th>
-                    <th className="text-left px-3 py-2 text-xs font-semibold text-muted-foreground hidden sm:table-cell">Type</th>
-                    <th className="text-left px-3 py-2 text-xs font-semibold text-muted-foreground hidden md:table-cell">Powertrain</th>
-                    <th className="text-left px-3 py-2 text-xs font-semibold text-muted-foreground">Status</th>
-                    <th className="text-left px-3 py-2 text-xs font-semibold text-muted-foreground hidden lg:table-cell">Driver</th>
-                    <th className="text-left px-3 py-2 text-xs font-semibold text-muted-foreground hidden lg:table-cell">Group</th>
-                    <th className="text-right px-3 py-2 text-xs font-semibold text-muted-foreground hidden md:table-cell">Odometer</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Plate</TableHead>
+                    <TableHead>Make / Model</TableHead>
+                    <TableHead className="hidden sm:table-cell">Type</TableHead>
+                    <TableHead className="hidden md:table-cell">Powertrain</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="hidden lg:table-cell">Driver</TableHead>
+                    <TableHead className="hidden lg:table-cell">Group</TableHead>
+                    <TableHead className="text-right hidden md:table-cell">Odometer</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {rows.length === 0 && (
-                    <tr><td colSpan={8} className="text-center py-8 text-xs text-muted-foreground">No vehicles found</td></tr>
+                    <TableRow><TableCell colSpan={8} className="text-center py-8 text-xs text-muted-foreground">No vehicles found</TableCell></TableRow>
                   )}
                   {rows.map((v) => (
-                    <tr
+                    <TableRow
                       key={v.id}
-                      className="border-b hover:bg-muted/30 cursor-pointer transition-colors"
+                      className="erp-table-row cursor-pointer"
                       onClick={() => navigate(`/fleet/vehicles/${v.id}`)}
                     >
-                      <td className="px-3 py-2 font-mono font-semibold text-xs">{v.plate}</td>
-                      <td className="px-3 py-2 text-xs">{v.make} {v.model}{v.year ? ` (${v.year})` : ''}</td>
-                      <td className="px-3 py-2 hidden sm:table-cell text-xs text-muted-foreground">
+                      <TableCell className="font-mono font-semibold text-xs">{v.plate}</TableCell>
+                      <TableCell className="text-xs">{v.make} {v.model}{v.year ? ` (${v.year})` : ''}</TableCell>
+                      <TableCell className="hidden sm:table-cell text-xs text-muted-foreground">
                         {v.type_name || '—'}
-                      </td>
-                      <td className="px-3 py-2 hidden md:table-cell">{powertrainBadge(v.powertrain)}</td>
-                      <td className="px-3 py-2">{statusBadge(v.status)}</td>
-                      <td className="px-3 py-2 text-xs hidden lg:table-cell">{v.driver_name || <span className="text-muted-foreground">Unassigned</span>}</td>
-                      <td className="px-3 py-2 text-xs hidden lg:table-cell">{v.group_name || '—'}</td>
-                      <td className="px-3 py-2 text-xs text-right font-mono hidden md:table-cell">{(v.current_odometer_km ?? 0).toLocaleString()} km</td>
-                    </tr>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">{powertrainBadge(v.powertrain)}</TableCell>
+                      <TableCell>{statusBadge(v.status)}</TableCell>
+                      <TableCell className="text-xs hidden lg:table-cell">{v.driver_name || <span className="text-muted-foreground">Unassigned</span>}</TableCell>
+                      <TableCell className="text-xs hidden lg:table-cell">{v.group_name || '—'}</TableCell>
+                      <TableCell className="text-xs text-right font-mono hidden md:table-cell">{(v.current_odometer_km ?? 0).toLocaleString()} km</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </CardContent>
         </Card>

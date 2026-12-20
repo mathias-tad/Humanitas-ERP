@@ -35,7 +35,7 @@ function UnitMorCode({ unit, canEdit }: { unit: Uom; canEdit: boolean }) {
   if (!canEdit) {
     return unit.mor_code
       ? <Badge variant="outline" className="font-mono text-[10px]">{unit.mor_code}</Badge>
-      : <span className="text-[10px] text-amber-700">no MoR code</span>;
+      : <span className="text-[10px] text-warning-foreground">no MoR code</span>;
   }
   return (
     <MorCodeSelect value={unit.mor_code ?? ''} disabled={update.isPending}

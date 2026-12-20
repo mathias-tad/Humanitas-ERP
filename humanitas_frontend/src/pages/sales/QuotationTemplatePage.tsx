@@ -75,7 +75,7 @@ export default function QuotationTemplatePage() {
   if (!isNew && tpl.isError) return <div className="p-6 text-sm text-destructive">{errorMessage(tpl.error)}</div>;
 
   const lineRows = (rows: FormLine[], optionalRows: boolean) => rows.map((l) => (l.display_type ? (
-    <TableRow key={l.key} className={l.display_type === 'section' ? 'bg-muted/40' : ''}>
+    <TableRow key={l.key} className={`erp-table-row${l.display_type === 'section' ? ' bg-muted/40' : ''}`}>
       <TableCell colSpan={4}>
         {editable
           ? <Input value={l.name ?? ''} onChange={(e) => patch(l.key, { name: e.target.value })} aria-label={l.display_type === 'section' ? 'Section title' : 'Note'}
@@ -85,7 +85,7 @@ export default function QuotationTemplatePage() {
       {editable && <TableCell><Button variant="ghost" size="icon-sm" aria-label="Remove this line" title="Remove this line" onClick={() => remove(l.key)}><Trash2 className="h-4 w-4" /></Button></TableCell>}
     </TableRow>
   ) : (
-    <TableRow key={l.key}>
+    <TableRow key={l.key} className="erp-table-row">
       <TableCell className="w-[32%]">
         {editable
           ? <EntityPicker type="product" value={l.product_id ?? null} valueLabel={l.product_name ?? null} placeholder="Product…"
@@ -108,7 +108,7 @@ export default function QuotationTemplatePage() {
   )));
 
   const head = (
-    <TableHeader>
+    <TableHeader className="erp-table-header">
       <TableRow>
         <TableHead>Product</TableHead>
         <TableHead>Description</TableHead>

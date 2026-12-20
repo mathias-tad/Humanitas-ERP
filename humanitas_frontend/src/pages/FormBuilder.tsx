@@ -188,7 +188,7 @@ export default function FormBuilderPage() {
                         <Eye className="h-4 w-4 mr-1" /> Preview
                     </Button>
                     <Button size="sm" onClick={saveForm} disabled={saving}
-                        className="bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white"
+                        className="bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-white"
                     >
                         {saving ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Save className="h-4 w-4 mr-1" />}
                         Save
@@ -233,7 +233,7 @@ export default function FormBuilderPage() {
 
                 {/* Center: Canvas */}
                 <div className="flex-1 overflow-y-auto p-6 bg-muted/5">
-                    <div className="max-w-2xl mx-auto mb-6 bg-blue-50 text-blue-800 p-4 rounded-lg border border-blue-100 flex items-start gap-3">
+                    <div className="max-w-2xl mx-auto mb-6 bg-primary/10 text-primary p-4 rounded-lg border border-primary/20 flex items-start gap-3">
                         <div className="mt-0.5">ℹ️</div>
                         <div className="text-sm">
                             <p className="font-semibold mb-1">Personal Information is collected automatically</p>
@@ -243,8 +243,8 @@ export default function FormBuilderPage() {
 
                     {questions.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-full text-center">
-                            <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-indigo-500/10 to-purple-600/10 flex items-center justify-center mb-4">
-                                <Plus className="h-8 w-8 text-indigo-400" />
+                            <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-primary/10 to-primary/8 flex items-center justify-center mb-4">
+                                <Plus className="h-8 w-8 text-primary/80" />
                             </div>
                             <h3 className="text-lg font-semibold mb-1">Start building your form</h3>
                             <p className="text-sm text-muted-foreground max-w-md">
@@ -303,7 +303,7 @@ export default function FormBuilderPage() {
                     </div>
 
                     {/* Scoring Summary at bottom of right panel */}
-                    <div className="p-4 border-t bg-slate-50 mt-auto">
+                    <div className="p-4 border-t bg-muted mt-auto">
                         <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">
                             Form Scoring Summary
                         </h4>

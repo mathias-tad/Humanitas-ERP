@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/expenses/models/expense_model.dart';
 import 'package:humanitas_erp_mobile/features/expenses/providers/expense_provider.dart';
@@ -51,22 +51,22 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline, size: 64, color: AppColors.error),
-              const SizedBox(height: 16),
+              Icon(Icons.lock_outline, size: 64, color: Theme.of(context).colorScheme.error),
+              SizedBox(height: 16),
               Text(
                 'Access Denied',
                 style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 'You do not have permission to view expense claims.',
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  color: AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -113,7 +113,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: statsAsync.when(
-                data: (stats) => _buildStatsRow(stats),
+                data: (stats) => _buildStatsRow(context, stats),
                 loading: () => const LinearProgressIndicator(),
                 error: (e, _) => const SizedBox.shrink(),
               ),
@@ -138,7 +138,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     );
   }
 
-  Widget _buildStatsRow(ExpenseAnalyticsModel stats) {
+  Widget _buildStatsRow(BuildContext context, ExpenseAnalyticsModel stats) {
     return Column(
       children: [
         Row(
@@ -223,7 +223,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   title,
                   style: GoogleFonts.inter(
                     fontSize: 11,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -324,7 +324,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text('Error: $e'),
-                                  backgroundColor: AppColors.error,
+                                  backgroundColor: Theme.of(context).colorScheme.error,
                                 ),
                               );
                             }
@@ -369,18 +369,18 @@ class _MyClaimsTab extends ConsumerWidget {
             return ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
-                const SizedBox(height: 60),
+                SizedBox(height: 60),
                 Center(
                   child: Column(
                     children: [
-                      Icon(Icons.receipt_outlined, size: 48, color: Colors.grey.shade400),
-                      const SizedBox(height: 12),
+                      Icon(Icons.receipt_outlined, size: 48, color: Theme.of(context).colorScheme.outlineVariant),
+                      SizedBox(height: 12),
                       Text(
                         'No expense claims found',
                         style: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.textSecondaryLight,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -405,7 +405,7 @@ class _MyClaimsTab extends ConsumerWidget {
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: Colors.grey.shade200),
+                  side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -419,22 +419,22 @@ class _MyClaimsTab extends ConsumerWidget {
                             reportNumber,
                             style: GoogleFonts.inter(
                               fontSize: 12,
-                              color: Colors.grey.shade600,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          _buildStatusChip(report.status),
+                          _buildStatusChip(context, report.status),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: 8),
                       Text(
                         report.title,
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimaryLight,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
                       Text(
                         '${report.currency} ${report.totalAmount.toStringAsFixed(2)}',
                         style: GoogleFonts.inter(
@@ -450,13 +450,13 @@ class _MyClaimsTab extends ConsumerWidget {
             },
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24.0),
             child: Text(
               'Error loading claims: $err',
-              style: GoogleFonts.inter(color: AppColors.error),
+              style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
             ),
           ),
         ),
@@ -491,22 +491,22 @@ class _ApprovalsTab extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.lock_outline, size: 48, color: AppColors.error),
-            const SizedBox(height: 12),
+            Icon(Icons.lock_outline, size: 48, color: Theme.of(context).colorScheme.error),
+            SizedBox(height: 12),
             Text(
               'Approvals Restricted',
               style: GoogleFonts.inter(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: AppColors.textPrimaryLight,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Text(
               'You do not have permission to approve expense claims.',
               style: GoogleFonts.inter(
                 fontSize: 13,
-                color: AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -534,18 +534,18 @@ class _ApprovalsTab extends ConsumerWidget {
             return ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
-                const SizedBox(height: 60),
+                SizedBox(height: 60),
                 Center(
                   child: Column(
                     children: [
-                      Icon(Icons.check_circle_outline, size: 48, color: Colors.grey.shade400),
-                      const SizedBox(height: 12),
+                      Icon(Icons.check_circle_outline, size: 48, color: Theme.of(context).colorScheme.outlineVariant),
+                      SizedBox(height: 12),
                       Text(
                         'No pending approval claims',
                         style: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.textSecondaryLight,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -570,7 +570,7 @@ class _ApprovalsTab extends ConsumerWidget {
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: Colors.grey.shade200),
+                  side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -586,7 +586,7 @@ class _ApprovalsTab extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,18 +596,18 @@ class _ApprovalsTab extends ConsumerWidget {
                               style: GoogleFonts.inter(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
-                                color: AppColors.textPrimaryLight,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
-                            const SizedBox(height: 2),
+                            SizedBox(height: 2),
                             Text(
                               report.title,
                               style: GoogleFonts.inter(
                                 fontSize: 13,
-                                color: AppColors.textSecondaryLight,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            SizedBox(height: 6),
                             Text(
                               '${report.currency} ${report.totalAmount.toStringAsFixed(2)}',
                               style: GoogleFonts.inter(
@@ -619,7 +619,7 @@ class _ApprovalsTab extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      _buildStatusChip(report.status),
+                      _buildStatusChip(context, report.status),
                     ],
                   ),
                 ),
@@ -627,13 +627,13 @@ class _ApprovalsTab extends ConsumerWidget {
             },
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24.0),
             child: Text(
               'Error loading approvals: $err',
-              style: GoogleFonts.inter(color: AppColors.error),
+              style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
             ),
           ),
         ),
@@ -642,12 +642,12 @@ class _ApprovalsTab extends ConsumerWidget {
   }
 }
 
-Widget _buildStatusChip(String status) {
+Widget _buildStatusChip(BuildContext context, String status) {
   Color color;
   String text;
   switch (status.toLowerCase()) {
     case 'draft':
-      color = Colors.grey;
+      color = Theme.of(context).colorScheme.onSurfaceVariant;
       text = 'Draft';
       break;
     case 'submitted':
@@ -667,11 +667,11 @@ Widget _buildStatusChip(String status) {
       text = 'Paid';
       break;
     case 'rejected':
-      color = AppColors.error;
+      color = Theme.of(context).colorScheme.error;
       text = 'Rejected';
       break;
     default:
-      color = Colors.grey;
+      color = Theme.of(context).colorScheme.onSurfaceVariant;
       text = status.toUpperCase();
   }
 

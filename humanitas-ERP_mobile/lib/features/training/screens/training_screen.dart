@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/training/models/training_model.dart';
 import 'package:humanitas_erp_mobile/features/training/providers/training_provider.dart';
@@ -66,22 +66,22 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline, size: 64, color: AppColors.error),
-              const SizedBox(height: 16),
+              Icon(Icons.lock_outline, size: 64, color: Theme.of(context).colorScheme.error),
+              SizedBox(height: 16),
               Text(
                 'Access Denied',
                 style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 'You do not have permission to access training & learning.',
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  color: AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -103,7 +103,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
         bottom: TabBar(
           controller: _tabController,
           labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: AppColors.textSecondaryLight,
+          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
           indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: const [
             Tab(icon: Icon(Icons.menu_book_outlined), text: 'Curricula'),
@@ -141,11 +141,11 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
                     : coursesAsync.when(
                         data: (courses) => _buildCoursesList(courses),
                         loading: () =>
-                            const Center(child: CircularProgressIndicator()),
+                            Center(child: CircularProgressIndicator()),
                         error: (err, _) => Center(
                           child: Text(
                             'Error: ${err.toString()}',
-                            style: GoogleFonts.inter(color: AppColors.error),
+                            style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
                           ),
                         ),
                       ),
@@ -157,11 +157,11 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
                         data: (enrollments) =>
                             _buildEnrollmentsList(enrollments),
                         loading: () =>
-                            const Center(child: CircularProgressIndicator()),
+                            Center(child: CircularProgressIndicator()),
                         error: (err, _) => Center(
                           child: Text(
                             'Error: ${err.toString()}',
-                            style: GoogleFonts.inter(color: AppColors.error),
+                            style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
                           ),
                         ),
                       ),
@@ -221,27 +221,27 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
           Row(
             children: [
               Icon(icon, size: 14, color: color),
-              const SizedBox(width: 4),
+              SizedBox(width: 4),
               Expanded(
                 child: Text(
                   title,
                   style: GoogleFonts.inter(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: 4),
           Text(
             value,
             style: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimaryLight,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ],
@@ -255,15 +255,15 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.school_outlined,
-                size: 48, color: AppColors.textSecondaryLight),
-            const SizedBox(height: 8),
+            Icon(Icons.school_outlined,
+                size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            SizedBox(height: 8),
             Text(
               'No Training Curricula Found',
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -302,10 +302,10 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
                     ),
                     if (course.isMandatory)
                       Container(
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                             horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.error.withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.error.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -313,21 +313,21 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
                           style: GoogleFonts.inter(
                             fontSize: 9,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.error,
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text(
                   'Category: ${course.category.toUpperCase()} â€¢ Delivery: ${course.deliveryMethod}',
                   style: GoogleFonts.inter(
                     fontSize: 11,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -343,7 +343,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
                       '${course.totalEnrolled} enrolled',
                       style: GoogleFonts.inter(
                         fontSize: 11,
-                        color: AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -362,15 +362,15 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.menu_book_outlined,
-                size: 48, color: AppColors.textSecondaryLight),
-            const SizedBox(height: 8),
+            Icon(Icons.menu_book_outlined,
+                size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            SizedBox(height: 8),
             Text(
               'No Learning Enrollments Found',
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -408,11 +408,11 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(
+                      padding: EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: enr.status == 'completed'
-                            ? AppColors.success.withValues(alpha: 0.1)
+                            ? Colors.green.withValues(alpha: 0.1)
                             : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -429,7 +429,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
@@ -447,24 +447,24 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen>
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     Text(
                       '${enr.completionPercentage}%',
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimaryLight,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                   ],
                 ),
                 if (enr.score != null) ...[
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   Text(
                     'Final Exam Score: ${enr.score!.toStringAsFixed(0)}%',
                     style: GoogleFonts.inter(
                       fontSize: 11,
-                      color: AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

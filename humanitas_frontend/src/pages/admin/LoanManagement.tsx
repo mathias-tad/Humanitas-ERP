@@ -298,14 +298,14 @@ export default function LoanManagement() {
                                 </Button>
 
                                 {users.length > 0 && !selectedUser && (
-                                    <div className="absolute top-12 left-0 border rounded-md p-2 max-h-48 overflow-y-auto bg-white shadow-lg w-full max-w-md z-50">
+                                    <div className="absolute top-12 left-0 border rounded-md p-2 max-h-48 overflow-y-auto bg-card shadow-lg w-full max-w-md z-50">
                                         {users.map(u => (
                                             <div key={u.id}
-                                                className="p-2 hover:bg-gray-100 cursor-pointer flex justify-between items-center rounded-sm"
+                                                className="p-2 hover:bg-surface-1 cursor-pointer flex justify-between items-center rounded-sm"
                                                 onClick={() => selectUser(u)}
                                             >
                                                 <span className="font-medium">{u.full_name}</span>
-                                                <span className="text-gray-500 text-xs">{u.department || 'No Dept'}</span>
+                                                <span className="text-muted-foreground text-xs">{u.department || 'No Dept'}</span>
                                             </div>
                                         ))}
                                     </div>
@@ -314,7 +314,7 @@ export default function LoanManagement() {
 
                             {selectedUser ? (
                                 <div className="space-y-6 animate-in fade-in duration-300">
-                                    <div className="flex justify-between items-center bg-gray-50 p-4 rounded-md border">
+                                    <div className="flex justify-between items-center bg-surface-1 p-4 rounded-md border">
                                         <div>
                                             <h3 className="font-bold text-lg">{selectedUser.full_name}</h3>
                                             <p className="text-sm text-muted-foreground">{selectedUser.department}</p>
@@ -337,7 +337,7 @@ export default function LoanManagement() {
                                     ) : (
                                         <div className="rounded-md border">
                                             <Table>
-                                                <TableHeader>
+                                                <TableHeader className="erp-table-header">
                                                     <TableRow>
                                                         <TableHead>Type</TableHead>
                                                         <TableHead>Total Amount</TableHead>
@@ -350,10 +350,10 @@ export default function LoanManagement() {
                                                 </TableHeader>
                                                 <TableBody>
                                                     {loans.map((loan) => (
-                                                        <TableRow key={loan.id}>
+                                                        <TableRow key={loan.id} className="erp-table-row">
                                                             <TableCell className="capitalize">{loan.loan_type}</TableCell>
                                                             <TableCell>{parseFloat(loan.total_amount).toLocaleString()} ETB</TableCell>
-                                                            <TableCell className="font-bold text-orange-600">
+                                                            <TableCell className="font-bold text-warning-foreground">
                                                                 {parseFloat(loan.remaining_balance).toLocaleString()} ETB
                                                             </TableCell>
                                                             <TableCell>{parseFloat(loan.monthly_deduction).toLocaleString()} ETB</TableCell>
@@ -361,10 +361,10 @@ export default function LoanManagement() {
                                                                 {new Date(loan.start_year, loan.start_month - 1).toLocaleString('default', { month: 'short', year: 'numeric' })}
                                                             </TableCell>
                                                             <TableCell>
-                                                                <span className={`px-2 py-1 rounded-full text-xs font-medium 
-                                                            ${loan.status === 'active' ? 'bg-green-100 text-green-700' :
-                                                                        loan.status === 'completed' ? 'bg-blue-100 text-blue-700' :
-                                                                            'bg-gray-100 text-gray-700'}`}>
+                                                                <span className={`px-2 py-1 rounded-full text-xs font-medium
+                                                            ${loan.status === 'active' ? 'bg-success-surface text-success-foreground' :
+                                                                        loan.status === 'completed' ? 'bg-primary/10 text-primary' :
+                                                                            'bg-surface-2 text-muted-foreground'}`}>
                                                                     {loan.status.toUpperCase()}
                                                                 </span>
                                                             </TableCell>
@@ -373,7 +373,7 @@ export default function LoanManagement() {
                                                                     <Button
                                                                         variant="ghost"
                                                                         size="sm"
-                                                                        className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                                                                        className="text-destructive hover:text-destructive hover:bg-destructive-surface"
                                                                         onClick={() => handleCancelLoan(loan.id)}
                                                                         title="Cancel Loan"
                                                                     >
@@ -412,7 +412,7 @@ export default function LoanManagement() {
                                     </DialogDescription>
                                 </DialogHeader>
                                 <div className="space-y-4 py-4">
-                                    <div className="flex items-start gap-2 bg-blue-50 p-3 rounded-md text-sm text-blue-800 border border-blue-200">
+                                    <div className="flex items-start gap-2 bg-primary/10 p-3 rounded-md text-sm text-primary border border-primary/20">
                                         <Banknote className="h-4 w-4 mt-0.5 shrink-0" />
                                         <p>
                                             <strong>Net Salary Rule:</strong> The total monthly deduction (including other penalties/loans) cannot exceed 1/3 of the employee's Net Salary.
@@ -454,9 +454,9 @@ export default function LoanManagement() {
                                         />
                                     </div>
 
-                                    <div className="p-3 bg-gray-50 rounded border flex justify-between items-center">
+                                    <div className="p-3 bg-surface-1 rounded border flex justify-between items-center">
                                         <span className="text-sm font-medium">Monthly Deduction:</span>
-                                        <span className="text-lg font-bold text-green-700">
+                                        <span className="text-lg font-bold text-success-foreground">
                                             {monthlyDeduction.toFixed(2)} ETB
                                         </span>
                                     </div>
@@ -495,7 +495,7 @@ export default function LoanManagement() {
                                 </div>
                                 <DialogFooter>
                                     <Button variant="outline" onClick={() => setIsAddModalOpen(false)}>Cancel</Button>
-                                    <Button onClick={handleCreateLoan} disabled={loading} className="bg-blue-600 hover:bg-blue-700">
+                                    <Button onClick={handleCreateLoan} disabled={loading} className="bg-primary hover:bg-primary">
                                         Create Loan
                                     </Button>
                                 </DialogFooter>
@@ -521,7 +521,7 @@ export default function LoanManagement() {
                             ) : (
                                 <div className="rounded-md border">
                                     <Table>
-                                        <TableHeader>
+                                        <TableHeader className="erp-table-header">
                                             <TableRow>
                                                 <TableHead>Employee</TableHead>
                                                 <TableHead>Department</TableHead>
@@ -535,7 +535,7 @@ export default function LoanManagement() {
                                         </TableHeader>
                                         <TableBody>
                                             {pendingLoans.map((loan) => (
-                                                <TableRow key={loan.id}>
+                                                <TableRow key={loan.id} className="erp-table-row">
                                                     <TableCell className="font-medium">{loan.user_name}</TableCell>
                                                     <TableCell>{loan.user_department}</TableCell>
                                                     <TableCell className="capitalize">{loan.loan_type}</TableCell>
@@ -548,7 +548,7 @@ export default function LoanManagement() {
                                                             <Button
                                                                 size="sm"
                                                                 variant="outline"
-                                                                className="text-green-600 hover:bg-green-50 hover:text-green-700"
+                                                                className="text-success-foreground hover:bg-success-surface hover:text-success-foreground"
                                                                 onClick={() => openApprovalModal(loan, false)}
                                                             >
                                                                 <Check className="h-4 w-4 mr-1" /> Approve
@@ -556,7 +556,7 @@ export default function LoanManagement() {
                                                             <Button
                                                                 size="sm"
                                                                 variant="outline"
-                                                                className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                                                                className="text-destructive hover:bg-destructive-surface hover:text-destructive"
                                                                 onClick={() => openApprovalModal(loan, true)}
                                                             >
                                                                 <X className="h-4 w-4 mr-1" /> Reject
@@ -614,7 +614,7 @@ export default function LoanManagement() {
                         <Button
                             onClick={handleApprove}
                             disabled={loading}
-                            className={isRejecting ? "bg-red-600 hover:bg-red-700" : "bg-green-600 hover:bg-green-700"}
+                            className={isRejecting ? "bg-destructive hover:bg-destructive/90" : "bg-success hover:bg-success/90"}
                         >
                             {isRejecting ? 'Reject Loan' : 'Approve Loan'}
                         </Button>

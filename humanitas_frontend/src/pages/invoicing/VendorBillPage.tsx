@@ -208,7 +208,7 @@ export default function VendorBillPage() {
         {b && <BillStateBadge state={b.state} />}
         {b?.state === 'posted' && <Badge variant="outline" className={billPaymentTone(b.payment_state, b.days_overdue)}>{BILL_PAYMENT_LABELS[b.payment_state]}</Badge>}
         {b && b.match_state !== 'no_order' && (
-          <Badge variant="outline" className={b.match_state === 'exception' ? 'gap-1 text-amber-700' : 'text-emerald-700'}>
+          <Badge variant="outline" className={b.match_state === 'exception' ? 'gap-1 text-warning-foreground' : 'text-emerald-700'}>
             {b.match_state === 'exception' && <AlertTriangle className="h-3 w-3" />} {MATCH_LABELS[b.match_state]}
           </Badge>
         )}
@@ -233,7 +233,7 @@ export default function VendorBillPage() {
 
       {b?.state === 'cancel' && b.cancel_reason && <p className="text-sm text-destructive">Cancelled: {b.cancel_reason}</p>}
       {b?.match_state === 'exception' && b.match_note && (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+        <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">
           <p className="font-medium">Posted with differences from {b.origin ?? 'the purchase order'}:</p>
           <ul className="ml-5 list-disc">{b.match_note.split('\n').map((d) => <li key={d}>{d}</li>)}</ul>
         </div>
@@ -305,7 +305,7 @@ export default function VendorBillPage() {
 
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead className="w-[24%]">Product</TableHead>
                   <TableHead>Description</TableHead>
@@ -322,7 +322,7 @@ export default function VendorBillPage() {
                   <TableRow><TableCell colSpan={editable ? 8 : 7} className="py-8 text-center text-sm text-muted-foreground">No lines yet. Add what the vendor charges.</TableCell></TableRow>
                 )}
                 {lines.map((l) => (l.display_type ? (
-                  <TableRow key={l.key} className={l.display_type === 'section' ? 'bg-muted/40' : ''}>
+                  <TableRow key={l.key} className={`erp-table-row${l.display_type === 'section' ? ' bg-muted/40' : ''}`}>
                     <TableCell colSpan={7}>
                       {editable
                         ? <Input value={l.name ?? ''} aria-label={l.display_type === 'section' ? 'Section title' : 'Note'} onChange={(e) => patchLine(l.key, { name: e.target.value })}
@@ -332,7 +332,7 @@ export default function VendorBillPage() {
                     {editable && <TableCell><Button variant="ghost" size="icon-sm" aria-label="Remove this line" title="Remove this line" onClick={() => removeLine(l.key)}><Trash2 className="h-4 w-4" /></Button></TableCell>}
                   </TableRow>
                 ) : (
-                  <TableRow key={l.key}>
+                  <TableRow key={l.key} className="erp-table-row">
                     <TableCell>
                       {editable && !l.source_line_id
                         ? <EntityPicker type="product" value={l.product_id ?? null} valueLabel={l.product_name ?? null} placeholder="Product…"

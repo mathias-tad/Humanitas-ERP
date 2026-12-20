@@ -77,8 +77,8 @@ export function SignatureUploader({ userId, readOnly = false, label = 'My Signat
 
   return (
     <div className="space-y-3">
-      <label className="text-sm font-medium text-gray-700">{label}</label>
-      <div className="border-2 border-dashed border-gray-200 rounded-xl p-4 bg-gray-50 text-center">
+      <label className="text-sm font-medium text-foreground">{label}</label>
+      <div className="border-2 border-dashed border-border rounded-xl p-4 bg-muted text-center">
         {displayUrl ? (
           <div className="space-y-3">
             <img
@@ -91,14 +91,14 @@ export function SignatureUploader({ userId, readOnly = false, label = 'My Signat
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="text-xs text-blue-600 hover:underline flex items-center gap-1"
+                  className="text-xs text-primary hover:underline flex items-center gap-1"
                 >
                   <Upload className="w-3 h-3" /> Replace
                 </button>
                 <button
                   type="button"
                   onClick={() => deleteMut.mutate()}
-                  className="text-xs text-red-500 hover:underline flex items-center gap-1"
+                  className="text-xs text-destructive hover:underline flex items-center gap-1"
                 >
                   <Trash2 className="w-3 h-3" /> Remove
                 </button>
@@ -111,19 +111,19 @@ export function SignatureUploader({ userId, readOnly = false, label = 'My Signat
               onClick={() => fileRef.current?.click()}
               className="cursor-pointer space-y-2"
             >
-              <Upload className="w-8 h-8 text-gray-400 mx-auto" />
-              <p className="text-sm text-gray-500">Click to upload signature photo</p>
-              <p className="text-xs text-gray-400">PNG, JPG, or GIF — max 2MB. Sign on white paper, photograph, upload.</p>
+              <Upload className="w-8 h-8 text-muted-foreground mx-auto" />
+              <p className="text-sm text-muted-foreground">Click to upload signature photo</p>
+              <p className="text-xs text-muted-foreground">PNG, JPG, or GIF — max 2MB. Sign on white paper, photograph, upload.</p>
             </div>
-          ) : <p className="text-sm text-gray-400">No signature on file.</p>
+          ) : <p className="text-sm text-muted-foreground">No signature on file.</p>
         )}
-        {uploading && <p className="text-xs text-amber-600 mt-2">Uploading...</p>}
+        {uploading && <p className="text-xs text-warning-foreground mt-2">Uploading...</p>}
       </div>
       {!readOnly && (
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
       )}
       {existingUrl && !readOnly && (
-        <p className="text-xs text-green-600 flex items-center gap-1">
+        <p className="text-xs text-success-foreground flex items-center gap-1">
           <CheckCircle className="w-3 h-3" /> Signature saved — will appear on generated documents
         </p>
       )}

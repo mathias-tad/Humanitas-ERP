@@ -310,13 +310,13 @@ export default function Payroll() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
-        return <Badge className="bg-green-100 text-green-800">Completed</Badge>;
+        return <Badge variant="success-surface">Completed</Badge>;
       case 'processing':
-        return <Badge className="bg-primary/20 text-primary">Processing</Badge>;
+        return <Badge variant="info-surface">Processing</Badge>;
       case 'failed':
-        return <Badge className="bg-red-100 text-red-800">Failed</Badge>;
+        return <Badge variant="destructive-surface">Failed</Badge>;
       default:
-        return <Badge className="bg-gray-100 text-gray-800">Pending</Badge>;
+        return <Badge variant="secondary">Pending</Badge>;
     }
   };
 
@@ -342,8 +342,8 @@ export default function Payroll() {
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Payroll Management</h1>
-          <p className="text-gray-500 mt-1">
+          <h1 className="text-2xl font-bold text-foreground">Payroll Management</h1>
+          <p className="text-muted-foreground mt-1">
             Run and manage monthly payroll calculations
           </p>
         </div>
@@ -361,7 +361,7 @@ export default function Payroll() {
                 <Calendar className="h-6 w-6 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-gray-500">Auto Run Day</p>
+                <p className="text-sm text-muted-foreground">Auto Run Day</p>
                 <p className="text-2xl font-bold">
                   {settings?.auto_payroll_enabled ? `Day ${settings.payroll_run_day}` : 'Disabled'}
                 </p>
@@ -373,11 +373,11 @@ export default function Payroll() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-4">
-              <div className="p-3 bg-red-100 rounded-lg">
-                <Clock className="h-6 w-6 text-red-600" />
+              <div className="p-3 bg-destructive-surface rounded-lg">
+                <Clock className="h-6 w-6 text-destructive" />
               </div>
               <div>
-                <p className="text-sm text-gray-500">Late Penalty/Min</p>
+                <p className="text-sm text-muted-foreground">Late Penalty/Min</p>
                 <p className="text-2xl font-bold">
                   {settings?.currency} {formatCurrency(settings?.late_penalty_per_minute || 0)}
                 </p>
@@ -389,11 +389,11 @@ export default function Payroll() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-4">
-              <div className="p-3 bg-green-100 rounded-lg">
-                <CheckCircle2 className="h-6 w-6 text-green-600" />
+              <div className="p-3 bg-success-surface rounded-lg">
+                <CheckCircle2 className="h-6 w-6 text-success-foreground" />
               </div>
               <div>
-                <p className="text-sm text-gray-500">Total Runs</p>
+                <p className="text-sm text-muted-foreground">Total Runs</p>
                 <p className="text-2xl font-bold">{payrollRuns.length}</p>
               </div>
             </div>
@@ -403,11 +403,11 @@ export default function Payroll() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center gap-4">
-              <div className="p-3 bg-purple-100 rounded-lg">
-                <DollarSign className="h-6 w-6 text-purple-600" />
+              <div className="p-3 bg-primary/10 rounded-lg">
+                <DollarSign className="h-6 w-6 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-gray-500">Currency</p>
+                <p className="text-sm text-muted-foreground">Currency</p>
                 <p className="text-2xl font-bold">{settings?.currency || 'ETB'}</p>
               </div>
             </div>
@@ -535,7 +535,7 @@ export default function Payroll() {
                   }
                   className="gap-2 cursor-pointer text-xs"
                 >
-                  <FileCode className="h-3.5 w-3.5 text-blue-600" />
+                  <FileCode className="h-3.5 w-3.5 text-primary" />
                   <div>
                     <p className="font-medium">NACHA ACH (.ach)</p>
                     <p className="text-[10px] text-muted-foreground">Standard US Direct Deposit</p>
@@ -552,7 +552,7 @@ export default function Payroll() {
                   }
                   className="gap-2 cursor-pointer text-xs"
                 >
-                  <FileCode className="h-3.5 w-3.5 text-purple-600" />
+                  <FileCode className="h-3.5 w-3.5 text-primary" />
                   <div>
                     <p className="font-medium">ABA Direct Entry (.aba)</p>
                     <p className="text-[10px] text-muted-foreground">Australian / CEMTEX Standard</p>
@@ -570,7 +570,7 @@ export default function Payroll() {
                   }
                   className="gap-2 cursor-pointer text-xs"
                 >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-amber-600" />
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-warning-foreground" />
                   <div>
                     <p className="font-medium">CBE Salary Transfer (.csv)</p>
                     <p className="text-[10px] text-muted-foreground">Commercial Bank of Ethiopia</p>
@@ -587,7 +587,7 @@ export default function Payroll() {
                   }
                   className="gap-2 cursor-pointer text-xs"
                 >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-blue-500" />
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-primary" />
                   <div>
                     <p className="font-medium">Awash Bank (.csv)</p>
                     <p className="text-[10px] text-muted-foreground">Direct Salary Credit Batch</p>
@@ -604,7 +604,7 @@ export default function Payroll() {
                   }
                   className="gap-2 cursor-pointer text-xs"
                 >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-indigo-500" />
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-primary" />
                   <div>
                     <p className="font-medium">Dashen Bank (.csv)</p>
                     <p className="text-[10px] text-muted-foreground">Corporate Salary Upload</p>
@@ -646,7 +646,7 @@ export default function Payroll() {
         </CardHeader>
         <CardContent className="p-0">
           <Table>
-            <TableHeader>
+            <TableHeader className="erp-table-header">
               <TableRow>
                 <TableHead>Period</TableHead>
                 <TableHead>Employees</TableHead>
@@ -661,31 +661,31 @@ export default function Payroll() {
             <TableBody>
               {payrollRuns.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                     No payroll runs yet. Run your first payroll above.
                   </TableCell>
                 </TableRow>
               ) : (
                 payrollRuns.map((run: any) => (
-                  <TableRow key={run.id}>
+                  <TableRow key={run.id} className="erp-table-row">
                     <TableCell className="font-medium">
                       {months[run.month - 1]} {run.year}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
-                        <Users className="h-4 w-4 text-gray-400" />
+                        <Users className="h-4 w-4 text-muted-foreground" />
                         {run.total_employees}
                       </div>
                     </TableCell>
                     <TableCell>{settings?.currency} {formatCurrency(run.total_gross)}</TableCell>
-                    <TableCell className="text-red-600">
+                    <TableCell className="text-destructive">
                       -{settings?.currency} {formatCurrency(run.total_deductions)}
                     </TableCell>
-                    <TableCell className="font-medium text-green-600">
+                    <TableCell className="font-medium text-success-foreground">
                       {settings?.currency} {formatCurrency(run.total_net)}
                     </TableCell>
                     <TableCell>{getStatusBadge(run.status)}</TableCell>
-                    <TableCell className="text-sm text-gray-500">
+                    <TableCell className="text-sm text-muted-foreground">
                       {new Date(run.run_at).toLocaleDateString()}
                     </TableCell>
                     <TableCell>
@@ -721,7 +721,7 @@ export default function Payroll() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-yellow-500" />
+              <AlertTriangle className="h-5 w-5 text-warning-foreground" />
               Confirm Payroll Run
             </DialogTitle>
             <DialogDescription>
@@ -730,8 +730,8 @@ export default function Payroll() {
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
-            <p className="text-sm text-gray-600">This action will:</p>
-            <ul className="list-disc list-inside text-sm text-gray-600 mt-2 space-y-1">
+            <p className="text-sm text-muted-foreground">This action will:</p>
+            <ul className="list-disc list-inside text-sm text-muted-foreground mt-2 space-y-1">
               <li>Calculate working days and hours for each employee</li>
               <li>Apply late penalties ({settings?.currency} {settings?.late_penalty_per_minute}/minute)</li>
               <li>Generate payroll summary for the period</li>
@@ -753,7 +753,7 @@ export default function Payroll() {
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-green-500" />
+              <CheckCircle2 className="h-5 w-5 text-success-foreground" />
               Payroll Completed
             </DialogTitle>
             <DialogDescription>
@@ -763,7 +763,7 @@ export default function Payroll() {
           {currentPayroll && currentPayroll.length > 0 && (
             <div className="mt-4 overflow-x-auto">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>Employee</TableHead>
                     <TableHead className="text-center">Days</TableHead>
@@ -779,11 +779,11 @@ export default function Payroll() {
                 </TableHeader>
                 <TableBody>
                   {currentPayroll.map((emp: any) => (
-                    <TableRow key={emp.employee_id}>
+                    <TableRow key={emp.employee_id} className="erp-table-row">
                       <TableCell>
                         <div>
                           <p className="font-medium text-sm">{emp.employee_name}</p>
-                          <p className="text-xs text-gray-500">{emp.department}</p>
+                          <p className="text-xs text-muted-foreground">{emp.department}</p>
                         </div>
                       </TableCell>
                       <TableCell className="text-center text-sm">
@@ -800,19 +800,19 @@ export default function Payroll() {
                       <TableCell className="text-right text-sm">
                         {formatCurrency(emp.gross_salary)}
                       </TableCell>
-                      <TableCell className="text-right text-sm text-red-600">
+                      <TableCell className="text-right text-sm text-destructive">
                         -{formatCurrency(emp.income_tax)}
                       </TableCell>
-                      <TableCell className="text-right text-sm text-red-600">
+                      <TableCell className="text-right text-sm text-destructive">
                         -{formatCurrency(emp.pension_employee)}
                       </TableCell>
-                      <TableCell className="text-right text-sm text-red-600">
+                      <TableCell className="text-right text-sm text-destructive">
                         -{formatCurrency(emp.loan_deduction || 0)}
                       </TableCell>
-                      <TableCell className="text-right text-sm text-red-600">
+                      <TableCell className="text-right text-sm text-destructive">
                         -{formatCurrency(emp.late_deduction)}
                       </TableCell>
-                      <TableCell className="text-right text-sm font-medium text-green-600">
+                      <TableCell className="text-right text-sm font-medium text-success-foreground">
                         {formatCurrency(emp.net_salary)}
                       </TableCell>
                     </TableRow>
@@ -848,36 +848,36 @@ export default function Payroll() {
           <div className="flex-1 overflow-auto">
             {detailsData.length > 0 ? (
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
-                    <TableHead className="sticky top-0 bg-white z-10">Employee</TableHead>
-                    <TableHead className="sticky top-0 bg-white z-10 text-center">Days</TableHead>
-                    <TableHead className="sticky top-0 bg-white z-10 text-right">Basic</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10">Employee</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-center">Days</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-right">Basic</TableHead>
 
                     {/* Dynamic Allowance Headers */}
                     {visibleAllowances.map(type => (
-                      <TableHead key={type} className="sticky top-0 bg-white z-10 text-right">{type}</TableHead>
+                      <TableHead key={type} className="sticky top-0 bg-card z-10 text-right">{type}</TableHead>
                     ))}
 
-                    <TableHead className="sticky top-0 bg-white z-10 text-right bg-gray-50">Gross</TableHead>
-                    <TableHead className="sticky top-0 bg-white z-10 text-right">Taxable</TableHead>
-                    <TableHead className="sticky top-0 bg-white z-10 text-right">Tax</TableHead>
-                    <TableHead className="sticky top-0 bg-white z-10 text-right">Pension 7%</TableHead>
-                    <TableHead className="sticky top-0 bg-white z-10 text-right">Pension 11%</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-right bg-muted">Gross</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-right">Taxable</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-right">Tax</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-right">Pension 7%</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-right">Pension 11%</TableHead>
 
                     {/* Dynamic Deduction Headers (Penalties) */}
                     {visibleDeductions.map(type => (
-                      <TableHead key={type} className="sticky top-0 bg-white z-10 text-right text-red-600">{type}</TableHead>
+                      <TableHead key={type} className="sticky top-0 bg-card z-10 text-right text-destructive">{type}</TableHead>
                     ))}
 
                     {/* Separate Columns for Standard Deductions if not dynamic */}
-                    <TableHead className="sticky top-0 bg-white z-10 text-right text-red-600">Loans</TableHead>
-                    <TableHead className="sticky top-0 bg-white z-10 text-right text-red-600">Late</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-right text-destructive">Loans</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-right text-destructive">Late</TableHead>
 
-                    <TableHead className="sticky top-0 bg-white z-10 text-right bg-red-50 font-medium">Total Ded.</TableHead>
-                    <TableHead className="sticky top-0 bg-white z-10 text-right bg-green-50 font-bold">Net Pay</TableHead>
-                    <TableHead className="sticky top-0 bg-white z-10 text-xs">TIN</TableHead>
-                    <TableHead className="sticky top-0 bg-white z-10 text-xs">Account</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-right bg-destructive-surface font-medium">Total Ded.</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-right bg-success-surface font-bold">Net Pay</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-xs">TIN</TableHead>
+                    <TableHead className="sticky top-0 bg-card z-10 text-xs">Account</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -896,48 +896,48 @@ export default function Payroll() {
                     penalties.forEach((p: any) => penaltyMap.set(p.type || 'Penalty', p.amount));
 
                     return (
-                      <TableRow key={emp.id} className="hover:bg-gray-50">
+                      <TableRow key={emp.id} className="erp-table-row hover:bg-muted">
                         <TableCell className="font-medium text-sm">
                           <div>{emp.employee_name}</div>
-                          <div className="text-xs text-gray-500">{emp.position}</div>
+                          <div className="text-xs text-muted-foreground">{emp.position}</div>
                         </TableCell>
                         <TableCell className="text-center text-sm">{emp.days_worked}</TableCell>
                         <TableCell className="text-right text-sm">{formatCurrency(emp.basic_salary)}</TableCell>
 
                         {/* Dynamic Allowance Cells */}
                         {visibleAllowances.map(type => (
-                          <TableCell key={type} className="text-right text-sm text-gray-600">
+                          <TableCell key={type} className="text-right text-sm text-muted-foreground">
                             {formatCurrency(allowanceMap.get(type) || 0)}
                           </TableCell>
                         ))}
 
-                        <TableCell className="text-right text-sm font-medium bg-gray-50">{formatCurrency(emp.gross_salary)}</TableCell>
+                        <TableCell className="text-right text-sm font-medium bg-muted">{formatCurrency(emp.gross_salary)}</TableCell>
                         <TableCell className="text-right text-sm">{formatCurrency(emp.taxable_income)}</TableCell>
-                        <TableCell className="text-right text-sm text-red-600">-{formatCurrency(emp.income_tax)}</TableCell>
-                        <TableCell className="text-right text-sm text-red-600">-{formatCurrency(emp.pension_employee)}</TableCell>
-                        <TableCell className="text-right text-sm text-red-600">-{formatCurrency(emp.pension_employer)}</TableCell>
+                        <TableCell className="text-right text-sm text-destructive">-{formatCurrency(emp.income_tax)}</TableCell>
+                        <TableCell className="text-right text-sm text-destructive">-{formatCurrency(emp.pension_employee)}</TableCell>
+                        <TableCell className="text-right text-sm text-destructive">-{formatCurrency(emp.pension_employer)}</TableCell>
 
                         {/* Dynamic Deduction Cells */}
                         {visibleDeductions.map(type => (
-                          <TableCell key={type} className="text-right text-sm text-red-600">
+                          <TableCell key={type} className="text-right text-sm text-destructive">
                             -{formatCurrency(penaltyMap.get(type) || 0)}
                           </TableCell>
                         ))}
 
-                        <TableCell className="text-right text-sm text-red-600">-{formatCurrency(emp.loan_deduction || 0)}</TableCell>
-                        <TableCell className="text-right text-sm text-red-600">-{formatCurrency(emp.late_deduction || 0)}</TableCell>
+                        <TableCell className="text-right text-sm text-destructive">-{formatCurrency(emp.loan_deduction || 0)}</TableCell>
+                        <TableCell className="text-right text-sm text-destructive">-{formatCurrency(emp.late_deduction || 0)}</TableCell>
 
-                        <TableCell className="text-right text-sm font-medium bg-red-50 text-red-700">-{formatCurrency(emp.total_deductions)}</TableCell>
-                        <TableCell className="text-right text-sm font-bold bg-green-50 text-green-700">{formatCurrency(emp.net_salary)}</TableCell>
-                        <TableCell className="text-xs text-gray-500 font-mono">{emp.tin}</TableCell>
-                        <TableCell className="text-xs text-gray-500 font-mono">{emp.account_number}</TableCell>
+                        <TableCell className="text-right text-sm font-medium bg-destructive-surface text-destructive">-{formatCurrency(emp.total_deductions)}</TableCell>
+                        <TableCell className="text-right text-sm font-bold bg-success-surface text-success-foreground">{formatCurrency(emp.net_salary)}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground font-mono">{emp.tin}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground font-mono">{emp.account_number}</TableCell>
                       </TableRow>
                     );
                   })}
                 </TableBody>
               </Table>
             ) : (
-              <div className="text-center py-8 text-gray-500">
+              <div className="text-center py-8 text-muted-foreground">
                 No payroll data for this period
               </div>
             )}

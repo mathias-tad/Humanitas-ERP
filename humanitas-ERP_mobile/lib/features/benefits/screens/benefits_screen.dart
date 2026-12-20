@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/benefits/models/benefit_model.dart';
 import 'package:humanitas_erp_mobile/features/benefits/providers/benefit_provider.dart';
@@ -66,22 +66,22 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline, size: 64, color: AppColors.error),
-              const SizedBox(height: 16),
+              Icon(Icons.lock_outline, size: 64, color: Theme.of(context).colorScheme.error),
+              SizedBox(height: 16),
               Text(
                 'Access Denied',
                 style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 'You do not have permission to view benefits & insurance.',
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  color: AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -103,7 +103,7 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
         bottom: TabBar(
           controller: _tabController,
           labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: AppColors.textSecondaryLight,
+          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
           indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: const [
             Tab(icon: Icon(Icons.shield_outlined), text: 'Plans Catalog'),
@@ -141,11 +141,11 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                     : plansAsync.when(
                         data: (plans) => _buildPlansList(plans),
                         loading: () =>
-                            const Center(child: CircularProgressIndicator()),
+                            Center(child: CircularProgressIndicator()),
                         error: (err, _) => Center(
                           child: Text(
                             'Error: ${err.toString()}',
-                            style: GoogleFonts.inter(color: AppColors.error),
+                            style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
                           ),
                         ),
                       ),
@@ -157,11 +157,11 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                         data: (enrollments) =>
                             _buildEnrollmentsList(enrollments),
                         loading: () =>
-                            const Center(child: CircularProgressIndicator()),
+                            Center(child: CircularProgressIndicator()),
                         error: (err, _) => Center(
                           child: Text(
                             'Error: ${err.toString()}',
-                            style: GoogleFonts.inter(color: AppColors.error),
+                            style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
                           ),
                         ),
                       ),
@@ -221,27 +221,27 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
           Row(
             children: [
               Icon(icon, size: 14, color: color),
-              const SizedBox(width: 4),
+              SizedBox(width: 4),
               Expanded(
                 child: Text(
                   title,
                   style: GoogleFonts.inter(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: 4),
           Text(
             value,
             style: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimaryLight,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ],
@@ -255,15 +255,15 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.inventory_2_outlined,
-                size: 48, color: AppColors.textSecondaryLight),
-            const SizedBox(height: 8),
+            Icon(Icons.inventory_2_outlined,
+                size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            SizedBox(height: 8),
             Text(
               'No Benefit Plans Found',
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -305,7 +305,7 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: plan.isActive
-                            ? AppColors.success.withValues(alpha: 0.1)
+                            ? Colors.green.withValues(alpha: 0.1)
                             : Colors.grey.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -314,7 +314,7 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                         style: GoogleFonts.inter(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: plan.isActive ? AppColors.success : Colors.grey,
+                          color: plan.isActive ? AppColors.success : Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -322,16 +322,16 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                 ),
                 if (plan.providerName != null &&
                     plan.providerName!.isNotEmpty) ...[
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   Text(
                     'Provider: ${plan.providerName}',
                     style: GoogleFonts.inter(
                       fontSize: 12,
-                      color: AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -348,7 +348,7 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -367,15 +367,15 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.people_alt_outlined,
-                size: 48, color: AppColors.textSecondaryLight),
-            const SizedBox(height: 8),
+            Icon(Icons.people_alt_outlined,
+                size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            SizedBox(height: 8),
             Text(
               'No Enrollments Found',
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -415,7 +415,7 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: enr.status == 'active'
-                            ? AppColors.success.withValues(alpha: 0.1)
+                            ? Colors.green.withValues(alpha: 0.1)
                             : Colors.grey.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -426,22 +426,22 @@ class _BenefitsScreenState extends ConsumerState<BenefitsScreen>
                           fontWeight: FontWeight.bold,
                           color: enr.status == 'active'
                               ? AppColors.success
-                              : Colors.grey,
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text(
                   '${enr.planName ?? "Benefit"} â€¢ Tier: ${enr.coverageTier}',
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 if (enr.dependents.isNotEmpty) ...[
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   Text(
                     '${enr.dependents.length} dependent(s) covered',
                     style: GoogleFonts.inter(

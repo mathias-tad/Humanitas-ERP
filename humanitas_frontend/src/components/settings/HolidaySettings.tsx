@@ -254,7 +254,7 @@ export function HolidaySettings({ disabled = false }: HolidaySettingsProps) {
                                 <TableRow key={honey.id}>
                                     <TableCell>
                                         <div className="flex items-center gap-2">
-                                            <CalendarIcon className="h-4 w-4 text-gray-500" />
+                                            <CalendarIcon className="h-4 w-4 text-muted-foreground" />
                                             {new Date(honey.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                                         </div>
                                     </TableCell>
@@ -270,7 +270,7 @@ export function HolidaySettings({ disabled = false }: HolidaySettingsProps) {
                                                 <Button aria-label="Delete"
                                                     variant="ghost"
                                                     size="icon"
-                                                    className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                                                    className="text-destructive hover:text-destructive hover:bg-destructive-surface"
                                                     onClick={() => handleDelete(honey.id)}
                                                     disabled={isDeleting === honey.id}
                                                 >

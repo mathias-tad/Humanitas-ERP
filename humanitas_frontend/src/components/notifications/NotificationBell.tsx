@@ -293,11 +293,11 @@ export function NotificationBell() {
     const getTypeColor = (type: string) => {
         switch (type) {
             case 'announcement':
-                return 'bg-blue-100 text-blue-700';
+                return 'bg-primary/10 text-primary';
             case 'event':
-                return 'bg-purple-100 text-purple-700';
+                return 'bg-primary/10 text-primary';
             default:
-                return 'bg-gray-100 text-gray-700';
+                return 'bg-muted text-foreground';
         }
     };
 
@@ -318,11 +318,11 @@ export function NotificationBell() {
                 {/* Bell Icon with Badge */}
                 <button
                     onClick={() => setIsOpen(!isOpen)}
-                    className="relative p-2 hover:bg-gray-100 rounded-full transition-colors"
+                    className="relative p-2 hover:bg-muted rounded-full transition-colors"
                 >
-                    <Bell className="h-5 w-5 text-gray-600 hover:text-blue-500" />
+                    <Bell className="h-5 w-5 text-muted-foreground hover:text-primary" />
                     {unreadCount > 0 && (
-                        <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
+                        <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] bg-destructive text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
                             {unreadCount > 99 ? '99+' : unreadCount}
                         </span>
                     )}
@@ -337,7 +337,7 @@ export function NotificationBell() {
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="text-xs text-blue-600 hover:text-blue-800"
+                                    className="text-xs text-primary hover:text-primary"
                                     onClick={markAllAsRead}
                                 >
                                     Mark all read
@@ -347,7 +347,7 @@ export function NotificationBell() {
                         <CardContent className="p-0">
                             <ScrollArea className="h-80">
                                 {notifications.length === 0 ? (
-                                    <div className="flex items-center justify-center h-40 text-gray-500 text-sm">
+                                    <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
                                         No notifications yet
                                     </div>
                                 ) : (
@@ -355,7 +355,7 @@ export function NotificationBell() {
                                         {notifications.map((notification) => (
                                             <div
                                                 key={notification.id}
-                                                className={`p-3 hover:bg-gray-50 cursor-pointer transition-colors ${!notification.is_read ? 'bg-blue-50/50' : ''
+                                                className={`p-3 hover:bg-muted cursor-pointer transition-colors ${!notification.is_read ? 'bg-primary/5' : ''
                                                     }`}
                                                 onClick={() => handleNotificationClick(notification)}
                                             >
@@ -367,16 +367,16 @@ export function NotificationBell() {
                                                         {notification.type}
                                                     </Badge>
                                                     {!notification.is_read && (
-                                                        <span className="w-2 h-2 bg-blue-500 rounded-full mt-1" />
+                                                        <span className="w-2 h-2 bg-primary/100 rounded-full mt-1" />
                                                     )}
                                                 </div>
                                                 <p className="font-medium text-sm mt-1">{notification.title}</p>
                                                 {notification.message && (
-                                                    <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">
+                                                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
                                                         {notification.message}
                                                     </p>
                                                 )}
-                                                <p className="text-[10px] text-gray-400 mt-1">
+                                                <p className="text-[10px] text-muted-foreground mt-1">
                                                     {notification.created_at && formatDistanceToNow(new Date(notification.created_at.endsWith('Z') ? notification.created_at : notification.created_at + 'Z'), {
                                                         addSuffix: true,
                                                     })}
@@ -413,7 +413,7 @@ export function NotificationBell() {
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
                         <div className="flex items-center gap-3">
-                            <div className={`p-2 rounded-lg ${selectedNotification?.type === 'announcement' ? 'bg-blue-100 text-blue-600' : 'bg-purple-100 text-purple-600'}`}>
+                            <div className={`p-2 rounded-lg ${selectedNotification?.type === 'announcement' ? 'bg-primary/10 text-primary' : 'bg-primary/10 text-primary'}`}>
                                 {selectedNotification && getTypeIcon(selectedNotification.type)}
                             </div>
                             <div>
@@ -430,13 +430,13 @@ export function NotificationBell() {
                     <div className="mt-4">
                         {isLoadingDetail ? (
                             <div className="flex items-center justify-center h-32">
-                                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600" />
+                                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
                             </div>
                         ) : notificationDetail ? (
                             <div className="space-y-4">
                                 {/* Event-specific info */}
                                 {selectedNotification?.type === 'event' && (
-                                    <div className="flex flex-wrap gap-4 text-sm text-gray-600 bg-gray-50 p-3 rounded-lg">
+                                    <div className="flex flex-wrap gap-4 text-sm text-muted-foreground bg-muted p-3 rounded-lg">
                                         {notificationDetail.event_date && (
                                             <div className="flex items-center gap-1">
                                                 <Calendar className="h-4 w-4" />
@@ -460,24 +460,24 @@ export function NotificationBell() {
 
                                 {/* Priority badge for announcements */}
                                 {selectedNotification?.type === 'announcement' && notificationDetail.priority && notificationDetail.priority !== 'normal' && (
-                                    <Badge className={`${notificationDetail.priority === 'urgent' ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-700'}`}>
+                                    <Badge className={`${notificationDetail.priority === 'urgent' ? 'bg-destructive-surface text-destructive' : 'bg-warning-surface text-warning-foreground'}`}>
                                         {notificationDetail.priority}
                                     </Badge>
                                 )}
 
                                 {/* Content */}
-                                <div className="text-gray-700 whitespace-pre-wrap leading-relaxed">
+                                <div className="text-foreground whitespace-pre-wrap leading-relaxed">
                                     {notificationDetail.content || 'No additional content'}
                                 </div>
 
                                 {/* Meta info */}
-                                <div className="pt-4 border-t text-xs text-gray-500 flex justify-between items-center">
+                                <div className="pt-4 border-t text-xs text-muted-foreground flex justify-between items-center">
                                     <span>By {notificationDetail.created_by_name || 'Unknown'}</span>
                                     <span>{notificationDetail?.created_at && format(new Date(notificationDetail.created_at.endsWith('Z') ? notificationDetail.created_at : notificationDetail.created_at + 'Z'), 'MMM d, yyyy h:mm a')}</span>
                                 </div>
                             </div>
                         ) : (
-                            <p className="text-gray-500 text-center">Unable to load details</p>
+                            <p className="text-muted-foreground text-center">Unable to load details</p>
                         )}
                     </div>
                 </DialogContent>

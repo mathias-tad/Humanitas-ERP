@@ -135,7 +135,7 @@ export default function SalesReportsPage() {
           />
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Period</TableHead>
                   <TableHead className="text-right">Revenue</TableHead>
@@ -147,7 +147,7 @@ export default function SalesReportsPage() {
               </TableHeader>
               <TableBody>
                 {trends.data.rows.map((r) => (
-                  <TableRow key={r.period}>
+                  <TableRow key={r.period} className="erp-table-row">
                     <TableCell className="font-medium">{r.period}</TableCell>
                     <TableCell className="text-right tabular-nums">{money(r.revenue)}</TableCell>
                     <TableCell className="text-right tabular-nums">{money(r.previous_revenue)}</TableCell>
@@ -179,7 +179,7 @@ export default function SalesReportsPage() {
           />
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Stage</TableHead>
                   <TableHead className="text-right">Count</TableHead>
@@ -191,7 +191,7 @@ export default function SalesReportsPage() {
               </TableHeader>
               <TableBody>
                 {funnel.data.stages.map((s) => (
-                  <TableRow key={s.stage}>
+                  <TableRow key={s.stage} className="erp-table-row">
                     <TableCell className="font-medium">{s.label}</TableCell>
                     <TableCell className="text-right tabular-nums">{s.count}</TableCell>
                     <TableCell className="text-right tabular-nums">{money(s.value)}</TableCell>
@@ -217,7 +217,7 @@ export default function SalesReportsPage() {
           </div>
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Customer</TableHead>
                   <TableHead className="text-right">Current</TableHead>
@@ -230,7 +230,7 @@ export default function SalesReportsPage() {
               </TableHeader>
               <TableBody>
                 {aged.data.rows.map((r) => (
-                  <TableRow key={r.customer_id}>
+                  <TableRow key={r.customer_id} className="erp-table-row">
                     <TableCell className="font-medium">{r.customer_name}</TableCell>
                     <TableCell className="text-right tabular-nums">{money(r.current)}</TableCell>
                     <TableCell className="text-right tabular-nums">{money(r.d1_30)}</TableCell>
@@ -260,12 +260,12 @@ export default function SalesReportsPage() {
             <section className="rounded-lg border">
               <div className="border-b px-4 py-2 font-semibold text-sm">Top Customers</div>
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow><TableHead>Customer</TableHead><TableHead className="text-right">Orders</TableHead><TableHead className="text-right">Revenue</TableHead></TableRow>
                 </TableHeader>
                 <TableBody>
                   {top.data.customers.map((c) => (
-                    <TableRow key={c.customer_id}>
+                    <TableRow key={c.customer_id} className="erp-table-row">
                       <TableCell className="font-medium">{c.customer_name}</TableCell>
                       <TableCell className="text-right tabular-nums">{c.order_count}</TableCell>
                       <TableCell className="text-right tabular-nums">{money(c.revenue)}</TableCell>
@@ -277,12 +277,12 @@ export default function SalesReportsPage() {
             <section className="rounded-lg border">
               <div className="border-b px-4 py-2 font-semibold text-sm">Sales by Region & City</div>
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow><TableHead>Region / City</TableHead><TableHead className="text-right">Orders</TableHead><TableHead className="text-right">Revenue</TableHead></TableRow>
                 </TableHeader>
                 <TableBody>
                   {top.data.regions.map((g) => (
-                    <TableRow key={`${g.region}|${g.city}`}>
+                    <TableRow key={`${g.region}|${g.city}`} className="erp-table-row">
                       <TableCell className="font-medium">{g.region} — {g.city}</TableCell>
                       <TableCell className="text-right tabular-nums">{g.order_count}</TableCell>
                       <TableCell className="text-right tabular-nums">{money(g.revenue)}</TableCell>
@@ -295,7 +295,7 @@ export default function SalesReportsPage() {
           <section className="rounded-lg border">
             <div className="border-b px-4 py-2 font-semibold text-sm">Top Products</div>
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Product</TableHead>
                   <TableHead className="text-right">Qty</TableHead>
@@ -306,7 +306,7 @@ export default function SalesReportsPage() {
               </TableHeader>
               <TableBody>
                 {top.data.products.map((p) => (
-                  <TableRow key={p.product_id}>
+                  <TableRow key={p.product_id} className="erp-table-row">
                     <TableCell className="font-medium">{p.product_name}{p.sku ? ` (${p.sku})` : ''}</TableCell>
                     <TableCell className="text-right tabular-nums">{p.quantity}</TableCell>
                     <TableCell className="text-right tabular-nums">{money(p.revenue)}</TableCell>
@@ -327,7 +327,7 @@ function KpiTile({ label, value, tone = 'neutral' }: { label: string; value: str
   return (
     <div className="rounded-lg border p-3">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={`mt-1 text-xl font-semibold tabular-nums ${tone === 'negative' ? 'text-destructive' : tone === 'positive' ? 'text-emerald-600' : ''}`}>
+      <div className={`mt-1 text-xl font-semibold tabular-nums ${tone === 'negative' ? 'text-destructive' : tone === 'positive' ? 'text-success-foreground' : ''}`}>
         {value}
       </div>
     </div>

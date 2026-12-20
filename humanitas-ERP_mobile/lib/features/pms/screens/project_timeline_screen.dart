@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../providers/pms_provider.dart';
 
@@ -47,24 +47,24 @@ class _ProjectTimelineScreenState extends ConsumerState<ProjectTimelineScreen>
   Widget build(BuildContext context) {
     if (!_hasAccess()) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Project Timeline & Calendar')),
+        appBar: AppBar(title: Text('Project Timeline & Calendar')),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.lock_outline, size: 56, color: AppColors.error),
+                Icon(Icons.lock_outline, size: 56, color: Theme.of(context).colorScheme.error),
                 const SizedBox(height: 16),
                 Text(
                   'Access Restricted',
                   style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Text(
                   'You do not have permission to view project timelines.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(fontSize: 13, color: Colors.grey[600]),
+                  style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -97,7 +97,7 @@ class _ProjectTimelineScreenState extends ConsumerState<ProjectTimelineScreen>
         data: (projects) {
           if (projects.isEmpty) {
             return Center(
-              child: Text('No projects found', style: GoogleFonts.inter(color: Colors.grey)),
+              child: Text('No projects found', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             );
           }
 
@@ -114,7 +114,7 @@ class _ProjectTimelineScreenState extends ConsumerState<ProjectTimelineScreen>
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
-                  border: Border(bottom: BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
+                  border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
                 ),
                 child: Row(
                   children: [
@@ -207,11 +207,11 @@ class _GanttTimelineView extends ConsumerWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.view_timeline_outlined, size: 48, color: Colors.grey),
-                  const SizedBox(height: 12),
+                  Icon(Icons.view_timeline_outlined, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  SizedBox(height: 12),
                   Text(
                     'No tasks scheduled with dates',
-                    style: GoogleFonts.inter(fontSize: 14, color: Colors.grey[600]),
+                    style: GoogleFonts.inter(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -229,7 +229,7 @@ class _GanttTimelineView extends ConsumerWidget {
                 margin: const EdgeInsets.only(bottom: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
+                  side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -248,7 +248,7 @@ class _GanttTimelineView extends ConsumerWidget {
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               alignment: Alignment.center,
-                              child: const Text('M', style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
+                              child: Text('M', style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold)),
                             )
                           else
                             Container(
@@ -270,7 +270,7 @@ class _GanttTimelineView extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: isDone
-                                  ? AppColors.success.withValues(alpha: 0.1)
+                                  ? Colors.green.withValues(alpha: 0.1)
                                   : Colors.blue.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
@@ -293,12 +293,12 @@ class _GanttTimelineView extends ConsumerWidget {
                         children: [
                           Text(
                             '${task.startDate}  →  ${task.dueDate}',
-                            style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600]),
+                            style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                           if (task.storyPoints != null)
                             Text(
                               '${task.storyPoints} pts',
-                              style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey[700]),
+                              style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                         ],
                       ),
@@ -309,7 +309,7 @@ class _GanttTimelineView extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(4),
                         child: LinearProgressIndicator(
                           value: (task.progress / 100).clamp(0.0, 1.0),
-                          backgroundColor: Colors.grey[200],
+                          backgroundColor: Theme.of(context).colorScheme.outlineVariant,
                           valueColor: AlwaysStoppedAnimation<Color>(
                             task.isMilestone ? Colors.purple : (isDone ? AppColors.success : Theme.of(context).colorScheme.primary),
                           ),
@@ -352,11 +352,11 @@ class _CalendarEventsView extends ConsumerWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.calendar_today_outlined, size: 48, color: Colors.grey),
-                  const SizedBox(height: 12),
+                  Icon(Icons.calendar_today_outlined, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  SizedBox(height: 12),
                   Text(
                     'No scheduled deadlines or sprint dates',
-                    style: GoogleFonts.inter(fontSize: 14, color: Colors.grey[600]),
+                    style: GoogleFonts.inter(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -398,7 +398,7 @@ class _CalendarEventsView extends ConsumerWidget {
                   ),
                   subtitle: Text(
                     'Date: ${ev.start}${ev.end != null ? ' - ${ev.end}' : ''}',
-                    style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600]),
+                    style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   trailing: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

@@ -158,20 +158,20 @@ export default function PMSAllTasks() {
       <div className="p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">All Tasks</h1>
-            <p className="text-gray-500 mt-1">
+            <h1 className="text-2xl font-bold text-foreground">All Tasks</h1>
+            <p className="text-muted-foreground mt-1">
               View and manage all tasks across projects
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 px-3 py-2 bg-white border rounded-lg mr-2">
+            <div className="flex items-center gap-2 px-3 py-2 bg-card border rounded-lg mr-2">
               <Switch
                 id="live-mode"
                 checked={isLive}
                 onCheckedChange={setIsLive}
               />
               <Label htmlFor="live-mode" className="text-sm font-medium flex items-center gap-1 cursor-pointer">
-                <Zap className={`h-3 w-3 ${isLive ? 'text-green-500 fill-green-500' : 'text-gray-400'}`} />
+                <Zap className={`h-3 w-3 ${isLive ? 'text-success-foreground fill-success' : 'text-muted-foreground'}`} />
                 Live
               </Label>
             </div>
@@ -181,13 +181,13 @@ export default function PMSAllTasks() {
               size="sm"
               onClick={handleManualRefresh}
               disabled={isRefreshing}
-              className="h-10 border-gray-200"
+              className="h-10 border-border"
             >
               <RefreshCcw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
 
-            <button className="px-4 py-2 border rounded-lg hover:bg-gray-50 flex items-center gap-2 h-10">
+            <button className="px-4 py-2 border rounded-lg hover:bg-muted flex items-center gap-2 h-10">
               <Download className="h-4 w-4" />
               Export
             </button>
@@ -211,17 +211,17 @@ export default function PMSAllTasks() {
           <CardContent className="py-4">
             <div className="flex flex-wrap items-center gap-4">
               <div className="relative flex-1 min-w-[200px]">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <input
                   type="text"
                   placeholder="Search tasks or assignees..."
-                  className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
               <select
-                className="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
               >
@@ -233,7 +233,7 @@ export default function PMSAllTasks() {
                 ))}
               </select>
               <select
-                className="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 value={projectFilter}
                 onChange={(e) => setProjectFilter(e.target.value)}
               >
@@ -244,7 +244,7 @@ export default function PMSAllTasks() {
                   </option>
                 ))}
               </select>
-              <button className="px-4 py-2 border rounded-lg hover:bg-gray-50 flex items-center gap-2">
+              <button className="px-4 py-2 border rounded-lg hover:bg-muted flex items-center gap-2">
                 <Filter className="h-4 w-4" />
                 More Filters
               </button>

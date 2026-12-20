@@ -344,16 +344,16 @@ export default function SalesOrderPage() {
       </div>
 
       {stale && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800">
+        <div className="flex items-center gap-2 rounded-md border border-warning bg-warning-surface px-3 py-2 text-sm text-warning-foreground">
           <AlertTriangle className="h-4 w-4" /> The tax calculator was not reachable, so the taxes and totals are pending. They update by themselves; the quotation cannot be sent or confirmed until then.
         </div>
       )}
       {warnings.map((w) => (
-        <div key={w} className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800"><AlertTriangle className="h-4 w-4" /> {w}</div>
+        <div key={w} className="flex items-center gap-2 rounded-md border border-warning bg-warning-surface px-3 py-2 text-sm text-warning-foreground"><AlertTriangle className="h-4 w-4" /> {w}</div>
       ))}
       {state === 'cancel' && o?.cancel_reason && <p className="text-sm text-muted-foreground">Cancelled: {o.cancel_reason}</p>}
       {o?.overdue && state !== 'cancel' && (
-        <div className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm ${o.overdue.check === 'block' ? 'border-destructive/40 bg-destructive/5 text-destructive' : 'border-amber-500/30 bg-amber-500/10 text-amber-800'}`}>
+        <div className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm ${o.overdue.check === 'block' ? 'border-destructive/40 bg-destructive/5 text-destructive' : 'border-warning/30 bg-warning/10 text-warning-foreground'}`}>
           <AlertTriangle className="h-4 w-4" />
           {o.customer_name} has {o.overdue.count} overdue invoice{o.overdue.count === 1 ? '' : 's'} ({money(String(o.overdue.amount), currency)} due, the oldest {o.overdue.days} day{o.overdue.days === 1 ? '' : 's'} overdue).
           {o.overdue.check === 'block' && ' Their goods cannot ship until they are paid.'}
@@ -432,7 +432,7 @@ export default function SalesOrderPage() {
 
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead className="w-[30%]">Product</TableHead>
                   <TableHead>Description</TableHead>
@@ -450,7 +450,7 @@ export default function SalesOrderPage() {
                   <TableRow><TableCell colSpan={showMargins ? 9 : 8} className="py-8 text-center text-sm text-muted-foreground">No lines yet. Add a product to price the quotation.</TableCell></TableRow>
                 )}
                 {lines.map((l) => (l.display_type ? (
-                  <TableRow key={l.key} className={l.display_type === 'section' ? 'bg-muted/40' : ''}>
+                  <TableRow key={l.key} className={`erp-table-row${l.display_type === 'section' ? ' bg-muted/40' : ''}`}>
                     <TableCell colSpan={showMargins ? 8 : 7}>
                       {editable
                         ? <Input value={l.name ?? ''} onChange={(e) => patchLine(l.key, { name: e.target.value })} aria-label={l.display_type === 'section' ? 'Section title' : 'Note'}
@@ -460,7 +460,7 @@ export default function SalesOrderPage() {
                     {editable && <TableCell><Button variant="ghost" size="icon-sm" aria-label="Remove this line" onClick={() => removeLine(l.key)}><Trash2 className="h-4 w-4" /></Button></TableCell>}
                   </TableRow>
                 ) : (
-                  <TableRow key={l.key}>
+                  <TableRow key={l.key} className="erp-table-row">
                     <TableCell>
                       {editable
                         ? <EntityPicker type="product" value={l.product_id ?? null} valueLabel={l.product_name ?? null} placeholder="Product…"
@@ -525,7 +525,7 @@ export default function SalesOrderPage() {
               </div>
               {options.length > 0 && (
                 <Table>
-                  <TableHeader>
+                  <TableHeader className="erp-table-header">
                     <TableRow>
                       <TableHead className="w-[30%]">Product</TableHead>
                       <TableHead>Description</TableHead>
@@ -540,7 +540,7 @@ export default function SalesOrderPage() {
                     {options.map((op) => {
                       const amount = optionAmount({ quantity: op.quantity ?? 0, unit_price: op.unit_price, discount_percent: op.discount_percent });
                       return (
-                        <TableRow key={op.key}>
+                        <TableRow key={op.key} className="erp-table-row">
                           <TableCell>
                             {editable
                               ? <EntityPicker type="product" value={op.product_id ?? null} valueLabel={op.product_name ?? null} placeholder="Product…"

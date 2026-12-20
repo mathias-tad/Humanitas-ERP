@@ -5,16 +5,17 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LoadMore } from '@/components/platform/InfiniteList';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useRentalBookings, type BookingStatus, type BookingFilters } from '@/hooks/useFleet';
 import { Plus, Search, Loader2, CalendarDays, X } from 'lucide-react';
 
 const STATUS_BADGE: Record<BookingStatus, string> = {
-  draft: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-  confirmed: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300',
-  checked_out: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300',
-  checked_in: 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300',
-  completed: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-  cancelled: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300',
+  draft: 'bg-muted text-foreground dark:bg-foreground dark:text-muted-foreground',
+  confirmed: 'bg-primary/10 text-primary dark:bg-primary dark:text-primary/70',
+  checked_out: 'bg-success-surface text-success-foreground dark:bg-success dark:text-success-foreground/70',
+  checked_in: 'bg-warning-surface text-warning-foreground dark:text-warning-foreground/70',
+  completed: 'bg-muted text-foreground dark:text-muted-foreground',
+  cancelled: 'bg-destructive-surface text-destructive dark:bg-destructive dark:text-destructive/70',
 };
 
 const STATUS_LABEL: Record<BookingStatus, string> = {
@@ -123,40 +124,40 @@ export default function RentalBookingsPage() {
       {/* Table */}
       {!isLoading && !isError && rows.length > 0 && (
         <div className="border rounded-lg overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/50">
-                <th className="text-left p-2.5 font-medium">Vehicle</th>
-                <th className="text-left p-2.5 font-medium">Customer</th>
-                <th className="text-left p-2.5 font-medium">Status</th>
-                <th className="text-left p-2.5 font-medium">Pickup</th>
-                <th className="text-left p-2.5 font-medium">Return</th>
-                <th className="text-left p-2.5 font-medium hidden lg:table-cell">Notes</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader className="erp-table-header">
+              <TableRow>
+                <TableHead>Vehicle</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Pickup</TableHead>
+                <TableHead>Return</TableHead>
+                <TableHead className="hidden lg:table-cell">Notes</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.map((b) => (
-                <tr
+                <TableRow
                   key={b.id}
-                  className="border-b hover:bg-muted/30 cursor-pointer transition-colors"
+                  className="erp-table-row cursor-pointer"
                   onClick={() => navigate(`/fleet/rental/bookings/${b.id}`)}
                 >
-                  <td className="p-2.5">{b.vehicle_plate ?? '-'}</td>
-                  <td className="p-2.5">{b.customer_name ?? '-'}</td>
-                  <td className="p-2.5">
+                  <TableCell>{b.vehicle_plate ?? '-'}</TableCell>
+                  <TableCell>{b.customer_name ?? '-'}</TableCell>
+                  <TableCell>
                     <Badge variant="outline" className={`text-[10px] ${STATUS_BADGE[b.status as BookingStatus] ?? ''}`}>
                       {STATUS_LABEL[b.status as BookingStatus] ?? b.status}
                     </Badge>
-                  </td>
-                  <td className="p-2.5 text-xs">{b.start_date?.slice(0, 10) ?? '-'}</td>
-                  <td className="p-2.5 text-xs">{b.end_date?.slice(0, 10) ?? '-'}</td>
-                  <td className="p-2.5 text-xs text-muted-foreground hidden lg:table-cell max-w-[200px] truncate">
+                  </TableCell>
+                  <TableCell className="text-xs">{b.start_date?.slice(0, 10) ?? '-'}</TableCell>
+                  <TableCell className="text-xs">{b.end_date?.slice(0, 10) ?? '-'}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground hidden lg:table-cell max-w-[200px] truncate">
                     {b.notes ?? '-'}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/notifications/models/notification_preference_model.dart';
 import 'package:humanitas_erp_mobile/features/notifications/providers/notification_provider.dart';
@@ -88,7 +88,7 @@ class _NotificationSettingsScreenState
               'Failed to save notification preferences: $e',
               style: GoogleFonts.inter(),
             ),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -121,17 +121,17 @@ class _NotificationSettingsScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline, size: 64, color: AppColors.error),
-              const SizedBox(height: 16),
+              Icon(Icons.lock_outline, size: 64, color: Theme.of(context).colorScheme.error),
+              SizedBox(height: 16),
               Text(
                 'Access Denied',
                 style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
                 child: Text(
@@ -139,7 +139,7 @@ class _NotificationSettingsScreenState
                   textAlign: TextAlign.center,
                   style: GoogleFonts.inter(
                     fontSize: 14,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -153,7 +153,7 @@ class _NotificationSettingsScreenState
         ? AsyncValue.data(widget.initialPreferences!)
         : ref.watch(notificationPreferencesProvider);
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+
 
     return Scaffold(
       appBar: AppBar(
@@ -211,9 +211,9 @@ class _NotificationSettingsScreenState
               padding: const EdgeInsets.all(16),
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
-                _buildHeaderNote(isDark),
+                _buildHeaderNote(),
                 const SizedBox(height: 16),
-                ..._buildGroupedSections(preferences, isDark),
+                ..._buildGroupedSections(preferences),
               ],
             ),
           );
@@ -230,13 +230,13 @@ class _NotificationSettingsScreenState
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline,
-                    size: 48, color: AppColors.error),
-                const SizedBox(height: 12),
+                Icon(Icons.error_outline,
+                    size: 48, color: Theme.of(context).colorScheme.error),
+                SizedBox(height: 12),
                 Text(
                   'Error loading notification preferences: $err',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(color: AppColors.error),
+                  style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
@@ -253,7 +253,7 @@ class _NotificationSettingsScreenState
     );
   }
 
-  Widget _buildHeaderNote(bool isDark) {
+  Widget _buildHeaderNote() {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -264,15 +264,13 @@ class _NotificationSettingsScreenState
       child: Row(
         children: [
           Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary, size: 20),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(
             child: Text(
               'Select how you want to receive alerts for each category. Tap Save to apply changes.',
               style: GoogleFonts.inter(
                 fontSize: 12,
-                color: isDark
-                    ? AppColors.textSecondaryDark
-                    : AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -282,7 +280,7 @@ class _NotificationSettingsScreenState
   }
 
   List<Widget> _buildGroupedSections(
-      List<NotificationPreferenceModel> preferences, bool isDark) {
+      List<NotificationPreferenceModel> preferences) {
     final authState = ref.read(authProvider);
     final user = authState.user;
     final String? role = user?.role.toLowerCase();
@@ -311,7 +309,7 @@ class _NotificationSettingsScreenState
     for (final group in _groupOrder) {
       final list = groups[group];
       if (list != null && list.isNotEmpty) {
-        widgets.add(_buildGroupCard(group, list, isDark));
+        widgets.add(_buildGroupCard(group, list));
         widgets.add(const SizedBox(height: 16));
       }
     }
@@ -319,7 +317,7 @@ class _NotificationSettingsScreenState
     // Render any remaining custom groups
     for (final entry in groups.entries) {
       if (!_groupOrder.contains(entry.key) && entry.value.isNotEmpty) {
-        widgets.add(_buildGroupCard(entry.key, entry.value, isDark));
+        widgets.add(_buildGroupCard(entry.key, entry.value));
         widgets.add(const SizedBox(height: 16));
       }
     }
@@ -328,16 +326,16 @@ class _NotificationSettingsScreenState
   }
 
   Widget _buildGroupCard(String groupTitle,
-      List<NotificationPreferenceModel> items, bool isDark) {
+      List<NotificationPreferenceModel> items) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: isDark ? AppColors.borderDark : Colors.grey.shade200,
+          color: Theme.of(context).colorScheme.outlineVariant,
         ),
       ),
-      color: isDark ? AppColors.cardDark : AppColors.cardLight,
+      color: Theme.of(context).colorScheme.surfaceContainer,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
@@ -355,7 +353,7 @@ class _NotificationSettingsScreenState
                 ),
               ),
             ),
-            const Divider(height: 16),
+            Divider(height: 16),
             ...items.asMap().entries.map((entry) {
               final idx = entry.key;
               final item = entry.value;
@@ -366,9 +364,9 @@ class _NotificationSettingsScreenState
                       height: 16,
                       indent: 16,
                       endIndent: 16,
-                      color: isDark ? AppColors.borderDark : Colors.grey.shade100,
+                      color: Theme.of(context).colorScheme.outlineVariant,
                     ),
-                  _buildCategoryItem(item, isDark),
+                  _buildCategoryItem(item),
                 ],
               );
             }),
@@ -379,7 +377,7 @@ class _NotificationSettingsScreenState
   }
 
   Widget _buildCategoryItem(
-      NotificationPreferenceModel item, bool isDark) {
+      NotificationPreferenceModel item) {
     final currentChannel = _pendingChanges[item.category] ?? item.channel;
     final label =
         notificationPreferenceLabel(item, kNotificationCategoryLabels);
@@ -398,9 +396,7 @@ class _NotificationSettingsScreenState
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
-                    color: isDark
-                        ? AppColors.textPrimaryDark
-                        : AppColors.textPrimaryLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ),
@@ -454,9 +450,7 @@ class _NotificationSettingsScreenState
                         border: Border.all(
                           color: isSelected
                               ? Theme.of(context).colorScheme.primary
-                              : (isDark
-                                  ? AppColors.borderDark
-                                  : Colors.grey.shade300),
+                              : Theme.of(context).colorScheme.outlineVariant,
                           width: 1.2,
                         ),
                       ),
@@ -477,9 +471,7 @@ class _NotificationSettingsScreenState
                                   : FontWeight.w500,
                               color: isSelected
                                   ? Colors.white
-                                  : (isDark
-                                      ? AppColors.textPrimaryDark
-                                      : AppColors.textPrimaryLight),
+                                  : (Theme.of(context).colorScheme.onSurface),
                             ),
                           ),
                         ],
@@ -503,24 +495,24 @@ class _NotificationSettingsScreenState
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.notifications_off_outlined,
-                size: 56, color: Colors.grey.shade400),
-            const SizedBox(height: 16),
+                size: 56, color: Theme.of(context).colorScheme.outlineVariant),
+            SizedBox(height: 16),
             Text(
               'No notification categories available',
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: AppColors.textPrimaryLight,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Text(
               'No notification categories available for your role.',
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 fontSize: 13,
-                color: AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],

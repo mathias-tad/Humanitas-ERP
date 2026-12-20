@@ -146,11 +146,11 @@ export function VersionHistory({ jobId, currentVersion, onRestore }: VersionHist
     ];
 
     return (
-        <div className="border rounded-lg bg-slate-50 overflow-hidden">
+        <div className="border rounded-lg bg-muted overflow-hidden">
             {/* Header */}
-            <div className="bg-slate-100 border-b px-4 py-2 flex items-center justify-between">
+            <div className="bg-muted border-b px-4 py-2 flex items-center justify-between">
                 <h4 className="font-semibold text-sm flex items-center gap-2">
-                    <History className="h-4 w-4 text-slate-500" />
+                    <History className="h-4 w-4 text-muted-foreground" />
                     {diffMode ? "Compare Versions" : "Version History"}
                 </h4>
                 <div className="flex gap-1">
@@ -177,7 +177,7 @@ export function VersionHistory({ jobId, currentVersion, onRestore }: VersionHist
                         <div className="flex-1">
                             <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">From</label>
                             <select
-                                className="w-full mt-0.5 rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                                className="w-full mt-0.5 rounded border border-border bg-card px-2 py-1.5 text-xs"
                                 value={diffA ?? ""}
                                 onChange={e => { setDiffA(Number(e.target.value)); setDiffDataA(null); setDiffDataB(null); }}
                             >
@@ -191,7 +191,7 @@ export function VersionHistory({ jobId, currentVersion, onRestore }: VersionHist
                         <div className="flex-1">
                             <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">To</label>
                             <select
-                                className="w-full mt-0.5 rounded border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                                className="w-full mt-0.5 rounded border border-border bg-card px-2 py-1.5 text-xs"
                                 value={diffB ?? ""}
                                 onChange={e => { setDiffB(Number(e.target.value)); setDiffDataA(null); setDiffDataB(null); }}
                             >
@@ -218,13 +218,13 @@ export function VersionHistory({ jobId, currentVersion, onRestore }: VersionHist
                         <div className="mt-3 space-y-2 text-xs">
                             {/* Summary */}
                             <div className="flex gap-2 text-center">
-                                <div className="flex-1 bg-white rounded border p-2">
+                                <div className="flex-1 bg-card rounded border p-2">
                                     <p className="text-muted-foreground">v{diffA}</p>
                                     <p className="font-bold text-lg">{diff.questionCountA}</p>
                                     <p className="text-muted-foreground">questions</p>
                                 </div>
                                 <div className="flex items-center text-muted-foreground">→</div>
-                                <div className="flex-1 bg-white rounded border p-2">
+                                <div className="flex-1 bg-card rounded border p-2">
                                     <p className="text-muted-foreground">v{diffB}</p>
                                     <p className="font-bold text-lg">{diff.questionCountB}</p>
                                     <p className="text-muted-foreground">questions</p>
@@ -239,12 +239,12 @@ export function VersionHistory({ jobId, currentVersion, onRestore }: VersionHist
                             {/* Added */}
                             {diff.added.length > 0 && (
                                 <div>
-                                    <p className="font-semibold text-green-700 flex items-center gap-1 mb-1">
+                                    <p className="font-semibold text-success-foreground flex items-center gap-1 mb-1">
                                         <Plus className="h-3 w-3" /> Added ({diff.added.length})
                                     </p>
                                     {diff.added.map(q => (
-                                        <div key={q.id} className="flex items-center gap-2 py-1 px-2 rounded bg-green-50 border border-green-100 mb-1">
-                                            <span className="bg-green-100 text-green-700 px-1.5 py-0.5 rounded text-[10px] font-mono">{q.type}</span>
+                                        <div key={q.id} className="flex items-center gap-2 py-1 px-2 rounded bg-success-surface border border-success/20 mb-1">
+                                            <span className="bg-success-surface text-success-foreground px-1.5 py-0.5 rounded text-[10px] font-mono">{q.type}</span>
                                             <span className="truncate">{q.label}</span>
                                         </div>
                                     ))}
@@ -254,12 +254,12 @@ export function VersionHistory({ jobId, currentVersion, onRestore }: VersionHist
                             {/* Removed */}
                             {diff.removed.length > 0 && (
                                 <div>
-                                    <p className="font-semibold text-red-700 flex items-center gap-1 mb-1">
+                                    <p className="font-semibold text-destructive flex items-center gap-1 mb-1">
                                         <Minus className="h-3 w-3" /> Removed ({diff.removed.length})
                                     </p>
                                     {diff.removed.map(q => (
-                                        <div key={q.id} className="flex items-center gap-2 py-1 px-2 rounded bg-red-50 border border-red-100 mb-1">
-                                            <span className="bg-red-100 text-red-700 px-1.5 py-0.5 rounded text-[10px] font-mono">{q.type}</span>
+                                        <div key={q.id} className="flex items-center gap-2 py-1 px-2 rounded bg-destructive-surface border border-destructive/20 mb-1">
+                                            <span className="bg-destructive-surface text-destructive px-1.5 py-0.5 rounded text-[10px] font-mono">{q.type}</span>
                                             <span className="truncate line-through">{q.label}</span>
                                         </div>
                                     ))}
@@ -269,17 +269,17 @@ export function VersionHistory({ jobId, currentVersion, onRestore }: VersionHist
                             {/* Changed */}
                             {diff.changed.length > 0 && (
                                 <div>
-                                    <p className="font-semibold text-amber-700 flex items-center gap-1 mb-1">
+                                    <p className="font-semibold text-warning-foreground flex items-center gap-1 mb-1">
                                         <Pencil className="h-3 w-3" /> Changed ({diff.changed.length})
                                     </p>
                                     {diff.changed.map(q => (
-                                        <div key={q.id} className="py-1 px-2 rounded bg-amber-50 border border-amber-100 mb-1">
+                                        <div key={q.id} className="py-1 px-2 rounded bg-warning-surface border border-warning/20 mb-1">
                                             <div className="flex items-center gap-2">
-                                                <span className="bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded text-[10px] font-mono">{q.type}</span>
-                                                <span className="text-red-600 line-through truncate">{q.oldLabel}</span>
+                                                <span className="bg-warning-surface text-warning-foreground px-1.5 py-0.5 rounded text-[10px] font-mono">{q.type}</span>
+                                                <span className="text-destructive line-through truncate">{q.oldLabel}</span>
                                             </div>
                                             <div className="flex items-center gap-2 mt-0.5 pl-[calc(0.375rem+var(--spacing)*3.5)]">
-                                                <span className="text-green-700 truncate">→ {q.newLabel}</span>
+                                                <span className="text-success-foreground truncate">→ {q.newLabel}</span>
                                             </div>
                                         </div>
                                     ))}
@@ -291,8 +291,8 @@ export function VersionHistory({ jobId, currentVersion, onRestore }: VersionHist
             ) : (
                 /* ─── TIMELINE MODE ─── */
                 <div className="p-3 max-h-60 overflow-y-auto">
-                    <div className="flex items-start gap-3 mb-4 opacity-50 relative pb-4 before:absolute before:inset-y-0 before:left-[11px] before:w-px before:bg-slate-300">
-                        <div className="bg-primary/20 p-1.5 rounded-full relative z-10 bg-white">
+                    <div className="flex items-start gap-3 mb-4 opacity-50 relative pb-4 before:absolute before:inset-y-0 before:left-[11px] before:w-px before:bg-border">
+                        <div className="bg-primary/20 p-1.5 rounded-full relative z-10 bg-card">
                             <div className="bg-primary h-2 w-2 rounded-full ring-4 ring-primary/20" />
                         </div>
                         <div className="pt-0.5">
@@ -309,10 +309,10 @@ export function VersionHistory({ jobId, currentVersion, onRestore }: VersionHist
                         history.map((item, i) => (
                             <div
                                 key={item.version}
-                                className={`flex items-start gap-3 relative pb-4 ${i !== history.length - 1 ? "before:absolute before:inset-y-0 before:left-[11px] before:w-px before:bg-slate-300" : ""}`}
+                                className={`flex items-start gap-3 relative pb-4 ${i !== history.length - 1 ? "before:absolute before:inset-y-0 before:left-[11px] before:w-px before:bg-border" : ""}`}
                             >
-                                <div className="bg-slate-200 p-1.5 rounded-full relative z-10 bg-white">
-                                    <div className="bg-slate-400 h-2 w-2 rounded-full ring-4 ring-slate-100" />
+                                <div className="bg-muted p-1.5 rounded-full relative z-10 bg-card">
+                                    <div className="bg-muted-foreground h-2 w-2 rounded-full ring-4 ring-muted" />
                                 </div>
                                 <div className="pt-0.5 w-full pr-2">
                                     <div className="flex justify-between items-start">
@@ -331,7 +331,7 @@ export function VersionHistory({ jobId, currentVersion, onRestore }: VersionHist
                                         <Button
                                             variant="ghost"
                                             size="sm"
-                                            className="h-7 px-2 text-xs hover:bg-slate-200"
+                                            className="h-7 px-2 text-xs hover:bg-muted"
                                             onClick={() => handleRestore(item.version)}
                                         >
                                             <RotateCcw className="h-3 w-3 mr-1" /> Restore

@@ -127,7 +127,7 @@ function TerminalsTab({ canEdit }: { canEdit: boolean }) {
       {!isLoading && (
         <div className="rounded-lg border">
           <Table>
-            <TableHeader>
+            <TableHeader className="erp-table-header">
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Code</TableHead>
@@ -147,7 +147,7 @@ function TerminalsTab({ canEdit }: { canEdit: boolean }) {
                 </TableRow>
               )}
               {configs?.map((c) => (
-                <TableRow key={c.id}>
+                <TableRow key={c.id} className="erp-table-row">
                   <TableCell className="font-medium">{c.name}</TableCell>
                   <TableCell>{c.code}</TableCell>
                   <TableCell>{c.warehouse_name || '—'}</TableCell>
@@ -342,7 +342,7 @@ function PaymentMethodsTab({ canEdit }: { canEdit: boolean }) {
       {!isLoading && (
         <div className="rounded-lg border">
           <Table>
-            <TableHeader>
+            <TableHeader className="erp-table-header">
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Type</TableHead>
@@ -360,7 +360,7 @@ function PaymentMethodsTab({ canEdit }: { canEdit: boolean }) {
                 </TableRow>
               )}
               {methods?.map((m) => (
-                <TableRow key={m.id}>
+                <TableRow key={m.id} className="erp-table-row">
                   <TableCell className="font-medium">{m.name}</TableCell>
                   <TableCell className="capitalize">{m.type.replace('_', ' ')}</TableCell>
                   <TableCell>{m.is_cash_count ? 'Yes' : 'No'}</TableCell>
@@ -495,7 +495,7 @@ function CategoriesTab({ canEdit }: { canEdit: boolean }) {
       {!isLoading && (
         <div className="rounded-lg border">
           <Table>
-            <TableHeader>
+            <TableHeader className="erp-table-header">
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Parent</TableHead>
@@ -513,7 +513,7 @@ function CategoriesTab({ canEdit }: { canEdit: boolean }) {
                 </TableRow>
               )}
               {categories?.map((c) => (
-                <TableRow key={c.id}>
+                <TableRow key={c.id} className="erp-table-row">
                   <TableCell className="font-medium">{c.name}</TableCell>
                   <TableCell>{c.parent_id || '—'}</TableCell>
                   <TableCell>

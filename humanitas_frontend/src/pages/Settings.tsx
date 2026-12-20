@@ -79,7 +79,7 @@ export function Settings() {
                 onClick={() => navigate('/hr/settings')}
                 className="h-8 gap-1.5 text-xs font-semibold"
               >
-                <Briefcase className="h-3.5 w-3.5 text-blue-600" />
+                <Briefcase className="h-3.5 w-3.5 text-primary" />
                 <span>HR Settings</span>
                 <ExternalLink className="h-3 w-3 opacity-60" />
               </Button>
@@ -91,7 +91,7 @@ export function Settings() {
                 onClick={() => navigate('/pms/settings')}
                 className="h-8 gap-1.5 text-xs font-semibold"
               >
-                <FolderKanban className="h-3.5 w-3.5 text-indigo-600" />
+                <FolderKanban className="h-3.5 w-3.5 text-primary" />
                 <span>PMS Settings</span>
                 <ExternalLink className="h-3 w-3 opacity-60" />
               </Button>

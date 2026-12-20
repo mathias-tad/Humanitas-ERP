@@ -112,7 +112,7 @@ export function CorrectionLogDialog({ open, onOpenChange }: CorrectionLogsModalP
 
                 <div className="rounded-md border">
                     <Table>
-                        <TableHeader>
+                        <TableHeader className="erp-table-header">
                             <TableRow>
                                 <TableHead>Date</TableHead>
                                 <TableHead>Employee</TableHead>
@@ -136,7 +136,7 @@ export function CorrectionLogDialog({ open, onOpenChange }: CorrectionLogsModalP
                                 </TableRow>
                             ) : (
                                 logs.map((log) => (
-                                    <TableRow key={log.id}>
+                                    <TableRow key={log.id} className="erp-table-row">
                                         <TableCell>{formatLogTime(log.corrected_at)}</TableCell>
                                         <TableCell>{log.target_user_name}</TableCell>
                                         <TableCell className="max-w-[300px] break-words">

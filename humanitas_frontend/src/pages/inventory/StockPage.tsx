@@ -128,7 +128,7 @@ export default function StockPage() {
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Product</TableHead>
               <TableHead>Warehouse</TableHead>
@@ -143,7 +143,7 @@ export default function StockPage() {
           </TableHeader>
           <TableBody>
             {stock.rows.map((r) => (
-              <TableRow key={r.id} className="cursor-pointer" tabIndex={0}
+              <TableRow key={r.id} className="erp-table-row cursor-pointer" tabIndex={0}
                 onClick={() => drawer.open({ type: 'product', mode: 'edit', id: r.product_id, title: 'Product' })}
                 onKeyDown={(e) => e.key === 'Enter' && drawer.open({ type: 'product', mode: 'edit', id: r.product_id, title: 'Product' })}>
                 <TableCell>

@@ -18,15 +18,15 @@ import {
 } from '@/hooks/useWithholdingCertificates';
 
 const STATE_STYLE: Record<CertState, string> = {
-  draft: 'bg-slate-500/10 text-slate-700 border-slate-500/20',
-  confirmed: 'bg-blue-500/10 text-blue-700 border-blue-500/20',
-  sent: 'bg-amber-500/10 text-amber-700 border-amber-500/20',
+  draft: 'bg-muted-foreground/10 text-foreground border-border/20',
+  confirmed: 'bg-primary/10 text-primary border-primary/20',
+  sent: 'bg-warning/10 text-warning-foreground border-warning/20',
   cancelled: 'bg-rose-500/10 text-rose-700 border-rose-500/20',
 };
 
 const EIMS_STYLE: Record<CertEimsStatus, string> = {
-  draft: 'bg-slate-500/10 text-slate-600', ready: 'bg-sky-500/10 text-sky-700',
-  pending: 'bg-amber-500/10 text-amber-700', queued: 'bg-amber-500/10 text-amber-700',
+  draft: 'bg-muted-foreground/10 text-muted-foreground', ready: 'bg-sky-500/10 text-sky-700',
+  pending: 'bg-warning/10 text-warning-foreground', queued: 'bg-warning/10 text-warning-foreground',
   registered: 'bg-emerald-500/10 text-emerald-700', refused: 'bg-rose-500/10 text-rose-700',
   failed: 'bg-rose-500/10 text-rose-700',
 };
@@ -102,7 +102,7 @@ export default function WithholdingCertificatesPage() {
 
       <div className="rounded-md border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Number</TableHead>
               <TableHead>Date</TableHead>
@@ -121,7 +121,7 @@ export default function WithholdingCertificatesPage() {
               <TableRow><TableCell colSpan={10} className="text-center py-8"><Loader2 className="inline animate-spin h-5 w-5" /></TableCell></TableRow>
             )}
             {list.data?.pages.flatMap((p) => p.data).map((c) => (
-              <TableRow key={c.id} className="cursor-pointer hover:bg-muted/50"
+              <TableRow key={c.id} className="erp-table-row cursor-pointer"
                 onClick={() => navigate(`/invoicing/withholding-certificates/${c.id}`)}>
                 <TableCell className="font-medium">{c.certificate_number || '—'}</TableCell>
                 <TableCell>{day(c.certificate_date)}</TableCell>

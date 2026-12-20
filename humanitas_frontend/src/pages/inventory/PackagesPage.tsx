@@ -88,7 +88,7 @@ export default function PackagesPage() {
       </div>
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Package</TableHead><TableHead>Type</TableHead><TableHead>Where</TableHead>
               <TableHead className="text-right">Products</TableHead><TableHead className="text-right">Units</TableHead>
@@ -96,7 +96,7 @@ export default function PackagesPage() {
           </TableHeader>
           <TableBody>
             {(list.data?.data ?? []).map((p) => (
-              <TableRow key={p.id} className="cursor-pointer" tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => e.key === 'Enter' && setOpenId(p.id)}>
+              <TableRow key={p.id} className="erp-table-row cursor-pointer" tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => e.key === 'Enter' && setOpenId(p.id)}>
                 <TableCell className="font-medium">{p.name}</TableCell>
                 <TableCell>{PACKAGE_TYPE_LABELS[p.package_type] ?? p.package_type}</TableCell>
                 <TableCell className="text-xs">{p.location_code ? `${p.location_code}${p.warehouse_name ? ` · ${p.warehouse_name}` : ''}` : <Badge variant="outline">Empty</Badge>}</TableCell>
@@ -186,16 +186,16 @@ function PackageDialog({ id, onClose }: { id: string; onClose: () => void }) {
         {p && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              {packageLine(p)}{p.state === 'split' && <span className="text-amber-600"> · split over several locations</span>}
+              {packageLine(p)}{p.state === 'split' && <span className="text-warning-foreground"> · split over several locations</span>}
             </p>
             {mode === 'view' && (
               <>
                 <div className="rounded-md border">
                   <Table>
-                    <TableHeader><TableRow><TableHead>Product</TableHead><TableHead>Lot / serial</TableHead><TableHead>Where</TableHead><TableHead className="text-right">Quantity</TableHead></TableRow></TableHeader>
+                    <TableHeader className="erp-table-header"><TableRow><TableHead>Product</TableHead><TableHead>Lot / serial</TableHead><TableHead>Where</TableHead><TableHead className="text-right">Quantity</TableHead></TableRow></TableHeader>
                     <TableBody>
                       {p.contents.map((c) => (
-                        <TableRow key={`${c.product_id}-${c.lot_id}-${c.location_id}`}>
+                        <TableRow key={`${c.product_id}-${c.lot_id}-${c.location_id}`} className="erp-table-row">
                           <TableCell>{c.product_name}{c.sku ? <span className="text-xs text-muted-foreground"> · {c.sku}</span> : null}</TableCell>
                           <TableCell className="text-xs">{c.lot_name ?? '—'}{c.expiry_date ? ` (exp. ${c.expiry_date.slice(0, 10)})` : ''}</TableCell>
                           <TableCell className="text-xs">{c.location_code}</TableCell>
@@ -259,10 +259,10 @@ function PackForm({ locationId, busy, onPack, onCancel }: { locationId: string |
       {loc && (
         <div className="max-h-64 overflow-y-auto rounded-md border">
           <Table>
-            <TableHeader><TableRow><TableHead>Loose stock here</TableHead><TableHead className="text-right">Have</TableHead><TableHead className="w-28 text-right">Pack</TableHead></TableRow></TableHeader>
+            <TableHeader className="erp-table-header"><TableRow><TableHead>Loose stock here</TableHead><TableHead className="text-right">Have</TableHead><TableHead className="w-28 text-right">Pack</TableHead></TableRow></TableHeader>
             <TableBody>
               {loose.map((r) => (
-                <TableRow key={r.id}>
+                <TableRow key={r.id} className="erp-table-row">
                   <TableCell>{r.product_name}{r.lot_name ? <span className="text-xs text-muted-foreground"> · {r.lot_name}</span> : null}</TableCell>
                   <TableCell className="text-right tabular-nums">{qty(r.quantity)}</TableCell>
                   <TableCell className="text-right">

@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/product_extras_models.dart';
 import '../models/product_models.dart';
@@ -172,9 +171,9 @@ class _ProductMediaViewState extends ConsumerState<ProductMediaView> {
             for (final f in files)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.description_outlined),
+                leading: Icon(Icons.description_outlined),
                 title: Text(f.label),
-                subtitle: Text(f.sizeText, style: const TextStyle(color: AppColors.textSecondaryLight)),
+                subtitle: Text(f.sizeText, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 trailing: const Icon(Icons.link),
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: repo.mediaUrl(f.filePath)));

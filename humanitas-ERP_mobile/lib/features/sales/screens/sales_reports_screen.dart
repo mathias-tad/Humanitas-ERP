@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/printing/print_format.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
@@ -100,11 +100,11 @@ class _TrendsTab extends ConsumerWidget {
               _StatCard(label: 'Current', value: money(d.currentRevenue)),
               const SizedBox(width: 8),
               _StatCard(label: 'Previous', value: money(d.previousRevenue)),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               _StatCard(
                 label: 'Growth',
                 value: '${d.growthPercent > 0 ? '+' : ''}${d.growthPercent}%',
-                color: d.growthPercent < 0 ? AppColors.error : AppColors.success,
+                color: d.growthPercent < 0 ? Theme.of(context).colorScheme.error : AppColors.success,
               ),
             ],
           ),
@@ -121,10 +121,10 @@ class _TrendsTab extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(money(r.revenue), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(money(r.revenue), style: TextStyle(fontWeight: FontWeight.w600)),
                       Text(
                         '${r.growthPercent > 0 ? '+' : ''}${r.growthPercent}%',
-                        style: TextStyle(fontSize: 11, color: r.growthPercent < 0 ? AppColors.error : AppColors.success),
+                        style: TextStyle(fontSize: 11, color: r.growthPercent < 0 ? Theme.of(context).colorScheme.error : AppColors.success),
                       ),
                     ],
                   ),
@@ -183,8 +183,8 @@ class _AgedTab extends ConsumerWidget {
           Row(
             children: [
               _StatCard(label: 'Total due', value: money(d.total)),
-              const SizedBox(width: 8),
-              _StatCard(label: '90+ days', value: money(d.d90PlusTotal), color: d.d90PlusTotal > 0 ? AppColors.error : null),
+              SizedBox(width: 8),
+              _StatCard(label: '90+ days', value: money(d.d90PlusTotal), color: d.d90PlusTotal > 0 ? Theme.of(context).colorScheme.error : null),
             ],
           ),
           const SizedBox(height: 12),
@@ -215,7 +215,7 @@ class _TopTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final q = ref.watch(salesTopProvider);
     return q.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => Center(child: CircularProgressIndicator()),
       error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(salesTopProvider)),
       data: (d) => ListView(
         padding: const EdgeInsets.all(12),
@@ -228,7 +228,7 @@ class _TopTab extends ConsumerWidget {
               subtitle: Text('${c.orderCount} orders'),
               trailing: Text(money(c.revenue), style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           Text('Top products', style: Theme.of(context).textTheme.titleSmall),
           for (final p in d.products)
             ListTile(
@@ -237,7 +237,7 @@ class _TopTab extends ConsumerWidget {
               subtitle: Text('Qty ${p.quantity}${p.marginPercent != null ? ' · Margin ${p.marginPercent}%' : ''}'),
               trailing: Text(money(p.revenue), style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           Text('By region / city', style: Theme.of(context).textTheme.titleSmall),
           for (final g in d.regions)
             ListTile(

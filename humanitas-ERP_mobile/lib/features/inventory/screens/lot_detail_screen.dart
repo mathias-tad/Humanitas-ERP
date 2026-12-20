@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/lot_models.dart';
@@ -128,11 +128,11 @@ class _LotBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = detail.lot;
-    final statusColor = l.isBlocked ? AppColors.error : (l.needsAttention ? AppColors.warning : AppColors.success);
+    final statusColor = l.isBlocked ? Theme.of(context).colorScheme.error : (l.needsAttention ? AppColors.warning : AppColors.success);
     Widget row(String label, String? value) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
-            SizedBox(width: 110, child: Text(label, style: const TextStyle(color: AppColors.textSecondaryLight))),
+            SizedBox(width: 110, child: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
             Expanded(child: Text(value ?? '—')),
           ]),
         );
@@ -153,7 +153,7 @@ class _LotBody extends StatelessWidget {
         if (l.qualityNote != null && l.qualityState != 'available')
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(l.qualityNote!, style: const TextStyle(color: AppColors.error)),
+            child: Text(l.qualityNote!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

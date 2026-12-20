@@ -46,16 +46,16 @@ export const DelegationBanner: React.FC = () => {
       <div
         className={`border-b px-4 py-2 flex items-center justify-between text-xs sm:text-sm animate-in fade-in slide-in-from-top-1 duration-200 ${
           isActing
-            ? "bg-gradient-to-r from-indigo-500/15 via-indigo-500/10 to-primary/5 border-indigo-500/30 text-indigo-950 dark:text-indigo-200"
-            : "bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-primary/5 border-amber-500/30 text-amber-950 dark:text-amber-200"
+            ? "bg-gradient-to-r from-primary/15 via-primary/10 to-primary/5 border-primary/30 text-primary dark:text-primary/60"
+            : "bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-primary/5 border-warning/30 text-warning-foreground dark:text-warning-foreground/60"
         }`}
       >
         <div className="flex items-center gap-2.5 overflow-hidden">
           <div
             className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0 ${
               isActing
-                ? "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
-                : "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                ? "bg-primary/20 text-primary"
+                : "bg-warning/20 text-warning-foreground dark:text-warning-foreground/70"
             }`}
           >
             {isActing ? <Briefcase className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
@@ -84,8 +84,8 @@ export const DelegationBanner: React.FC = () => {
             variant="outline"
             className={`h-6 px-2.5 text-xs ${
               isActing
-                ? "border-indigo-500/40 text-indigo-950 dark:text-indigo-200 hover:bg-indigo-500/15"
-                : "border-amber-500/40 text-amber-950 dark:text-amber-200 hover:bg-amber-500/15"
+                ? "border-primary/40 text-primary dark:text-primary/60 hover:bg-primary/15"
+                : "border-warning/40 text-warning-foreground dark:text-warning-foreground/60 hover:bg-warning/15"
             }`}
             onClick={() => setIsModalOpen(true)}
           >

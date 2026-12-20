@@ -362,22 +362,22 @@ export default function MySchedule() {
       value: timecardRecords.filter((r) => r.status === "Late").length.toString(),
       total: timecardRecords.length.toString(),
       icon: Clock,
-      color: "text-amber-500",
-      bg: "bg-amber-500/10",
+      color: "text-warning-foreground",
+      bg: "bg-warning/10",
     },
     {
       title: "In Progress",
       value: inProgressCount.toString(),
       icon: Timer,
-      color: "text-purple-500",
-      bg: "bg-purple-500/10",
+      color: "text-primary",
+      bg: "bg-primary/10",
     },
     {
       title: "Total Records",
       value: timecardRecords.length.toString(),
       icon: CalendarIcon,
-      color: "text-blue-500",
-      bg: "bg-blue-500/10",
+      color: "text-primary",
+      bg: "bg-primary/10",
     },
   ];
 
@@ -446,7 +446,7 @@ export default function MySchedule() {
           </h1>
           <div className="flex items-center gap-2">
             <Link to="/attendance/clock-in">
-              <Button size="sm" className="h-8 px-3 text-xs font-bold gold-gradient text-slate-950">
+              <Button size="sm" className="h-8 px-3 text-xs font-bold gold-gradient text-foreground">
                 <LogIn className="h-3.5 w-3.5 mr-1" />
                 Clock In
               </Button>
@@ -460,7 +460,7 @@ export default function MySchedule() {
             onClick={() => handleTabChange("schedule")}
             className={`pb-2.5 transition-colors relative whitespace-nowrap ${
               activeTab === "schedule"
-                ? "text-blue-600 dark:text-blue-400 font-bold border-b-2 border-blue-600 dark:border-blue-400"
+                ? "text-primary dark:text-primary/80 font-bold border-b-2 border-primary"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -470,7 +470,7 @@ export default function MySchedule() {
             onClick={() => handleTabChange("timecard")}
             className={`pb-2.5 transition-colors relative whitespace-nowrap ${
               activeTab === "timecard"
-                ? "text-blue-600 dark:text-blue-400 font-bold border-b-2 border-blue-600 dark:border-blue-400"
+                ? "text-primary dark:text-primary/80 font-bold border-b-2 border-primary"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -542,7 +542,7 @@ export default function MySchedule() {
             {/* Day Cells Grid */}
             {isLoading ? (
               <div className="flex flex-col items-center justify-center py-20 gap-2">
-                <Loader2 className="h-7 w-7 animate-spin text-blue-500" />
+                <Loader2 className="h-7 w-7 animate-spin text-primary" />
                 <span className="text-xs text-muted-foreground">Loading schedule...</span>
               </div>
             ) : (
@@ -586,7 +586,7 @@ export default function MySchedule() {
 
                   // Selected day indicator (prominent gold / amber border ring)
                   if (isSelectedDate) {
-                    cellClasses += "ring-2 ring-amber-500 ring-offset-1 z-10 font-black shadow-md ";
+                    cellClasses += "ring-2 ring-warning ring-offset-1 z-10 font-black shadow-md ";
                   }
 
                   return (
@@ -603,7 +603,7 @@ export default function MySchedule() {
                             visual?.type === "punches" || visual?.type === "attention"
                               ? "text-white"
                               : isCurDay
-                              ? "text-blue-600 dark:text-blue-400 font-black"
+                              ? "text-primary dark:text-primary/80 font-black"
                               : "text-foreground"
                           }`}
                         >
@@ -623,7 +623,7 @@ export default function MySchedule() {
                             className={`w-1.5 h-1.5 rounded-full ${
                               visual?.type === "punches" || visual?.type === "attention"
                                 ? "bg-white"
-                                : "bg-blue-600 dark:bg-blue-400"
+                                : "bg-primary"
                             }`}
                             title="Payday"
                           />
@@ -662,7 +662,7 @@ export default function MySchedule() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0" />
+              <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
               <span className="font-medium text-foreground">Payday</span>
             </div>
           </div>
@@ -694,7 +694,7 @@ export default function MySchedule() {
                   setPunchType(selectedDayRecord?.actual_in && !selectedDayRecord?.actual_out ? "out" : "in");
                   setIsMissedPunchOpen(true);
                 }}
-                className="text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+                className="text-xs sm:text-sm font-semibold text-primary dark:text-primary/80 hover:underline flex items-center gap-1"
               >
                 <span>Missed a punch?</span>
               </button>
@@ -710,10 +710,10 @@ export default function MySchedule() {
               <div className="pt-2">
                 {hasPunchesForSelected ? (
                   /* Vertical Punch Timeline matching screenshot */
-                  <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-blue-500">
+                  <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-primary/100">
                     {/* IN Punch */}
                     <div className="relative">
-                      <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-blue-600 ring-4 ring-blue-100 dark:ring-blue-900" />
+                      <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-primary ring-4 ring-primary/20" />
                       <div className="flex items-center justify-between">
                         <div>
                           <span className="text-xs font-bold text-foreground uppercase tracking-wide block">
@@ -744,7 +744,7 @@ export default function MySchedule() {
 
                     {/* OUT Punch */}
                     <div className="relative">
-                      <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-blue-600 ring-4 ring-blue-100 dark:ring-blue-900" />
+                      <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-primary ring-4 ring-primary/20" />
                       <div className="flex items-center justify-between">
                         <div>
                           <span className="text-xs font-bold text-foreground uppercase tracking-wide block">
@@ -778,7 +778,7 @@ export default function MySchedule() {
                 ) : (
                   /* 0 Punches State matching Screenshot 2 */
                   <div className="text-center py-8 space-y-3">
-                    <div className="w-14 h-14 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center mx-auto border border-blue-500/20">
+                    <div className="w-14 h-14 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto border border-primary/20">
                       <Clock className="h-7 w-7" />
                     </div>
                     <div>
@@ -837,7 +837,7 @@ export default function MySchedule() {
                   variant="outline"
                   size="sm"
                   onClick={() => setIsLateReportOpen(true)}
-                  className="h-8 text-xs font-medium text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10"
+                  className="h-8 text-xs font-medium text-warning-foreground dark:text-warning-foreground border-warning/30 hover:bg-warning/10"
                 >
                   <AlertCircle className="h-3.5 w-3.5 mr-1" />
                   My Late Report
@@ -909,7 +909,7 @@ export default function MySchedule() {
               ) : (
                 <div className="overflow-x-auto">
                   <Table>
-                    <TableHeader>
+                    <TableHeader className="erp-table-header">
                       <TableRow className="border-border hover:bg-transparent">
                         <TableHead className="text-xs font-bold w-[140px]">Date</TableHead>
                         <TableHead className="text-xs font-bold">Scheduled</TableHead>
@@ -925,7 +925,7 @@ export default function MySchedule() {
                       {timecardRecords.map((record) => {
                         const statusDisplay = record.actual_in && !record.actual_out ? "In Progress" : record.status;
                         return (
-                          <TableRow key={record.id} className="border-border hover:bg-surface-1/40">
+                          <TableRow key={record.id} className="erp-table-row border-border hover:bg-surface-1/40">
                             <TableCell className="font-semibold text-xs text-foreground">
                               <div className="flex items-center gap-1.5">
                                 <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
@@ -934,7 +934,7 @@ export default function MySchedule() {
                                   <TooltipProvider>
                                     <Tooltip>
                                       <TooltipTrigger asChild>
-                                        <Badge variant="outline" className="text-[9px] h-4 px-1 border-amber-500 text-amber-600 cursor-help">
+                                        <Badge variant="outline" className="text-[9px] h-4 px-1 border-warning text-warning-foreground cursor-help">
                                           Edited
                                         </Badge>
                                       </TooltipTrigger>
@@ -957,7 +957,7 @@ export default function MySchedule() {
                                 : "-"}
                             </TableCell>
                             <TableCell className="text-xs font-medium text-foreground">
-                              <span className={record.status === "Late" ? "text-amber-500 font-bold" : ""}>
+                              <span className={record.status === "Late" ? "text-warning-foreground font-bold" : ""}>
                                 {formatInTimeZone(record.actual_in, tenantTimezone) || "-"}
                               </span>
                             </TableCell>
@@ -977,11 +977,11 @@ export default function MySchedule() {
                                   statusDisplay === "Present"
                                     ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                                     : statusDisplay === "Late"
-                                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                                    ? "bg-warning/10 text-warning-foreground dark:text-warning-foreground border-warning/30"
                                     : statusDisplay === "Absent"
                                     ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
                                     : statusDisplay === "In Progress"
-                                    ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30"
+                                    ? "bg-primary/10 text-primary border-primary/30"
                                     : "bg-surface-2 text-foreground border-border"
                                 }`}
                               >
@@ -990,12 +990,12 @@ export default function MySchedule() {
                             </TableCell>
                             <TableCell>
                               {record.clock_method === "biometric" ? (
-                                <Badge variant="outline" className="gap-1 font-mono text-[10px] bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30">
+                                <Badge variant="outline" className="gap-1 font-mono text-[10px] bg-primary/10 text-primary border-primary/30">
                                   <Fingerprint className="h-3 w-3" />
                                   {record.device_name || "Biometric"}
                                 </Badge>
                               ) : record.clock_method === "qr_code" || record.clock_method === "qr" ? (
-                                <Badge variant="outline" className="gap-1 font-mono text-[10px] bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30">
+                                <Badge variant="outline" className="gap-1 font-mono text-[10px] bg-primary/10 text-primary dark:text-primary/80 border-primary/30">
                                   <QrCode className="h-3 w-3" />
                                   QR Scan
                                 </Badge>
@@ -1108,7 +1108,7 @@ export default function MySchedule() {
               size="sm"
               onClick={handleMissedPunchSubmit}
               disabled={isSubmittingPunch || !punchReason.trim()}
-              className="gold-gradient text-slate-950 font-bold"
+              className="gold-gradient text-foreground font-bold"
             >
               {isSubmittingPunch ? "Submitting..." : "Submit for Approval"}
             </Button>

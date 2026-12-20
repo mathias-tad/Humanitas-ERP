@@ -210,15 +210,15 @@ export default function OrgChart() {
 
   // Color generator for department badge
   const getDeptColor = (dept?: string) => {
-    if (!dept) return 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
+    if (!dept) return 'bg-muted text-foreground dark:bg-foreground dark:text-muted-foreground';
     const hash = dept.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
     const colors = [
-      'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-      'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
-      'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-200 dark:border-purple-800',
-      'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-      'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-200 dark:border-amber-800',
-      'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+      'bg-primary/10 text-primary dark:text-primary/70 border-primary/20',
+      'bg-primary/10 text-primary border-primary/20',
+      'bg-primary/10 text-primary dark:text-primary/70 border-primary/20',
+      'bg-success-surface text-success-foreground border-success/20',
+      'bg-warning-surface text-warning-foreground border-warning/20',
+      'bg-destructive-surface text-destructive border-destructive/20',
     ];
     return colors[hash % colors.length];
   };
@@ -247,7 +247,7 @@ export default function OrgChart() {
           onClick={() => handleSelectEmployee(node)}
           className={`relative group cursor-pointer w-64 bg-card rounded-xl border p-4 shadow-sm hover:shadow-md transition-all duration-200 ${
             isMatched
-              ? 'ring-2 ring-blue-500 border-blue-500 shadow-blue-100 dark:shadow-blue-950'
+              ? 'ring-2 ring-primary border-primary shadow-blue-100 dark:shadow-blue-950'
               : 'border-border hover:border-primary/50'
           }`}
         >
@@ -255,10 +255,10 @@ export default function OrgChart() {
           <div
             className={`absolute top-0 left-0 right-0 h-1 rounded-t-xl ${
               node.role === 'owner' || node.role === 'admin'
-                ? 'bg-amber-500'
+                ? 'bg-warning'
                 : node.role === 'manager'
-                ? 'bg-blue-600'
-                : 'bg-emerald-500'
+                ? 'bg-primary'
+                : 'bg-success'
             }`}
           />
 
@@ -272,7 +272,7 @@ export default function OrgChart() {
                   className="w-11 h-11 rounded-full object-cover border border-border"
                 />
               ) : (
-                <div className="w-11 h-11 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-semibold text-sm shadow-inner">
+                <div className="w-11 h-11 rounded-full bg-gradient-to-br from-primary to-primary flex items-center justify-center text-white font-semibold text-sm shadow-inner">
                   {node.full_name
                     .split(' ')
                     .map((n) => n[0])
@@ -532,7 +532,7 @@ export default function OrgChart() {
                   className="w-14 h-14 rounded-full object-cover border-2 border-primary/20"
                 />
               ) : (
-                <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold text-lg flex items-center justify-center">
+                <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-primary to-primary text-white font-bold text-lg flex items-center justify-center">
                   {selectedEmployee.full_name
                     .split(' ')
                     .map((n) => n[0])
@@ -568,7 +568,7 @@ export default function OrgChart() {
               </div>
               {selectedEmployee.phone && (
                 <div className="flex items-center gap-2.5 p-2 rounded-lg bg-background border border-border text-foreground">
-                  <Phone className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <Phone className="w-4 h-4 text-success-foreground flex-shrink-0" />
                   <span>{selectedEmployee.phone}</span>
                 </div>
               )}

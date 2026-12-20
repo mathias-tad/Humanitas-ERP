@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/shift_pattern_model.dart';
 import '../providers/scheduling_provider.dart';
@@ -75,7 +75,7 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
             child: Text('Cancel', style: GoogleFonts.inter()),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text('Remove', style: GoogleFonts.inter(color: Colors.white)),
           ),
@@ -103,7 +103,7 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: $e', style: GoogleFonts.inter()),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -112,7 +112,7 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
 
   // ── Assignment bottom sheet ───────────────────────────────────────────────
 
-  void _showAssignPatternSheet(UserWithAssignmentModel user) {
+  void _showAssignPatternSheet(BuildContext context, UserWithAssignmentModel user) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -130,10 +130,9 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (!_hasAccess()) {
-      return _buildPermissionDenied(isDark);
+      return _buildPermissionDenied();
     }
 
     final authState = ref.watch(authProvider);
@@ -145,9 +144,9 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
     final rosterAsync = ref.watch(rosterUsersProvider);
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
         title: Text(
           'Team Roster & Assignments',
           style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 17),
@@ -175,7 +174,7 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         tooltip: 'Clear',
-                        icon: const Icon(Icons.clear_rounded, size: 18),
+                        icon: Icon(Icons.clear_rounded, size: 18),
                         onPressed: () {
                           _searchController.clear();
                           setState(() => _searchQuery = '');
@@ -183,18 +182,18 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
                       )
                     : null,
                 filled: true,
-                fillColor: isDark ? AppColors.cardDark : Colors.white,
+                fillColor: Theme.of(context).colorScheme.surfaceContainer,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
-                    color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                    color: Theme.of(context).colorScheme.outline,
                   ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
-                    color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                    color: Theme.of(context).colorScheme.outline,
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
@@ -255,13 +254,13 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
                             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                             color: isSelected
                                 ? Colors.white
-                                : (isDark ? Colors.white70 : Colors.black87),
+                                : Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                         selected: isSelected,
                         selectedColor: Theme.of(context).colorScheme.primary,
                         checkmarkColor: Colors.white,
-                        backgroundColor: isDark ? AppColors.cardDark : Colors.grey.shade100,
+                        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                         onSelected: (_) => setState(() => _selectedDept = dept),
                       ),
                     );
@@ -275,24 +274,24 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
           // ── User list ────────────────────────────────────────────────────
           Expanded(
             child: rosterAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => Center(child: CircularProgressIndicator()),
               error: (err, _) => Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                    Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
                     const SizedBox(height: 12),
                     Text(
                       'Failed to load roster',
                       style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 16),
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                     Text(
                       err.toString().replaceAll('Exception: ', ''),
                       textAlign: TextAlign.center,
                       style: GoogleFonts.inter(
                         fontSize: 13,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -326,15 +325,15 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
                         Icon(
                           Icons.people_outline_rounded,
                           size: 56,
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
-                        const SizedBox(height: 12),
+                        SizedBox(height: 12),
                         Text(
                           _searchQuery.isNotEmpty ? 'No users match your search.' : 'No team members found.',
                           style: GoogleFonts.inter(
                             fontWeight: FontWeight.w600,
                             fontSize: 15,
-                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -350,8 +349,7 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (_, index) => _UserRosterCard(
                       user: filtered[index],
-                      isDark: isDark,
-                      onAssign: () => _showAssignPatternSheet(filtered[index]),
+                      onAssign: () => _showAssignPatternSheet(context, filtered[index]),
                       onRemove: filtered[index].patternId != null
                           ? () => _confirmRemove(filtered[index])
                           : null,
@@ -366,9 +364,9 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
     );
   }
 
-  Widget _buildPermissionDenied(bool isDark) {
+  Widget _buildPermissionDenied() {
     return Scaffold(
-      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -378,20 +376,20 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
               Icon(
                 Icons.lock_outline_rounded,
                 size: 64,
-                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               const SizedBox(height: 16),
               Text(
                 'Access Restricted',
                 style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 18),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 'You do not have permission to manage rosters.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -407,13 +405,11 @@ class _AdminRosterScreenState extends ConsumerState<AdminRosterScreen> {
 class _UserRosterCard extends StatelessWidget {
   const _UserRosterCard({
     required this.user,
-    required this.isDark,
     required this.onAssign,
     this.onRemove,
   });
 
   final UserWithAssignmentModel user;
-  final bool isDark;
   final VoidCallback onAssign;
   final VoidCallback? onRemove;
 
@@ -428,11 +424,11 @@ class _UserRosterCard extends StatelessWidget {
         side: BorderSide(
           color: hasPattern
               ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)
-              : (isDark ? AppColors.borderDark : AppColors.borderLight),
+              : (Theme.of(context).colorScheme.outline),
           width: hasPattern ? 1.2 : 0.8,
         ),
       ),
-      color: isDark ? AppColors.cardDark : AppColors.surfaceLight,
+      color: Theme.of(context).colorScheme.surfaceContainer,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
@@ -454,34 +450,34 @@ class _UserRosterCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (user.department != null || user.position != null) ...[
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       [user.position, user.department].whereType<String>().join(' · '),
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   // Pattern badge
                   Row(
                     children: [
                       Icon(
                         hasPattern ? Icons.event_repeat_rounded : Icons.schedule_rounded,
                         size: 13,
-                        color: hasPattern ? Theme.of(context).colorScheme.primary : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                        color: hasPattern ? Theme.of(context).colorScheme.primary : (Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
-                      const SizedBox(width: 4),
+                      SizedBox(width: 4),
                       Flexible(
                         child: Text(
                           hasPattern ? (user.patternName ?? 'Custom Pattern') : 'Standard Schedule',
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
-                            color: hasPattern ? Theme.of(context).colorScheme.primary : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                            color: hasPattern ? Theme.of(context).colorScheme.primary : (Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -498,7 +494,7 @@ class _UserRosterCard extends StatelessWidget {
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppColors.warning.withValues(alpha: 0.15),
+                            color: Colors.amber.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -528,11 +524,11 @@ class _UserRosterCard extends StatelessWidget {
                   onTap: onAssign,
                 ),
                 if (onRemove != null) ...[
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   _ActionIconButton(
                     icon: Icons.remove_circle_outline_rounded,
                     tooltip: 'Remove Assignment',
-                    color: AppColors.error,
+                    color: Theme.of(context).colorScheme.error,
                     onTap: onRemove!,
                   ),
                 ],
@@ -731,7 +727,7 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: $e', style: GoogleFonts.inter()),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -744,14 +740,13 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final patternsAsync = ref.watch(allPatternsProvider);
     final repo = ref.read(schedulingRepositoryProvider);
 
-    final sheetBg = isDark ? AppColors.surfaceDark : Colors.white;
-    final sectionBg = isDark ? AppColors.cardDark : AppColors.backgroundLight;
-    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
-    final secondaryText = isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final sheetBg = Theme.of(context).colorScheme.surfaceContainer;
+    final sectionBg = Theme.of(context).colorScheme.surface;
+    final borderColor = Theme.of(context).colorScheme.outline;
+    final secondaryText = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.92,
@@ -839,11 +834,11 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
                 ),
                 error: (_, _) => Text(
                   'Could not load patterns. Standard Schedule only.',
-                  style: GoogleFonts.inter(fontSize: 12, color: AppColors.error),
+                  style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.error),
                 ),
                 data: (patterns) => DropdownButtonFormField<String?>(
                   initialValue: _selectedPatternId,
-                  decoration: _inputDecoration(isDark: isDark, hint: 'Select a pattern'),
+                  decoration: _inputDecoration(hint: 'Select a pattern'),
                   items: [
                     DropdownMenuItem<String?>(
                       value: null,
@@ -876,7 +871,6 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
                 readOnly: true,
                 onTap: _pickDate,
                 decoration: _inputDecoration(
-                  isDark: isDark,
                   hint: 'YYYY-MM-DD',
                   suffixIcon: const Icon(Icons.calendar_today_rounded, size: 18),
                 ),
@@ -893,7 +887,7 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
                 controller: _weekController,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: _inputDecoration(isDark: isDark, hint: 'e.g. 1'),
+                decoration: _inputDecoration(hint: 'e.g. 1'),
                 validator: (v) {
                   final n = int.tryParse(v ?? '');
                   if (n == null || n < 1) return 'Must be at least 1';
@@ -985,7 +979,7 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
                                 fontWeight: FontWeight.w600,
                                 color: selected
                                     ? Colors.white
-                                    : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                                    : (Theme.of(context).colorScheme.onSurfaceVariant),
                               ),
                             ),
                           ),
@@ -1071,16 +1065,15 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
   }
 
   InputDecoration _inputDecoration({
-    required bool isDark,
     String? hint,
     Widget? suffixIcon,
   }) {
-    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final borderColor = Theme.of(context).colorScheme.outline;
     return InputDecoration(
       hintText: hint,
       hintStyle: GoogleFonts.inter(fontSize: 13),
       filled: true,
-      fillColor: isDark ? AppColors.cardDark : Colors.white,
+      fillColor: Theme.of(context).colorScheme.surfaceContainer,
       suffixIcon: suffixIcon,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
@@ -1097,11 +1090,11 @@ class _AssignPatternSheetState extends ConsumerState<_AssignPatternSheet> {
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.error),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.error),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.error, width: 1.5),
       ),
     );
   }

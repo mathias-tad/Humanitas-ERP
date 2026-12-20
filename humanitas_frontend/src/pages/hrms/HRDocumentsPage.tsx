@@ -25,6 +25,7 @@ import {
   Layers,
   History as HistoryIcon,
 } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useHrmsDocuments, type EmployeeDocument, type LetterTemplate } from '@/hooks/useHrmsDocuments';
 import { useUsers } from '@/hooks/useUsers';
 import { toast } from 'sonner';
@@ -234,8 +235,8 @@ export default function HRDocumentsPage() {
           title="Total Documents Tracked"
           value={loadingDocs ? '...' : totalDocsCount.toString()}
           icon={FileText}
-          iconColor="text-blue-500"
-          iconBg="bg-blue-500/10"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
           subtitle="Active files across personnel"
         />
         <KPITile
@@ -250,8 +251,8 @@ export default function HRDocumentsPage() {
           title="Pending Verification"
           value={loadingDocs ? '...' : pendingCount.toString()}
           icon={Clock}
-          iconColor="text-amber-500"
-          iconBg="bg-amber-500/10"
+          iconColor="text-warning-foreground"
+          iconBg="bg-warning/10"
           subtitle="Requires HR compliance review"
         />
         <KPITile
@@ -404,23 +405,23 @@ export default function HRDocumentsPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-muted/50 text-muted-foreground font-semibold uppercase tracking-wider border-b border-border/50">
-                    <tr>
-                      <th className="py-3 px-4">Document Title</th>
-                      <th className="py-3 px-4">Employee</th>
-                      <th className="py-3 px-4">Category</th>
-                      <th className="py-3 px-4">Verification</th>
-                      <th className="py-3 px-4">Expiry Status</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/40">
+                <Table>
+                  <TableHeader className="erp-table-header">
+                    <TableRow>
+                      <TableHead>Document Title</TableHead>
+                      <TableHead>Employee</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Verification</TableHead>
+                      <TableHead>Expiry Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {documents.map((doc) => {
                       const empName = `${doc.first_name || ''} ${doc.last_name || ''}`.trim() || doc.email;
                       return (
-                        <tr key={doc.id} className="hover:bg-muted/30 transition-colors">
-                          <td className="py-3 px-4">
+                        <TableRow key={doc.id} className="erp-table-row">
+                          <TableCell>
                             <div className="flex items-center gap-2.5">
                               <div className="p-1.5 rounded-md bg-primary/10 text-primary">
                                 <FileText className="h-4 w-4" />
@@ -432,19 +433,19 @@ export default function HRDocumentsPage() {
                                 </div>
                               </div>
                             </div>
-                          </td>
-                          <td className="py-3 px-4">
+                          </TableCell>
+                          <TableCell>
                             <div className="font-semibold text-foreground">{empName}</div>
                             <div className="text-[10px] text-muted-foreground">
                               {doc.department || 'General'} • {doc.position || 'Staff'}
                             </div>
-                          </td>
-                          <td className="py-3 px-4">
+                          </TableCell>
+                          <TableCell>
                             <Badge variant="outline" className="text-[11px] capitalize">
                               {doc.category.replace('_', ' ')}
                             </Badge>
-                          </td>
-                          <td className="py-3 px-4">
+                          </TableCell>
+                          <TableCell>
                             {doc.verification_status === 'verified' && (
                               <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[11px] gap-1">
                                 <CheckCircle2 className="h-3 w-3" />
@@ -457,7 +458,7 @@ export default function HRDocumentsPage() {
                                   setVerifyModalDoc(doc);
                                   setVerifyStatus('verified');
                                 }}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 border border-amber-500/20 hover:bg-amber-500/20"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning/10 text-warning-foreground border border-warning/20 hover:bg-warning/20"
                               >
                                 <Clock className="h-3 w-3" />
                                 <span>Review</span>
@@ -469,8 +470,8 @@ export default function HRDocumentsPage() {
                                 <span>Rejected</span>
                               </Badge>
                             )}
-                          </td>
-                          <td className="py-3 px-4">
+                          </TableCell>
+                          <TableCell>
                             {doc.expiry_status === 'no_expiry' && (
                               <span className="text-muted-foreground">Permanent</span>
                             )}
@@ -480,7 +481,7 @@ export default function HRDocumentsPage() {
                               </span>
                             )}
                             {doc.expiry_status === 'expiring_soon' && (
-                              <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 text-[10px]">
+                              <Badge variant="secondary" className="bg-warning/10 text-warning-foreground text-[10px]">
                                 Expiring in {doc.days_until_expiry} days
                               </Badge>
                             )}
@@ -489,8 +490,8 @@ export default function HRDocumentsPage() {
                                 Expired
                               </Badge>
                             )}
-                          </td>
-                          <td className="py-3 px-4 text-right">
+                          </TableCell>
+                          <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               <Button
                                 variant="ghost"
@@ -526,12 +527,12 @@ export default function HRDocumentsPage() {
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
                             </div>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
           </div>
@@ -714,14 +715,14 @@ export default function HRDocumentsPage() {
               <div className="text-2xl font-bold text-rose-700">{expiringSummary?.expiredCount ?? 0}</div>
               <p className="text-[11px] text-muted-foreground">Non-compliant passports/visas</p>
             </div>
-            <div className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/5 space-y-1">
-              <span className="text-xs font-semibold text-amber-600">Expiring in 30 Days</span>
-              <div className="text-2xl font-bold text-amber-700">{expiringSummary?.expiring30Days ?? 0}</div>
+            <div className="p-4 rounded-xl border border-warning/20 bg-warning/5 space-y-1">
+              <span className="text-xs font-semibold text-warning-foreground">Expiring in 30 Days</span>
+              <div className="text-2xl font-bold text-warning-foreground">{expiringSummary?.expiring30Days ?? 0}</div>
               <p className="text-[11px] text-muted-foreground">Urgent renewal required</p>
             </div>
-            <div className="p-4 rounded-xl border border-blue-500/20 bg-blue-500/5 space-y-1">
-              <span className="text-xs font-semibold text-blue-600">Expiring in 60 Days</span>
-              <div className="text-2xl font-bold text-blue-700">{expiringSummary?.expiring60Days ?? 0}</div>
+            <div className="p-4 rounded-xl border border-primary/20 bg-primary/5 space-y-1">
+              <span className="text-xs font-semibold text-primary">Expiring in 60 Days</span>
+              <div className="text-2xl font-bold text-primary">{expiringSummary?.expiring60Days ?? 0}</div>
               <p className="text-[11px] text-muted-foreground">Upcoming in 2 months</p>
             </div>
             <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 space-y-1">
@@ -740,7 +741,7 @@ export default function HRDocumentsPage() {
                   className="p-3.5 rounded-lg bg-surface-1 border border-border/50 flex items-center justify-between text-xs"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-md bg-amber-500/10 text-amber-600">
+                    <div className="p-2 rounded-md bg-warning/10 text-warning-foreground">
                       <AlertTriangle className="h-4 w-4" />
                     </div>
                     <div>
@@ -754,7 +755,7 @@ export default function HRDocumentsPage() {
                   </div>
 
                   <div className="flex items-center gap-4">
-                    <span className="font-mono text-amber-600 font-bold">
+                    <span className="font-mono text-warning-foreground font-bold">
                       {item.days_remaining <= 0
                         ? 'Expired'
                         : `${item.days_remaining} days remaining (${new Date(item.expiry_date).toLocaleDateString()})`}
@@ -1291,30 +1292,30 @@ function LetterAuditLogTab() {
         <div className="p-8 text-center text-muted-foreground text-sm">No generated letters yet.</div>
       ) : (
         <div className="overflow-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Document Title</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Template</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">For Employee</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Generated By</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Date</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader className="erp-table-header">
+              <TableRow>
+                <TableHead>Document Title</TableHead>
+                <TableHead>Template</TableHead>
+                <TableHead>For Employee</TableHead>
+                <TableHead>Generated By</TableHead>
+                <TableHead>Date</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.map((row: any) => (
-                <tr key={row.id} className="border-t border-border/50 hover:bg-muted/30 transition-colors">
-                  <td className="px-4 py-3 font-medium text-foreground">{row.document_title || row.title}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{row.template_name || '—'}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{row.generated_for_name || row.employee_name || '—'}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{row.generated_by_name || 'System'}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
+                <TableRow key={row.id} className="erp-table-row">
+                  <TableCell className="font-medium text-foreground">{row.document_title || row.title}</TableCell>
+                  <TableCell className="text-muted-foreground">{row.template_name || '—'}</TableCell>
+                  <TableCell className="text-muted-foreground">{row.generated_for_name || row.employee_name || '—'}</TableCell>
+                  <TableCell className="text-muted-foreground">{row.generated_by_name || 'System'}</TableCell>
+                  <TableCell className="text-muted-foreground">
                     {row.generated_at ? new Date(row.generated_at).toLocaleString() : '—'}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </div>

@@ -73,7 +73,7 @@ class _ChatSettingsScreenState extends ConsumerState<ChatSettingsScreen> {
                 value: readReceipts,
                 onChanged: (val) => ref.read(messagingSettingsProvider.notifier).update({'show_read_receipts': val}),
               ),
-              const Divider(),
+              Divider(),
               _SectionHeader('Role Restrictions & Permissions'),
               ListTile(
                 leading: Icon(Icons.shield_outlined, color: Theme.of(context).colorScheme.primary),

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../providers/pms_provider.dart';
 import '../../../core/widgets/dual_date_picker.dart';
 
@@ -83,7 +83,7 @@ class _LogTimeScreenState extends ConsumerState<LogTimeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -96,7 +96,7 @@ class _LogTimeScreenState extends ConsumerState<LogTimeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Log Worked Time')),
+      appBar: AppBar(title: Text('Log Worked Time')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Form(
@@ -115,13 +115,13 @@ class _LogTimeScreenState extends ConsumerState<LogTimeScreen> {
                 child: Row(
                   children: [
                     Icon(Icons.task_outlined, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 12),
+                    SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Target Task',
-                              style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600])),
+                              style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                           const SizedBox(height: 2),
                           Text(
                             widget.taskTitle,
@@ -171,7 +171,7 @@ class _LogTimeScreenState extends ConsumerState<LogTimeScreen> {
                         DateFormat('EEEE, MMM d, yyyy').format(_selectedDate),
                         style: GoogleFonts.inter(fontSize: 14),
                       ),
-                      const Icon(Icons.arrow_drop_down, color: Colors.grey),
+                      Icon(Icons.arrow_drop_down, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ],
                   ),
                 ),
@@ -187,7 +187,7 @@ class _LogTimeScreenState extends ConsumerState<LogTimeScreen> {
                 ),
                 subtitle: Text(
                   'Track hours for client billing & revenue calculation',
-                  style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+                  style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 value: _isBillable,
                 activeThumbColor: Theme.of(context).colorScheme.primary,

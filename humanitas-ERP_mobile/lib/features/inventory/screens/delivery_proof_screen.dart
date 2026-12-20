@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../providers/operations_providers.dart';
 
 /// Proof of delivery (featureslist §4): at the customer, the driver writes who received the goods,
@@ -102,7 +101,7 @@ class _DeliveryProofScreenState extends ConsumerState<DeliveryProofScreen> {
   }
 
   void _snack(String message, {bool error = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), backgroundColor: error ? AppColors.error : null));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), backgroundColor: error ? Theme.of(context).colorScheme.error : null));
   }
 
   Future<void> _takePhoto() async {
@@ -190,7 +189,7 @@ class _DeliveryProofScreenState extends ConsumerState<DeliveryProofScreen> {
             _padSize = Size(constraints.maxWidth, 180);
             return Container(
               height: 180,
-              decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Colors.grey.shade400), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Theme.of(context).colorScheme.outlineVariant), borderRadius: BorderRadius.circular(8)),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: GestureDetector(

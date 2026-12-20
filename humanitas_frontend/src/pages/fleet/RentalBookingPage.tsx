@@ -16,18 +16,19 @@ import {
   type RentalInspection,
   type RentalCharge,
 } from '@/hooks/useFleet';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { money } from '@/lib/printFormat';
 import { ArrowLeft, Loader2, FileText, ClipboardList, DollarSign, Clock, Receipt } from 'lucide-react';
 
 type NewBookingStatus = 'draft' | 'confirmed' | 'checked_out' | 'checked_in' | 'completed' | 'cancelled';
 
 const STATUS_BADGE: Record<NewBookingStatus, string> = {
-  draft: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-  confirmed: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300',
-  checked_out: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300',
-  checked_in: 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300',
-  completed: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-  cancelled: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300',
+  draft: 'bg-muted text-foreground dark:bg-foreground dark:text-muted-foreground',
+  confirmed: 'bg-primary/10 text-primary dark:bg-primary dark:text-primary/70',
+  checked_out: 'bg-success-surface text-success-foreground dark:bg-success dark:text-success-foreground/70',
+  checked_in: 'bg-warning-surface text-warning-foreground dark:text-warning-foreground/70',
+  completed: 'bg-muted text-foreground dark:text-muted-foreground',
+  cancelled: 'bg-destructive-surface text-destructive dark:bg-destructive dark:text-destructive/70',
 };
 
 const STATUS_LABEL: Record<NewBookingStatus, string> = {
@@ -228,36 +229,36 @@ function ChargesList({ charges }: { charges: RentalCharge[] }) {
     return <p className="text-sm text-muted-foreground py-6 text-center">No charges recorded</p>;
   }
   return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="border-b bg-muted/50">
-          <th className="text-left p-2 font-medium">Type</th>
-          <th className="text-left p-2 font-medium">Description</th>
-          <th className="text-right p-2 font-medium">Qty</th>
-          <th className="text-right p-2 font-medium">Amount</th>
-          <th className="text-left p-2 font-medium">Date</th>
-        </tr>
-      </thead>
-      <tbody>
+    <Table>
+      <TableHeader className="erp-table-header">
+        <TableRow>
+          <TableHead>Type</TableHead>
+          <TableHead>Description</TableHead>
+          <TableHead className="text-right">Qty</TableHead>
+          <TableHead className="text-right">Amount</TableHead>
+          <TableHead>Date</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {charges.map((c) => (
-          <tr key={c.id} className="border-b">
-            <td className="p-2">
+          <TableRow key={c.id} className="erp-table-row">
+            <TableCell>
               <Badge variant="outline" className="text-[10px]">
                 {c.charge_type
                   ? c.charge_type.replace(/_/g, ' ')
                   : '-'}
               </Badge>
-            </td>
-            <td className="p-2">{c.description ?? '-'}</td>
-            <td className="p-2 text-right font-mono">
+            </TableCell>
+            <TableCell>{c.description ?? '-'}</TableCell>
+            <TableCell className="text-right font-mono">
               {c.quantity != null ? c.quantity : 1}
-            </td>
-            <td className="p-2 text-right font-mono">{money(c.amount, 'ETB')}</td>
-            <td className="p-2 text-xs text-muted-foreground">{c.created_at?.slice(0, 10)}</td>
-          </tr>
+            </TableCell>
+            <TableCell className="text-right font-mono">{money(c.amount, 'ETB')}</TableCell>
+            <TableCell className="text-xs text-muted-foreground">{c.created_at?.slice(0, 10)}</TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }
 
@@ -425,7 +426,7 @@ function BookingDetail({ id }: { id: string }) {
 
       {/* Return charges preview */}
       {status === 'checked_in' && returnCharges != null ? (
-        <div className="border rounded-lg p-4 bg-amber-50/50 dark:bg-amber-950/20">
+        <div className="border rounded-lg p-4 bg-warning-surface/50 dark:bg-warning/20">
           <h3 className="text-sm font-medium mb-2">Return Charges Preview</h3>
           <pre className="text-xs text-muted-foreground whitespace-pre-wrap">
             {JSON.stringify(returnCharges, null, 2)}

@@ -16,6 +16,7 @@ import {
 import { useShifts } from '@/hooks/useScheduling';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -307,9 +308,9 @@ export default function OpportunitiesHub() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card className="border-blue-500/20 bg-blue-500/5">
+        <Card className="border-primary/20 bg-primary/5">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-blue-600 dark:text-blue-400 flex items-center justify-between">
+            <CardTitle className="text-sm font-medium text-primary dark:text-primary/80 flex items-center justify-between">
               Open VET Shifts
               <Clock className="w-4 h-4" />
             </CardTitle>
@@ -333,9 +334,9 @@ export default function OpportunitiesHub() {
           </CardContent>
         </Card>
 
-        <Card className="border-purple-500/20 bg-purple-500/5">
+        <Card className="border-primary/20 bg-primary/5">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-purple-600 dark:text-purple-400 flex items-center justify-between">
+            <CardTitle className="text-sm font-medium text-primary flex items-center justify-between">
               Total VET Fulfilled
               <TrendingUp className="w-4 h-4" />
             </CardTitle>
@@ -346,9 +347,9 @@ export default function OpportunitiesHub() {
           </CardContent>
         </Card>
 
-        <Card className="border-amber-500/20 bg-amber-500/5">
+        <Card className="border-warning/20 bg-warning/5">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-amber-600 dark:text-amber-400 flex items-center justify-between">
+            <CardTitle className="text-sm font-medium text-warning-foreground dark:text-warning-foreground flex items-center justify-between">
               Pending Reviews
               <UserCheck className="w-4 h-4" />
             </CardTitle>
@@ -442,14 +443,14 @@ export default function OpportunitiesHub() {
                 return (
                   <Card key={opp.id} className="relative overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow">
                     <div
-                      className={`h-1.5 w-full ${isVet ? 'bg-blue-600' : 'bg-emerald-600'}`}
+                      className={`h-1.5 w-full ${isVet ? 'bg-primary' : 'bg-emerald-600'}`}
                     />
                     <CardHeader className="pb-3">
                       <div className="flex justify-between items-start gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge
                             variant="secondary"
-                            className={isVet ? 'bg-blue-500/10 text-blue-600' : 'bg-emerald-500/10 text-emerald-600'}
+                            className={isVet ? 'bg-primary/10 text-primary' : 'bg-emerald-500/10 text-emerald-600'}
                           >
                             {isVet ? 'VET • Extra Overtime' : 'VTO • Voluntary Off'}
                           </Badge>
@@ -459,7 +460,7 @@ export default function OpportunitiesHub() {
                               className={`text-[10px] ${
                                 opp.vto_compensation_type === 'paid'
                                   ? 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10'
-                                  : 'border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/10'
+                                  : 'border-warning/40 text-warning-foreground dark:text-warning-foreground/70 bg-warning/10'
                               }`}
                             >
                               {opp.vto_compensation_type === 'paid' ? 'Company-Paid' : 'Unpaid VTO'}
@@ -477,7 +478,7 @@ export default function OpportunitiesHub() {
                           </Badge>
                         )}
                         {opp.urgency === 'high' && (
-                          <Badge variant="outline" className="border-amber-500 text-amber-600 text-[10px]">
+                          <Badge variant="outline" className="border-warning text-warning-foreground text-[10px]">
                             High Priority
                           </Badge>
                         )}
@@ -532,7 +533,7 @@ export default function OpportunitiesHub() {
                         </div>
                         <div className="w-full bg-secondary h-2 rounded-full overflow-hidden">
                           <div
-                            className={`h-full ${isVet ? 'bg-blue-600' : 'bg-emerald-600'}`}
+                            className={`h-full ${isVet ? 'bg-primary' : 'bg-emerald-600'}`}
                             style={{
                               width: `${Math.min(100, (opp.slots_claimed / opp.slots_available) * 100)}%`,
                             }}
@@ -557,7 +558,7 @@ export default function OpportunitiesHub() {
                         ) : (
                           <Button
                             onClick={() => handleOpenClaimDialog(opp)}
-                            className={`w-full text-xs ${isVet ? 'bg-blue-600 hover:bg-blue-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+                            className={`w-full text-xs ${isVet ? 'bg-primary hover:bg-primary' : 'bg-emerald-600 hover:bg-emerald-700'}`}
                           >
                             {isVet ? 'Claim Shift' : 'Claim Time Off'}
                           </Button>
@@ -589,32 +590,32 @@ export default function OpportunitiesHub() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b text-left text-muted-foreground">
-                        <th className="py-3 px-4">Opportunity</th>
-                        <th className="py-3 px-4">Type</th>
-                        <th className="py-3 px-4">Date</th>
-                        <th className="py-3 px-4">Hours</th>
-                        <th className="py-3 px-4">Rate Multiplier</th>
-                        <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4">Claimed At</th>
-                        <th className="py-3 px-4 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                  <Table>
+                    <TableHeader className="erp-table-header">
+                      <TableRow>
+                        <TableHead>Opportunity</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Hours</TableHead>
+                        <TableHead>Rate Multiplier</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Claimed At</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {myClaims.map((claim) => (
-                        <tr key={claim.id} className="border-b hover:bg-muted/30">
-                          <td className="py-3 px-4 font-medium">{claim.opportunity_title}</td>
-                          <td className="py-3 px-4">
+                        <TableRow key={claim.id} className="erp-table-row">
+                          <TableCell className="font-medium">{claim.opportunity_title}</TableCell>
+                          <TableCell>
                             <Badge variant={claim.claim_type === 'VET' ? 'default' : 'secondary'}>
                               {claim.claim_type}
                             </Badge>
-                          </td>
-                          <td className="py-3 px-4">{claim.opportunity_date}</td>
-                          <td className="py-3 px-4">{claim.hours}h</td>
-                          <td className="py-3 px-4">{claim.ot_rate_multiplier ? `${claim.ot_rate_multiplier}x` : '—'}</td>
-                          <td className="py-3 px-4">
+                          </TableCell>
+                          <TableCell>{claim.opportunity_date}</TableCell>
+                          <TableCell>{claim.hours}h</TableCell>
+                          <TableCell>{claim.ot_rate_multiplier ? `${claim.ot_rate_multiplier}x` : '—'}</TableCell>
+                          <TableCell>
                             <Badge
                               variant={
                                 claim.status === 'approved'
@@ -626,26 +627,26 @@ export default function OpportunitiesHub() {
                             >
                               {claim.status}
                             </Badge>
-                          </td>
-                          <td className="py-3 px-4 text-xs text-muted-foreground">
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
                             {new Date(claim.claimed_at).toLocaleDateString()}
-                          </td>
-                          <td className="py-3 px-4 text-right">
+                          </TableCell>
+                          <TableCell className="text-right">
                             {claim.status !== 'cancelled' && claim.status !== 'rejected' && (
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleCancelClaim(claim.id)}
-                                className="text-red-500 hover:text-red-700 h-8 text-xs"
+                                className="text-destructive hover:text-destructive h-8 text-xs"
                               >
                                 Cancel
                               </Button>
                             )}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               )}
             </CardContent>
@@ -672,40 +673,40 @@ export default function OpportunitiesHub() {
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b text-left text-muted-foreground">
-                        <th className="py-3 px-4">Title</th>
-                        <th className="py-3 px-4">Type</th>
-                        <th className="py-3 px-4">Date</th>
-                        <th className="py-3 px-4">Hours</th>
-                        <th className="py-3 px-4">Multiplier</th>
-                        <th className="py-3 px-4">Slots</th>
-                        <th className="py-3 px-4">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                  <Table>
+                    <TableHeader className="erp-table-header">
+                      <TableRow>
+                        <TableHead>Title</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Hours</TableHead>
+                        <TableHead>Multiplier</TableHead>
+                        <TableHead>Slots</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {opportunities.map((opp) => (
-                        <tr key={opp.id} className="border-b hover:bg-muted/30">
-                          <td className="py-3 px-4 font-medium">{opp.title}</td>
-                          <td className="py-3 px-4">
+                        <TableRow key={opp.id} className="erp-table-row">
+                          <TableCell className="font-medium">{opp.title}</TableCell>
+                          <TableCell>
                             <Badge variant={opp.type === 'VET' ? 'default' : 'secondary'}>{opp.type}</Badge>
-                          </td>
-                          <td className="py-3 px-4">{opp.date}</td>
-                          <td className="py-3 px-4">{opp.hours}h</td>
-                          <td className="py-3 px-4">{opp.ot_rate_multiplier}x</td>
-                          <td className="py-3 px-4">
+                          </TableCell>
+                          <TableCell>{opp.date}</TableCell>
+                          <TableCell>{opp.hours}h</TableCell>
+                          <TableCell>{opp.ot_rate_multiplier}x</TableCell>
+                          <TableCell>
                             {opp.slots_claimed} / {opp.slots_available}
-                          </td>
-                          <td className="py-3 px-4">
+                          </TableCell>
+                          <TableCell>
                             <Badge variant={opp.status === 'open' ? 'default' : 'secondary'}>
                               {opp.status}
                             </Badge>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               </CardContent>
             </Card>
@@ -731,38 +732,38 @@ export default function OpportunitiesHub() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b text-left text-muted-foreground">
-                          <th className="py-3 px-4">Employee</th>
-                          <th className="py-3 px-4">Tenure / Hire Date</th>
-                          <th className="py-3 px-4">Month OT Hours</th>
-                          <th className="py-3 px-4">Type</th>
-                          <th className="py-3 px-4">Shift & Date</th>
-                          <th className="py-3 px-4">Hours</th>
-                          <th className="py-3 px-4 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
+                    <Table>
+                      <TableHeader className="erp-table-header">
+                        <TableRow>
+                          <TableHead>Employee</TableHead>
+                          <TableHead>Tenure / Hire Date</TableHead>
+                          <TableHead>Month OT Hours</TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>Shift & Date</TableHead>
+                          <TableHead>Hours</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {pendingClaims.map((claim) => (
-                          <tr key={claim.id} className="border-b hover:bg-muted/30">
-                            <td className="py-3 px-4">
+                          <TableRow key={claim.id} className="erp-table-row">
+                            <TableCell>
                               <div className="font-medium">{claim.full_name}</div>
                               <div className="text-xs text-muted-foreground">{claim.department || 'General'}</div>
-                            </td>
-                            <td className="py-3 px-4 text-xs">{claim.hire_date || 'N/A'}</td>
-                            <td className="py-3 px-4 text-xs font-semibold">{claim.month_ot_hours || 0}h</td>
-                            <td className="py-3 px-4">
+                            </TableCell>
+                            <TableCell className="text-xs">{claim.hire_date || 'N/A'}</TableCell>
+                            <TableCell className="text-xs font-semibold">{claim.month_ot_hours || 0}h</TableCell>
+                            <TableCell>
                               <Badge variant={claim.claim_type === 'VET' ? 'default' : 'secondary'}>
                                 {claim.claim_type}
                               </Badge>
-                            </td>
-                            <td className="py-3 px-4">
+                            </TableCell>
+                            <TableCell>
                               <div className="font-medium">{claim.opportunity_title}</div>
                               <div className="text-xs text-muted-foreground">{claim.opportunity_date}</div>
-                            </td>
-                            <td className="py-3 px-4">{claim.hours}h</td>
-                            <td className="py-3 px-4 text-right space-x-2">
+                            </TableCell>
+                            <TableCell>{claim.hours}h</TableCell>
+                            <TableCell className="text-right space-x-2">
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -774,16 +775,16 @@ export default function OpportunitiesHub() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="text-red-600 border-red-600/30 hover:bg-red-50 h-8"
+                                className="text-destructive border-destructive/30 hover:bg-destructive-surface h-8"
                                 onClick={() => handleOpenReview(claim, 'rejected')}
                               >
                                 Reject
                               </Button>
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                 )}
               </CardContent>
@@ -882,7 +883,7 @@ export default function OpportunitiesHub() {
                   {/* Fatigue Limits */}
                   <div className="space-y-4 border p-4 rounded-lg">
                     <h4 className="font-semibold text-sm flex items-center gap-2">
-                      <ShieldAlert className="w-4 h-4 text-amber-500" />
+                      <ShieldAlert className="w-4 h-4 text-warning-foreground" />
                       Labor Law & Fatigue Compliance
                     </h4>
                     <div className="space-y-1">
@@ -992,11 +993,11 @@ export default function OpportunitiesHub() {
               )}
 
               {selectedOpp.type === 'VTO' && selectedOpp.vto_compensation_type !== 'paid' && (
-                <div className="flex items-start gap-2.5 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs">
-                  <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2.5 p-3 rounded-lg border border-warning/30 bg-warning/10 text-warning-foreground dark:text-warning-foreground/60 text-xs">
+                  <AlertCircle className="w-4 h-4 text-warning-foreground dark:text-warning-foreground shrink-0 mt-0.5" />
                   <div>
                     <span className="font-semibold">Unpaid Voluntary Time Off</span>
-                    <p className="text-amber-800/90 dark:text-amber-300/90">
+                    <p className="text-warning-foreground/90 dark:text-warning-foreground/63">
                       Unworked hours will be deducted from your salary on payroll run day unless you elect to fund it with your available PTO balance below.
                     </p>
                   </div>
@@ -1046,18 +1047,18 @@ export default function OpportunitiesHub() {
                   onClick={() => handleTypeChange('VET')}
                   className={`flex flex-col items-start p-3 rounded-xl border text-left transition-all ${
                     broadcastForm.type === 'VET'
-                      ? 'border-amber-500 bg-amber-500/10 dark:bg-amber-500/15 ring-2 ring-amber-500/30'
+                      ? 'border-warning bg-warning/10 dark:bg-warning/15 ring-2 ring-warning/30'
                       : 'border-border/60 hover:border-border hover:bg-muted/40'
                   }`}
                 >
                   <div className="flex items-center justify-between w-full mb-1">
                     <div className="flex items-center gap-2">
-                      <div className={`p-1.5 rounded-lg ${broadcastForm.type === 'VET' ? 'bg-amber-500 text-white' : 'bg-muted text-muted-foreground'}`}>
+                      <div className={`p-1.5 rounded-lg ${broadcastForm.type === 'VET' ? 'bg-warning text-white' : 'bg-muted text-muted-foreground'}`}>
                         <Zap className="w-4 h-4" />
                       </div>
                       <span className="font-semibold text-sm">VET</span>
                     </div>
-                    <Badge variant="outline" className={`text-[10px] ${broadcastForm.type === 'VET' ? 'border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/10' : ''}`}>
+                    <Badge variant="outline" className={`text-[10px] ${broadcastForm.type === 'VET' ? 'border-warning/40 text-warning-foreground dark:text-warning-foreground/70 bg-warning/10' : ''}`}>
                       Paid Overtime
                     </Badge>
                   </div>
@@ -1091,11 +1092,11 @@ export default function OpportunitiesHub() {
 
             {/* Contextual Banner */}
             {broadcastForm.type === 'VET' ? (
-              <div className="flex items-start gap-3 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs">
-                <Zap className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-3 p-3 rounded-xl border border-warning/30 bg-warning/10 text-warning-foreground dark:text-warning-foreground/60 text-xs">
+                <Zap className="w-4 h-4 text-warning-foreground dark:text-warning-foreground shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
                   <div className="font-semibold">Paid Overtime Shift Broadcast</div>
-                  <p className="text-amber-800/90 dark:text-amber-300/90">
+                  <p className="text-warning-foreground/90 dark:text-warning-foreground/63">
                     Extra hours worked will be compensated at the tenant's configured payroll overtime rate multiplier. Eligible department staff will receive instant notifications.
                   </p>
                 </div>
@@ -1291,13 +1292,13 @@ export default function OpportunitiesHub() {
                     onClick={() => setBroadcastForm({ ...broadcastForm, vto_compensation_type: 'unpaid' })}
                     className={`p-3 rounded-xl border text-left transition-all ${
                       broadcastForm.vto_compensation_type === 'unpaid'
-                        ? 'border-amber-500 bg-amber-500/10 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/30'
+                        ? 'border-warning bg-warning/10 text-warning-foreground dark:text-warning-foreground/60 ring-2 ring-warning/30'
                         : 'border-border/60 hover:border-border hover:bg-muted/40'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-semibold text-sm">Unpaid VTO</span>
-                      <Badge variant="outline" className="text-[10px] bg-amber-500/10 border-amber-500/30 text-amber-600">Standard</Badge>
+                      <Badge variant="outline" className="text-[10px] bg-warning/10 border-warning/30 text-warning-foreground">Standard</Badge>
                     </div>
                     <p className="text-xs text-muted-foreground">
                       Hours deducted from basic salary on payroll day. Staff may fund with PTO if allowed.

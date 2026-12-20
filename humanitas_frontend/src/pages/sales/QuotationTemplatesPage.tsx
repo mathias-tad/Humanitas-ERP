@@ -38,7 +38,7 @@ export default function QuotationTemplatesPage() {
       </div>
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead className="w-28 text-right">Products</TableHead>
@@ -60,7 +60,7 @@ export default function QuotationTemplatesPage() {
               </TableCell></TableRow>
             )}
             {(templates.data ?? []).map((t) => (
-              <TableRow key={t.id} className="cursor-pointer" onClick={() => navigate(`/sales/templates/${t.id}`)}>
+              <TableRow key={t.id} className="erp-table-row cursor-pointer" onClick={() => navigate(`/sales/templates/${t.id}`)}>
                 <TableCell className="font-medium"><Link to={`/sales/templates/${t.id}`} onClick={(e) => e.stopPropagation()}>{t.name}</Link></TableCell>
                 <TableCell className="text-right tabular-nums">{t.products}</TableCell>
                 <TableCell className="text-right tabular-nums">{t.options}</TableCell>

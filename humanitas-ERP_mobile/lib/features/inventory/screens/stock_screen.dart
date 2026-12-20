@@ -109,6 +109,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
   @override
   Widget build(BuildContext context) {
     final canAdjust = ref.watch(authProvider).hasPermission('adjust_stock');
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Stock on hand'),
@@ -144,7 +145,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                 ),
               ),
             ),
-          if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: const TextStyle(color: Colors.red))),
+          if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: TextStyle(color: colorScheme.error))),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () => _load(reset: true),
@@ -171,7 +172,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                             decoration: BoxDecoration(
-                              color: Colors.amber.withValues(alpha: 0.2),
+                              color: colorScheme.tertiary.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: const Text('Staging', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
@@ -181,7 +182,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(qtyText(l.quantity), style: TextStyle(fontWeight: FontWeight.w600, color: l.quantity < 0 ? Colors.red : null)),
+                        Text(qtyText(l.quantity), style: TextStyle(fontWeight: FontWeight.w600, color: l.quantity < 0 ? colorScheme.error : null)),
                         IconButton(
                           icon: const Icon(Icons.timeline_outlined),
                           tooltip: 'Forecast',

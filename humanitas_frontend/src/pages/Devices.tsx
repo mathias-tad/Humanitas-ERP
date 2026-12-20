@@ -83,35 +83,35 @@ interface ServerInfo {
 
 const getStatusIcon = (status: string, isAuthorized: boolean) => {
   if (!isAuthorized) {
-    return <ShieldAlert className="h-4 w-4 text-amber-500 animate-pulse" />;
+    return <ShieldAlert className="h-4 w-4 text-warning-foreground animate-pulse" />;
   }
   const normalized = status?.toLowerCase() || 'offline';
   switch (normalized) {
     case "online":
-      return <Wifi className="h-4 w-4 text-green-600" />;
+      return <Wifi className="h-4 w-4 text-success-foreground" />;
     case "offline":
-      return <WifiOff className="h-4 w-4 text-gray-400" />;
+      return <WifiOff className="h-4 w-4 text-muted-foreground" />;
     case "error":
-      return <AlertCircle className="h-4 w-4 text-red-600" />;
+      return <AlertCircle className="h-4 w-4 text-destructive" />;
     case "syncing":
-      return <RefreshCw className="h-4 w-4 text-blue-600 animate-spin" />;
+      return <RefreshCw className="h-4 w-4 text-primary animate-spin" />;
     default:
-      return <WifiOff className="h-4 w-4 text-gray-400" />;
+      return <WifiOff className="h-4 w-4 text-muted-foreground" />;
   }
 };
 
 const getStatusColor = (status: string, isAuthorized: boolean) => {
   if (!isAuthorized) {
-    return "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20";
+    return "bg-warning-surface text-warning-foreground border border-warning/20";
   }
   const normalized = status?.toLowerCase() || 'offline';
   switch (normalized) {
     case "online":
-      return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20";
+      return "bg-success-surface text-success-foreground border border-success/20";
     case "offline":
       return "bg-surface-2 text-muted-foreground border border-border";
     case "error":
-      return "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20";
+      return "bg-destructive-surface text-destructive border border-destructive/20";
     case "syncing":
       return "bg-primary/10 text-primary border border-primary/20";
     default:
@@ -463,7 +463,7 @@ export default function Devices() {
                   setEditingDevice(undefined);
                   setIsAddModalOpen(true);
                 }}
-                className="gap-2 h-9 px-3.5 text-xs font-bold gold-gradient gold-glow border-none text-slate-950 transition-transform hover:scale-105"
+                className="gap-2 h-9 px-3.5 text-xs font-bold gold-gradient gold-glow border-none text-foreground transition-transform hover:scale-105"
               >
                 <Plus className="h-4 w-4 stroke-[2.5]" />
                 Add Device
@@ -474,21 +474,21 @@ export default function Devices() {
       />
 
       {/* ADMS Server Setup Banner */}
-      <Card className="border-blue-200 dark:border-blue-900 bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-background dark:from-blue-950/30 dark:via-indigo-950/20 shadow-sm">
+      <Card className="border-primary/20 bg-gradient-to-r from-primary/8 via-primary/5 to-background shadow-sm">
         <CardContent className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="p-1.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                <div className="p-1.5 rounded-md bg-primary/10 text-primary dark:text-primary/80">
                   <Server className="h-4 w-4" />
                 </div>
                 <h4 className="font-semibold text-foreground text-sm sm:text-base">
                   Biometric Terminal Cloud Server Connection
                 </h4>
-                <Badge variant="outline" className="text-[10px] font-mono border-blue-300 text-blue-700 bg-blue-50 dark:bg-blue-950/40">
+                <Badge variant="outline" className="text-[10px] font-mono border-primary/30 text-primary bg-primary/10">
                   Zero-Config Auto-Registration
                 </Badge>
-                <Badge variant="outline" className="text-[10px] font-mono border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40">
+                <Badge variant="outline" className="text-[10px] font-mono border-success/20 text-success-foreground bg-success-surface">
                   HTTP Port 80
                 </Badge>
               </div>
@@ -514,7 +514,7 @@ export default function Devices() {
                   title="Copy Server Address"
                 >
                   {copiedUrl ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <Check className="h-3.5 w-3.5 text-success-foreground" />
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
@@ -536,7 +536,7 @@ export default function Devices() {
                   title="Copy Port"
                 >
                   {copiedPort ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <Check className="h-3.5 w-3.5 text-success-foreground" />
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
@@ -548,19 +548,19 @@ export default function Devices() {
           {/* Quick Hardware Terminal Setup Steps */}
           <div className="pt-2 border-t border-border/50 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-muted-foreground">
             <div className="flex items-start gap-2 bg-background/60 p-2.5 rounded-md border border-border/40">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold text-[11px]">1</span>
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 dark:bg-primary/60 text-primary dark:text-primary/70 font-bold text-[11px]">1</span>
               <div>
                 <strong className="text-foreground">Open Device Settings:</strong> Go to <span className="font-mono">Menu ➔ Comm. ➔ Cloud Server / ADMS</span> on the device LCD.
               </div>
             </div>
             <div className="flex items-start gap-2 bg-background/60 p-2.5 rounded-md border border-border/40">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold text-[11px]">2</span>
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 dark:bg-primary/60 text-primary dark:text-primary/70 font-bold text-[11px]">2</span>
               <div>
                 <strong className="text-foreground">Enable Domain & Port:</strong> Turn <span className="font-semibold text-foreground">Enable Domain Name = ON</span> and set <span className="font-semibold text-foreground">Server Port = 80</span>.
               </div>
             </div>
             <div className="flex items-start gap-2 bg-background/60 p-2.5 rounded-md border border-border/40">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold text-[11px]">3</span>
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 dark:bg-primary/60 text-primary dark:text-primary/70 font-bold text-[11px]">3</span>
               <div>
                 <strong className="text-foreground">Auto-Discover:</strong> Save and reboot. The terminal will connect and show in <em>Pending Authorization</em> below.
               </div>
@@ -571,18 +571,18 @@ export default function Devices() {
 
       {/* Pending Authorization Warning / Action Card */}
       {pendingDevices.length > 0 && (
-        <Card className="border-amber-300 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/20 shadow-sm animate-pulse-border">
-          <CardHeader className="pb-3 border-b border-amber-200/60 dark:border-amber-800/60">
+        <Card className="border-warning/40 bg-warning-surface shadow-sm animate-pulse-border">
+          <CardHeader className="pb-3 border-b border-warning/30">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-400">
+                <div className="p-2 rounded-lg bg-warning/20 text-warning-foreground">
                   <ShieldAlert className="h-5 w-5" />
                 </div>
                 <div>
-                  <CardTitle className="text-base text-amber-950 dark:text-amber-200">
+                  <CardTitle className="text-base text-warning-foreground">
                     Terminals Pending Authorization ({pendingDevices.length})
                   </CardTitle>
-                  <CardDescription className="text-xs text-amber-800 dark:text-amber-400">
+                  <CardDescription className="text-xs text-warning-foreground">
                     Newly discovered biometric hardware terminals must be authorized by an administrator before punches and templates are ingested.
                   </CardDescription>
                 </div>
@@ -590,13 +590,13 @@ export default function Devices() {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="divide-y divide-amber-200/60 dark:divide-amber-800/60">
+            <div className="divide-y divide-warning/30">
               {pendingDevices.map((dev) => (
-                <div key={dev.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-amber-100/30 transition-colors">
+                <div key={dev.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-warning-surface transition-colors">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-foreground text-sm">{dev.name}</span>
-                      <Badge variant="outline" className="font-mono text-xs border-amber-400 text-amber-700 bg-amber-100/50">
+                      <Badge variant="outline" className="font-mono text-xs border-warning/40 text-warning-foreground bg-warning-surface">
                         SN: {dev.serial_number}
                       </Badge>
                       <Badge variant="outline" className="text-[10px] text-muted-foreground border-border">
@@ -615,7 +615,7 @@ export default function Devices() {
                       <>
                         <Button
                           size="sm"
-                          className="h-8 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                          className="h-8 gap-1.5 text-xs bg-success hover:bg-success/90 text-white font-semibold"
                           onClick={() => handleAuthorize(dev.id)}
                           disabled={authorizingId === dev.id}
                         >
@@ -625,7 +625,7 @@ export default function Devices() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-8 text-xs text-red-600 hover:bg-red-50 hover:text-red-700 border-red-200"
+                          className="h-8 text-xs text-destructive hover:bg-destructive-surface hover:text-destructive border-destructive/20"
                           onClick={() => handleDeleteDevice(dev.id)}
                         >
                           Reject
@@ -659,16 +659,16 @@ export default function Devices() {
           value={stats.online}
           subtitle="Actively communicating"
           icon={Wifi}
-          iconColor="text-emerald-500"
-          iconBg="bg-emerald-500/10"
+          iconColor="text-success-foreground"
+          iconBg="bg-success-surface"
         />
         <KPITile
           title="Pending Approval"
           value={stats.pending}
           subtitle="Awaiting authorization"
           icon={ShieldAlert}
-          iconColor="text-amber-500"
-          iconBg="bg-amber-500/10"
+          iconColor="text-warning-foreground"
+          iconBg="bg-warning-surface"
         />
         <KPITile
           title="Offline Devices"
@@ -686,18 +686,18 @@ export default function Devices() {
           <CardContent className="py-4">
             <div className="flex items-center gap-4">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <input
                   type="text"
                   placeholder="Search devices by name, serial number, location, or IP address..."
-                  className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                  className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="gap-1.5 py-1 px-2.5 text-xs font-mono text-muted-foreground">
-                  <Radio className="h-3 w-3 text-emerald-500 animate-pulse" />
+                  <Radio className="h-3 w-3 text-success-foreground animate-pulse" />
                   Live Sync On
                 </Badge>
               </div>
@@ -715,7 +715,7 @@ export default function Devices() {
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>Device</TableHead>
                     <TableHead>Brand & Model</TableHead>
@@ -736,7 +736,7 @@ export default function Devices() {
                       </TableCell>
                     </TableRow>
                   ) : filteredDevices.map((device) => (
-                    <TableRow key={device.id} className="hover:bg-surface-1 transition-colors">
+                    <TableRow key={device.id} className="erp-table-row hover:bg-surface-1 transition-colors">
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <div className="p-2 bg-primary/10 rounded-lg">
@@ -764,7 +764,7 @@ export default function Devices() {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge className="bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 gap-1">
+                        <Badge className="bg-success-surface text-success-foreground border border-success/20 gap-1">
                           <ShieldCheck className="h-3 w-3" />
                           Authorized
                         </Badge>
@@ -799,7 +799,7 @@ export default function Devices() {
                           title="Open the sync queue: every employee sent to this device and whether it was accepted"
                         >
                           {syncSummaries[device.id] ? (
-                            <span className={syncSummaries[device.id].summary.failed > 0 ? "text-red-600 font-medium" : "text-foreground"}>
+                            <span className={syncSummaries[device.id].summary.failed > 0 ? "text-destructive font-medium" : "text-foreground"}>
                               {queueSummaryText(syncSummaries[device.id].summary)}
                             </span>
                           ) : (
@@ -831,7 +831,7 @@ export default function Devices() {
                             <DropdownMenuContent align="end">
                               {canAuthorize && (
                                 <DropdownMenuItem
-                                  className="text-amber-600"
+                                  className="text-warning-foreground"
                                   onClick={() => handleRevoke(device.id)}
                                 >
                                   <ShieldAlert className="h-4 w-4 mr-2" />
@@ -846,7 +846,7 @@ export default function Devices() {
                               )}
                               {canManage && (
                                 <DropdownMenuItem
-                                  className="text-red-600"
+                                  className="text-destructive"
                                   onClick={() => handleDeleteDevice(device.id)}
                                 >
                                   <Trash2 className="h-4 w-4 mr-2" />

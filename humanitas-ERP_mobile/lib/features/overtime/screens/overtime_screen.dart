@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../providers/overtime_provider.dart';
 
 class OvertimeScreen extends ConsumerWidget {
   const OvertimeScreen({super.key});
 
-  Color _statusColor(String status) {
+  Color _statusColor(BuildContext context, String status) {
     switch (status.toLowerCase()) {
       case 'approved':
         return AppColors.success;
       case 'rejected':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       default:
         return AppColors.warning;
     }
@@ -22,8 +22,6 @@ class OvertimeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final recordsAsync = ref.watch(overtimeRecordsProvider);
     final periodStatusAsync = ref.watch(overtimePeriodStatusProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Overtime'),
@@ -39,12 +37,12 @@ class OvertimeScreen extends ConsumerWidget {
         ],
       ),
       body: recordsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, color: AppColors.error, size: 48),
+              Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 48),
               const SizedBox(height: 12),
               Text(e.toString().replaceAll('Exception: ', ''),
                   textAlign: TextAlign.center, style: GoogleFonts.inter(fontSize: 14)),
@@ -160,7 +158,7 @@ class OvertimeScreen extends ConsumerWidget {
                         padding: const EdgeInsets.all(32),
                         child: Column(
                           children: [
-                            Icon(Icons.more_time_rounded, size: 64, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                            Icon(Icons.more_time_rounded, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             const SizedBox(height: 12),
                             Text('No overtime records found', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600)),
                           ],
@@ -178,10 +176,10 @@ class OvertimeScreen extends ConsumerWidget {
                                 Container(
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
-                                    color: _statusColor(r.status).withValues(alpha: 0.12),
+                                    color: _statusColor(context, r.status).withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: Icon(Icons.access_time_rounded, color: _statusColor(r.status), size: 22),
+                                  child: Icon(Icons.access_time_rounded, color: _statusColor(context, r.status), size: 22),
                                 ),
                                 const SizedBox(width: 14),
                                 Expanded(
@@ -192,10 +190,10 @@ class OvertimeScreen extends ConsumerWidget {
                                         r.formattedDate.isNotEmpty ? r.formattedDate : 'Overtime Entry',
                                         style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold),
                                       ),
-                                      const SizedBox(height: 2),
+                                      SizedBox(height: 2),
                                       Text(
                                         '${r.hours} hours @ ${r.rateMultiplier}x rate',
-                                        style: GoogleFonts.inter(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                                        style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                       ),
                                     ],
                                   ),
@@ -203,12 +201,12 @@ class OvertimeScreen extends ConsumerWidget {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: _statusColor(r.status).withValues(alpha: 0.12),
+                                    color: _statusColor(context, r.status).withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
                                     r.status.toUpperCase(),
-                                    style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _statusColor(r.status)),
+                                    style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _statusColor(context, r.status)),
                                   ),
                                 ),
                               ],

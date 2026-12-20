@@ -158,7 +158,7 @@ function SubscriptionPlansSection({ canEdit }: { canEdit: boolean }) {
       </div>
 
       <Table>
-        <TableHeader>
+        <TableHeader className="erp-table-header">
           <TableRow>
             <TableHead>Name</TableHead>
             <TableHead>Recurrence</TableHead>
@@ -170,7 +170,7 @@ function SubscriptionPlansSection({ canEdit }: { canEdit: boolean }) {
         </TableHeader>
         <TableBody>
           {(plans.data ?? []).map((p) => (
-            <TableRow key={p.id} className={canEdit ? 'cursor-pointer' : ''} onClick={() => canEdit && openEdit(p)}>
+            <TableRow key={p.id} className={canEdit ? 'erp-table-row cursor-pointer' : 'erp-table-row'} onClick={() => canEdit && openEdit(p)}>
               <TableCell className="font-medium">{p.name}</TableCell>
               <TableCell>{recurrenceLabel(p.recurrence_unit, p.recurrence_interval)}</TableCell>
               <TableCell>{BILLING_MODE_LABELS[p.billing_mode]}</TableCell>

@@ -1,6 +1,5 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/providers/auth_provider.dart';
 
@@ -46,7 +45,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Stack(
         children: [
           // Decorative gold radial glow
@@ -81,7 +80,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       height: 110,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: AppColors.cardDark,
+                        color: Theme.of(context).colorScheme.surfaceContainer,
                         border: Border.all(
                           color: Theme.of(context).colorScheme.primary,
                           width: 2.5,
@@ -126,7 +125,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     Text(
                       'HR & Workforce Management',
                       style: TextStyle(
-                        color: AppColors.textSecondaryDark,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 13,
                         letterSpacing: 1.2,
                       ),
@@ -162,7 +161,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 'v1.0.0',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: AppColors.textSecondaryDark.withValues(alpha: 0.5),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
                   fontSize: 12,
                 ),
               ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/providers.dart';
 
 class _PermDef {
@@ -235,7 +234,7 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
             const SizedBox(height: 20),
             Row(children: [
               Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(child: ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 onPressed: saving ? null : () async {
@@ -284,15 +283,14 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       key: _scaffoldKey,
       appBar: AppBar(
         title: Text('Access Control', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         actions: [IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _fetchRoles, tooltip: 'Refresh')],
       ),
-      drawer: _buildDrawer(isDark),
-      body: _isLoading ? const Center(child: CircularProgressIndicator()) : _error != null ? _buildError() : _buildBody(isDark),
+      drawer: _buildDrawer(),
+      body: _isLoading ? Center(child: CircularProgressIndicator()) : _error != null ? _buildError() : _buildBody(),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showRoleModal(),
         backgroundColor: Theme.of(context).colorScheme.primary,
@@ -303,18 +301,18 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
   }
 
   Widget _buildError() => Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-    const Icon(Icons.error_outline, color: AppColors.error, size: 48),
+    Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 48),
     const SizedBox(height: 12), Text(_error!, textAlign: TextAlign.center),
     const SizedBox(height: 16), ElevatedButton.icon(icon: const Icon(Icons.refresh), label: const Text('Retry'), onPressed: _fetchRoles),
   ]));
 
-  Widget _buildDrawer(bool isDark) => Drawer(child: SafeArea(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget _buildDrawer() => Drawer(child: SafeArea(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Row(children: [
-      Icon(Icons.shield_outlined, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 8),
+      Icon(Icons.shield_outlined, color: Theme.of(context).colorScheme.primary), SizedBox(width: 8),
       Text('Roles', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold)),
     ])),
-    const Divider(),
-    Expanded(child: _roles.isEmpty ? const Center(child: Text('No roles yet')) : ListView.builder(
+    Divider(),
+    Expanded(child: _roles.isEmpty ? Center(child: Text('No roles yet')) : ListView.builder(
       itemCount: _roles.length,
       itemBuilder: (ctx, i) {
         final role = _roles[i];
@@ -346,14 +344,14 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
     ))),
   ])));
 
-  Widget _buildBody(bool isDark) {
+  Widget _buildBody() {
     final role = _selectedRole;
     if (role == null) {
       return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Icon(Icons.shield_outlined, size: 64, color: isDark ? Colors.white24 : Colors.black26),
-      const SizedBox(height: 16),
-      Text('Select a role to manage permissions', style: GoogleFonts.inter(fontSize: 16, color: isDark ? Colors.white54 : Colors.black54)),
-      const SizedBox(height: 24),
+      Icon(Icons.shield_outlined, size: 64, color: Theme.of(context).colorScheme.outlineVariant),
+      SizedBox(height: 16),
+      Text('Select a role to manage permissions', style: GoogleFonts.inter(fontSize: 16, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      SizedBox(height: 24),
       ElevatedButton.icon(
         style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
         icon: const Icon(Icons.menu, color: Colors.white),
@@ -382,11 +380,11 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              if (_hasUnsavedChanges) Container(margin: const EdgeInsets.only(right: 6), width: 8, height: 8, decoration: const BoxDecoration(color: Colors.amber, shape: BoxShape.circle)),
+              if (_hasUnsavedChanges) Container(margin: EdgeInsets.only(right: 6), width: 8, height: 8, decoration: BoxDecoration(color: Colors.amber, shape: BoxShape.circle)),
               Text(role['name']?.toString() ?? '', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold)),
             ]),
             if ((role['description']?.toString() ?? '').isNotEmpty)
-              Text(role['description']!.toString(), style: GoogleFonts.inter(fontSize: 12, color: isDark ? Colors.white60 : Colors.black54)),
+              Text(role['description']!.toString(), style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ])),
           IconButton(icon: const Icon(Icons.menu), onPressed: () => _scaffoldKey.currentState?.openDrawer(), tooltip: 'Switch role'),
         ]),
@@ -400,9 +398,9 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
           const Icon(Icons.warning_amber_rounded, color: Colors.amber, size: 18), const SizedBox(width: 8),
           Expanded(child: Text('Unsaved changes', style: GoogleFonts.inter(fontSize: 13, color: Colors.amber.shade900))),
           TextButton(onPressed: _discardChanges, child: const Text('Discard')),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
             onPressed: _isSaving ? null : _savePermissions,
             child: _isSaving ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text('Save', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
           ),
@@ -429,7 +427,7 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
               ]),
               subtitle: Padding(
                 padding: const EdgeInsets.only(left: 48),
-                child: Text('$selectedCount / ${moduleIds.length}', style: GoogleFonts.inter(fontSize: 12, color: isDark ? Colors.white54 : Colors.black45)),
+                child: Text('$selectedCount / ${moduleIds.length}', style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ),
               children: perms.map((perm) => CheckboxListTile(
                 value: _localPermissions.contains(perm.id), activeColor: Theme.of(context).colorScheme.primary,
@@ -449,7 +447,7 @@ class _AccessControlScreenState extends ConsumerState<AccessControlScreen> {
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8, offset: const Offset(0, -2))]),
         child: Row(children: [
           Expanded(child: OutlinedButton(onPressed: _discardChanges, child: const Text('Discard'))),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Expanded(child: ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             onPressed: _isSaving ? null : _savePermissions,

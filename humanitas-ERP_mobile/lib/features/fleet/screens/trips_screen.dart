@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../providers/fleet_providers.dart';
 
 /// Trip list screen for a specific vehicle.
@@ -38,11 +38,11 @@ class TripsScreen extends ConsumerWidget {
             return RefreshIndicator(
               onRefresh: () => ref.read(tripPagesProvider(vehicleId).notifier).refresh(),
               child: ListView(
-                children: const [
+                children: [
                   SizedBox(height: 120),
-                  Center(child: Icon(Icons.route_outlined, size: 64, color: Colors.grey)),
+                  Center(child: Icon(Icons.route_outlined, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   SizedBox(height: 12),
-                  Center(child: Text('No trips recorded', style: TextStyle(color: Colors.grey))),
+                  Center(child: Text('No trips recorded', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
                 ],
               ),
             );
@@ -60,7 +60,7 @@ class TripsScreen extends ConsumerWidget {
                       children: [
                         Text(
                           'Showing ${page.items.length} of ${page.total}',
-                          style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                          style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                         if (page.hasMore) ...[
                           const SizedBox(height: 8),
@@ -94,9 +94,9 @@ class TripsScreen extends ConsumerWidget {
                           children: [
                             Column(
                               children: [
-                                const Icon(Icons.trip_origin, size: 16, color: AppColors.success),
-                                Container(width: 2, height: 20, color: Colors.grey[300]),
-                                const Icon(Icons.location_on, size: 16, color: AppColors.error),
+                                Icon(Icons.trip_origin, size: 16, color: AppColors.success),
+                                Container(width: 2, height: 20, color: Theme.of(context).dividerColor),
+                                Icon(Icons.location_on, size: 16, color: Theme.of(context).colorScheme.error),
                               ],
                             ),
                             const SizedBox(width: 8),
@@ -136,10 +136,10 @@ class TripsScreen extends ConsumerWidget {
                           ],
                         ),
                         if (startStr.isNotEmpty) ...[
-                          const SizedBox(height: 6),
+                          SizedBox(height: 6),
                           Text(
                             '$startStr - $endStr',
-                            style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[500]),
+                            style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ],
@@ -165,9 +165,9 @@ class _TripStat extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 13, color: Colors.grey[500]),
-        const SizedBox(width: 3),
-        Text(label, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600])),
+        Icon(icon, size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        SizedBox(width: 3),
+        Text(label, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
     );
   }

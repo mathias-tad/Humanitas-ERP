@@ -198,7 +198,7 @@ export default function ReplenishmentPage() {
       {tab === 'suggestions' ? (
         <div className="rounded-lg border">
           <Table>
-            <TableHeader>
+            <TableHeader className="erp-table-header">
               <TableRow>
                 <TableHead>Product</TableHead>
                 <TableHead>Warehouse</TableHead>
@@ -211,7 +211,7 @@ export default function ReplenishmentPage() {
             </TableHeader>
             <TableBody>
               {(suggestions.data?.data ?? []).map((s) => (
-                <TableRow key={`${s.product_id}-${s.warehouse_id}`}>
+                <TableRow key={`${s.product_id}-${s.warehouse_id}`} className="erp-table-row">
                   <TableCell>{s.product_name}{s.sku ? <span className="text-xs text-muted-foreground"> · {s.sku}</span> : null}</TableCell>
                   <TableCell>{s.warehouse_name}</TableCell>
                   <TableCell className="text-right tabular-nums">{qty(s.on_hand)}</TableCell>
@@ -240,7 +240,7 @@ export default function ReplenishmentPage() {
         <>
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   {canOrder && (
                     <TableHead className="w-8">
@@ -262,7 +262,7 @@ export default function ReplenishmentPage() {
               </TableHeader>
               <TableBody>
                 {rows.map((r) => (
-                  <TableRow key={r.id} className={r.is_active ? '' : 'opacity-60'}>
+                  <TableRow key={r.id} className={`erp-table-row ${r.is_active ? '' : 'opacity-60'}`}>
                     {canOrder && (
                       <TableCell><Checkbox aria-label={`Select ${r.product_name}`} checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} /></TableCell>
                     )}

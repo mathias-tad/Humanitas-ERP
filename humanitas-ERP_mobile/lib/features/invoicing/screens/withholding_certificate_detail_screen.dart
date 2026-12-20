@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/printing/print_format.dart' show money;
 import '../../../core/providers/auth_provider.dart';
 import '../models/withholding_cert_models.dart';
@@ -16,8 +16,8 @@ Color _eimsColor(BuildContext context, String status) => switch (status) {
       'registered' => AppColors.success,
       'ready' => Theme.of(context).colorScheme.primary,
       'pending' || 'queued' => AppColors.warning,
-      'refused' || 'failed' => AppColors.error,
-      _ => Colors.grey,
+      'refused' || 'failed' => Theme.of(context).colorScheme.error,
+      _ => Theme.of(context).colorScheme.onSurfaceVariant,
     };
 
 IconData _eimsIcon(String status) => switch (status) {
@@ -44,12 +44,13 @@ class _WithholdingCertificateDetailScreenState extends ConsumerState<Withholding
   Future<void> _run(Future<void> Function() fn, String done) async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       await fn();
       messenger.showSnackBar(SnackBar(content: Text(done)));
       ref.invalidate(withholdingCertProvider(widget.id));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: errorColor));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -87,7 +88,7 @@ class _WithholdingCertificateDetailScreenState extends ConsumerState<Withholding
         if ((status == 'refused' || status == 'failed') && mounted) {
           final errMsg = res['eims_error_message']?.toString() ?? 'MoR refused the certificate';
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(errMsg), backgroundColor: AppColors.error),
+            SnackBar(content: Text(errMsg), backgroundColor: Theme.of(context).colorScheme.error),
           );
         }
       },
@@ -123,7 +124,7 @@ class _WithholdingCertificateDetailScreenState extends ConsumerState<Withholding
     final reason = reasonCtrl.text.trim();
     if (reason.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('A reason is required to cancel'), backgroundColor: AppColors.error),
+        SnackBar(content: Text('A reason is required to cancel'), backgroundColor: Theme.of(context).colorScheme.error),
       );
       return;
     }
@@ -140,10 +141,10 @@ class _WithholdingCertificateDetailScreenState extends ConsumerState<Withholding
         title: const Text('Delete this draft certificate?'),
         content: const Text('This action cannot be undone.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep it')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Keep it')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             child: const Text('Delete'),
           ),
         ],
@@ -152,13 +153,14 @@ class _WithholdingCertificateDetailScreenState extends ConsumerState<Withholding
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     final nav = Navigator.of(context);
     try {
       await ref.read(withholdingCertsRepositoryProvider).delete(widget.id);
-      messenger.showSnackBar(const SnackBar(content: Text('Certificate deleted')));
+      messenger.showSnackBar(SnackBar(content: Text('Certificate deleted')));
       nav.pop();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: errorColor));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -172,8 +174,8 @@ class _WithholdingCertificateDetailScreenState extends ConsumerState<Withholding
     return Scaffold(
       appBar: AppBar(title: Text(detail.asData?.value.row.title ?? 'Withholding certificate')),
       body: detail.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e', style: const TextStyle(color: AppColors.error))),
+        loading: () => Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('$e', style: TextStyle(color: Theme.of(context).colorScheme.error))),
         data: (d) {
           final c = d.row;
           final actions = d.actions(auth.hasPermission);
@@ -201,11 +203,11 @@ class _WithholdingCertificateDetailScreenState extends ConsumerState<Withholding
                             _Badge(
                               label: certStateLabels[c.state] ?? c.state,
                               color: switch (c.state) {
-                                'draft' => Colors.grey,
+                                'draft' => Theme.of(context).colorScheme.onSurfaceVariant,
                                 'confirmed' => Theme.of(context).colorScheme.primary,
                                 'sent' => Theme.of(context).colorScheme.secondary,
-                                'cancelled' => AppColors.error,
-                                _ => Colors.grey,
+                                'cancelled' => Theme.of(context).colorScheme.error,
+                                _ => Theme.of(context).colorScheme.onSurfaceVariant,
                               },
                             ),
                           ],
@@ -314,21 +316,21 @@ class _WithholdingCertificateDetailScreenState extends ConsumerState<Withholding
                 // ---- Error banner ----
                 if (d.eimsErrorMessage != null)
                   Card(
-                    color: AppColors.error.withValues(alpha: 0.08),
+                    color: Theme.of(context).colorScheme.error.withValues(alpha: 0.08),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
-                          const SizedBox(width: 8),
+                          Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 20),
+                          SizedBox(width: 8),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 if (d.eimsErrorCode != null)
-                                  Text('Error ${d.eimsErrorCode}', style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.error)),
-                                Text(d.eimsErrorMessage!, style: const TextStyle(color: AppColors.error, fontSize: 13)),
+                                  Text('Error ${d.eimsErrorCode}', style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.error)),
+                                Text(d.eimsErrorMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 13)),
                               ],
                             ),
                           ),
@@ -397,8 +399,8 @@ class _WithholdingCertificateDetailScreenState extends ConsumerState<Withholding
                         OutlinedButton.icon(
                           onPressed: _busy ? null : _delete,
                           icon: const Icon(Icons.delete_outline),
-                          label: const Text('Delete'),
-                          style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+                          label: Text('Delete'),
+                          style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
                         ),
                     ],
                   ),
@@ -429,7 +431,7 @@ class _InfoRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 110,
-            child: Text(label, style: const TextStyle(color: AppColors.textSecondaryLight, fontSize: 13)),
+            child: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
           ),
           Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
         ],

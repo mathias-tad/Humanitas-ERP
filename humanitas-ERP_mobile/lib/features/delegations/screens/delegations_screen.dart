@@ -443,9 +443,9 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
             ),
             const SizedBox(height: 8),
             if (granted.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text('No delegations granted yet.', style: TextStyle(color: Colors.grey)),
+                child: Text('No delegations granted yet.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               )
             else
               ...granted.map((d) => _buildDelegationCard(d, isGrantedByMe: true)),
@@ -456,9 +456,9 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
             ),
             const SizedBox(height: 8),
             if (received.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text('No delegations received.', style: TextStyle(color: Colors.grey)),
+                child: Text('No delegations received.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               )
             else
               ...received.map((d) => _buildDelegationCard(d, isGrantedByMe: false)),
@@ -496,7 +496,7 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: d.isActive ? Colors.green.shade100 : Colors.grey.shade200,
+                    color: d.isActive ? Colors.green.shade100 : Theme.of(context).colorScheme.outlineVariant,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
@@ -504,7 +504,7 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: d.isActive ? Colors.green.shade900 : Colors.grey.shade700,
+                      color: d.isActive ? Colors.green.shade900 : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -549,10 +549,10 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
               ),
             ],
             const SizedBox(height: 6),
-            Text('Scope: ${d.scope}', style: const TextStyle(fontSize: 12)),
+            Text('Scope: ${d.scope}', style: TextStyle(fontSize: 12)),
             Text(
               'Window: ${d.startDate.toLocal().toString().substring(0, 16)} to ${d.endDate.toLocal().toString().substring(0, 16)}',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             if (d.reason != null && d.reason!.isNotEmpty)
               Padding(
@@ -580,8 +580,8 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
     return auditLogsAsync.when(
       data: (logs) {
         if (logs.isEmpty) {
-          return const Center(
-            child: Text('No delegated actions recorded yet.', style: TextStyle(color: Colors.grey)),
+          return Center(
+            child: Text('No delegated actions recorded yet.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           );
         }
 
@@ -601,7 +601,7 @@ class _DelegationsScreenState extends ConsumerState<DelegationsScreen>
                 style: const TextStyle(fontSize: 11),
               ),
               trailing: log.endpoint != null
-                  ? Text(log.endpoint!, style: const TextStyle(fontSize: 10, color: Colors.grey))
+                  ? Text(log.endpoint!, style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant))
                   : null,
             );
           },

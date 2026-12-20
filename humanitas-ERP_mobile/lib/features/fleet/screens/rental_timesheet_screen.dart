@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../providers/fleet_providers.dart';
 import 'fleet_dashboard_screen.dart';
@@ -41,15 +41,15 @@ class RentalTimesheetScreen extends ConsumerWidget {
           ),
         ),
         data: (data) {
-          final items = (data['data'] as List?) ?? const [];
+          final items = (data['data'] as List?) ?? [];
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.schedule_outlined, size: 64, color: Colors.grey),
+                  Icon(Icons.schedule_outlined, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   SizedBox(height: 12),
-                  Text('No timesheets', style: TextStyle(color: Colors.grey)),
+                  Text('No timesheets', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ],
               ),
             );
@@ -80,7 +80,7 @@ class RentalTimesheetScreen extends ConsumerWidget {
                   ),
                   subtitle: Text(
                     '$date - ${hours}h',
-                    style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+                    style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   trailing: status == 'pending' && canApprove
                       ? ElevatedButton(
@@ -90,14 +90,14 @@ class RentalTimesheetScreen extends ConsumerWidget {
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                           ),
-                          child: const Text('Approve'),
+                          child: Text('Approve'),
                         )
                       : Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                             color: status == 'approved'
-                                ? AppColors.success.withValues(alpha: 0.15)
-                                : Colors.grey.withValues(alpha: 0.15),
+                                ? Colors.green.withValues(alpha: 0.15)
+                                : Theme.of(context).colorScheme.surfaceContainerLow,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -105,7 +105,7 @@ class RentalTimesheetScreen extends ConsumerWidget {
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: status == 'approved' ? AppColors.success : Colors.grey,
+                              color: status == 'approved' ? AppColors.success : Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -120,6 +120,7 @@ class RentalTimesheetScreen extends ConsumerWidget {
 
   void _approve(BuildContext context, WidgetRef ref, String id) async {
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       await ref.read(fleetRepositoryProvider).approveTimesheet(id);
       messenger.showSnackBar(
@@ -127,7 +128,7 @@ class RentalTimesheetScreen extends ConsumerWidget {
       );
       ref.invalidate(rentalTimesheetsProvider);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: errorColor));
     }
   }
 }

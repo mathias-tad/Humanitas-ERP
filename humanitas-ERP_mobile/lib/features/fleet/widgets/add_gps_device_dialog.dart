@@ -136,7 +136,7 @@ class _AddGpsDeviceDialogState extends ConsumerState<AddGpsDeviceDialog> {
               ],
               onChanged: (v) => setState(() => _modelKey = v ?? 'other'),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Text('Send to: ${trackerTarget(model, host)}', style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 12),
             TextField(

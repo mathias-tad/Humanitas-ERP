@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/providers.dart';
 
 class AdminPayrollScreen extends ConsumerStatefulWidget {
@@ -95,7 +95,7 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed: ${e.toString().replaceAll('Exception: ', '')}'),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -106,12 +106,11 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
         title: Text('Payroll Management', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
@@ -127,7 +126,7 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _fetchRuns,
               child: CustomScrollView(
@@ -135,11 +134,11 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
                   // Period header
                   SliverToBoxAdapter(
                     child: Container(
-                      color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                      color: Theme.of(context).colorScheme.surfaceContainer,
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                       child: Row(children: [
                         Icon(Icons.calendar_today_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                         Text('${_monthName(_selectedMonth)} $_selectedYear',
                             style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                         const Spacer(),
@@ -159,20 +158,20 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
                   ),
 
                   // Stats
-                  SliverToBoxAdapter(child: _buildStats(isDark)),
+                  SliverToBoxAdapter(child: _buildStats()),
 
                   if (_error != null)
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Card(
-                          color: AppColors.error.withValues(alpha: 0.08),
+                          color: Theme.of(context).colorScheme.error.withValues(alpha: 0.08),
                           child: Padding(
                             padding: const EdgeInsets.all(16),
                             child: Row(children: [
-                              const Icon(Icons.error_outline, color: AppColors.error),
-                              const SizedBox(width: 10),
-                              Expanded(child: Text(_error!, style: GoogleFonts.inter(color: AppColors.error))),
+                              Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error),
+                              SizedBox(width: 10),
+                              Expanded(child: Text(_error!, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error))),
                               TextButton(onPressed: _fetchRuns, child: const Text('Retry')),
                             ]),
                           ),
@@ -206,7 +205,7 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                       child: Text('Payroll Runs', style: GoogleFonts.inter(
                           fontSize: 14, fontWeight: FontWeight.w700,
-                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)),
+                          color: Theme.of(context).colorScheme.onSurface)),
                     ),
                   ),
 
@@ -216,10 +215,10 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 40),
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Icon(Icons.receipt_long_outlined, size: 56, color: isDark ? Colors.white24 : Colors.black26),
-                          const SizedBox(height: 12),
+                          Icon(Icons.receipt_long_outlined, size: 56, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          SizedBox(height: 12),
                           Text('No payroll run yet for this period',
-                              style: GoogleFonts.inter(fontSize: 14, color: isDark ? Colors.white54 : Colors.black45)),
+                              style: GoogleFonts.inter(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         ]),
                       ),
                     )
@@ -228,7 +227,7 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
-                          (ctx, i) => _PayrollRunCard(run: _runs[i], isDark: isDark),
+                          (ctx, i) => _PayrollRunCard(run: _runs[i]),
                           childCount: _runs.length,
                         ),
                       ),
@@ -239,7 +238,7 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
     );
   }
 
-  Widget _buildStats(bool isDark) {
+  Widget _buildStats() {
     final totalEmp = _runs.length;
     final processed = _runs.where((r) => r['status']?.toString().toLowerCase() == 'processed').length;
     final pending = _runs.where((r) => r['status']?.toString().toLowerCase() == 'pending').length;
@@ -252,15 +251,15 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Column(children: [
         Row(children: [
-          _StatCard(label: 'Employees', value: '$totalEmp', icon: Icons.people_alt_rounded, color: Theme.of(context).colorScheme.primary, isDark: isDark),
+          _StatCard(label: 'Employees', value: '$totalEmp', icon: Icons.people_alt_rounded, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 10),
-          _StatCard(label: 'Processed', value: '$processed', icon: Icons.check_circle_outline, color: AppColors.success, isDark: isDark),
+          _StatCard(label: 'Processed', value: '$processed', icon: Icons.check_circle_outline, color: AppColors.success),
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          _StatCard(label: 'Pending', value: '$pending', icon: Icons.pending_outlined, color: AppColors.warning, isDark: isDark),
-          const SizedBox(width: 10),
-          _StatCard(label: 'Total Gross', value: '\$${totalGross.toStringAsFixed(0)}', icon: Icons.attach_money_rounded, color: Theme.of(context).colorScheme.secondary, isDark: isDark),
+          _StatCard(label: 'Pending', value: '$pending', icon: Icons.pending_outlined, color: AppColors.warning),
+          SizedBox(width: 10),
+          _StatCard(label: 'Total Gross', value: '\$${totalGross.toStringAsFixed(0)}', icon: Icons.attach_money_rounded, color: Theme.of(context).colorScheme.secondary),
         ]),
       ]),
     );
@@ -295,11 +294,11 @@ class _AdminPayrollScreenState extends ConsumerState<AdminPayrollScreen> {
                 onChanged: (v) => setMS(() => tempYear = v!),
               )),
             ]),
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: const EdgeInsets.symmetric(vertical: 14)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: EdgeInsets.symmetric(vertical: 14)),
                 onPressed: () {
                   setState(() { _selectedMonth = tempMonth; _selectedYear = tempYear; });
                   Navigator.pop(ctx);
@@ -328,9 +327,8 @@ class _StatCard extends StatelessWidget {
   final String value;
   final IconData icon;
   final Color color;
-  final bool isDark;
 
-  const _StatCard({required this.label, required this.value, required this.icon, required this.color, required this.isDark});
+  const _StatCard({required this.label, required this.value, required this.icon, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -352,7 +350,7 @@ class _StatCard extends StatelessWidget {
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(value, style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: color)),
             Text(label, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500,
-                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
         ]),
       ),
@@ -364,9 +362,8 @@ class _StatCard extends StatelessWidget {
 
 class _PayrollRunCard extends StatelessWidget {
   final Map<String, dynamic> run;
-  final bool isDark;
 
-  const _PayrollRunCard({required this.run, required this.isDark});
+  const _PayrollRunCard({required this.run});
 
   @override
   Widget build(BuildContext context) {
@@ -391,10 +388,10 @@ class _PayrollRunCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(name, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14,
-                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)),
-            const SizedBox(height: 2),
+                color: Theme.of(context).colorScheme.onSurface)),
+            SizedBox(height: 2),
             Text('Gross: \$$gross  ·  Net: \$$net',
-                style: GoogleFonts.inter(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ])),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),

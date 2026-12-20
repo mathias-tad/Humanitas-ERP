@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/forecast_models.dart';
 import '../models/stock_models.dart' show qtyText;
@@ -58,7 +57,7 @@ class _ProductForecastScreenState extends ConsumerState<ProductForecastScreen> {
                 const SizedBox(height: 12),
               ],
               _KpiGrid(forecast: f),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -68,8 +67,8 @@ class _ProductForecastScreenState extends ConsumerState<ProductForecastScreen> {
                     Chip(label: Text('Rule: min ${qtyText(f.minQty!)} / max ${qtyText(f.maxQty!)}')),
                   if (f.runsOutOn != null)
                     Chip(
-                      avatar: const Icon(Icons.warning_amber_rounded, color: AppColors.error, size: 18),
-                      label: Text('Runs out on ${f.runsOutOn}', style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+                      avatar: Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.error, size: 18),
+                      label: Text('Runs out on ${f.runsOutOn}', style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600)),
                     ),
                 ],
               ),
@@ -85,7 +84,7 @@ class _ProductForecastScreenState extends ConsumerState<ProductForecastScreen> {
                 for (final e in f.timeline)
                   Card(
                     child: ListTile(
-                      title: Text(e.documentName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      title: Text(e.documentName, style: TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text([e.date, e.transferType, ?e.partnerName, ?e.warehouseName].where((s) => s.isNotEmpty).join(' · ')),
                       trailing: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -95,14 +94,14 @@ class _ProductForecastScreenState extends ConsumerState<ProductForecastScreen> {
                             '${e.quantity > 0 ? '+' : ''}${qtyText(e.quantity)}',
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
-                              color: e.quantity < 0 ? AppColors.error : Colors.green.shade700,
+                              color: e.quantity < 0 ? Theme.of(context).colorScheme.error : Colors.green.shade700,
                             ),
                           ),
                           Text(
                             'Bal: ${qtyText(e.balance)}',
                             style: TextStyle(
                               fontSize: 12,
-                              color: e.balance < 0 ? AppColors.error : AppColors.textSecondaryLight,
+                              color: e.balance < 0 ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -146,11 +145,11 @@ class _KpiGrid extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
-                  const SizedBox(height: 2),
+                  Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  SizedBox(height: 2),
                   Text(
                     qtyText(val),
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: neg ? AppColors.error : null),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: neg ? Theme.of(context).colorScheme.error : null),
                   ),
                 ],
               ),

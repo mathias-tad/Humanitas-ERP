@@ -25,12 +25,11 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       appBar: AppBar(title: Text('System Settings', style: GoogleFonts.inter(fontWeight: FontWeight.w600))),
       body: Column(children: [
         Container(
-          color: isDark ? const Color(0xFF1E1E2E) : Colors.white,
+          color: Theme.of(context).colorScheme.surfaceContainer,
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -45,14 +44,14 @@ class _SystemSettingsScreenState extends ConsumerState<SystemSettingsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
                     gradient: isActive ? LinearGradient(colors: [Theme.of(context).colorScheme.primary, Color(0xFFB8860B)]) : null,
-                    color: isActive ? null : (isDark ? Colors.white10 : Colors.grey.shade100),
+                    color: isActive ? null : Theme.of(context).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: isActive ? [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3), blurRadius: 6)] : [],
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(_tabs[i]['icon'] as IconData, size: 15, color: isActive ? Colors.white : (isDark ? Colors.white70 : Colors.black54)),
-                    const SizedBox(width: 5),
-                    Text(_tabs[i]['label'] as String, style: GoogleFonts.inter(fontSize: 13, fontWeight: isActive ? FontWeight.w600 : FontWeight.w400, color: isActive ? Colors.white : (isDark ? Colors.white70 : Colors.black54))),
+                    Icon(_tabs[i]['icon'] as IconData, size: 15, color: isActive ? Colors.white : Theme.of(context).colorScheme.onSurfaceVariant),
+                    SizedBox(width: 5),
+                    Text(_tabs[i]['label'] as String, style: GoogleFonts.inter(fontSize: 13, fontWeight: isActive ? FontWeight.w600 : FontWeight.w400, color: isActive ? Colors.white : Theme.of(context).colorScheme.onSurfaceVariant)),
                   ]),
                 ),
               );
@@ -92,7 +91,7 @@ Widget _saveButton(String label, bool saving, VoidCallback onPressed) => Builder
   builder: (context) => SizedBox(
     width: double.infinity,
     child: ElevatedButton(
-      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: const EdgeInsets.symmetric(vertical: 14)),
+      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: EdgeInsets.symmetric(vertical: 14)),
       onPressed: saving ? null : onPressed,
       child: saving ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(label, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
     ),
@@ -128,7 +127,7 @@ class _AppearanceTabState extends State<_AppearanceTab> {
     setState(() => _saving = true);
     try {
       await widget.ref.read(apiClientProvider).dio.patch('/settings/theme', data: {'primary_color': _primaryColor, 'radius': _radius});
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Appearance saved!'), backgroundColor: Colors.green));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Appearance saved!'), backgroundColor: Colors.green));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red));
     } finally { setState(() => _saving = false); }
@@ -184,14 +183,14 @@ class _GeneralTabState extends State<_GeneralTab> {
     setState(() => _saving = true);
     try {
       await widget.ref.read(apiClientProvider).dio.patch('/settings/general', data: {'language': _language, 'timezone': _timezone, 'date_format': _dateFormat, 'currency': _currency});
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('General settings saved!'), backgroundColor: Colors.green));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('General settings saved!'), backgroundColor: Colors.green));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red));
     } finally { setState(() => _saving = false); }
   }
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return Center(child: CircularProgressIndicator());
     final timezones = ['UTC','UTC+1','UTC+2','UTC+3','UTC+4','UTC+5','UTC+6','UTC+7','UTC+8','UTC+9','UTC+10','UTC+11','UTC+12','UTC-1','UTC-2','UTC-3','UTC-4','UTC-5','UTC-6','UTC-7','UTC-8','UTC-9','UTC-10','UTC-11','UTC-12','Africa/Nairobi','Africa/Addis_Ababa','Africa/Lagos','Europe/London','America/New_York','America/Los_Angeles','Asia/Kolkata'];
     final tzValue = timezones.contains(_timezone) ? _timezone : 'UTC';
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -220,7 +219,7 @@ class _GeneralTabState extends State<_GeneralTab> {
           ),
           subtitle: Text(
             'Configure leave policies, categories, acting allowances & payroll brackets',
-            style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
+            style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           trailing: Icon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
           onTap: () => Navigator.of(context).push(
@@ -308,7 +307,7 @@ class _CompanyTabState extends State<_CompanyTab> {
                 Row(
                   children: [
                     Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
-                    const SizedBox(width: 12),
+                    SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
@@ -345,7 +344,7 @@ class _CompanyTabState extends State<_CompanyTab> {
     );
   }
   Future<void> _deleteDept(String id) async {
-    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(title: const Text('Delete Department'), content: const Text('Are you sure?'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete', style: TextStyle(color: Colors.red)))]));
+    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(title: Text('Delete Department'), content: Text('Are you sure?'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: Text('Cancel')), TextButton(onPressed: () => Navigator.pop(context, true), child: Text('Delete', style: TextStyle(color: Colors.red)))]));
     if (ok != true) return;
     try { await widget.ref.read(apiClientProvider).dio.delete('/settings/departments/$id'); await _reloadDepts(); } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red)); }
   }
@@ -360,7 +359,7 @@ class _CompanyTabState extends State<_CompanyTab> {
       TextField(controller: _phoneCtrl, decoration: _inputDec('Company Phone'), keyboardType: TextInputType.phone), const SizedBox(height: 10),
       TextField(controller: _emailCtrl, decoration: _inputDec('Company Email'), keyboardType: TextInputType.emailAddress), const SizedBox(height: 10),
       TextField(controller: _taxCtrl, decoration: _inputDec('Tax ID / Registration Number')),
-      const SizedBox(height: 20), _saveButton('Save Company Info', _saving, _save),
+      SizedBox(height: 20), _saveButton('Save Company Info', _saving, _save),
       _sectionHeader('Departments'),
       ..._departments.map((d) => Card(margin: const EdgeInsets.only(bottom: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         child: ListTile(leading: Icon(Icons.apartment_outlined, color: Theme.of(context).colorScheme.primary),
@@ -463,8 +462,8 @@ class _AccountTabState extends State<_AccountTab> {
 
     return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + bottomPadding), children: [
       _sectionHeader('Personal Information'),
-      TextField(controller: _fullNameCtrl, decoration: _inputDec('Full Name')), const SizedBox(height: 10),
-      TextField(controller: _emailCtrl, decoration: _inputDec('Email (read-only)'), readOnly: true, style: const TextStyle(color: Colors.grey)), const SizedBox(height: 10),
+      TextField(controller: _fullNameCtrl, decoration: _inputDec('Full Name')), SizedBox(height: 10),
+      TextField(controller: _emailCtrl, decoration: _inputDec('Email (read-only)'), readOnly: true, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)), SizedBox(height: 10),
       TextField(controller: _phoneCtrl, decoration: _inputDec('Phone'), keyboardType: TextInputType.phone), const SizedBox(height: 10),
       TextField(controller: _birthCtrl, decoration: _inputDec('Birth Date (YYYY-MM-DD)'), keyboardType: TextInputType.datetime),
       _sectionHeader('Address'),
@@ -536,10 +535,10 @@ class _NotificationsTabState extends State<_NotificationsTab> {
       child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 2), Text(desc, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
+          SizedBox(height: 2), Text(desc, style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ])),
         const SizedBox(width: 12),
-        DropdownButton<String>(value: value, items: opts, underline: const SizedBox(), onChanged: (v) { if (v != null) onChanged(v); }),
+        DropdownButton<String>(value: value, items: opts, underline: SizedBox(), onChanged: (v) { if (v != null) onChanged(v); }),
       ])));
   }
   @override
@@ -598,7 +597,7 @@ class _EmailTabState extends State<_EmailTab> {
     setState(() => _testSending = true);
     try {
       await widget.ref.read(apiClientProvider).dio.post('/settings/email/test');
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Test email sent!'), backgroundColor: Colors.green));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Test email sent!'), backgroundColor: Colors.green));
     } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red)); }
     finally { setState(() => _testSending = false); }
   }
@@ -611,8 +610,8 @@ class _EmailTabState extends State<_EmailTab> {
       TextField(controller: _smtpHostCtrl, decoration: _inputDec('SMTP Host')), const SizedBox(height: 10),
       TextField(controller: _smtpPortCtrl, decoration: _inputDec('SMTP Port'), keyboardType: TextInputType.number), const SizedBox(height: 10),
       TextField(controller: _smtpUserCtrl, decoration: _inputDec('SMTP Username')), const SizedBox(height: 10),
-      TextField(controller: _smtpPassCtrl, decoration: _inputDec('SMTP Password'), obscureText: true), const SizedBox(height: 10),
-      SwitchListTile(title: const Text('Use TLS/SSL'), value: _useTls, onChanged: (v) => setState(() => _useTls = v), activeThumbColor: Theme.of(context).colorScheme.primary),
+      TextField(controller: _smtpPassCtrl, decoration: _inputDec('SMTP Password'), obscureText: true), SizedBox(height: 10),
+      SwitchListTile(title: Text('Use TLS/SSL'), value: _useTls, onChanged: (v) => setState(() => _useTls = v), activeThumbColor: Theme.of(context).colorScheme.primary),
       _sectionHeader('Sender Details'),
       TextField(controller: _senderNameCtrl, decoration: _inputDec('Sender Name')), const SizedBox(height: 10),
       TextField(controller: _senderEmailCtrl, decoration: _inputDec('Sender Email'), keyboardType: TextInputType.emailAddress),
@@ -657,7 +656,7 @@ class _IntegrationsTabState extends State<_IntegrationsTab> {
     setState(() => _registering = true);
     try {
       await widget.ref.read(apiClientProvider).dio.post('/recruitment/register-webhook');
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Webhook registered!'), backgroundColor: Colors.green));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Webhook registered!'), backgroundColor: Colors.green));
     } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red)); }
     finally { setState(() => _registering = false); }
   }
@@ -669,8 +668,8 @@ class _IntegrationsTabState extends State<_IntegrationsTab> {
       _sectionHeader('Krinai Recruitment Integration'),
       Card(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Krinai API Key', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 4),
-        Text('Generate this key from the Krinai dashboard under Webhooks & API', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
+        SizedBox(height: 4),
+        Text('Generate this key from the Krinai dashboard under Webhooks & API', style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 12),
         TextField(controller: _apiKeyCtrl, obscureText: _obscureKey, decoration: _inputDec('API Key').copyWith(
           suffixIcon: IconButton(tooltip: 'Show or hide the password', icon: Icon(_obscureKey ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _obscureKey = !_obscureKey)))),
@@ -725,12 +724,12 @@ class _HolidaysTabState extends State<_HolidaysTab> {
           TextField(controller: dateC, decoration: _inputDec('Date (YYYY-MM-DD)'), keyboardType: TextInputType.datetime), const SizedBox(height: 10),
           DropdownButtonFormField<String>(initialValue: type, decoration: _inputDec('Type'),
             items: const [DropdownMenuItem(value: 'public', child: Text('Public')), DropdownMenuItem(value: 'company', child: Text('Company'))],
-            onChanged: (v) => setMS(() => type = v ?? 'public')), const SizedBox(height: 10),
-          SwitchListTile(title: const Text('Recurring'), value: recurring, onChanged: (v) => setMS(() => recurring = v), activeThumbColor: Theme.of(context).colorScheme.primary),
+            onChanged: (v) => setMS(() => type = v ?? 'public')), SizedBox(height: 10),
+          SwitchListTile(title: Text('Recurring'), value: recurring, onChanged: (v) => setMS(() => recurring = v), activeThumbColor: Theme.of(context).colorScheme.primary),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(child: ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               onPressed: () async {
@@ -754,7 +753,7 @@ class _HolidaysTabState extends State<_HolidaysTab> {
     );
   }
   Future<void> _deleteHoliday(String id) async {
-    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(title: const Text('Delete Holiday'), content: const Text('Delete this holiday?'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete', style: TextStyle(color: Colors.red)))]));
+    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(title: Text('Delete Holiday'), content: Text('Delete this holiday?'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: Text('Cancel')), TextButton(onPressed: () => Navigator.pop(context, true), child: Text('Delete', style: TextStyle(color: Colors.red)))]));
     if (ok != true) return;
     try { await widget.ref.read(apiClientProvider).dio.delete('/holidays/$id'); await _load(); }
     catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red)); }

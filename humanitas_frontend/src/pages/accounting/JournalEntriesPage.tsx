@@ -125,7 +125,7 @@ export default function JournalEntriesPage() {
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Number</TableHead>
               <TableHead>Date</TableHead>
@@ -152,7 +152,7 @@ export default function JournalEntriesPage() {
               </TableRow>
             )}
             {list.rows.map((e) => (
-              <TableRow key={e.id} className="cursor-pointer" onClick={() => navigate(`/accounting/entries/${e.id}`)}>
+              <TableRow key={e.id} className="erp-table-row cursor-pointer" onClick={() => navigate(`/accounting/entries/${e.id}`)}>
                 <TableCell className="font-mono text-xs font-medium">{e.name ?? 'Draft entry'}</TableCell>
                 <TableCell className="text-sm">{e.entry_date}</TableCell>
                 <TableCell className="text-sm">{e.journal_code} · {e.journal_name}</TableCell>
@@ -160,14 +160,7 @@ export default function JournalEntriesPage() {
                 <TableCell className="text-sm text-muted-foreground">{e.ref ?? '—'}</TableCell>
                 <TableCell className="text-right font-medium tabular-nums">{formatEtb(e.amount_total)}</TableCell>
                 <TableCell>
-                  <Badge
-                    variant="outline"
-                    className={
-                      e.state === 'posted'
-                        ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20'
-                        : 'bg-slate-500/10 text-slate-700 border-slate-500/20'
-                    }
-                  >
+                  <Badge variant={e.state === 'posted' ? 'success-surface' : 'secondary'}>
                     {e.state === 'posted' ? 'Posted' : 'Draft'}
                   </Badge>
                 </TableCell>

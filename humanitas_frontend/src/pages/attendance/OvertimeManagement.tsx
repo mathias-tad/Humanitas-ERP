@@ -255,9 +255,9 @@ export function OvertimeManagement() {
             {/* Phase Status Banner */}
             {periodStatus && (
                 <Alert variant={periodStatus.phase === 'FROZEN' ? 'destructive' : 'default'} className={
-                    periodStatus.phase === 'ACTIVE' ? 'border-green-500 bg-green-50 dark:bg-green-950' :
-                        periodStatus.phase === 'PROCESSING' ? 'border-yellow-500 bg-yellow-50 dark:bg-yellow-950' :
-                            'border-red-500 bg-red-50 dark:bg-red-950'
+                    periodStatus.phase === 'ACTIVE' ? 'border-success bg-success-surface' :
+                        periodStatus.phase === 'PROCESSING' ? 'border-warning bg-warning-surface' :
+                            'border-destructive bg-destructive-surface'
                 }>
                     <div className="flex items-center gap-2">
                         {periodStatus.phase === 'FROZEN' ? (
@@ -316,7 +316,7 @@ export function OvertimeManagement() {
                 {otRequiresApproval && selectedIds.size > 0 ? (
                     <div className="flex gap-2 animate-in fade-in slide-in-from-bottom-2">
                         <span className="text-sm self-center text-muted-foreground">{selectedIds.size} selected</span>
-                        <Button onClick={handleBulkApprove} className="bg-green-600 hover:bg-green-700 text-white">
+                        <Button onClick={handleBulkApprove} className="bg-success hover:bg-success/90 text-white">
                             <CheckCircle className="w-4 h-4 mr-2" /> Approve
                         </Button>
                         <Button onClick={handleBulkReject} variant="destructive">
@@ -385,11 +385,11 @@ export function OvertimeManagement() {
                     </div>
                     <div className="text-center">
                         <div className="text-xs text-muted-foreground uppercase">Holiday OT</div>
-                        <div className="text-lg font-semibold text-orange-600">{monthlyTotals.holiday.toFixed(2)} hrs</div>
+                        <div className="text-lg font-semibold text-warning-foreground">{monthlyTotals.holiday.toFixed(2)} hrs</div>
                     </div>
                     <div className="text-center">
                         <div className="text-xs text-muted-foreground uppercase">Day Off OT</div>
-                        <div className="text-lg font-semibold text-blue-600">{monthlyTotals.dayoff.toFixed(2)} hrs</div>
+                        <div className="text-lg font-semibold text-primary">{monthlyTotals.dayoff.toFixed(2)} hrs</div>
                     </div>
                     <div className="text-center">
                         <div className="text-xs text-muted-foreground uppercase">Total Hours</div>
@@ -429,7 +429,7 @@ export function OvertimeManagement() {
                     {isSummaryExpanded && (
                         <>
                             <Table>
-                                <TableHeader>
+                                <TableHeader className="erp-table-header">
                                     <TableRow className="text-xs">
                                         {otRequiresApproval && (
                                             <TableHead className="w-[50px]">
@@ -458,7 +458,7 @@ export function OvertimeManagement() {
                                             <>
                                                 <TableRow
                                                     key={user.user_id}
-                                                    className={`hover:bg-muted/50 transition-colors cursor-pointer ${isExpanded ? 'bg-muted/30' : ''}`}
+                                                    className={`erp-table-row hover:bg-muted/50 transition-colors cursor-pointer ${isExpanded ? 'bg-muted/30' : ''}`}
                                                     onClick={() => {
                                                         const newSet = new Set(expandedEmployees);
                                                         if (newSet.has(user.user_id)) newSet.delete(user.user_id);
@@ -483,8 +483,8 @@ export function OvertimeManagement() {
                                                     </TableCell>
                                                     <TableCell className="text-center py-2">{user.days}</TableCell>
                                                     <TableCell className="text-center py-2">{user.normal.toFixed(1)}</TableCell>
-                                                    <TableCell className="text-center py-2 text-orange-600">{user.holiday.toFixed(1)}</TableCell>
-                                                    <TableCell className="text-center py-2 text-blue-600">{user.dayoff.toFixed(1)}</TableCell>
+                                                    <TableCell className="text-center py-2 text-warning-foreground">{user.holiday.toFixed(1)}</TableCell>
+                                                    <TableCell className="text-center py-2 text-primary">{user.dayoff.toFixed(1)}</TableCell>
                                                     <TableCell className="text-center py-2 font-medium">
                                                         {(user.normal + user.night + user.holiday + user.dayoff).toFixed(1)}
                                                     </TableCell>
@@ -498,16 +498,16 @@ export function OvertimeManagement() {
                                                             const allRejected = statuses.every(s => s === 'Rejected');
                                                             const hasPending = statuses.some(s => s === 'Pending');
 
-                                                            if (allApproved) return <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300">Approved</Badge>;
+                                                            if (allApproved) return <Badge className="bg-success-surface text-success-foreground dark:bg-success dark:text-success-foreground/70">Approved</Badge>;
                                                             if (allRejected) return <Badge variant="destructive">Rejected</Badge>;
-                                                            if (hasPending) return <Badge variant="outline" className="border-yellow-500 text-yellow-600">Pending</Badge>;
+                                                            if (hasPending) return <Badge variant="outline" className="border-warning text-warning-foreground">Pending</Badge>;
                                                             return <Badge variant="secondary">Mixed</Badge>;
                                                         })()}
                                                     </TableCell>
                                                 </TableRow>
                                                 {/* Expanded Daily Breakdown */}
                                                 {isExpanded && userEntries.map((entry) => (
-                                                    <TableRow key={entry.id} className="bg-muted/20 text-xs">
+                                                    <TableRow key={entry.id} className="erp-table-row bg-muted/20 text-xs">
                                                         {otRequiresApproval && <TableCell className="py-1"></TableCell>}
                                                         <TableCell className="py-1 pl-6">
                                                             <span className="text-muted-foreground">{format(new Date(entry.date), 'EEE, MMM d')}</span>
@@ -545,10 +545,10 @@ export function OvertimeManagement() {
                                                                 <TableCell className="text-center py-1">
                                                                     <div className="flex gap-1 justify-center">
                                                                         <Button size="sm" variant="ghost" className="h-6 px-2" onClick={() => handleSaveInlineEdit(entry.id)}>
-                                                                            <CheckCircle className="w-3 h-3 text-green-600" />
+                                                                            <CheckCircle className="w-3 h-3 text-success-foreground" />
                                                                         </Button>
                                                                         <Button size="sm" variant="ghost" className="h-6 px-2" onClick={() => setEditingEntryId(null)}>
-                                                                            <XCircle className="w-3 h-3 text-red-600" />
+                                                                            <XCircle className="w-3 h-3 text-destructive" />
                                                                         </Button>
                                                                     </div>
                                                                 </TableCell>
@@ -556,8 +556,8 @@ export function OvertimeManagement() {
                                                         ) : (
                                                             <>
                                                                 <TableCell className="text-center py-1">{Number(entry.normal_ot_hours).toFixed(1)}</TableCell>
-                                                                <TableCell className="text-center py-1 text-orange-600">{Number(entry.holiday_ot_hours).toFixed(1)}</TableCell>
-                                                                <TableCell className="text-center py-1 text-blue-600">{Number(entry.dayoff_ot_hours).toFixed(1)}</TableCell>
+                                                                <TableCell className="text-center py-1 text-warning-foreground">{Number(entry.holiday_ot_hours).toFixed(1)}</TableCell>
+                                                                <TableCell className="text-center py-1 text-primary">{Number(entry.dayoff_ot_hours).toFixed(1)}</TableCell>
                                                                 <TableCell className="text-center py-1">
                                                                     <Button
                                                                         size="sm"
@@ -586,8 +586,8 @@ export function OvertimeManagement() {
                                                         <TableCell className="text-center py-1">
                                                             <Badge
                                                                 variant={entry.status === 'Approved' ? 'default' : entry.status === 'Rejected' ? 'destructive' : 'outline'}
-                                                                className={entry.status === 'Approved' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300 text-[10px]' :
-                                                                    entry.status === 'Pending' ? 'border-yellow-500 text-yellow-600 text-[10px]' : 'text-[10px]'}
+                                                                className={entry.status === 'Approved' ? 'bg-success-surface text-success-foreground dark:bg-success dark:text-success-foreground/70 text-[10px]' :
+                                                                    entry.status === 'Pending' ? 'border-warning text-warning-foreground text-[10px]' : 'text-[10px]'}
                                                             >
                                                                 {entry.status}
                                                             </Badge>
@@ -603,8 +603,8 @@ export function OvertimeManagement() {
                                         <TableCell className="py-2">TOTAL ({userTotalsList.length} employees)</TableCell>
                                         <TableCell className="text-center py-2">{entries.length}</TableCell>
                                         <TableCell className="text-center py-2">{monthlyTotals.normal.toFixed(1)}</TableCell>
-                                        <TableCell className="text-center py-2 text-orange-600">{monthlyTotals.holiday.toFixed(1)}</TableCell>
-                                        <TableCell className="text-center py-2 text-blue-600">{monthlyTotals.dayoff.toFixed(1)}</TableCell>
+                                        <TableCell className="text-center py-2 text-warning-foreground">{monthlyTotals.holiday.toFixed(1)}</TableCell>
+                                        <TableCell className="text-center py-2 text-primary">{monthlyTotals.dayoff.toFixed(1)}</TableCell>
                                         <TableCell className="text-center py-2">
                                             {(monthlyTotals.normal + monthlyTotals.night + monthlyTotals.holiday + monthlyTotals.dayoff).toFixed(1)}
                                         </TableCell>

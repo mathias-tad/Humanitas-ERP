@@ -174,8 +174,8 @@ export function TaskSettings({ disabled: _disabled = false }: TaskSettingsProps)
         <div
           className={`px-4 py-2 rounded text-sm ${
             message.type === "success"
-              ? "bg-green-50 text-green-600"
-              : "bg-red-50 text-red-600"
+              ? "bg-success-surface text-success-foreground"
+              : "bg-destructive-surface text-destructive"
           }`}
         >
           {message.text}
@@ -211,7 +211,7 @@ export function TaskSettings({ disabled: _disabled = false }: TaskSettingsProps)
               </div>
             ))}
             {settings.statuses.length === 0 && (
-              <p className="text-sm text-gray-500 text-center py-4">
+              <p className="text-sm text-muted-foreground text-center py-4">
                 No statuses configured
               </p>
             )}
@@ -252,7 +252,7 @@ export function TaskSettings({ disabled: _disabled = false }: TaskSettingsProps)
               </div>
             ))}
             {settings.priorities.length === 0 && (
-              <p className="text-sm text-gray-500 text-center py-4">
+              <p className="text-sm text-muted-foreground text-center py-4">
                 No priorities configured
               </p>
             )}

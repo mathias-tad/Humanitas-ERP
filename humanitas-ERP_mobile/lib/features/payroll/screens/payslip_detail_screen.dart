@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/payslip_model.dart';
 import '../providers/finance_provider.dart';
 
@@ -13,21 +13,20 @@ class PayslipDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detailAsync = ref.watch(_payslipDetailProvider(payslipId));
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final currency = NumberFormat.currency(symbol: 'ETB ', decimalDigits: 2);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Payslip Detail'),
-        backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        title: Text('Payslip Detail'),
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       ),
       body: detailAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, color: AppColors.error, size: 48),
+              Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 48),
               const SizedBox(height: 12),
               Text(
                 e.toString().replaceAll('Exception: ', ''),
@@ -49,7 +48,7 @@ class PayslipDetailScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // ── Header ──────────────────────────────────────────────
-              _HeaderCard(slip: slip, isDark: isDark),
+              _HeaderCard(slip: slip),
               const SizedBox(height: 16),
 
               // ── Employee Info ────────────────────────────────────────
@@ -57,7 +56,7 @@ class PayslipDetailScreen extends ConsumerWidget {
                 _SectionCard(
                   title: 'Employee Information',
                   icon: Icons.person_outline,
-                  isDark: isDark,
+
                   children: [
                     _InfoRow('Name', slip.fullName ?? ''),
                     if (slip.department != null) _InfoRow('Department', slip.department!),
@@ -71,7 +70,6 @@ class PayslipDetailScreen extends ConsumerWidget {
               _SectionCard(
                 title: 'Earnings',
                 icon: Icons.trending_up_rounded,
-                isDark: isDark,
                 children: [
                   if (slip.basicSalary != null)
                     _InfoRow('Basic Salary', currency.format(slip.basicSalary)),
@@ -98,7 +96,6 @@ class PayslipDetailScreen extends ConsumerWidget {
               _SectionCard(
                 title: 'Deductions',
                 icon: Icons.trending_down_rounded,
-                isDark: isDark,
                 children: [
                   if (slip.taxDeduction != null && slip.taxDeduction! > 0)
                     _InfoRow('Income Tax', currency.format(slip.taxDeduction)),
@@ -114,9 +111,9 @@ class PayslipDetailScreen extends ConsumerWidget {
                             b['name']?.toString() ?? 'Deduction',
                             currency.format(double.tryParse(b['amount']?.toString() ?? '0') ?? 0),
                           )),
-                  const Divider(height: 16),
+                  Divider(height: 16),
                   _InfoRow('Total Deductions', currency.format(slip.totalDeductions),
-                      bold: true, color: AppColors.error),
+                      bold: true, color: Theme.of(context).colorScheme.error),
                 ],
               ),
               const SizedBox(height: 16),
@@ -193,8 +190,7 @@ final _payslipDetailProvider =
 // ── Sub-widgets ───────────────────────────────────────────────────────────────
 class _HeaderCard extends StatelessWidget {
   final PayslipModel slip;
-  final bool isDark;
-  const _HeaderCard({required this.slip, required this.isDark});
+  const _HeaderCard({required this.slip});
 
   @override
   Widget build(BuildContext context) {
@@ -226,7 +222,7 @@ class _HeaderCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                     decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.15),
+                      color: Colors.green.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -251,12 +247,10 @@ class _HeaderCard extends StatelessWidget {
 class _SectionCard extends StatelessWidget {
   final String title;
   final IconData icon;
-  final bool isDark;
   final List<Widget> children;
   const _SectionCard({
     required this.title,
     required this.icon,
-    required this.isDark,
     required this.children,
   });
 
@@ -306,7 +300,7 @@ class _InfoRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: GoogleFonts.inter(fontSize: 13, color: Colors.grey[600]),
+              style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
           Text(

@@ -19,10 +19,10 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 const STATUS_DOT: Record<string, string> = {
-  moving: "bg-green-500",
-  idle: "bg-yellow-500",
-  parked: "bg-blue-500",
-  offline: "bg-gray-400",
+  moving: "bg-success",
+  idle: "bg-warning",
+  parked: "bg-primary/100",
+  offline: "bg-muted-foreground",
 };
 
 export default function LiveMapPage() {
@@ -215,7 +215,7 @@ export default function LiveMapPage() {
               }`}
             >
               <div className="flex items-center gap-2">
-                <span className={`h-2 w-2 rounded-full shrink-0 ${STATUS_DOT[v.motion_status] || "bg-gray-400"}`} />
+                <span className={`h-2 w-2 rounded-full shrink-0 ${STATUS_DOT[v.motion_status] || "bg-muted-foreground"}`} />
                 <span className="text-sm font-medium truncate">{v.plate}</span>
                 <Badge variant="outline" className="text-[10px] ml-auto">{v.speed} km/h</Badge>
               </div>

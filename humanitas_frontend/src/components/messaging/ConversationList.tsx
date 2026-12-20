@@ -159,30 +159,30 @@ export function ConversationList({
             >
                 {/* Pin indicator stripe */}
                 {isPinned && (
-                    <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-amber-400" />
+                    <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-warning" />
                 )}
 
                 <div className="relative shrink-0">
                     <Avatar className="w-10 h-10 border bg-background">
                         {avatarSrc && <AvatarImage src={avatarSrc} alt={conv.name || ''} className="object-cover" />}
                         <AvatarFallback className={`font-semibold ${
-                            isChannel ? 'bg-purple-500/10 text-purple-600' :
-                            isGroup ? 'bg-green-500/10 text-green-600' :
+                            isChannel ? 'bg-primary/10 text-primary' :
+                            isGroup ? 'bg-success/10 text-success-foreground' :
                             'bg-primary/10 text-primary'
                         }`}>
                             {conv.name?.[0] || 'C'}
                         </AvatarFallback>
                     </Avatar>
                     {showOnline && (
-                        <span className="absolute bottom-0 right-0 w-3 h-3 border-2 border-background rounded-full bg-green-500" />
+                        <span className="absolute bottom-0 right-0 w-3 h-3 border-2 border-background rounded-full bg-success" />
                     )}
                     {isChannel && (
-                        <span className="absolute -bottom-1 -right-1 bg-purple-600 text-white rounded-full p-0.5">
+                        <span className="absolute -bottom-1 -right-1 bg-primary text-white rounded-full p-0.5">
                             <Megaphone className="w-2.5 h-2.5" />
                         </span>
                     )}
                     {isGroup && (
-                        <span className="absolute -bottom-1 -right-1 bg-green-600 text-white rounded-full p-0.5">
+                        <span className="absolute -bottom-1 -right-1 bg-success text-white rounded-full p-0.5">
                             <Users className="w-2.5 h-2.5" />
                         </span>
                     )}
@@ -191,7 +191,7 @@ export function ConversationList({
                 <div className="flex-1 overflow-hidden">
                     <div className="flex justify-between items-baseline mb-0.5">
                         <span className={`text-sm truncate flex items-center gap-1 ${hasUnread ? 'font-bold text-foreground' : 'font-semibold text-foreground/90'}`}>
-                            {isPinned && <Pin className="w-2.5 h-2.5 text-amber-500 shrink-0" />}
+                            {isPinned && <Pin className="w-2.5 h-2.5 text-warning-foreground shrink-0" />}
                             {conv.name || 'Conversation'}
                         </span>
                         <span className={`text-[10px] whitespace-nowrap ml-2 ${hasUnread ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
@@ -219,8 +219,8 @@ export function ConversationList({
                 <button
                     className={`absolute right-2 top-2 p-1 rounded-full transition-all ${
                         isPinned
-                            ? 'opacity-100 bg-amber-100 dark:bg-amber-900/30 text-amber-600'
-                            : 'opacity-0 group-hover:opacity-100 bg-muted text-muted-foreground hover:text-amber-600'
+                            ? 'opacity-100 bg-warning-surface/30 text-warning-foreground'
+                            : 'opacity-0 group-hover:opacity-100 bg-muted text-muted-foreground hover:text-warning-foreground'
                     }`}
                     onClick={(e) => togglePin(conv.id, e)}
                     title={isPinned ? 'Unpin chat' : 'Pin chat'}
@@ -238,7 +238,7 @@ export function ConversationList({
                             className="w-full flex items-center gap-2 px-3 py-2 hover:bg-accent text-left"
                             onClick={(e) => togglePin(conv.id, e)}
                         >
-                            {isPinned ? <PinOff className="w-3.5 h-3.5 text-amber-500" /> : <Pin className="w-3.5 h-3.5 text-amber-500" />}
+                            {isPinned ? <PinOff className="w-3.5 h-3.5 text-warning-foreground" /> : <Pin className="w-3.5 h-3.5 text-warning-foreground" />}
                             {isPinned ? 'Unpin chat' : 'Pin chat'}
                         </button>
                     </div>
@@ -340,7 +340,7 @@ export function ConversationList({
                                             </AvatarFallback>
                                         </Avatar>
                                         {isOnline(u.id) && (
-                                            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 border-2 border-background rounded-full bg-green-500" />
+                                            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 border-2 border-background rounded-full bg-success" />
                                         )}
                                     </div>
                                     <div className="flex-1 overflow-hidden">
@@ -372,7 +372,7 @@ export function ConversationList({
                         {/* Pinned section label */}
                         {pinned.length > 0 && (
                             <div className="px-3 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1 bg-muted/10 border-b">
-                                <Pin className="w-2.5 h-2.5 text-amber-500" /> Pinned
+                                <Pin className="w-2.5 h-2.5 text-warning-foreground" /> Pinned
                             </div>
                         )}
                         {pinned.map(renderConversation)}

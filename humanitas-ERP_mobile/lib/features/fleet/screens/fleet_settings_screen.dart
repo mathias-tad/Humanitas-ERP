@@ -79,8 +79,8 @@ class _SettingsTile extends StatelessWidget {
               child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 22),
             ),
             title: Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
-            subtitle: Text(description, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
-            trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+            subtitle: Text(description, style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            trailing: Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
             onTap: () {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text('$title coming soon')),

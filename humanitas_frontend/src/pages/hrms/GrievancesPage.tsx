@@ -22,6 +22,7 @@ import {
   X,
   FileCheck,
 } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   useGrievances,
   useGrievance,
@@ -49,17 +50,17 @@ const CATEGORIES = [
 ];
 
 const PRIORITIES = [
-  { value: 'low', label: 'Low', color: 'bg-slate-100 text-slate-800' },
-  { value: 'medium', label: 'Medium', color: 'bg-blue-100 text-blue-800' },
-  { value: 'high', label: 'High', color: 'bg-amber-100 text-amber-800' },
+  { value: 'low', label: 'Low', color: 'bg-muted text-foreground' },
+  { value: 'medium', label: 'Medium', color: 'bg-primary/10 text-primary' },
+  { value: 'high', label: 'High', color: 'bg-warning-surface text-warning-foreground' },
   { value: 'urgent', label: 'Urgent', color: 'bg-rose-100 text-rose-800' },
 ];
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; step: number }> = {
-  filed: { label: 'Filed', color: 'bg-amber-100 text-amber-800', step: 1 },
+  filed: { label: 'Filed', color: 'bg-warning-surface text-warning-foreground', step: 1 },
   acknowledged: { label: 'Acknowledged', color: 'bg-sky-100 text-sky-800', step: 2 },
-  investigating: { label: 'Investigating', color: 'bg-indigo-100 text-indigo-800', step: 3 },
-  resolution_proposed: { label: 'Resolution Proposed', color: 'bg-purple-100 text-purple-800', step: 4 },
+  investigating: { label: 'Investigating', color: 'bg-primary/10 text-primary', step: 3 },
+  resolution_proposed: { label: 'Resolution Proposed', color: 'bg-primary/10 text-primary', step: 4 },
   closed: { label: 'Closed / Resolved', color: 'bg-emerald-100 text-emerald-800', step: 5 },
 };
 
@@ -276,16 +277,16 @@ export default function GrievancesPage() {
           value={stats?.total_cases ?? 0}
           subtitle="All-time reported"
           icon={FileText}
-          iconColor="text-blue-600"
-          iconBg="bg-blue-100"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="Active Cases"
           value={stats?.open_cases ?? 0}
           subtitle="Under review or investigation"
           icon={Clock}
-          iconColor="text-amber-600"
-          iconBg="bg-amber-100"
+          iconColor="text-warning-foreground"
+          iconBg="bg-warning-surface"
         />
         <KPITile
           title="Closed Cases"
@@ -308,16 +309,16 @@ export default function GrievancesPage() {
           value={stats?.retaliation_monitoring_count ?? 0}
           subtitle="Monitored sensitive cases"
           icon={ShieldAlert}
-          iconColor="text-purple-600"
-          iconBg="bg-purple-100"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="SLA Compliance"
           value={`${stats?.sla_compliance_rate ?? 100}%`}
           subtitle="Resolved within timeline"
           icon={ShieldCheck}
-          iconColor="text-teal-600"
-          iconBg="bg-teal-100"
+          iconColor="text-info-foreground"
+          iconBg="bg-info-surface"
         />
       </div>
 
@@ -401,59 +402,59 @@ export default function GrievancesPage() {
           {/* Grievances Table */}
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-muted/40 text-xs font-semibold uppercase text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">Ticket #</th>
-                    <th className="px-4 py-3">Subject & Category</th>
-                    <th className="px-4 py-3">Priority</th>
-                    <th className="px-4 py-3">Complainant</th>
-                    <th className="px-4 py-3">Investigator</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">SLA Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Ticket #</TableHead>
+                    <TableHead>Subject & Category</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Complainant</TableHead>
+                    <TableHead>Investigator</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>SLA Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {isLoadingGrievances ? (
-                    <tr>
-                      <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                    <TableRow className="erp-table-row">
+                      <TableCell colSpan={8} className="text-center text-muted-foreground">
                         Loading grievances...
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : filteredGrievances.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                    <TableRow className="erp-table-row">
+                      <TableCell colSpan={8} className="text-center text-muted-foreground">
                         No grievances found.
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     filteredGrievances.map((g) => {
                       const st = STATUS_CONFIG[g.status] || {
                         label: g.status,
-                        color: 'bg-slate-100 text-slate-800',
+                        color: 'bg-muted text-foreground',
                       };
                       const pr = PRIORITIES.find((p) => p.value === g.priority) || PRIORITIES[1];
 
                       return (
-                        <tr key={g.id} className="hover:bg-muted/30">
-                          <td className="px-4 py-3 font-mono font-medium text-xs">
+                        <TableRow key={g.id} className="erp-table-row">
+                          <TableCell className="font-mono font-medium text-xs">
                             {g.ticket_number}
-                          </td>
-                          <td className="px-4 py-3">
+                          </TableCell>
+                          <TableCell>
                             <div className="font-medium text-foreground">{g.subject}</div>
                             <div className="text-xs text-muted-foreground capitalize">
                               {g.category.replace('_', ' ')}
                             </div>
-                          </td>
-                          <td className="px-4 py-3">
+                          </TableCell>
+                          <TableCell>
                             <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${pr.color}`}>
                               {pr.label}
                             </span>
-                          </td>
-                          <td className="px-4 py-3">
+                          </TableCell>
+                          <TableCell>
                             {g.is_anonymous ? (
-                              <div className="flex items-center gap-1.5 text-amber-600 font-medium text-xs">
+                              <div className="flex items-center gap-1.5 text-warning-foreground font-medium text-xs">
                                 <EyeOff className="h-3.5 w-3.5" />
                                 {canManage ? g.submitter_name : 'Anonymous'}
                               </div>
@@ -463,8 +464,8 @@ export default function GrievancesPage() {
                                 <div className="text-muted-foreground">{g.submitter_department || ''}</div>
                               </div>
                             )}
-                          </td>
-                          <td className="px-4 py-3 text-xs">
+                          </TableCell>
+                          <TableCell className="text-xs">
                             {g.investigator_name ? (
                               <div className="flex items-center gap-1.5 text-foreground">
                                 <UserCheck className="h-3.5 w-3.5 text-primary" />
@@ -473,13 +474,13 @@ export default function GrievancesPage() {
                             ) : (
                               <span className="text-muted-foreground italic">Unassigned</span>
                             )}
-                          </td>
-                          <td className="px-4 py-3">
+                          </TableCell>
+                          <TableCell>
                             <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${st.color}`}>
                               {st.label}
                             </span>
-                          </td>
-                          <td className="px-4 py-3">
+                          </TableCell>
+                          <TableCell>
                             {g.is_sla_breached ? (
                               <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-800">
                                 <AlertCircle className="h-3 w-3" />
@@ -496,8 +497,8 @@ export default function GrievancesPage() {
                                 On Target
                               </span>
                             )}
-                          </td>
-                          <td className="px-4 py-3 text-right">
+                          </TableCell>
+                          <TableCell className="text-right">
                             <Button
                               variant="outline"
                               size="sm"
@@ -505,13 +506,13 @@ export default function GrievancesPage() {
                             >
                               View Details
                             </Button>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         </div>
@@ -520,13 +521,13 @@ export default function GrievancesPage() {
       {/* Tab 2: Confidential Filing Form */}
       {activeTab === 'file' && (
         <div className="mx-auto max-w-3xl rounded-xl border border-border bg-card p-6 shadow-sm">
-          <div className="mb-6 flex items-start gap-4 rounded-lg bg-blue-50/50 p-4 border border-blue-200/50 dark:bg-blue-950/20 dark:border-blue-800/30">
-            <ShieldAlert className="h-6 w-6 text-blue-600 shrink-0 mt-0.5" />
+          <div className="mb-6 flex items-start gap-4 rounded-lg bg-primary/5 p-4 border border-primary/3">
+            <ShieldAlert className="h-6 w-6 text-primary shrink-0 mt-0.5" />
             <div className="text-sm">
-              <h4 className="font-semibold text-blue-900 dark:text-blue-300">
+              <h4 className="font-semibold text-primary dark:text-primary/70">
                 Safe & Confidential Whistleblower & Grievance Intake
               </h4>
-              <p className="text-blue-800/90 dark:text-blue-400 mt-1">
+              <p className="text-primary/90 dark:text-primary/80 mt-1">
                 Humanitas maintains a strict zero-retaliation policy. All filings are safeguarded with audit logs, and you may choose to submit anonymously to protect your identity.
               </p>
             </div>
@@ -738,7 +739,7 @@ export default function GrievancesPage() {
               <div className="rounded-lg bg-muted/40 p-4">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-sm font-medium">Retaliation Watchlist Cases</span>
-                  <span className="text-lg font-bold text-purple-600">
+                  <span className="text-lg font-bold text-primary">
                     {stats?.retaliation_monitoring_count ?? 0}
                   </span>
                 </div>
@@ -768,13 +769,13 @@ export default function GrievancesPage() {
                       </span>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          STATUS_CONFIG[activeGrievance.status]?.color || 'bg-slate-100'
+                          STATUS_CONFIG[activeGrievance.status]?.color || 'bg-muted'
                         }`}
                       >
                         {STATUS_CONFIG[activeGrievance.status]?.label || activeGrievance.status}
                       </span>
                       {activeGrievance.retaliation_monitoring_flag && (
-                        <span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-800">
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
                           Retaliation Watch
                         </span>
                       )}
@@ -834,7 +835,7 @@ export default function GrievancesPage() {
                       </div>
                       <div className="font-medium text-sm mt-1">
                         {activeGrievance.is_anonymous ? (
-                          <span className="text-amber-600 flex items-center gap-1 font-semibold">
+                          <span className="text-warning-foreground flex items-center gap-1 font-semibold">
                             <EyeOff className="h-3.5 w-3.5" />
                             {canManage ? activeGrievance.submitter_name : 'Anonymous Submitter'}
                           </span>
@@ -900,32 +901,32 @@ export default function GrievancesPage() {
 
                   {/* Resolution if proposed/closed */}
                   {activeGrievance.resolution_summary && (
-                    <div className="rounded-xl border border-purple-200 bg-purple-50/40 p-4 dark:border-purple-900/40 dark:bg-purple-950/20">
-                      <h4 className="text-xs font-semibold uppercase text-purple-900 dark:text-purple-300 mb-2">
+                    <div className="rounded-xl border border-primary/20 bg-primary/4 p-4">
+                      <h4 className="text-xs font-semibold uppercase text-primary dark:text-primary/70 mb-2">
                         Resolution & Corrective Actions
                       </h4>
-                      <p className="text-sm font-medium text-purple-950 dark:text-purple-200">
+                      <p className="text-sm font-medium text-primary">
                         {activeGrievance.resolution_summary}
                       </p>
                       {activeGrievance.resolution_action_items && (
-                        <div className="mt-2 text-xs text-purple-900/80 dark:text-purple-300">
+                        <div className="mt-2 text-xs text-primary/80 dark:text-primary/70">
                           <span className="font-semibold">Action Plan:</span> {activeGrievance.resolution_action_items}
                         </div>
                       )}
 
                       {/* Satisfaction Score */}
                       {activeGrievance.satisfaction_score && (
-                        <div className="mt-3 pt-3 border-t border-purple-200/60 dark:border-purple-800/40 flex items-center gap-2">
-                          <span className="text-xs font-medium text-purple-900 dark:text-purple-300">
+                        <div className="mt-3 pt-3 border-t border-primary/12 flex items-center gap-2">
+                          <span className="text-xs font-medium text-primary dark:text-primary/70">
                             Complainant Feedback:
                           </span>
-                          <div className="flex items-center text-amber-500">
+                          <div className="flex items-center text-warning-foreground">
                             {[1, 2, 3, 4, 5].map((s) => (
                               <Star
                                 key={s}
                                 className={`h-4 w-4 ${
                                   s <= (activeGrievance.satisfaction_score || 0)
-                                    ? 'fill-amber-400 text-amber-500'
+                                    ? 'fill-amber-400 text-warning-foreground'
                                     : 'text-muted-foreground'
                                 }`}
                               />
@@ -1033,7 +1034,7 @@ export default function GrievancesPage() {
                       !activeGrievance.satisfaction_score && (
                         <Button
                           size="sm"
-                          className="bg-amber-600 hover:bg-amber-700 text-white"
+                          className="bg-warning hover:bg-warning/90 text-white"
                           onClick={() => setShowFeedbackModal(true)}
                         >
                           <Star className="mr-1.5 h-4 w-4" />
@@ -1175,11 +1176,11 @@ export default function GrievancesPage() {
                   key={star}
                   type="button"
                   onClick={() => setFeedbackRating(star)}
-                  className="p-1 text-amber-500 hover:scale-110 transition-transform"
+                  className="p-1 text-warning-foreground hover:scale-110 transition-transform"
                 >
                   <Star
                     className={`h-7 w-7 ${
-                      star <= feedbackRating ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
+                      star <= feedbackRating ? 'fill-amber-400 text-warning-foreground' : 'text-muted-foreground'
                     }`}
                   />
                 </button>

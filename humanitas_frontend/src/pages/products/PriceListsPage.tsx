@@ -150,7 +150,7 @@ function ListDetail({ id, onEdit }: { id: string; onEdit: (l: PriceList) => void
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Applies to</TableHead>
               <TableHead className="text-right">From qty</TableHead>
@@ -161,7 +161,7 @@ function ListDetail({ id, onEdit }: { id: string; onEdit: (l: PriceList) => void
           </TableHeader>
           <TableBody>
             {(l.items ?? []).map((r) => (
-              <TableRow key={r.id}>
+              <TableRow key={r.id} className="erp-table-row">
                 <TableCell className="font-medium">{ruleTarget(r)}</TableCell>
                 <TableCell className="text-right tabular-nums">{Number(r.min_quantity)}</TableCell>
                 <TableCell>{rulePriceText(r, l.currency)}</TableCell>
@@ -465,7 +465,7 @@ function Compare() {
       </div>
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Product</TableHead>
               <TableHead className="text-right">Sales price</TableHead>
@@ -474,7 +474,7 @@ function Compare() {
           </TableHeader>
           <TableBody>
             {(data.data?.rows ?? []).map((r) => (
-              <TableRow key={r.product_id}>
+              <TableRow key={r.product_id} className="erp-table-row">
                 <TableCell>
                   <div className="font-medium">{r.name}</div>
                   <div className="text-xs text-muted-foreground">{[r.item_code, r.sku].filter(Boolean).join(' · ')}</div>

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/ai_message_model.dart';
 import '../providers/ai_provider.dart';
 
@@ -121,7 +120,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 scrollDirection: Axis.horizontal,
                 itemCount: _quickPrompts.length,
-                separatorBuilder: (_, index) => const SizedBox(width: 8),
+                separatorBuilder: (_, index) => SizedBox(width: 8),
                 itemBuilder: (context, i) {
                   return ActionChip(
                     label: Text(_quickPrompts[i], style: GoogleFonts.inter(fontSize: 12)),
@@ -157,10 +156,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
                   ),
-                  const SizedBox(width: 10),
+                  SizedBox(width: 10),
                   Text(
                     'AI is thinking...',
-                    style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600], fontStyle: FontStyle.italic),
+                    style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic),
                   ),
                 ],
               ),
@@ -170,8 +169,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-              border: Border(top: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight)),
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outline)),
             ),
             child: SafeArea(
               child: Row(
@@ -222,14 +221,14 @@ class _AiBubble extends StatelessWidget {
         decoration: BoxDecoration(
           color: isUser
               ? Theme.of(context).colorScheme.primary
-              : (isDark ? AppColors.cardDark : AppColors.cardLight),
+              : (Theme.of(context).colorScheme.surfaceContainer),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
             bottomLeft: Radius.circular(isUser ? 16 : 2),
             bottomRight: Radius.circular(isUser ? 2 : 16),
           ),
-          border: isUser ? null : Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+          border: isUser ? null : Border.all(color: Theme.of(context).colorScheme.outline),
         ),
         child: Column(
           crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -239,7 +238,7 @@ class _AiBubble extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.smart_toy_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 4),
+                  SizedBox(width: 4),
                   Text(
                     'AI Assistant',
                     style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
@@ -256,12 +255,12 @@ class _AiBubble extends StatelessWidget {
                 height: 1.4,
               ),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               timeStr,
               style: GoogleFonts.inter(
                 fontSize: 10,
-                color: isUser ? Colors.black54 : Colors.grey[500],
+                color: isUser ? Colors.black54 : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],

@@ -108,7 +108,7 @@ export default function JournalsPage() {
       {!journals.isLoading && !journals.isError && (
         <div className="rounded-lg border">
           <Table>
-            <TableHeader>
+            <TableHeader className="erp-table-header">
               <TableRow>
                 <TableHead className="w-24">Code</TableHead>
                 <TableHead>Name</TableHead>
@@ -127,7 +127,7 @@ export default function JournalsPage() {
                 </TableRow>
               ) : (
                 (journals.data ?? []).map((j) => (
-                  <TableRow key={j.id} className={!j.is_active ? 'opacity-60' : ''}>
+                  <TableRow key={j.id} className={`erp-table-row ${!j.is_active ? 'opacity-60' : ''}`}>
                     <TableCell className="font-mono text-xs font-semibold">{j.code}</TableCell>
                     <TableCell className="font-medium">{j.name}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">{JOURNAL_TYPE_LABELS[j.journal_type] ?? j.journal_type}</TableCell>
@@ -135,7 +135,7 @@ export default function JournalsPage() {
                       {j.default_account_code ? `${j.default_account_code} · ${j.default_account_name}` : <span className="text-muted-foreground">—</span>}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={j.is_active ? 'text-emerald-700' : 'text-muted-foreground'}>
+                      <Badge variant={j.is_active ? 'success-surface' : 'secondary'}>
                         {j.is_active ? 'Active' : 'Inactive'}
                       </Badge>
                     </TableCell>

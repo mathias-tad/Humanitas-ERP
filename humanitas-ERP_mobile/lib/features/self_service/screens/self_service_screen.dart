@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/self_service/models/self_service_model.dart';
 import 'package:humanitas_erp_mobile/features/self_service/providers/self_service_provider.dart';
@@ -46,21 +46,21 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline, size: 54, color: AppColors.error),
-              const SizedBox(height: 16),
+              Icon(Icons.lock_outline, size: 54, color: Theme.of(context).colorScheme.error),
+              SizedBox(height: 16),
               Text(
                 'Access Denied',
                 style: GoogleFonts.inter(
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
-                  color: AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 'You do not have permission to view self-service.',
                 style: GoogleFonts.inter(
-                  color: AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 14,
                 ),
               ),
@@ -92,13 +92,13 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
       ),
       body: dashboardAsync.when(
         data: (data) => _buildBody(context, data),
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24.0),
             child: Text(
               'Error loading self-service: $err',
-              style: GoogleFonts.inter(color: AppColors.error),
+              style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
             ),
           ),
         ),
@@ -146,7 +146,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,15 +156,15 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimaryLight,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        SizedBox(height: 2),
                         Text(
                           '${data.position ?? 'Staff'} • ${data.department ?? 'General'}',
                           style: GoogleFonts.inter(
                             fontSize: 13,
-                            color: AppColors.textSecondaryLight,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         if (data.email != null)
@@ -172,7 +172,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
                             data.email!,
                             style: GoogleFonts.inter(
                               fontSize: 12,
-                              color: AppColors.textSecondaryLight,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                       ],
@@ -189,7 +189,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
               style: GoogleFonts.inter(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: AppColors.textPrimaryLight,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 12),
@@ -204,7 +204,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
                     color: Colors.deepOrange,
                   ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Expanded(
                   child: _buildMetricTile(
                     title: 'Punctuality',
@@ -245,7 +245,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: Colors.grey.shade200),
+                side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -254,7 +254,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: AppColors.success.withValues(alpha: 0.1),
+                        color: Colors.green.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(
@@ -263,7 +263,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
                         size: 26,
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -272,7 +272,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
                             'Latest Net Pay Disbursed',
                             style: GoogleFonts.inter(
                               fontSize: 12,
-                              color: AppColors.textSecondaryLight,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                           Text(
@@ -282,7 +282,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
                             style: GoogleFonts.inter(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimaryLight,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                           if (data.latestPayPeriod != null)
@@ -290,7 +290,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
                               'Period: ${data.latestPayPeriod}',
                               style: GoogleFonts.inter(
                                 fontSize: 11,
-                                color: AppColors.textSecondaryLight,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                         ],
@@ -307,7 +307,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: Colors.grey.shade200),
+                side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -318,23 +318,23 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
                       children: [
                         Icon(Icons.shield_outlined,
                             size: 20, color: Theme.of(context).colorScheme.onPrimaryContainer),
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                         Text(
                           'Direct Deposit & Tax Identification',
                           style: GoogleFonts.inter(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimaryLight,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Text(
                       'Your bank account and tax IDs are verified and encrypted. Changes require HR compliance review.',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -385,7 +385,7 @@ class _SelfServiceScreenState extends ConsumerState<SelfServiceScreen> {
             title,
             style: GoogleFonts.inter(
               fontSize: 11,
-              color: AppColors.textSecondaryLight,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

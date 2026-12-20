@@ -155,16 +155,16 @@ export function TeamModal({ isOpen, onClose, team }: TeamModalProps) {
                             {selectedUsersList.map((user) => (
                                 <div
                                     key={user.id}
-                                    className="flex items-center gap-2 bg-blue-50 text-blue-700 px-2 py-1 rounded-full text-sm"
+                                    className="flex items-center gap-2 bg-primary/10 text-primary px-2 py-1 rounded-full text-sm"
                                 >
                                     {formData.leader_id === user.id && (
-                                        <Crown className="h-3 w-3 text-amber-500" />
+                                        <Crown className="h-3 w-3 text-warning-foreground" />
                                     )}
                                     <span>{user.full_name}</span>
                                     <button
                                         type="button"
                                         onClick={() => toggleMember(user.id)}
-                                        className="hover:bg-blue-100 rounded-full p-0.5"
+                                        className="hover:bg-primary/10 rounded-full p-0.5"
                                     >
                                         <X className="h-3 w-3" />
                                     </button>

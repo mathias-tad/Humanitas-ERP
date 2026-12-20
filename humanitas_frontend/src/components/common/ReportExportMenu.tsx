@@ -298,7 +298,7 @@ export const ReportExportMenu: React.FC<ReportExportMenuProps> = ({
         </DropdownMenuItem>
 
         <DropdownMenuItem onClick={handleExportExcel} className="gap-2 cursor-pointer py-2">
-          <FileText className="h-4 w-4 text-blue-600" />
+          <FileText className="h-4 w-4 text-primary" />
           <div>
             <p className="font-semibold text-foreground">Microsoft Excel (.xls / .xlsx)</p>
             <p className="text-[10px] text-muted-foreground">Formatted spreadsheet with headers</p>
@@ -306,7 +306,7 @@ export const ReportExportMenu: React.FC<ReportExportMenuProps> = ({
         </DropdownMenuItem>
 
         <DropdownMenuItem onClick={handlePrintPDF} className="gap-2 cursor-pointer py-2">
-          <Printer className="h-4 w-4 text-amber-600" />
+          <Printer className="h-4 w-4 text-warning-foreground" />
           <div>
             <p className="font-semibold text-foreground">Printable Summary / PDF</p>
             <p className="text-[10px] text-muted-foreground">Clean landscape printable view</p>
@@ -314,7 +314,7 @@ export const ReportExportMenu: React.FC<ReportExportMenuProps> = ({
         </DropdownMenuItem>
 
         <DropdownMenuItem onClick={handleExportJSON} className="gap-2 cursor-pointer py-2">
-          <FileCode className="h-4 w-4 text-violet-600" />
+          <FileCode className="h-4 w-4 text-primary" />
           <div>
             <p className="font-semibold text-foreground">Structured JSON (.json)</p>
             <p className="text-[10px] text-muted-foreground">Developer API schema payload</p>

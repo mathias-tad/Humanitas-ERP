@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/task_model.dart';
 import '../providers/pms_provider.dart';
 import 'task_detail_screen.dart';
@@ -38,7 +38,6 @@ class _MyTasksScreenState extends ConsumerState<MyTasksScreen> with SingleTicker
   @override
   Widget build(BuildContext context) {
     final tasksAsync = ref.watch(pmsTasksProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -54,7 +53,7 @@ class _MyTasksScreenState extends ConsumerState<MyTasksScreen> with SingleTicker
           controller: _tabController,
           indicatorColor: Theme.of(context).colorScheme.primary,
           labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: isDark ? AppColors.navInactive : AppColors.textSecondaryLight,
+          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
           tabs: _tabTitles.map((t) => Tab(text: t)).toList(),
         ),
       ),
@@ -90,12 +89,12 @@ class _MyTasksScreenState extends ConsumerState<MyTasksScreen> with SingleTicker
               controller: _tabController,
               children: _statuses.map((statusFilter) {
                 return tasksAsync.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () => Center(child: CircularProgressIndicator()),
                   error: (e, _) => Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.error_outline, color: AppColors.error, size: 48),
+                        Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 48),
                         const SizedBox(height: 12),
                         Text(e.toString().replaceAll('Exception: ', ''),
                             textAlign: TextAlign.center, style: GoogleFonts.inter(fontSize: 14)),
@@ -126,7 +125,7 @@ class _MyTasksScreenState extends ConsumerState<MyTasksScreen> with SingleTicker
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.task_outlined, size: 64, color: Colors.grey[400]),
+                            Icon(Icons.task_outlined, size: 64, color: Theme.of(context).colorScheme.outlineVariant),
                             const SizedBox(height: 12),
                             Text('No tasks found',
                                 style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600)),
@@ -140,7 +139,7 @@ class _MyTasksScreenState extends ConsumerState<MyTasksScreen> with SingleTicker
                       child: ListView.builder(
                         padding: const EdgeInsets.all(16),
                         itemCount: filtered.length,
-                        itemBuilder: (context, i) => _TaskCard(task: filtered[i], isDark: isDark),
+                        itemBuilder: (context, i) => _TaskCard(task: filtered[i]),
                       ),
                     );
                   },
@@ -156,14 +155,13 @@ class _MyTasksScreenState extends ConsumerState<MyTasksScreen> with SingleTicker
 
 class _TaskCard extends StatelessWidget {
   final TaskModel task;
-  final bool isDark;
-  const _TaskCard({required this.task, required this.isDark});
+  const _TaskCard({required this.task});
 
-  Color _priorityColor(String priority) {
+  Color _priorityColor(BuildContext context, ColorScheme colorScheme, String priority) {
     switch (priority.toLowerCase()) {
       case 'urgent':
       case 'high':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       case 'medium':
         return AppColors.warning;
       default:
@@ -171,7 +169,7 @@ class _TaskCard extends StatelessWidget {
     }
   }
 
-  Color _statusColor(BuildContext context, String status) {
+  Color _statusColor(BuildContext context, ColorScheme colorScheme, String status) {
     switch (status) {
       case 'done':
         return AppColors.success;
@@ -180,12 +178,13 @@ class _TaskCard extends StatelessWidget {
       case 'in_review':
         return AppColors.warning;
       default:
-        return Colors.grey;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -205,7 +204,7 @@ class _TaskCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: _priorityColor(task.priority).withValues(alpha: 0.12),
+                      color: _priorityColor(context, colorScheme, task.priority).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -213,7 +212,7 @@ class _TaskCard extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: _priorityColor(task.priority),
+                        color: _priorityColor(context, colorScheme, task.priority),
                       ),
                     ),
                   ),
@@ -221,7 +220,7 @@ class _TaskCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: _statusColor(context, task.status).withValues(alpha: 0.12),
+                      color: _statusColor(context, colorScheme, task.status).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -229,7 +228,7 @@ class _TaskCard extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: _statusColor(context, task.status),
+                        color: _statusColor(context, colorScheme, task.status),
                       ),
                     ),
                   ),
@@ -255,20 +254,20 @@ class _TaskCard extends StatelessWidget {
               // ── Footer info ──────────────────────────────────────────
               Row(
                 children: [
-                  Icon(Icons.calendar_today_outlined, size: 14, color: Colors.grey[500]),
-                  const SizedBox(width: 4),
+                  Icon(Icons.calendar_today_outlined, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  SizedBox(width: 4),
                   Text(
                     task.formattedDueDate,
-                    style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+                    style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   const Spacer(),
-                  Icon(Icons.timer_outlined, size: 14, color: Colors.grey[500]),
+                  Icon(Icons.timer_outlined, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   const SizedBox(width: 4),
                   Text(
                     '${task.loggedHours}/${task.estimatedHours}h',
                     style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   IconButton(
                     icon: Icon(Icons.add_alarm_rounded, size: 18, color: Theme.of(context).colorScheme.secondary),
                     constraints: const BoxConstraints(),

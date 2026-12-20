@@ -71,7 +71,7 @@ const StatusTimeline = ({ loan }: { loan: EnrichedLoan }) => {
             <h4 className="text-sm font-semibold mb-2">Approval Progress</h4>
             <div className="relative">
                 {/* Vertical Line */}
-                <div className="absolute left-3 top-2 bottom-2 w-0.5 bg-gray-200" />
+                <div className="absolute left-3 top-2 bottom-2 w-0.5 bg-border" />
 
                 <div className="space-y-6 relative">
                     {config.map((step) => {
@@ -84,16 +84,16 @@ const StatusTimeline = ({ loan }: { loan: EnrichedLoan }) => {
 
                         const approval = loan.approval_history?.find(a => a.step_number === step.step_order);
 
-                        let circleClass = "bg-gray-200 border-gray-300 text-gray-500"; // Future
+                        let circleClass = "bg-muted border-border text-muted-foreground"; // Future
                         let icon = <span className="text-xs">{step.step_order}</span>;
 
                         if (isCompleted) {
                             circleClass = approval?.status === 'rejected'
-                                ? "bg-red-100 border-red-500 text-red-600"
-                                : "bg-green-100 border-green-500 text-green-600";
+                                ? "bg-destructive-surface border-destructive text-destructive"
+                                : "bg-success-surface border-success text-success-foreground";
                             icon = approval?.status === 'rejected' ? <X className="h-3 w-3" /> : <Check className="h-3 w-3" />;
                         } else if (isCurrent) {
-                            circleClass = "bg-blue-100 border-blue-500 text-blue-600 animate-pulse";
+                            circleClass = "bg-primary/10 border-primary text-primary animate-pulse";
                             icon = <span className="text-xs font-bold">{step.step_order}</span>;
                         }
 
@@ -117,7 +117,7 @@ const StatusTimeline = ({ loan }: { loan: EnrichedLoan }) => {
                                     </p>
 
                                     {approval && (
-                                        <div className="text-xs text-muted-foreground bg-gray-50 p-2 rounded mt-1">
+                                        <div className="text-xs text-muted-foreground bg-surface-1 p-2 rounded mt-1">
                                             <p>By: {approval.approver_name || 'System Admin'}</p>
                                             <p>{new Date(approval.created_at).toLocaleDateString()}</p>
                                             {approval.comment && <p className="italic mt-1">"{approval.comment}"</p>}
@@ -277,20 +277,20 @@ export default function MyLoans() {
     const getStatusBadge = (loan: Loan) => {
         // ... (existing helper)
         switch (loan.status) {
-            case 'pending': return <span className="bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full text-xs">Pending Approval</span>;
-            case 'active': return <span className="bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs">Active</span>;
-            case 'completed': return <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">Completed</span>;
-            case 'cancelled': return <span className="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs">Cancelled</span>;
-            case 'rejected': return <span className="bg-red-100 text-red-800 px-2 py-1 rounded-full text-xs">Rejected</span>;
-            case 'frozen': return <span className="bg-purple-100 text-purple-800 px-2 py-1 rounded-full text-xs">Frozen</span>;
-            default: return <span className="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs">{loan.status}</span>;
+            case 'pending': return <span className="bg-warning-surface text-warning-foreground px-2 py-1 rounded-full text-xs">Pending Approval</span>;
+            case 'active': return <span className="bg-success-surface text-success-foreground px-2 py-1 rounded-full text-xs">Active</span>;
+            case 'completed': return <span className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs">Completed</span>;
+            case 'cancelled': return <span className="bg-surface-2 text-muted-foreground px-2 py-1 rounded-full text-xs">Cancelled</span>;
+            case 'rejected': return <span className="bg-destructive-surface text-destructive px-2 py-1 rounded-full text-xs">Rejected</span>;
+            case 'frozen': return <span className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs">Frozen</span>;
+            default: return <span className="bg-surface-2 text-muted-foreground px-2 py-1 rounded-full text-xs">{loan.status}</span>;
         }
     };
 
     return (
         <div className="space-y-6">
             {!loansAllowed && (
-                <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded flex items-center gap-3">
+                <div className="bg-warning-surface border border-warning/20 text-warning-foreground px-4 py-3 rounded flex items-center gap-3">
                     <AlertTriangle className="h-5 w-5" />
                     <p className="text-sm">Loan requests are currently disabled by your organization settings.</p>
                 </div>
@@ -332,7 +332,7 @@ export default function MyLoans() {
                     ) : (
                         <div className="rounded-md border">
                             <Table>
-                                <TableHeader>
+                                <TableHeader className="erp-table-header">
                                     <TableRow>
                                         <TableHead>Type</TableHead>
                                         <TableHead>Total Amount</TableHead>
@@ -345,10 +345,10 @@ export default function MyLoans() {
                                 </TableHeader>
                                 <TableBody>
                                     {loans.map((loan) => (
-                                        <TableRow key={loan.id}>
+                                        <TableRow key={loan.id} className="erp-table-row">
                                             <TableCell className="capitalize">{loan.loan_type}</TableCell>
                                             <TableCell>{parseFloat(loan.total_amount).toLocaleString()} ETB</TableCell>
-                                            <TableCell className="font-bold text-orange-600">
+                                            <TableCell className="font-bold text-warning-foreground">
                                                 {parseFloat(loan.remaining_balance).toLocaleString()} ETB
                                             </TableCell>
                                             <TableCell>{parseFloat(loan.monthly_deduction).toLocaleString()} ETB</TableCell>
@@ -363,7 +363,7 @@ export default function MyLoans() {
                                                     {(loan.status === 'pending' || loan.status === 'active') && (
                                                         <Dialog>
                                                             <DialogTrigger asChild>
-                                                                <Button variant="link" size="sm" className="h-auto p-0 text-xs text-blue-600">
+                                                                <Button variant="link" size="sm" className="h-auto p-0 text-xs text-primary">
                                                                     View Progress
                                                                 </Button>
                                                             </DialogTrigger>
@@ -419,7 +419,7 @@ export default function MyLoans() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
-                        <div className="flex items-start gap-2 bg-blue-50 p-3 rounded-md text-sm text-blue-800 border border-blue-200">
+                        <div className="flex items-start gap-2 bg-primary/10 p-3 rounded-md text-sm text-primary border border-primary/20">
                             <Banknote className="h-4 w-4 mt-0.5 shrink-0" />
                             <p>
                                 <strong>Net Salary Rule:</strong> Your total monthly deductions (including other loans and penalties) cannot exceed 1/3 of your Net Salary.
@@ -461,9 +461,9 @@ export default function MyLoans() {
                             />
                         </div>
 
-                        <div className="p-3 bg-gray-50 rounded border flex justify-between items-center">
+                        <div className="p-3 bg-surface-1 rounded border flex justify-between items-center">
                             <span className="text-sm font-medium">Monthly Deduction:</span>
-                            <span className="text-lg font-bold text-green-700">
+                            <span className="text-lg font-bold text-success-foreground">
                                 {monthlyDeduction.toFixed(2)} ETB
                             </span>
                         </div>
@@ -502,7 +502,7 @@ export default function MyLoans() {
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                        <Button onClick={handleRequestLoan} disabled={loading} className="bg-blue-600 hover:bg-blue-700">
+                        <Button onClick={handleRequestLoan} disabled={loading} className="bg-primary hover:bg-primary">
                             {editingLoan ? 'Update Request' : 'Submit Request'}
                         </Button>
                     </DialogFooter>

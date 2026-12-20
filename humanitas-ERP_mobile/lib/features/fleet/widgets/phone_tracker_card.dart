@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../services/phone_tracker_service.dart';
 
 /// "Use this phone as a GPS tracker": a switch, the phone's device id and its QR code.
@@ -16,8 +16,6 @@ class PhoneTrackerCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tracking = ref.watch(phoneTrackerProvider);
     final tracker = ref.read(phoneTrackerProvider.notifier);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Padding(
@@ -27,8 +25,8 @@ class PhoneTrackerCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.my_location, color: tracking ? AppColors.success : AppColors.textSecondaryLight),
-                const SizedBox(width: 12),
+                Icon(Icons.my_location, color: tracking ? AppColors.success : Theme.of(context).colorScheme.onSurfaceVariant),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,7 +37,7 @@ class PhoneTrackerCard extends ConsumerWidget {
                         tracking ? 'Sending the position every 15 seconds while the app is open' : 'Off',
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],

@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -115,7 +116,7 @@ export default function PMSReports() {
   };
 
   if (loadingTasks || loadingProjects || loadingUsers || loadingKPIs || loadingTenantKPIs) {
-    return <div className="flex justify-center items-center h-96"><Loader2 className="h-8 w-8 animate-spin text-blue-600" /></div>;
+    return <div className="flex justify-center items-center h-96"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
 
   // --- Aggregations ---
@@ -130,9 +131,9 @@ export default function PMSReports() {
 
   const overviewStats = [
     { title: "Total Tasks", value: totalTasks.toString(), icon: BarChart3, color: "text-primary", bg: "bg-gradient-to-br from-primary/5 to-primary/10", border: "border-primary/20" },
-    { title: "Completed", value: completedTasks.toString(), icon: CheckCircle2, color: "text-green-600", bg: "bg-gradient-to-br from-green-50 to-green-100", border: "border-green-200" },
-    { title: "In Progress", value: inProgressTasks.toString(), icon: Clock, color: "text-orange-600", bg: "bg-gradient-to-br from-orange-50 to-orange-100", border: "border-orange-200" },
-    { title: "Overdue", value: overdueTasks.toString(), icon: AlertCircle, color: "text-red-600", bg: "bg-gradient-to-br from-red-50 to-red-100", border: "border-red-200" },
+    { title: "Completed", value: completedTasks.toString(), icon: CheckCircle2, color: "text-success-foreground", bg: "bg-gradient-to-br from-success-surface/50 to-success-surface", border: "border-success/30" },
+    { title: "In Progress", value: inProgressTasks.toString(), icon: Clock, color: "text-warning-foreground", bg: "bg-gradient-to-br from-warning-surface/50 to-warning-surface", border: "border-warning/30" },
+    { title: "Overdue", value: overdueTasks.toString(), icon: AlertCircle, color: "text-destructive", bg: "bg-gradient-to-br from-destructive-surface/50 to-destructive-surface", border: "border-destructive/20" },
   ];
 
   const topPerformers = allUsersKPIs.slice(0, 5);
@@ -141,7 +142,7 @@ export default function PMSReports() {
     if (index === 0) return <span className="text-2xl">🥇</span>;
     if (index === 1) return <span className="text-2xl">🥈</span>;
     if (index === 2) return <span className="text-2xl">🥉</span>;
-    return <span className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-sm font-bold text-gray-600">{index + 1}</span>;
+    return <span className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-sm font-bold text-muted-foreground">{index + 1}</span>;
   };
 
   const projectPerformance = projects.filter(p => p.status !== ProjectStatus.ARCHIVED).map(project => {
@@ -172,8 +173,8 @@ export default function PMSReports() {
       <div className="p-6 space-y-6">
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Reports & Analytics</h1>
-            <p className="text-gray-500 mt-1">Track performance, KPIs, and project metrics</p>
+            <h1 className="text-2xl font-bold text-foreground">Reports & Analytics</h1>
+            <p className="text-muted-foreground mt-1">Track performance, KPIs, and project metrics</p>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             {/* Refresh Button */}
@@ -243,7 +244,7 @@ export default function PMSReports() {
             Showing data for: {periodLabels[period]}
           </Badge>
           {period !== 'all' && (
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-muted-foreground">
               ({tasks.length} tasks in this period)
             </span>
           )}
@@ -296,8 +297,8 @@ export default function PMSReports() {
                     <stat.icon className={`h-5 w-5 ${stat.color}`} />
                   </div>
                   <div>
-                    <p className="text-sm text-gray-600">{stat.title}</p>
-                    <p className="text-2xl font-bold text-gray-900">{stat.value}</p>
+                    <p className="text-sm text-muted-foreground">{stat.title}</p>
+                    <p className="text-2xl font-bold text-foreground">{stat.value}</p>
                   </div>
                 </div>
               </CardContent>
@@ -308,7 +309,7 @@ export default function PMSReports() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* KPI Leaderboard */}
           <Card className="shadow-lg">
-            <CardHeader className="border-b bg-gradient-to-r from-yellow-50 to-amber-50">
+            <CardHeader className="border-b bg-gradient-to-r from-warning-surface/50 to-warning-surface">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Trophy className="h-5 w-5 text-primary" />
@@ -319,21 +320,21 @@ export default function PMSReports() {
             <CardContent className="p-0">
               <div className="divide-y">
                 {topPerformers.map((user, index) => (
-                  <div key={user.user_id} className={`p-4 flex items-center gap-4 hover:bg-gray-50 transition-colors ${index === 0 ? 'bg-gradient-to-r from-primary/10 to-transparent' : ''}`}>
+                  <div key={user.user_id} className={`p-4 flex items-center gap-4 hover:bg-muted transition-colors ${index === 0 ? 'bg-gradient-to-r from-primary/10 to-transparent' : ''}`}>
                     <div className="flex-shrink-0 w-10 flex justify-center">{getMedal(index)}</div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-gray-900 truncate">{user.full_name}</p>
-                      <p className="text-xs text-gray-500">{user.position || user.department || 'Team Member'}</p>
+                      <p className="font-medium text-foreground truncate">{user.full_name}</p>
+                      <p className="text-xs text-muted-foreground">{user.position || user.department || 'Team Member'}</p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <div className="w-24 h-2 bg-gray-200 rounded-full overflow-hidden">
-                        <div className={`h-full rounded-full ${index === 0 ? 'bg-primary' : index === 1 ? 'bg-gray-400' : index === 2 ? 'bg-amber-600' : 'bg-primary/60'}`} style={{ width: `${user.final_score}%` }} />
+                      <div className="w-24 h-2 bg-muted rounded-full overflow-hidden">
+                        <div className={`h-full rounded-full ${index === 0 ? 'bg-primary' : index === 1 ? 'bg-muted-foreground' : index === 2 ? 'bg-warning' : 'bg-primary/60'}`} style={{ width: `${user.final_score}%` }} />
                       </div>
-                      <span className={`font-bold text-lg ${index === 0 ? 'text-primary' : 'text-gray-700'}`}>{user.final_score}%</span>
+                      <span className={`font-bold text-lg ${index === 0 ? 'text-primary' : 'text-foreground'}`}>{user.final_score}%</span>
                     </div>
                   </div>
                 ))}
-                {topPerformers.length === 0 && <div className="p-8 text-center text-gray-500">No performance data yet</div>}
+                {topPerformers.length === 0 && <div className="p-8 text-center text-muted-foreground">No performance data yet</div>}
               </div>
             </CardContent>
           </Card>
@@ -361,27 +362,27 @@ export default function PMSReports() {
                   </svg>
                   <div className="absolute inset-0 flex items-center justify-center">
                     <div className="text-center">
-                      <p className="text-3xl font-bold text-gray-900">{totalTasks}</p>
-                      <p className="text-xs text-gray-500">Tasks</p>
+                      <p className="text-3xl font-bold text-foreground">{totalTasks}</p>
+                      <p className="text-xs text-muted-foreground">Tasks</p>
                     </div>
                   </div>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4 mt-6">
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-green-50">
-                  <div className="w-3 h-3 bg-green-500 rounded-full" />
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-success-surface">
+                  <div className="w-3 h-3 bg-success rounded-full" />
                   <span className="text-sm font-medium">Completed ({distCompleted}%)</span>
                 </div>
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-blue-50">
-                  <div className="w-3 h-3 bg-blue-500 rounded-full" />
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-primary/10">
+                  <div className="w-3 h-3 bg-primary/100 rounded-full" />
                   <span className="text-sm font-medium">In Progress ({distInProgress}%)</span>
                 </div>
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-orange-50">
-                  <div className="w-3 h-3 bg-orange-500 rounded-full" />
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-warning-surface">
+                  <div className="w-3 h-3 bg-warning rounded-full" />
                   <span className="text-sm font-medium">Pending ({distPending}%)</span>
                 </div>
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-red-50">
-                  <div className="w-3 h-3 bg-red-500 rounded-full" />
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-destructive-surface">
+                  <div className="w-3 h-3 bg-destructive rounded-full" />
                   <span className="text-sm font-medium">Overdue ({distOverdue}%)</span>
                 </div>
               </div>
@@ -394,7 +395,7 @@ export default function PMSReports() {
           <CardHeader className="border-b">
             <div className="flex items-center justify-between">
               <CardTitle className="text-lg flex items-center gap-2">
-                <Target className="h-5 w-5 text-indigo-600" />
+                <Target className="h-5 w-5 text-primary" />
                 Complete KPI Rankings
               </CardTitle>
               <div className="flex gap-2">
@@ -421,67 +422,67 @@ export default function PMSReports() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50 border-b">
-                  <tr>
-                    <th className="text-left p-4 font-semibold text-gray-600 text-sm">Rank</th>
-                    <th className="text-left p-4 font-semibold text-gray-600 text-sm">Employee</th>
-                    <th className="text-left p-4 font-semibold text-gray-600 text-sm">Department</th>
-                    <th className="text-center p-4 font-semibold text-gray-600 text-sm">Tasks</th>
-                    <th className="text-center p-4 font-semibold text-gray-600 text-sm">Completion</th>
-                    <th className="text-center p-4 font-semibold text-gray-600 text-sm">On-Time</th>
-                    <th className="text-center p-4 font-semibold text-gray-600 text-sm">Final Score</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Rank</TableHead>
+                    <TableHead>Employee</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead className="text-center">Tasks</TableHead>
+                    <TableHead className="text-center">Completion</TableHead>
+                    <TableHead className="text-center">On-Time</TableHead>
+                    <TableHead className="text-center">Final Score</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {allUsersKPIs.map((user, index) => (
-                    <tr key={user.user_id} className="hover:bg-gray-50 transition-colors">
-                      <td className="p-4">
+                    <TableRow key={user.user_id} className="erp-table-row">
+                      <TableCell>
                         <div className="flex items-center justify-center w-8 h-8">
-                          {index < 3 ? getMedal(index) : <span className="text-gray-500 font-medium">{index + 1}</span>}
+                          {index < 3 ? getMedal(index) : <span className="text-muted-foreground font-medium">{index + 1}</span>}
                         </div>
-                      </td>
-                      <td className="p-4">
+                      </TableCell>
+                      <TableCell>
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center text-primary-foreground font-medium text-sm">
                             {user.full_name?.charAt(0)?.toUpperCase() || '?'}
                           </div>
                           <div>
-                            <p className="font-medium text-gray-900">{user.full_name}</p>
-                            <p className="text-xs text-gray-500">{user.email}</p>
+                            <p className="font-medium text-foreground">{user.full_name}</p>
+                            <p className="text-xs text-muted-foreground">{user.email}</p>
                           </div>
                         </div>
-                      </td>
-                      <td className="p-4 text-gray-600 text-sm">{user.department || '—'}</td>
-                      <td className="p-4 text-center">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-sm">{user.department || '—'}</TableCell>
+                      <TableCell className="text-center">
                         <span className="font-medium">{user.completed_tasks}</span>
-                        <span className="text-gray-400">/{user.total_tasks}</span>
-                      </td>
-                      <td className="p-4 text-center">
-                        <Badge className={`${user.completion_rate >= 80 ? 'bg-green-100 text-green-700' : user.completion_rate >= 50 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}`}>
+                        <span className="text-muted-foreground">/{user.total_tasks}</span>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge className={`${user.completion_rate >= 80 ? 'bg-success-surface text-success-foreground' : user.completion_rate >= 50 ? 'bg-warning-surface text-warning-foreground' : 'bg-destructive-surface text-destructive'}`}>
                           {user.completion_rate}%
                         </Badge>
-                      </td>
-                      <td className="p-4 text-center">
-                        <Badge className={`${user.on_time_rate >= 80 ? 'bg-green-100 text-green-700' : user.on_time_rate >= 50 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}`}>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge className={`${user.on_time_rate >= 80 ? 'bg-success-surface text-success-foreground' : user.on_time_rate >= 50 ? 'bg-warning-surface text-warning-foreground' : 'bg-destructive-surface text-destructive'}`}>
                           {user.on_time_rate}%
                         </Badge>
-                      </td>
-                      <td className="p-4 text-center">
+                      </TableCell>
+                      <TableCell className="text-center">
                         <div className="flex items-center justify-center gap-2">
-                          <div className="w-16 h-2 bg-gray-200 rounded-full overflow-hidden">
+                          <div className="w-16 h-2 bg-muted rounded-full overflow-hidden">
                             <div className="h-full bg-gradient-to-r from-primary to-primary/80 rounded-full" style={{ width: `${user.final_score}%` }} />
                           </div>
-                          <span className="font-bold text-gray-900">{user.final_score}%</span>
+                          <span className="font-bold text-foreground">{user.final_score}%</span>
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               {allUsersKPIs.length === 0 && (
-                <div className="p-12 text-center text-gray-500">
-                  <Users className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+                <div className="p-12 text-center text-muted-foreground">
+                  <Users className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
                   <p>No performance data available yet.</p>
                 </div>
               )}
@@ -494,7 +495,7 @@ export default function PMSReports() {
           <CardHeader className="border-b">
             <div className="flex items-center justify-between">
               <CardTitle className="text-lg flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 text-blue-600" />
+                <BarChart3 className="h-5 w-5 text-primary" />
                 Project Performance ({periodLabels[period]})
               </CardTitle>
               <ReportExportMenu
@@ -521,24 +522,24 @@ export default function PMSReports() {
           <CardContent className="p-0">
             <div className="divide-y max-h-96 overflow-y-auto">
               {projectPerformance.map((project) => (
-                <div key={project.id} className="p-4 hover:bg-gray-50">
+                <div key={project.id} className="p-4 hover:bg-muted">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="font-medium text-gray-900">{project.name}</span>
+                    <span className="font-medium text-foreground">{project.name}</span>
                     <div className="flex items-center gap-4 text-sm">
-                      <span className="text-green-600 font-medium">{project.onTime} on time</span>
-                      <span className="text-red-600 font-medium">{project.delayed} delayed</span>
-                      <span className="text-gray-500">{project.completed}/{project.total} tasks</span>
+                      <span className="text-success-foreground font-medium">{project.onTime} on time</span>
+                      <span className="text-destructive font-medium">{project.delayed} delayed</span>
+                      <span className="text-muted-foreground">{project.completed}/{project.total} tasks</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <div className="flex-1 bg-gray-200 rounded-full h-3 overflow-hidden">
+                    <div className="flex-1 bg-muted rounded-full h-3 overflow-hidden">
                       <div className="bg-gradient-to-r from-primary to-primary/80 h-3 rounded-full transition-all duration-500" style={{ width: `${project.total > 0 ? (project.completed / project.total) * 100 : 0}%` }} />
                     </div>
                     <span className="text-sm font-bold w-12 text-right">{project.total > 0 ? Math.round((project.completed / project.total) * 100) : 0}%</span>
                   </div>
                 </div>
               ))}
-              {projectPerformance.length === 0 && <div className="p-4 text-center text-gray-500">No active projects.</div>}
+              {projectPerformance.length === 0 && <div className="p-4 text-center text-muted-foreground">No active projects.</div>}
             </div>
           </CardContent>
         </Card>
@@ -549,7 +550,7 @@ export default function PMSReports() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <Clock className="h-5 w-5 text-indigo-600" />
+                  <Clock className="h-5 w-5 text-primary" />
                   Time Tracking & Billable Segregation
                 </CardTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -590,17 +591,17 @@ export default function PMSReports() {
                     <p className="text-xs font-medium text-muted-foreground uppercase">Total Hours</p>
                     <p className="text-2xl font-bold mt-1">{timeSummary.total_hours} hrs</p>
                   </div>
-                  <div className="p-4 rounded-xl border bg-green-50/50 border-green-200">
-                    <p className="text-xs font-medium text-green-700 uppercase">Billable Hours</p>
-                    <p className="text-2xl font-bold text-green-700 mt-1">{timeSummary.billable_hours} hrs</p>
+                  <div className="p-4 rounded-xl border bg-success-surface/50 border-success/30">
+                    <p className="text-xs font-medium text-success-foreground uppercase">Billable Hours</p>
+                    <p className="text-2xl font-bold text-success-foreground mt-1">{timeSummary.billable_hours} hrs</p>
                   </div>
-                  <div className="p-4 rounded-xl border bg-amber-50/50 border-amber-200">
-                    <p className="text-xs font-medium text-amber-700 uppercase">Non-Billable</p>
-                    <p className="text-2xl font-bold text-amber-700 mt-1">{timeSummary.non_billable_hours} hrs</p>
+                  <div className="p-4 rounded-xl border bg-warning-surface/50 border-warning/30">
+                    <p className="text-xs font-medium text-warning-foreground uppercase">Non-Billable</p>
+                    <p className="text-2xl font-bold text-warning-foreground mt-1">{timeSummary.non_billable_hours} hrs</p>
                   </div>
-                  <div className="p-4 rounded-xl border bg-indigo-50/50 border-indigo-200">
-                    <p className="text-xs font-medium text-indigo-700 uppercase">Billable Ratio</p>
-                    <p className="text-2xl font-bold text-indigo-700 mt-1">{timeSummary.billable_percentage}%</p>
+                  <div className="p-4 rounded-xl border bg-primary/5 border-primary/20">
+                    <p className="text-xs font-medium text-primary uppercase">Billable Ratio</p>
+                    <p className="text-2xl font-bold text-primary mt-1">{timeSummary.billable_percentage}%</p>
                   </div>
                 </div>
 
@@ -609,28 +610,28 @@ export default function PMSReports() {
                   <div>
                     <h4 className="text-sm font-semibold mb-3">Time by Team Member</h4>
                     <div className="border rounded-lg overflow-hidden">
-                      <table className="w-full text-xs">
-                        <thead className="bg-muted/40 border-b text-muted-foreground">
-                          <tr>
-                            <th className="text-left p-3">Member</th>
-                            <th className="text-center p-3">Total</th>
-                            <th className="text-center p-3 text-green-600">Billable</th>
-                            <th className="text-center p-3 text-amber-600">Non-Billable</th>
-                            <th className="text-right p-3">Billable Value</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y">
+                      <Table>
+                        <TableHeader className="erp-table-header">
+                          <TableRow>
+                            <TableHead>Member</TableHead>
+                            <TableHead className="text-center">Total</TableHead>
+                            <TableHead className="text-center text-success-foreground">Billable</TableHead>
+                            <TableHead className="text-center text-warning-foreground">Non-Billable</TableHead>
+                            <TableHead className="text-right">Billable Value</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
                           {timeSummary.by_member.map((m) => (
-                            <tr key={m.user_id} className="hover:bg-muted/10">
-                              <td className="p-3 font-medium">{m.user_name}</td>
-                              <td className="p-3 text-center">{m.total_hours} hrs</td>
-                              <td className="p-3 text-center text-green-700 font-semibold">{m.billable_hours} hrs</td>
-                              <td className="p-3 text-center text-amber-700">{m.non_billable_hours} hrs</td>
-                              <td className="p-3 text-right font-bold">${m.billable_amount.toFixed(2)}</td>
-                            </tr>
+                            <TableRow key={m.user_id} className="erp-table-row">
+                              <TableCell className="font-medium">{m.user_name}</TableCell>
+                              <TableCell className="text-center">{m.total_hours} hrs</TableCell>
+                              <TableCell className="text-center text-success-foreground font-semibold">{m.billable_hours} hrs</TableCell>
+                              <TableCell className="text-center text-warning-foreground">{m.non_billable_hours} hrs</TableCell>
+                              <TableCell className="text-right font-bold">${m.billable_amount.toFixed(2)}</TableCell>
+                            </TableRow>
                           ))}
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   </div>
                 )}

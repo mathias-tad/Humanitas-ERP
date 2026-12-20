@@ -158,13 +158,13 @@ export function PerDiemClaims() {
     const getStatusBadge = (claim: PerDiemClaim) => {
         switch (claim.status) {
             case 'PENDING_USER_ACTION':
-                return <Badge variant="outline" className="text-orange-600 border-orange-600"><Clock className="w-3 h-3 mr-1" /> Action Required</Badge>;
+                return <Badge variant="outline" className="text-warning-foreground border-warning"><Clock className="w-3 h-3 mr-1" /> Action Required</Badge>;
             case 'PENDING_RECEIPT':
                 return <Badge variant="destructive" className="flex items-center gap-1"><AlertCircle className="h-3 w-3" /> Upload Receipt</Badge>;
             case 'PENDING_REVIEW':
-                return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100"><Clock className="w-3 h-3 mr-1" /> In Review</Badge>;
+                return <Badge variant="secondary" className="bg-warning-surface text-warning-foreground hover:bg-warning-surface"><Clock className="w-3 h-3 mr-1" /> In Review</Badge>;
             case 'APPROVED':
-                return <Badge variant="default" className="bg-green-600 hover:bg-green-700"><CheckCircle2 className="h-3 w-3 mr-1" /> Approved</Badge>;
+                return <Badge variant="default" className="bg-success hover:bg-success/90"><CheckCircle2 className="h-3 w-3 mr-1" /> Approved</Badge>;
             case 'REJECTED':
                 return <Badge variant="destructive"><XCircle className="w-3 h-3 mr-1" /> Rejected</Badge>;
             default:
@@ -183,7 +183,7 @@ export function PerDiemClaims() {
                 </CardHeader>
                 <CardContent>
                     <Table>
-                        <TableHeader>
+                        <TableHeader className="erp-table-header">
                             <TableRow>
                                 <TableHead>Month/Year</TableHead>
                                 <TableHead>Status</TableHead>
@@ -194,7 +194,7 @@ export function PerDiemClaims() {
                         </TableHeader>
                         <TableBody>
                             {claims.map((claim) => (
-                                <TableRow key={claim.id}>
+                                <TableRow key={claim.id} className="erp-table-row">
                                     <TableCell>
                                         {MONTHS[claim.month - 1]} {claim.year}
                                     </TableCell>
@@ -249,7 +249,7 @@ export function PerDiemClaims() {
                                                     href={API_BASE_URL + claim.receipt_file_url}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="flex items-center gap-1 text-blue-600 hover:underline text-sm"
+                                                    className="flex items-center gap-1 text-primary hover:underline text-sm"
                                                 >
                                                     <FileText className="h-3 w-3" />
                                                     View Receipt
@@ -258,7 +258,7 @@ export function PerDiemClaims() {
                                         )}
 
                                         {claim.status === 'REJECTED' && claim.rejection_reason && (
-                                            <div className="text-xs text-red-600 max-w-[200px]">
+                                            <div className="text-xs text-destructive max-w-[200px]">
                                                 Note: {claim.rejection_reason}
                                             </div>
                                         )}
@@ -267,7 +267,7 @@ export function PerDiemClaims() {
                             ))}
                             {claims.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center text-gray-500 py-6">
+                                    <TableCell colSpan={5} className="text-center text-muted-foreground py-6">
                                         No per diem assignments found.
                                     </TableCell>
                                 </TableRow>
@@ -289,7 +289,7 @@ export function PerDiemClaims() {
 
                     <div className="space-y-4 py-4">
                         <div className="space-y-3">
-                            <label className={`flex items-start space-x-3 p-3 border rounded-lg cursor-pointer transition-colors ${responseChoice === 'WITHOUT_RECEIPT' ? 'bg-blue-50 border-blue-200' : 'hover:bg-gray-50'}`}>
+                            <label className={`flex items-start space-x-3 p-3 border rounded-lg cursor-pointer transition-colors ${responseChoice === 'WITHOUT_RECEIPT' ? 'bg-primary/10 border-primary/20' : 'hover:bg-muted'}`}>
                                 <input
                                     type="radio"
                                     name="choice"
@@ -298,15 +298,15 @@ export function PerDiemClaims() {
                                     onChange={() => setResponseChoice('WITHOUT_RECEIPT')}
                                 />
                                 <div>
-                                    <div className="font-medium text-gray-900">Claim Without Receipt</div>
-                                    <div className="text-sm text-gray-500 mt-1">
+                                    <div className="font-medium text-foreground">Claim Without Receipt</div>
+                                    <div className="text-sm text-muted-foreground mt-1">
                                         You will receive the standard fixed amount or percentage of salary. No upload required.
-                                        <div className="text-xs text-green-600 font-medium mt-1">Status will be Approved immediately.</div>
+                                        <div className="text-xs text-success-foreground font-medium mt-1">Status will be Approved immediately.</div>
                                     </div>
                                 </div>
                             </label>
 
-                            <label className={`flex items-start space-x-3 p-3 border rounded-lg cursor-pointer transition-colors ${responseChoice === 'WITH_RECEIPT' ? 'bg-blue-50 border-blue-200' : 'hover:bg-gray-50'}`}>
+                            <label className={`flex items-start space-x-3 p-3 border rounded-lg cursor-pointer transition-colors ${responseChoice === 'WITH_RECEIPT' ? 'bg-primary/10 border-primary/20' : 'hover:bg-muted'}`}>
                                 <input
                                     type="radio"
                                     name="choice"
@@ -315,10 +315,10 @@ export function PerDiemClaims() {
                                     onChange={() => setResponseChoice('WITH_RECEIPT')}
                                 />
                                 <div>
-                                    <div className="font-medium text-gray-900">Claim With Receipt</div>
-                                    <div className="text-sm text-gray-500 mt-1">
+                                    <div className="font-medium text-foreground">Claim With Receipt</div>
+                                    <div className="text-sm text-muted-foreground mt-1">
                                         Upload an accommodation receipt to be reimbursed for the receipt amount + allowance.
-                                        <div className="text-xs text-orange-600 font-medium mt-1">
+                                        <div className="text-xs text-warning-foreground font-medium mt-1">
                                             Requires Ops/Admin Review. Must upload before payroll run.
                                         </div>
                                     </div>

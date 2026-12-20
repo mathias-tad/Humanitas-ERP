@@ -35,6 +35,7 @@ import {
   type AlertStatus,
   type FleetAlert,
 } from "@/hooks/useFleet";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { HistoryRangeBar } from "./HistoryRangeBar";
 import { type HistoryRange } from "@/lib/fleetHistoryRange";
 
@@ -42,11 +43,11 @@ import { type HistoryRange } from "@/lib/fleetHistoryRange";
 type AlertSeverity = "critical" | "high" | "medium" | "low" | "info";
 
 const SEVERITY_BADGE: Record<AlertSeverity, string> = {
-  critical: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
-  high: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
-  medium: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300",
-  low: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  info: "bg-slate-100 text-slate-600 dark:bg-slate-800/40 dark:text-slate-300",
+  critical: "bg-destructive-surface text-destructive dark:bg-destructive/40 dark:text-destructive/70",
+  high: "bg-warning-surface text-warning-foreground",
+  medium: "bg-warning-surface text-warning-foreground dark:bg-warning/40",
+  low: "bg-primary/10 text-primary dark:bg-primary/40 dark:text-primary/70",
+  info: "bg-muted text-muted-foreground/40 dark:text-muted-foreground",
 };
 
 const SEVERITY_LABEL: Record<AlertSeverity, string> = {
@@ -58,9 +59,9 @@ const SEVERITY_LABEL: Record<AlertSeverity, string> = {
 };
 
 const STATUS_BADGE: Record<AlertStatus, string> = {
-  active: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
-  acknowledged: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300",
-  resolved: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
+  active: "bg-destructive-surface text-destructive dark:bg-destructive/40 dark:text-destructive/70",
+  acknowledged: "bg-warning-surface text-warning-foreground dark:bg-warning/40",
+  resolved: "bg-success-surface text-success-foreground dark:bg-success/40 dark:text-success-foreground/70",
 };
 
 export default function AlertsPage() {
@@ -184,19 +185,19 @@ export default function AlertsPage() {
           ) : (
             <>
               <div className="rounded-lg border overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b bg-muted/40">
-                      <th className="text-left px-3 py-2 font-medium">Time</th>
-                      <th className="text-left px-3 py-2 font-medium">Vehicle</th>
-                      <th className="text-left px-3 py-2 font-medium">Type</th>
-                      <th className="text-left px-3 py-2 font-medium hidden md:table-cell">Message</th>
-                      <th className="text-left px-3 py-2 font-medium">Severity</th>
-                      <th className="text-left px-3 py-2 font-medium">Status</th>
-                      <th className="text-right px-3 py-2 font-medium">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table>
+                  <TableHeader className="erp-table-header">
+                    <TableRow>
+                      <TableHead>Time</TableHead>
+                      <TableHead>Vehicle</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead className="hidden md:table-cell">Message</TableHead>
+                      <TableHead>Severity</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {rows.map((a) => {
                       const sev = (field(a, "severity") as AlertSeverity) ?? "info";
                       const alertType = field(a, "alert_type") as string;
@@ -204,36 +205,36 @@ export default function AlertsPage() {
                       const plate = field(a, "vehicle_plate") as string;
 
                       return (
-                        <tr
+                        <TableRow
                           key={a.id}
-                          className={`border-b hover:bg-muted/30 transition-colors ${
-                            sev === "critical" && a.status === "active" ? "bg-red-50/50 dark:bg-red-950/20" : ""
+                          className={`erp-table-row ${
+                            sev === "critical" && a.status === "active" ? "bg-destructive-surface/10" : ""
                           }`}
                         >
-                          <td className="px-3 py-2 whitespace-nowrap text-xs text-muted-foreground">
+                          <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                             {fmtTime(a.created_at)}
-                          </td>
-                          <td className="px-3 py-2 font-medium">{plate}</td>
-                          <td className="px-3 py-2">
+                          </TableCell>
+                          <TableCell className="font-medium">{plate}</TableCell>
+                          <TableCell>
                             {ALERT_TYPE_LABELS[alertType as keyof typeof ALERT_TYPE_LABELS] ?? alertType}
-                          </td>
-                          <td className="px-3 py-2 max-w-[300px] truncate hidden md:table-cell text-muted-foreground">
+                          </TableCell>
+                          <TableCell className="max-w-[300px] truncate hidden md:table-cell text-muted-foreground">
                             {message}
-                          </td>
-                          <td className="px-3 py-2">
+                          </TableCell>
+                          <TableCell>
                             <Badge variant="outline" className={`text-[10px] ${SEVERITY_BADGE[sev] ?? SEVERITY_BADGE.info}`}>
                               {sev === "critical" && a.status === "active" && (
-                                <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse mr-1" />
+                                <span className="inline-block w-1.5 h-1.5 rounded-full bg-destructive animate-pulse mr-1" />
                               )}
                               {SEVERITY_LABEL[sev] ?? sev}
                             </Badge>
-                          </td>
-                          <td className="px-3 py-2">
+                          </TableCell>
+                          <TableCell>
                             <Badge variant="outline" className={`text-[10px] ${STATUS_BADGE[a.status]}`}>
                               {a.status}
                             </Badge>
-                          </td>
-                          <td className="px-3 py-2 text-right">
+                          </TableCell>
+                          <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1">
                               {a.status === "active" && hasPermission("acknowledge_fleet_alerts") && (
                                 <Button
@@ -262,12 +263,12 @@ export default function AlertsPage() {
                                 </Button>
                               )}
                             </div>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
               <LoadMore
                 hasNextPage={hasNextPage}

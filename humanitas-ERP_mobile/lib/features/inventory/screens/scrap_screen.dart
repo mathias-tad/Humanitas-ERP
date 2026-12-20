@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/scrap_models.dart';
@@ -90,8 +89,8 @@ class _ScrapScreenState extends ConsumerState<ScrapScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Text(s.quantityLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
-                            if (s.value != null) Text(s.value!.toStringAsFixed(2), style: const TextStyle(color: AppColors.textSecondaryLight, fontSize: 12)),
+                            Text(s.quantityLabel, style: TextStyle(fontWeight: FontWeight.w600)),
+                            if (s.value != null) Text(s.value!.toStringAsFixed(2), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                           ],
                         ),
                       );
@@ -196,14 +195,14 @@ class _ScrapStockDialogState extends ConsumerState<ScrapStockDialog> {
             items: [for (final r in scrapReasons.entries) DropdownMenuItem(value: r.key, child: Text(r.value))],
             onChanged: (v) => setState(() => _reason = v),
           ),
-          TextField(controller: _note, maxLines: 2, maxLength: 2000, decoration: const InputDecoration(labelText: 'Note')),
-          if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.error)),
+          TextField(controller: _note, maxLines: 2, maxLength: 2000, decoration: InputDecoration(labelText: 'Note')),
+          if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ]),
       ),
       actions: [
-        TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+        TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: Text('Cancel')),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+          style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
           onPressed: _busy ? null : _save,
           child: const Text('Scrap'),
         ),

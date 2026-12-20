@@ -189,7 +189,7 @@ export default function LeaveWorkflowSettings() {
                 <CardContent className="space-y-6">
                     <div className="space-y-4">
                         {steps.map((step, index) => (
-                            <div key={index} className="flex items-center gap-4 p-4 border rounded-lg bg-gray-50">
+                            <div key={index} className="flex items-center gap-4 p-4 border rounded-lg bg-surface-1">
                                 <div className="flex flex-col gap-1">
                                     <Button
                                         variant="ghost"
@@ -211,7 +211,7 @@ export default function LeaveWorkflowSettings() {
                                     </Button>
                                 </div>
 
-                                <div className="flex items-center justify-center w-12 h-12 rounded-full bg-blue-100 text-blue-700 font-bold">
+                                <div className="flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 text-primary font-bold">
                                     {index + 1}
                                 </div>
 
@@ -219,7 +219,7 @@ export default function LeaveWorkflowSettings() {
                                     <div className="space-y-2">
                                         <Label>Role Required</Label>
                                         <select
-                                            className="flex h-10 w-full rounded-md border border-input bg-white px-3 py-2 text-sm"
+                                            className="flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
                                             value={step.role_required}
                                             onChange={(e) => updateStep(index, 'role_required', e.target.value)}
                                         >
@@ -235,7 +235,7 @@ export default function LeaveWorkflowSettings() {
                                     <div className="flex items-end">
                                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                             {index === steps.length - 1 && (
-                                                <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                                                <span className="px-2 py-1 bg-success-surface text-success-foreground rounded-full text-xs font-medium">
                                                     Final Step
                                                 </span>
                                             )}
@@ -247,7 +247,7 @@ export default function LeaveWorkflowSettings() {
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => removeStep(index)}
-                                    className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                                    className="text-destructive hover:text-destructive hover:bg-destructive-surface"
                                 >
                                     <Trash2 className="h-4 w-4" />
                                 </Button>
@@ -271,7 +271,7 @@ export default function LeaveWorkflowSettings() {
                         </Button>
                         {steps.length > 0 && (
                             <>
-                                <Button onClick={handleSave} disabled={loading} className="bg-blue-600 hover:bg-blue-700">
+                                <Button onClick={handleSave} disabled={loading} className="bg-primary hover:bg-primary">
                                     <Save className="h-4 w-4 mr-2" /> Save Workflow
                                 </Button>
                                 <Button onClick={handleDelete} disabled={loading} variant="destructive">
@@ -281,9 +281,9 @@ export default function LeaveWorkflowSettings() {
                         )}
                     </div>
 
-                    <div className="bg-blue-50 border border-blue-200 rounded-md p-4 text-sm">
-                        <p className="font-medium text-blue-900 mb-2">📋 How it works:</p>
-                        <ul className="list-disc list-inside space-y-1 text-blue-800">
+                    <div className="bg-primary/10 border border-primary/20 rounded-md p-4 text-sm">
+                        <p className="font-medium text-primary mb-2">📋 How it works:</p>
+                        <ul className="list-disc list-inside space-y-1 text-primary">
                             <li>Steps are processed in the order shown above</li>
                             <li>Each step requires approval from a user with the specified role</li>
                             <li>Once the final step approves, the leave is fully approved</li>

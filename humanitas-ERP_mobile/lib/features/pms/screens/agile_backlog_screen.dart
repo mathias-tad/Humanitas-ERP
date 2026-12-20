@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/task_model.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/pms_agile_model.dart';
@@ -50,24 +50,24 @@ class _AgileBacklogScreenState extends ConsumerState<AgileBacklogScreen>
   Widget build(BuildContext context) {
     if (!_hasAccess()) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Agile Sprints & Backlog')),
+        appBar: AppBar(title: Text('Agile Sprints & Backlog')),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.lock_outline, size: 56, color: AppColors.error),
+                Icon(Icons.lock_outline, size: 56, color: Theme.of(context).colorScheme.error),
                 const SizedBox(height: 16),
                 Text(
                   'Access Restricted',
                   style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Text(
                   'You do not have permission to view agile sprints and backlog.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(fontSize: 13, color: Colors.grey[600]),
+                  style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -100,7 +100,7 @@ class _AgileBacklogScreenState extends ConsumerState<AgileBacklogScreen>
         data: (projects) {
           if (projects.isEmpty) {
             return Center(
-              child: Text('No projects available', style: GoogleFonts.inter(color: Colors.grey)),
+              child: Text('No projects available', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             );
           }
 
@@ -117,7 +117,7 @@ class _AgileBacklogScreenState extends ConsumerState<AgileBacklogScreen>
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
-                  border: Border(bottom: BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
+                  border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
                 ),
                 child: Row(
                   children: [
@@ -245,11 +245,11 @@ class _SprintsView extends ConsumerWidget {
                             'Sprint Velocity',
                             style: GoogleFonts.inter(
                               fontSize: 12,
-                              color: Colors.grey[700],
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          SizedBox(height: 4),
                           Text(
                             '${vel.averageVelocity.toStringAsFixed(1)} pts / sprint',
                             style: GoogleFonts.inter(
@@ -287,11 +287,11 @@ class _SprintsView extends ConsumerWidget {
                   child: Center(
                     child: Column(
                       children: [
-                        const Icon(Icons.directions_run_outlined, size: 40, color: Colors.grey),
-                        const SizedBox(height: 8),
+                        Icon(Icons.directions_run_outlined, size: 40, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        SizedBox(height: 8),
                         Text(
                           'No sprints created for this project',
-                          style: GoogleFonts.inter(color: Colors.grey[600]),
+                          style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -305,7 +305,7 @@ class _SprintsView extends ConsumerWidget {
                     margin: const EdgeInsets.only(bottom: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -324,14 +324,14 @@ class _SprintsView extends ConsumerWidget {
                                   ),
                                 ),
                               ),
-                              _buildSprintStatusBadge(sprint.status),
+                              _buildSprintStatusBadge(context, sprint.status),
                             ],
                           ),
                           if (sprint.goal != null && sprint.goal!.isNotEmpty) ...[
-                            const SizedBox(height: 6),
+                            SizedBox(height: 6),
                             Text(
                               sprint.goal!,
-                              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+                              style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                           ],
                           const SizedBox(height: 12),
@@ -356,12 +356,12 @@ class _SprintsView extends ConsumerWidget {
                                 ),
                             ],
                           ),
-                          const SizedBox(height: 6),
+                          SizedBox(height: 6),
                           LinearProgressIndicator(
                             value: sprint.totalPoints > 0
                                 ? (sprint.completedPoints / sprint.totalPoints).clamp(0.0, 1.0)
                                 : 0.0,
-                            backgroundColor: Colors.grey[200],
+                            backgroundColor: Theme.of(context).colorScheme.outlineVariant,
                             valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                             borderRadius: BorderRadius.circular(4),
                           ),
@@ -378,14 +378,14 @@ class _SprintsView extends ConsumerWidget {
     );
   }
 
-  Widget _buildSprintStatusBadge(String status) {
+  Widget _buildSprintStatusBadge(BuildContext context, String status) {
     Color bg;
     Color fg;
     String label = status.toUpperCase();
 
     switch (status.toLowerCase()) {
       case 'active':
-        bg = AppColors.success.withValues(alpha: 0.15);
+        bg = Colors.green.withValues(alpha: 0.15);
         fg = AppColors.success;
         break;
       case 'completed':
@@ -393,8 +393,8 @@ class _SprintsView extends ConsumerWidget {
         fg = Colors.blue;
         break;
       default:
-        bg = Colors.grey.withValues(alpha: 0.15);
-        fg = Colors.grey[700]!;
+        bg = Theme.of(context).colorScheme.surfaceContainerLow;
+        fg = Theme.of(context).colorScheme.onSurfaceVariant;
         label = 'PLANNED';
     }
 
@@ -441,13 +441,13 @@ class _BacklogView extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(
                   task.title,
-                  style: GoogleFonts.inter(fontSize: 13, color: Colors.grey[600]),
+                  style: GoogleFonts.inter(fontSize: 13, color: Theme.of(ctx).colorScheme.onSurfaceVariant),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 16),
                 ListTile(
-                  leading: const Icon(Icons.inbox_outlined, color: Colors.grey),
+                  leading: Icon(Icons.inbox_outlined, color: Theme.of(ctx).colorScheme.onSurfaceVariant),
                   title: Text('Keep in Product Backlog', style: GoogleFonts.inter(fontSize: 14)),
                   onTap: () async {
                     Navigator.pop(ctx);
@@ -496,11 +496,11 @@ class _BacklogView extends ConsumerWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.checklist, size: 48, color: Colors.grey),
-                  const SizedBox(height: 12),
+                  Icon(Icons.checklist, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  SizedBox(height: 12),
                   Text(
                     'Product backlog is empty',
-                    style: GoogleFonts.inter(fontSize: 14, color: Colors.grey[600]),
+                    style: GoogleFonts.inter(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -516,7 +516,7 @@ class _BacklogView extends ConsumerWidget {
                 margin: const EdgeInsets.only(bottom: 10),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
-                  side: BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
+                  side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -527,13 +527,13 @@ class _BacklogView extends ConsumerWidget {
                         width: 26,
                         height: 26,
                         decoration: BoxDecoration(
-                          color: Colors.grey[100],
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
                           shape: BoxShape.circle,
                         ),
                         alignment: Alignment.center,
                         child: Text(
                           '${idx + 1}',
-                          style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey[700]),
+                          style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -583,12 +583,12 @@ class _BacklogView extends ConsumerWidget {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                                   decoration: BoxDecoration(
-                                    color: Colors.grey.withValues(alpha: 0.1),
+                                    color: Theme.of(context).colorScheme.surfaceContainerLow,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
                                     task.priority.toUpperCase(),
-                                    style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey[800]),
+                                    style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
                                   ),
                                 ),
                               ],
@@ -599,7 +599,7 @@ class _BacklogView extends ConsumerWidget {
 
                       // Sprint Assign Button
                       IconButton(
-                        icon: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
+                        icon: Icon(Icons.arrow_forward_ios, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         onPressed: () => _showAssignSprintSheet(context, ref, task),
                         tooltip: 'Assign to sprint',
                       ),

@@ -541,18 +541,18 @@ export const ContextualModuleDock: React.FC = () => {
                           : "px-3 py-2.5 w-full"
                       } ${
                         isActive
-                          ? "gold-gradient font-bold shadow-sm shadow-amber-500/20 text-slate-950"
+                          ? "gold-gradient font-bold shadow-sm shadow-primary/20 text-primary-foreground"
                           : "text-foreground/80 hover:bg-surface-2 hover:text-foreground"
                       }`}
                       title={isCollapsed && !isMobileSidebarOpen ? item.title : undefined}
                     >
-                      <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-slate-950" : "text-muted-foreground"}`} />
+                      <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-primary-foreground" : "text-muted-foreground"}`} />
 
                       {(!isCollapsed || isMobileSidebarOpen) && (
                         <div className="flex items-center justify-between flex-1 min-w-0">
                           <span className="truncate">{item.title}</span>
                           {item.badge && (
-                            <span className="rounded-full bg-black/15 px-1.5 py-0.2 text-[9px] font-bold">
+                            <span className="rounded-full bg-foreground/15 px-1.5 py-0.2 text-[9px] font-bold">
                               {item.badge}
                             </span>
                           )}

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/report_models.dart';
@@ -84,7 +84,7 @@ class _Figure extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+              Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 4),
               Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: color)),
             ],
@@ -101,7 +101,7 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(text, style: const TextStyle(color: AppColors.textSecondaryLight))));
+      Padding(padding: EdgeInsets.all(32), child: Center(child: Text(text, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))));
 }
 
 // ── Valuation ──────────────────────────────────────────────────────────────────────────
@@ -221,18 +221,18 @@ class _SlowTab extends StatelessWidget {
       refresh: (ref) => ref.invalidate(slowMoversReportProvider),
       items: (r) => [
         Row(children: [
-          _Figure('Dead stock', '${r.counts['dead'] ?? 0}', color: (r.counts['dead'] ?? 0) > 0 ? AppColors.error : null),
+          _Figure('Dead stock', '${r.counts['dead'] ?? 0}', color: (r.counts['dead'] ?? 0) > 0 ? Theme.of(context).colorScheme.error : null),
           _Figure('Slow', '${r.counts['slow'] ?? 0}', color: (r.counts['slow'] ?? 0) > 0 ? AppColors.warning : null),
           _Figure('Moving', '${r.counts['moving'] ?? 0}'),
         ]),
         Padding(
           padding: const EdgeInsets.all(4),
-          child: Text('Dead: nothing went out in ${r.windowDays} days.', style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+          child: Text('Dead: nothing went out in ${r.windowDays} days.', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ),
         for (final l in r.lines.where((l) => l.status != 'moving'))
           Card(
             child: ListTile(
-              leading: Icon(l.status == 'dead' ? Icons.block : Icons.hourglass_bottom, color: l.status == 'dead' ? AppColors.error : AppColors.warning),
+              leading: Icon(l.status == 'dead' ? Icons.block : Icons.hourglass_bottom, color: l.status == 'dead' ? Theme.of(context).colorScheme.error : AppColors.warning),
               title: Text(l.productName),
               subtitle: Text('${qtyText(l.quantity)} on hand · ${l.details}'),
               trailing: l.value == null ? Text(l.statusLabel) : Text(_money(l.value!), style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -255,14 +255,14 @@ class _ExpiringTab extends StatelessWidget {
       refresh: (ref) => ref.invalidate(expiringReportProvider),
       items: (r) => [
         Row(children: [
-          _Figure('Expired', '${r.counts['expired'] ?? 0}', color: (r.counts['expired'] ?? 0) > 0 ? AppColors.error : null),
+          _Figure('Expired', '${r.counts['expired'] ?? 0}', color: (r.counts['expired'] ?? 0) > 0 ? Theme.of(context).colorScheme.error : null),
           _Figure('7 days', '${r.counts['week'] ?? 0}'),
           _Figure('30 days', '${r.counts['month'] ?? 0}'),
         ]),
         for (final l in r.lots)
           Card(
             child: ListTile(
-              leading: Icon(Icons.hourglass_bottom, color: l.daysLeft < 0 ? AppColors.error : (l.daysLeft <= 7 ? AppColors.warning : null)),
+              leading: Icon(Icons.hourglass_bottom, color: l.daysLeft < 0 ? Theme.of(context).colorScheme.error : (l.daysLeft <= 7 ? AppColors.warning : null)),
               title: Text('${l.lotName} · ${l.productName}'),
               subtitle: Text([l.when, '${qtyText(l.quantity)} in stock', if (l.locations != null) l.locations!].join(' · ')),
               trailing: l.value == null ? null : Text(_money(l.value!)),
@@ -287,7 +287,7 @@ class _VarianceTab extends StatelessWidget {
         Row(children: [
           _Figure('Stocktakes', '${r.counts}'),
           _Figure('Accuracy', percentText(r.accuracy), color: (r.accuracy ?? 100) < 95 ? AppColors.warning : null),
-          if (r.lost != null) _Figure('Lost', _money(r.lost!), color: (r.lost ?? 0) > 0 ? AppColors.error : null),
+          if (r.lost != null) _Figure('Lost', _money(r.lost!), color: (r.lost ?? 0) > 0 ? Theme.of(context).colorScheme.error : null),
         ]),
         if (r.repeatProducts > 0)
           Card(
@@ -320,7 +320,7 @@ class _CostVariancesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color? tone(double v) => v > 0 ? AppColors.error : (v < 0 ? AppColors.success : null);
+    Color? tone(double v) => v > 0 ? Theme.of(context).colorScheme.error : (v < 0 ? AppColors.success : null);
     return _ReportList<CostVarianceReport>(
       provider: costVarianceReportProvider,
       refresh: (ref) => ref.invalidate(costVarianceReportProvider),
@@ -330,10 +330,10 @@ class _CostVariancesTab extends StatelessWidget {
           _Figure('Above standard', _money(r.unfavourable)),
           _Figure('Revaluations', signedMoney(r.revaluation)),
         ]),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
           child: Text('Last 90 days. Standard-cost products enter stock at their standard; paying more is +, paying less is −.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ),
         if (r.products.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(4, 8, 4, 4), child: Text('By product', style: TextStyle(fontWeight: FontWeight.w600))),
         for (final p in r.products)

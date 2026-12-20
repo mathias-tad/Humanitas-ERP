@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../models/product_models.dart';
 import '../providers/products_providers.dart';
 import 'products_common.dart';
@@ -39,8 +38,8 @@ class ProductStructureSection extends ConsumerWidget {
         ],
         if (p.composition != 'single')
           ref.watch(productCompositionProvider(p.id)).when(
-                loading: () => const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
-                error: (e, _) => Text(e.toString(), style: const TextStyle(color: AppColors.error)),
+                loading: () => Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
+                error: (e, _) => Text(e.toString(), style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 data: (c) => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -56,7 +55,7 @@ class ProductStructureSection extends ConsumerWidget {
                       Text(
                         'Components ${money.format(c.componentsPrice)} · kit ${money.format(c.salesPrice)}'
                         '${c.kitSaving > 0 ? ' · saves ${money.format(c.kitSaving)}' : ''}',
-                        style: const TextStyle(color: AppColors.textSecondaryLight),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                     if (c.isCombo)

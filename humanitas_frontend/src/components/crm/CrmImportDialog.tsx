@@ -170,7 +170,7 @@ export function CrmImportDialog({ kind, open, onClose }: { kind: ImportKind; ope
             {(check.new_customers ?? []).length > 0 && <p className="text-xs text-muted-foreground">New customers: {(check.new_customers ?? []).slice(0, 10).join(', ')}{(check.new_customers ?? []).length > 10 ? ` and ${(check.new_customers ?? []).length - 10} more` : ''}</p>}
             {check.problem_count > 0 && (
               <div>
-                <p className="flex items-center gap-2 text-amber-700"><AlertTriangle className="h-4 w-4" /> {check.problem_count} rows {imported ? 'were not imported' : 'will be left out'}:</p>
+                <p className="flex items-center gap-2 text-warning-foreground"><AlertTriangle className="h-4 w-4" /> {check.problem_count} rows {imported ? 'were not imported' : 'will be left out'}:</p>
                 <ul className="mt-1 max-h-48 space-y-0.5 overflow-y-auto text-xs">
                   {check.problems.map((p) => <li key={p.row}><span className="font-mono">Row {p.row}:</span> {p.messages.join('; ')}</li>)}
                   {check.problem_count > check.problems.length && <li className="text-muted-foreground">…and {check.problem_count - check.problems.length} more</li>}

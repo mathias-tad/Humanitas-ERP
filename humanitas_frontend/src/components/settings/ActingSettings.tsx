@@ -200,8 +200,8 @@ export function ActingSettings({ disabled: _disabled = false }: ActingSettingsPr
             {message.text && (
                 <div
                     className={`px-4 py-2 rounded text-sm ${message.type === "success"
-                        ? "bg-green-50 text-green-600"
-                        : "bg-red-50 text-red-600"
+                        ? "bg-success-surface text-success-foreground"
+                        : "bg-destructive-surface text-destructive"
                         }`}
                 >
                     {message.text}
@@ -304,7 +304,7 @@ export function ActingSettings({ disabled: _disabled = false }: ActingSettingsPr
                             ))}
                             {assignments.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center text-gray-500 py-4">
+                                    <TableCell colSpan={5} className="text-center text-muted-foreground py-4">
                                         No active acting assignments
                                     </TableCell>
                                 </TableRow>

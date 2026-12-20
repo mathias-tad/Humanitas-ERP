@@ -1,10 +1,10 @@
 import 'dart:async';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/scanner/scanner_settings.dart';
 import '../models/product_models.dart';
@@ -254,8 +254,8 @@ class _ProductList extends ConsumerWidget {
       final q = query.q.trim();
       return ListView(
         children: [
-          const SizedBox(height: 80),
-          const Icon(Icons.inventory_2_outlined, size: 48, color: AppColors.textSecondaryLight),
+          SizedBox(height: 80),
+          Icon(Icons.inventory_2_outlined, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(height: 12),
           Center(child: Text(q.isEmpty ? 'No products here yet.' : 'No products match "$q".')),
           if (canCreate && query.status != 'archived')
@@ -277,7 +277,7 @@ class _ProductList extends ConsumerWidget {
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: 96),
       itemCount: page.items.length + 1,
-      separatorBuilder: (_, _) => const Divider(height: 1),
+      separatorBuilder: (_, _) => Divider(height: 1),
       itemBuilder: (context, i) {
         if (i == page.items.length) {
           return Padding(
@@ -286,7 +286,7 @@ class _ProductList extends ConsumerWidget {
               child: canLoadMore
                   ? _AutoLoadMore(onLoadMore: onLoadMore, loaded: page.items.length, total: page.total)
                   : Text('${page.total} product${page.total == 1 ? '' : 's'}',
-                      style: const TextStyle(color: AppColors.textSecondaryLight)),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ),
           );
         }
@@ -304,9 +304,9 @@ class _ProductList extends ConsumerWidget {
             children: [
               Flexible(child: Text(p.name, overflow: TextOverflow.ellipsis)),
               if (!p.isActive)
-                const Padding(
-                  padding: EdgeInsets.only(left: 6),
-                  child: Text('Archived', style: TextStyle(fontSize: 11, color: AppColors.textSecondaryLight)),
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Text('Archived', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ),
             ],
           ),

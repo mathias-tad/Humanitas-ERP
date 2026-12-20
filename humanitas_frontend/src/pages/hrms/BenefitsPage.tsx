@@ -20,6 +20,7 @@ import {
   Sparkles,
   Receipt,
 } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   useBenefitPlans,
   useBenefitEnrollments,
@@ -41,20 +42,20 @@ import { DateInput } from '@/components/ui/date-input';
 const PLAN_TYPE_LABELS: Record<string, { label: string; icon: any; color: string }> = {
   medical: { label: 'Medical Health', icon: HeartPulse, color: 'text-rose-600 bg-rose-50 border-rose-200' },
   dental: { label: 'Dental Care', icon: Activity, color: 'text-sky-600 bg-sky-50 border-sky-200' },
-  vision: { label: 'Optical / Vision', icon: Activity, color: 'text-indigo-600 bg-indigo-50 border-indigo-200' },
+  vision: { label: 'Optical / Vision', icon: Activity, color: 'text-primary bg-primary/10 border-primary/20' },
   life_insurance: { label: 'Life & Disability', icon: ShieldCheck, color: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
-  pension: { label: 'Retirement Pension', icon: DollarSign, color: 'text-amber-600 bg-amber-50 border-amber-200' },
-  housing_allowance: { label: 'Housing Allowance', icon: Building2, color: 'text-purple-600 bg-purple-50 border-purple-200' },
-  transport_allowance: { label: 'Transport Subsidy', icon: Receipt, color: 'text-teal-600 bg-teal-50 border-teal-200' },
-  education_assistance: { label: 'Education Support', icon: Sparkles, color: 'text-blue-600 bg-blue-50 border-blue-200' },
-  wellness: { label: 'Wellness & Gym', icon: HeartPulse, color: 'text-pink-600 bg-pink-50 border-pink-200' },
+  pension: { label: 'Retirement Pension', icon: DollarSign, color: 'text-warning-foreground bg-warning-surface border-warning/30' },
+  housing_allowance: { label: 'Housing Allowance', icon: Building2, color: 'text-primary bg-primary/10 border-primary/20' },
+  transport_allowance: { label: 'Transport Subsidy', icon: Receipt, color: 'text-info-foreground bg-info-surface border-info/30' },
+  education_assistance: { label: 'Education Support', icon: Sparkles, color: 'text-primary bg-primary/10 border-primary/20' },
+  wellness: { label: 'Wellness & Gym', icon: HeartPulse, color: 'text-destructive bg-destructive-surface border-destructive/20' },
 };
 
 const TIER_COLORS: Record<string, string> = {
-  basic: 'bg-slate-100 text-slate-800',
-  standard: 'bg-blue-100 text-blue-800',
-  premium: 'bg-purple-100 text-purple-800',
-  executive: 'bg-amber-100 text-amber-800',
+  basic: 'bg-muted text-foreground',
+  standard: 'bg-primary/10 text-primary',
+  premium: 'bg-primary/10 text-primary',
+  executive: 'bg-warning-surface text-warning-foreground',
 };
 
 export default function BenefitsPage() {
@@ -296,16 +297,16 @@ export default function BenefitsPage() {
           value={stats?.total_enrolled_employees ?? 0}
           subtitle="Active enrollments"
           icon={Users}
-          iconColor="text-blue-600"
-          iconBg="bg-blue-100"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="Employer Cost"
           value={`$${(stats?.total_monthly_employer_cost ?? 0).toLocaleString()}`}
           subtitle="Monthly expense"
           icon={Building2}
-          iconColor="text-purple-600"
-          iconBg="bg-purple-100"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="Staff Deductions"
@@ -328,16 +329,16 @@ export default function BenefitsPage() {
           value={stats?.total_active_plans ?? 0}
           subtitle="Catalog offerings"
           icon={Layers}
-          iconColor="text-indigo-600"
-          iconBg="bg-indigo-100"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="Enrollment Rate"
           value={`${stats?.enrollment_rate ?? 0}%`}
           subtitle="Eligible staff"
           icon={ShieldCheck}
-          iconColor="text-teal-600"
-          iconBg="bg-teal-100"
+          iconColor="text-info-foreground"
+          iconBg="bg-info-surface"
         />
       </div>
 
@@ -425,7 +426,7 @@ export default function BenefitsPage() {
                 const conf = PLAN_TYPE_LABELS[p.plan_type] || {
                   label: p.plan_type,
                   icon: HeartPulse,
-                  color: 'text-slate-600 bg-slate-50 border-slate-200',
+                  color: 'text-muted-foreground bg-muted border-border',
                 };
                 const IconComponent = conf.icon;
                 const total = Number(p.total_cost) || 1;
@@ -444,7 +445,7 @@ export default function BenefitsPage() {
                         </div>
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider ${
-                            TIER_COLORS[p.tier] || 'bg-slate-100'
+                            TIER_COLORS[p.tier] || 'bg-muted'
                           }`}
                         >
                           {p.tier}
@@ -471,14 +472,14 @@ export default function BenefitsPage() {
                           <span className="font-bold text-sm text-foreground">${p.total_cost}</span>
                         </div>
                         {/* Progress Bar */}
-                        <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden flex">
+                        <div className="h-2 w-full rounded-full bg-muted overflow-hidden flex">
                           <div
                             className="bg-primary h-full"
                             style={{ width: `${erPct}%` }}
                             title={`Employer: ${erPct}%`}
                           />
                           <div
-                            className="bg-amber-500 h-full"
+                            className="bg-warning h-full"
                             style={{ width: `${eePct}%` }}
                             title={`Employee: ${eePct}%`}
                           />
@@ -489,7 +490,7 @@ export default function BenefitsPage() {
                             Employer: ${p.employer_contribution} ({erPct}%)
                           </span>
                           <span className="flex items-center gap-1">
-                            <span className="h-2 w-2 rounded-full bg-amber-500 inline-block" />
+                            <span className="h-2 w-2 rounded-full bg-warning inline-block" />
                             Staff: ${p.employee_contribution} ({eePct}%)
                           </span>
                         </div>
@@ -503,7 +504,7 @@ export default function BenefitsPage() {
                           </span>
                         )}
                         {p.min_tenure_months > 0 && (
-                          <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-700">
+                          <span className="rounded bg-muted px-2 py-0.5 text-foreground">
                             Min {p.min_tenure_months}mo tenure
                           </span>
                         )}
@@ -552,69 +553,69 @@ export default function BenefitsPage() {
 
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-muted/40 text-xs font-semibold uppercase text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">Employee</th>
-                    <th className="px-4 py-3">Plan Name</th>
-                    <th className="px-4 py-3">Tier / Coverage</th>
-                    <th className="px-4 py-3">Effective Period</th>
-                    <th className="px-4 py-3">Staff Deduction</th>
-                    <th className="px-4 py-3">Employer Cost</th>
-                    <th className="px-4 py-3">Dependents</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Employee</TableHead>
+                    <TableHead>Plan Name</TableHead>
+                    <TableHead>Tier / Coverage</TableHead>
+                    <TableHead>Effective Period</TableHead>
+                    <TableHead>Staff Deduction</TableHead>
+                    <TableHead>Employer Cost</TableHead>
+                    <TableHead>Dependents</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {isLoadingEnrollments ? (
-                    <tr>
-                      <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                    <TableRow className="erp-table-row">
+                      <TableCell colSpan={8} className="text-center text-muted-foreground">
                         Loading enrollments...
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : filteredEnrollments.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-8 text-center text-muted-foreground">
+                    <TableRow className="erp-table-row">
+                      <TableCell colSpan={8} className="text-center text-muted-foreground">
                         No active enrollments found.
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     filteredEnrollments.map((e) => (
-                      <tr key={e.id} className="hover:bg-muted/30">
-                        <td className="px-4 py-3">
+                      <TableRow key={e.id} className="erp-table-row">
+                        <TableCell>
                           <div className="font-medium text-foreground">{e.employee_name || 'Staff Member'}</div>
                           <div className="text-xs text-muted-foreground">{e.employee_department || ''}</div>
-                        </td>
-                        <td className="px-4 py-3">
+                        </TableCell>
+                        <TableCell>
                           <div className="font-medium">{e.plan_name}</div>
                           <div className="font-mono text-xs text-muted-foreground">{e.plan_code}</div>
-                        </td>
-                        <td className="px-4 py-3 capitalize text-xs">
+                        </TableCell>
+                        <TableCell className="capitalize text-xs">
                           <span className="font-medium">{e.coverage_tier.replace('_', ' ')}</span>
                           <div className="text-muted-foreground">{e.enrollment_type.replace('_', ' ')}</div>
-                        </td>
-                        <td className="px-4 py-3 text-xs">
+                        </TableCell>
+                        <TableCell className="text-xs">
                           <div>From: {e.effective_start_date}</div>
                           {e.effective_end_date && (
                             <div className="text-muted-foreground">To: {e.effective_end_date}</div>
                           )}
-                        </td>
-                        <td className="px-4 py-3 font-semibold text-xs text-amber-600">
+                        </TableCell>
+                        <TableCell className="font-semibold text-xs text-warning-foreground">
                           ${e.employee_deduction_amount}/mo
-                        </td>
-                        <td className="px-4 py-3 font-semibold text-xs text-primary">
+                        </TableCell>
+                        <TableCell className="font-semibold text-xs text-primary">
                           ${e.employer_cost_amount}/mo
-                        </td>
-                        <td className="px-4 py-3 text-xs">
+                        </TableCell>
+                        <TableCell className="text-xs">
                           {e.covered_dependents_count ? (
-                            <span className="rounded bg-purple-50 px-2 py-0.5 font-medium text-purple-700 border border-purple-200">
+                            <span className="rounded bg-primary/10 px-2 py-0.5 font-medium text-primary border border-primary/20">
                               {e.covered_dependents_count} Covered
                             </span>
                           ) : (
                             <span className="text-muted-foreground">None</span>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-right">
+                        </TableCell>
+                        <TableCell className="text-right">
                           <Button
                             variant="outline"
                             size="sm"
@@ -625,12 +626,12 @@ export default function BenefitsPage() {
                           >
                             Dependents
                           </Button>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         </div>
@@ -639,9 +640,9 @@ export default function BenefitsPage() {
       {/* Tab 3: Open Enrollment & Life Events */}
       {activeTab === 'open_enrollment' && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-6 dark:border-blue-900/40 dark:from-blue-950/20 dark:to-indigo-950/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/10 to-primary/10 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <span className="inline-flex rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800 mb-2">
+              <span className="inline-flex rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary mb-2">
                 Annual Campaign Engine
               </span>
               <h3 className="text-lg font-bold text-foreground">Open Enrollment Periods</h3>
@@ -728,7 +729,7 @@ export default function BenefitsPage() {
               </div>
               <div className="flex justify-between">
                 <span>Total Monthly Pre-Tax Deduction</span>
-                <span className="font-bold text-amber-600">
+                <span className="font-bold text-warning-foreground">
                   ${(stats?.total_monthly_employee_deductions ?? 0).toLocaleString()}
                 </span>
               </div>

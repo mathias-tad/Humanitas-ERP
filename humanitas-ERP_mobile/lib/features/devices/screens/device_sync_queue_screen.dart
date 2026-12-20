@@ -1,9 +1,9 @@
 import 'dart:async';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../providers/devices_provider.dart';
 import '../services/devices_socket_service.dart';
 
@@ -99,7 +99,7 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
       await _load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Retry failed: $e'), backgroundColor: AppColors.error));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Retry failed: $e'), backgroundColor: Theme.of(context).colorScheme.error));
       }
     } finally {
       if (mounted) setState(() => _retrying = false);
@@ -114,7 +114,7 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
       await _load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Check failed: $e'), backgroundColor: AppColors.error));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Check failed: $e'), backgroundColor: Theme.of(context).colorScheme.error));
       }
     } finally {
       if (mounted) setState(() => _checking = false);
@@ -124,10 +124,10 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
   Color _color(String state) {
     switch (state) {
       case 'done': return AppColors.success;
-      case 'failed': return AppColors.error;
+      case 'failed': return Theme.of(context).colorScheme.error;
       case 'sent': return Theme.of(context).colorScheme.secondary;
       case 'waiting': return AppColors.warning;
-      default: return Colors.grey;
+      default: return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
@@ -154,7 +154,7 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
           ? Center(
               child: _error == null
                   ? const CircularProgressIndicator()
-                  : Text('Could not load the queue', style: GoogleFonts.inter(color: Colors.grey)),
+                  : Text('Could not load the queue', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             )
           : RefreshIndicator(
               onRefresh: _load,
@@ -162,13 +162,13 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   Text(syncQueueSummary(summary), style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   Text('The device collects waiting employees on its next check-in.',
-                      style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
+                      style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   if (hasCheck) ...[
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Text('Deleted on the device: ${userCheckText(check)}',
-                        style: GoogleFonts.inter(fontSize: 12, color: check?['state'] == 'failed' ? AppColors.error : null)),
+                        style: GoogleFonts.inter(fontSize: 12, color: check?['state'] == 'failed' ? Theme.of(context).colorScheme.error : null)),
                   ],
                   if (total > 0) ...[
                     const SizedBox(height: 8),
@@ -186,10 +186,10 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
                       label: Text('Retry $failed failed'),
                     ),
                   ],
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   if (items.isEmpty)
                     Text('No employees sent to this device yet. Use Sync Users.',
-                        style: GoogleFonts.inter(fontSize: 13, color: Colors.grey))
+                        style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant))
                   else
                     ...items.map((i) {
                       final state = i['state']?.toString() ?? 'not_queued';
@@ -202,7 +202,7 @@ class _DeviceSyncQueueScreenState extends ConsumerState<DeviceSyncQueueScreen> {
                           title: Text(i['fullName']?.toString() ?? '—', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
                           subtitle: Text(
                             'ID ${i['biometricId'] ?? '—'}${reason != null && reason.isNotEmpty ? '\n$reason' : ''}',
-                            style: GoogleFonts.inter(fontSize: 12, color: reason != null ? AppColors.error : null),
+                            style: GoogleFonts.inter(fontSize: 12, color: reason != null ? Theme.of(context).colorScheme.error : null),
                           ),
                           isThreeLine: reason != null && reason.isNotEmpty,
                           trailing: Container(

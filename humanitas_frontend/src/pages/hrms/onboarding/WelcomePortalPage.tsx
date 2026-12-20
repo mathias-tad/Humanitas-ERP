@@ -79,42 +79,42 @@ export default function WelcomePortalPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 text-amber-400 animate-spin" />
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-primary animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center p-6">
+    <div className="min-h-screen bg-background flex items-center justify-center p-6">
       <div className="max-w-2xl w-full">
         {/* Header */}
         <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-amber-400 rounded-2xl flex items-center justify-center mx-auto mb-4">
+          <div className="w-16 h-16 bg-primary rounded-2xl flex items-center justify-center mx-auto mb-4">
             <span className="text-3xl">👋</span>
           </div>
-          <h1 className="text-3xl font-bold text-white">Welcome to the Team!</h1>
-          <p className="text-slate-400 mt-2">Complete these steps to get fully set up</p>
+          <h1 className="text-3xl font-bold text-foreground">Welcome to the Team!</h1>
+          <p className="text-muted-foreground mt-2">Complete these steps to get fully set up</p>
         </div>
 
         {/* Progress bar */}
-        <div className="bg-slate-800 rounded-2xl border border-slate-700 p-6 mb-4">
+        <div className="bg-card rounded-2xl border border-border p-6 mb-4">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-slate-300 text-sm">{completed}/{STEPS.length} steps completed</span>
-            <span className="text-amber-400 font-bold">{pct}%</span>
+            <span className="text-muted-foreground text-sm">{completed}/{STEPS.length} steps completed</span>
+            <span className="text-primary font-bold">{pct}%</span>
           </div>
-          <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
+          <div className="h-2 bg-muted rounded-full overflow-hidden">
             <div
-              className="h-full bg-amber-400 rounded-full transition-all duration-500"
+              className="h-full bg-primary rounded-full transition-all duration-500"
               style={{ width: `${pct}%` }}
             />
           </div>
         </div>
 
         {allDone && (
-          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 mb-4 text-center">
-            <CheckCircle className="w-8 h-8 text-emerald-400 mx-auto mb-2" />
-            <p className="text-emerald-300 font-semibold">
+          <div className="bg-success-surface border border-success/30 rounded-xl p-4 mb-4 text-center">
+            <CheckCircle className="w-8 h-8 text-success-foreground mx-auto mb-2" />
+            <p className="text-success-foreground font-semibold">
               All steps completed! You are fully onboarded. 🎉
             </p>
           </div>
@@ -129,22 +129,22 @@ export default function WelcomePortalPage() {
             return (
               <div
                 key={step.key}
-                className={`bg-slate-800 border rounded-xl p-5 transition-all ${
-                  done ? 'border-emerald-500/40' : 'border-slate-700 hover:border-slate-600'
+                className={`bg-card border rounded-xl p-5 transition-all ${
+                  done ? 'border-success/40' : 'border-border hover:border-border/80'
                 }`}
               >
                 <div className="flex items-start gap-4">
-                  <div className={`mt-0.5 flex-shrink-0 ${done ? 'text-emerald-400' : 'text-slate-500'}`}>
+                  <div className={`mt-0.5 flex-shrink-0 ${done ? 'text-success-foreground' : 'text-muted-foreground'}`}>
                     {done ? <CheckCircle className="w-6 h-6" /> : <Circle className="w-6 h-6" />}
                   </div>
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <step.icon className="w-4 h-4 text-amber-400" />
-                      <h3 className={`font-semibold ${done ? 'text-emerald-300 line-through' : 'text-white'}`}>
+                      <step.icon className="w-4 h-4 text-primary" />
+                      <h3 className={`font-semibold ${done ? 'text-success-foreground line-through' : 'text-foreground'}`}>
                         {step.label}
                       </h3>
                     </div>
-                    <p className="text-slate-400 text-sm mt-1">{step.description}</p>
+                    <p className="text-muted-foreground text-sm mt-1">{step.description}</p>
 
                     {/* E-signature capture for contract */}
                     {step.key === 'contract_signed' && !done && (
@@ -152,7 +152,7 @@ export default function WelcomePortalPage() {
                         {isSigning ? (
                           <div className="space-y-2">
                             <input
-                              className="w-full border border-slate-600 bg-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 text-sm"
+                              className="w-full border border-border bg-muted rounded-lg px-3 py-2 text-foreground placeholder-muted-foreground text-sm"
                               placeholder="Type your full legal name as digital signature"
                               value={signature}
                               onChange={(e) => setSignature(e.target.value)}
@@ -163,7 +163,7 @@ export default function WelcomePortalPage() {
                                   mutation.mutate({ step: step.key, value: true, e_signature: signature })
                                 }
                                 disabled={!signature.trim() || mutation.isPending}
-                                className="flex-1 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white rounded-lg px-4 py-2 text-sm font-semibold"
+                                className="flex-1 bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground rounded-lg px-4 py-2 text-sm font-semibold"
                               >
                                 {mutation.isPending ? (
                                   <Loader2 className="w-4 h-4 animate-spin mx-auto" />
@@ -173,7 +173,7 @@ export default function WelcomePortalPage() {
                               </button>
                               <button
                                 onClick={() => setSigningStep(null)}
-                                className="px-4 py-2 text-sm text-slate-400"
+                                className="px-4 py-2 text-sm text-muted-foreground"
                               >
                                 Cancel
                               </button>
@@ -182,7 +182,7 @@ export default function WelcomePortalPage() {
                         ) : (
                           <button
                             onClick={() => setSigningStep(step.key)}
-                            className="mt-2 text-sm bg-amber-500/20 text-amber-300 px-4 py-2 rounded-lg hover:bg-amber-500/30"
+                            className="mt-2 text-sm bg-primary/20 text-primary px-4 py-2 rounded-lg hover:bg-primary/30"
                           >
                             Sign Contract
                           </button>
@@ -194,7 +194,7 @@ export default function WelcomePortalPage() {
                       <button
                         onClick={() => mutation.mutate({ step: step.key, value: true })}
                         disabled={mutation.isPending}
-                        className="mt-3 text-sm bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 py-2 rounded-lg"
+                        className="mt-3 text-sm bg-muted hover:bg-accent text-foreground px-4 py-2 rounded-lg"
                       >
                         {mutation.isPending ? (
                           <Loader2 className="w-3 h-3 animate-spin inline" />

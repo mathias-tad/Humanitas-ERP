@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../models/product_models.dart';
 
 /// Shown when the company has no Products module or the user lacks the view permission.
@@ -20,7 +20,7 @@ class ProductsAccessDenied extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline_rounded, size: 48, color: AppColors.textSecondaryLight),
+              Icon(Icons.lock_outline_rounded, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
               const SizedBox(height: 12),
               const Text('Access denied', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
@@ -48,7 +48,7 @@ class ProductsErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.error),
+            Icon(Icons.cloud_off_rounded, size: 40, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 12),
             Text(error.toString(), textAlign: TextAlign.center),
             const SizedBox(height: 12),
@@ -85,9 +85,9 @@ class EimsReadinessBanner extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.12),
+        color: Colors.amber.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.warning.withValues(alpha: 0.5)),
+        border: Border.all(color: Colors.amber.withValues(alpha: 0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -130,6 +130,6 @@ class ProductsSectionTitle extends StatelessWidget {
 
 void showProductsSnack(BuildContext context, String message, {bool error = false}) {
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(message), backgroundColor: error ? AppColors.error : null),
+    SnackBar(content: Text(message), backgroundColor: error ? Theme.of(context).colorScheme.error : null),
   );
 }

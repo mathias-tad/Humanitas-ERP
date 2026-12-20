@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../../core/constants/app_colors.dart';
 import '../providers/devices_provider.dart';
 import '../models/device_model.dart';
 
@@ -30,7 +30,6 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     final devicesAsync = ref.watch(devicesProvider);
     final serverInfoAsync = ref.watch(serverInfoProvider);
     final socketService = ref.watch(devicesSocketProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -41,7 +40,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
               'Biometric Devices',
               style: GoogleFonts.inter(fontWeight: FontWeight.w600),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             ValueListenableBuilder<bool>(
               valueListenable: socketService.isConnected,
               builder: (context, connected, _) {
@@ -49,13 +48,13 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: connected
-                        ? AppColors.success.withValues(alpha: 0.15)
-                        : Colors.grey.withValues(alpha: 0.15),
+                        ? Colors.green.withValues(alpha: 0.15)
+                        : Theme.of(context).colorScheme.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: connected
-                          ? AppColors.success.withValues(alpha: 0.5)
-                          : Colors.grey.withValues(alpha: 0.4),
+                          ? Colors.green.withValues(alpha: 0.5)
+                          : Theme.of(context).colorScheme.outlineVariant,
                       width: 1,
                     ),
                   ),
@@ -67,16 +66,16 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                         height: 6,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: connected ? AppColors.success : Colors.grey,
+                          color: connected ? AppColors.success : Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      SizedBox(width: 4),
                       Text(
                         connected ? 'LIVE' : 'SYNC',
                         style: GoogleFonts.inter(
                           fontSize: 9,
                           fontWeight: FontWeight.bold,
-                          color: connected ? AppColors.success : Colors.grey,
+                          color: connected ? AppColors.success : Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -103,12 +102,12 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
           ref.invalidate(serverInfoProvider);
         },
         child: devicesAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
                 const SizedBox(height: 12),
                 Text(
                   'Failed to load devices',
@@ -135,7 +134,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                 serverInfoAsync.when(
                   loading: () => const SizedBox.shrink(),
                   error: (_, _) => const SizedBox.shrink(),
-                  data: (info) => _ServerInfoBanner(info: info, isDark: isDark),
+                  data: (info) => _ServerInfoBanner(info: info),
                 ),
                 const SizedBox(height: 16),
 
@@ -162,11 +161,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                       color: AppColors.warning,
                       icon: Icons.pending_outlined,
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     _StatCard(
                       label: 'Offline',
                       value: '$offline',
-                      color: Colors.grey,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       icon: Icons.wifi_off_rounded,
                     ),
                   ],
@@ -195,15 +194,15 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                       child: Center(
                         child: Column(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.devices_outlined,
                               size: 40,
-                              color: Colors.grey,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
-                            const SizedBox(height: 8),
+                            SizedBox(height: 8),
                             Text(
                               'No authorized devices yet',
-                              style: GoogleFonts.inter(color: Colors.grey),
+                              style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -225,9 +224,8 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
 
 class _ServerInfoBanner extends StatelessWidget {
   final Map<String, dynamic> info;
-  final bool isDark;
 
-  const _ServerInfoBanner({required this.info, required this.isDark});
+  const _ServerInfoBanner({required this.info});
 
   @override
   Widget build(BuildContext context) {
@@ -278,12 +276,12 @@ class _ServerInfoBanner extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(
             'Configure physical terminals (ZKTeco, Hikvision) with this tenant address to auto-register:',
             style: GoogleFonts.inter(
               fontSize: 11,
-              color: isDark ? Colors.white70 : Colors.black54,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 10),
@@ -296,10 +294,10 @@ class _ServerInfoBanner extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.black26 : Colors.white,
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: isDark ? Colors.white12 : Colors.black12,
+                      color: Theme.of(context).colorScheme.outlineVariant,
                     ),
                   ),
                   child: Row(
@@ -309,7 +307,7 @@ class _ServerInfoBanner extends StatelessWidget {
                         style: GoogleFonts.inter(
                           fontSize: 9,
                           fontWeight: FontWeight.bold,
-                          color: Colors.grey,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                       Expanded(
@@ -356,10 +354,10 @@ class _ServerInfoBanner extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.black26 : Colors.white,
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: isDark ? Colors.white12 : Colors.black12,
+                      color: Theme.of(context).colorScheme.outlineVariant,
                     ),
                   ),
                   child: Row(
@@ -369,7 +367,7 @@ class _ServerInfoBanner extends StatelessWidget {
                         style: GoogleFonts.inter(
                           fontSize: 9,
                           fontWeight: FontWeight.bold,
-                          color: Colors.grey,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                       Text(
@@ -380,12 +378,12 @@ class _ServerInfoBanner extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      SizedBox(width: 8),
                       Text(
                         '(HTTP / ADMS)',
                         style: GoogleFonts.inter(
                           fontSize: 10,
-                          color: Colors.grey,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -417,7 +415,7 @@ class _ServerInfoBanner extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: isDark ? Colors.black12 : Colors.white60,
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Column(
@@ -428,21 +426,21 @@ class _ServerInfoBanner extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white70 : Colors.black87,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text(
                   '1. Open Menu ➔ Comm. ➔ Cloud Server / ADMS on device',
-                  style: GoogleFonts.inter(fontSize: 10, color: Colors.grey[600]),
+                  style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 Text(
                   '2. Set Enable Domain Name = ON and Server Port = 80',
-                  style: GoogleFonts.inter(fontSize: 10, color: Colors.grey[600]),
+                  style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 Text(
                   '3. Enter Server Address above & reboot to auto-discover',
-                  style: GoogleFonts.inter(fontSize: 10, color: Colors.grey[600]),
+                  style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -488,7 +486,7 @@ class _StatCard extends StatelessWidget {
               ),
               Text(
                 label,
-                style: GoogleFonts.inter(fontSize: 10, color: Colors.grey),
+                style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -532,7 +530,7 @@ class _PendingSection extends ConsumerWidget {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side: BorderSide(
-                  color: AppColors.warning.withValues(alpha: 0.4), width: 1),
+                  color: Colors.amber.withValues(alpha: 0.4), width: 1),
             ),
             child: Padding(
               padding:
@@ -563,7 +561,7 @@ class _PendingSection extends ConsumerWidget {
                           Text(
                             device.ipAddress!,
                             style: GoogleFonts.inter(
-                                fontSize: 12, color: Colors.grey),
+                                fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                       ],
                     ),
@@ -596,7 +594,7 @@ class _PendingSection extends ConsumerWidget {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('Failed to authorize: $e'),
-                              backgroundColor: AppColors.error,
+                              backgroundColor: Theme.of(context).colorScheme.error,
                             ),
                           );
                         }
@@ -637,7 +635,7 @@ class _DeviceCard extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Confirm'),
           ),
@@ -673,7 +671,7 @@ class _DeviceCard extends ConsumerWidget {
               height: 10,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: device.isOnline ? AppColors.success : Colors.grey,
+                color: device.isOnline ? AppColors.success : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -685,7 +683,7 @@ class _DeviceCard extends ConsumerWidget {
         subtitle: subtitleParts.isNotEmpty
             ? Text(
                 subtitleParts.join('  •  '),
-                style: GoogleFonts.inter(fontSize: 11, color: Colors.grey),
+                style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
               )
             : null,
         trailing: PopupMenuButton<String>(
@@ -712,7 +710,7 @@ class _DeviceCard extends ConsumerWidget {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Sync failed: $e'),
-                        backgroundColor: AppColors.error,
+                        backgroundColor: Theme.of(context).colorScheme.error,
                       ),
                     );
                   }
@@ -748,7 +746,7 @@ class _DeviceCard extends ConsumerWidget {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text('Revoke failed: $e'),
-                          backgroundColor: AppColors.error,
+                          backgroundColor: Theme.of(context).colorScheme.error,
                         ),
                       );
                     }
@@ -768,9 +766,9 @@ class _DeviceCard extends ConsumerWidget {
                     ref.invalidate(devicesProvider);
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
+                        SnackBar(
                           content: Text('Device deleted'),
-                          backgroundColor: AppColors.error,
+                          backgroundColor: Theme.of(context).colorScheme.error,
                         ),
                       );
                     }
@@ -779,7 +777,7 @@ class _DeviceCard extends ConsumerWidget {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text('Delete failed: $e'),
-                          backgroundColor: AppColors.error,
+                          backgroundColor: Theme.of(context).colorScheme.error,
                         ),
                       );
                     }
@@ -788,7 +786,7 @@ class _DeviceCard extends ConsumerWidget {
                 break;
             }
           },
-          itemBuilder: (_) => const [
+          itemBuilder: (_) => [
             PopupMenuItem(
               value: 'sync',
               child: Row(
@@ -823,11 +821,11 @@ class _DeviceCard extends ConsumerWidget {
               value: 'delete',
               child: Row(
                 children: [
-                  Icon(Icons.delete_outline, size: 18, color: AppColors.error),
+                  Icon(Icons.delete_outline, size: 18, color: Theme.of(context).colorScheme.error),
                   SizedBox(width: 8),
                   Text(
                     'Delete Device',
-                    style: TextStyle(color: AppColors.error),
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                 ],
               ),

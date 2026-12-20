@@ -752,7 +752,7 @@ export function HRCollapsible({
                           : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                           }`}
                       >
-                        <item.icon className="h-4 w-4 text-yellow-500" />
+                        <item.icon className="h-4 w-4 text-warning-foreground" />
                         <span>{item.label}</span>
                       </div>
                     )}

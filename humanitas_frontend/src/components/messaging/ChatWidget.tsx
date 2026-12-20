@@ -283,16 +283,16 @@ export function ChatWidget() {
                                         </div>
                                         <div className="text-[10px] text-muted-foreground flex items-center gap-1">
                                             {isChannel ? (
-                                                <span className="flex items-center gap-1 text-purple-600 font-medium">
+                                                <span className="flex items-center gap-1 text-primary font-medium">
                                                     <Megaphone className="w-2.5 h-2.5" /> Channel
                                                 </span>
                                             ) : activeConversation.type === 'group' ? (
-                                                <span className="flex items-center gap-1 text-green-600 font-medium">
+                                                <span className="flex items-center gap-1 text-success-foreground font-medium">
                                                     <Users className="w-2.5 h-2.5" /> {activeConversation.participants?.length || 0} members
                                                 </span>
                                             ) : (
-                                                <span className="text-green-600 flex items-center gap-1 font-medium">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span> Active
+                                                <span className="text-success-foreground flex items-center gap-1 font-medium">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-success"></span> Active
                                                 </span>
                                             )}
                                         </div>
@@ -303,13 +303,13 @@ export function ChatWidget() {
                                     <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-8 w-8 text-amber-500 hover:text-amber-600 hover:bg-amber-500/10 relative"
+                                        className="h-8 w-8 text-warning-foreground hover:text-warning-foreground hover:bg-warning/10 relative"
                                         onClick={() => setIsAccessRequestsOpen(true)}
                                         title="Direct Chat Permissions & Requests"
                                     >
                                         <Shield className="w-4 h-4" />
                                         {pendingRequestsCount > 0 && (
-                                            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                                            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-destructive text-white text-[9px] font-bold rounded-full flex items-center justify-center">
                                                 {pendingRequestsCount}
                                             </span>
                                         )}
@@ -341,7 +341,7 @@ export function ChatWidget() {
                                     <h3 className="font-bold text-base flex items-center gap-2">
                                         Messages & Teams
                                         {isConnected && (
-                                            <span className="w-2 h-2 rounded-full bg-green-500" title="Connected" />
+                                            <span className="w-2 h-2 rounded-full bg-success" title="Connected" />
                                         )}
                                     </h3>
                                 </div>
@@ -367,13 +367,13 @@ export function ChatWidget() {
                                     <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-8 w-8 text-amber-500 hover:text-amber-600 hover:bg-amber-500/10 relative"
+                                        className="h-8 w-8 text-warning-foreground hover:text-warning-foreground hover:bg-warning/10 relative"
                                         onClick={() => setIsAccessRequestsOpen(true)}
                                         title="Direct Chat Permissions & Requests"
                                     >
                                         <Shield className="w-4 h-4" />
                                         {pendingRequestsCount > 0 && (
-                                            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                                            <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-destructive text-white text-[9px] font-bold rounded-full flex items-center justify-center">
                                                 {pendingRequestsCount}
                                             </span>
                                         )}
@@ -529,13 +529,13 @@ export function ChatWidget() {
             {/* Ultra-Stunning Floating Chat Button (FAB) with Ambient Glow & Micro-Animations */}
             <div className="relative group">
                 {/* Ambient Multi-Color Glow Ring */}
-                <div className="absolute -inset-1 bg-gradient-to-r from-primary via-purple-600 to-amber-500 rounded-full blur-md opacity-70 group-hover:opacity-100 transition duration-500 animate-pulse"></div>
+                <div className="absolute -inset-1 bg-gradient-to-r from-primary via-purple-600 to-warning rounded-full blur-md opacity-70 group-hover:opacity-100 transition duration-500 animate-pulse"></div>
 
                 {/* FAB Button */}
                 <Button
                     onClick={() => setIsOpen(!isOpen)}
                     size="lg"
-                    className="relative h-14 w-14 rounded-full shadow-2xl p-0 transition-all duration-300 transform active:scale-95 group-hover:scale-105 bg-gradient-to-br from-primary via-amber-500 to-yellow-500 text-slate-950 font-bold border-2 border-white/40 overflow-hidden flex items-center justify-center"
+                    className="relative h-14 w-14 rounded-full shadow-2xl p-0 transition-all duration-300 transform active:scale-95 group-hover:scale-105 bg-gradient-to-br from-primary via-amber-500 to-yellow-500 text-foreground font-bold border-2 border-white/40 overflow-hidden flex items-center justify-center"
                 >
                     <div className={`transition-transform duration-300 ${isOpen ? 'rotate-90' : 'rotate-0'}`}>
                         {isOpen ? <X className="w-6 h-6" /> : <MessageCircle className="w-6 h-6" />}
@@ -543,7 +543,7 @@ export function ChatWidget() {
 
                     {/* Unread Count Pill */}
                     {!isOpen && totalUnread > 0 && (
-                        <span className="absolute -top-1 -right-1 bg-red-600 text-white font-black text-[10px] rounded-full min-w-[22px] h-[22px] flex items-center justify-center px-1.5 border-2 border-background shadow-md animate-bounce">
+                        <span className="absolute -top-1 -right-1 bg-destructive text-white font-black text-[10px] rounded-full min-w-[22px] h-[22px] flex items-center justify-center px-1.5 border-2 border-background shadow-md animate-bounce">
                             {totalUnread > 99 ? '99+' : totalUnread}
                         </span>
                     )}

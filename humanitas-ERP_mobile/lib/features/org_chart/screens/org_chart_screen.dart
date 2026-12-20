@@ -309,7 +309,7 @@ class _OrgChartScreenState extends State<OrgChartScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.people_outline, size: 14, color: theme.colorScheme.primary),
-                      const SizedBox(width: 4),
+                      SizedBox(width: 4),
                       Text(
                         '${node.directReportsCount}',
                         style: TextStyle(
@@ -495,7 +495,7 @@ class _EmployeeDetailSheetState extends State<_EmployeeDetailSheet> {
             if (_loading)
               const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()))
             else if (_ancestors.isEmpty)
-              const Text(
+              Text(
                 'Top-level leader (No manager assigned)',
                 style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
               )
@@ -510,8 +510,8 @@ class _EmployeeDetailSheetState extends State<_EmployeeDetailSheet> {
                           Icon(Icons.arrow_upward, size: 16, color: theme.colorScheme.primary),
                           const SizedBox(width: 8),
                           Text(anc.fullName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                          const SizedBox(width: 6),
-                          Text('(${anc.position ?? 'Manager'})', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                          SizedBox(width: 6),
+                          Text('(${anc.position ?? 'Manager'})', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         ],
                       ),
                     ),

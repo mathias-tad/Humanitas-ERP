@@ -122,7 +122,7 @@ export default function POSZReportsPage() {
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead className="w-12"></TableHead>
               <TableHead>Date</TableHead>
@@ -155,7 +155,7 @@ export default function POSZReportsPage() {
             )}
             {list.rows.map((r) => (
               <>
-                <TableRow key={r.id} className="cursor-pointer" onClick={() => toggleExpand(r.id)}>
+                <TableRow key={r.id} className="erp-table-row cursor-pointer" onClick={() => toggleExpand(r.id)}>
                   <TableCell>
                     <button type="button" className="p-1 hover:bg-muted rounded" aria-label="Expand row">
                       {expandedId === r.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -170,7 +170,7 @@ export default function POSZReportsPage() {
                   <TableCell className="text-right tabular-nums">{money(Number(r.total_cash_in) - Number(r.total_cash_out))}</TableCell>
                   <TableCell className="text-right font-medium tabular-nums">{money(r.expected_balance)}</TableCell>
                   <TableCell className="text-right font-medium tabular-nums">{money(r.closing_balance)}</TableCell>
-                  <TableCell className={`text-right font-bold tabular-nums ${Math.abs(Number(r.difference)) > 0.01 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                  <TableCell className={`text-right font-bold tabular-nums ${Math.abs(Number(r.difference)) > 0.01 ? 'text-destructive' : 'text-success-foreground'}`}>
                     {money(r.difference)}
                   </TableCell>
                   <TableCell>

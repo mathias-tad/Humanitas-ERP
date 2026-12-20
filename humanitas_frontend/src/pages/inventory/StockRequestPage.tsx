@@ -225,7 +225,7 @@ export default function StockRequestPage() {
 function LinesTable({ r }: { r: StockRequestDetail }) {
   return (
     <Table>
-      <TableHeader>
+      <TableHeader className="erp-table-header">
         <TableRow>
           <TableHead>Product</TableHead>
           <TableHead className="text-right">Asked</TableHead>
@@ -237,7 +237,7 @@ function LinesTable({ r }: { r: StockRequestDetail }) {
       </TableHeader>
       <TableBody>
         {r.lines.map((l) => (
-          <TableRow key={l.product_id}>
+          <TableRow key={l.product_id} className="erp-table-row">
             <TableCell>{l.product_name ?? l.product_id}{l.sku ? <span className="ml-1 text-xs text-muted-foreground">{l.sku}</span> : null}</TableCell>
             <TableCell className="text-right tabular-nums">{qty(l.quantity)} {l.uom_name ?? ''}</TableCell>
             {r.state === 'approved' && <TableCell className="text-right tabular-nums">{qty(l.approved_quantity)}</TableCell>}
@@ -299,7 +299,7 @@ function ApproveDialog({ open, onClose, r }: { open: boolean; onClose: () => voi
             </Select>
           </div>
           <Table>
-            <TableHeader>
+            <TableHeader className="erp-table-header">
               <TableRow>
                 <TableHead>Product</TableHead>
                 <TableHead className="text-right">Asked</TableHead>
@@ -309,7 +309,7 @@ function ApproveDialog({ open, onClose, r }: { open: boolean; onClose: () => voi
             </TableHeader>
             <TableBody>
               {r.lines.map((l) => (
-                <TableRow key={l.product_id}>
+                <TableRow key={l.product_id} className="erp-table-row">
                   <TableCell>{l.product_name ?? l.product_id}</TableCell>
                   <TableCell className="text-right tabular-nums">{qty(l.quantity)}</TableCell>
                   <TableCell className="text-right tabular-nums">{supplying === r.supplying_warehouse_id && l.on_hand_supplying !== null ? qty(l.on_hand_supplying) : '—'}</TableCell>

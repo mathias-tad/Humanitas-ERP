@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../providers/announcements_provider.dart';
 import 'announcement_detail_screen.dart';
 
@@ -12,19 +11,18 @@ class AnnouncementsListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final announcementsAsync = ref.watch(announcementsProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Announcements'),
       ),
       body: announcementsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.campaign_outlined, color: AppColors.error, size: 48),
+              Icon(Icons.campaign_outlined, color: Theme.of(context).colorScheme.error, size: 48),
               const SizedBox(height: 12),
               Text('Failed to load announcements: $err'),
               const SizedBox(height: 16),
@@ -43,21 +41,21 @@ class AnnouncementsListScreen extends ConsumerWidget {
                 children: [
                   Icon(Icons.campaign_outlined,
                       size: 64, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
-                  const SizedBox(height: 16),
+                  SizedBox(height: 16),
                   Text(
                     'No Announcements Yet',
                     style: GoogleFonts.inter(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Text(
                     'Check back later for company updates',
                     style: GoogleFonts.inter(
                       fontSize: 14,
-                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -111,19 +109,17 @@ class AnnouncementsListScreen extends ConsumerWidget {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 10),
+                          SizedBox(height: 10),
                           Text(
                             item.content,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
                               fontSize: 13,
-                              color: isDark
-                                  ? AppColors.textSecondaryDark
-                                  : AppColors.textSecondaryLight,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          SizedBox(height: 12),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -141,7 +137,7 @@ class AnnouncementsListScreen extends ConsumerWidget {
                                   DateFormat('MMM dd, yyyy').format(item.createdAt!),
                                   style: GoogleFonts.inter(
                                     fontSize: 12,
-                                    color: Colors.grey,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                             ],

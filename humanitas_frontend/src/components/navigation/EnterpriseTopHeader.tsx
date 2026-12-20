@@ -42,6 +42,8 @@ import {
 
 } from "lucide-react";
 
+import { ModuleIcon } from "@/components/shared/ModuleIcon";
+
 import { CompanyBranchSwitcher } from "./CompanyBranchSwitcher";
 
 import { Button } from "@/components/ui/button";
@@ -126,8 +128,6 @@ export const EnterpriseTopHeader: React.FC<EnterpriseTopHeaderProps> = ({
 
   const currentModule = ALL_ERP_MODULES[activeModule] || ALL_ERP_MODULES.hrms;
 
-  const ModuleIcon = currentModule.icon;
-
 
 
   return (
@@ -210,9 +210,9 @@ export const EnterpriseTopHeader: React.FC<EnterpriseTopHeaderProps> = ({
 
           <span className="text-muted-foreground/40 text-xs hidden lg:inline">/</span>
 
-          <div className="flex items-center gap-1.5 rounded-lg bg-primary/10 border border-primary/20 px-2 py-0.5 sm:px-2.5 sm:py-1 text-xs font-semibold text-primary">
+          <div className="flex items-center gap-1.5 rounded-lg bg-primary/10 border border-primary/20 px-1.5 py-0.5 sm:px-2 sm:py-0.5 text-xs font-semibold text-primary">
 
-            <ModuleIcon className="h-3.5 w-3.5 text-primary shrink-0" />
+            <ModuleIcon moduleKey={currentModule.key} size={24} alt="" fallbackIcon={currentModule.icon} />
 
             <span className="truncate max-w-[80px] sm:max-w-none">{currentModule.shortLabel}</span>
 
@@ -374,13 +374,13 @@ export const EnterpriseTopHeader: React.FC<EnterpriseTopHeaderProps> = ({
 
           >
 
-            <Sparkles className="h-4 w-4 text-violet-500 group-hover:rotate-12 transition-transform" />
+            <Sparkles className="h-4 w-4 text-primary group-hover:rotate-12 transition-transform" />
 
             <span className="absolute top-1 right-1 flex h-2 w-2">
 
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-60"></span>
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary/60 opacity-60"></span>
 
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
 
             </span>
 
@@ -470,9 +470,9 @@ export const EnterpriseTopHeader: React.FC<EnterpriseTopHeaderProps> = ({
 
             </DropdownMenuItem>
 
-            <DropdownMenuItem onClick={() => setIsDelegationOpen(true)} className="text-xs gap-2 cursor-pointer font-medium text-amber-700 dark:text-amber-400">
+            <DropdownMenuItem onClick={() => setIsDelegationOpen(true)} className="text-xs gap-2 cursor-pointer font-medium text-warning-foreground">
 
-              <UserCheck className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+              <UserCheck className="h-3.5 w-3.5 text-warning-foreground" />
 
               <span>Delegate Authority</span>
 
@@ -482,11 +482,11 @@ export const EnterpriseTopHeader: React.FC<EnterpriseTopHeaderProps> = ({
 
               {isTopbar ? (
 
-                <PanelLeft className="h-3.5 w-3.5 text-amber-500" />
+                <PanelLeft className="h-3.5 w-3.5 text-muted-foreground" />
 
               ) : (
 
-                <PanelTop className="h-3.5 w-3.5 text-amber-500" />
+                <PanelTop className="h-3.5 w-3.5 text-muted-foreground" />
 
               )}
 

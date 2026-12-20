@@ -217,10 +217,10 @@ export function dealHealth(
 
 export const DEAL_HEALTH: Record<DealHealth, { label: string; card: string; dot: string }> = {
   on_track: { label: 'On track', card: 'border-l-emerald-500', dot: 'bg-emerald-500' },
-  attention: { label: 'Needs a next step', card: 'border-l-amber-500', dot: 'bg-amber-500' },
-  late: { label: 'Late', card: 'border-l-red-500', dot: 'bg-red-500' },
+  attention: { label: 'Needs a next step', card: 'border-l-warning', dot: 'bg-warning' },
+  late: { label: 'Late', card: 'border-l-destructive', dot: 'bg-destructive' },
   won: { label: 'Won', card: 'border-l-emerald-600 bg-emerald-50 dark:bg-emerald-950/40', dot: 'bg-emerald-600' },
-  lost: { label: 'Lost', card: 'border-l-slate-400 bg-muted opacity-80', dot: 'bg-slate-400' },
+  lost: { label: 'Lost', card: 'border-l-muted-foreground bg-muted opacity-80', dot: 'bg-muted-foreground' },
 };
 
 /** Where an activity falls for the person looking at it. */

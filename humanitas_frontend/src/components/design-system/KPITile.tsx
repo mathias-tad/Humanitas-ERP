@@ -61,7 +61,7 @@ export const KPITile: React.FC<KPITileProps> = ({
                   ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                   : isNegative
                   ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
-                  : "bg-slate-500/10 text-slate-600 dark:text-slate-400"
+                  : "bg-muted-foreground/10 text-muted-foreground dark:text-muted-foreground"
               }`}
             >
               {isPositive && <TrendingUp className="h-3 w-3" />}

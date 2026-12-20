@@ -28,6 +28,7 @@ import {
   MonitorPlay,
   BookOpen,
 } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   useOnboarding,
   type OnboardingInstance,
@@ -333,11 +334,11 @@ export default function OnboardingPage() {
       case 'completed':
         return <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30">Completed</Badge>;
       case 'in_progress':
-        return <Badge className="bg-blue-500/15 text-blue-600 border-blue-500/30">In Progress</Badge>;
+        return <Badge className="bg-primary/15 text-primary border-primary/30">In Progress</Badge>;
       case 'overdue':
         return <Badge className="bg-rose-500/15 text-rose-600 border-rose-500/30">Overdue</Badge>;
       case 'initiated':
-        return <Badge className="bg-amber-500/15 text-amber-600 border-amber-500/30">Initiated</Badge>;
+        return <Badge className="bg-warning/15 text-warning-foreground border-warning/30">Initiated</Badge>;
       default:
         return <Badge variant="outline">{status.replace('_', ' ')}</Badge>;
     }
@@ -348,7 +349,7 @@ export default function OnboardingPage() {
       case 'confirmed':
         return <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30">Confirmed</Badge>;
       case 'extended':
-        return <Badge className="bg-amber-500/15 text-amber-600 border-amber-500/30">Extended</Badge>;
+        return <Badge className="bg-warning/15 text-warning-foreground border-warning/30">Extended</Badge>;
       case 'terminated':
         return <Badge className="bg-rose-500/15 text-rose-600 border-rose-500/30">Terminated</Badge>;
       default:
@@ -404,16 +405,16 @@ export default function OnboardingPage() {
           value={stats?.total_onboarding ?? 0}
           subtitle="All new hires"
           icon={Users}
-          iconColor="text-blue-500"
-          iconBg="bg-blue-500/10"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="In Progress"
           value={stats?.in_progress_onboarding ?? 0}
           subtitle="Active checklists"
           icon={Clock}
-          iconColor="text-amber-500"
-          iconBg="bg-amber-500/10"
+          iconColor="text-warning-foreground"
+          iconBg="bg-warning/10"
         />
         <KPITile
           title="Completed"
@@ -436,16 +437,16 @@ export default function OnboardingPage() {
           value={stats?.upcoming_probation_reviews ?? 0}
           subtitle="Due within 30 days"
           icon={CalendarDays}
-          iconColor="text-purple-500"
-          iconBg="bg-purple-500/10"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="Avg. Time"
           value={`${stats?.avg_completion_days ?? 0}d`}
           subtitle="Days to complete"
           icon={TrendingUp}
-          iconColor="text-teal-500"
-          iconBg="bg-teal-500/10"
+          iconColor="text-info-foreground"
+          iconBg="bg-info/10"
         />
       </div>
 
@@ -540,52 +541,52 @@ export default function OnboardingPage() {
 
           <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-muted/40 text-muted-foreground uppercase text-[10px] font-semibold tracking-wider border-b border-border">
-                  <tr>
-                    <th className="px-4 py-3">Employee</th>
-                    <th className="px-4 py-3">Template</th>
-                    <th className="px-4 py-3">Start Date</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Checklist Progress</th>
-                    <th className="px-4 py-3">Probation End</th>
-                    <th className="px-4 py-3">Probation Outcome</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Employee</TableHead>
+                    <TableHead>Template</TableHead>
+                    <TableHead>Start Date</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Checklist Progress</TableHead>
+                    <TableHead>Probation End</TableHead>
+                    <TableHead>Probation Outcome</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {loadingOnboardings ? (
-                    <tr>
-                      <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                    <TableRow className="erp-table-row">
+                      <TableCell colSpan={8} className="text-center text-muted-foreground">
                         <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
                         <span>Loading onboarding records...</span>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : filteredOnboardings.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                    <TableRow className="erp-table-row">
+                      <TableCell colSpan={8} className="text-center text-muted-foreground">
                         No onboarding workflows found.
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     filteredOnboardings.map((o) => (
-                      <tr key={o.id} className="hover:bg-muted/20 transition-colors">
-                        <td className="px-4 py-3">
+                      <TableRow key={o.id} className="erp-table-row">
+                        <TableCell>
                           <div className="font-semibold text-foreground">
                             {o.first_name} {o.last_name}
                           </div>
                           <div className="text-[11px] text-muted-foreground">
                             {o.position || 'Staff'} • {o.department || 'General'}
                           </div>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
                           {o.template_name || 'Standard'}
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
                           {o.start_date || '—'}
-                        </td>
-                        <td className="px-4 py-3">{getStatusBadge(o.status)}</td>
-                        <td className="px-4 py-3 min-w-[140px]">
+                        </TableCell>
+                        <TableCell>{getStatusBadge(o.status)}</TableCell>
+                        <TableCell className="min-w-[140px]">
                           <div className="flex items-center justify-between text-[11px] mb-1">
                             <span className="font-medium text-foreground">
                               {o.completed_tasks} / {o.total_tasks}
@@ -598,12 +599,12 @@ export default function OnboardingPage() {
                               style={{ width: `${o.completion_percentage}%` }}
                             />
                           </div>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
                           {o.probation_end_date || '—'}
-                        </td>
-                        <td className="px-4 py-3">{getProbationBadge(o.probation_outcome)}</td>
-                        <td className="px-4 py-3 text-right">
+                        </TableCell>
+                        <TableCell>{getProbationBadge(o.probation_outcome)}</TableCell>
+                        <TableCell className="text-right">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -613,12 +614,12 @@ export default function OnboardingPage() {
                             <Eye className="h-3.5 w-3.5" />
                             <span>View Details</span>
                           </Button>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         </div>
@@ -663,47 +664,47 @@ export default function OnboardingPage() {
 
           <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-muted/40 text-muted-foreground uppercase text-[10px] font-semibold tracking-wider border-b border-border">
-                  <tr>
-                    <th className="px-4 py-3">Employee</th>
-                    <th className="px-4 py-3">Last Working Day</th>
-                    <th className="px-4 py-3">Reason</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Checklist Progress</th>
-                    <th className="px-4 py-3">Exit Interview</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Employee</TableHead>
+                    <TableHead>Last Working Day</TableHead>
+                    <TableHead>Reason</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Checklist Progress</TableHead>
+                    <TableHead>Exit Interview</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {loadingOffboardings ? (
-                    <tr>
-                      <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                    <TableRow className="erp-table-row">
+                      <TableCell colSpan={7} className="text-center text-muted-foreground">
                         <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
                         <span>Loading offboarding records...</span>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : filteredOffboardings.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                    <TableRow className="erp-table-row">
+                      <TableCell colSpan={7} className="text-center text-muted-foreground">
                         No offboarding workflows found.
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     filteredOffboardings.map((o) => (
-                      <tr key={o.id} className="hover:bg-muted/20 transition-colors">
-                        <td className="px-4 py-3">
+                      <TableRow key={o.id} className="erp-table-row">
+                        <TableCell>
                           <div className="font-semibold text-foreground">
                             {o.first_name} {o.last_name}
                           </div>
                           <div className="text-[11px] text-muted-foreground">
                             {o.position || 'Staff'} • {o.department || 'General'}
                           </div>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">{o.last_working_day || '—'}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{o.reason || 'Resignation'}</td>
-                        <td className="px-4 py-3">{getStatusBadge(o.status)}</td>
-                        <td className="px-4 py-3 min-w-[140px]">
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{o.last_working_day || '—'}</TableCell>
+                        <TableCell className="text-muted-foreground">{o.reason || 'Resignation'}</TableCell>
+                        <TableCell>{getStatusBadge(o.status)}</TableCell>
+                        <TableCell className="min-w-[140px]">
                           <div className="flex items-center justify-between text-[11px] mb-1">
                             <span className="font-medium text-foreground">
                               {o.completed_tasks} / {o.total_tasks}
@@ -716,8 +717,8 @@ export default function OnboardingPage() {
                               style={{ width: `${o.completion_percentage}%` }}
                             />
                           </div>
-                        </td>
-                        <td className="px-4 py-3">
+                        </TableCell>
+                        <TableCell>
                           {(o.exit_interview_count ?? 0) > 0 ? (
                             <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30">
                               Completed
@@ -727,8 +728,8 @@ export default function OnboardingPage() {
                               Pending
                             </Badge>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-right flex items-center justify-end gap-1.5">
+                        </TableCell>
+                        <TableCell className="text-right flex items-center justify-end gap-1.5">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -752,12 +753,12 @@ export default function OnboardingPage() {
                               <span>Exit Survey</span>
                             </Button>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         </div>
@@ -808,7 +809,7 @@ export default function OnboardingPage() {
                         variant="outline"
                         className={
                           tpl.type === 'onboarding'
-                            ? 'bg-blue-500/10 text-blue-600 border-blue-500/30'
+                            ? 'bg-primary/10 text-primary border-primary/30'
                             : 'bg-rose-500/10 text-rose-600 border-rose-500/30'
                         }
                       >
@@ -1137,10 +1138,10 @@ export default function OnboardingPage() {
               )}
 
               {/* Probation Evaluation Section */}
-              <div className="mt-4 p-4 rounded-lg border border-purple-500/30 bg-purple-500/5 space-y-3">
+              <div className="mt-4 p-4 rounded-lg border border-primary/30 bg-primary/5 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Award className="h-4 w-4 text-purple-600" />
+                    <Award className="h-4 w-4 text-primary" />
                     <span className="font-bold text-xs text-foreground">Probation Review</span>
                   </div>
                   {getProbationBadge(singleOnboarding.probation_outcome)}
@@ -1159,7 +1160,7 @@ export default function OnboardingPage() {
                 </div>
 
                 {canManage && !singleOnboarding.probation_outcome && (
-                  <form onSubmit={handleProbationSubmit} className="space-y-2 pt-2 border-t border-purple-500/20">
+                  <form onSubmit={handleProbationSubmit} className="space-y-2 pt-2 border-t border-primary/20">
                     <div className="grid grid-cols-3 gap-2">
                       <button
                         type="button"
@@ -1177,7 +1178,7 @@ export default function OnboardingPage() {
                         onClick={() => setProbationOutcome('extended')}
                         className={`p-2 rounded text-center text-xs font-bold border transition-colors ${
                           probationOutcome === 'extended'
-                            ? 'bg-amber-500/20 text-amber-600 border-amber-500'
+                            ? 'bg-warning/20 text-warning-foreground border-warning'
                             : 'border-border text-muted-foreground hover:bg-muted/40'
                         }`}
                       >
@@ -1223,7 +1224,7 @@ export default function OnboardingPage() {
                       type="submit"
                       size="sm"
                       disabled={isRecordingProbationOutcome}
-                      className="w-full text-xs h-8 bg-purple-600 hover:bg-purple-700 text-white"
+                      className="w-full text-xs h-8 bg-primary hover:bg-primary/90 text-white"
                     >
                       {isRecordingProbationOutcome ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Finalize Probation Review'}
                     </Button>
@@ -1330,13 +1331,13 @@ export default function OnboardingPage() {
 
               {/* Exit Interview View */}
               {singleOffboarding.exit_interview && (
-                <div className="mt-4 p-4 rounded-lg border border-blue-500/30 bg-blue-500/5 space-y-2">
+                <div className="mt-4 p-4 rounded-lg border border-primary/30 bg-primary/5 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
-                      <MessageSquare className="h-4 w-4 text-blue-500" />
+                      <MessageSquare className="h-4 w-4 text-primary" />
                       Exit Interview Feedback
                     </span>
-                    <Badge variant="outline" className="text-blue-600">
+                    <Badge variant="outline" className="text-primary">
                       Score: {singleOffboarding.exit_interview.satisfaction_score} / 5
                     </Badge>
                   </div>
@@ -2121,7 +2122,7 @@ function ReportsTab() {
                   <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all ${
-                        rate >= 80 ? 'bg-emerald-500' : rate >= 60 ? 'bg-amber-500' : 'bg-primary'
+                        rate >= 80 ? 'bg-emerald-500' : rate >= 60 ? 'bg-warning' : 'bg-primary'
                       }`}
                       style={{ width: `${rate}%` }}
                     />
@@ -2156,36 +2157,36 @@ function ReportsTab() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-muted/40 text-muted-foreground uppercase text-[10px] font-semibold tracking-wider border-b border-border">
-                <tr>
-                  <th className="px-4 py-3">Employee</th>
-                  <th className="px-4 py-3">Last Working Day</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Tasks Completed</th>
-                  <th className="px-4 py-3">Compliance %</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead>Employee</TableHead>
+                  <TableHead>Last Working Day</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Tasks Completed</TableHead>
+                  <TableHead>Compliance %</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {complianceRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-muted/20 transition-colors">
-                    <td className="px-4 py-3 font-semibold text-foreground">{row.employee_name}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{row.last_working_day || '—'}</td>
-                    <td className="px-4 py-3">
+                  <TableRow key={row.id} className="erp-table-row">
+                    <TableCell className="font-semibold text-foreground">{row.employee_name}</TableCell>
+                    <TableCell className="text-muted-foreground">{row.last_working_day || '—'}</TableCell>
+                    <TableCell>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                           row.status === 'completed'
                             ? 'bg-emerald-500/15 text-emerald-600'
-                            : 'bg-amber-500/15 text-amber-600'
+                            : 'bg-warning/15 text-warning-foreground'
                         }`}
                       >
                         {row.status}
                       </span>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
                       {row.completed_tasks} / {row.total_tasks}
-                    </td>
-                    <td className="px-4 py-3 min-w-[140px]">
+                    </TableCell>
+                    <TableCell className="min-w-[140px]">
                       <div className="flex items-center gap-2">
                         <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
                           <div
@@ -2195,11 +2196,11 @@ function ReportsTab() {
                         </div>
                         <span className="font-bold text-foreground text-xs">{row.compliance_pct}%</span>
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </div>

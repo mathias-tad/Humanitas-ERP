@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../providers/finance_provider.dart';
 
 class RequestLoanScreen extends ConsumerStatefulWidget {
@@ -54,7 +54,7 @@ class _RequestLoanScreenState extends ConsumerState<RequestLoanScreen> {
       // Refresh list
       ref.read(loansProvider.notifier).fetch();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('Loan request submitted successfully!'),
           backgroundColor: AppColors.success,
           behavior: SnackBarBehavior.floating,
@@ -65,7 +65,7 @@ class _RequestLoanScreenState extends ConsumerState<RequestLoanScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(e.toString().replaceAll('Exception: ', '')),
-          backgroundColor: AppColors.error,
+          backgroundColor: Theme.of(context).colorScheme.error,
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 4),
         ));
@@ -183,22 +183,22 @@ class _RequestLoanScreenState extends ConsumerState<RequestLoanScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Total Amount', style: GoogleFonts.inter(fontSize: 13, color: Colors.grey[600])),
+                          Text('Total Amount', style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                           Text(
                             currency.format(double.tryParse(_amountController.text) ?? 0),
                             style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: 8),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Term', style: GoogleFonts.inter(fontSize: 13, color: Colors.grey[600])),
+                          Text('Term', style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                           Text('$_termMonths months', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600)),
                         ],
                       ),
-                      const Divider(height: 16),
+                      Divider(height: 16),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [

@@ -580,10 +580,10 @@ export default function POSTerminal() {
 
   if (session.isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-gray-100">
+      <div className="flex h-screen items-center justify-center bg-muted/50">
         <div className="text-center">
           <div className="mb-4 text-6xl animate-pulse">🏪</div>
-          <p className="text-lg font-medium text-gray-600">Loading Point of Sale...</p>
+          <p className="text-lg font-medium text-muted-foreground">Loading Point of Sale...</p>
         </div>
       </div>
     );
@@ -626,7 +626,7 @@ export default function POSTerminal() {
                 key={t}
                 onClick={() => setOrderType(t)}
                 className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
-                  orderType === t ? 'bg-card text-gray-900 shadow' : 'text-primary-foreground/80 hover:text-primary-foreground'
+                  orderType === t ? 'bg-card text-foreground shadow' : 'text-primary-foreground/80 hover:text-primary-foreground'
                 }`}
                 title={shortcutHint(ORDER_TYPE_LABELS[t], 'f3')}
               >
@@ -653,7 +653,7 @@ export default function POSTerminal() {
                 key={tt}
                 onClick={() => setTransactionType(tt)}
                 className={`rounded px-2 py-0.5 text-[10px] font-bold transition-all ${
-                  transactionType === tt ? 'bg-card text-gray-900 shadow' : 'text-primary-foreground/70 hover:text-primary-foreground'
+                  transactionType === tt ? 'bg-card text-foreground shadow' : 'text-primary-foreground/70 hover:text-primary-foreground'
                 }`}
               >
                 {tt}
@@ -732,13 +732,13 @@ export default function POSTerminal() {
           ) : (
             <>
               {/* Category tabs */}
-              <div className="flex items-center gap-1 overflow-x-auto border-b bg-gray-50 px-3 py-2">
+              <div className="flex items-center gap-1 overflow-x-auto border-b bg-muted/50 px-3 py-2">
                 <button
                   onClick={() => setCategoryFilter(null)}
                   className={`flex-shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-all ${
                     categoryFilter === null
                       ? `${theme.accent} ${theme.fg} shadow-md`
-                      : 'bg-card text-gray-700 hover:bg-gray-100 border'
+                      : 'bg-card text-foreground hover:bg-accent border'
                   }`}
                 >
                   <Star className="mr-1 inline h-3.5 w-3.5" /> All
@@ -750,7 +750,7 @@ export default function POSTerminal() {
                     className={`flex-shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-all ${
                       categoryFilter === cat.id
                         ? `${theme.accent} ${theme.fg} shadow-md`
-                        : 'bg-card text-gray-700 hover:bg-gray-100 border'
+                        : 'bg-card text-foreground hover:bg-accent border'
                     }`}
                     style={cat.color && categoryFilter !== cat.id ? { borderColor: cat.color, color: cat.color } : undefined}
                   >
@@ -761,7 +761,7 @@ export default function POSTerminal() {
 
               {/* Search bar */}
               <div className="flex items-center gap-2 border-b px-3 py-2">
-                <Search className="h-5 w-5 text-gray-400" />
+                <Search className="h-5 w-5 text-muted-foreground" />
                 <Input
                   ref={searchRef}
                   type="search"
@@ -794,7 +794,7 @@ export default function POSTerminal() {
               {/* Product grid */}
               <div className="flex-1 overflow-y-auto p-3">
                 {productsQuery.rows.length === 0 && !productsQuery.isLoading ? (
-                  <div className="flex h-full flex-col items-center justify-center text-gray-400">
+                  <div className="flex h-full flex-col items-center justify-center text-muted-foreground">
                     <Package className="h-16 w-16 mb-3 opacity-50" />
                     <p className="text-lg">No products found</p>
                     <p className="text-sm">Try a different category or search term</p>
@@ -805,13 +805,13 @@ export default function POSTerminal() {
                       <button
                         key={product.id}
                         onClick={() => addToCart(product)}
-                        className="group flex flex-col items-center rounded-xl border-2 border-transparent bg-card p-3 shadow-sm transition-all hover:border-blue-400 hover:shadow-lg active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="group flex flex-col items-center rounded-xl border-2 border-transparent bg-card p-3 shadow-sm transition-all hover:border-primary/60 hover:shadow-lg active:scale-95 focus:outline-none focus:ring-2 focus:ring-primary"
                       >
                         {product.image_url ? (
                           <img src={product.image_url} alt="" className="h-16 w-16 rounded-lg object-cover" />
                         ) : (
                           <div className={`flex h-16 w-16 items-center justify-center rounded-lg ${theme.bg}`}>
-                            <Package className="h-8 w-8 text-gray-400" />
+                            <Package className="h-8 w-8 text-muted-foreground" />
                           </div>
                         )}
                         <span className="mt-2 text-center text-sm font-medium leading-tight line-clamp-2">{product.name}</span>
@@ -835,12 +835,12 @@ export default function POSTerminal() {
         </div>
 
         {/* ═══ RIGHT PANEL: Cart + Numpad ═════════════════════════════════ */}
-        <div className="flex w-[38%] flex-col bg-gray-50">
+        <div className="flex w-[38%] flex-col bg-muted/50">
 
           {/* Order info bar */}
           <div className="flex items-center justify-between border-b bg-card px-3 py-2">
             <div className="flex items-center gap-2">
-              <ShoppingCart className="h-5 w-5 text-gray-500" />
+              <ShoppingCart className="h-5 w-5 text-muted-foreground" />
               <span className="font-bold text-sm">
                 {selectedTable ? `Table ${selectedTable.name}` : 'Current Order'}
               </span>
@@ -877,10 +877,10 @@ export default function POSTerminal() {
           {/* Cart lines: always keeps room (the keypad folds away on short screens) */}
           <div ref={cartListRef} className="min-h-40 flex-1 overflow-y-auto px-2 py-1">
             {cart.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center text-gray-400">
+              <div className="flex h-full flex-col items-center justify-center text-muted-foreground">
                 <ShoppingCart className="h-12 w-12 mb-2 opacity-30" />
                 <p className="text-sm">Scan or tap products to add</p>
-                <p className="text-xs text-gray-300 mt-1">Press / to search</p>
+                <p className="text-xs text-muted-foreground/60 mt-1">Press / to search</p>
               </div>
             ) : (
               <div className="space-y-1">
@@ -903,7 +903,7 @@ export default function POSTerminal() {
                             <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">-{line.discount_percent}%</Badge>
                           )}
                         </div>
-                        <div className="text-xs text-gray-500">
+                        <div className="text-xs text-muted-foreground">
                           {line.quantity} × {money(line.unit_price)} ETB
                         </div>
                       </div>
@@ -912,7 +912,7 @@ export default function POSTerminal() {
                       <div className="flex items-center gap-1 mx-2">
                         <button
                           onClick={e => { e.stopPropagation(); adjustQty(idx, -1); }}
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 hover:bg-red-100 transition-colors"
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-muted hover:bg-destructive/10 transition-colors"
                           aria-label="Decrease quantity"
                         >
                           <Minus className="h-3.5 w-3.5" />
@@ -920,7 +920,7 @@ export default function POSTerminal() {
                         <span className="w-8 text-center text-sm font-bold">{line.quantity}</span>
                         <button
                           onClick={e => { e.stopPropagation(); adjustQty(idx, 1); }}
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 hover:bg-green-100 transition-colors"
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-muted hover:bg-success-surface transition-colors"
                           aria-label="Increase quantity"
                         >
                           <Plus className="h-3.5 w-3.5" />
@@ -931,10 +931,10 @@ export default function POSTerminal() {
                         <span className="font-bold text-sm w-20 text-right">{money(lineTotal)}</span>
                         <button
                           onClick={e => { e.stopPropagation(); removeLine(idx); }}
-                          className="ml-1 flex h-6 w-6 items-center justify-center rounded-full hover:bg-red-100 transition-colors"
+                          className="ml-1 flex h-6 w-6 items-center justify-center rounded-full hover:bg-destructive/10 transition-colors"
                           aria-label="Remove line"
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-red-400" />
+                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
                         </button>
                       </div>
                     </div>
@@ -1057,19 +1057,19 @@ export default function POSTerminal() {
                     key={c.id}
                     onClick={() => setSessionConfigId(c.id)}
                     className={`flex flex-col items-center rounded-xl border-2 p-4 transition-all ${
-                      sessionConfigId === c.id ? 'border-blue-500 bg-blue-50 shadow-md' : 'border-gray-200 hover:border-gray-400'
+                      sessionConfigId === c.id ? 'border-primary bg-primary/10 shadow-md' : 'border-border hover:border-border/80'
                     }`}
                   >
                     <span className="text-3xl mb-1">{TERMINAL_TYPE_ICONS[c.terminal_type ?? 'retail']}</span>
                     <span className="font-bold text-sm">{c.name}</span>
-                    <span className="text-xs text-gray-500">{TERMINAL_TYPE_LABELS[c.terminal_type ?? 'retail']}</span>
+                    <span className="text-xs text-muted-foreground">{TERMINAL_TYPE_LABELS[c.terminal_type ?? 'retail']}</span>
                     {c.current_session_state === 'opened' && (
-                      <Badge className="mt-1 bg-yellow-100 text-yellow-800 text-[10px]">In use</Badge>
+                      <Badge variant="warning-surface" className="mt-1 text-[10px]">In use</Badge>
                     )}
                   </button>
                 ))}
                 {(!configs.data || configs.data.length === 0) && (
-                  <div className="col-span-2 py-8 text-center text-gray-400">
+                  <div className="col-span-2 py-8 text-center text-muted-foreground">
                     <p>No terminals configured</p>
                     <Button variant="link" onClick={() => navigate('/pos/settings')}>Go to POS Settings</Button>
                   </div>
@@ -1127,12 +1127,12 @@ export default function POSTerminal() {
                       }
                     }}
                     className={`flex flex-col items-center rounded-xl border-2 p-4 transition-all ${
-                      isActive ? 'border-blue-500 bg-blue-50 shadow-lg' : amt > 0 ? 'border-green-400 bg-green-50' : 'border-gray-200 hover:border-gray-400'
+                      isActive ? 'border-primary bg-primary/10 shadow-lg' : amt > 0 ? 'border-success/60 bg-success-surface' : 'border-border hover:border-border/80'
                     }`}
                   >
-                    <Icon className={`h-8 w-8 mb-1 ${isActive ? 'text-blue-600' : amt > 0 ? 'text-green-600' : 'text-gray-400'}`} />
+                    <Icon className={`h-8 w-8 mb-1 ${isActive ? 'text-primary' : amt > 0 ? 'text-success-foreground' : 'text-muted-foreground'}`} />
                     <span className="font-bold text-sm">{method.name}</span>
-                    {amt > 0 && <span className="text-sm font-mono text-green-700 mt-1">{money(amt)} ETB</span>}
+                    {amt > 0 && <span className="text-sm font-mono text-success-foreground mt-1">{money(amt)} ETB</span>}
                   </button>
                 );
               })}
@@ -1140,8 +1140,8 @@ export default function POSTerminal() {
 
             {/* Amount entry for active method */}
             {activePaymentMethod && (
-              <div className="rounded-xl border-2 border-blue-200 bg-blue-50 p-4">
-                <Label className="text-sm font-medium text-blue-800">
+              <div className="rounded-xl border-2 border-primary/30 bg-primary/5 p-4">
+                <Label className="text-sm font-medium text-primary">
                   {config?.payment_methods.find(m => m.id === activePaymentMethod)?.name} Amount
                 </Label>
                 <Input
@@ -1158,7 +1158,7 @@ export default function POSTerminal() {
                     <Button
                       size="sm" variant="outline"
                       onClick={() => setPaymentForMethod(activePaymentMethod, totals.total)}
-                      className="bg-green-100 border-green-300 text-green-800 font-bold"
+                      className="bg-success-surface border-success/40 text-success-foreground font-bold"
                     >
                       Exact {money(totals.total)}
                     </Button>
@@ -1176,44 +1176,44 @@ export default function POSTerminal() {
             )}
 
             {/* EIMS tax breakdown */}
-            <div className="rounded-xl border bg-gray-50 p-3 text-sm space-y-1">
+            <div className="rounded-xl border bg-muted/50 p-3 text-sm space-y-1">
               <div className="flex justify-between font-medium">
                 <span>Transaction type</span>
                 <Badge variant="outline">{transactionType} — {TRANSACTION_TYPE_LABELS[transactionType]?.split('·')[1]?.trim() ?? ''}</Badge>
               </div>
               {totals.excise > 0 && (
-                <div className="flex justify-between text-gray-500"><span>Excise duty</span><span>{money(totals.excise)} ETB</span></div>
+                <div className="flex justify-between text-muted-foreground"><span>Excise duty</span><span>{money(totals.excise)} ETB</span></div>
               )}
               {totals.vat > 0 && (
-                <div className="flex justify-between text-gray-500"><span>VAT 15%</span><span>{money(totals.vat)} ETB</span></div>
+                <div className="flex justify-between text-muted-foreground"><span>VAT 15%</span><span>{money(totals.vat)} ETB</span></div>
               )}
               {totals.tot > 0 && (
-                <div className="flex justify-between text-gray-500"><span>TOT</span><span>{money(totals.tot)} ETB</span></div>
+                <div className="flex justify-between text-muted-foreground"><span>TOT</span><span>{money(totals.tot)} ETB</span></div>
               )}
               {/* Buyer requirements warning for B2B/B2G */}
               {BUYER_REQUIREMENTS[transactionType].length > 0 && !customerId && (
-                <div className="rounded-lg bg-amber-50 border border-amber-200 p-2 text-xs text-amber-800">
+                <div className="rounded-lg bg-warning-surface border border-warning/30 p-2 text-xs text-warning-foreground">
                   {transactionType} requires a customer with TIN. Add a customer or switch to B2C.
                 </div>
               )}
             </div>
 
             {/* Summary bar */}
-            <div className="flex items-center justify-between rounded-xl bg-gray-100 p-4">
+            <div className="flex items-center justify-between rounded-xl bg-muted p-4">
               <div>
-                <div className="text-sm text-gray-500">Paid</div>
+                <div className="text-sm text-muted-foreground">Paid</div>
                 <div className="text-xl font-bold">{money(totalPaid)} ETB</div>
               </div>
               <div className="text-center">
-                <div className="text-sm text-gray-500">Remaining</div>
-                <div className={`text-xl font-bold ${isFullyPaid ? 'text-green-600' : 'text-red-600'}`}>
+                <div className="text-sm text-muted-foreground">Remaining</div>
+                <div className={`text-xl font-bold ${isFullyPaid ? 'text-success-foreground' : 'text-destructive'}`}>
                   {isFullyPaid ? '✓ Paid' : `${money(totals.total - totalPaid)} ETB`}
                 </div>
               </div>
               {changeAmount > 0 && (
                 <div className="text-right">
-                  <div className="text-sm text-gray-500">Change</div>
-                  <div className="text-2xl font-black text-green-600 animate-pulse">{money(changeAmount)} ETB</div>
+                  <div className="text-sm text-muted-foreground">Change</div>
+                  <div className="text-2xl font-black text-success-foreground animate-pulse">{money(changeAmount)} ETB</div>
                 </div>
               )}
             </div>
@@ -1358,23 +1358,23 @@ export default function POSTerminal() {
           </DialogHeader>
           <div className="space-y-2 max-h-96 overflow-y-auto">
             {heldOrders.length === 0 ? (
-              <p className="text-center text-gray-400 py-8">No held orders</p>
+              <p className="text-center text-muted-foreground py-8">No held orders</p>
             ) : heldOrders.map(held => (
               <button
                 key={held.id}
                 onClick={() => recallOrder(held)}
-                className="flex w-full items-center justify-between rounded-xl border p-3 text-left hover:bg-blue-50 transition-colors"
+                className="flex w-full items-center justify-between rounded-xl border p-3 text-left hover:bg-accent transition-colors"
               >
                 <div>
                   <div className="font-bold text-sm">{held.label}</div>
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-muted-foreground">
                     {held.lines.length} items • {money(computeTotals(held.lines).total)} ETB
                   </div>
-                  <div className="text-xs text-gray-400">
+                  <div className="text-xs text-muted-foreground/60">
                     {new Date(held.heldAt).toLocaleTimeString()}
                   </div>
                 </div>
-                <Play className="h-5 w-5 text-blue-500" />
+                <Play className="h-5 w-5 text-primary" />
               </button>
             ))}
           </div>
@@ -1410,9 +1410,9 @@ export default function POSTerminal() {
               ['Ctrl+S', 'Validate payment'],
               ['?', 'This help'],
             ].map(([key, desc]) => (
-              <div key={key} className="flex justify-between py-1 border-b border-dashed border-gray-200">
-                <span className="text-gray-600">{desc}</span>
-                <kbd className="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs font-bold">{key}</kbd>
+              <div key={key} className="flex justify-between py-1 border-b border-dashed border-border">
+                <span className="text-muted-foreground">{desc}</span>
+                <kbd className="rounded bg-muted px-2 py-0.5 font-mono text-xs font-bold">{key}</kbd>
               </div>
             ))}
           </div>
@@ -1433,7 +1433,7 @@ function RestaurantFloor({ floors, onSelectTable }: { floors: PosFloor[]; onSele
 
   if (floors.length === 0) {
     return (
-      <div className="flex h-full flex-col items-center justify-center text-gray-400">
+      <div className="flex h-full flex-col items-center justify-center text-muted-foreground">
         <UtensilsCrossed className="h-16 w-16 mb-3 opacity-50" />
         <p className="text-lg font-medium">No floor plans configured</p>
         <p className="text-sm">Set up tables in POS Settings</p>
@@ -1442,22 +1442,22 @@ function RestaurantFloor({ floors, onSelectTable }: { floors: PosFloor[]; onSele
   }
 
   const TABLE_COLORS: Record<string, string> = {
-    available: 'bg-green-100 border-green-400 text-green-800 hover:bg-green-200',
-    occupied: 'bg-amber-100 border-amber-400 text-amber-800 hover:bg-amber-200',
-    reserved: 'bg-blue-100 border-blue-400 text-blue-800 hover:bg-blue-200',
+    available: 'bg-success-surface border-success/60 text-success-foreground hover:bg-success-surface/80',
+    occupied: 'bg-warning-surface border-warning/60 text-warning-foreground hover:bg-warning-surface/80',
+    reserved: 'bg-info-surface border-info/60 text-info-foreground hover:bg-info-surface/80',
   };
 
   return (
     <div className="flex h-full flex-col">
       {/* Floor tabs */}
       {floors.length > 1 && (
-        <div className="flex gap-2 border-b bg-gray-50 p-2">
+        <div className="flex gap-2 border-b bg-muted/50 p-2">
           {floors.map((f, i) => (
             <button
               key={f.id}
               onClick={() => setActiveFloor(i)}
               className={`rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-                i === activeFloor ? 'bg-primary text-primary-foreground shadow-md' : 'bg-card text-gray-700 hover:bg-gray-100 border'
+                i === activeFloor ? 'bg-primary text-primary-foreground shadow-md' : 'bg-card text-foreground hover:bg-accent border'
               }`}
             >
               {f.name}
@@ -1467,12 +1467,12 @@ function RestaurantFloor({ floors, onSelectTable }: { floors: PosFloor[]; onSele
       )}
 
       {/* Floor name */}
-      <div className="border-b bg-amber-50 px-4 py-2">
-        <h3 className="font-bold text-amber-800">{floor?.name ?? 'Floor'}</h3>
+      <div className="border-b bg-primary/5 px-4 py-2">
+        <h3 className="font-bold text-foreground">{floor?.name ?? 'Floor'}</h3>
         <div className="flex gap-4 text-xs mt-1">
-          <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full bg-green-500" /> Available</span>
-          <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-500" /> Occupied</span>
-          <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full bg-blue-500" /> Reserved</span>
+          <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full bg-success" /> Available</span>
+          <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full bg-warning" /> Occupied</span>
+          <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full bg-info" /> Reserved</span>
         </div>
       </div>
 

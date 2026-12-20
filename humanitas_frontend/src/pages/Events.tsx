@@ -156,7 +156,7 @@ export default function Events() {
                         <Calendar className="h-6 w-6" />
                         Events
                     </h1>
-                    <p className="text-gray-500 mt-1">Schedule and manage company events</p>
+                    <p className="text-muted-foreground mt-1">Schedule and manage company events</p>
                 </div>
                 {canCreate && (
                     <Button onClick={openCreate}>
@@ -174,7 +174,7 @@ export default function Events() {
                         </div>
                     ) : (
                         <Table>
-                            <TableHeader>
+                            <TableHeader className="erp-table-header">
                                 <TableRow>
                                     <TableHead>Title</TableHead>
                                     <TableHead>Date & Time</TableHead>
@@ -187,13 +187,13 @@ export default function Events() {
                             <TableBody>
                                 {events.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="text-center py-8 text-gray-500">
+                                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                                             No events yet
                                         </TableCell>
                                     </TableRow>
                                 ) : (
                                     events.map(item => (
-                                        <TableRow key={item.id}>
+                                        <TableRow key={item.id} className="erp-table-row">
                                             <TableCell className="font-medium">{item.title}</TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-1 text-sm">
@@ -232,7 +232,7 @@ export default function Events() {
                                                 )}
                                                 {canDelete && (
                                                     <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)}>
-                                                        <Trash2 className="h-4 w-4 text-red-500" />
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
                                                     </Button>
                                                 )}
                                             </TableCell>
@@ -356,7 +356,7 @@ export default function Events() {
                             <div>
                                 <Label>Select Users</Label>
                                 <div className="relative mb-2">
-                                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                     <Input
                                         value={userSearch}
                                         onChange={e => setUserSearch(e.target.value)}
@@ -373,13 +373,13 @@ export default function Events() {
                                             />
                                             <div>
                                                 <span className="font-medium">{user.full_name}</span>
-                                                <span className="text-xs text-gray-500 ml-2">{user.email}</span>
+                                                <span className="text-xs text-muted-foreground ml-2">{user.email}</span>
                                             </div>
                                         </div>
                                     ))}
                                 </ScrollArea>
                                 {formData.target_ids.length > 0 && (
-                                    <p className="text-xs text-gray-500 mt-1">
+                                    <p className="text-xs text-muted-foreground mt-1">
                                         {formData.target_ids.length} user(s) selected
                                     </p>
                                 )}

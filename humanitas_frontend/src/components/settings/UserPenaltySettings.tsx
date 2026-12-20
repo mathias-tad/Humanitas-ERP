@@ -193,14 +193,14 @@ export function UserPenaltySettings() {
                 </div>
 
                 {users.length > 0 && !selectedUser && (
-                    <div className="border rounded-md p-2 max-h-48 overflow-y-auto mb-4 bg-white shadow-sm absolute z-10 w-full max-w-md">
+                    <div className="border rounded-md p-2 max-h-48 overflow-y-auto mb-4 bg-card shadow-sm absolute z-10 w-full max-w-md">
                         {users.map(u => (
                             <div key={u.id}
-                                className="p-2 hover:bg-gray-100 cursor-pointer flex justify-between items-center"
+                                className="p-2 hover:bg-muted cursor-pointer flex justify-between items-center"
                                 onClick={() => selectUser(u)}
                             >
                                 <span className="font-medium">{u.full_name}</span>
-                                <span className="text-gray-500 text-xs">{u.department || 'No Dept'}</span>
+                                <span className="text-muted-foreground text-xs">{u.department || 'No Dept'}</span>
                             </div>
                         ))}
                     </div>
@@ -208,7 +208,7 @@ export function UserPenaltySettings() {
 
                 {selectedUser && (
                     <div className="space-y-6">
-                        <div className="flex justify-between items-center bg-gray-50 p-4 rounded-md border">
+                        <div className="flex justify-between items-center bg-muted p-4 rounded-md border">
                             <div>
                                 <h3 className="font-bold text-lg">{selectedUser.full_name}</h3>
                                 <p className="text-sm text-muted-foreground">{selectedUser.department}</p>
@@ -244,7 +244,7 @@ export function UserPenaltySettings() {
                                             }
                                         </TableCell>
                                         <TableCell>{penalty.reason}</TableCell>
-                                        <TableCell className="font-medium text-red-600">
+                                        <TableCell className="font-medium text-destructive">
                                             -{Number(penalty.amount).toFixed(2)}
                                         </TableCell>
                                         <TableCell>
@@ -253,20 +253,20 @@ export function UserPenaltySettings() {
                                                     href={penalty.attachment_url}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="flex items-center text-blue-600 hover:underline gap-1 text-sm"
+                                                    className="flex items-center text-primary hover:underline gap-1 text-sm"
                                                 >
                                                     <FileText className="h-3 w-3" /> View
                                                 </a>
-                                            ) : <span className="text-gray-400">—</span>}
+                                            ) : <span className="text-muted-foreground">—</span>}
                                         </TableCell>
-                                        <TableCell className="text-sm text-gray-500">
+                                        <TableCell className="text-sm text-muted-foreground">
                                             {penalty.created_by_name}
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
-                                                className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                                                className="text-destructive hover:text-destructive hover:bg-destructive-surface"
                                                 onClick={() => handleDeletePenalty(penalty.id)}
                                                 disabled={
                                                     // Freeze logic: Disable if month/year is in the past
@@ -282,7 +282,7 @@ export function UserPenaltySettings() {
                                 ))}
                                 {penalties.length === 0 && (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="text-center py-8 text-gray-500">
+                                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                                             No penalties assigned to this user.
                                         </TableCell>
                                     </TableRow>
@@ -299,7 +299,7 @@ export function UserPenaltySettings() {
                         <DialogTitle>Assign Penalty</DialogTitle>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
-                        <div className="flex items-start gap-2 bg-yellow-50 p-3 rounded-md text-sm text-yellow-800 border border-yellow-200">
+                        <div className="flex items-start gap-2 bg-warning-surface p-3 rounded-md text-sm text-warning-foreground border border-warning/30">
                             <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
                             <p>
                                 Note: The penalty amount cannot exceed 1/3 of the employee's <strong>Net Salary</strong> (Basic - Pension - Tax).
@@ -357,7 +357,7 @@ export function UserPenaltySettings() {
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsAddModalOpen(false)}>Cancel</Button>
-                        <Button onClick={handleCreatePenalty} disabled={loading} className="bg-red-600 hover:bg-red-700">
+                        <Button onClick={handleCreatePenalty} disabled={loading} className="bg-destructive hover:bg-destructive/90">
                             Assign Penalty
                         </Button>
                     </DialogFooter>

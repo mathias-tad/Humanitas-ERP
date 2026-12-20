@@ -46,7 +46,7 @@ export class ErrorBoundary extends Component<Props, State> {
         className={app ? 'flex min-h-screen items-center justify-center p-6' : 'flex min-h-[50vh] items-center justify-center p-6'}
       >
         <div className="max-w-md space-y-4 rounded-lg border bg-card p-6 text-center shadow-sm">
-          <AlertTriangle className="mx-auto h-10 w-10 text-amber-500" />
+          <AlertTriangle className="mx-auto h-10 w-10 text-warning-foreground" />
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">{app ? 'Something went wrong' : 'This page ran into a problem'}</h2>
             <p className="text-sm text-muted-foreground">

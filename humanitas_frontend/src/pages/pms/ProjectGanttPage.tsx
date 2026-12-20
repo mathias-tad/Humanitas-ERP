@@ -84,13 +84,13 @@ export default function ProjectGanttPage() {
   const getPriorityBadgeColor = (p: ProjectPriority | string) => {
     switch (p) {
       case "Critical":
-        return "bg-red-500 text-white";
+        return "bg-destructive text-white";
       case "High":
-        return "bg-amber-500 text-white";
+        return "bg-warning text-warning-foreground";
       case "Medium":
         return "bg-primary text-primary-foreground";
       default:
-        return "bg-gray-400 text-white";
+        return "bg-muted-foreground text-white";
     }
   };
 
@@ -151,7 +151,7 @@ export default function ProjectGanttPage() {
               onClick={() => setFilterMilestonesOnly(!filterMilestonesOnly)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md border flex items-center gap-1.5 transition-colors ${
                 filterMilestonesOnly
-                  ? "bg-purple-100 text-purple-800 border-purple-300"
+                  ? "bg-primary/10 text-primary border-primary/30"
                   : "bg-background text-muted-foreground hover:bg-muted"
               }`}
             >
@@ -161,13 +161,13 @@ export default function ProjectGanttPage() {
 
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-sm bg-blue-500" /> Task Duration
+              <span className="w-3 h-3 rounded-sm bg-primary/100" /> Task Duration
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-sm bg-emerald-500" /> Completed
+              <span className="w-3 h-3 rounded-sm bg-success" /> Completed
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rotate-45 bg-purple-600 rounded-[2px]" /> Milestone
+              <span className="w-3 h-3 rotate-45 bg-primary rounded-[2px]" /> Milestone
             </div>
           </div>
         </CardContent>
@@ -240,11 +240,11 @@ export default function ProjectGanttPage() {
                         <div className="col-span-4 pr-3 min-w-0">
                           <div className="flex items-center gap-2">
                             {task.is_milestone ? (
-                              <div className="w-3.5 h-3.5 rotate-45 bg-purple-600 rounded-[2px] shrink-0" />
+                              <div className="w-3.5 h-3.5 rotate-45 bg-primary rounded-[2px] shrink-0" />
                             ) : (
                               <span
                                 className={`w-2 h-2 rounded-full shrink-0 ${
-                                  isDone ? "bg-emerald-500" : "bg-blue-500"
+                                  isDone ? "bg-success" : "bg-primary"
                                 }`}
                               />
                             )}
@@ -269,10 +269,10 @@ export default function ProjectGanttPage() {
                               className="absolute top-1/2 -translate-y-1/2 flex items-center gap-1.5"
                               style={{ left: pos.left }}
                             >
-                              <div className="w-5 h-5 rotate-45 bg-purple-600 border-2 border-white shadow-sm rounded-[3px] flex items-center justify-center">
+                              <div className="w-5 h-5 rotate-45 bg-primary border-2 border-background shadow-sm rounded-[3px] flex items-center justify-center">
                                 <span className="rotate-[-45deg] text-[9px] text-white font-bold">M</span>
                               </div>
-                              <span className="text-[10px] font-semibold text-purple-900 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200 shadow-xs">
+                              <span className="text-[10px] font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20 shadow-xs">
                                 {task.title}
                               </span>
                             </div>
@@ -280,7 +280,7 @@ export default function ProjectGanttPage() {
                             /* Gantt Task Bar */
                             <div
                               className={`absolute top-1 bottom-1 rounded-md shadow-xs overflow-hidden transition-all duration-300 flex items-center px-2 text-[10px] font-medium text-white ${
-                                isDone ? "bg-emerald-600" : "bg-blue-600"
+                                isDone ? "bg-success" : "bg-primary"
                               }`}
                               style={{ left: pos.left, width: pos.width }}
                             >

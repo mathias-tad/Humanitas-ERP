@@ -19,7 +19,7 @@ import {
 } from '@/hooks/useVendorBills';
 
 const STATE_STYLE: Record<BillState, string> = {
-  draft: 'bg-slate-500/10 text-slate-700 border-slate-500/20',
+  draft: 'bg-muted-foreground/10 text-foreground border-border/20',
   posted: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20',
   cancel: 'bg-rose-500/10 text-rose-700 border-rose-500/20',
 };
@@ -31,7 +31,7 @@ export function BillStateBadge({ state }: { state: BillState }) {
 export function billPaymentTone(s: BillPaymentState, overdue = 0): string {
   if (s === 'paid') return 'text-emerald-700';
   if (overdue > 0) return 'text-destructive';
-  return s === 'partial' ? 'text-amber-700' : 'text-foreground';
+  return s === 'partial' ? 'text-warning-foreground' : 'text-foreground';
 }
 
 const day = (v: string | null | undefined) => (v ? new Date(`${String(v).slice(0, 10)}T00:00:00`).toLocaleDateString() : '');
@@ -120,7 +120,7 @@ export default function VendorBillsPage() {
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Number</TableHead>
               <TableHead>Vendor</TableHead>
@@ -145,7 +145,7 @@ export default function VendorBillsPage() {
               </TableRow>
             )}
             {list.rows.map((r) => (
-              <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(`/invoicing/bills/${r.id}`)}>
+              <TableRow key={r.id} className="erp-table-row cursor-pointer" onClick={() => navigate(`/invoicing/bills/${r.id}`)}>
                 <TableCell className="font-medium">
                   {billTitle(r)}
                   {r.vendor_reference && <span className="block text-xs text-muted-foreground">Ref. {r.vendor_reference}</span>}
@@ -164,7 +164,7 @@ export default function VendorBillsPage() {
                     <BillStateBadge state={r.state} />
                     {r.state === 'posted' && <Badge variant="outline" className={billPaymentTone(r.payment_state, r.days_overdue)}>{BILL_PAYMENT_LABELS[r.payment_state]}</Badge>}
                     {r.match_state === 'exception' && (
-                      <Badge variant="outline" className="gap-1 text-amber-700" title="Posted with differences from its purchase order">
+                      <Badge variant="outline" className="gap-1 text-warning-foreground" title="Posted with differences from its purchase order">
                         <AlertTriangle className="h-3 w-3" /> Differences
                       </Badge>
                     )}

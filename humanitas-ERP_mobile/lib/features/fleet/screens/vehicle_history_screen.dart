@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -7,7 +8,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/dual_date_picker.dart';
 import '../helpers/fleet_history_range.dart';
 import '../models/fleet_models.dart';
@@ -226,14 +226,14 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen> wit
     final routeAsync = ref.watch(vehicleRouteProvider(_query));
 
     return summaryAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+              Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
               const SizedBox(height: 12),
               Text('Could not load history', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
@@ -366,7 +366,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen> wit
         alignment: Alignment.center,
         child: Text(
           'No positions in this range',
-          style: GoogleFonts.inter(color: Colors.grey, fontSize: 13),
+          style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
         ),
       );
     }
@@ -402,9 +402,9 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen> wit
         point: LatLng(points.last.lat, points.last.lon),
         width: 28,
         height: 28,
-        child: const Tooltip(
+        child: Tooltip(
           message: 'End',
-          child: Icon(Icons.location_on, color: AppColors.error, size: 24),
+          child: Icon(Icons.location_on, color: Theme.of(context).colorScheme.error, size: 24),
         ),
       ));
     }
@@ -417,7 +417,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen> wit
         width: 28,
         height: 28,
         child: GestureDetector(
-          onTap: () => _showStopSheet(s),
+          onTap: () => _showStopSheet(context, s),
           child: Tooltip(
             message: '${isIdle ? "Idle" : "Parked"} ${durationText(s.durationSeconds)}',
             child: CircleAvatar(
@@ -484,7 +484,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen> wit
                   padding: const EdgeInsets.only(right: 8),
                   child: Text(
                     'Thinned (${displayRoute.returnedPoints}/${displayRoute.totalPoints})',
-                    style: GoogleFonts.inter(fontSize: 10, color: Colors.grey),
+                    style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ),
               // Speed chips
@@ -519,7 +519,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen> wit
                 if (_playbackIndex < points.length)
                   Text(
                     '${points[_playbackIndex].speed.toStringAsFixed(0)} km/h',
-                    style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600]),
+                    style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 Expanded(
                   child: Slider(
@@ -538,7 +538,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen> wit
                 if (_playbackIndex < points.length)
                   Text(
                     _formatTime(points[_playbackIndex].t),
-                    style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600]),
+                    style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
               ],
             ),
@@ -553,7 +553,7 @@ class _VehicleHistoryScreenState extends ConsumerState<VehicleHistoryScreen> wit
     return DateFormat('HH:mm:ss').format(dt);
   }
 
-  void _showStopSheet(HistoryStop stop) {
+  void _showStopSheet(BuildContext context, HistoryStop stop) {
     showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -631,12 +631,12 @@ class _SummaryCard extends StatelessWidget {
           child: Row(
             children: [
               Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label, style: GoogleFonts.inter(fontSize: 10, color: Colors.grey[600])),
+                    Text(label, style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 2),
                     Text(
                       value,
@@ -683,12 +683,12 @@ class _TimelineTab extends ConsumerWidget {
         'idle' => AppColors.warning,
         'refuel' => Colors.orange,
         'charging' => Colors.green,
-        'alert' => AppColors.error,
+        'alert' => Theme.of(context).colorScheme.error,
         'geofence' => Colors.purple,
         'service' => Theme.of(context).colorScheme.onPrimaryContainer,
         'cost' => Colors.teal,
-        'incident' => AppColors.error,
-        _ => Colors.grey,
+        'incident' => Theme.of(context).colorScheme.error,
+        _ => Theme.of(context).colorScheme.onSurfaceVariant,
       };
 
   @override
@@ -724,7 +724,7 @@ class _TimelineTab extends ConsumerWidget {
                 title: Text(item.title, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
                 subtitle: Text(
                   [timeStr, if (item.detail != null) item.detail!].join(' · '),
-                  style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600]),
+                  style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 trailing: item.lat != null && item.lon != null
                     ? IconButton(
@@ -801,7 +801,7 @@ class _TripsTab extends ConsumerWidget {
                       ),
                       subtitle: Text(
                         '$startStr · max ${fmt.format(trip.maxSpeed)} km/h',
-                        style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600]),
+                        style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                       trailing: IconButton(
                         tooltip: 'Show trip on map',
@@ -882,7 +882,7 @@ class _StopsTab extends ConsumerWidget {
                               '${isIdle ? "Idle" : "Parked"} ${durationText(stop.durationSeconds)}${stop.ongoing ? " (ongoing)" : ""}',
                               style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500),
                             ),
-                            subtitle: Text(timeStr, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600])),
+                            subtitle: Text(timeStr, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                             trailing: IconButton(
                               tooltip: 'Show on map',
                               icon: const Icon(Icons.location_on, size: 16),
@@ -1014,7 +1014,7 @@ class _AlertsTab extends ConsumerWidget {
                 subtitle: Text(
                   '${alert.severity} · ${alert.alertType}'
                   '${alert.createdAt != null ? ' · ${DateFormat("dd MMM HH:mm").format(alert.createdAt!)}' : ''}',
-                  style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600]),
+                  style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ),
             );
@@ -1060,7 +1060,7 @@ class _GeofenceTab extends ConsumerWidget {
                 leading: Icon(
                   isEnter ? Icons.login : Icons.logout,
                   size: 18,
-                  color: isEnter ? AppColors.success : AppColors.error,
+                  color: isEnter ? AppColors.success : Theme.of(context).colorScheme.error,
                 ),
                 title: Text(
                   '${isEnter ? "Entered" : "Left"} ${ev.geofenceName ?? "geofence"}',
@@ -1068,7 +1068,7 @@ class _GeofenceTab extends ConsumerWidget {
                 ),
                 subtitle: Text(
                   '$timeStr · ${ev.speed.toStringAsFixed(0)} km/h',
-                  style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600]),
+                  style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 trailing: IconButton(
                   tooltip: 'Show on map',
@@ -1144,9 +1144,9 @@ class _DayStat extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 13, color: Colors.grey[500]),
-        const SizedBox(width: 3),
-        Text(label, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600])),
+        Icon(icon, size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        SizedBox(width: 3),
+        Text(label, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
     );
   }
@@ -1165,7 +1165,7 @@ class _StatChip extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600])),
+        Text(label, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 2),
         Text(value, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
       ],
@@ -1187,7 +1187,7 @@ class _DetailRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 100,
-            child: Text(label, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
+            child: Text(label, style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
           Expanded(
             child: Text(value, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500)),

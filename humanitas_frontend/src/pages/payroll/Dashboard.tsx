@@ -68,8 +68,8 @@ export default function PayrollDashboard() {
       value: latestRun ? formatCurrency(latestRun.total_gross, currency) : "N/A",
       change: latestRun ? `${costChange > 0 ? '+' : ''}${costChange.toFixed(1)}%` : "No history",
       icon: DollarSign,
-      color: "text-green-600",
-      bg: "bg-green-100",
+      color: "text-success-foreground",
+      bg: "bg-success-surface",
     },
     {
       title: "Employees Paid",
@@ -84,16 +84,16 @@ export default function PayrollDashboard() {
       value: latestRun?.status === 'completed' ? 'All Clear' : 'Processing',
       change: "Last run status",
       icon: Clock,
-      color: "text-orange-600",
-      bg: "bg-orange-100",
+      color: "text-warning-foreground",
+      bg: "bg-warning-surface",
     },
     {
       title: "Next Pay Date",
       value: nextPayDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
       change: `${daysLeft} days left`,
       icon: Calendar,
-      color: "text-purple-600",
-      bg: "bg-purple-100",
+      color: "text-primary",
+      bg: "bg-primary/10",
     },
   ];
 
@@ -114,7 +114,7 @@ export default function PayrollDashboard() {
         actions={
           <Button
             onClick={() => navigate('/payroll/run')}
-            className="gap-2 h-9 px-3.5 text-xs font-bold gold-gradient gold-glow border-none text-slate-950 transition-transform hover:scale-105"
+            className="gap-2 h-9 px-3.5 text-xs font-bold gold-gradient gold-glow border-none text-foreground transition-transform hover:scale-105"
           >
             <DollarSign className="h-4 w-4 stroke-[2.5]" />
             Run Payroll
@@ -154,7 +154,7 @@ export default function PayrollDashboard() {
             </CardHeader>
             <CardContent className="p-0">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>Period</TableHead>
                     <TableHead>Date Processed</TableHead>
@@ -166,15 +166,15 @@ export default function PayrollDashboard() {
                 <TableBody>
                   {!history || history.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="text-center py-8 text-gray-500">No payroll runs yet.</TableCell>
+                      <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No payroll runs yet.</TableCell>
                     </TableRow>
                   ) : (
                     history.slice(0, 5).map((payroll) => (
-                      <TableRow key={payroll.id} className="hover:bg-gray-50">
+                      <TableRow key={payroll.id} className="erp-table-row hover:bg-muted">
                         <TableCell className="font-medium">
                           {months[payroll.month - 1]} {payroll.year}
                         </TableCell>
-                        <TableCell className="text-gray-500">
+                        <TableCell className="text-muted-foreground">
                           {new Date(payroll.run_at).toLocaleDateString()}
                         </TableCell>
                         <TableCell>{payroll.total_employees}</TableCell>

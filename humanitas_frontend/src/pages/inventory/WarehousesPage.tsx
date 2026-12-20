@@ -81,7 +81,7 @@ export default function WarehousesPage() {
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Warehouse</TableHead>
               <TableHead>Address</TableHead>
@@ -94,7 +94,7 @@ export default function WarehousesPage() {
           </TableHeader>
           <TableBody>
             {rows.map((w) => (
-              <TableRow key={w.id} className="cursor-pointer" onClick={() => openWarehouse(w.id, w.name)} tabIndex={0}
+              <TableRow key={w.id} className="erp-table-row cursor-pointer" onClick={() => openWarehouse(w.id, w.name)} tabIndex={0}
                 onKeyDown={(e) => e.key === 'Enter' && openWarehouse(w.id, w.name)}>
                 <TableCell>
                   <div className="font-medium">{w.name}</div>

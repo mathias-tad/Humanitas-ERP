@@ -328,12 +328,12 @@ export default function Recruitment() {
 
   // Stage categorization
   const stages = [
-    { key: "applied", label: "Applied / New", color: "border-blue-500/40" },
-    { key: "screening", label: "AI Screening", color: "border-indigo-500/40" },
-    { key: "interview", label: "Interviews", color: "border-purple-500/40" },
-    { key: "offer", label: "Offer Extended", color: "border-amber-500/40" },
+    { key: "applied", label: "Applied / New", color: "border-primary/40" },
+    { key: "screening", label: "AI Screening", color: "border-primary/40" },
+    { key: "interview", label: "Interviews", color: "border-primary/40" },
+    { key: "offer", label: "Offer Extended", color: "border-warning/40" },
     { key: "hired", label: "Hired & Onboarded", color: "border-emerald-500/40" },
-    { key: "rejected", label: "Archived / Rejected", color: "border-slate-500/30" },
+    { key: "rejected", label: "Archived / Rejected", color: "border-border/30" },
   ];
 
   if (isLoading && applications.length === 0 && jobs.length === 0) {
@@ -354,7 +354,7 @@ export default function Recruitment() {
               Recruitment & ATS Hub
             </h2>
             <Badge variant="outline" className="text-primary border-primary/30">
-              <Sparkles className="h-3 w-3 mr-1 text-yellow-500" /> Krinai AI
+              <Sparkles className="h-3 w-3 mr-1 text-warning-foreground" /> Krinai AI
             </Badge>
           </div>
           <p className="text-muted-foreground text-sm">
@@ -447,7 +447,7 @@ export default function Recruitment() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium">Top AI Matches</CardTitle>
-                <Sparkles className="h-4 w-4 text-yellow-500" />
+                <Sparkles className="h-4 w-4 text-warning-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
@@ -460,7 +460,7 @@ export default function Recruitment() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium">Hired & Onboarding</CardTitle>
-                <UserCheck className="h-4 w-4 text-emerald-600" />
+                <UserCheck className="h-4 w-4 text-success-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
@@ -635,7 +635,7 @@ export default function Recruitment() {
                                   setIsGenerateOfferOpen(true);
                                 }}
                               >
-                                <FileCheck2 className="h-3 w-3 mr-1.5 text-indigo-500" />
+                                <FileCheck2 className="h-3 w-3 mr-1.5 text-primary" />
                                 Generate Offer
                               </Button>
 
@@ -643,7 +643,7 @@ export default function Recruitment() {
                                 <Button
                                   variant="secondary"
                                   size="sm"
-                                  className="h-7 text-[11px] w-full justify-start font-medium text-emerald-600 hover:text-emerald-700 bg-emerald-500/10 hover:bg-emerald-500/20"
+                                  className="h-7 text-[11px] w-full justify-start font-medium text-success-foreground hover:text-success-foreground bg-success-surface hover:bg-success-surface/80"
                                   onClick={() => handleConvertToEmployee(cand)}
                                   disabled={convertToEmployeeMutation.isPending}
                                 >
@@ -651,7 +651,7 @@ export default function Recruitment() {
                                   1-Click Hire & Onboard
                                 </Button>
                               ) : (
-                                <Badge className="bg-emerald-600 justify-center h-6 text-[10px]">
+                                <Badge className="bg-success justify-center h-6 text-[10px]">
                                   ✓ Converted to Employee
                                 </Badge>
                               )}
@@ -674,7 +674,7 @@ export default function Recruitment() {
             /* TABLE VIEW */
             <Card>
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>Candidate</TableHead>
                     <TableHead>Target Job Requisition</TableHead>
@@ -693,7 +693,7 @@ export default function Recruitment() {
                         : cand.name || "Candidate");
 
                     return (
-                      <TableRow key={cand.id}>
+                      <TableRow key={cand.id} className="erp-table-row">
                         <TableCell>
                           <div className="font-semibold text-sm">{name}</div>
                           <div className="text-xs text-muted-foreground">
@@ -775,14 +775,14 @@ export default function Recruitment() {
                             {cand.status !== "hired" ? (
                               <Button
                                 size="sm"
-                                className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                                className="h-7 text-xs bg-success hover:bg-success/90 text-white"
                                 onClick={() => handleConvertToEmployee(cand)}
                                 disabled={convertToEmployeeMutation.isPending}
                               >
                                 <UserCheck className="h-3 w-3 mr-1" /> Hire & Onboard
                               </Button>
                             ) : (
-                              <Badge className="bg-emerald-600">Hired</Badge>
+                              <Badge className="bg-success">Hired</Badge>
                             )}
                           </div>
                         </TableCell>
@@ -947,10 +947,10 @@ export default function Recruitment() {
                   </div>
 
                   {int.rating && (
-                    <div className="flex items-center gap-1 bg-amber-500/10 p-2 rounded-md">
-                      <div className="flex text-amber-500">
+                    <div className="flex items-center gap-1 bg-warning-surface p-2 rounded-md">
+                      <div className="flex text-warning-foreground">
                         {Array.from({ length: int.rating }).map((_, i) => (
-                          <Star key={i} className="h-3.5 w-3.5 fill-amber-500" />
+                          <Star key={i} className="h-3.5 w-3.5 fill-warning" />
                         ))}
                       </div>
                       <span className="text-xs font-semibold ml-1.5">
@@ -988,7 +988,7 @@ export default function Recruitment() {
                       setIsFeedbackOpen(true);
                     }}
                   >
-                    <Star className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
+                    <Star className="mr-1.5 h-3.5 w-3.5 text-warning-foreground" />
                     Submit Feedback & Rating
                   </Button>
                 </div>
@@ -1041,7 +1041,7 @@ export default function Recruitment() {
 
           <Card>
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Candidate</TableHead>
                   <TableHead>Position & Department</TableHead>
@@ -1053,7 +1053,7 @@ export default function Recruitment() {
               </TableHeader>
               <TableBody>
                 {(offersQuery.data || []).map((offer) => (
-                  <TableRow key={offer.id}>
+                  <TableRow key={offer.id} className="erp-table-row">
                     <TableCell>
                       <div className="font-semibold text-sm">
                         {offer.candidate_name}
@@ -1116,7 +1116,7 @@ export default function Recruitment() {
                         {offer.status === "accepted" && (
                           <Button
                             size="sm"
-                            className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                            className="h-7 text-xs bg-success hover:bg-success/90 text-white"
                             onClick={() => handleConvertToEmployee(offer)}
                             disabled={convertToEmployeeMutation.isPending}
                           >

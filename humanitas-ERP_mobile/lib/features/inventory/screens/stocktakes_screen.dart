@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/stocktake_models.dart';
@@ -56,7 +55,7 @@ class StocktakesScreen extends ConsumerWidget {
                       LinearProgressIndicator(value: c.progress, minHeight: 4),
                     ],
                   ),
-                  trailing: Text(c.stateLabel, style: const TextStyle(color: AppColors.textSecondaryLight)),
+                  trailing: Text(c.stateLabel, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CountScreen(countId: c.id))),
                 );
               },

@@ -19,6 +19,7 @@ import {
   VEHICLE_STATUS_LABELS,
   type VehicleInput, type MeterType, type AlertFilters,
 } from '@/hooks/useFleet';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { LoadMore } from '@/components/platform/InfiniteList';
 import { HistoryRangeBar } from './HistoryRangeBar';
 import { speedColor, SPEED_COLORS, durationText, type HistoryRange } from '@/lib/fleetHistoryRange';
@@ -142,7 +143,7 @@ export default function VehiclePage() {
         <div className="flex items-center gap-2 text-xs">
           {[1, 2, 3].map((s) => (
             <div key={s} className={`flex items-center gap-1 ${s === wizardStep ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
-              <span className={`flex items-center justify-center h-5 w-5 rounded-full text-[10px] font-bold ${s === wizardStep ? 'bg-primary text-primary-foreground' : s < wizardStep ? 'bg-green-500 text-white' : 'bg-muted'}`}>{s}</span>
+              <span className={`flex items-center justify-center h-5 w-5 rounded-full text-[10px] font-bold ${s === wizardStep ? 'bg-primary text-primary-foreground' : s < wizardStep ? 'bg-success text-white' : 'bg-muted'}`}>{s}</span>
               {s === 1 ? 'Details' : s === 2 ? 'Specs' : 'Assignment'}
               {s < 3 && <span className="text-muted-foreground mx-1">&rarr;</span>}
             </div>
@@ -750,7 +751,7 @@ function VehicleHistoryTab({ vehicleId, powertrain }: { vehicleId: string; power
                           if (item.kind === 'trip' && item.ref_id) setSelectedTripId(item.ref_id);
                         }}
                       >
-                        <Icon className={`h-3.5 w-3.5 mt-0.5 shrink-0 ${item.severity === 'critical' ? 'text-red-500' : item.severity === 'high' ? 'text-orange-500' : 'text-muted-foreground'}`} />
+                        <Icon className={`h-3.5 w-3.5 mt-0.5 shrink-0 ${item.severity === 'critical' ? 'text-destructive' : item.severity === 'high' ? 'text-warning-foreground' : 'text-muted-foreground'}`} />
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-medium truncate">{item.title}</p>
                           {item.detail && <p className="text-[10px] text-muted-foreground truncate">{item.detail}</p>}
@@ -775,34 +776,34 @@ function VehicleHistoryTab({ vehicleId, powertrain }: { vehicleId: string; power
               ) : (
                 <>
                   <div className="rounded-lg border overflow-hidden">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b bg-muted/40">
-                          <th className="text-left px-2 py-1.5 font-medium">Start</th>
-                          <th className="text-left px-2 py-1.5 font-medium">End</th>
-                          <th className="text-right px-2 py-1.5 font-medium">Distance</th>
-                          <th className="text-right px-2 py-1.5 font-medium">Max speed</th>
-                          <th className="text-right px-2 py-1.5 font-medium">Duration</th>
-                          <th className="px-2 py-1.5 w-8" />
-                        </tr>
-                      </thead>
-                      <tbody>
+                    <Table className="text-xs">
+                      <TableHeader className="erp-table-header">
+                        <TableRow>
+                          <TableHead>Start</TableHead>
+                          <TableHead>End</TableHead>
+                          <TableHead className="text-right">Distance</TableHead>
+                          <TableHead className="text-right">Max speed</TableHead>
+                          <TableHead className="text-right">Duration</TableHead>
+                          <TableHead className="w-8" />
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {trips.rows.map((t) => (
-                          <tr key={t.id} className="border-b hover:bg-muted/30 cursor-pointer" onClick={() => setSelectedTripId(t.id)}>
-                            <td className="px-2 py-1.5 text-muted-foreground">{new Date(t.start_time).toLocaleTimeString()}</td>
-                            <td className="px-2 py-1.5 text-muted-foreground">{t.end_time ? new Date(t.end_time).toLocaleTimeString() : 'driving'}</td>
-                            <td className="px-2 py-1.5 text-right font-mono">{t.distance_km?.toFixed(1)} km</td>
-                            <td className="px-2 py-1.5 text-right font-mono">{t.max_speed} km/h</td>
-                            <td className="px-2 py-1.5 text-right">{durationText(t.duration_min * 60)}</td>
-                            <td className="px-2 py-1.5">
+                          <TableRow key={t.id} className="erp-table-row cursor-pointer" onClick={() => setSelectedTripId(t.id)}>
+                            <TableCell className="text-muted-foreground">{new Date(t.start_time).toLocaleTimeString()}</TableCell>
+                            <TableCell className="text-muted-foreground">{t.end_time ? new Date(t.end_time).toLocaleTimeString() : 'driving'}</TableCell>
+                            <TableCell className="text-right font-mono">{t.distance_km?.toFixed(1)} km</TableCell>
+                            <TableCell className="text-right font-mono">{t.max_speed} km/h</TableCell>
+                            <TableCell className="text-right">{durationText(t.duration_min * 60)}</TableCell>
+                            <TableCell>
                               <Button size="sm" variant="ghost" className="h-5 w-5 p-0" aria-label="Show trip route" title="Show trip route">
                                 <MapPin className="h-3 w-3" />
                               </Button>
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                   <LoadMore
                     hasNextPage={trips.hasNextPage}
@@ -835,7 +836,7 @@ function VehicleHistoryTab({ vehicleId, powertrain }: { vehicleId: string; power
                         className="flex items-center gap-2 w-full text-left px-2 py-1.5 rounded hover:bg-muted/50 transition-colors"
                         onClick={() => panTo(st.lat, st.lon)}
                       >
-                        {st.kind === 'parking' ? <SquareParking className="h-3.5 w-3.5 text-blue-500 shrink-0" /> : <Clock className="h-3.5 w-3.5 text-yellow-500 shrink-0" />}
+                        {st.kind === 'parking' ? <SquareParking className="h-3.5 w-3.5 text-primary shrink-0" /> : <Clock className="h-3.5 w-3.5 text-warning-foreground shrink-0" />}
                         <div className="flex-1 min-w-0">
                           <span className="text-xs font-medium">{st.kind === 'parking' ? 'Parked' : 'Idle'} {durationText(st.duration_seconds)}{st.ongoing ? ' (still)' : ''}</span>
                         </div>
@@ -906,7 +907,7 @@ function VehicleHistoryTab({ vehicleId, powertrain }: { vehicleId: string; power
                   <div className="space-y-1">
                     {alerts.rows.map((a) => (
                       <div key={a.id} className="flex items-center gap-2 px-2 py-1.5 text-xs">
-                        <AlertTriangle className={`h-3.5 w-3.5 shrink-0 ${a.severity === 'critical' ? 'text-red-500' : a.severity === 'high' ? 'text-orange-500' : 'text-muted-foreground'}`} />
+                        <AlertTriangle className={`h-3.5 w-3.5 shrink-0 ${a.severity === 'critical' ? 'text-destructive' : a.severity === 'high' ? 'text-warning-foreground' : 'text-muted-foreground'}`} />
                         <Badge variant="outline" className="text-[10px]">{a.severity}</Badge>
                         <span className="flex-1 truncate">{a.message}</span>
                         <span className="text-[10px] text-muted-foreground whitespace-nowrap">{new Date(a.created_at).toLocaleString()}</span>
@@ -953,32 +954,32 @@ function VehicleHistoryTab({ vehicleId, powertrain }: { vehicleId: string; power
               {s.days.length > 0 && (
                 <>
                   <div className="rounded-lg border overflow-hidden">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b bg-muted/40">
-                          <th className="text-left px-2 py-1.5 font-medium">Day</th>
-                          <th className="text-right px-2 py-1.5 font-medium">Trips</th>
-                          <th className="text-right px-2 py-1.5 font-medium">Distance</th>
-                          <th className="text-right px-2 py-1.5 font-medium">Driving</th>
-                          {showFuel && <th className="text-right px-2 py-1.5 font-medium">Fuel L</th>}
-                          {showCharging && <th className="text-right px-2 py-1.5 font-medium">kWh</th>}
-                          <th className="text-right px-2 py-1.5 font-medium">Alerts</th>
-                        </tr>
-                      </thead>
-                      <tbody>
+                    <Table className="text-xs">
+                      <TableHeader className="erp-table-header">
+                        <TableRow>
+                          <TableHead>Day</TableHead>
+                          <TableHead className="text-right">Trips</TableHead>
+                          <TableHead className="text-right">Distance</TableHead>
+                          <TableHead className="text-right">Driving</TableHead>
+                          {showFuel && <TableHead className="text-right">Fuel L</TableHead>}
+                          {showCharging && <TableHead className="text-right">kWh</TableHead>}
+                          <TableHead className="text-right">Alerts</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {s.days.map((d) => (
-                          <tr key={d.day} className="border-b">
-                            <td className="px-2 py-1.5">{d.day}</td>
-                            <td className="px-2 py-1.5 text-right font-mono">{d.trips}</td>
-                            <td className="px-2 py-1.5 text-right font-mono">{d.distance_km.toFixed(1)}</td>
-                            <td className="px-2 py-1.5 text-right">{durationText(d.driving_seconds)}</td>
-                            {showFuel && <td className="px-2 py-1.5 text-right font-mono">{d.fuel_litres.toFixed(1)}</td>}
-                            {showCharging && <td className="px-2 py-1.5 text-right font-mono">{d.charging_kwh.toFixed(1)}</td>}
-                            <td className="px-2 py-1.5 text-right">{d.alerts}</td>
-                          </tr>
+                          <TableRow key={d.day} className="erp-table-row">
+                            <TableCell>{d.day}</TableCell>
+                            <TableCell className="text-right font-mono">{d.trips}</TableCell>
+                            <TableCell className="text-right font-mono">{d.distance_km.toFixed(1)}</TableCell>
+                            <TableCell className="text-right">{durationText(d.driving_seconds)}</TableCell>
+                            {showFuel && <TableCell className="text-right font-mono">{d.fuel_litres.toFixed(1)}</TableCell>}
+                            {showCharging && <TableCell className="text-right font-mono">{d.charging_kwh.toFixed(1)}</TableCell>}
+                            <TableCell className="text-right">{d.alerts}</TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                   {/* Chart (only for multi-day ranges) */}
                   {!isSingleDay && s.days.length > 1 && (

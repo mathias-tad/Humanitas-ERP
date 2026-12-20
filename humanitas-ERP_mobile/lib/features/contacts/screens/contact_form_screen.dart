@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../models/contact_models.dart';
 import '../providers/contacts_providers.dart';
 import '../repositories/contacts_repository.dart';
@@ -192,7 +191,7 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
               Container(
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: AppColors.warning.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -227,9 +226,9 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
             if (_customer) ...[
               _field('credit_limit', 'Credit limit (ETB, empty = no limit)', keyboard: const TextInputType.numberWithOptions(decimal: true)),
               _field('payment_terms_days', 'Payment terms (days)', keyboard: TextInputType.number),
-              const Padding(
-                padding: EdgeInsets.only(bottom: 10),
-                child: Text('The customer\'s price list is set in the web app.', style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text('The customer\'s price list is set in the web app.', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ),
             ],
             _field('notes', 'Notes', maxLines: 3),

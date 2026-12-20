@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/product_models.dart';
 import '../providers/products_providers.dart';
@@ -131,7 +130,7 @@ class _ProductDetails extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppColors.warning.withValues(alpha: 0.12),
+              color: Colors.amber.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Text('This product is archived: hidden from lists and scanners.'),
@@ -155,7 +154,7 @@ class _ProductDetails extends ConsumerWidget {
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppColors.warning.withValues(alpha: 0.12),
+              color: Colors.amber.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text('Priced below cost: each sale loses ${money.format(p.costPrice - p.salesPrice)}.'),
@@ -220,7 +219,7 @@ class _Row extends StatelessWidget {
         children: [
           SizedBox(
             width: 140,
-            child: Text(label, style: const TextStyle(color: AppColors.textSecondaryLight)),
+            child: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
           Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w500))),
         ],
@@ -303,14 +302,14 @@ class _ProductTimelineViewState extends ConsumerState<ProductTimelineView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(e.summary ?? e.eventType, style: const TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text(
                   [
                     e.createdByName ?? 'System',
                     if (e.occurredAt != null) when.format(e.occurredAt!),
                     e.clientLabel,
                   ].join(' · '),
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 if (e.eventType != 'created')
                   for (final c in e.changes)

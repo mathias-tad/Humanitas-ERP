@@ -148,8 +148,8 @@ export function EmailSettings({ disabled: _disabled = false }: EmailSettingsProp
           )}
           
           {success && (
-            <Alert className="bg-green-50 text-green-900 border-green-200">
-              <CheckCircle className="h-4 w-4 text-green-600" />
+            <Alert className="bg-success-surface text-success-foreground border-success/30">
+              <CheckCircle className="h-4 w-4 text-success-foreground" />
               <AlertTitle>Success</AlertTitle>
               <AlertDescription>{success}</AlertDescription>
             </Alert>
@@ -230,8 +230,8 @@ export function EmailSettings({ disabled: _disabled = false }: EmailSettingsProp
           </div>
 
           {testResult && (
-            <Alert className={testResult.success ? "bg-green-50 border-green-200" : "bg-red-50 border-red-200"}>
-              {testResult.success ? <CheckCircle className="h-4 w-4 text-green-600" /> : <AlertCircle className="h-4 w-4 text-red-600" />}
+            <Alert className={testResult.success ? "bg-success-surface border-success/30" : "bg-destructive-surface border-destructive/20"}>
+              {testResult.success ? <CheckCircle className="h-4 w-4 text-success-foreground" /> : <AlertCircle className="h-4 w-4 text-destructive" />}
               <AlertTitle>{testResult.success ? "Success" : "Failed"}</AlertTitle>
               <AlertDescription>{testResult.message}</AlertDescription>
             </Alert>

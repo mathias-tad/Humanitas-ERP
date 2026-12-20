@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   Dialog,
   DialogContent,
@@ -561,25 +562,25 @@ export default function DeveloperApiPage() {
               <p className="text-sm text-muted-foreground">No webhook event deliveries recorded yet.</p>
             </div>
           ) : (
-            <div className="border rounded-xl bg-card overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-muted/50 border-b text-xs text-muted-foreground uppercase font-medium">
-                  <tr>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Event Type</th>
-                    <th className="px-4 py-3">Webhook</th>
-                    <th className="px-4 py-3">Attempts</th>
-                    <th className="px-4 py-3">Latency</th>
-                    <th className="px-4 py-3">Delivered At</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+            <div className="border rounded-xl bg-card overflow-hidden">
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Event Type</TableHead>
+                    <TableHead>Webhook</TableHead>
+                    <TableHead>Attempts</TableHead>
+                    <TableHead>Latency</TableHead>
+                    <TableHead>Delivered At</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {deliveries.map((del) => {
                     const isSuccess = del.status_code && del.status_code >= 200 && del.status_code < 300;
                     return (
-                      <tr key={del.id} className="hover:bg-muted/20">
-                        <td className="px-4 py-3 font-mono">
+                      <TableRow key={del.id} className="erp-table-row">
+                        <TableCell className="font-mono">
                           {isSuccess ? (
                             <Badge variant="outline" className="text-emerald-600 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30">
                               <CheckCircle2 className="h-3 w-3 mr-1 inline" /> {del.status_code} OK
@@ -589,13 +590,13 @@ export default function DeveloperApiPage() {
                               <XCircle className="h-3 w-3 mr-1 inline" /> {del.status_code || 'Failed'}
                             </Badge>
                           )}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-xs">{del.event_type}</td>
-                        <td className="px-4 py-3 font-medium">{del.webhook_name || 'Webhook'}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{del.attempts}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{del.execution_time_ms ? `${del.execution_time_ms} ms` : '-'}</td>
-                        <td className="px-4 py-3 text-muted-foreground text-xs">{new Date(del.delivered_at).toLocaleString()}</td>
-                        <td className="px-4 py-3 text-right space-x-2">
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">{del.event_type}</TableCell>
+                        <TableCell className="font-medium">{del.webhook_name || 'Webhook'}</TableCell>
+                        <TableCell className="text-muted-foreground">{del.attempts}</TableCell>
+                        <TableCell className="text-muted-foreground">{del.execution_time_ms ? `${del.execution_time_ms} ms` : '-'}</TableCell>
+                        <TableCell className="text-muted-foreground text-xs">{new Date(del.delivered_at).toLocaleString()}</TableCell>
+                        <TableCell className="text-right space-x-2">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -614,12 +615,12 @@ export default function DeveloperApiPage() {
                               <RefreshCw className="h-3 w-3 mr-1" /> Retry
                             </Button>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </div>
@@ -668,7 +669,7 @@ export default function DeveloperApiPage() {
           <div className="space-y-4">
             <div className="border rounded-xl bg-card p-5 space-y-3">
               <h3 className="font-semibold text-lg flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-indigo-600" /> Webhook HMAC Verification (Python)
+                <ShieldCheck className="h-5 w-5 text-primary" /> Webhook HMAC Verification (Python)
               </h3>
               <p className="text-sm text-muted-foreground">
                 Verify webhook event payloads securely inside FastAPI or Flask using standard library hashing:
@@ -799,7 +800,7 @@ export default function DeveloperApiPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-2">
-            <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-lg flex items-start gap-2 text-amber-800 dark:text-amber-300 text-xs">
+            <div className="p-3 bg-warning-surface dark:bg-warning/30 border border-warning/40 rounded-lg flex items-start gap-2 text-warning-foreground dark:text-warning-foreground/70 text-xs">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>If you lose this key, you will need to revoke it and generate a new one.</span>
             </div>
@@ -842,32 +843,32 @@ export default function DeveloperApiPage() {
                 No activity recorded yet for this API key.
               </div>
             ) : (
-              <table className="w-full text-xs text-left">
-                <thead className="bg-muted/50 border-b uppercase text-muted-foreground">
-                  <tr>
-                    <th className="p-2">Status</th>
-                    <th className="p-2">Method</th>
-                    <th className="p-2">Endpoint</th>
-                    <th className="p-2">Latency</th>
-                    <th className="p-2">Timestamp</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border font-mono">
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Method</TableHead>
+                    <TableHead>Endpoint</TableHead>
+                    <TableHead>Latency</TableHead>
+                    <TableHead>Timestamp</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="font-mono">
                   {keyLogs.map((log) => (
-                    <tr key={log.id}>
-                      <td className="p-2">
-                        <span className={`px-1.5 py-0.5 rounded text-[10px] ${log.status_code < 400 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-red-100 text-red-800'}`}>
+                    <TableRow key={log.id} className="erp-table-row">
+                      <TableCell>
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] ${log.status_code < 400 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-destructive-surface text-destructive'}`}>
                           {log.status_code}
                         </span>
-                      </td>
-                      <td className="p-2 font-bold">{log.method}</td>
-                      <td className="p-2 break-all">{log.endpoint}</td>
-                      <td className="p-2 text-muted-foreground">{log.latency_ms ? `${log.latency_ms}ms` : '-'}</td>
-                      <td className="p-2 text-muted-foreground">{new Date(log.created_at).toLocaleTimeString()}</td>
-                    </tr>
+                      </TableCell>
+                      <TableCell className="font-bold">{log.method}</TableCell>
+                      <TableCell className="break-all">{log.endpoint}</TableCell>
+                      <TableCell className="text-muted-foreground">{log.latency_ms ? `${log.latency_ms}ms` : '-'}</TableCell>
+                      <TableCell className="text-muted-foreground">{new Date(log.created_at).toLocaleTimeString()}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             )}
           </div>
         </DialogContent>

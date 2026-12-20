@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../contacts/models/contact_models.dart';
 import '../models/crm_models.dart';
@@ -108,12 +108,12 @@ class _Details extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        if (!l.isActive) const Text('This lead is archived: hidden from lists.', style: TextStyle(color: AppColors.warning)),
+        if (!l.isActive) Text('This lead is archived: hidden from lists.', style: TextStyle(color: AppColors.warning)),
         Text(l.title, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           CrmTag(l.statusLabel, color: leadStatusColor(context, l.status)),
-          if (l.sourceName != null) CrmTag(l.sourceName!, color: AppColors.textSecondaryLight),
+          if (l.sourceName != null) CrmTag(l.sourceName!, color: Theme.of(context).colorScheme.onSurfaceVariant),
           for (final t in l.tags) CrmTag(t, color: Theme.of(context).colorScheme.primary),
         ]),
         if (canEdit && l.isOpen) ...[
@@ -130,7 +130,7 @@ class _Details extends ConsumerWidget {
               label: const Text('Convert'),
             ),
             OutlinedButton(
-              style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+              style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
               onPressed: () => showModalBottomSheet<void>(
                 context: context,
                 isScrollControlled: true,

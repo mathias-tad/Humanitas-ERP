@@ -247,7 +247,7 @@ export function AppSidebar() {
           </SidebarGroupContent >
         </SidebarGroup >
         <SidebarGroup>
-          <SidebarGroupLabel className="border-t text-gray-500 text-xs">
+          <SidebarGroupLabel className="border-t text-muted-foreground text-xs">
             System
           </SidebarGroupLabel>
           <SidebarGroupContent>

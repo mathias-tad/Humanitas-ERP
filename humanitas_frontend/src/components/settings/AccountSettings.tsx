@@ -343,12 +343,12 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
           <div className="flex items-center gap-6">
             <div className="relative">
               <div
-                className="h-24 w-24 rounded-full overflow-hidden bg-gray-200 cursor-pointer group"
+                className="h-24 w-24 rounded-full overflow-hidden bg-muted cursor-pointer group"
                 onClick={handleAvatarClick}
               >
                 {isUploadingAvatar ? (
-                  <div className="h-full w-full flex items-center justify-center bg-gray-100">
-                    <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+                  <div className="h-full w-full flex items-center justify-center bg-muted">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
                   </div>
                 ) : user?.avatar_url ? (
                   <img
@@ -394,13 +394,13 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
                   size="sm"
                   onClick={handleDeleteAvatar}
                   disabled={isUploadingAvatar}
-                  className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                  className="text-destructive hover:text-destructive hover:bg-destructive-surface"
                 >
                   <Trash2 className="h-4 w-4 mr-2" />
                   Remove Picture
                 </Button>
               )}
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-foreground">
                 JPG, PNG or GIF. Max size 5MB.
               </p>
             </div>
@@ -423,15 +423,15 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
           {profileMessage.text && (
             <div
               className={`px-4 py-2 rounded text-sm ${profileMessage.type === "success"
-                  ? "bg-green-50 text-green-600"
-                  : "bg-red-50 text-red-600"
+                  ? "bg-success-surface text-success-foreground"
+                  : "bg-destructive-surface text-destructive"
                 }`}
             >
               {profileMessage.text}
             </div>
           )}
           {/* Basic Information */}
-          <h4 className="font-medium text-sm text-gray-700 border-b pb-2">Basic Information</h4>
+          <h4 className="font-medium text-sm text-foreground border-b pb-2">Basic Information</h4>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label htmlFor="full_name">Full Name</Label>
@@ -478,7 +478,7 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
           </div>
 
           {/* Address Information */}
-          <h4 className="font-medium text-sm text-gray-700 border-b pb-2 mt-4">Address</h4>
+          <h4 className="font-medium text-sm text-foreground border-b pb-2 mt-4">Address</h4>
           <div className="grid gap-2">
             <Label htmlFor="address">Street Address</Label>
             <Input
@@ -531,7 +531,7 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
           </div>
 
           {/* Personal Information */}
-          <h4 className="font-medium text-sm text-gray-700 border-b pb-2 mt-4">Personal Information</h4>
+          <h4 className="font-medium text-sm text-foreground border-b pb-2 mt-4">Personal Information</h4>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label htmlFor="gender">Gender</Label>
@@ -588,7 +588,7 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
           </div>
 
           {/* Emergency Contact */}
-          <h4 className="font-medium text-sm text-gray-700 border-b pb-2 mt-4">Emergency Contact</h4>
+          <h4 className="font-medium text-sm text-foreground border-b pb-2 mt-4">Emergency Contact</h4>
           <div className="grid gap-2">
             <Label htmlFor="emergency_contact_name">Contact Name</Label>
             <Input
@@ -629,11 +629,11 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
           </div>
 
           {/* Employment Information (Read-only) */}
-          <h4 className="font-medium text-sm text-gray-700 border-b pb-2 mt-4">Employment Information</h4>
+          <h4 className="font-medium text-sm text-foreground border-b pb-2 mt-4">Employment Information</h4>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label>Role</Label>
-              <Input type="text" value={user?.role || ""} disabled className="bg-gray-50" />
+              <Input type="text" value={user?.role || ""} disabled className="bg-muted" />
             </div>
             <div className="grid gap-2">
               <Label>Employment Type</Label>
@@ -641,18 +641,18 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
                 type="text"
                 value={profile.employment_type ? profile.employment_type.replace('_', '-') : ""}
                 disabled
-                className="bg-gray-50 capitalize"
+                className="bg-muted capitalize"
               />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label>Department</Label>
-              <Input type="text" value={user?.department || ""} disabled className="bg-gray-50" />
+              <Input type="text" value={user?.department || ""} disabled className="bg-muted" />
             </div>
             <div className="grid gap-2">
               <Label>Position</Label>
-              <Input type="text" value={user?.position || ""} disabled className="bg-gray-50" />
+              <Input type="text" value={user?.position || ""} disabled className="bg-muted" />
             </div>
           </div>
           <div className="grid gap-2">
@@ -661,7 +661,7 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
               type="text"
               value={profile.hire_date ? new Date(profile.hire_date).toLocaleDateString() : ""}
               disabled
-              className="bg-gray-50"
+              className="bg-muted"
             />
           </div>
         </CardContent>
@@ -691,8 +691,8 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
           {passwordMessage.text && (
             <div
               className={`px-4 py-2 rounded text-sm ${passwordMessage.type === "success"
-                  ? "bg-green-50 text-green-600"
-                  : "bg-red-50 text-red-600"
+                  ? "bg-success-surface text-success-foreground"
+                  : "bg-destructive-surface text-destructive"
                 }`}
             >
               {passwordMessage.text}
@@ -763,7 +763,7 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
               <Loader2 className="h-6 w-6 animate-spin" />
             </div>
           ) : attachments.length === 0 ? (
-            <p className="text-sm text-gray-500 text-center py-8">
+            <p className="text-sm text-muted-foreground text-center py-8">
               No documents uploaded yet. Contact HR to upload your documents.
             </p>
           ) : (
@@ -771,19 +771,19 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
               {attachments.map((attachment) => (
                 <div
                   key={attachment.id}
-                  className="flex items-center justify-between p-3 border rounded-md hover:bg-gray-50"
+                  className="flex items-center justify-between p-3 border rounded-md hover:bg-muted"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="p-2 bg-blue-100 rounded">
+                    <div className="p-2 bg-primary/10 rounded">
                       {attachment.file_type?.includes('pdf') ? (
-                        <FileText className="h-5 w-5 text-blue-600" />
+                        <FileText className="h-5 w-5 text-primary" />
                       ) : (
-                        <File className="h-5 w-5 text-blue-600" />
+                        <File className="h-5 w-5 text-primary" />
                       )}
                     </div>
                     <div>
                       <p className="font-medium text-sm">{attachment.original_name}</p>
-                      <div className="flex items-center gap-2 text-xs text-gray-500">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <span className="capitalize">{attachment.category?.replace('_', ' ')}</span>
                         <span>•</span>
                         <span>{(attachment.file_size / 1024).toFixed(1)} KB</span>
@@ -791,7 +791,7 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
                         <span>{new Date(attachment.created_at).toLocaleDateString()}</span>
                       </div>
                       {attachment.description && (
-                        <p className="text-xs text-gray-400 mt-1">{attachment.description}</p>
+                        <p className="text-xs text-muted-foreground mt-1">{attachment.description}</p>
                       )}
                     </div>
                   </div>
@@ -799,10 +799,10 @@ export function AccountSettings({ disabled = false }: AccountSettingsProps) {
                     href={`${API_BASE_URL.replace('/api/v1', '')}${attachment.file_path}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="p-2 hover:bg-gray-100 rounded"
+                    className="p-2 hover:bg-muted rounded"
                     title="Download"
                   >
-                    <Download className="h-4 w-4 text-gray-600" />
+                    <Download className="h-4 w-4 text-muted-foreground" />
                   </a>
                 </div>
               ))}

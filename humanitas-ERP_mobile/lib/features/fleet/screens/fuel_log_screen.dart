@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../providers/fleet_providers.dart';
 import 'fleet_dashboard_screen.dart';
@@ -55,11 +55,11 @@ class FuelLogScreen extends ConsumerWidget {
             return RefreshIndicator(
               onRefresh: () => ref.read(fuelLogPagesProvider(vehicleId).notifier).refresh(),
               child: ListView(
-                children: const [
+                children: [
                   SizedBox(height: 120),
-                  Center(child: Icon(Icons.local_gas_station_outlined, size: 64, color: Colors.grey)),
+                  Center(child: Icon(Icons.local_gas_station_outlined, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   SizedBox(height: 12),
-                  Center(child: Text('No fuel logs', style: TextStyle(color: Colors.grey))),
+                  Center(child: Text('No fuel logs', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
                 ],
               ),
             );
@@ -77,7 +77,7 @@ class FuelLogScreen extends ConsumerWidget {
                       children: [
                         Text(
                           'Showing ${page.items.length} of ${page.total}',
-                          style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                          style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                         if (page.hasMore) ...[
                           const SizedBox(height: 8),
@@ -125,15 +125,15 @@ class FuelLogScreen extends ConsumerWidget {
                           ],
                         ),
                         if (log.station != null) ...[
-                          const SizedBox(height: 6),
+                          SizedBox(height: 6),
                           Row(
                             children: [
-                              Icon(Icons.location_on_outlined, size: 14, color: Colors.grey[500]),
-                              const SizedBox(width: 4),
+                              Icon(Icons.location_on_outlined, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                              SizedBox(width: 4),
                               Expanded(
                                 child: Text(
                                   log.station!,
-                                  style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+                                  style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
@@ -141,14 +141,14 @@ class FuelLogScreen extends ConsumerWidget {
                           ),
                         ],
                         if (dateStr.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(dateStr, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[500])),
+                          SizedBox(height: 4),
+                          Text(dateStr, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         ],
                         if (log.notes != null) ...[
-                          const SizedBox(height: 4),
+                          SizedBox(height: 4),
                           Text(
                             log.notes!,
-                            style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+                            style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -183,10 +183,10 @@ class _InfoChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: Colors.grey.withValues(alpha: 0.1),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(4),
       ),
-      child: Text(label, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[700])),
+      child: Text(label, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
     );
   }
 }
@@ -229,12 +229,13 @@ class _AddFuelLogFormState extends State<_AddFuelLogForm> {
     final price = double.tryParse(_priceCtrl.text);
     if (litres == null || litres <= 0 || price == null || price <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter valid litres and price'), backgroundColor: AppColors.error),
+        SnackBar(content: Text('Please enter valid litres and price'), backgroundColor: Theme.of(context).colorScheme.error),
       );
       return;
     }
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     final nav = Navigator.of(context);
     try {
       await widget.ref.read(fleetRepositoryProvider).createFuelLog({
@@ -252,7 +253,7 @@ class _AddFuelLogFormState extends State<_AddFuelLogForm> {
       widget.ref.invalidate(fuelLogPagesProvider(widget.vehicleId));
       nav.pop();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: errorColor));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -287,7 +288,7 @@ class _AddFuelLogFormState extends State<_AddFuelLogForm> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Text(
               'Total: ETB ${NumberFormat('#,##0.00').format(_totalCost)}',
               style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
@@ -309,7 +310,7 @@ class _AddFuelLogFormState extends State<_AddFuelLogForm> {
               decoration: const InputDecoration(labelText: 'Notes', border: OutlineInputBorder()),
               maxLines: 2,
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(

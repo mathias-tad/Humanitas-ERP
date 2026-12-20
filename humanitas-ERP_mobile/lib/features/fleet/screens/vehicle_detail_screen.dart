@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../providers/fleet_providers.dart';
 import 'fleet_dashboard_screen.dart';
@@ -24,7 +24,6 @@ class VehicleDetailScreen extends ConsumerWidget {
     final canEdit = auth.hasPermission(FleetPerm.editVehicles);
     final canArchive = auth.hasPermission(FleetPerm.archiveVehicles);
     final detail = ref.watch(vehicleDetailProvider(vehicleId));
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final fmt = NumberFormat('#,##0.0', 'en');
 
     return Scaffold(
@@ -50,14 +49,14 @@ class VehicleDetailScreen extends ConsumerWidget {
         ],
       ),
       body: detail.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
                 const SizedBox(height: 12),
                 Text('Could not load vehicle', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
@@ -93,16 +92,16 @@ class VehicleDetailScreen extends ConsumerWidget {
                             Expanded(
                               child: Text(v.plate, style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.w800)),
                             ),
-                            _buildStatusBadge(v.status, v.statusLabel),
+                            _buildStatusBadge(context, v.status, v.statusLabel),
                           ],
                         ),
                         if (v.displayName.isNotEmpty) ...[
-                          const SizedBox(height: 4),
+                          SizedBox(height: 4),
                           Text(
                             [v.displayName, if (v.year != null) '${v.year}'].join(' - '),
                             style: GoogleFonts.inter(
                               fontSize: 15,
-                              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -150,12 +149,12 @@ class VehicleDetailScreen extends ConsumerWidget {
                           backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                           child: Icon(Icons.person, color: Theme.of(context).colorScheme.primary),
                         ),
-                        const SizedBox(width: 12),
+                        SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Current Driver', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
+                              Text('Current Driver', style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                               const SizedBox(height: 2),
                               Text(
                                 v.driverName ?? 'No driver assigned',
@@ -176,10 +175,10 @@ class VehicleDetailScreen extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 if (auth.hasPermission(FleetPerm.viewTrips))
                   _QuickLink(
                     icon: Icons.history,
@@ -222,7 +221,7 @@ class VehicleDetailScreen extends ConsumerWidget {
                   _QuickLink(
                     icon: Icons.warning_amber,
                     label: 'Alerts',
-                    color: AppColors.error,
+                    color: Theme.of(context).colorScheme.error,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const AlertsScreen()),
                     ),
@@ -236,11 +235,11 @@ class VehicleDetailScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatusBadge(String status, String label) {
+  Widget _buildStatusBadge(BuildContext context, String status, String label) {
     final color = switch (status) {
       'active' => AppColors.success,
-      'archived' => Colors.grey,
-      _ => Colors.grey,
+      'archived' => Theme.of(context).colorScheme.onSurfaceVariant,
+      _ => Theme.of(context).colorScheme.onSurfaceVariant,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -288,7 +287,6 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -300,7 +298,7 @@ class _InfoRow extends StatelessWidget {
               label,
               style: GoogleFonts.inter(
                 fontSize: 13,
-                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),

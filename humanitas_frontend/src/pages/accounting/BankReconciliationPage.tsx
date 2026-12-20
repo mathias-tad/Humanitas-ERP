@@ -107,7 +107,7 @@ export default function BankReconciliationPage() {
           <TabsContent value="statements" className="pt-2">
             <div className="rounded-lg border">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>Statement</TableHead>
                     <TableHead>Date</TableHead>
@@ -125,7 +125,7 @@ export default function BankReconciliationPage() {
                     <TableRow><TableCell colSpan={6} className="text-center text-sm text-muted-foreground">No statements for {current.name} yet.</TableCell></TableRow>
                   )}
                   {statements.data?.map((s) => (
-                    <TableRow key={s.id} className="cursor-pointer" onClick={() => navigate(`/accounting/bank/statements/${s.id}`)}>
+                    <TableRow key={s.id} className="erp-table-row cursor-pointer" onClick={() => navigate(`/accounting/bank/statements/${s.id}`)}>
                       <TableCell className="font-medium">{s.name}</TableCell>
                       <TableCell>{s.date}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatEtb(s.balance_start, false)}</TableCell>

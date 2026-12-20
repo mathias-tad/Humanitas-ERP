@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/fleet_models.dart';
 import '../providers/fleet_providers.dart';
@@ -45,11 +45,11 @@ class AlertsScreen extends ConsumerWidget {
             return RefreshIndicator(
               onRefresh: () => ref.read(alertPagesProvider.notifier).refresh(),
               child: ListView(
-                children: const [
+                children: [
                   SizedBox(height: 120),
-                  Center(child: Icon(Icons.notifications_off_outlined, size: 64, color: Colors.grey)),
+                  Center(child: Icon(Icons.notifications_off_outlined, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   SizedBox(height: 12),
-                  Center(child: Text('No alerts', style: TextStyle(color: Colors.grey))),
+                  Center(child: Text('No alerts', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
                 ],
               ),
             );
@@ -67,7 +67,7 @@ class AlertsScreen extends ConsumerWidget {
                       children: [
                         Text(
                           'Showing ${page.items.length} of ${page.total}',
-                          style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                          style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                         if (page.hasMore) ...[
                           const SizedBox(height: 8),
@@ -148,24 +148,24 @@ class _AlertCard extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    SizedBox(height: 4),
                     Text(
                       alert.message,
-                      style: GoogleFonts.inter(fontSize: 13, color: Colors.grey[700]),
+                      style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                     Row(
                       children: [
                         if (alert.vehiclePlate != null) ...[
-                          Icon(Icons.local_shipping, size: 14, color: Colors.grey[500]),
-                          const SizedBox(width: 4),
-                          Text(alert.vehiclePlate!, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
+                          Icon(Icons.local_shipping, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          SizedBox(width: 4),
+                          Text(alert.vehiclePlate!, style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                           const SizedBox(width: 12),
                         ],
                         if (dateStr.isNotEmpty)
-                          Text(dateStr, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[500])),
+                          Text(dateStr, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       ],
                     ),
                     if (canEdit && (!alert.isAcknowledged || !alert.isResolved)) ...[
@@ -201,23 +201,25 @@ class _AlertCard extends ConsumerWidget {
 
   void _acknowledge(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       await ref.read(fleetRepositoryProvider).acknowledgeAlert(alert.id);
-      messenger.showSnackBar(const SnackBar(content: Text('Alert acknowledged'), backgroundColor: AppColors.success));
+      messenger.showSnackBar(SnackBar(content: Text('Alert acknowledged'), backgroundColor: AppColors.success));
       ref.read(alertPagesProvider.notifier).refresh();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: errorColor));
     }
   }
 
   void _resolve(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       await ref.read(fleetRepositoryProvider).resolveAlert(alert.id);
-      messenger.showSnackBar(const SnackBar(content: Text('Alert resolved'), backgroundColor: AppColors.success));
+      messenger.showSnackBar(SnackBar(content: Text('Alert resolved'), backgroundColor: AppColors.success));
       ref.read(alertPagesProvider.notifier).refresh();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: errorColor));
     }
   }
 }

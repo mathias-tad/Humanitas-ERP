@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../providers/finance_provider.dart';
 import 'payslip_detail_screen.dart';
 
@@ -12,7 +12,6 @@ class PayslipsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final payslipsAsync = ref.watch(payslipsProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final currency = NumberFormat.currency(symbol: 'ETB ', decimalDigits: 2);
 
     return Scaffold(
@@ -27,12 +26,12 @@ class PayslipsScreen extends ConsumerWidget {
         ],
       ),
       body: payslipsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, color: AppColors.error, size: 48),
+              Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 48),
               const SizedBox(height: 12),
               Text(e.toString().replaceAll('Exception: ', ''),
                   textAlign: TextAlign.center, style: GoogleFonts.inter(fontSize: 14)),
@@ -52,16 +51,16 @@ class PayslipsScreen extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.receipt_long_outlined,
-                      size: 72, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                      size: 72, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   const SizedBox(height: 16),
                   Text('No payslips yet',
                       style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Text('Your payslips will appear here after payroll is processed.',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.inter(
                           fontSize: 13,
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ],
               ),
             );
@@ -107,16 +106,14 @@ class PayslipsScreen extends ConsumerWidget {
                                   style: GoogleFonts.inter(
                                       fontSize: 15, fontWeight: FontWeight.w600),
                                 ),
-                                const SizedBox(height: 4),
+                                SizedBox(height: 4),
                                 Row(
                                   children: [
                                     Text(
                                       'Gross: ${currency.format(slip.grossSalary)}',
                                       style: GoogleFonts.inter(
                                           fontSize: 12,
-                                          color: isDark
-                                              ? AppColors.textSecondaryDark
-                                              : AppColors.textSecondaryLight),
+                                          color: Theme.of(context).colorScheme.onSurfaceVariant),
                                     ),
                                   ],
                                 ),
@@ -134,8 +131,8 @@ class PayslipsScreen extends ConsumerWidget {
                                   color: AppColors.success,
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              const Icon(Icons.chevron_right, size: 18, color: Colors.grey),
+                              SizedBox(height: 4),
+                              Icon(Icons.chevron_right, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ],
                           ),
                         ],

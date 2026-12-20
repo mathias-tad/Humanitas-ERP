@@ -104,7 +104,7 @@ export default function ContactsPage({ role: fixedRole }: { role?: ContactRole }
       </div>
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Code</TableHead>
               <TableHead>Name</TableHead>
@@ -117,7 +117,7 @@ export default function ContactsPage({ role: fixedRole }: { role?: ContactRole }
           </TableHeader>
           <TableBody>
             {rows.map((c) => (
-              <TableRow key={c.id} className="cursor-pointer" onClick={() => open(c.id)}>
+              <TableRow key={c.id} className="erp-table-row cursor-pointer" onClick={() => open(c.id)}>
                 <TableCell className="font-mono text-xs">{c.code}</TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2 font-medium">

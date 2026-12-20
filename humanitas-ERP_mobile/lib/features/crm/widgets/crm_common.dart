@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../models/crm_models.dart';
 import '../providers/crm_providers.dart';
 import '../../../core/widgets/dual_date_picker.dart';
@@ -32,7 +32,7 @@ class CrmErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.error),
+            Icon(Icons.cloud_off_rounded, size: 40, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 12),
             Text(error.toString(), textAlign: TextAlign.center),
             const SizedBox(height: 12),
@@ -84,17 +84,17 @@ class CrmListFooter extends StatelessWidget {
         child: Center(
           child: hasMore
               ? CrmAutoLoad(onLoadMore: onLoadMore, label: 'Loading more ($shown of $total)…')
-              : Text('$total $noun${total == 1 ? '' : 's'}', style: const TextStyle(color: AppColors.textSecondaryLight)),
+              : Text('$total $noun${total == 1 ? '' : 's'}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ),
       );
 }
 
-Color dealHealthColor(DealHealth h) => switch (h) {
+Color dealHealthColor(BuildContext context, DealHealth h) => switch (h) {
       DealHealth.onTrack => AppColors.success,
       DealHealth.attention => AppColors.warning,
-      DealHealth.late => AppColors.error,
+      DealHealth.late => Theme.of(context).colorScheme.error,
       DealHealth.won => AppColors.success,
-      DealHealth.lost => AppColors.textSecondaryLight,
+      DealHealth.lost => Theme.of(context).colorScheme.onSurfaceVariant,
     };
 
 Color leadStatusColor(BuildContext context, String status) => switch (status) {
@@ -102,7 +102,7 @@ Color leadStatusColor(BuildContext context, String status) => switch (status) {
       'contacted' => Theme.of(context).colorScheme.primary,
       'qualified' => Theme.of(context).colorScheme.secondary,
       'converted' => AppColors.success,
-      _ => AppColors.textSecondaryLight,
+      _ => Theme.of(context).colorScheme.onSurfaceVariant,
     };
 
 /// A small coloured label.
@@ -136,7 +136,7 @@ class CrmRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 130, child: Text(label, style: const TextStyle(color: AppColors.textSecondaryLight))),
+          SizedBox(width: 130, child: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
           Expanded(child: selectable ? SelectableText(value, style: style) : Text(value, style: style)),
         ],
       ),
@@ -188,10 +188,10 @@ class ActivityTile extends ConsumerWidget {
     final a = activity;
     final state = activityState(a);
     final color = switch (state) {
-      'overdue' => AppColors.error,
+      'overdue' => Theme.of(context).colorScheme.error,
       'today' => AppColors.warning,
       'done' => AppColors.success,
-      _ => AppColors.textSecondaryLight,
+      _ => Theme.of(context).colorScheme.onSurfaceVariant,
     };
     return ListTile(
       leading: Icon(activityIcon(a.activityType), color: color),
@@ -458,8 +458,8 @@ class _LoseSheetState extends ConsumerState<LoseSheet> {
           Text(widget.title, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
           reasons.when(
-            loading: () => const LinearProgressIndicator(),
-            error: (e, _) => Text(e.toString(), style: const TextStyle(color: AppColors.error)),
+            loading: () => LinearProgressIndicator(),
+            error: (e, _) => Text(e.toString(), style: TextStyle(color: Theme.of(context).colorScheme.error)),
             data: (list) => list.isEmpty
                 ? const Text('No lost reasons are set up yet (CRM -> Set-up on the web).')
                 : DropdownButtonFormField<String>(
@@ -471,9 +471,9 @@ class _LoseSheetState extends ConsumerState<LoseSheet> {
           ),
           const SizedBox(height: 12),
           TextField(controller: _note, maxLines: 2, decoration: const InputDecoration(labelText: 'Note', border: OutlineInputBorder())),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             onPressed: _saving ? null : _save,
             child: Text(_saving ? 'Saving…' : 'Mark as lost'),
           ),
@@ -775,14 +775,14 @@ class _FollowUpsViewState extends ConsumerState<FollowUpsView> {
                   ]),
                   const SizedBox(height: 6),
                   Text(e.outcome ?? e.summary ?? ''),
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   Text(
                     [
                       if (e.occurredAt != null) when.format(e.occurredAt!),
                       if (e.withWhom != null) 'with ${e.withWhom}',
                       if (e.createdByName != null) e.createdByName!,
                     ].join(' · '),
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),

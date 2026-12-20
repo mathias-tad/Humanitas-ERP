@@ -63,13 +63,13 @@ export default function ForecastPage() {
           </div>
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow><TableHead>Month</TableHead><TableHead className="text-right">Deals</TableHead><TableHead className="w-1/3" />
                   <TableHead className="text-right">Expected</TableHead><TableHead className="text-right">Weighted</TableHead></TableRow>
               </TableHeader>
               <TableBody>
                 {f.months.map((m) => (
-                  <TableRow key={m.month}>
+                  <TableRow key={m.month} className="erp-table-row">
                     <TableCell className="font-medium">{monthLabel(m.month)}</TableCell>
                     <TableCell className="text-right tabular-nums">{m.count}</TableCell>
                     <TableCell>

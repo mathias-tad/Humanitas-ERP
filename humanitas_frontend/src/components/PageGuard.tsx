@@ -35,7 +35,7 @@ export function PageGuard({
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       </div>
     );
   }
@@ -44,7 +44,7 @@ export function PageGuard({
   if (targetModule && !isModuleSubscribed(targetModule as any)) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-3 text-muted-foreground p-6">
-        <ShieldOff className="w-10 h-10 text-orange-400" />
+        <ShieldOff className="w-10 h-10 text-warning-foreground" />
         <p className="font-medium text-lg text-foreground">Module Not Available</p>
         <p className="text-sm text-center max-w-sm text-muted-foreground">
           The <strong>{targetModule.toUpperCase()}</strong> module is not included in your organization's subscription. Contact your administrator to enable it.
@@ -63,7 +63,7 @@ export function PageGuard({
     if (!authorized) {
       return (
         <div className="flex flex-col items-center justify-center h-64 gap-3 text-muted-foreground p-6">
-          <Lock className="w-10 h-10 text-red-400" />
+          <Lock className="w-10 h-10 text-destructive/80" />
           <p className="font-medium text-lg text-foreground">Access Denied</p>
           <p className="text-sm text-center max-w-sm text-muted-foreground">
             You do not have the required permissions to view this page. Contact your administrator.
@@ -90,7 +90,7 @@ export function usePageGuard(
   if (!isModuleSubscribed(module as any)) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-3 text-muted-foreground p-6">
-        <ShieldOff className="w-10 h-10 text-orange-400" />
+        <ShieldOff className="w-10 h-10 text-warning-foreground" />
         <p className="font-medium text-lg text-foreground">Module Not Available</p>
         <p className="text-sm text-center max-w-sm text-muted-foreground">
           The <strong>{module.toUpperCase()}</strong> module is not included in your organization's subscription. Contact your administrator to enable it.
@@ -102,7 +102,7 @@ export function usePageGuard(
   if (permission && !hasPermission(permission)) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-3 text-muted-foreground p-6">
-        <Lock className="w-10 h-10 text-red-400" />
+        <Lock className="w-10 h-10 text-destructive/80" />
         <p className="font-medium text-lg text-foreground">Access Denied</p>
         <p className="text-sm text-center max-w-sm text-muted-foreground">
           You do not have permission to view this page. Contact your administrator.

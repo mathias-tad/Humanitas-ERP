@@ -153,7 +153,7 @@ export default function BankStatementPage() {
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead className="w-28">Date</TableHead>
               <TableHead>Description</TableHead>
@@ -168,7 +168,7 @@ export default function BankStatementPage() {
               <TableRow><TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">No lines yet: import the bank's CSV or add lines by hand.</TableCell></TableRow>
             )}
             {s.lines.map((l) => (
-              <TableRow key={l.id} className={l.needs_review ? 'bg-destructive-surface' : undefined}>
+              <TableRow key={l.id} className={`erp-table-row${l.needs_review ? ' bg-destructive-surface' : ''}`}>
                 <TableCell>{l.date}</TableCell>
                 <TableCell>
                   <div className="font-medium">{l.label}</div>

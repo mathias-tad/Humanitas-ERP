@@ -214,10 +214,10 @@ export default function ProjectCalendarPage() {
                               key={ev.id}
                               className={`text-[10px] px-1.5 py-0.5 rounded truncate flex items-center gap-1 ${
                                 isMilestone
-                                  ? "bg-purple-100 text-purple-800 font-semibold"
+                                  ? "bg-primary/10 text-primary font-semibold"
                                   : isSprint
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-blue-100 text-blue-800"
+                                  ? "bg-warning-surface text-warning-foreground"
+                                  : "bg-primary/10 text-primary"
                               }`}
                             >
                               {isMilestone && <Milestone className="h-2.5 w-2.5 shrink-0" />}
@@ -264,11 +264,11 @@ export default function ProjectCalendarPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                     {ev.type === "milestone" ? (
-                      <Milestone className="h-3 w-3 text-purple-600" />
+                      <Milestone className="h-3 w-3 text-primary" />
                     ) : ev.type === "sprint" ? (
-                      <Layers className="h-3 w-3 text-amber-600" />
+                      <Layers className="h-3 w-3 text-warning-foreground" />
                     ) : (
-                      <Clock className="h-3 w-3 text-blue-600" />
+                      <Clock className="h-3 w-3 text-primary" />
                     )}
                     {ev.title}
                   </span>

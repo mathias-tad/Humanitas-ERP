@@ -232,7 +232,7 @@ export default function InvoicePage() {
       </div>
 
       {inv?.totals_stale && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800">
+        <div className="flex items-center gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-foreground">
           <AlertTriangle className="h-4 w-4" /> The tax calculator was not reachable, so the taxes and totals are pending. They update by themselves; the invoice cannot be posted until then.
         </div>
       )}
@@ -243,7 +243,7 @@ export default function InvoicePage() {
         </div>
       )}
       {inv?.eims_error_message && inv.eims_status === 'queued' && (
-        <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800">
+        <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-foreground">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span><b>In the WORM queue</b> (MoR did not answer). {inv.eims_error_message}</span>
         </div>
       )}
@@ -311,7 +311,7 @@ export default function InvoicePage() {
 
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead className="w-[30%]">Product</TableHead>
                   <TableHead>Description</TableHead>
@@ -328,7 +328,7 @@ export default function InvoicePage() {
                   <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">No lines yet. Add a product to bill it.</TableCell></TableRow>
                 )}
                 {lines.map((l) => (l.display_type ? (
-                  <TableRow key={l.key} className={l.display_type === 'section' ? 'bg-muted/40' : ''}>
+                  <TableRow key={l.key} className={`erp-table-row${l.display_type === 'section' ? ' bg-muted/40' : ''}`}>
                     <TableCell colSpan={7}>
                       {linesEditable
                         ? <Input value={l.name ?? ''} onChange={(e) => patchLine(l.key, { name: e.target.value })} aria-label={l.display_type === 'section' ? 'Section title' : 'Note'}
@@ -338,7 +338,7 @@ export default function InvoicePage() {
                     {linesEditable && <TableCell><Button variant="ghost" size="icon-sm" aria-label="Remove this line" title="Remove this line" onClick={() => removeLine(l.key)}><Trash2 className="h-4 w-4" /></Button></TableCell>}
                   </TableRow>
                 ) : (
-                  <TableRow key={l.key}>
+                  <TableRow key={l.key} className="erp-table-row">
                     <TableCell>
                       {linesEditable && !l.source_line_id
                         ? <EntityPicker type="product" value={l.product_id ?? null} valueLabel={l.product_name ?? null} placeholder="Product…"
@@ -433,7 +433,7 @@ export default function InvoicePage() {
               {inv.irn && <div className="flex justify-center py-2"><QRCodeSVG value={inv.eims_signed_qr || inv.irn} size={120} level="M" /></div>}
               {inv.irn && <p className="break-all">IRN <span className="font-mono text-foreground">{inv.irn}</span></p>}
               {inv.invoice_counter !== null && <p className="text-muted-foreground">Invoice counter {inv.invoice_counter}{inv.eims_document_number ? ` · MoR document no. ${inv.eims_document_number}` : ''}</p>}
-              {inv.eims_status === 'queued' && <p className="text-amber-700">MoR did not answer: waiting in the WORM queue, sent again automatically. No IRN until MoR gives one.</p>}
+              {inv.eims_status === 'queued' && <p className="text-warning-foreground">MoR did not answer: waiting in the WORM queue, sent again automatically. No IRN until MoR gives one.</p>}
               {inv.eims_cancel_reason_code && <p className="text-muted-foreground">Cancelled at MoR: {CANCEL_REASONS[inv.eims_cancel_reason_code]}{inv.eims_cancel_remark ? ` — ${inv.eims_cancel_remark}` : ''}</p>}
               {inv.eims_ack_date && <p className="text-muted-foreground">Registered {new Date(inv.eims_ack_date).toLocaleString()}</p>}
               {inv.related_irn && <p className="break-all text-muted-foreground">Corrects IRN <span className="font-mono">{inv.related_irn}</span></p>}
@@ -467,8 +467,8 @@ export default function InvoicePage() {
                       </span>
                     </div>
                     {p.state === 'cancelled' && p.cancel_reason && <p className="text-xs">Cancelled: {p.cancel_reason}</p>}
-                    {p.eims_status === 'ready' && <p className="text-xs text-blue-700">Receipt ready to send to MoR</p>}
-                    {p.eims_status === 'pending' && <p className="text-xs text-amber-700">Receipt waiting for MoR</p>}
+                    {p.eims_status === 'ready' && <p className="text-xs text-primary">Receipt ready to send to MoR</p>}
+                    {p.eims_status === 'pending' && <p className="text-xs text-warning-foreground">Receipt waiting for MoR</p>}
                     {(p.eims_status === 'failed' || p.eims_status === 'refused') && <p className="text-xs text-destructive">MoR refused the receipt{p.eims_error_message ? `: ${p.eims_error_message}` : ''}</p>}
                     {p.state === 'posted' && paymentJournalSlots.map((s) => (
                       <div key={s.id} className="pt-0.5"><s.Component sourceModel="invoice_payment" sourceId={p.id} compact /></div>
@@ -709,10 +709,10 @@ function CreditNoteDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
         </label>
         {partial && (
           <Table>
-            <TableHeader><TableRow><TableHead>Product</TableHead><TableHead className="w-24 text-right">Invoiced</TableHead><TableHead className="w-32 text-right">To credit</TableHead></TableRow></TableHeader>
+            <TableHeader className="erp-table-header"><TableRow><TableHead>Product</TableHead><TableHead className="w-24 text-right">Invoiced</TableHead><TableHead className="w-32 text-right">To credit</TableHead></TableRow></TableHeader>
             <TableBody>
               {products.map((l) => (
-                <TableRow key={l.id}>
+                <TableRow key={l.id} className="erp-table-row">
                   <TableCell>{l.product_name ?? l.name}</TableCell>
                   <TableCell className="text-right tabular-nums">{Number(l.quantity).toLocaleString()}</TableCell>
                   <TableCell className="text-right">

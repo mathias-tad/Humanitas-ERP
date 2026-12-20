@@ -277,7 +277,7 @@ export function LeadForm({ mode, id, initial, onSaved, onCancel }: EntityFormPro
         </p>
       )}
       {lead.status === 'lost' && (
-        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <p className="rounded-md border border-warning/40 bg-warning-surface px-3 py-2 text-xs text-warning-foreground">
           Lost: {lead.lost_reason_name ?? '—'}{lead.lost_note ? ` · ${lead.lost_note}` : ''}. Set it back to New or Contacted to work on it again.
           {canAct && <button type="button" className="ml-2 font-medium underline" onClick={() => setStatus('contacted')}>Reopen</button>}
         </p>

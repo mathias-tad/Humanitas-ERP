@@ -83,12 +83,13 @@ class _PosReportsScreenState extends ConsumerState<PosReportsScreen>
 
   Widget _buildDateRangeBanner() {
     final dateFmt = DateFormat('MMM dd, yyyy');
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      color: Colors.blue[50],
+      color: colorScheme.primaryContainer,
       child: Row(
         children: [
-          const Icon(Icons.calendar_today, size: 16, color: Colors.blue),
+          Icon(Icons.calendar_today, size: 16, color: colorScheme.primary),
           const SizedBox(width: 8),
           Text(
             '${dateFmt.format(_fromDate)} - ${dateFmt.format(_toDate)}',
@@ -157,6 +158,7 @@ class _SummaryTab extends ConsumerWidget {
 
   Widget _buildSummaryContent(BuildContext context, SalesSummary summary) {
     final fmt = NumberFormat.currency(symbol: 'Birr ');
+    final colorScheme = Theme.of(context).colorScheme;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -165,35 +167,35 @@ class _SummaryTab extends ConsumerWidget {
           title: 'Total Revenue',
           value: fmt.format(double.tryParse(summary.totalRevenue) ?? 0),
           icon: Icons.attach_money,
-          color: Colors.green,
+          color: colorScheme.primary,
         ),
         const SizedBox(height: 12),
         _KpiCard(
           title: 'Total Orders',
           value: '${summary.totalOrders}',
           icon: Icons.shopping_cart,
-          color: Colors.blue,
+          color: colorScheme.secondary,
         ),
         const SizedBox(height: 12),
         _KpiCard(
           title: 'Average Order Value',
           value: fmt.format(double.tryParse(summary.averageOrderValue) ?? 0),
           icon: Icons.trending_up,
-          color: Colors.orange,
+          color: colorScheme.tertiary,
         ),
         const SizedBox(height: 12),
         _KpiCard(
           title: 'Total Tax',
           value: fmt.format(double.tryParse(summary.totalTax) ?? 0),
           icon: Icons.account_balance,
-          color: Colors.purple,
+          color: colorScheme.secondary,
         ),
         const SizedBox(height: 12),
         _KpiCard(
           title: 'Total Discount',
           value: fmt.format(double.tryParse(summary.totalDiscount) ?? 0),
           icon: Icons.local_offer,
-          color: Colors.teal,
+          color: colorScheme.tertiary,
         ),
         const SizedBox(height: 12),
         _KpiCard(
@@ -201,7 +203,7 @@ class _SummaryTab extends ConsumerWidget {
           value: '${summary.totalRefunds}',
           subtitle: fmt.format(double.tryParse(summary.refundAmount) ?? 0),
           icon: Icons.undo,
-          color: Colors.red,
+          color: colorScheme.error,
         ),
       ],
     );
@@ -239,7 +241,7 @@ class _KpiCard extends StatelessWidget {
               ),
               child: Icon(icon, color: color, size: 28),
             ),
-            const SizedBox(width: 16),
+            SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -247,7 +249,7 @@ class _KpiCard extends StatelessWidget {
                   Text(
                     title,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.grey[600],
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                   ),
                   const SizedBox(height: 4),
@@ -259,7 +261,7 @@ class _KpiCard extends StatelessWidget {
                     ),
                   ),
                   if (subtitle != null) ...[
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       subtitle!,
                       style: Theme.of(context).textTheme.bodySmall,
@@ -334,10 +336,10 @@ class _ZReportCard extends StatelessWidget {
               report.configName,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text('Cashier: ${report.userName}',
                 style: Theme.of(context).textTheme.bodyMedium),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Text(
               '${dateFmt.format(DateTime.parse(report.openedAt))} - ${dateFmt.format(DateTime.parse(report.closedAt))}',
               style: Theme.of(context).textTheme.bodySmall,
@@ -429,7 +431,7 @@ class _TopProductsTab extends ConsumerWidget {
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
             leading: CircleAvatar(
-              backgroundColor: Colors.blue[100],
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
               child: Text('${i + 1}',
                   style: const TextStyle(fontWeight: FontWeight.bold)),
             ),

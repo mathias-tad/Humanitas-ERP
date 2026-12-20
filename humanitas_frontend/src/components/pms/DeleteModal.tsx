@@ -34,7 +34,7 @@ export function DeleteModal({
                     <Button variant="outline" onClick={onClose}>
                         Cancel
                     </Button>
-                    <Button variant="destructive" onClick={onConfirm} className="!bg-red-600 hover:!bg-red-700 !text-white">
+                    <Button variant="destructive" onClick={onConfirm} className="!bg-destructive hover:!bg-destructive !text-white">
                         Delete
                     </Button>
                 </DialogFooter>

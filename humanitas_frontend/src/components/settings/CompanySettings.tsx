@@ -190,8 +190,8 @@ export function CompanySettings({ disabled = false }: CompanySettingsProps) {
             <div
               className={`px-4 py-2 rounded text-sm ${
                 message.type === "success"
-                  ? "bg-green-50 text-green-600"
-                  : "bg-red-50 text-red-600"
+                  ? "bg-success-surface text-success-foreground"
+                  : "bg-destructive-surface text-destructive"
               }`}
             >
               {message.text}
@@ -269,7 +269,7 @@ export function CompanySettings({ disabled = false }: CompanySettingsProps) {
         <CardContent>
           <div className="space-y-3">
             {departments.length === 0 ? (
-              <p className="text-sm text-gray-500 text-center py-4">
+              <p className="text-sm text-muted-foreground text-center py-4">
                 No departments yet. Add your first department.
               </p>
             ) : (
@@ -278,7 +278,7 @@ export function CompanySettings({ disabled = false }: CompanySettingsProps) {
                   <div>
                     <span className="font-medium">{dept.name}</span>
                     {dept.description && (
-                      <p className="text-sm text-gray-500">{dept.description}</p>
+                      <p className="text-sm text-muted-foreground">{dept.description}</p>
                     )}
                   </div>
                   <div className="flex gap-2">
@@ -286,7 +286,7 @@ export function CompanySettings({ disabled = false }: CompanySettingsProps) {
                       <Pencil className="h-4 w-4" />
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => handleDeleteDept(dept.id)} disabled={disabled}>
-                      <Trash2 className="h-4 w-4 text-red-500" />
+                      <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
                 </div>
@@ -303,7 +303,7 @@ export function CompanySettings({ disabled = false }: CompanySettingsProps) {
       {/* Department Modal */}
       {showDeptModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+          <div className="bg-card rounded-lg p-6 w-full max-w-md">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">
                 {editingDept ? "Edit Department" : "Add Department"}

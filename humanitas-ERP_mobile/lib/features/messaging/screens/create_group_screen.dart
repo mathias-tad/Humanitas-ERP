@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../providers/messaging_provider.dart';
 import 'chat_screen.dart';
 import 'user_search_screen.dart';
@@ -65,7 +64,6 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -136,14 +134,14 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             if (_selectedMembers.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Center(
                   child: Text(
                     'No members added yet. Tap "Add Members" above.',
-                    style: GoogleFonts.inter(color: isDark ? Colors.white54 : Colors.black54),
+                    style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ),
               )
@@ -162,7 +160,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                     title: Text(name),
                     trailing: IconButton(
                       tooltip: 'Remove',
-                      icon: const Icon(Icons.remove_circle_outline, color: AppColors.error),
+                      icon: Icon(Icons.remove_circle_outline, color: Theme.of(context).colorScheme.error),
                       onPressed: () {
                         setState(() => _selectedMembers.removeAt(i));
                       },

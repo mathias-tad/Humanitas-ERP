@@ -181,7 +181,7 @@ export default function LabelsPage() {
           </div>
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Product</TableHead>
                   <TableHead>Barcode</TableHead>
@@ -195,7 +195,7 @@ export default function LabelsPage() {
                   const { name, variant } = labelNames(it.product);
                   const price = prices.data?.prices[it.product.id] ?? Number(it.product.sales_price);
                   return (
-                    <TableRow key={it.product.id}>
+                    <TableRow key={it.product.id} className="erp-table-row">
                       <TableCell>
                         <div className="font-medium">{name}</div>
                         <div className="text-xs text-muted-foreground">{[variant, it.product.sku].filter(Boolean).join(' · ')}</div>
@@ -226,7 +226,7 @@ export default function LabelsPage() {
               </TableBody>
             </Table>
           </div>
-          {totalCopies > MAX_LABELS && <p className="text-sm text-amber-600">One print run makes at most {MAX_LABELS} labels; print the rest in another run.</p>}
+          {totalCopies > MAX_LABELS && <p className="text-sm text-warning-foreground">One print run makes at most {MAX_LABELS} labels; print the rest in another run.</p>}
           {template?.show_price && prices.isError && (
             <p className="text-sm text-muted-foreground">Price list prices could not be loaded ({errorMessage(prices.error)}); labels show the sales price.</p>
           )}

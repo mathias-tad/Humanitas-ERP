@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/providers.dart';
 import '../providers/welcome_checklist_provider.dart';
 
@@ -58,7 +58,7 @@ class _WelcomeChecklistScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to update: $e'),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
         // revert on failure
@@ -113,12 +113,12 @@ class _WelcomeChecklistScreenState
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline,
-                    size: 48, color: AppColors.error),
-                const SizedBox(height: 12),
+                Icon(Icons.error_outline,
+                    size: 48, color: Theme.of(context).colorScheme.error),
+                SizedBox(height: 12),
                 Text(
                   'Error loading checklist:\n$err',
-                  style: GoogleFonts.inter(color: AppColors.error, fontSize: 14),
+                  style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error, fontSize: 14),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
@@ -154,7 +154,7 @@ class _WelcomeChecklistScreenState
                       'Complete the steps below to finish your onboarding.',
                       style: GoogleFonts.inter(
                         fontSize: 13,
-                        color: AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -225,10 +225,10 @@ class _WelcomeChecklistScreenState
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: AppColors.success.withValues(alpha: 0.08),
+                          color: Colors.green.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                              color: AppColors.success.withValues(alpha: 0.3)),
+                              color: Colors.green.withValues(alpha: 0.3)),
                         ),
                         child: Row(
                           children: [
@@ -273,7 +273,7 @@ class _WelcomeChecklistScreenState
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
-        border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+        border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -286,31 +286,31 @@ class _WelcomeChecklistScreenState
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               Text(
                 '$completedCount / 5 completed',
                 style: GoogleFonts.inter(
                   fontSize: 13,
-                  color: AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
               value: _completionProgress,
-              backgroundColor: Colors.grey.shade200,
+              backgroundColor: Theme.of(context).colorScheme.outlineVariant,
               color: _completionProgress == 1.0
                   ? AppColors.success
                   : Theme.of(context).colorScheme.primary,
               minHeight: 8,
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(
             '$percentage%',
             style: GoogleFonts.inter(
@@ -341,7 +341,7 @@ class _WelcomeChecklistScreenState
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
-            color: value ? iconColor.withValues(alpha: 0.3) : Colors.grey.shade200,
+            color: value ? iconColor.withValues(alpha: 0.3) : Theme.of(context).colorScheme.outlineVariant,
           ),
         ),
         color: value ? iconColor.withValues(alpha: 0.04) : null,
@@ -359,16 +359,16 @@ class _WelcomeChecklistScreenState
             style: GoogleFonts.inter(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: AppColors.textPrimaryLight,
+              color: Theme.of(context).colorScheme.onSurface,
               decoration: value ? TextDecoration.lineThrough : null,
-              decorationColor: AppColors.textSecondaryLight,
+              decorationColor: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           subtitle: Text(
             subtitle,
             style: GoogleFonts.inter(
               fontSize: 12,
-              color: AppColors.textSecondaryLight,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           value: value,

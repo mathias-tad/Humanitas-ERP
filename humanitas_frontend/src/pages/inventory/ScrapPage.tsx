@@ -113,7 +113,7 @@ export default function ScrapPage() {
         <>
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Reference</TableHead>
                   <TableHead>Date</TableHead>
@@ -128,7 +128,7 @@ export default function ScrapPage() {
               </TableHeader>
               <TableBody>
                 {list.rows.map((s) => (
-                  <TableRow key={s.id} className={s.reversed ? 'opacity-60' : ''}>
+                  <TableRow key={s.id} className={`erp-table-row ${s.reversed ? 'opacity-60' : ''}`}>
                     <TableCell className="font-medium">{s.reference}{s.reversed && <Badge variant="outline" className="ml-2">Undone</Badge>}</TableCell>
                     <TableCell className="text-xs">{s.done_at?.slice(0, 10) ?? '—'}</TableCell>
                     <TableCell>{s.product_name}{s.lot_name ? <span className="text-xs text-muted-foreground"> · {s.lot_name}</span> : null}</TableCell>
@@ -187,7 +187,7 @@ function ReportTable({ title, rows, total, canMoney }: {
       <Table>
         <TableBody>
           {rows.map((r) => (
-            <TableRow key={r.key}>
+            <TableRow key={r.key} className="erp-table-row">
               <TableCell>{r.label}<div className="text-xs text-muted-foreground">{r.count} scrap{r.count === 1 ? '' : 's'} · {qty(r.quantity)}</div></TableCell>
               {canMoney && (
                 <TableCell className="text-right tabular-nums">

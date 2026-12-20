@@ -1,6 +1,6 @@
 import 'dart:convert';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter/material.dart';
-import '../../../core/constants/app_colors.dart';
 
 class SignatureScreen extends StatefulWidget {
   final String? initialSignatureUrl;
@@ -51,7 +51,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to save signature: $e'),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -80,7 +80,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to remove signature: $e'),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -96,30 +96,30 @@ class _SignatureScreenState extends State<SignatureScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
         decoration: BoxDecoration(
-          color: Colors.grey.shade50,
-          border: Border.all(color: Colors.grey.shade300),
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          border: Border.all(color: Theme.of(context).dividerColor),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           children: [
-            Icon(Icons.upload_file, size: 48, color: Colors.grey.shade400),
+            Icon(Icons.upload_file, size: 48, color: Theme.of(context).colorScheme.outlineVariant),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'No Signature on File',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: Colors.black87),
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: Theme.of(context).colorScheme.onSurface),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Text(
               'Sign on white paper, photograph, and upload.\nPNG or JPG recommended.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
               key: const Key('signature_upload_btn'),
               onPressed: _isLoading ? null : _handleUploadSample,
               icon: const Icon(Icons.add_a_photo, size: 18),
-              label: const Text('Upload Signature Photo'),
+              label: Text('Upload Signature Photo'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
@@ -160,7 +160,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: Theme.of(context).dividerColor),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -175,9 +175,9 @@ class _SignatureScreenState extends State<SignatureScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.grey.shade50,
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.grey.shade200),
+              border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
             ),
             child: Center(child: imageWidget),
           ),
@@ -188,8 +188,8 @@ class _SignatureScreenState extends State<SignatureScreen> {
               OutlinedButton.icon(
                 key: const Key('signature_replace_btn'),
                 onPressed: _isLoading ? null : _handleUploadSample,
-                icon: const Icon(Icons.refresh, size: 16),
-                label: const Text('Replace'),
+                icon: Icon(Icons.refresh, size: 16),
+                label: Text('Replace'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Theme.of(context).colorScheme.primary,
                   side: BorderSide(color: Theme.of(context).colorScheme.primary),
@@ -200,11 +200,11 @@ class _SignatureScreenState extends State<SignatureScreen> {
               OutlinedButton.icon(
                 key: const Key('signature_remove_btn'),
                 onPressed: _isLoading ? null : _handleDelete,
-                icon: const Icon(Icons.delete_outline, size: 16),
-                label: const Text('Remove'),
+                icon: Icon(Icons.delete_outline, size: 16),
+                label: Text('Remove'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.error,
-                  side: const BorderSide(color: AppColors.error),
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                  side: BorderSide(color: Theme.of(context).colorScheme.error),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
               ),
@@ -219,7 +219,7 @@ class _SignatureScreenState extends State<SignatureScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Digital Signature'),
+        title: Text('My Digital Signature'),
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
       ),
@@ -228,18 +228,18 @@ class _SignatureScreenState extends State<SignatureScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Document Signature',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Text(
               'Your uploaded handwritten signature is automatically attached to employment contracts, offer letters, and generated HR documents.',
-              style: TextStyle(fontSize: 14, color: Colors.grey.shade600, height: 1.4),
+              style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.4),
             ),
             const SizedBox(height: 24),
             _buildSignaturePreview(),

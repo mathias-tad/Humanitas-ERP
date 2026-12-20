@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../attendance/models/attendance_record_model.dart';
 import '../../attendance/providers/attendance_provider.dart' hide myScheduleProvider;
@@ -211,17 +211,17 @@ class _SchedulingScreenState extends ConsumerState<SchedulingScreen>
               ],
             ),
             const SizedBox(height: 16),
-            _buildHelpRow(const Color(0xFF1D70B8), 'Punches', 'Indicates days where your punch-in/out records have been processed and confirmed.'),
+            _buildHelpRow(context, const Color(0xFF1D70B8), 'Punches', 'Indicates days where your punch-in/out records have been processed and confirmed.'),
             const SizedBox(height: 12),
-            _buildHelpRow(const Color(0xFFDC2626), 'Attention', 'Indicates missed clock-in/out or unexcused attendance anomalies that need review.'),
+            _buildHelpRow(context, const Color(0xFFDC2626), 'Attention', 'Indicates missed clock-in/out or unexcused attendance anomalies that need review.'),
             const SizedBox(height: 12),
-            _buildHelpRow(const Color(0xFFBFDBFE), 'Scheduled shifts', 'Assigned work shifts where punches have not yet occurred.'),
+            _buildHelpRow(context, const Color(0xFFBFDBFE), 'Scheduled shifts', 'Assigned work shifts where punches have not yet occurred.'),
             const SizedBox(height: 12),
-            _buildHelpRow(Colors.blueGrey, 'Payday (•)', 'Designated company salary and payroll disbursement dates.'),
-            const SizedBox(height: 20),
+            _buildHelpRow(context, Colors.blueGrey, 'Payday (•)', 'Designated company salary and payroll disbursement dates.'),
+            SizedBox(height: 20),
             Text(
               'Sync Note: It may take up to 5 minutes for recent device punches or mobile badge scans to reflect on this schedule page.',
-              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600], fontStyle: FontStyle.italic),
+              style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic),
             ),
             const SizedBox(height: 16),
             SizedBox(
@@ -242,7 +242,7 @@ class _SchedulingScreenState extends ConsumerState<SchedulingScreen>
     );
   }
 
-  Widget _buildHelpRow(Color color, String title, String description) {
+  Widget _buildHelpRow(BuildContext context, Color color, String title, String description) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -261,8 +261,8 @@ class _SchedulingScreenState extends ConsumerState<SchedulingScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
-              const SizedBox(height: 2),
-              Text(description, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
+              SizedBox(height: 2),
+              Text(description, style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
           ),
         ),
@@ -272,7 +272,6 @@ class _SchedulingScreenState extends ConsumerState<SchedulingScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final tabs = <Tab>[
       const Tab(text: 'My Schedule'),
@@ -291,17 +290,17 @@ class _SchedulingScreenState extends ConsumerState<SchedulingScreen>
     ];
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.backgroundDark : const Color(0xFFF9FAFB),
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
         titleSpacing: 16,
         title: Text(
           'Schedule',
           style: GoogleFonts.inter(
             fontWeight: FontWeight.w700,
             fontSize: 20,
-            color: isDark ? Colors.white : const Color(0xFF111827),
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
         actions: [
@@ -328,7 +327,7 @@ class _SchedulingScreenState extends ConsumerState<SchedulingScreen>
           indicatorColor: const Color(0xFF1D70B8),
           indicatorWeight: 3,
           labelColor: const Color(0xFF1D70B8),
-          unselectedLabelColor: isDark ? Colors.grey[400] : const Color(0xFF4B5563),
+          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
           labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14),
           unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 14),
           tabs: tabs,
@@ -412,7 +411,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
               ),
               Text(
                 'Submit a correction request for ${DateFormat('EEEE, MMM d, yyyy').format(date)}',
-                style: GoogleFonts.inter(fontSize: 13, color: Colors.grey[600]),
+                style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 16),
               Text('Punch Type', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600)),
@@ -443,7 +442,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey[300]!),
+                    border: Border.all(color: Theme.of(context).dividerColor),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
@@ -522,7 +521,6 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final recordsAsync = ref.watch(myRecordsProvider((month: _selectedMonth.month, year: _selectedMonth.year)));
     final scheduleAsync = ref.watch(myScheduleProvider);
 
@@ -551,7 +549,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                       style: GoogleFonts.inter(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : const Color(0xFF111827),
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     Row(
@@ -573,11 +571,11 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                 const SizedBox(height: 8),
 
                 // ── Calendar Month Table ─────────────────────────────────────
-                _buildCalendarTable(isDark, records, scheduleList),
+                _buildCalendarTable(records, scheduleList),
                 const SizedBox(height: 12),
 
                 // ── Legend Matching Screenshot ───────────────────────────────
-                _buildLegend(isDark),
+                _buildLegend(context),
                 const SizedBox(height: 24),
 
                 // ── Selected Date Header (Uppercase) ─────────────────────────
@@ -587,13 +585,13 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
-                    color: isDark ? Colors.white : const Color(0xFF111827),
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 12),
 
                 // ── Punch Times Card with Accordion & Missed Punch ───────────
-                _buildPunchTimesCard(isDark, records, scheduleList),
+                _buildPunchTimesCard(records, scheduleList),
                 const SizedBox(height: 24),
               ],
             ),
@@ -604,7 +602,6 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
   }
 
   Widget _buildCalendarTable(
-    bool isDark,
     List<AttendanceRecordModel> records,
     List<UserScheduleItem> schedules,
   ) {
@@ -620,8 +617,8 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : Colors.white,
-        border: Border.all(color: isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB)),
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
@@ -632,7 +629,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(
-                  color: isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB),
+                  color: Theme.of(context).colorScheme.outlineVariant,
                 ),
               ),
             ),
@@ -646,7 +643,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.grey[400] : const Color(0xFF1F2937),
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ),
@@ -668,7 +665,6 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                         firstDayWeekday,
                         daysInMonth,
                         prevMonthDays,
-                        isDark,
                         records,
                         schedules,
                       ),
@@ -688,7 +684,6 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
     int firstDayWeekday,
     int daysInMonth,
     int prevMonthDays,
-    bool isDark,
     List<AttendanceRecordModel> records,
     List<UserScheduleItem> schedules,
   ) {
@@ -731,11 +726,11 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
 
     // Determine visual mode
     Color? bgColor;
-    Color textColor = isDark ? Colors.grey[400]! : const Color(0xFF1F2937);
+    Color textColor = Theme.of(context).colorScheme.onSurface;
     bool useStripes = false;
 
     if (!isCurrentMonth) {
-      textColor = isDark ? Colors.grey[600]! : const Color(0xFF9CA3AF);
+      textColor = Theme.of(context).colorScheme.onSurfaceVariant;
     } else if (isAttention) {
       bgColor = const Color(0xFFDC2626); // Red Attention
       textColor = Colors.white;
@@ -761,7 +756,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
           border: Border.all(
             color: isSelected
                 ? const Color(0xFFD97706) // Golden Amber Border for selected cell
-                : (isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB)),
+                : Theme.of(context).colorScheme.outlineVariant,
             width: isSelected ? 2.5 : 0.5,
           ),
         ),
@@ -807,7 +802,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
     );
   }
 
-  Widget _buildLegend(bool isDark) {
+  Widget _buildLegend(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -824,13 +819,13 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
         Row(
           children: [
             const Text('•', style: TextStyle(fontSize: 16, color: Colors.blueGrey, fontWeight: FontWeight.bold)),
-            const SizedBox(width: 6),
+            SizedBox(width: 6),
             Text(
               'Payday',
               style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: isDark ? Colors.grey[400] : const Color(0xFF4B5563),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -873,7 +868,6 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
   }
 
   Widget _buildPunchTimesCard(
-    bool isDark,
     List<AttendanceRecordModel> records,
     List<UserScheduleItem> schedules,
   ) {
@@ -889,7 +883,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: isDark ? const Color(0xFF374151) : const Color(0xFFE5E7EB)),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -904,7 +898,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                   style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : const Color(0xFF111827),
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -953,10 +947,10 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Text(
               'Please note that it may take up to 5 minutes for any changes to appear on this page.',
-              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+              style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
 
             if (_isPunchTimesExpanded) ...[
@@ -966,7 +960,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
 
               if (punchCount > 0) ...[
                 // Vertical Timeline View
-                _buildPunchTimeline(rec!),
+                _buildPunchTimeline(context, rec!),
               ] else ...[
                 // 0 Punches Illustration Graphic (Screenshot 2)
                 const SizedBox(height: 12),
@@ -981,10 +975,10 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                             : (scheduleItem?.isOffDay == true ? 'Rest Day / Off' : 'No shift scheduled'),
                         style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: 4),
                       Text(
                         '0 punches recorded for this day',
-                        style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[500]),
+                        style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
@@ -1003,7 +997,7 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
     );
   }
 
-  Widget _buildPunchTimeline(AttendanceRecordModel rec) {
+  Widget _buildPunchTimeline(BuildContext context, AttendanceRecordModel rec) {
     final dateFmt = DateFormat('MMM d').format(_selectedDate);
 
     return Column(
@@ -1029,13 +1023,13 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                 ),
               ],
             ),
-            const SizedBox(width: 14),
+            SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('In', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15)),
-                  Text(dateFmt, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
+                  Text(dateFmt, style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ],
               ),
             ),
@@ -1063,13 +1057,13 @@ class _MyScheduleTabState extends ConsumerState<_MyScheduleTab> {
                 color: Color(0xFF1D70B8),
               ),
             ),
-            const SizedBox(width: 14),
+            SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Out', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15)),
-                  Text(dateFmt, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
+                  Text(dateFmt, style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ],
               ),
             ),
@@ -1151,24 +1145,24 @@ class _TimecardTab extends ConsumerWidget {
                         'Current Pay Period Summary',
                         style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: 4),
                       Text(
                         '${DateFormat('MMM 1').format(now)} – ${DateFormat('MMM d, yyyy').format(DateTime(now.year, now.month + 1, 0))}',
-                        style: GoogleFonts.inter(fontSize: 13, color: Colors.grey[600]),
+                        style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 16),
                       Row(
                         children: [
                           Expanded(
-                            child: _timecardMetric('Regular Hours', '${regularHours.toStringAsFixed(1)}h', const Color(0xFF1D70B8)),
+                            child: _timecardMetric(context, 'Regular Hours', '${regularHours.toStringAsFixed(1)}h', const Color(0xFF1D70B8)),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: _timecardMetric('Overtime', '${overtimeHours.toStringAsFixed(1)}h', AppColors.warning),
+                            child: _timecardMetric(context, 'Overtime', '${overtimeHours.toStringAsFixed(1)}h', AppColors.warning),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: _timecardMetric('Total Hours', '${totalHours.toStringAsFixed(1)}h', AppColors.success),
+                            child: _timecardMetric(context, 'Total Hours', '${totalHours.toStringAsFixed(1)}h', AppColors.success),
                           ),
                         ],
                       ),
@@ -1208,7 +1202,7 @@ class _TimecardTab extends ConsumerWidget {
                       trailing: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppColors.success.withValues(alpha: 0.15),
+                          color: Colors.green.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -1226,7 +1220,7 @@ class _TimecardTab extends ConsumerWidget {
     );
   }
 
-  Widget _timecardMetric(String title, String val, Color color) {
+  Widget _timecardMetric(BuildContext context, String title, String val, Color color) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1236,7 +1230,7 @@ class _TimecardTab extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600])),
+          Text(title, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 4),
           Text(val, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: color)),
         ],
@@ -1291,10 +1285,10 @@ class _FindShiftsTab extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(shift.name, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15)),
-                            const SizedBox(height: 4),
+                            SizedBox(height: 4),
                             Text(
                               '${shift.startTime} – ${shift.endTime} • ${shift.breakMinutes}m break',
-                              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+                              style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -1337,7 +1331,7 @@ class _VtoTab extends ConsumerWidget {
     final vtoAsync = ref.watch(wfmOpportunitiesProvider('VTO'));
 
     return vtoAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Error loading VTO: $e')),
       data: (items) {
         if (items.isEmpty) {
@@ -1345,11 +1339,11 @@ class _VtoTab extends ConsumerWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.beach_access_outlined, size: 48, color: Colors.grey),
+                Icon(Icons.beach_access_outlined, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 const SizedBox(height: 12),
                 Text('No Voluntary Time Off (VTO) slots available today', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                Text('Check back later for newly released time-off opportunities.', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
+                SizedBox(height: 4),
+                Text('Check back later for newly released time-off opportunities.', style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ],
             ),
           );
@@ -1360,7 +1354,7 @@ class _VtoTab extends ConsumerWidget {
           child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => SizedBox(height: 12),
             itemBuilder: (context, index) {
               final opp = items[index];
               return Card(
@@ -1383,10 +1377,10 @@ class _VtoTab extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('${opp.type} Slot — ${opp.hours} Hours', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15)),
-                            const SizedBox(height: 4),
+                            SizedBox(height: 4),
                             Text(
                               'Date: ${opp.date} • ${opp.startTime} - ${opp.endTime}',
-                              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+                              style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                           ],
                         ),

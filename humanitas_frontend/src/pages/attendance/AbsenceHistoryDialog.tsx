@@ -66,11 +66,11 @@ export function AbsenceHistoryDialog({
                 <DialogHeader>
                     <div className="flex items-center justify-between mr-8">
                         <DialogTitle className="flex items-center gap-2">
-                            <XCircle className="h-5 w-5 text-red-500" />
+                            <XCircle className="h-5 w-5 text-destructive" />
                             My Absence Report
                         </DialogTitle>
                         <div className="flex items-center gap-2">
-                            <CalendarIcon className="h-4 w-4 text-gray-500" />
+                            <CalendarIcon className="h-4 w-4 text-muted-foreground" />
                             <Input
                                 type="month"
                                 value={selectedMonth}
@@ -84,20 +84,20 @@ export function AbsenceHistoryDialog({
                 <div className="py-4">
                     {isLoading ? (
                         <div className="flex justify-center p-8">
-                            <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                         </div>
                     ) : isError ? (
-                        <div className="text-center p-8 text-red-500">
+                        <div className="text-center p-8 text-destructive">
                             Failed to load attendance data.
                         </div>
                     ) : absenceRecords.length === 0 ? (
-                        <div className="text-center p-8 text-gray-500">
+                        <div className="text-center p-8 text-muted-foreground">
                             No absences recorded for {selectedMonth}.
                         </div>
                     ) : (
                         <div className="border rounded-md max-h-[60vh] overflow-y-auto">
                             <Table>
-                                <TableHeader>
+                                <TableHeader className="erp-table-header">
                                     <TableRow>
                                         <TableHead>Date</TableHead>
                                         <TableHead>Status</TableHead>
@@ -106,16 +106,16 @@ export function AbsenceHistoryDialog({
                                 </TableHeader>
                                 <TableBody>
                                     {absenceRecords.map((record) => (
-                                        <TableRow key={record.id}>
+                                        <TableRow key={record.id} className="erp-table-row">
                                             <TableCell className="font-medium">
                                                 {formatDate(record.date)}
                                             </TableCell>
                                             <TableCell>
-                                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-destructive-surface text-destructive">
                                                     Absent
                                                 </span>
                                             </TableCell>
-                                            <TableCell className="text-gray-500 text-sm">
+                                            <TableCell className="text-muted-foreground text-sm">
                                                 {record.remarks || "-"}
                                             </TableCell>
                                         </TableRow>

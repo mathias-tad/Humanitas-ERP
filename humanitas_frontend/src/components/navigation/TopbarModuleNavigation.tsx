@@ -144,11 +144,11 @@ export const TopbarModuleNavigation: React.FC = () => {
                     to={singleItem.url}
                     className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
                       isItemActive
-                        ? "gold-gradient font-bold shadow-xs text-slate-950"
+                        ? "gold-gradient font-bold shadow-xs text-foreground"
                         : "text-muted-foreground hover:text-foreground hover:bg-surface-2"
                     }`}
                   >
-                    <Icon className={`h-3.5 w-3.5 shrink-0 ${isItemActive ? "text-slate-950" : "text-muted-foreground"}`} />
+                    <Icon className={`h-3.5 w-3.5 shrink-0 ${isItemActive ? "text-foreground" : "text-muted-foreground"}`} />
                     <span>{singleItem.title}</span>
                   </NavLink>
                 );

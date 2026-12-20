@@ -76,7 +76,7 @@ export default function ProductSettingsPage() {
           </div>
           <p className="text-sm">Next barcode: <span className="font-mono">{barcodePreview ?? 'does not fit: use a shorter prefix'}</span></p>
           {s.barcode_mode === 'ean13' && !inStore && s.barcode_prefix.length < 6 && (
-            <p className="text-xs text-amber-700">Use 20–29 for in-store barcodes, or your full GS1 company prefix (6 digits or more).</p>
+            <p className="text-xs text-warning-foreground">Use 20–29 for in-store barcodes, or your full GS1 company prefix (6 digits or more).</p>
           )}
         </section>
 

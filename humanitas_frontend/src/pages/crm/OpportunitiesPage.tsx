@@ -40,10 +40,10 @@ function DealCard({ d, draggable, onOpen }: { d: Deal; draggable: boolean; onOpe
       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
         {d.expected_close_date && <span className={isOverdue(d) ? 'text-destructive' : ''}><CalendarClock className="mr-0.5 inline h-3 w-3" />{String(d.expected_close_date).slice(0, 10)}</span>}
         {d.owner_name && <span>· {d.owner_name}</span>}
-        {d.is_stuck && <span className="text-amber-700"><Hourglass className="mr-0.5 inline h-3 w-3" />{d.days_in_stage}d</span>}
+        {d.is_stuck && <span className="text-warning-foreground"><Hourglass className="mr-0.5 inline h-3 w-3" />{d.days_in_stage}d</span>}
         {overdueActivity && <span className="text-destructive"><AlarmClock className="mr-0.5 inline h-3 w-3" />late step</span>}
-        {d.status === 'open' && !d.next_activity_at && <span className="text-amber-700">no next step</span>}
-        {d.status === 'open' && <span className={isStale(d.last_contact_at) ? 'text-amber-700' : ''}>· last: {lastContactText(d.last_contact_at, d.last_contact_channel)}</span>}
+        {d.status === 'open' && !d.next_activity_at && <span className="text-warning-foreground">no next step</span>}
+        {d.status === 'open' && <span className={isStale(d.last_contact_at) ? 'text-warning-foreground' : ''}>· last: {lastContactText(d.last_contact_at, d.last_contact_channel)}</span>}
       </div>
     </button>
   );
@@ -54,7 +54,7 @@ function Column({ s, canMove, onDrop, onOpen, onAdd }: {
 }) {
   const [over, setOver] = useState(false);
   const accept = (e: DragEvent) => { if (canMove && e.dataTransfer.types.includes('text/deal')) { e.preventDefault(); setOver(true); } };
-  const tone = s.is_won ? 'border-t-emerald-500' : s.is_lost ? 'border-t-red-400' : 'border-t-primary/60';
+  const tone = s.is_won ? 'border-t-success' : s.is_lost ? 'border-t-destructive' : 'border-t-primary/60';
   return (
     <section aria-label={s.name} onDragOver={accept} onDragLeave={() => setOver(false)}
       onDrop={(e) => { setOver(false); const id = e.dataTransfer.getData('text/deal'); if (id) onDrop(id, s); }}
@@ -263,7 +263,7 @@ export default function OpportunitiesPage() {
         <>
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Deal</TableHead><TableHead>Customer</TableHead><TableHead>Stage</TableHead><TableHead className="text-right">Expected</TableHead>
                   <TableHead className="text-right">Weighted</TableHead><TableHead>Close</TableHead><TableHead>Owner</TableHead><TableHead>Last contact</TableHead>
@@ -271,18 +271,18 @@ export default function OpportunitiesPage() {
               </TableHeader>
               <TableBody>
                 {list.rows.map((d) => (
-                  <TableRow key={d.id} className="cursor-pointer" tabIndex={0} onClick={() => openDeal(d.id)} onKeyDown={(e) => e.key === 'Enter' && openDeal(d.id)}>
+                  <TableRow key={d.id} className="erp-table-row cursor-pointer" tabIndex={0} onClick={() => openDeal(d.id)} onKeyDown={(e) => e.key === 'Enter' && openDeal(d.id)}>
                     <TableCell><div className="font-medium">{d.name}</div><div className="text-xs text-muted-foreground">{d.code}</div></TableCell>
                     <TableCell className="text-sm">{d.contact_name ?? '—'}</TableCell>
                     <TableCell>
                       {d.status === 'open' ? d.stage_name : <Badge variant={d.status === 'won' ? 'default' : 'destructive'}>{d.status === 'won' ? 'Won' : 'Lost'}</Badge>}
-                      {d.is_stuck && <Badge variant="outline" className="ml-1 border-amber-400 text-amber-700">{d.days_in_stage}d</Badge>}
+                      {d.is_stuck && <Badge variant="outline" className="ml-1 border-warning text-warning-foreground">{d.days_in_stage}d</Badge>}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{formatMoney(d.expected_revenue)}</TableCell>
                     <TableCell className="text-right tabular-nums text-muted-foreground">{formatMoney(d.weighted_revenue)}</TableCell>
                     <TableCell className={`text-sm ${isOverdue(d) ? 'text-destructive' : ''}`}>{d.expected_close_date ? String(d.expected_close_date).slice(0, 10) : '—'}</TableCell>
                     <TableCell className="text-sm">{d.owner_name ?? '—'}</TableCell>
-                    <TableCell className={`text-xs ${d.status === 'open' && isStale(d.last_contact_at) ? 'text-amber-700' : ''}`}>{lastContactText(d.last_contact_at, d.last_contact_channel)}</TableCell>
+                    <TableCell className={`text-xs ${d.status === 'open' && isStale(d.last_contact_at) ? 'text-warning-foreground' : ''}`}>{lastContactText(d.last_contact_at, d.last_contact_channel)}</TableCell>
                   </TableRow>
                 ))}
                 {!list.rows.length && (

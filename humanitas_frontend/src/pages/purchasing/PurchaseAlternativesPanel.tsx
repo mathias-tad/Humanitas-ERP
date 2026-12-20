@@ -142,7 +142,7 @@ function CompareDialog({ orderId, onClose }: { orderId: string; onClose: () => v
         {c && (
           <div className="max-h-[65vh] overflow-auto">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead className="min-w-40">Product</TableHead>
                   {c.orders.map((o) => (
@@ -155,16 +155,16 @@ function CompareDialog({ orderId, onClose }: { orderId: string; onClose: () => v
               </TableHeader>
               <TableBody>
                 {c.rows.map((r) => (
-                  <TableRow key={r.key}>
+                  <TableRow key={r.key} className="erp-table-row">
                     <TableCell className="font-medium">{r.name}</TableCell>
                     {c.orders.map((o) => {
                       const cell = r.cells[o.orderId];
                       const above = overBest(c, r.key, o.orderId);
                       return (
-                        <TableCell key={o.orderId} className={`text-right tabular-nums ${cell?.best ? 'bg-emerald-500/10' : ''}`}>
+                        <TableCell key={o.orderId} className={`text-right tabular-nums ${cell?.best ? 'bg-success-surface' : ''}`}>
                           {cell ? (
                             <>
-                              <div className={cell.best ? 'font-semibold text-emerald-700 dark:text-emerald-400' : ''}>{money(cell.netUnitPrice, o.currency)}</div>
+                              <div className={cell.best ? 'font-semibold text-success-foreground' : ''}>{money(cell.netUnitPrice, o.currency)}</div>
                               <div className="text-xs text-muted-foreground">{cell.quantity} × = {money(cell.subtotal)}</div>
                               <div className="text-xs text-muted-foreground">{cell.best ? 'Best price' : above ? `+${above}%` : ''} {cell.datePlanned ? `· ${day(cell.datePlanned)}` : ''}</div>
                             </>
@@ -174,7 +174,7 @@ function CompareDialog({ orderId, onClose }: { orderId: string; onClose: () => v
                     })}
                   </TableRow>
                 ))}
-                <TableRow>
+                <TableRow className="erp-table-row">
                   <TableCell className="font-semibold">Untaxed total</TableCell>
                   {c.orders.map((o) => (
                     <TableCell key={o.orderId} className="text-right">

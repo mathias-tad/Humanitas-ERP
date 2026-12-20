@@ -21,16 +21,16 @@ import {
 
 type StateTab = SubscriptionState | 'all';
 
-const STATE_STYLE: Record<SubscriptionState, string> = {
-  draft: 'bg-slate-500/10 text-slate-700 border-slate-500/20',
-  active: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20',
-  paused: 'bg-amber-500/10 text-amber-700 border-amber-500/20',
-  to_renew: 'bg-sky-500/10 text-sky-700 border-sky-500/20',
-  closed: 'bg-rose-500/10 text-rose-700 border-rose-500/20',
+const STATE_VARIANT: Record<SubscriptionState, 'secondary' | 'success-surface' | 'warning-surface' | 'info-surface' | 'destructive-surface'> = {
+  draft: 'secondary',
+  active: 'success-surface',
+  paused: 'warning-surface',
+  to_renew: 'info-surface',
+  closed: 'destructive-surface',
 };
 
 export function SubscriptionStateBadge({ state }: { state: SubscriptionState }) {
-  return <Badge variant="outline" className={STATE_STYLE[state]}>{STATE_LABELS[state]}</Badge>;
+  return <Badge variant={STATE_VARIANT[state]}>{STATE_LABELS[state]}</Badge>;
 }
 
 const day = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateString() : '—');
@@ -114,7 +114,7 @@ export default function SubscriptionsPage() {
 
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Number</TableHead>
                   <TableHead>Customer</TableHead>
@@ -128,7 +128,7 @@ export default function SubscriptionsPage() {
               </TableHeader>
               <TableBody>
                 {list.rows.map((s) => (
-                  <TableRow key={s.id} className="cursor-pointer" onClick={() => navigate(`/sales/subscriptions/${s.id}`)}>
+                  <TableRow key={s.id} className="erp-table-row cursor-pointer" onClick={() => navigate(`/sales/subscriptions/${s.id}`)}>
                     <TableCell className="font-medium">{s.number}</TableCell>
                     <TableCell>{s.customer_name}</TableCell>
                     <TableCell>{s.plan_name ?? '—'}</TableCell>
@@ -173,7 +173,7 @@ export default function SubscriptionsPage() {
                 <p className="flex items-center gap-1 text-2xl font-bold tabular-nums">
                   {lastRow ? (
                     <>
-                      {lastRow.net_mrr >= 0 ? <ArrowUpRight className="h-5 w-5 text-emerald-600" /> : <ArrowDownRight className="h-5 w-5 text-rose-600" />}
+                      {lastRow.net_mrr >= 0 ? <ArrowUpRight className="h-5 w-5 text-success-foreground" /> : <ArrowDownRight className="h-5 w-5 text-destructive" />}
                       {m(lastRow.net_mrr)}
                     </>
                   ) : '—'}
@@ -191,7 +191,7 @@ export default function SubscriptionsPage() {
           {mrrData.length > 0 && (
             <div className="rounded-lg border">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>Month</TableHead>
                     <TableHead className="text-right">New</TableHead>
@@ -204,13 +204,13 @@ export default function SubscriptionsPage() {
                 </TableHeader>
                 <TableBody>
                   {mrrData.map((r) => (
-                    <TableRow key={r.month}>
+                    <TableRow key={r.month} className="erp-table-row">
                       <TableCell className="font-medium">{r.month}</TableCell>
-                      <TableCell className="text-right text-emerald-700">{r.new_mrr ? `+${m(r.new_mrr)}` : '—'}</TableCell>
-                      <TableCell className="text-right text-emerald-700">{r.expansion ? `+${m(r.expansion)}` : '—'}</TableCell>
-                      <TableCell className="text-right text-rose-700">{r.contraction ? m(r.contraction) : '—'}</TableCell>
-                      <TableCell className="text-right text-rose-700">{r.churn ? m(r.churn) : '—'}</TableCell>
-                      <TableCell className={`text-right font-medium ${r.net_mrr >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{r.net_mrr >= 0 ? '+' : ''}{m(r.net_mrr)}</TableCell>
+                      <TableCell className="text-right text-success-foreground">{r.new_mrr ? `+${m(r.new_mrr)}` : '—'}</TableCell>
+                      <TableCell className="text-right text-success-foreground">{r.expansion ? `+${m(r.expansion)}` : '—'}</TableCell>
+                      <TableCell className="text-right text-destructive">{r.contraction ? m(r.contraction) : '—'}</TableCell>
+                      <TableCell className="text-right text-destructive">{r.churn ? m(r.churn) : '—'}</TableCell>
+                      <TableCell className={`text-right font-medium ${r.net_mrr >= 0 ? 'text-success-foreground' : 'text-destructive'}`}>{r.net_mrr >= 0 ? '+' : ''}{m(r.net_mrr)}</TableCell>
                       <TableCell className="text-right font-semibold">{m(r.total_mrr)}</TableCell>
                     </TableRow>
                   ))}

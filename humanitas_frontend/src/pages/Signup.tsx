@@ -221,7 +221,7 @@ export default function Signup() {
               />
               <p id="su-slug-help" className="flex items-center gap-1 text-xs">
                 {slugState.status === 'checking' && (<><Loader2 className="h-3 w-3 animate-spin" /> Checking…</>)}
-                {slugState.status === 'ok' && (<><CheckCircle2 className="h-3 w-3 text-green-600" /> Available. You sign in with this ID.</>)}
+                {slugState.status === 'ok' && (<><CheckCircle2 className="h-3 w-3 text-success-foreground" /> Available. You sign in with this ID.</>)}
                 {slugState.status === 'bad' && (<><XCircle className="h-3 w-3 text-destructive" /> <span className="text-destructive">{slugState.reason}</span></>)}
                 {slugState.status === 'idle' && <span className="text-muted-foreground">You sign in with this ID.</span>}
               </p>

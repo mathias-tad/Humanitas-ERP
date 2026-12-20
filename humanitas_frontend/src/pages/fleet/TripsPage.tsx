@@ -84,7 +84,7 @@ export default function TripsPage() {
       ) : (
         <>
           <Table>
-            <TableHeader>
+            <TableHeader className="erp-table-header">
               <TableRow>
                 {!vehicleId && <TableHead className="text-xs">Vehicle</TableHead>}
                 <TableHead className="text-xs">Driver</TableHead>
@@ -101,7 +101,7 @@ export default function TripsPage() {
             </TableHeader>
             <TableBody>
               {trips.rows.map((trip) => (
-                <TableRow key={trip.id}>
+                <TableRow key={trip.id} className="erp-table-row">
                   {!vehicleId && (
                     <TableCell className="text-sm font-medium">{trip.vehicle_plate || "-"}</TableCell>
                   )}

@@ -10,7 +10,7 @@ import { money } from '@/lib/printFormat';
 import { BILL_PAYMENT_LABELS, BILL_STATE_LABELS, billTitle } from '@/hooks/useVendorBills';
 import { useCreateOrderBill, useOrderBills } from './usePurchaseBills';
 
-const STATUS_TONE: Record<string, string> = { nothing: 'text-muted-foreground', to_bill: 'text-amber-700', billed: 'text-emerald-700' };
+const STATUS_TONE: Record<string, string> = { nothing: 'text-muted-foreground', to_bill: 'text-warning-foreground', billed: 'text-emerald-700' };
 
 /**
  * Bills panel on a confirmed purchase order (Purchasing <-> Invoicing bridge): billing status, what

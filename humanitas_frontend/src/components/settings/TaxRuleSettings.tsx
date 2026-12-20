@@ -166,7 +166,7 @@ export function TaxRuleSettings({ disabled }: { disabled?: boolean }) {
                                                 {formatCurrency(rule.min_salary)} - {rule.max_salary ? formatCurrency(rule.max_salary) : 'Infinity'}
                                             </TableCell>
                                             <TableCell>
-                                                <Badge variant="outline" className="bg-blue-50 text-blue-700 hover:bg-blue-50 border-blue-200">
+                                                <Badge variant="outline" className="bg-primary/10 text-primary hover:bg-primary/10 border-primary/20">
                                                     {rule.tax_rate}%
                                                 </Badge>
                                             </TableCell>
@@ -177,7 +177,7 @@ export function TaxRuleSettings({ disabled }: { disabled?: boolean }) {
                                                         <Pencil className="h-4 w-4" />
                                                     </Button>
                                                     <Button aria-label="Delete" variant="ghost" size="icon" onClick={() => handleDelete(rule.id)}>
-                                                        <Trash2 className="h-4 w-4 text-red-500" />
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
                                                     </Button>
                                                 </div>
                                             </TableCell>

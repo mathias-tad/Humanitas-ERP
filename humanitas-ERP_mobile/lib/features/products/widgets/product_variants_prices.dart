@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../models/product_models.dart';
 import '../providers/products_providers.dart';
 import '../screens/product_detail_screen.dart';
@@ -30,11 +29,11 @@ class ProductVariantsView extends ConsumerWidget {
         data: (list) => ListView(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(
                 'Each variant is sold and scanned as its own product. Attributes and variants are set up in the web app.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ),
             if (list.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No variants yet.')),
@@ -133,13 +132,13 @@ class _ProductPricesViewState extends ConsumerState<ProductPricesView> {
                       ),
                     ),
                   Text('Sales price: ${_money.format(row.basePrice)}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 8),
                 ],
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Price lists and their rules are set up in the web app (Products -> Price Lists).',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             );

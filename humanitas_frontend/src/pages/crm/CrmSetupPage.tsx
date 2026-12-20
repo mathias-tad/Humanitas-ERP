@@ -89,13 +89,13 @@ function PipelineCard({ p, canEdit, canDelete }: { p: Pipeline; canEdit: boolean
         </div>
       </div>
       <Table>
-        <TableHeader>
+        <TableHeader className="erp-table-header">
           <TableRow><TableHead>Stage</TableHead><TableHead className="text-right">Probability</TableHead><TableHead className="text-right">Stuck after</TableHead>
             <TableHead className="text-right">Open deals</TableHead><TableHead className="w-36" /></TableRow>
         </TableHeader>
         <TableBody>
           {stages.map((s, i) => (
-            <TableRow key={s.id}>
+            <TableRow key={s.id} className="erp-table-row">
               <TableCell className="font-medium">{s.name} {s.is_won && <Badge className="ml-1">Won</Badge>}{s.is_lost && <Badge variant="destructive" className="ml-1">Lost</Badge>}</TableCell>
               <TableCell className="text-right tabular-nums">{s.probability}%</TableCell>
               <TableCell className="text-right tabular-nums">{s.rotting_days ? `${s.rotting_days} days` : '—'}</TableCell>

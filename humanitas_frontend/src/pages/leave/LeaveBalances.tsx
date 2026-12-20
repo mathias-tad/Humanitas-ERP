@@ -289,7 +289,7 @@ export default function LeaveBalances() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Leave Balance Management</h1>
-          <p className="text-gray-500">
+          <p className="text-muted-foreground">
             Register and manage initial leave balances for existing employees & established company onboarding
           </p>
         </div>
@@ -303,7 +303,7 @@ export default function LeaveBalances() {
               Employees
             </CardTitle>
             <div className="relative w-64">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search employees..."
                 value={searchQuery}
@@ -316,11 +316,11 @@ export default function LeaveBalances() {
         <CardContent>
           {isLoading ? (
             <div className="flex justify-center py-8">
-              <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
           ) : (
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Employee</TableHead>
                   <TableHead>Department</TableHead>
@@ -338,11 +338,11 @@ export default function LeaveBalances() {
                       )
                     : 0;
                   return (
-                    <TableRow key={user.id}>
+                    <TableRow key={user.id} className="erp-table-row">
                       <TableCell>
                         <div>
                           <div className="font-medium">{user.full_name}</div>
-                          <div className="text-sm text-gray-500">{user.email}</div>
+                          <div className="text-sm text-muted-foreground">{user.email}</div>
                         </div>
                       </TableCell>
                       <TableCell>{user.department || "-"}</TableCell>
@@ -386,7 +386,7 @@ export default function LeaveBalances() {
 
           {isLoadingBalance ? (
             <div className="flex justify-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
           ) : balanceData ? (
             <div className="space-y-6">
@@ -413,11 +413,11 @@ export default function LeaveBalances() {
               </div>
 
               {!balanceData.user?.hire_date && (
-                <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="rounded-xl bg-warning/10 border border-warning/30 p-4 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5">
-                    <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                    <AlertTriangle className="h-5 w-5 text-warning-foreground shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-semibold text-amber-800 dark:text-amber-300 text-sm">
+                      <div className="font-semibold text-warning-foreground dark:text-warning-foreground/70 text-sm">
                         Official Hire Date Not Set in Profile
                       </div>
                       <p className="text-muted-foreground mt-0.5">
@@ -437,7 +437,7 @@ export default function LeaveBalances() {
                       size="sm"
                       disabled={isSavingHireDate}
                       onClick={() => handleSetOfficialHireDate(calcHireDate)}
-                      className="shrink-0 h-8 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-sm"
+                      className="shrink-0 h-8 text-xs bg-warning hover:bg-warning/90 text-white font-medium shadow-sm"
                     >
                       {isSavingHireDate ? (
                         <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
@@ -611,7 +611,7 @@ export default function LeaveBalances() {
 
                         <div className="bg-muted/50 rounded-lg p-2 border border-border">
                           <div className="text-[10px] uppercase font-bold text-muted-foreground">+ Carried Over (C)</div>
-                          <div className="text-sm font-extrabold text-blue-600 mt-0.5">+{calcCarriedOver}</div>
+                          <div className="text-sm font-extrabold text-primary mt-0.5">+{calcCarriedOver}</div>
                           <div className="text-[10px] text-muted-foreground">days</div>
                         </div>
 
@@ -623,7 +623,7 @@ export default function LeaveBalances() {
 
                         <div className="bg-muted/50 rounded-lg p-2 border border-border">
                           <div className="text-[10px] uppercase font-bold text-muted-foreground">- Legacy Used (U)</div>
-                          <div className="text-sm font-extrabold text-amber-600 mt-0.5">-{calcLegacyUsed}</div>
+                          <div className="text-sm font-extrabold text-warning-foreground mt-0.5">-{calcLegacyUsed}</div>
                           <div className="text-[10px] text-muted-foreground">days taken</div>
                         </div>
 
@@ -699,7 +699,7 @@ export default function LeaveBalances() {
               {/* Leave Balances Table */}
               <div className="overflow-x-auto rounded-xl border border-border">
                 <Table>
-                  <TableHeader>
+                  <TableHeader className="erp-table-header">
                     <TableRow className="bg-muted/50">
                       <TableHead className="min-w-[150px]">Leave Type</TableHead>
                       <TableHead className="text-center min-w-[80px]">Total Entitled</TableHead>
@@ -740,7 +740,7 @@ export default function LeaveBalances() {
                         );
 
                         return (
-                          <TableRow key={leaveTypeId}>
+                          <TableRow key={leaveTypeId} className="erp-table-row">
                             <TableCell>
                               <div className="font-semibold text-foreground text-sm">
                                 {balance.leave_type_name}
@@ -800,7 +800,7 @@ export default function LeaveBalances() {
                                   }
                                 />
                               ) : (
-                                <span className="font-mono text-xs text-amber-600 font-medium">
+                                <span className="font-mono text-xs text-warning-foreground font-medium">
                                   {balance.used_days ?? 0}
                                 </span>
                               )}

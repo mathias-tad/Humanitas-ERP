@@ -83,7 +83,7 @@ export function CreateEditRoleModal({
           </div>
         </div>
         <DialogFooter>
-          <Button onClick={handleSave} className="bg-blue-800 text-white">
+          <Button onClick={handleSave} className="bg-primary text-white">
             {isEditMode ? "Save Changes" : "Create Role"}
           </Button>
         </DialogFooter>

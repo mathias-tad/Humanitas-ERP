@@ -61,13 +61,13 @@ class _FleetReportsScreenState extends ConsumerState<FleetReportsScreen> with Si
         controller: _tabController,
         children: [
           const _VehiclesReportTab(),
-          _otherReportsTab(),
+          _otherReportsTab(context),
         ],
       ),
     );
   }
 
-  Widget _otherReportsTab() {
+  Widget _otherReportsTab(BuildContext context) {
     const reports = <_ReportDef>[
       _ReportDef(
         icon: Icons.bar_chart,
@@ -291,7 +291,7 @@ class _SmallStat extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: GoogleFonts.inter(fontSize: 10, color: Colors.grey[600])),
+        Text(label, style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         Text(value, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
       ],
     );
@@ -331,7 +331,7 @@ class _VehicleReportCard extends StatelessWidget {
                   ),
                   Text(
                     row.displayName,
-                    style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+                    style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -372,9 +372,9 @@ class _RowStat extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 13, color: Colors.grey[500]),
-        const SizedBox(width: 3),
-        Text(label, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600])),
+        Icon(icon, size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        SizedBox(width: 3),
+        Text(label, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
     );
   }
@@ -406,8 +406,8 @@ class _ReportTile extends StatelessWidget {
               child: Icon(report.icon, color: Theme.of(context).colorScheme.secondary, size: 22),
             ),
             title: Text(report.title, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
-            subtitle: Text(report.description, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
-            trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+            subtitle: Text(report.description, style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            trailing: Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           // Coming Soon overlay with backdrop blur (rule 13)
           Positioned.fill(

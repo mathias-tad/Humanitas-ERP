@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../providers/notification_reports_provider.dart';
 
@@ -51,22 +51,22 @@ class _NotificationReportsScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline, size: 64, color: AppColors.error),
-              const SizedBox(height: 16),
+              Icon(Icons.lock_outline, size: 64, color: Theme.of(context).colorScheme.error),
+              SizedBox(height: 16),
               Text(
                 'Access Denied',
                 style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 'You do not have permission to view notification reports.',
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  color: AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -122,17 +122,17 @@ class _NotificationReportsScreenState
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   letterSpacing: 0.5,
                 ),
               ),
               const SizedBox(height: 12),
               deliveryAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => Center(child: CircularProgressIndicator()),
                 error: (e, _) => Center(
                   child: Text(
                     'Error loading delivery stats: $e',
-                    style: GoogleFonts.inter(color: AppColors.error),
+                    style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
                   ),
                 ),
                 data: (stats) => _buildDeliveryStatsGrid(stats),
@@ -145,17 +145,17 @@ class _NotificationReportsScreenState
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   letterSpacing: 0.5,
                 ),
               ),
               const SizedBox(height: 12),
               prefDistAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => Center(child: CircularProgressIndicator()),
                 error: (e, _) => Center(
                   child: Text(
                     'Error loading preference distribution: $e',
-                    style: GoogleFonts.inter(color: AppColors.error),
+                    style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
                   ),
                 ),
                 data: (dist) => _buildPreferenceDistribution(dist),
@@ -171,9 +171,9 @@ class _NotificationReportsScreenState
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Row(
         children: [
@@ -182,10 +182,10 @@ class _NotificationReportsScreenState
             style: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: AppColors.textSecondaryLight,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Wrap(
             spacing: 8,
             children: [7, 30, 90].map((d) {
@@ -202,7 +202,7 @@ class _NotificationReportsScreenState
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                   color: isSelected
                       ? Theme.of(context).colorScheme.primary
-                      : AppColors.textSecondaryLight,
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               );
             }).toList(),
@@ -225,7 +225,7 @@ class _NotificationReportsScreenState
       _StatItem(
           'Delivered', delivered.toString(), Icons.check_circle_outline, AppColors.success),
       _StatItem(
-          'Failed', failed.toString(), Icons.cancel_outlined, AppColors.error),
+          'Failed', failed.toString(), Icons.cancel_outlined, Theme.of(context).colorScheme.error),
       _StatItem(
         'Delivery Rate',
         '${(deliveryRate is double ? deliveryRate : (deliveryRate as num).toDouble()).toStringAsFixed(1)}%',
@@ -260,13 +260,13 @@ class _NotificationReportsScreenState
           Row(
             children: [
               Icon(item.icon, color: item.color, size: 18),
-              const SizedBox(width: 6),
+              SizedBox(width: 6),
               Expanded(
                 child: Text(
                   item.label,
                   style: GoogleFonts.inter(
                     fontSize: 11,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -299,14 +299,14 @@ class _NotificationReportsScreenState
           'Push Only', pushOnly, Icons.notifications_outlined, Colors.orange),
       _PrefItem('Both', both, Icons.all_inclusive, AppColors.success),
       _PrefItem('None', none, Icons.notifications_off_outlined,
-          Colors.grey.shade500),
+          Theme.of(context).colorScheme.onSurfaceVariant),
     ];
 
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade200),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Column(
         children: items.asMap().entries.map((entry) {
@@ -328,7 +328,7 @@ class _NotificationReportsScreenState
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: AppColors.textPrimaryLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 trailing: Container(
@@ -353,7 +353,7 @@ class _NotificationReportsScreenState
                     height: 1,
                     indent: 16,
                     endIndent: 16,
-                    color: Colors.grey.shade100),
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest),
             ],
           );
         }).toList(),

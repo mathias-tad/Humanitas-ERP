@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -111,49 +112,49 @@ export default function SalesReturnPage() {
       <Card>
         <CardHeader><CardTitle className="text-base">Return Lines &amp; Inspection</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left text-muted-foreground">
-                <th className="py-2 pr-3">Product</th>
-                <th className="py-2 pr-3 text-right">Requested</th>
-                <th className="py-2 pr-3 text-right">Received</th>
-                <th className="py-2 pr-3 text-right">Restock</th>
-                <th className="py-2 pr-3 text-right">Scrap</th>
-                <th className="py-2 text-right">Replace</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader className="erp-table-header">
+              <TableRow>
+                <TableHead>Product</TableHead>
+                <TableHead className="text-right">Requested</TableHead>
+                <TableHead className="text-right">Received</TableHead>
+                <TableHead className="text-right">Restock</TableHead>
+                <TableHead className="text-right">Scrap</TableHead>
+                <TableHead className="text-right">Replace</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {(rma.lines ?? []).map((l, idx) => {
                 const draft = inspectRows[idx];
                 const editable = rma.state === 'received' && canInspect;
                 return (
-                  <tr key={l.id} className="border-b last:border-0">
-                    <td className="py-2 pr-3">{l.product_name} {l.sku ? <span className="text-xs text-muted-foreground">({l.sku})</span> : null}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{Number(l.quantity)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{draft?.received_qty ?? Number(l.received_qty)}</td>
-                    <td className="py-2 pr-3 text-right w-24">
+                  <TableRow key={l.id} className="erp-table-row">
+                    <TableCell>{l.product_name} {l.sku ? <span className="text-xs text-muted-foreground">({l.sku})</span> : null}</TableCell>
+                    <TableCell className="text-right tabular-nums">{Number(l.quantity)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{draft?.received_qty ?? Number(l.received_qty)}</TableCell>
+                    <TableCell className="text-right w-24">
                       {editable ? (
                         <Input type="number" min={0} step="0.01" value={draft?.restock_qty ?? 0}
                           onChange={(e) => setInspectRows(inspectRows.map((x, i) => (i === idx ? { ...x, restock_qty: Number(e.target.value) } : x)))} />
                       ) : Number(l.restock_qty)}
-                    </td>
-                    <td className="py-2 pr-3 text-right w-24">
+                    </TableCell>
+                    <TableCell className="text-right w-24">
                       {editable ? (
                         <Input type="number" min={0} step="0.01" value={draft?.scrap_qty ?? 0}
                           onChange={(e) => setInspectRows(inspectRows.map((x, i) => (i === idx ? { ...x, scrap_qty: Number(e.target.value) } : x)))} />
                       ) : Number(l.scrap_qty)}
-                    </td>
-                    <td className="py-2 text-right w-24">
+                    </TableCell>
+                    <TableCell className="text-right w-24">
                       {editable ? (
                         <Input type="number" min={0} step="0.01" value={draft?.replace_qty ?? 0}
                           onChange={(e) => setInspectRows(inspectRows.map((x, i) => (i === idx ? { ...x, replace_qty: Number(e.target.value) } : x)))} />
                       ) : Number(l.replace_qty)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
 

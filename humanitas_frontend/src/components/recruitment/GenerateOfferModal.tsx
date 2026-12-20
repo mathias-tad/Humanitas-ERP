@@ -353,7 +353,7 @@ export function GenerateOfferModal({
                   </div>
                   <div>
                     <span className="text-muted-foreground">Offer Expiration: </span>
-                    <span className="font-medium text-amber-600">{expirationDate || "7 days from issue"}</span>
+                    <span className="font-medium text-warning-foreground">{expirationDate || "7 days from issue"}</span>
                   </div>
                 </div>
               </div>

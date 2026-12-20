@@ -146,7 +146,7 @@ function LotList({ onOpen, initialProduct }: { onOpen: (id: string) => void; ini
       </div>
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Lot / serial</TableHead>
               <TableHead>Product</TableHead>
@@ -160,7 +160,7 @@ function LotList({ onOpen, initialProduct }: { onOpen: (id: string) => void; ini
           </TableHeader>
           <TableBody>
             {lots.rows.map((l) => (
-              <TableRow key={l.id} className="cursor-pointer" tabIndex={0} onClick={() => onOpen(l.id)} onKeyDown={(e) => e.key === 'Enter' && onOpen(l.id)}>
+              <TableRow key={l.id} className="erp-table-row cursor-pointer" tabIndex={0} onClick={() => onOpen(l.id)} onKeyDown={(e) => e.key === 'Enter' && onOpen(l.id)}>
                 <TableCell className="font-medium">
                   {l.name}
                   {l.kind === 'serial' && <span className="ml-1 text-xs text-muted-foreground">SN</span>}
@@ -288,7 +288,7 @@ function LotView({ id, onBack }: { id: string; onBack: () => void }) {
         <TabsContent value="stock" className="pt-3">
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Warehouse</TableHead>
                   <TableHead>Location</TableHead>
@@ -300,7 +300,7 @@ function LotView({ id, onBack }: { id: string; onBack: () => void }) {
               </TableHeader>
               <TableBody>
                 {lot.stock.map((s) => (
-                  <TableRow key={s.location_id}>
+                  <TableRow key={s.location_id} className="erp-table-row">
                     <TableCell>{s.warehouse_name ?? '—'}</TableCell>
                     <TableCell className="text-xs">{s.location_code}{s.usage !== 'internal' ? ` (${s.usage})` : ''}</TableCell>
                     <TableCell className="text-right tabular-nums">{qty(s.quantity)}</TableCell>
@@ -324,7 +324,7 @@ function LotView({ id, onBack }: { id: string; onBack: () => void }) {
               </div>
               <div className="rounded-lg border">
                 <Table>
-                  <TableHeader>
+                  <TableHeader className="erp-table-header">
                     <TableRow>
                       <TableHead>Date</TableHead>
                       <TableHead>Document</TableHead>
@@ -373,7 +373,7 @@ function PartnerCard({ title, empty, rows }: { title: string; empty: string; row
 function TraceRow({ m, onOpen }: { m: TraceMove; onOpen: (transferId: string, name: string) => void }) {
   const doc = m.transfer_name ?? m.reference ?? m.move_type;
   return (
-    <TableRow>
+    <TableRow className="erp-table-row">
       <TableCell className="text-xs">{day(m.done_at)}</TableCell>
       <TableCell className="text-xs">{m.transfer_id ? <button type="button" className="text-primary underline" onClick={() => onOpen(m.transfer_id as string, doc)}>{doc}</button> : doc}</TableCell>
       <TableCell className="text-xs">{m.partner_name ?? '—'}</TableCell>

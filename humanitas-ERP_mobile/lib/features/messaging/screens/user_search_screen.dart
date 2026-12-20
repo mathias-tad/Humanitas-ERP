@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../providers/messaging_provider.dart';
 import 'chat_screen.dart';
 
@@ -41,7 +40,7 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
     final resultsAsync = ref.watch(userSearchProvider);
 
     return Scaffold(
@@ -77,7 +76,7 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen> {
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
                         tooltip: 'Clear',
-                        icon: const Icon(Icons.clear_rounded),
+                        icon: Icon(Icons.clear_rounded),
                         onPressed: () {
                           _searchController.clear();
                           ref.read(userSearchProvider.notifier).search('');
@@ -85,7 +84,7 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen> {
                       )
                     : null,
                 filled: true,
-                fillColor: isDark ? AppColors.surfaceDark : Colors.grey.shade100,
+                fillColor: colorScheme.surfaceContainerHighest,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
@@ -125,7 +124,7 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen> {
                   return Center(
                     child: Text(
                       'No colleagues found',
-                      style: GoogleFonts.inter(color: isDark ? Colors.white54 : Colors.black54),
+                      style: GoogleFonts.inter(color: colorScheme.onSurfaceVariant),
                     ),
                   );
                 }

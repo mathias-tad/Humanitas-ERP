@@ -1,9 +1,9 @@
 import 'dart:async';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/barcode_capture_screen.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
@@ -51,7 +51,7 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
       ref.invalidate(packageListProvider(_term));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     }
   }
 
@@ -87,23 +87,23 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
             child: RefreshIndicator(
               onRefresh: () async => ref.invalidate(packageListProvider(_term)),
               child: list.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => Center(child: CircularProgressIndicator()),
                 error: (e, _) => ListView(children: [ProductsErrorView(error: e, onRetry: () => ref.invalidate(packageListProvider(_term)))]),
                 data: (rows) => rows.isEmpty
-                    ? ListView(children: const [
+                    ? ListView(children: [
                         Padding(
                           padding: EdgeInsets.all(32),
-                          child: Center(child: Text('No packages found.', style: TextStyle(color: AppColors.textSecondaryLight))),
+                          child: Center(child: Text('No packages found.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
                         ),
                       ])
                     : ListView.separated(
                         itemCount: rows.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        separatorBuilder: (_, _) => Divider(height: 1),
                         itemBuilder: (_, i) {
                           final p = rows[i];
                           return ListTile(
                             leading: Icon(p.packageType == 'pallet' ? Icons.view_module_outlined : Icons.inventory_2_outlined,
-                                color: p.empty ? AppColors.textSecondaryLight : Theme.of(context).colorScheme.primary),
+                                color: p.empty ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.primary),
                             title: Text(p.name),
                             subtitle: Text(p.summary),
                             trailing: const Icon(Icons.chevron_right),
@@ -145,7 +145,7 @@ class _PackageDetailScreenState extends ConsumerState<PackageDetailScreen> {
       ref.invalidate(packageDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -184,8 +184,8 @@ class _PackageDetailScreenState extends ConsumerState<PackageDetailScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
             children: [
-              Text(d.row.summary, style: const TextStyle(fontWeight: FontWeight.w600)),
-              if (d.row.warehouseName != null) Text(d.row.warehouseName!, style: const TextStyle(color: AppColors.textSecondaryLight)),
+              Text(d.row.summary, style: TextStyle(fontWeight: FontWeight.w600)),
+              if (d.row.warehouseName != null) Text(d.row.warehouseName!, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               if (d.split)
                 const Card(
                   child: ListTile(

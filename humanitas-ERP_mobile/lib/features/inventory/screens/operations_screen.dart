@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/scanner/scanner_settings.dart';
 import '../../products/widgets/barcode_capture_screen.dart';
@@ -118,23 +118,23 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen> {
                 ref.invalidate(operationsProvider(''));
               },
               child: page.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => Center(child: CircularProgressIndicator()),
                 error: (e, _) => ListView(children: [ProductsErrorView(error: e, onRetry: () => ref.invalidate(operationsProvider(_step)))]),
                 data: (p) => p.rows.isEmpty
-                    ? ListView(children: const [
+                    ? ListView(children: [
                         Padding(
                           padding: EdgeInsets.all(32),
-                          child: Center(child: Text('Nothing to do right now.', style: TextStyle(color: AppColors.textSecondaryLight))),
+                          child: Center(child: Text('Nothing to do right now.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
                         ),
                       ])
                     : ListView.separated(
                         padding: const EdgeInsets.only(bottom: 32),
                         itemCount: p.rows.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        separatorBuilder: (_, _) => Divider(height: 1),
                         itemBuilder: (_, i) {
                           final o = p.rows[i];
                           return ListTile(
-                            leading: Icon(_icon(o.step, o.transferType), color: o.late ? AppColors.error : Theme.of(context).colorScheme.primary),
+                            leading: Icon(_icon(o.step, o.transferType), color: o.late ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.primary),
                             title: Text('${o.label} · ${o.name}'),
                             subtitle: Text([o.summary, if (o.warehouseName != null) o.warehouseName!, if (o.late) 'late'].join(' · ')),
                             trailing: const Icon(Icons.chevron_right),
@@ -209,7 +209,7 @@ class _OperationDetailScreenState extends ConsumerState<OperationDetailScreen> {
 
   void _snack(String message, {bool error = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: error ? AppColors.error : null),
+      SnackBar(content: Text(message), backgroundColor: error ? Theme.of(context).colorScheme.error : null),
     );
   }
 
@@ -340,7 +340,7 @@ class _OperationDetailScreenState extends ConsumerState<OperationDetailScreen> {
       ref.invalidate(operationDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -355,7 +355,7 @@ class _OperationDetailScreenState extends ConsumerState<OperationDetailScreen> {
       await Printing.layoutPdf(onLayout: (_) async => bytes, name: '${printData.detail.name}-${doc.name}.pdf');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

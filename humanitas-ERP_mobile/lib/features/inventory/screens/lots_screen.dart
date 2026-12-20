@@ -1,9 +1,9 @@
 import 'dart:async';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/barcode_capture_screen.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
@@ -139,7 +139,7 @@ class _LotTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = lot.isBlocked ? AppColors.error : (lot.needsAttention ? AppColors.warning : AppColors.textSecondaryLight);
+    final color = lot.isBlocked ? Theme.of(context).colorScheme.error : (lot.needsAttention ? AppColors.warning : Theme.of(context).colorScheme.onSurfaceVariant);
     return ListTile(
       leading: Icon(lot.isSerial ? Icons.tag : Icons.inventory_2_outlined),
       title: Text(lot.name),

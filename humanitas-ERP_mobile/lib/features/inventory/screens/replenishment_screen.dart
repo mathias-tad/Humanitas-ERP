@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/replenishment_models.dart';
@@ -135,7 +134,7 @@ class _ReplenishmentScreenState extends ConsumerState<ReplenishmentScreen> {
                   return ListView.separated(
                     padding: const EdgeInsets.only(bottom: 32),
                     itemCount: p.rules.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    separatorBuilder: (_, _) => Divider(height: 1),
                     itemBuilder: (context, i) {
                       final r = p.rules[i];
                       return ListTile(
@@ -149,7 +148,7 @@ class _ReplenishmentScreenState extends ConsumerState<ReplenishmentScreen> {
                         isThreeLine: true,
                         trailing: r.needsOrder && canOrder
                             ? FilledButton(onPressed: _busy ? null : () => _order(r), child: Text('Order ${qtyText(r.qtyToOrder)}'))
-                            : Text(r.needsOrder ? qtyText(r.qtyToOrder) : '—', style: const TextStyle(color: AppColors.textSecondaryLight)),
+                            : Text(r.needsOrder ? qtyText(r.qtyToOrder) : '—', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         onLongPress: canEdit && !_busy ? () => _snooze(r) : null,
                       );
                     },

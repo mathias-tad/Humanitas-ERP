@@ -264,8 +264,8 @@ export function ApplicationLinksModal({ jobId, jobTitle }: ApplicationLinksModal
                     <div key={link.id} className="p-3 border rounded-md bg-card space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className={`h-2 w-2 rounded-full ${link.status === "active" ? "bg-green-500" : "bg-red-400"}`} />
-                          <span className={`text-xs font-medium ${link.status === "active" ? "text-green-600" : "text-red-500"}`}>
+                          <div className={`h-2 w-2 rounded-full ${link.status === "active" ? "bg-success" : "bg-destructive/80"}`} />
+                          <span className={`text-xs font-medium ${link.status === "active" ? "text-success-foreground" : "text-destructive"}`}>
                             {link.status === "active" ? "Active" : "Expired"}
                           </span>
                         </div>

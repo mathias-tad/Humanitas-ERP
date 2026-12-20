@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { DateInput } from '@/components/ui/date-input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -113,7 +114,7 @@ export default function VendorPricesPage() {
       </div>
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Product</TableHead>
               <TableHead>Vendor</TableHead>
@@ -126,12 +127,23 @@ export default function VendorPricesPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {prices.isLoading && <TableRow><TableCell colSpan={8} className="py-10 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" /></TableCell></TableRow>}
+            {prices.isLoading && Array.from({ length: 5 }).map((_, i) => (
+              <TableRow key={i} className="erp-table-row">
+                <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+                <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                <TableCell className="text-right"><Skeleton className="ml-auto h-4 w-12" /></TableCell>
+                <TableCell className="text-right"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
+                <TableCell className="text-right"><Skeleton className="ml-auto h-4 w-10" /></TableCell>
+                <TableCell><Skeleton className="h-5 w-14 rounded-full" /></TableCell>
+                {canEdit && <TableCell><Skeleton className="h-6 w-14" /></TableCell>}
+              </TableRow>
+            ))}
             {!prices.isLoading && rows.length === 0 && (
               <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">{term ? 'Nothing matches this search.' : 'No vendor prices yet. Add one so requests for quotation are priced for you.'}</TableCell></TableRow>
             )}
             {rows.map((v) => (
-              <TableRow key={v.id}>
+              <TableRow key={v.id} className="erp-table-row">
                 <TableCell className="font-medium">{v.product_name}{v.sku && <span className="block text-xs text-muted-foreground">{v.sku}</span>}</TableCell>
                 <TableCell>{v.vendor_name}</TableCell>
                 <TableCell className="text-xs">{[v.vendor_product_code, v.vendor_product_name].filter(Boolean).join(' · ')}</TableCell>
@@ -139,7 +151,7 @@ export default function VendorPricesPage() {
                 <TableCell className="text-right tabular-nums">{money(v.price)}</TableCell>
                 <TableCell className="text-right tabular-nums">{v.lead_days} d</TableCell>
                 <TableCell>
-                  {priceActive(v) ? <Badge variant="outline" className="text-emerald-700">Active</Badge> : <Badge variant="outline" className="text-muted-foreground">Not valid today</Badge>}
+                  {priceActive(v) ? <Badge variant="success-surface">Active</Badge> : <Badge variant="outline" className="text-muted-foreground">Not valid today</Badge>}
                   {(v.valid_from || v.valid_to) && <span className="block text-xs text-muted-foreground">{v.valid_from ? String(v.valid_from).slice(0, 10) : '…'} → {v.valid_to ? String(v.valid_to).slice(0, 10) : '…'}</span>}
                 </TableCell>
                 {canEdit && (

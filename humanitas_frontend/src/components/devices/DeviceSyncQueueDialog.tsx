@@ -17,10 +17,10 @@ import { useDeviceSyncEvents } from "@/hooks/useDeviceSyncEvents";
  */
 
 const STATE_STYLE: Record<QueueState, string> = {
-  waiting: "bg-amber-500/10 text-amber-600 border-amber-500/20",
-  sent: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+  waiting: "bg-warning/10 text-warning-foreground border-warning/20",
+  sent: "bg-primary/10 text-primary border-primary/20",
   done: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-  failed: "bg-red-500/10 text-red-600 border-red-500/20",
+  failed: "bg-destructive/10 text-destructive border-destructive/20",
   not_queued: "bg-surface-2 text-muted-foreground border-border",
 };
 
@@ -90,7 +90,7 @@ export function DeviceSyncQueueDialog({ device, onClose }: { device: { id: strin
         {queue.isLoading ? (
           <div className="py-10 flex justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div>
         ) : queue.isError || !q ? (
-          <p className="text-sm text-red-600">{(queue.error as Error)?.message || "Could not load the queue"}</p>
+          <p className="text-sm text-destructive">{(queue.error as Error)?.message || "Could not load the queue"}</p>
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -120,7 +120,7 @@ export function DeviceSyncQueueDialog({ device, onClose }: { device: { id: strin
                 <CalendarClock className="h-3.5 w-3.5" />
                 Access schedule (all day):
                 <Badge variant="outline" className={STATE_STYLE[q.schedule.state]}>{QUEUE_STATE_LABEL[q.schedule.state]}</Badge>
-                {q.schedule.reason && <span className="text-red-600">{q.schedule.reason}</span>}
+                {q.schedule.reason && <span className="text-destructive">{q.schedule.reason}</span>}
               </div>
             )}
 
@@ -129,7 +129,7 @@ export function DeviceSyncQueueDialog({ device, onClose }: { device: { id: strin
                 <ScanSearch className="h-3.5 w-3.5" />
                 <span>
                   Employees deleted on the device are found and sent again (on reconnect and every 6 hours):{" "}
-                  <span className={q.check?.state === "failed" ? "text-red-600" : "text-foreground"}>{userCheckText(q.check)}</span>
+                  <span className={q.check?.state === "failed" ? "text-destructive" : "text-foreground"}>{userCheckText(q.check)}</span>
                 </span>
               </div>
             )}
@@ -148,7 +148,7 @@ export function DeviceSyncQueueDialog({ device, onClose }: { device: { id: strin
                           ID {i.biometricId ?? "—"}
                           {i.updatedAt ? ` · ${new Date(i.updatedAt).toLocaleString()}` : ""}
                         </p>
-                        {i.reason && <p className="text-xs text-red-600">{i.reason}</p>}
+                        {i.reason && <p className="text-xs text-destructive">{i.reason}</p>}
                       </div>
                       <Badge variant="outline" className={`gap-1 shrink-0 ${STATE_STYLE[i.state]}`}>
                         <Icon className="h-3 w-3" />

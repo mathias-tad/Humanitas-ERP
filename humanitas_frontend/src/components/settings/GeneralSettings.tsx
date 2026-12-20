@@ -88,8 +88,8 @@ export function GeneralSettings({ disabled = false }: GeneralSettingsProps) {
         {message.text && (
           <div
             className={`px-4 py-2 rounded text-sm ${message.type === "success"
-              ? "bg-green-50 text-green-600"
-              : "bg-red-50 text-red-600"
+              ? "bg-success-surface text-success-foreground"
+              : "bg-destructive-surface text-destructive"
               }`}
           >
             {message.text}

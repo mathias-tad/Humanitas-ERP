@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/fleet_models.dart';
 import '../providers/fleet_providers.dart';
@@ -61,11 +61,11 @@ class RentalBookingsScreen extends ConsumerWidget {
             return RefreshIndicator(
               onRefresh: () => ref.read(rentalBookingPagesProvider.notifier).refresh(),
               child: ListView(
-                children: const [
+                children: [
                   SizedBox(height: 120),
-                  Center(child: Icon(Icons.car_rental_outlined, size: 64, color: Colors.grey)),
+                  Center(child: Icon(Icons.car_rental_outlined, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   SizedBox(height: 12),
-                  Center(child: Text('No rental bookings', style: TextStyle(color: Colors.grey))),
+                  Center(child: Text('No rental bookings', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
                 ],
               ),
             );
@@ -83,7 +83,7 @@ class RentalBookingsScreen extends ConsumerWidget {
                       children: [
                         Text(
                           'Showing ${page.items.length} of ${page.total}',
-                          style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                          style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                         if (page.hasMore) ...[
                           const SizedBox(height: 8),
@@ -109,13 +109,13 @@ class RentalBookingsScreen extends ConsumerWidget {
 
 Color _statusColor(BuildContext context, String status) {
   return switch (status) {
-    'draft' => Colors.grey,
+    'draft' => Theme.of(context).colorScheme.onSurfaceVariant,
     'confirmed' => Colors.blue,
     'checked_out' => AppColors.warning,
     'checked_in' => Theme.of(context).colorScheme.secondary,
     'completed' => AppColors.success,
-    'cancelled' => AppColors.error,
-    _ => Colors.grey,
+    'cancelled' => Theme.of(context).colorScheme.error,
+    _ => Theme.of(context).colorScheme.onSurfaceVariant,
   };
 }
 
@@ -170,19 +170,19 @@ class _BookingCard extends StatelessWidget {
                   booking.customerName!,
                   style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
                 ),
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Row(
                 children: [
-                  Icon(Icons.date_range, size: 14, color: Colors.grey[500]),
-                  const SizedBox(width: 4),
+                  Icon(Icons.date_range, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  SizedBox(width: 4),
                   Text(
                     '$startStr - $endStr',
-                    style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+                    style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
               if (booking.depositAmount > 0) ...[
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text(
                   'Deposit: ETB ${fmt.format(booking.depositAmount)}',
                   style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.primary),
@@ -218,7 +218,7 @@ class _BookingCard extends StatelessWidget {
                 Expanded(
                   child: ElevatedButton.icon(
                     icon: const Icon(Icons.checklist),
-                    label: const Text('Inspect'),
+                    label: Text('Inspect'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,

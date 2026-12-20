@@ -94,6 +94,7 @@ flutter:
     - assets/images/
     - assets/icons/
     - assets/fonts/
+    - assets/module_icons/
 
   fonts:
     - family: NotoSansEthiopic

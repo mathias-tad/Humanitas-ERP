@@ -250,16 +250,16 @@ export default function GeofencesPage() {
                 >
                   <div className="flex items-center gap-2">
                     {gfType === "circle" ? (
-                      <Circle className="h-4 w-4 text-blue-500 shrink-0" />
+                      <Circle className="h-4 w-4 text-primary shrink-0" />
                     ) : (
-                      <Pentagon className="h-4 w-4 text-violet-500 shrink-0" />
+                      <Pentagon className="h-4 w-4 text-primary shrink-0" />
                     )}
                     <span className="text-sm font-medium truncate">{gf.name}</span>
                   </div>
                   <div className="flex items-center gap-1 mt-1 pl-6">
                     <Badge variant="outline" className="text-[10px]">{gfType}</Badge>
                     {((gf as any).is_active ?? gf.is_active) && (
-                      <Badge variant="outline" className="text-[10px] text-green-600">Active</Badge>
+                      <Badge variant="outline" className="text-[10px] text-success-foreground">Active</Badge>
                     )}
                     <span className="text-[10px] text-muted-foreground ml-auto">
                       {assignedCount} vehicles

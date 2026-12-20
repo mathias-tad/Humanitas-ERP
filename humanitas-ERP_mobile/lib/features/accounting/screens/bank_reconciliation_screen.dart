@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/accounting_models.dart' show formatEtb;
@@ -58,8 +58,8 @@ class _BankTabState extends ConsumerState<BankTab> {
               const Text('Statements', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               statements.when(
-                loading: () => const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
-                error: (e, _) => Text(e.toString(), style: const TextStyle(color: AppColors.error)),
+                loading: () => Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+                error: (e, _) => Text(e.toString(), style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 data: (rows) => rows.isEmpty
                     ? const Padding(
                         padding: EdgeInsets.all(16),
@@ -154,7 +154,7 @@ class _BankStatementScreenState extends ConsumerState<BankStatementScreen> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -219,7 +219,7 @@ class _BankStatementScreenState extends ConsumerState<BankStatementScreen> {
             ),
             for (final l in s.lines)
               Card(
-                color: l.needsReview ? AppColors.error.withValues(alpha: 0.08) : null,
+                color: l.needsReview ? Theme.of(context).colorScheme.error.withValues(alpha: 0.08) : null,
                 child: ListTile(
                   title: Text(l.label, maxLines: 2, overflow: TextOverflow.ellipsis),
                   subtitle: Text([l.date, if (l.ref != null) l.ref!, if (l.partner != null) l.partner!].join(' · ')),
@@ -229,11 +229,11 @@ class _BankStatementScreenState extends ConsumerState<BankStatementScreen> {
                     children: [
                       Text(
                         formatEtb(l.amount),
-                        style: TextStyle(fontWeight: FontWeight.w700, color: l.amount < 0 ? AppColors.error : AppColors.success),
+                        style: TextStyle(fontWeight: FontWeight.w700, color: l.amount < 0 ? Theme.of(context).colorScheme.error : AppColors.success),
                       ),
                       Text(
                         l.needsReview ? 'Entry reversed: redo' : l.reconciled ? 'Matched' : 'To match',
-                        style: TextStyle(fontSize: 11, color: l.needsReview ? AppColors.error : l.reconciled ? AppColors.success : AppColors.warning),
+                        style: TextStyle(fontSize: 11, color: l.needsReview ? Theme.of(context).colorScheme.error : l.reconciled ? AppColors.success : AppColors.warning),
                       ),
                     ],
                   ),
@@ -314,7 +314,7 @@ class _BankMatchSheetState extends ConsumerState<BankMatchSheet> {
               ),
               Expanded(
                 child: _error != null
-                    ? Center(child: Text(_error!, style: const TextStyle(color: AppColors.error)))
+                    ? Center(child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)))
                     : _list == null
                         ? const Center(child: CircularProgressIndicator())
                         : _list!.isEmpty

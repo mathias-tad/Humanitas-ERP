@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import 'payslips_screen.dart';
 import 'loans_screen.dart';
 import 'per_diem_screen.dart';
@@ -10,8 +10,6 @@ class FinanceHubScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Payroll & Finance'),
@@ -77,7 +75,7 @@ class FinanceHubScreen extends StatelessWidget {
               subtitle: 'View monthly payslip statements & breakdown',
               icon: Icons.receipt_long_rounded,
               color: Theme.of(context).colorScheme.primary,
-              isDark: isDark,
+
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const PayslipsScreen()),
               ),
@@ -89,7 +87,7 @@ class FinanceHubScreen extends StatelessWidget {
               subtitle: 'Check active loans, repayment status & request loans',
               icon: Icons.account_balance_rounded,
               color: Theme.of(context).colorScheme.secondary,
-              isDark: isDark,
+
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const LoansScreen()),
               ),
@@ -101,7 +99,7 @@ class FinanceHubScreen extends StatelessWidget {
               subtitle: 'Select claim option, upload receipt & track review',
               icon: Icons.card_travel_rounded,
               color: AppColors.warning,
-              isDark: isDark,
+
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const PerDiemScreen()),
               ),
@@ -118,7 +116,6 @@ class _HubTile extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final Color color;
-  final bool isDark;
   final VoidCallback onTap;
 
   const _HubTile({
@@ -126,7 +123,6 @@ class _HubTile extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     required this.color,
-    required this.isDark,
     required this.onTap,
   });
 
@@ -156,18 +152,18 @@ class _HubTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 4),
+                    SizedBox(height: 4),
                     Text(
                       subtitle,
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+              Icon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ],
           ),
         ),

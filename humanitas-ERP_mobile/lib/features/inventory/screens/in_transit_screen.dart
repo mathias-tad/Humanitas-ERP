@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/scanner/scanner_settings.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
@@ -97,7 +96,7 @@ class _InTransitScreenState extends ConsumerState<InTransitScreen> {
                 const SizedBox(width: 8),
                 _Tile(label: 'Not expected', value: t.unclaimed == 0 ? '0' : t.unclaimed.toStringAsFixed(t.unclaimed == t.unclaimed.roundToDouble() ? 0 : 2), warn: t.unclaimed > 0),
               ]),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               Text('Shipments to receive', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 4),
               if (t.shipments.isEmpty)
@@ -108,7 +107,7 @@ class _InTransitScreenState extends ConsumerState<InTransitScreen> {
               for (final s in t.shipments)
                 Card(
                   child: ListTile(
-                    leading: Icon(Icons.local_shipping_outlined, color: s.overdue ? AppColors.error : Theme.of(context).colorScheme.primary),
+                    leading: Icon(Icons.local_shipping_outlined, color: s.overdue ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.primary),
                     title: Text(s.name),
                     subtitle: Text('${s.route}\n${s.summary}${s.origin != null ? ' · shipped by ${s.origin}' : ''}'),
                     isThreeLine: true,
@@ -121,7 +120,7 @@ class _InTransitScreenState extends ConsumerState<InTransitScreen> {
                     },
                   ),
                 ),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               Text('Held in transit', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 4),
               if (t.stock.isEmpty)
@@ -138,8 +137,8 @@ class _InTransitScreenState extends ConsumerState<InTransitScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(r.quantityText, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      if (r.unclaimed > 0) Text('${r.unclaimedText} not expected', style: const TextStyle(fontSize: 11, color: AppColors.error)),
+                      Text(r.quantityText, style: TextStyle(fontWeight: FontWeight.w600)),
+                      if (r.unclaimed > 0) Text('${r.unclaimedText} not expected', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.error)),
                     ],
                   ),
                 ),
@@ -166,7 +165,7 @@ class _Tile extends StatelessWidget {
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: warn ? AppColors.error : Theme.of(context).dividerColor),
+            border: Border.all(color: warn ? Theme.of(context).colorScheme.error : Theme.of(context).dividerColor),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

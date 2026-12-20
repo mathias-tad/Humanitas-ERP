@@ -300,8 +300,8 @@ export function ChatDetailView({ conversation, currentUserId, onBack }: ChatDeta
                                 <Avatar className="w-20 h-20 border-2 border-primary/20 shadow-md">
                                     {resolvedAvatarUrl && <AvatarImage src={resolvedAvatarUrl} alt={conversation.name || 'avatar'} className="object-cover" />}
                                     <AvatarFallback className={`text-2xl font-bold ${
-                                        isChannel ? 'bg-purple-500/10 text-purple-600' :
-                                        isGroup ? 'bg-green-500/10 text-green-600' :
+                                        isChannel ? 'bg-primary/10 text-primary' :
+                                        isGroup ? 'bg-success/10 text-success-foreground' :
                                         'bg-primary/10 text-primary'
                                     }`}>
                                         {conversation.name?.[0] || 'C'}
@@ -327,8 +327,8 @@ export function ChatDetailView({ conversation, currentUserId, onBack }: ChatDeta
                                 </button>
                             ) : (
                                 <span className="absolute bottom-0 right-0 p-1.5 rounded-full bg-background border shadow-xs pointer-events-none">
-                                    {isChannel ? <Megaphone className="w-3.5 h-3.5 text-purple-600" /> :
-                                     isGroup ? <Users className="w-3.5 h-3.5 text-green-600" /> :
+                                    {isChannel ? <Megaphone className="w-3.5 h-3.5 text-primary" /> :
+                                     isGroup ? <Users className="w-3.5 h-3.5 text-success-foreground" /> :
                                      <User className="w-3.5 h-3.5 text-primary" />}
                                 </span>
                             )}
@@ -363,7 +363,7 @@ export function ChatDetailView({ conversation, currentUserId, onBack }: ChatDeta
                                     className="text-xs resize-none"
                                 />
                                 {isChannel && (
-                                    <div className="flex items-center space-x-2 border p-2.5 rounded-md bg-purple-500/5 text-left">
+                                    <div className="flex items-center space-x-2 border p-2.5 rounded-md bg-primary/5 text-left">
                                         <Checkbox
                                             id="editOnlyAdmins"
                                             checked={onlyAdminsCanPost}
@@ -502,7 +502,7 @@ export function ChatDetailView({ conversation, currentUserId, onBack }: ChatDeta
                                                         <Button
                                                             variant="ghost"
                                                             size="icon"
-                                                            className={`h-7 w-7 ${p.isAdmin ? 'text-amber-600 hover:text-amber-700' : 'text-muted-foreground hover:text-primary'}`}
+                                                            className={`h-7 w-7 ${p.isAdmin ? 'text-warning-foreground hover:text-warning-foreground' : 'text-muted-foreground hover:text-primary'}`}
                                                             onClick={() => handleToggleAdminRole(p.userId, !!p.isAdmin)}
                                                             title={p.isAdmin ? "Dismiss as Admin" : "Make Admin"}
                                                         >

@@ -212,15 +212,15 @@ const getStatusColor = (status: string) => {
 
     case "Late":
 
-      return "bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20";
+      return "bg-warning/10 text-warning-foreground dark:text-warning-foreground border border-warning/20";
 
     case "Early Leave":
 
-      return "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20";
+      return "bg-warning/10 text-warning-foreground dark:text-warning-foreground border border-warning/20";
 
     case "Half Day":
 
-      return "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20";
+      return "bg-warning/10 text-warning-foreground dark:text-warning-foreground border border-warning/20";
 
     case "Day Off":
 
@@ -1246,7 +1246,7 @@ export default function Attendance() {
 
       icon: Users,
 
-      color: "text-blue-600",
+      color: "text-primary",
 
       bg: "bg-primary/20",
 
@@ -1260,9 +1260,9 @@ export default function Attendance() {
 
       icon: CheckCircle2,
 
-      color: "text-green-600",
+      color: "text-success-foreground",
 
-      bg: "bg-green-100",
+      bg: "bg-success-surface",
 
     },
 
@@ -1274,9 +1274,9 @@ export default function Attendance() {
 
       icon: XCircle,
 
-      color: "text-red-600",
+      color: "text-destructive",
 
-      bg: "bg-red-100",
+      bg: "bg-destructive-surface",
 
     },
 
@@ -1288,9 +1288,9 @@ export default function Attendance() {
 
       icon: AlertCircle,
 
-      color: "text-orange-600",
+      color: "text-warning-foreground",
 
-      bg: "bg-orange-100",
+      bg: "bg-warning-surface",
 
     },
 
@@ -1532,7 +1532,7 @@ export default function Attendance() {
 
       <div className="flex items-center justify-center min-h-[400px]">
 
-        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
 
       </div>
 
@@ -1552,7 +1552,7 @@ export default function Attendance() {
 
           <h1 className="text-2xl font-bold text-foreground">Attendance Management</h1>
 
-          <p className="text-gray-500 mt-1">Track employee attendance and manage shifts</p>
+          <p className="text-muted-foreground mt-1">Track employee attendance and manage shifts</p>
 
         </div>
 
@@ -1566,7 +1566,7 @@ export default function Attendance() {
 
             onClick={() => setIsLiveMode(!isLiveMode)}
 
-            className={isLiveMode ? "bg-green-600 hover:bg-green-700 text-white" : ""}
+            className={isLiveMode ? "bg-success hover:bg-success/90 text-white" : ""}
 
           >
 
@@ -1590,7 +1590,7 @@ export default function Attendance() {
 
               <>
 
-                <span className="h-2 w-2 mr-2 rounded-full bg-gray-400"></span>
+                <span className="h-2 w-2 mr-2 rounded-full bg-muted-foreground"></span>
 
                 Go Live
 
@@ -1612,7 +1612,7 @@ export default function Attendance() {
 
               onClick={() => window.open('/attendance/qr-display', '_blank')}
 
-              className="bg-green-600 hover:bg-green-700"
+              className="bg-success hover:bg-success/90"
 
             >
 
@@ -1629,9 +1629,9 @@ export default function Attendance() {
             <Button
               variant="outline"
               onClick={() => navigate('/attendance/overtime-monitor')}
-              className="border-amber-300 dark:border-amber-900/50 hover:bg-amber-50 dark:hover:bg-amber-950/20 text-amber-700 dark:text-amber-400"
+              className="border-warning/40 dark:border-warning/50 hover:bg-warning-surface dark:hover:bg-warning/20 text-warning-foreground dark:text-warning-foreground"
             >
-              <Zap className="h-4 w-4 mr-2 text-amber-600 dark:text-amber-400" />
+              <Zap className="h-4 w-4 mr-2 text-warning-foreground dark:text-warning-foreground" />
               Live OT Monitor
             </Button>
           )}
@@ -1676,7 +1676,7 @@ export default function Attendance() {
             <Button
               variant="outline"
               onClick={() => setIsImportOfflineLogsOpen(true)}
-              className="border-indigo-300 dark:border-indigo-900/50 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 text-indigo-700 dark:text-indigo-300"
+              className="border-primary/30 hover:bg-primary/10 text-primary"
             >
               <HardDrive className="h-4 w-4 mr-2" />
               Import Offline Logs
@@ -1930,9 +1930,9 @@ export default function Attendance() {
 
                   presenceFilter === 'late'
 
-                    ? 'bg-amber-600 text-white border-amber-600'
+                    ? 'bg-warning text-white border-warning'
 
-                    : 'bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800'
+                    : 'bg-warning-surface dark:bg-warning/20 text-warning-foreground dark:text-warning-foreground border-warning/30'
 
                 }`}
 
@@ -1974,9 +1974,9 @@ export default function Attendance() {
 
                   presenceFilter === 'excused'
 
-                    ? 'bg-primary text-primary-foreground border-indigo-600'
+                    ? 'bg-primary text-primary-foreground border-primary'
 
-                    : 'bg-indigo-50 dark:bg-indigo-950/20 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800'
+                    : 'bg-primary/10 text-primary dark:text-primary/80 border-primary/20'
 
                 }`}
 
@@ -2076,7 +2076,7 @@ export default function Attendance() {
 
                 <div className="flex items-center gap-2 flex-1 min-w-[220px]">
 
-                  <Search className="h-4 w-4 text-gray-400" />
+                  <Search className="h-4 w-4 text-muted-foreground" />
 
                   <Input
 
@@ -2134,7 +2134,7 @@ export default function Attendance() {
 
                   <div className="flex items-center gap-2">
 
-                    <Calendar className="h-4 w-4 text-gray-400" />
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
 
                     <DateInput
 
@@ -2158,7 +2158,7 @@ export default function Attendance() {
 
                   <div className="flex items-center gap-2">
 
-                    <Calendar className="h-4 w-4 text-gray-400" />
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
 
                     <DateInput
 
@@ -2412,7 +2412,7 @@ export default function Attendance() {
 
             <Table>
 
-              <TableHeader>
+              <TableHeader className="erp-table-header">
 
                 <TableRow>
 
@@ -2460,7 +2460,7 @@ export default function Attendance() {
 
                   <TableRow>
 
-                    <TableCell colSpan={10} className="text-center py-8 text-gray-500">
+                    <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
 
                       No attendance records found for this date
 
@@ -2472,7 +2472,7 @@ export default function Attendance() {
 
                   filteredRecords.map((record) => (
 
-                    <TableRow key={record.id} className={selectedRecordIds.includes(record.id) ? "bg-muted/40" : ""}>
+                    <TableRow key={record.id} className={`erp-table-row ${selectedRecordIds.includes(record.id) ? "bg-muted/40" : ""}`}>
 
                       <TableCell>
 
@@ -2504,7 +2504,7 @@ export default function Attendance() {
 
                                   <TooltipTrigger asChild>
 
-                                    <Badge variant="outline" className="text-[10px] h-4 px-1 border-amber-500 text-amber-600 cursor-help">Edited</Badge>
+                                    <Badge variant="outline" className="text-[10px] h-4 px-1 border-warning text-warning-foreground cursor-help">Edited</Badge>
 
                                   </TooltipTrigger>
 
@@ -2532,7 +2532,7 @@ export default function Attendance() {
 
                           </p>
 
-                          <p className="text-sm text-gray-500">{record.department}</p>
+                          <p className="text-sm text-muted-foreground">{record.department}</p>
 
                         </div>
 
@@ -2540,7 +2540,7 @@ export default function Attendance() {
 
                       <TableCell>
 
-                        <Badge className={record.shift_color || "bg-gray-500"}>
+                        <Badge className={record.shift_color || "bg-muted-foreground"}>
 
                           {record.shift_name || "No Shift"}
 
@@ -2584,17 +2584,17 @@ export default function Attendance() {
                             </Badge>
                           )}
                           {record.missed_punch_type === 'missed_out' && (
-                            <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300">
+                            <Badge variant="outline" className="text-[10px] bg-warning-surface text-warning-foreground border-warning/40 dark:bg-warning/40 dark:text-warning-foreground/70">
                               Missed Clock-Out
                             </Badge>
                           )}
                           {record.is_overnight && (
-                            <Badge variant="outline" className="text-[10px] bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950/40 dark:text-indigo-300">
+                            <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/30">
                               Overnight
                             </Badge>
                           )}
                           {record.auto_closed_at && (
-                            <Badge variant="outline" className="text-[10px] bg-gray-50 text-gray-600 border-gray-300 dark:bg-gray-800 dark:text-gray-300" title={`Auto-closed at midnight (0 OT)`}>
+                            <Badge variant="outline" className="text-[10px] bg-muted text-muted-foreground border-border dark:bg-foreground dark:text-muted-foreground" title={`Auto-closed at midnight (0 OT)`}>
                               Auto-Closed (0 OT)
                             </Badge>
                           )}
@@ -2607,7 +2607,7 @@ export default function Attendance() {
 
                         {record.clock_method === 'biometric' ? (
 
-                          <Badge variant="outline" className="gap-1 font-mono text-[11px] bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-200">
+                          <Badge variant="outline" className="gap-1 font-mono text-[11px] bg-primary/10 text-primary dark:text-primary/70 border-primary/20">
 
                             <Fingerprint className="h-3 w-3" />
 
@@ -2617,7 +2617,7 @@ export default function Attendance() {
 
                         ) : record.clock_method === 'qr_code' || record.clock_method === 'qr' ? (
 
-                          <Badge variant="outline" className="gap-1 font-mono text-[11px] bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-200">
+                          <Badge variant="outline" className="gap-1 font-mono text-[11px] bg-primary/10 text-primary dark:text-primary/70 border-primary/20">
 
                             <QrCode className="h-3 w-3" />
 
@@ -2639,7 +2639,7 @@ export default function Attendance() {
 
                       <TableCell>{formatWorkHours(record.work_hours)}</TableCell>
 
-                      <TableCell className="text-sm text-gray-500">{record.remarks || "-"}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{record.remarks || "-"}</TableCell>
 
                       <TableCell>
 
@@ -2657,7 +2657,7 @@ export default function Attendance() {
 
                                   variant="ghost"
 
-                                  className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-50"
+                                  className="h-8 w-8 text-success-foreground hover:text-success-foreground hover:bg-success-surface"
 
                                   onClick={() => handleStatusAction(record, 'Approve')}
 
@@ -2687,7 +2687,7 @@ export default function Attendance() {
 
                                   variant="ghost"
 
-                                  className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                  className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive-surface"
 
                                   onClick={() => handleStatusAction(record, 'Reject')}
 
@@ -2856,7 +2856,7 @@ export default function Attendance() {
 
               <Table>
 
-                <TableHeader>
+                <TableHeader className="erp-table-header">
 
                   <TableRow>
 
@@ -2878,7 +2878,7 @@ export default function Attendance() {
 
                   {filteredAssignmentUsers.map((user) => (
 
-                    <TableRow key={user.id}>
+                    <TableRow key={user.id} className="erp-table-row">
 
                       <TableCell>
 
@@ -2900,7 +2900,7 @@ export default function Attendance() {
 
                             <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
 
-                              <span className="text-blue-600 font-semibold text-xs">
+                              <span className="text-primary font-semibold text-xs">
 
                                 {user.full_name?.split(" ").map((n) => n[0]).join("").toUpperCase()}
 
@@ -2914,7 +2914,7 @@ export default function Attendance() {
 
                             <p className="font-medium">{user.full_name}</p>
 
-                            <p className="text-xs text-gray-500">{user.email}</p>
+                            <p className="text-xs text-muted-foreground">{user.email}</p>
 
                           </div>
 
@@ -2932,7 +2932,7 @@ export default function Attendance() {
 
                         ) : (
 
-                          <span className="text-gray-400 italic">Not assigned</span>
+                          <span className="text-muted-foreground italic">Not assigned</span>
 
                         )}
 
@@ -2958,7 +2958,7 @@ export default function Attendance() {
 
                             <Button variant="ghost" size="sm" onClick={() => handleRemoveAssignment(user.id)}>
 
-                              <Trash2 className="h-4 w-4 text-red-500" />
+                              <Trash2 className="h-4 w-4 text-destructive" />
 
                             </Button>
 
@@ -2996,7 +2996,7 @@ export default function Attendance() {
 
                 <CardTitle>Registered Devices</CardTitle>
 
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-muted-foreground">
 
                   Manage employee devices for QR-based attendance
 
@@ -3010,7 +3010,7 @@ export default function Attendance() {
 
               <Table>
 
-                <TableHeader>
+                <TableHeader className="erp-table-header">
 
                   <TableRow>
 
@@ -3036,7 +3036,7 @@ export default function Attendance() {
 
                     <TableRow>
 
-                      <TableCell colSpan={6} className="text-center py-8 text-gray-500">
+                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
 
                         No devices registered yet
 
@@ -3048,7 +3048,7 @@ export default function Attendance() {
 
                     devices.map((device) => (
 
-                      <TableRow key={device.id}>
+                      <TableRow key={device.id} className="erp-table-row">
 
                         <TableCell>
 
@@ -3056,7 +3056,7 @@ export default function Attendance() {
 
                             <p className="font-medium">{device.full_name}</p>
 
-                            <p className="text-sm text-gray-500">{device.email}</p>
+                            <p className="text-sm text-muted-foreground">{device.email}</p>
 
                           </div>
 
@@ -3068,7 +3068,7 @@ export default function Attendance() {
 
                             <p className="font-medium">{device.device_name}</p>
 
-                            <p className="text-sm text-gray-500">{device.device_type}</p>
+                            <p className="text-sm text-muted-foreground">{device.device_type}</p>
 
                           </div>
 
@@ -3076,7 +3076,7 @@ export default function Attendance() {
 
                         <TableCell>
 
-                          <code className="text-xs bg-gray-100 px-2 py-1 rounded">
+                          <code className="text-xs bg-muted px-2 py-1 rounded">
 
                             {device.device_id}
 
@@ -3084,7 +3084,7 @@ export default function Attendance() {
 
                         </TableCell>
 
-                        <TableCell className="text-sm text-gray-500">
+                        <TableCell className="text-sm text-muted-foreground">
 
                           {new Date(device.registered_at).toLocaleDateString()}
 
@@ -3094,11 +3094,11 @@ export default function Attendance() {
 
                           {device.approved_at ? (
 
-                            <Badge className="bg-green-100 text-green-800">Approved</Badge>
+                            <Badge className="bg-success-surface text-success-foreground">Approved</Badge>
 
                           ) : (
 
-                            <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>
+                            <Badge className="bg-warning-surface text-warning-foreground">Pending</Badge>
 
                           )}
 
@@ -3118,7 +3118,7 @@ export default function Attendance() {
 
                                 onClick={() => handleApproveDevice(device.id)}
 
-                                className="text-green-600"
+                                className="text-success-foreground"
 
                               >
 
@@ -3138,7 +3138,7 @@ export default function Attendance() {
 
                               onClick={() => handleRejectDevice(device.id)}
 
-                              className="text-red-600"
+                              className="text-destructive"
 
                               title="Remove device (allows user to register a new one)"
 
@@ -3180,13 +3180,13 @@ export default function Attendance() {
 
             <CardContent>
 
-              <ol className="list-decimal list-inside space-y-2 text-gray-600">
+              <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
 
                 <li>Employee goes to <strong>My Attendance → Clock In/Out</strong></li>
 
                 <li>Employee clicks <strong>"Register Device"</strong> on their phone/computer</li>
 
-                <li>Device appears here with <Badge className="bg-yellow-100 text-yellow-800 mx-1">Pending</Badge> status</li>
+                <li>Device appears here with <Badge className="bg-warning-surface text-warning-foreground mx-1">Pending</Badge> status</li>
 
                 <li>Admin clicks <strong>"Approve"</strong> to allow the device</li>
 
@@ -3218,7 +3218,7 @@ export default function Attendance() {
 
                 <CardTitle>Allowed Networks</CardTitle>
 
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-muted-foreground">
 
                   Configure which networks can access attendance clock in/out
 
@@ -3274,7 +3274,7 @@ export default function Attendance() {
 
               {/* Add Network Form */}
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 bg-gray-50 rounded-lg">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 bg-muted rounded-lg">
 
                 <div>
 
@@ -3344,7 +3344,7 @@ export default function Attendance() {
 
               <Table>
 
-                <TableHeader>
+                <TableHeader className="erp-table-header">
 
                   <TableRow>
 
@@ -3370,7 +3370,7 @@ export default function Attendance() {
 
                     <TableRow>
 
-                      <TableCell colSpan={6} className="text-center py-8 text-gray-500">
+                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
 
                         No networks configured. All networks are currently allowed.
 
@@ -3382,13 +3382,13 @@ export default function Attendance() {
 
                     networks.map((network) => (
 
-                      <TableRow key={network.id}>
+                      <TableRow key={network.id} className="erp-table-row">
 
                         <TableCell className="font-medium">{network.name}</TableCell>
 
                         <TableCell>
 
-                          <code className="bg-gray-100 px-2 py-1 rounded text-sm">
+                          <code className="bg-muted px-2 py-1 rounded text-sm">
 
                             {network.ip_address}
 
@@ -3398,7 +3398,7 @@ export default function Attendance() {
 
                         <TableCell>
 
-                          <code className="bg-gray-100 px-2 py-1 rounded text-sm">
+                          <code className="bg-muted px-2 py-1 rounded text-sm">
 
                             {network.subnet_mask}
 
@@ -3406,9 +3406,9 @@ export default function Attendance() {
 
                         </TableCell>
 
-                        <TableCell className="text-gray-500">{network.description || '-'}</TableCell>
+                        <TableCell className="text-muted-foreground">{network.description || '-'}</TableCell>
 
-                        <TableCell className="text-sm text-gray-500">
+                        <TableCell className="text-sm text-muted-foreground">
 
                           {new Date(network.created_at).toLocaleDateString()}
 
@@ -3424,7 +3424,7 @@ export default function Attendance() {
 
                             onClick={() => handleRemoveNetwork(network.id)}
 
-                            className="text-red-600"
+                            className="text-destructive"
 
                           >
 
@@ -3460,7 +3460,7 @@ export default function Attendance() {
 
             <CardContent>
 
-              <ol className="list-decimal list-inside space-y-2 text-gray-600">
+              <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
 
                 <li>Add your office network IP address or range above</li>
 
@@ -3520,7 +3520,7 @@ export default function Attendance() {
 
             <div className="space-y-4">
 
-              <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+              <div className="flex items-center gap-3 p-3 bg-muted rounded-lg">
 
                 {selectedUser.avatar_url ? (
 
@@ -3538,7 +3538,7 @@ export default function Attendance() {
 
                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
 
-                    <span className="text-blue-600 font-semibold">
+                    <span className="text-primary font-semibold">
 
                       {selectedUser.full_name?.split(" ").map((n) => n[0]).join("").toUpperCase()}
 
@@ -3552,7 +3552,7 @@ export default function Attendance() {
 
                   <p className="font-medium">{selectedUser.full_name}</p>
 
-                  <p className="text-sm text-gray-500">{selectedUser.department}</p>
+                  <p className="text-sm text-muted-foreground">{selectedUser.department}</p>
 
                 </div>
 
@@ -3650,7 +3650,7 @@ export default function Attendance() {
 
                     id="modal_auto_rotate_dayoff"
 
-                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
+                    className="h-4 w-4 rounded border-border text-primary focus:ring-primary cursor-pointer"
 
                     checked={assignmentData.auto_rotate_dayoff}
 
@@ -3774,11 +3774,11 @@ export default function Attendance() {
 
               <div>
 
-                <p className="text-sm text-gray-500">Employee</p>
+                <p className="text-sm text-muted-foreground">Employee</p>
 
                 <p className="font-medium">{selectedRecord.full_name}</p>
 
-                <p className="text-sm text-gray-500">{selectedRecord.date}</p>
+                <p className="text-sm text-muted-foreground">{selectedRecord.date}</p>
 
               </div>
 
@@ -3984,7 +3984,7 @@ export default function Attendance() {
 
               disabled={isCorrecting}
 
-              className={selectedAction === 'Approve' ? 'bg-green-600 hover:bg-green-700' : ''}
+              className={selectedAction === 'Approve' ? 'bg-success hover:bg-success/90' : ''}
 
             >
 

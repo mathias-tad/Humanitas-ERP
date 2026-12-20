@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/conversation_model.dart';
 import '../../../core/widgets/full_screen_avatar_viewer.dart';
 import '../providers/messaging_provider.dart';
@@ -52,7 +52,7 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
         } catch (e) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Failed to update group photo: ${e.toString().replaceAll("Exception: ", "")}'), backgroundColor: AppColors.error),
+              SnackBar(content: Text('Failed to update group photo: ${e.toString().replaceAll("Exception: ", "")}'), backgroundColor: Theme.of(context).colorScheme.error),
             );
           }
         }
@@ -73,7 +73,7 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to remove group photo: ${e.toString().replaceAll("Exception: ", "")}'), backgroundColor: AppColors.error),
+          SnackBar(content: Text('Failed to remove group photo: ${e.toString().replaceAll("Exception: ", "")}'), backgroundColor: Theme.of(context).colorScheme.error),
         );
       }
     }
@@ -81,7 +81,7 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+
 
     return Scaffold(
       appBar: AppBar(
@@ -147,7 +147,7 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white, width: 1.5),
                         ),
-                        child: const Icon(Icons.camera_alt, size: 14, color: Color(0xFF1A1200)),
+                        child: Icon(Icons.camera_alt, size: 14, color: Theme.of(context).colorScheme.onPrimary),
                       ),
                     ),
                   ),
@@ -155,24 +155,24 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
             ),
             const SizedBox(height: 12),
             Text(_conv.displayName, style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               '${_conv.memberCount} ${_conv.isChannel ? "subscribers" : "members"}',
-              style: GoogleFonts.inter(color: isDark ? Colors.white54 : Colors.black54),
+              style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             if (_conv.description != null && _conv.description!.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Text(
                   _conv.description!,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(fontSize: 14, color: isDark ? Colors.white70 : Colors.black87),
+                  style: GoogleFonts.inter(fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
                 ),
               ),
             ],
-            const SizedBox(height: 24),
-            const Divider(height: 1),
+            SizedBox(height: 24),
+            Divider(height: 1),
             if (_conv.isAdmin)
               ListTile(
                 leading: Icon(Icons.person_add_rounded, color: Theme.of(context).colorScheme.primary),
@@ -223,7 +223,7 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                     children: [
                       Text(name, style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
                       if (isAdmin) ...[
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
@@ -249,7 +249,7 @@ class _GroupInfoScreenState extends ConsumerState<GroupInfoScreen> {
                           },
                           itemBuilder: (_) => [
                             PopupMenuItem(value: 'admin', child: Text(isAdmin ? 'Remove Admin' : 'Make Admin')),
-                            const PopupMenuItem(value: 'remove', child: Text('Remove from Group', style: TextStyle(color: AppColors.error))),
+                            PopupMenuItem(value: 'remove', child: Text('Remove from Group', style: TextStyle(color: Theme.of(context).colorScheme.error))),
                           ],
                         )
                       : null,

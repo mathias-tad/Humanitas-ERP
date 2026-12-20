@@ -30,29 +30,29 @@ import {
   type PosPayment,
 } from '@/hooks/usePOS';
 
-const STATE_STYLE: Record<OrderState, string> = {
-  draft: 'bg-slate-500/10 text-slate-700 border-slate-500/20',
-  paid: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20',
-  done: 'bg-teal-500/10 text-teal-700 border-teal-500/20',
-  invoiced: 'bg-sky-500/10 text-sky-700 border-sky-500/20',
-  cancelled: 'bg-rose-500/10 text-rose-700 border-rose-500/20',
-  refunded: 'bg-amber-500/10 text-amber-700 border-amber-500/20',
+const STATE_VARIANT: Record<OrderState, 'secondary' | 'success-surface' | 'outline' | 'info-surface' | 'destructive-surface' | 'warning-surface'> = {
+  draft: 'secondary',
+  paid: 'success-surface',
+  done: 'outline',
+  invoiced: 'info-surface',
+  cancelled: 'destructive-surface',
+  refunded: 'warning-surface',
 };
 
 function OrderStateBadge({ state }: { state: OrderState }) {
   const labels: Record<OrderState, string> = { draft: 'Draft', paid: 'Paid', done: 'Done', invoiced: 'Invoiced', cancelled: 'Cancelled', refunded: 'Refunded' };
   const label = labels[state];
-  return <Badge variant="outline" className={STATE_STYLE[state]}>{label}</Badge>;
+  return <Badge variant={STATE_VARIANT[state]}>{label}</Badge>;
 }
 
 function BridgeStatusBadge({ status, label }: { status: string | null; label: string }) {
   if (!status || status === 'na') return null;
-  const styles: Record<string, string> = {
-    done: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20',
-    pending: 'bg-amber-500/10 text-amber-700 border-amber-500/20',
-    failed: 'bg-rose-500/10 text-rose-700 border-rose-500/20',
+  const variants: Record<string, 'success-surface' | 'warning-surface' | 'destructive-surface'> = {
+    done: 'success-surface',
+    pending: 'warning-surface',
+    failed: 'destructive-surface',
   };
-  return <Badge variant="outline" className={styles[status] ?? ''}>{label}: {status}</Badge>;
+  return <Badge variant={variants[status] ?? 'outline'}>{label}: {status}</Badge>;
 }
 
 const datetime = (v: string | null | undefined) => (v ? new Date(v).toLocaleString() : '');
@@ -165,7 +165,7 @@ export default function POSTransactionsPage() {
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Order #</TableHead>
               <TableHead>Date</TableHead>
@@ -194,7 +194,7 @@ export default function POSTransactionsPage() {
               </TableRow>
             )}
             {list.rows.map((o) => (
-              <TableRow key={o.id} className="cursor-pointer" onClick={() => handleRowClick(o)}>
+              <TableRow key={o.id} className="erp-table-row cursor-pointer" onClick={() => handleRowClick(o)}>
                 <TableCell className="font-medium">{o.name}</TableCell>
                 <TableCell>{datetime(o.date_order)}</TableCell>
                 <TableCell>{o.customer_name || '—'}</TableCell>
@@ -287,7 +287,7 @@ function OrderDetailDialog({ orderId, open, onOpenChange }: { orderId: string | 
             <h4 className="font-medium mb-2">Order Lines</h4>
             <div className="rounded-lg border">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>Product</TableHead>
                     <TableHead className="text-right">Qty</TableHead>
@@ -297,7 +297,7 @@ function OrderDetailDialog({ orderId, open, onOpenChange }: { orderId: string | 
                 </TableHeader>
                 <TableBody>
                   {lines.map((line, idx) => (
-                    <TableRow key={idx}>
+                    <TableRow key={idx} className="erp-table-row">
                       <TableCell>{line.product_name}</TableCell>
                       <TableCell className="text-right tabular-nums">{line.quantity}</TableCell>
                       <TableCell className="text-right tabular-nums">{money(line.unit_price)}</TableCell>
@@ -318,7 +318,7 @@ function OrderDetailDialog({ orderId, open, onOpenChange }: { orderId: string | 
               <h4 className="font-medium mb-2">Payments</h4>
               <div className="rounded-lg border">
                 <Table>
-                  <TableHeader>
+                  <TableHeader className="erp-table-header">
                     <TableRow>
                       <TableHead>Method</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
@@ -326,7 +326,7 @@ function OrderDetailDialog({ orderId, open, onOpenChange }: { orderId: string | 
                   </TableHeader>
                   <TableBody>
                     {payments.map((p, idx) => (
-                      <TableRow key={idx}>
+                      <TableRow key={idx} className="erp-table-row">
                         <TableCell>{p.payment_method_name}</TableCell>
                         <TableCell className="text-right font-medium tabular-nums">{money(p.amount)}</TableCell>
                       </TableRow>

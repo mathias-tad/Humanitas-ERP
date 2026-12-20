@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/calendar_event_model.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../providers/calendar_provider.dart';
@@ -50,14 +49,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final selectedDayEvents = state.getEventsForDay(state.selectedDate);
 
     return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.cardDark,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
         elevation: 0,
         title: Text(
           'Unified Calendar',
           style: GoogleFonts.inter(
-            color: AppColors.textPrimaryDark,
+            color: Theme.of(context).colorScheme.onSurface,
             fontWeight: FontWeight.bold,
             fontSize: 18,
           ),
@@ -69,7 +68,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             onPressed: () => notifier.goToToday(),
           ),
           IconButton(
-            icon: const Icon(Icons.filter_list, color: AppColors.textSecondaryDark, size: 20),
+            icon: Icon(Icons.filter_list, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
             tooltip: 'Filter Sources',
             onPressed: () => _showFilterBottomSheet(context, state, notifier),
           ),
@@ -95,7 +94,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           // 7-column Calendar Grid
           _buildCalendarGrid(state, notifier),
 
-          const Divider(color: AppColors.borderDark, height: 1),
+          Divider(color: Theme.of(context).colorScheme.outline, height: 1),
 
           // Selected day events list
           Expanded(
@@ -120,13 +119,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     }).toList();
 
     return Container(
-      color: AppColors.surfaceDark,
+      color: Theme.of(context).colorScheme.surfaceContainer,
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: availableCategories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => SizedBox(width: 8),
         itemBuilder: (context, index) {
           final cat = availableCategories[index];
           final isSelected = state.activeCategory == cat['id'];
@@ -135,17 +134,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: isSelected ? Theme.of(context).colorScheme.primary : AppColors.cardDark,
+                color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isSelected ? Theme.of(context).colorScheme.primary : AppColors.borderDark,
+                  color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline,
                 ),
               ),
               child: Center(
                 child: Text(
                   cat['label']!,
                   style: GoogleFonts.inter(
-                    color: isSelected ? AppColors.backgroundDark : AppColors.textSecondaryDark,
+                    color: isSelected ? Theme.of(context).colorScheme.surface : Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 11,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                   ),
@@ -161,26 +160,26 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   Widget _buildMonthNavigator(String monthTitle, CalendarNotifier notifier) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: AppColors.backgroundDark,
+      color: Theme.of(context).colorScheme.surface,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
             tooltip: 'Previous',
-            icon: const Icon(Icons.chevron_left, color: AppColors.textSecondaryDark),
+            icon: Icon(Icons.chevron_left, color: Theme.of(context).colorScheme.onSurfaceVariant),
             onPressed: () => notifier.prevMonth(),
           ),
           Text(
             monthTitle,
             style: GoogleFonts.inter(
-              color: AppColors.textPrimaryDark,
+              color: Theme.of(context).colorScheme.onSurface,
               fontSize: 16,
               fontWeight: FontWeight.bold,
             ),
           ),
           IconButton(
             tooltip: 'Next',
-            icon: const Icon(Icons.chevron_right, color: AppColors.textSecondaryDark),
+            icon: Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
             onPressed: () => notifier.nextMonth(),
           ),
         ],
@@ -192,7 +191,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      color: AppColors.surfaceDark,
+      color: Theme.of(context).colorScheme.surfaceContainer,
       child: Row(
         children: days.map((d) {
           final isWeekend = d == 'Sun' || d == 'Sat';
@@ -201,7 +200,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               child: Text(
                 d,
                 style: GoogleFonts.inter(
-                  color: isWeekend ? AppColors.textSecondaryDark.withValues(alpha: 0.5) : AppColors.textSecondaryDark,
+                  color: isWeekend ? Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5) : Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
@@ -255,7 +254,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       color: isSelected
                           ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                           : isToday
-                              ? AppColors.surfaceDark
+                              ? Theme.of(context).colorScheme.surfaceContainer
                               : Colors.transparent,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
@@ -282,10 +281,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                               '$dayNum',
                               style: GoogleFonts.inter(
                                 color: isToday
-                                    ? AppColors.backgroundDark
+                                    ? Theme.of(context).colorScheme.surface
                                     : isSelected
                                         ? Theme.of(context).colorScheme.primary
-                                        : AppColors.textPrimaryDark,
+                                        : Theme.of(context).colorScheme.onSurface,
                                 fontSize: 12,
                                 fontWeight: isToday || isSelected ? FontWeight.bold : FontWeight.w500,
                               ),
@@ -340,7 +339,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               Text(
                 dateStr,
                 style: GoogleFonts.inter(
-                  color: AppColors.textPrimaryDark,
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                 ),
@@ -348,7 +347,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               Text(
                 '${events.length} event${events.length == 1 ? '' : 's'}',
                 style: GoogleFonts.inter(
-                  color: AppColors.textSecondaryDark,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 12,
                 ),
               ),
@@ -361,11 +360,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.event_available, color: AppColors.textSecondaryDark.withValues(alpha: 0.4), size: 40),
-                      const SizedBox(height: 8),
+                      Icon(Icons.event_available, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.4), size: 40),
+                      SizedBox(height: 8),
                       Text(
                         'No events for this date',
-                        style: GoogleFonts.inter(color: AppColors.textSecondaryDark, fontSize: 13),
+                        style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                       ),
                     ],
                   ),
@@ -373,7 +372,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               : ListView.separated(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   itemCount: events.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final ev = events[index];
                     return GestureDetector(
@@ -381,13 +380,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.cardDark,
+                          color: Theme.of(context).colorScheme.surfaceContainer,
                           borderRadius: BorderRadius.circular(10),
                           border: Border(
                             left: BorderSide(color: ev.color, width: 4),
-                            top: const BorderSide(color: AppColors.borderDark),
-                            right: const BorderSide(color: AppColors.borderDark),
-                            bottom: const BorderSide(color: AppColors.borderDark),
+                            top: BorderSide(color: Theme.of(context).colorScheme.outline),
+                            right: BorderSide(color: Theme.of(context).colorScheme.outline),
+                            bottom: BorderSide(color: Theme.of(context).colorScheme.outline),
                           ),
                         ),
                         child: Column(
@@ -400,7 +399,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                   child: Text(
                                     ev.title,
                                     style: GoogleFonts.inter(
-                                      color: AppColors.textPrimaryDark,
+                                      color: Theme.of(context).colorScheme.onSurface,
                                       fontSize: 13,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -425,23 +424,23 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 4),
+                            SizedBox(height: 4),
                             Row(
                               children: [
-                                Icon(Icons.access_time, size: 12, color: AppColors.textSecondaryDark),
-                                const SizedBox(width: 4),
+                                Icon(Icons.access_time, size: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                SizedBox(width: 4),
                                 Text(
                                   ev.formattedTime,
-                                  style: GoogleFonts.inter(color: AppColors.textSecondaryDark, fontSize: 11),
+                                  style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11),
                                 ),
                                 if (ev.location != null && ev.location!.isNotEmpty) ...[
-                                  const SizedBox(width: 12),
-                                  Icon(Icons.location_on_outlined, size: 12, color: AppColors.textSecondaryDark),
-                                  const SizedBox(width: 2),
+                                  SizedBox(width: 12),
+                                  Icon(Icons.location_on_outlined, size: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                  SizedBox(width: 2),
                                   Expanded(
                                     child: Text(
                                       ev.location!,
-                                      style: GoogleFonts.inter(color: AppColors.textSecondaryDark, fontSize: 11),
+                                      style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -463,7 +462,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   void _showFilterBottomSheet(BuildContext context, CalendarState state, CalendarNotifier notifier) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.cardDark,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -482,7 +481,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       Text(
                         'Filter Event Sources',
                         style: GoogleFonts.inter(
-                          color: AppColors.textPrimaryDark,
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),
@@ -496,7 +495,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       ),
                     ],
                   ),
-                  const Divider(color: AppColors.borderDark),
+                  Divider(color: Theme.of(context).colorScheme.outline),
                   Expanded(
                     child: ListView.builder(
                       itemCount: state.sources.length,
@@ -507,10 +506,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         final isChecked = state.activeSources.isEmpty || state.activeSources.contains(srcId);
 
                         return CheckboxListTile(
-                          title: Text(label, style: GoogleFonts.inter(color: AppColors.textPrimaryDark, fontSize: 13)),
+                          title: Text(label, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontSize: 13)),
                           value: isChecked,
                           activeColor: Theme.of(context).colorScheme.primary,
-                          checkColor: AppColors.backgroundDark,
+                          checkColor: Theme.of(context).colorScheme.surface,
                           onChanged: (_) {
                             notifier.toggleSource(srcId);
                             setSheetState(() {});
@@ -531,7 +530,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   void _showEventDetailsBottomSheet(BuildContext context, CalendarEventModel ev) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.cardDark,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -560,71 +559,71 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceDark,
+                        color: Theme.of(context).colorScheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         'ALL DAY',
-                        style: GoogleFonts.inter(color: AppColors.textSecondaryDark, fontSize: 9, fontWeight: FontWeight.bold),
+                        style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 9, fontWeight: FontWeight.bold),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Text(
                 ev.title,
                 style: GoogleFonts.inter(
-                  color: AppColors.textPrimaryDark,
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Row(
                 children: [
                   Icon(Icons.schedule, size: 14, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 6),
+                  SizedBox(width: 6),
                   Text(
                     ev.formattedTime,
-                    style: GoogleFonts.inter(color: AppColors.textSecondaryDark, fontSize: 12),
+                    style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                   ),
                 ],
               ),
               if (ev.location != null && ev.location!.isNotEmpty) ...[
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 Row(
                   children: [
-                    Icon(Icons.location_on_outlined, size: 14, color: AppColors.error),
-                    const SizedBox(width: 6),
+                    Icon(Icons.location_on_outlined, size: 14, color: Theme.of(context).colorScheme.error),
+                    SizedBox(width: 6),
                     Text(
                       ev.location!,
-                      style: GoogleFonts.inter(color: AppColors.textSecondaryDark, fontSize: 12),
+                      style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                     ),
                   ],
                 ),
               ],
               if (ev.description != null && ev.description!.isNotEmpty) ...[
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceDark,
+                    color: Theme.of(context).colorScheme.surfaceContainer,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.borderDark),
+                    border: Border.all(color: Theme.of(context).colorScheme.outline),
                   ),
                   child: Text(
                     ev.description!,
-                    style: GoogleFonts.inter(color: AppColors.textPrimaryDark, fontSize: 12, height: 1.4),
+                    style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontSize: 12, height: 1.4),
                   ),
                 ),
               ],
-              const SizedBox(height: 20),
+              SizedBox(height: 20),
               if (ev.source == 'custom')
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.error,
+                      backgroundColor: Theme.of(context).colorScheme.error,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                     icon: const Icon(Icons.delete_outline, size: 18),
@@ -662,7 +661,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardDark,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -684,57 +683,57 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     Text(
                       'Create Calendar Event',
                       style: GoogleFonts.inter(
-                        color: AppColors.textPrimaryDark,
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: 16),
                     TextField(
                       controller: titleController,
-                      style: GoogleFonts.inter(color: AppColors.textPrimaryDark),
-                      decoration: const InputDecoration(
+                      style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface),
+                      decoration: InputDecoration(
                         labelText: 'Event Title *',
-                        labelStyle: TextStyle(color: AppColors.textSecondaryDark),
+                        labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     Row(
                       children: [
                         Checkbox(
                           value: allDay,
                           activeColor: Theme.of(context).colorScheme.primary,
-                          checkColor: AppColors.backgroundDark,
+                          checkColor: Theme.of(context).colorScheme.surface,
                           onChanged: (val) {
                             setModalState(() => allDay = val ?? false);
                           },
                         ),
-                        Text('All Day Event', style: GoogleFonts.inter(color: AppColors.textPrimaryDark, fontSize: 13)),
+                        Text('All Day Event', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface, fontSize: 13)),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     TextField(
                       controller: locController,
-                      style: GoogleFonts.inter(color: AppColors.textPrimaryDark),
-                      decoration: const InputDecoration(
+                      style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface),
+                      decoration: InputDecoration(
                         labelText: 'Location / Link',
-                        labelStyle: TextStyle(color: AppColors.textSecondaryDark),
+                        labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     TextField(
                       controller: descController,
                       maxLines: 3,
-                      style: GoogleFonts.inter(color: AppColors.textPrimaryDark),
-                      decoration: const InputDecoration(
+                      style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface),
+                      decoration: InputDecoration(
                         labelText: 'Description',
-                        labelStyle: TextStyle(color: AppColors.textSecondaryDark),
+                        labelStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: 16),
                     // Color picker
-                    Text('Event Color', style: GoogleFonts.inter(color: AppColors.textSecondaryDark, fontSize: 12)),
-                    const SizedBox(height: 8),
+                    Text('Event Color', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+                    SizedBox(height: 8),
                     Row(
                       children: _presetColors.take(6).map((c) {
                         final isSel = selectedColor == c;
@@ -748,7 +747,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                               shape: BoxShape.circle,
                               color: c,
                               border: Border.all(
-                                color: isSel ? AppColors.textPrimaryDark : Colors.transparent,
+                                color: isSel ? Theme.of(context).colorScheme.onSurface : Colors.transparent,
                                 width: 2,
                               ),
                             ),
@@ -756,13 +755,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         );
                       }).toList(),
                     ),
-                    const SizedBox(height: 24),
+                    SizedBox(height: 24),
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Theme.of(context).colorScheme.primary,
-                          foregroundColor: AppColors.backgroundDark,
+                          foregroundColor: Theme.of(context).colorScheme.surface,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
                         onPressed: () async {

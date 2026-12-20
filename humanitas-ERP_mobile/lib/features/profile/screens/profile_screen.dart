@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/user_model.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/widgets/full_screen_avatar_viewer.dart';
@@ -41,7 +41,7 @@ class ProfileScreen extends ConsumerWidget {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text('Failed to upload photo: ${e.toString().replaceAll("Exception: ", "")}'),
-                backgroundColor: AppColors.error,
+                backgroundColor: Theme.of(context).colorScheme.error,
               ),
             );
           }
@@ -70,7 +70,7 @@ class ProfileScreen extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to remove photo: ${e.toString().replaceAll("Exception: ", "")}'),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -81,8 +81,6 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authUser = ref.watch(authProvider).user;
     final profileAsync = ref.watch(profileProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     final user = profileAsync.asData?.value ?? authUser;
 
     return Scaffold(
@@ -117,10 +115,10 @@ class ProfileScreen extends ConsumerWidget {
                 await ref.read(profileProvider.notifier).fetchProfile();
                 await ref.read(authProvider.notifier).refreshUser();
               },
-              child: _buildProfileContent(context, ref, user, isDark),
+              child: _buildProfileContent(context, ref, user),
             )
           : profileAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => Center(child: CircularProgressIndicator()),
               error: (err, _) {
                 String displayError = 'Failed to load profile. Please try again.';
                 if (err.toString().contains('401')) {
@@ -132,7 +130,7 @@ class ProfileScreen extends ConsumerWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.error_outline, color: AppColors.error, size: 56),
+                        Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 56),
                         const SizedBox(height: 16),
                         Text(
                           displayError,
@@ -155,13 +153,13 @@ class ProfileScreen extends ConsumerWidget {
                   await ref.read(profileProvider.notifier).fetchProfile();
                   await ref.read(authProvider.notifier).refreshUser();
                 },
-                child: _buildProfileContent(context, ref, u, isDark),
+                child: _buildProfileContent(context, ref, u),
               ),
             ),
     );
   }
 
-  Widget _buildProfileContent(BuildContext context, WidgetRef ref, UserModel user, bool isDark) {
+  Widget _buildProfileContent(BuildContext context, WidgetRef ref, UserModel user) {
     final authState = ref.watch(authProvider);
 
     return SingleChildScrollView(
@@ -249,7 +247,7 @@ class ProfileScreen extends ConsumerWidget {
                               shape: BoxShape.circle,
                               border: Border.all(color: Colors.white, width: 1.5),
                             ),
-                            child: const Icon(Icons.camera_alt, size: 14, color: Color(0xFF1A1200)),
+                            child: Icon(Icons.camera_alt, size: 14, color: Theme.of(context).colorScheme.onPrimary),
                           ),
                         ),
                       ),
@@ -263,12 +261,12 @@ class ProfileScreen extends ConsumerWidget {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   Text(
                     user.position ?? 'Employee',
                     style: GoogleFonts.inter(
                       fontSize: 14,
-                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -327,7 +325,7 @@ class ProfileScreen extends ConsumerWidget {
             style: GoogleFonts.inter(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 10),
@@ -367,7 +365,7 @@ class ProfileScreen extends ConsumerWidget {
             style: GoogleFonts.inter(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 10),
@@ -405,7 +403,7 @@ class ProfileScreen extends ConsumerWidget {
             style: GoogleFonts.inter(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 10),
@@ -415,7 +413,7 @@ class ProfileScreen extends ConsumerWidget {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.swap_horiz_outlined, color: Color(0xFF6366F1)),
+                  leading: Icon(Icons.swap_horiz_outlined, color: Theme.of(context).colorScheme.tertiary),
                   title: const Text('Authority Delegations'),
                   subtitle: const Text('Manage on-behalf delegations & acting assignments'),
                   trailing: const Icon(Icons.chevron_right),
@@ -425,7 +423,7 @@ class ProfileScreen extends ConsumerWidget {
                     );
                   },
                 ),
-                const Divider(height: 1, indent: 56),
+                Divider(height: 1, indent: 56),
                 ListTile(
                   leading: Icon(Icons.admin_panel_settings_outlined, color: Theme.of(context).colorScheme.primary),
                   title: const Text('Access Control & Roles'),
@@ -437,7 +435,7 @@ class ProfileScreen extends ConsumerWidget {
                     );
                   },
                 ),
-                const Divider(height: 1, indent: 56),
+                Divider(height: 1, indent: 56),
                 ListTile(
                   leading: Icon(Icons.settings_suggest_outlined, color: Theme.of(context).colorScheme.secondary),
                   title: const Text('System Settings'),
@@ -460,7 +458,7 @@ class ProfileScreen extends ConsumerWidget {
             style: GoogleFonts.inter(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 10),
@@ -480,7 +478,7 @@ class ProfileScreen extends ConsumerWidget {
                     );
                   },
                 ),
-                const Divider(height: 1, indent: 56),
+                Divider(height: 1, indent: 56),
                 ListTile(
                   leading: Icon(Icons.lock_reset_outlined, color: Theme.of(context).colorScheme.secondary),
                   title: const Text('Change Password'),
@@ -494,10 +492,10 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1, indent: 56),
                 const CalendarPreferenceTile(),
-                const Divider(height: 1, indent: 56),
+                Divider(height: 1, indent: 56),
                 ListTile(
-                  leading: const Icon(Icons.logout, color: AppColors.error),
-                  title: const Text('Logout', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+                  leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
+                  title: Text('Logout', style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600)),
                   subtitle: const Text('Sign out of your active HR session'),
                   onTap: () => _confirmLogout(context, ref),
                 ),
@@ -521,7 +519,7 @@ class ProfileScreen extends ConsumerWidget {
         leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
         title: Text(
           title,
-          style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+          style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         subtitle: Text(
           subtitle,
@@ -543,7 +541,7 @@ class ProfileScreen extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             onPressed: () {
               Navigator.of(dialogCtx).pop();
               ref.read(authProvider.notifier).logout();

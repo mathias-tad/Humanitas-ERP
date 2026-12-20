@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../models/company_scope.dart';
 import '../providers/company_scope_provider.dart';
 
@@ -126,8 +125,8 @@ class _ScopePickerSheetState extends State<ScopePickerSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Company and branch', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(noCompanyText, style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+              SizedBox(height: 4),
+              Text(noCompanyText, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
@@ -143,10 +142,10 @@ class _ScopePickerSheetState extends State<ScopePickerSheet> {
                         ),
                     if (branches.length > 1) ...[
                       const Divider(),
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(vertical: 4),
                         child: Text('Branches (nothing ticked: all you may use)',
-                            style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+                            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       ),
                       for (final b in branches)
                         CheckboxListTile(

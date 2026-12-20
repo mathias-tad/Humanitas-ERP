@@ -57,15 +57,15 @@ export function TaskListView({
     const getPriorityColor = (priority: ProjectPriority | string) => {
         switch (priority) {
             case ProjectPriority.HIGH:
-                return "bg-red-100 text-red-800";
+                return "bg-destructive-surface text-destructive";
             case ProjectPriority.MEDIUM:
-                return "bg-orange-100 text-orange-800";
+                return "bg-warning-surface text-warning-foreground";
             case ProjectPriority.LOW:
-                return "bg-gray-100 text-gray-800";
+                return "bg-muted text-foreground";
             case ProjectPriority.CRITICAL:
-                return "bg-red-200 text-red-900";
+                return "bg-destructive-surface text-destructive";
             default:
-                return "bg-gray-100 text-gray-800";
+                return "bg-muted text-foreground";
         }
     };
 
@@ -94,7 +94,7 @@ export function TaskListView({
                     {tasks.map((task) => (
                         <div
                             key={task.id}
-                            className="p-4 hover:bg-gray-50 transition-colors cursor-pointer"
+                            className="p-4 hover:bg-muted transition-colors cursor-pointer"
                             onClick={() => onTaskClick?.(task)}
                         >
                             <div className="flex items-start gap-4">
@@ -109,8 +109,8 @@ export function TaskListView({
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center justify-between">
                                         <h3 className={`font-medium ${task.status === TaskStatus.DONE
-                                            ? "line-through text-gray-400"
-                                            : "text-gray-900"
+                                            ? "line-through text-muted-foreground"
+                                            : "text-foreground"
                                             }`}>
                                             {task.title}
                                         </h3>
@@ -119,8 +119,8 @@ export function TaskListView({
                                             <div onClick={(e) => e.stopPropagation()}>
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
-                                                        <button className="p-1 hover:bg-gray-100 rounded">
-                                                            <MoreVertical className="h-4 w-4 text-gray-400" />
+                                                        <button className="p-1 hover:bg-muted rounded">
+                                                            <MoreVertical className="h-4 w-4 text-muted-foreground" />
                                                         </button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
@@ -132,7 +132,7 @@ export function TaskListView({
                                                         )}
                                                         {onDelete && (
                                                             <DropdownMenuItem
-                                                                className="text-red-600"
+                                                                className="text-destructive"
                                                                 onClick={() => onDelete(task)}
                                                             >
                                                                 <Trash2 className="mr-2 h-4 w-4" />
@@ -145,7 +145,7 @@ export function TaskListView({
                                         )}
                                     </div>
 
-                                    <p className="text-sm text-gray-500 mt-1 line-clamp-2">
+                                    <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
                                         {task.description}
                                     </p>
 
@@ -193,12 +193,12 @@ export function TaskListView({
                                             {task.priority}
                                         </Badge>
 
-                                        <span className="text-xs text-gray-400 flex items-center gap-1">
+                                        <span className="text-xs text-muted-foreground flex items-center gap-1">
                                             <Calendar className="h-3 w-3" />
                                             {task.due_date || 'No due date'}
                                         </span>
 
-                                        <span className="text-xs text-gray-400">
+                                        <span className="text-xs text-muted-foreground">
                                             {task.project?.name || 'Unknown Project'}
                                         </span>
 
@@ -210,14 +210,14 @@ export function TaskListView({
                                             due.setHours(0, 0, 0, 0);
                                             return completed > due;
                                         })() && (
-                                                <Badge variant="outline" className="text-red-700 bg-red-50 border-red-200">
+                                                <Badge variant="outline" className="text-destructive bg-destructive-surface border-destructive/20">
                                                     Late Completion
                                                 </Badge>
                                             )}
 
                                         {/* Assignee Display */}
                                         {task.assignee && (
-                                            <span className="text-xs text-gray-500 flex items-center gap-1 bg-gray-100 px-2 py-0.5 rounded-full">
+                                            <span className="text-xs text-muted-foreground flex items-center gap-1 bg-muted px-2 py-0.5 rounded-full">
                                                 <span className="h-4 w-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[10px] font-medium">
                                                     {task.assignee.full_name?.charAt(0).toUpperCase() || '?'}
                                                 </span>
@@ -230,7 +230,7 @@ export function TaskListView({
                         </div>
                     ))}
                     {tasks.length === 0 && (
-                        <div className="p-8 text-center text-gray-500">
+                        <div className="p-8 text-center text-muted-foreground">
                             {emptyMessage}
                         </div>
                     )}

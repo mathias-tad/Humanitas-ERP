@@ -34,7 +34,7 @@ export default function ContactCategoriesPage() {
       />
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Category</TableHead>
               <TableHead>Price list</TableHead>
@@ -44,7 +44,7 @@ export default function ContactCategoriesPage() {
           </TableHeader>
           <TableBody>
             {(categories.data ?? []).map((c) => (
-              <TableRow key={c.id}>
+              <TableRow key={c.id} className="erp-table-row">
                 <TableCell>
                   <span className="inline-flex items-center gap-2 font-medium"><span className="h-3 w-3 rounded-full" style={{ background: c.color ?? '#94a3b8' }} /> {c.name}</span>
                   {c.description && <div className="text-xs text-muted-foreground">{c.description}</div>}

@@ -90,7 +90,7 @@ export default function BatchDetailPage() {
       {q.isLoading && <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}
       {q.isError && <p className="text-sm text-destructive">{errorMessage(q.error)}</p>}
       {failed.length > 0 && (
-        <div className="no-print rounded-md border border-amber-400 bg-amber-50 p-3 text-sm dark:bg-amber-950/20">
+        <div className="no-print rounded-md border border-warning/80 bg-warning-surface p-3 text-sm dark:bg-warning/20">
           <div className="font-medium">Not done</div>
           <ul className="mt-1 list-disc pl-5">{failed.map((f) => <li key={f.name}><b>{f.name}</b>: {f.message}</li>)}</ul>
         </div>
@@ -104,7 +104,7 @@ export default function BatchDetailPage() {
               <p className="text-xs text-muted-foreground">Everything still to pick for the open transfers, added up per location, product and lot, in walking order.</p>
             </div>
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Location</TableHead>
                   <TableHead>Product</TableHead>
@@ -116,7 +116,7 @@ export default function BatchDetailPage() {
               </TableHeader>
               <TableBody>
                 {b.pick_list.map((r) => (
-                  <TableRow key={`${r.from_location_code}|${r.product_id}|${r.lot_name ?? ''}`}>
+                  <TableRow key={`${r.from_location_code}|${r.product_id}|${r.lot_name ?? ''}`} className="erp-table-row">
                     <TableCell className="font-mono text-xs">{r.from_location_code ?? '—'}</TableCell>
                     <TableCell>{r.product_name}{r.sku ? <span className="ml-1 text-xs text-muted-foreground">{r.sku}</span> : null}</TableCell>
                     <TableCell>{r.lot_name ?? '—'}</TableCell>
@@ -135,7 +135,7 @@ export default function BatchDetailPage() {
           <section aria-label="Transfers" className="no-print rounded-lg border">
             <div className="border-b px-4 py-2"><h2 className="text-sm font-semibold">Transfers</h2></div>
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Transfer</TableHead>
                   <TableHead>Partner / source</TableHead>
@@ -147,7 +147,7 @@ export default function BatchDetailPage() {
               </TableHeader>
               <TableBody>
                 {b.transfers.map((t) => (
-                  <TableRow key={t.id}>
+                  <TableRow key={t.id} className="erp-table-row">
                     <TableCell>
                       <button type="button" className="font-medium text-primary hover:underline"
                         onClick={() => drawer.open({ type: 'transfer', mode: 'edit', id: t.id, title: `Transfer ${t.name}` })}>

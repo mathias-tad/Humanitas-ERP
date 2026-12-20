@@ -135,7 +135,7 @@ export function TaskWorkflowActions({
             <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-xs gap-1 border-orange-200 text-orange-700 bg-orange-50 hover:bg-orange-100 w-full justify-center"
+                className="h-7 text-xs gap-1 border-warning/30 text-warning-foreground bg-warning-surface hover:bg-warning-surface w-full justify-center"
                 onClick={handleUndo}
             >
                 <RotateCcw className="h-3 w-3 animate-spin-slow" /> Undo ({countdown}s)
@@ -154,7 +154,7 @@ export function TaskWorkflowActions({
             <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-xs gap-1 border-blue-200 text-blue-700 hover:bg-blue-50"
+                className="h-7 text-xs gap-1 border-primary/20 text-primary hover:bg-primary/10"
                 onClick={() => handleAction(TaskStatus.IN_PROGRESS)}
                 disabled={loading}
             >
@@ -170,7 +170,7 @@ export function TaskWorkflowActions({
             <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-xs gap-1 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                className="h-7 text-xs gap-1 border-primary/20 text-primary hover:bg-primary/10"
                 onClick={() => handleAction(TaskStatus.IN_REVIEW)}
                 disabled={loading}
             >
@@ -185,7 +185,7 @@ export function TaskWorkflowActions({
             // Only show Claim button if user has permission
             if (!hasReviewPermission) {
                 return (
-                    <span className="flex items-center gap-1 text-xs text-purple-600 font-medium px-2 py-1 bg-purple-50 rounded-full border border-purple-100 opacity-60">
+                    <span className="flex items-center gap-1 text-xs text-primary font-medium px-2 py-1 bg-primary/10 rounded-full border border-primary/20 opacity-60">
                         <Lock className="h-3 w-3" /> Waiting for Reviewer
                     </span>
                 );
@@ -195,7 +195,7 @@ export function TaskWorkflowActions({
                 <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 text-xs gap-1 border-purple-200 text-purple-700 hover:bg-purple-50"
+                    className="h-7 text-xs gap-1 border-primary/20 text-primary hover:bg-primary/10"
                     onClick={onClaim}
                     disabled={loading}
                 >
@@ -221,7 +221,7 @@ export function TaskWorkflowActions({
                             variant="outline"
                             role="combobox"
                             aria-expanded={open}
-                            className="h-7 text-xs px-2 gap-1 border-orange-200 text-orange-700 hover:bg-orange-50 w-auto justify-between"
+                            className="h-7 text-xs px-2 gap-1 border-warning/30 text-warning-foreground hover:bg-warning-surface w-auto justify-between"
                             disabled={loading}
                         >
                             <span className="flex items-center gap-1">
@@ -273,7 +273,7 @@ export function TaskWorkflowActions({
                     <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 text-xs px-2 gap-1 border-red-200 text-red-700 hover:bg-red-50"
+                        className="h-7 text-xs px-2 gap-1 border-destructive/20 text-destructive hover:bg-destructive-surface"
                         onClick={() => setRejectOpen(true)}
                         disabled={loading}
                     >
@@ -282,7 +282,7 @@ export function TaskWorkflowActions({
                     <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 text-xs px-2 gap-1 border-green-200 text-green-700 hover:bg-green-50"
+                        className="h-7 text-xs px-2 gap-1 border-success/30 text-success-foreground hover:bg-success-surface"
                         onClick={() => handleAction(TaskStatus.DONE)}
                         disabled={loading}
                     >
@@ -305,7 +305,7 @@ export function TaskWorkflowActions({
                             <DialogFooter>
                                 <Button variant="outline" onClick={() => setRejectOpen(false)}>Cancel</Button>
                                 <Button
-                                    className="bg-red-600 hover:bg-red-700 text-white"
+                                    className="bg-destructive hover:bg-destructive/90 text-white"
                                     onClick={() => handleAction(TaskStatus.IN_PROGRESS, rejectReason)}
                                     disabled={!rejectReason.trim()}
                                 >
@@ -321,7 +321,7 @@ export function TaskWorkflowActions({
         // Waiting for review - but show reassign for authorized users
         return (
             <div className="flex items-center gap-1">
-                <span className="flex items-center gap-1 text-xs text-purple-600 font-medium px-2 py-1 bg-purple-50 rounded-full border border-purple-100">
+                <span className="flex items-center gap-1 text-xs text-primary font-medium px-2 py-1 bg-primary/10 rounded-full border border-primary/20">
                     <Lock className="h-3 w-3" /> In Review
                 </span>
                 <ReassignButton />
@@ -335,5 +335,5 @@ export function TaskWorkflowActions({
 
 function StatusBadge({ status }: { status: string }) {
     // Simplified badge
-    return <span className="text-xs font-medium px-2 py-1 bg-gray-100 rounded text-gray-700">{status}</span>;
+    return <span className="text-xs font-medium px-2 py-1 bg-muted rounded text-foreground">{status}</span>;
 }

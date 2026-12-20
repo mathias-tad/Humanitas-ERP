@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/crm_models.dart';
 import '../providers/crm_providers.dart';
@@ -92,11 +92,11 @@ class _Details extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        if (!d.isActive) const Text('This deal is archived: hidden from lists.', style: TextStyle(color: AppColors.warning)),
+        if (!d.isActive) Text('This deal is archived: hidden from lists.', style: TextStyle(color: AppColors.warning)),
         Text(d.name, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          CrmTag(dealHealthLabel[health] ?? '', color: dealHealthColor(health)),
+          CrmTag(dealHealthLabel[health] ?? '', color: dealHealthColor(context, health)),
           if (d.stageName != null) CrmTag(d.stageName!, color: Theme.of(context).colorScheme.primary),
           if (d.isStuck && d.isOpen) CrmTag('${d.daysInStage} days in this stage', color: AppColors.warning),
         ]),
@@ -134,7 +134,7 @@ class _Details extends ConsumerWidget {
               ),
             if (d.isOpen)
               OutlinedButton(
-                style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+                style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
                 onPressed: () => showModalBottomSheet<void>(
                   context: context,
                   isScrollControlled: true,
@@ -181,7 +181,7 @@ class _Figure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+        Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 4),
         Text(value, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
       ]);

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/surveys/providers/survey_provider.dart';
 
@@ -45,9 +45,9 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
       case 'pending':
         return Colors.amber;
       case 'closed':
-        return Colors.grey;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
       default:
-        return Colors.grey;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
@@ -73,11 +73,11 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
   Widget _buildKPITile(String title, String value, IconData icon, Color color) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -99,12 +99,12 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Text(
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
+              style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -121,11 +121,11 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.lock_outline, size: 48, color: Colors.grey),
-              const SizedBox(height: 12),
+              Icon(Icons.lock_outline, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              SizedBox(height: 12),
               Text(
                 'You do not have permission to view pulse surveys.',
-                style: GoogleFonts.inter(fontSize: 14, color: Colors.grey.shade700),
+                style: GoogleFonts.inter(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -154,7 +154,7 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
         bottom: TabBar(
           controller: _tabController,
           labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: Colors.grey.shade600,
+          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
           indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: const [
             Tab(text: 'Active Surveys'),
@@ -209,9 +209,9 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.inbox_outlined, size: 48, color: Colors.grey.shade400),
-                const SizedBox(height: 8),
-                Text('No active pulse surveys', style: GoogleFonts.inter(color: Colors.grey.shade600)),
+                Icon(Icons.inbox_outlined, size: 48, color: Theme.of(context).colorScheme.outlineVariant),
+                SizedBox(height: 8),
+                Text('No active pulse surveys', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ],
             ),
           );
@@ -225,15 +225,15 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
           child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: surveys.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => SizedBox(height: 12),
             itemBuilder: (context, index) {
               final survey = surveys[index];
               return Container(
-                padding: const EdgeInsets.all(14),
+                padding: EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.02),
@@ -258,10 +258,10 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
                       ],
                     ),
                     if (survey.description != null && survey.description!.isNotEmpty) ...[
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Text(
                         survey.description!,
-                        style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                        style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -287,10 +287,10 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
                               ],
                             ),
                           ),
-                        const Spacer(),
+                        Spacer(),
                         Text(
                           '${survey.responseCount} responses',
-                          style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
+                          style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -301,8 +301,8 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
           ),
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Error: $e', style: GoogleFonts.inter(color: AppColors.error))),
+      loading: () => Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Error: $e', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error))),
     );
   }
 
@@ -316,9 +316,9 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.assignment_turned_in_outlined, size: 48, color: Colors.grey.shade400),
-                const SizedBox(height: 8),
-                Text('No follow-up action items yet', style: GoogleFonts.inter(color: Colors.grey.shade600)),
+                Icon(Icons.assignment_turned_in_outlined, size: 48, color: Theme.of(context).colorScheme.outlineVariant),
+                SizedBox(height: 8),
+                Text('No follow-up action items yet', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ],
             ),
           );
@@ -332,15 +332,15 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
           child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: actions.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => SizedBox(height: 12),
             itemBuilder: (context, index) {
               final action = actions[index];
               return Container(
-                padding: const EdgeInsets.all(14),
+                padding: EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.02),
@@ -365,19 +365,19 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
                       ],
                     ),
                     if (action.description != null && action.description!.isNotEmpty) ...[
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Text(
                         action.description!,
-                        style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                        style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Row(
                       children: [
                         if (action.assigneeName != null) ...[
-                          Icon(Icons.person_outline, size: 14, color: Colors.grey.shade600),
-                          const SizedBox(width: 4),
-                          Text(action.assigneeName!, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade700)),
+                          Icon(Icons.person_outline, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          SizedBox(width: 4),
+                          Text(action.assigneeName!, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         ],
                         const Spacer(),
                         Container(
@@ -400,8 +400,8 @@ class _SurveysScreenState extends ConsumerState<SurveysScreen> with SingleTicker
           ),
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Error: $e', style: GoogleFonts.inter(color: AppColors.error))),
+      loading: () => Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Error: $e', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error))),
     );
   }
 }

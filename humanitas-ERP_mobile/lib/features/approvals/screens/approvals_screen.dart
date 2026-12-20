@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/approval_model.dart';
 import '../providers/approval_provider.dart';
@@ -78,7 +78,7 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen>
           children: [
             Icon(
               isApprove ? Icons.check_circle_outline : Icons.cancel_outlined,
-              color: isApprove ? AppColors.success : AppColors.error,
+              color: isApprove ? AppColors.success : Theme.of(context).colorScheme.error,
               size: 28,
             ),
             const SizedBox(width: 10),
@@ -99,12 +99,12 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen>
                 fontSize: 15,
               ),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               'Ref: ${request.referenceNumber}',
               style: GoogleFonts.inter(
                 fontSize: 13,
-                color: Colors.grey.shade600,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 16),
@@ -130,12 +130,12 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen>
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               'Cancel',
-              style: GoogleFonts.inter(color: Colors.grey.shade600),
+              style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: isApprove ? AppColors.success : AppColors.error,
+              backgroundColor: isApprove ? AppColors.success : Theme.of(context).colorScheme.error,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
@@ -164,7 +164,7 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen>
                           : 'Request rejected',
                     ),
                     backgroundColor:
-                        isApprove ? AppColors.success : AppColors.error,
+                        isApprove ? AppColors.success : Theme.of(context).colorScheme.error,
                   ),
                 );
               } catch (e) {
@@ -172,7 +172,7 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen>
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('Action failed: $e'),
-                    backgroundColor: AppColors.error,
+                    backgroundColor: Theme.of(context).colorScheme.error,
                   ),
                 );
               }
@@ -207,12 +207,11 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (!_hasAccess()) {
       return Scaffold(
         backgroundColor:
-            isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+            Theme.of(context).colorScheme.surface,
         appBar: AppBar(
           title: Text(
             'Approval Center',
@@ -225,31 +224,27 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.lock_outline,
                   size: 64,
-                  color: AppColors.error,
+                  color: Theme.of(context).colorScheme.error,
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 Text(
                   'Access Denied',
                   style: GoogleFonts.inter(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: isDark
-                        ? AppColors.textPrimaryDark
-                        : AppColors.textPrimaryLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Text(
                   'You do not have permission to view or manage approvals.',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.inter(
                     fontSize: 14,
-                    color: isDark
-                        ? AppColors.textSecondaryDark
-                        : AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -268,7 +263,7 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen>
 
     return Scaffold(
       backgroundColor:
-          isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+          Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title: Row(
           children: [
@@ -276,13 +271,13 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen>
               'Approval Center',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               decoration: BoxDecoration(
                 color: pendingCount > 0
                     ? Theme.of(context).colorScheme.primary
-                    : (isDark ? Colors.grey.shade800 : Colors.grey.shade300),
+                    : (Theme.of(context).colorScheme.outlineVariant),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -291,8 +286,8 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen>
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: pendingCount > 0
-                      ? Colors.black87
-                      : (isDark ? Colors.white70 : Colors.black54),
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -303,7 +298,7 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen>
           indicatorColor: Theme.of(context).colorScheme.primary,
           labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor:
-              isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+              Theme.of(context).colorScheme.onSurfaceVariant,
           labelStyle:
               GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
           tabs: const [
@@ -363,13 +358,13 @@ class _PendingReviewTab extends ConsumerWidget {
     final asyncData = ref.watch(pendingApprovalsProvider);
     return asyncData.when(
       data: (items) => _buildList(context, items),
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Text(
             'Failed to load pending approvals: $e',
-            style: GoogleFonts.inter(color: AppColors.error),
+            style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
           ),
         ),
       ),
@@ -391,10 +386,10 @@ class _PendingReviewTab extends ConsumerWidget {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               'No pending approval requests require your review.',
-              style: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
+              style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -441,13 +436,13 @@ class _MyRequestsTab extends ConsumerWidget {
     final asyncData = ref.watch(mySubmittedApprovalsProvider);
     return asyncData.when(
       data: (items) => _buildList(context, items),
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Text(
             'Failed to load your submitted requests: $e',
-            style: GoogleFonts.inter(color: AppColors.error),
+            style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
           ),
         ),
       ),
@@ -460,7 +455,7 @@ class _MyRequestsTab extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.inbox_outlined, size: 54, color: Colors.grey),
+            Icon(Icons.inbox_outlined, size: 54, color: Theme.of(context).colorScheme.onSurfaceVariant),
             const SizedBox(height: 12),
             Text(
               'No Requests Found',
@@ -469,10 +464,10 @@ class _MyRequestsTab extends ConsumerWidget {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               'You have not submitted any approval requests yet.',
-              style: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
+              style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -514,13 +509,13 @@ class _HistoryTab extends ConsumerWidget {
     final asyncData = ref.watch(allApprovalsHistoryProvider);
     return asyncData.when(
       data: (items) => _buildList(context, items),
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Text(
             'Failed to load approval history: $e',
-            style: GoogleFonts.inter(color: AppColors.error),
+            style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error),
           ),
         ),
       ),
@@ -533,7 +528,7 @@ class _HistoryTab extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.history, size: 54, color: Colors.grey),
+            Icon(Icons.history, size: 54, color: Theme.of(context).colorScheme.onSurfaceVariant),
             const SizedBox(height: 12),
             Text(
               'No Approval History',
@@ -542,10 +537,10 @@ class _HistoryTab extends ConsumerWidget {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               'There are no historical approval logs recorded.',
-              style: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
+              style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -584,12 +579,12 @@ class _ApprovalCard extends StatelessWidget {
     this.onReject,
   });
 
-  Color _getStatusColor() {
+  Color _getStatusColor(BuildContext context) {
     switch (item.status.toLowerCase()) {
       case 'approved':
         return AppColors.success;
       case 'rejected':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       case 'pending':
       default:
         return AppColors.warning;
@@ -598,8 +593,7 @@ class _ApprovalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final statusColor = _getStatusColor();
+    final statusColor = _getStatusColor(context);
     final dateFormat = DateFormat('MMM dd, yyyy');
 
     return Card(
@@ -608,10 +602,10 @@ class _ApprovalCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+          color: Theme.of(context).colorScheme.outline,
         ),
       ),
-      color: isDark ? AppColors.cardDark : AppColors.cardLight,
+      color: Theme.of(context).colorScheme.surfaceContainer,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
@@ -643,15 +637,13 @@ class _ApprovalCard extends StatelessWidget {
                         ),
                       ),
                       if (item.workflowType.isNotEmpty) ...[
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                         Text(
                           item.workflowType.toUpperCase(),
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: isDark
-                                ? AppColors.textSecondaryDark
-                                : AppColors.textSecondaryLight,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -683,9 +675,7 @@ class _ApprovalCard extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: isDark
-                      ? AppColors.textPrimaryDark
-                      : AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 6),
@@ -709,19 +699,15 @@ class _ApprovalCard extends StatelessWidget {
                   Icon(
                     Icons.person_outline,
                     size: 15,
-                    color: isDark
-                        ? AppColors.textSecondaryDark
-                        : AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
-                  const SizedBox(width: 4),
+                  SizedBox(width: 4),
                   Expanded(
                     child: Text(
                       '${item.submitterName}${item.department.isNotEmpty ? ' • ${item.department}' : ''}',
                       style: GoogleFonts.inter(
                         fontSize: 13,
-                        color: isDark
-                            ? AppColors.textSecondaryDark
-                            : AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -730,7 +716,7 @@ class _ApprovalCard extends StatelessWidget {
                     dateFormat.format(item.createdAt),
                     style: GoogleFonts.inter(
                       fontSize: 12,
-                      color: Colors.grey,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -745,12 +731,10 @@ class _ApprovalCard extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: isDark
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(4),
@@ -760,12 +744,12 @@ class _ApprovalCard extends StatelessWidget {
                                 .clamp(0.0, 1.0)
                             : 0.0,
                         backgroundColor:
-                            isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                            Theme.of(context).colorScheme.outlineVariant,
                         valueColor: AlwaysStoppedAnimation<Color>(
                           item.isApproved
                               ? AppColors.success
                               : (item.isRejected
-                                  ? AppColors.error
+                                  ? Theme.of(context).colorScheme.error
                                   : Theme.of(context).colorScheme.primary),
                         ),
                         minHeight: 6,
@@ -778,15 +762,15 @@ class _ApprovalCard extends StatelessWidget {
               // Action buttons (Pending Review direct approve / reject)
               if (showActions && item.isPending) ...[
                 const SizedBox(height: 14),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
+                Divider(height: 1),
+                SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.error,
-                        side: const BorderSide(color: AppColors.error),
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                        side: BorderSide(color: Theme.of(context).colorScheme.error),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 8),
                         shape: RoundedRectangleBorder(
@@ -851,7 +835,6 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final detailAsync = ref.watch(approvalRequestDetailProvider(request.id));
 
     return DraggableScrollableSheet(
@@ -861,18 +844,18 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
       builder: (context, scrollController) {
         return Container(
           decoration: BoxDecoration(
-            color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+            color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
             children: [
               // Drag Handle
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Container(
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade400,
+                  color: Theme.of(context).colorScheme.outlineVariant,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -903,7 +886,7 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: _getStatusBg(request.status),
+                                  color: _getStatusBg(context, request.status),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -911,21 +894,19 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                                   style: GoogleFonts.inter(
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
-                                    color: _getStatusText(request.status),
+                                    color: _getStatusText(context, request.status),
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 4),
+                          SizedBox(height: 4),
                           Text(
                             request.title,
                             style: GoogleFonts.inter(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: isDark
-                                  ? AppColors.textPrimaryDark
-                                  : AppColors.textPrimaryLight,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                         ],
@@ -966,9 +947,7 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                               style: GoogleFonts.inter(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? AppColors.textSecondaryDark
-                                    : AppColors.textSecondaryLight,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                             Text(
@@ -991,18 +970,16 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                       style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: isDark
-                            ? AppColors.textPrimaryDark
-                            : AppColors.textPrimaryLight,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 12),
                     detailAsync.when(
                       data: (detail) => _buildStepperView(
-                          context, detail.steps, request, isDark),
-                      loading: () => _buildFallbackStepper(context, request, isDark),
+                          context, detail.steps, request),
+                      loading: () => _buildFallbackStepper(context, request),
                       error: (err, stack) =>
-                          _buildFallbackStepper(context, request, isDark),
+                          _buildFallbackStepper(context, request),
                     ),
                     const SizedBox(height: 20),
 
@@ -1012,13 +989,11 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                       style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: isDark
-                            ? AppColors.textPrimaryDark
-                            : AppColors.textPrimaryLight,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 10),
-                    _buildOverviewCard(context, isDark),
+                    _buildOverviewCard(context),
                     const SizedBox(height: 20),
 
                     // Audit Trail & Timeline History
@@ -1027,15 +1002,13 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                       style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: isDark
-                            ? AppColors.textPrimaryDark
-                            : AppColors.textPrimaryLight,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 10),
                     detailAsync.when(
                       data: (detail) =>
-                          _buildAuditTrail(context, detail.actions, isDark),
+                          _buildAuditTrail(context, detail.actions),
                       loading: () => const Center(
                         child: Padding(
                           padding: EdgeInsets.all(12),
@@ -1044,7 +1017,7 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                       ),
                       error: (e, _) => Text(
                         'Audit trail not available: $e',
-                        style: GoogleFonts.inter(color: Colors.grey),
+                        style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ),
                   ],
@@ -1057,13 +1030,10 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                   decoration: BoxDecoration(
-                    color:
-                        isDark ? AppColors.cardDark : AppColors.surfaceLight,
+                    color: Theme.of(context).colorScheme.surfaceContainer,
                     border: Border(
                       top: BorderSide(
-                        color: isDark
-                            ? AppColors.borderDark
-                            : AppColors.borderLight,
+                        color: Theme.of(context).colorScheme.outline,
                       ),
                     ),
                   ),
@@ -1072,8 +1042,8 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                       Expanded(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.error,
-                            side: const BorderSide(color: AppColors.error),
+                            foregroundColor: Theme.of(context).colorScheme.error,
+                            side: BorderSide(color: Theme.of(context).colorScheme.error),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -1124,10 +1094,9 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
     BuildContext context,
     List<ApprovalStepModel> steps,
     ApprovalRequestModel req,
-    bool isDark,
   ) {
     if (steps.isEmpty) {
-      return _buildFallbackStepper(context, req, isDark);
+      return _buildFallbackStepper(context, req);
     }
 
     return Column(
@@ -1142,13 +1111,13 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
           circleColor = AppColors.success;
           icon = Icons.check;
         } else if (isRejected) {
-          circleColor = AppColors.error;
+          circleColor = Theme.of(context).colorScheme.error;
           icon = Icons.close;
         } else if (isCurrent) {
           circleColor = Theme.of(context).colorScheme.primary;
           icon = Icons.hourglass_top;
         } else {
-          circleColor = Colors.grey.shade400;
+          circleColor = Theme.of(context).colorScheme.outlineVariant;
           icon = Icons.circle_outlined;
         }
 
@@ -1167,7 +1136,7 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                 ),
                 child: Icon(icon, color: circleColor, size: 16),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1177,9 +1146,7 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
-                        color: isDark
-                            ? AppColors.textPrimaryDark
-                            : AppColors.textPrimaryLight,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     if (step.approverRole != null || step.approverName != null)
@@ -1187,7 +1154,7 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                         'Approver: ${step.approverName ?? step.approverRole ?? ''}',
                         style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: Colors.grey,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                   ],
@@ -1216,7 +1183,7 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
     );
   }
 
-  Widget _buildFallbackStepper(BuildContext context, ApprovalRequestModel req, bool isDark) {
+  Widget _buildFallbackStepper(BuildContext context, ApprovalRequestModel req) {
     final steps = List.generate(req.totalSteps, (i) => i + 1);
     return Column(
       children: steps.map((order) {
@@ -1228,7 +1195,7 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
         IconData ic;
         String statusLabel;
         if (isFailed) {
-          col = AppColors.error;
+          col = Theme.of(context).colorScheme.error;
           ic = Icons.close;
           statusLabel = 'REJECTED';
         } else if (isPassed) {
@@ -1240,7 +1207,7 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
           ic = Icons.hourglass_top;
           statusLabel = 'CURRENT STEP';
         } else {
-          col = Colors.grey.shade400;
+          col = Theme.of(context).colorScheme.outlineVariant;
           ic = Icons.circle_outlined;
           statusLabel = 'UPCOMING';
         }
@@ -1259,16 +1226,14 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                 ),
                 child: Icon(ic, color: col, size: 16),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Text(
                   'Step $order of ${req.totalSteps}',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
-                    color: isDark
-                        ? AppColors.textPrimaryDark
-                        : AppColors.textPrimaryLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ),
@@ -1295,51 +1260,49 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
     );
   }
 
-  Widget _buildOverviewCard(BuildContext context, bool isDark) {
+  Widget _buildOverviewCard(BuildContext context) {
     final dateFormat = DateFormat('MMM dd, yyyy • hh:mm a');
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.cardDark : AppColors.cardLight,
+        color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+          color: Theme.of(context).colorScheme.outline,
         ),
       ),
       child: Column(
         children: [
-          _buildRow('Submitter', request.submitterName, isDark),
+          _buildRow(context, 'Submitter', request.submitterName),
           const Divider(height: 16),
-          _buildRow('Email', request.submitterEmail, isDark),
+          _buildRow(context, 'Email', request.submitterEmail),
           const Divider(height: 16),
-          _buildRow('Department', request.department, isDark),
+          _buildRow(context, 'Department', request.department),
           const Divider(height: 16),
-          _buildRow('Workflow', request.workflowType, isDark),
+          _buildRow(context, 'Workflow', request.workflowType),
           const Divider(height: 16),
-          _buildRow('Entity', request.entityType, isDark),
+          _buildRow(context, 'Entity', request.entityType),
           const Divider(height: 16),
-          _buildRow('Submitted At', dateFormat.format(request.createdAt), isDark),
+          _buildRow(context, 'Submitted At', dateFormat.format(request.createdAt)),
         ],
       ),
     );
   }
 
-  Widget _buildRow(String label, String value, bool isDark) {
+  Widget _buildRow(BuildContext context, String label, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
-          style: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
+          style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         Text(
           value.isNotEmpty ? value : '—',
           style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: isDark
-                ? AppColors.textPrimaryDark
-                : AppColors.textPrimaryLight,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
       ],
@@ -1349,18 +1312,17 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
   Widget _buildAuditTrail(
     BuildContext context,
     List<ApprovalActionModel> actions,
-    bool isDark,
   ) {
     if (actions.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.cardDark : AppColors.cardLight,
+          color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
           'No decisions recorded yet.',
-          style: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
+          style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       );
     }
@@ -1370,16 +1332,16 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
     return Column(
       children: actions.map((act) {
         final isApprove = act.isApproved;
-        final color = isApprove ? AppColors.success : AppColors.error;
+        final color = isApprove ? AppColors.success : Theme.of(context).colorScheme.error;
 
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.cardDark : AppColors.cardLight,
+            color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+              color: Theme.of(context).colorScheme.outline,
             ),
           ),
           child: Column(
@@ -1395,7 +1357,7 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                         color: color,
                         size: 18,
                       ),
-                      const SizedBox(width: 8),
+                      SizedBox(width: 8),
                       Text(
                         act.approverName.isNotEmpty
                             ? act.approverName
@@ -1403,18 +1365,16 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
-                          color: isDark
-                              ? AppColors.textPrimaryDark
-                              : AppColors.textPrimaryLight,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                       if (act.approverRole.isNotEmpty) ...[
-                        const SizedBox(width: 6),
+                        SizedBox(width: 6),
                         Text(
                           '(${act.approverRole})',
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: Colors.grey,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -1439,14 +1399,12 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                 ],
               ),
               if (act.comments != null && act.comments!.isNotEmpty) ...[
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.black26
-                        : Colors.grey.shade100,
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -1454,19 +1412,17 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       fontStyle: FontStyle.italic,
-                      color: isDark
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
               ],
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Align(
                 alignment: Alignment.centerRight,
                 child: Text(
                   dateFormat.format(act.createdAt),
-                  style: GoogleFonts.inter(fontSize: 11, color: Colors.grey),
+                  style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ),
             ],
@@ -1476,24 +1432,24 @@ class _ApprovalDetailBottomSheet extends ConsumerWidget {
     );
   }
 
-  Color _getStatusBg(String status) {
+  Color _getStatusBg(BuildContext context, String status) {
     switch (status.toLowerCase()) {
       case 'approved':
-        return AppColors.success.withValues(alpha: 0.15);
+        return Colors.green.withValues(alpha: 0.15);
       case 'rejected':
-        return AppColors.error.withValues(alpha: 0.15);
+        return Theme.of(context).colorScheme.error.withValues(alpha: 0.15);
       case 'pending':
       default:
-        return AppColors.warning.withValues(alpha: 0.15);
+        return Colors.amber.withValues(alpha: 0.15);
     }
   }
 
-  Color _getStatusText(String status) {
+  Color _getStatusText(BuildContext context, String status) {
     switch (status.toLowerCase()) {
       case 'approved':
         return AppColors.success;
       case 'rejected':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       case 'pending':
       default:
         return AppColors.warning;

@@ -11,6 +11,7 @@ import {
   DRIVER_STATUSES, DRIVER_STATUS_LABELS,
   type DriverFilters, type DriverStatus, type Driver,
 } from '@/hooks/useFleet';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/context/AuthContext';
 import { Users, Plus, Search } from 'lucide-react';
 
@@ -20,9 +21,9 @@ function driverDisplayName(d: Driver): string {
 
 function safetyBadge(score: number | null) {
   if (score == null) return <span className="text-xs text-muted-foreground">N/A</span>;
-  if (score >= 80) return <Badge className="text-[10px] bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">{score}</Badge>;
-  if (score >= 60) return <Badge className="text-[10px] bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400">{score}</Badge>;
-  return <Badge className="text-[10px] bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">{score}</Badge>;
+  if (score >= 80) return <Badge className="text-[10px] bg-success-surface text-success-foreground dark:bg-success/30">{score}</Badge>;
+  if (score >= 60) return <Badge className="text-[10px] bg-warning-surface text-warning-foreground dark:bg-warning/30 dark:text-warning-foreground">{score}</Badge>;
+  return <Badge className="text-[10px] bg-destructive-surface text-destructive dark:bg-destructive/30">{score}</Badge>;
 }
 
 function licenceExpiryBadge(expiry: string | null) {
@@ -30,16 +31,16 @@ function licenceExpiryBadge(expiry: string | null) {
   const d = new Date(expiry);
   const now = new Date();
   const daysLeft = Math.floor((d.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-  if (daysLeft < 0) return <Badge className="text-[10px] bg-red-100 text-red-700 dark:bg-red-900/30">Expired</Badge>;
-  if (daysLeft < 30) return <Badge className="text-[10px] bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30">{daysLeft}d left</Badge>;
+  if (daysLeft < 0) return <Badge className="text-[10px] bg-destructive-surface text-destructive dark:bg-destructive/30">Expired</Badge>;
+  if (daysLeft < 30) return <Badge className="text-[10px] bg-warning-surface text-warning-foreground dark:bg-warning/30">{daysLeft}d left</Badge>;
   return <span className="text-xs">{d.toLocaleDateString()}</span>;
 }
 
 function statusBadge(s: DriverStatus) {
   const colors: Record<DriverStatus, string> = {
-    active: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-    suspended: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
-    inactive: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400',
+    active: 'bg-success-surface text-success-foreground dark:bg-success/30',
+    suspended: 'bg-warning-surface text-warning-foreground dark:text-warning-foreground',
+    inactive: 'bg-muted text-muted-foreground dark:bg-foreground dark:text-muted-foreground',
   };
   return <Badge className={`text-[10px] ${colors[s] ?? ''}`}>{DRIVER_STATUS_LABELS[s]}</Badge>;
 }
@@ -91,38 +92,38 @@ export default function DriversPage() {
         <Card>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b bg-muted/40">
-                    <th className="text-left px-3 py-2 text-xs font-semibold text-muted-foreground">Name</th>
-                    <th className="text-left px-3 py-2 text-xs font-semibold text-muted-foreground">Status</th>
-                    <th className="text-left px-3 py-2 text-xs font-semibold text-muted-foreground hidden md:table-cell">Licence</th>
-                    <th className="text-left px-3 py-2 text-xs font-semibold text-muted-foreground hidden md:table-cell">Licence Expiry</th>
-                    <th className="text-center px-3 py-2 text-xs font-semibold text-muted-foreground">Safety Score</th>
-                    <th className="text-left px-3 py-2 text-xs font-semibold text-muted-foreground hidden lg:table-cell">Vehicle</th>
-                    <th className="text-center px-3 py-2 text-xs font-semibold text-muted-foreground hidden lg:table-cell">Incidents</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="hidden md:table-cell">Licence</TableHead>
+                    <TableHead className="hidden md:table-cell">Licence Expiry</TableHead>
+                    <TableHead className="text-center">Safety Score</TableHead>
+                    <TableHead className="hidden lg:table-cell">Vehicle</TableHead>
+                    <TableHead className="text-center hidden lg:table-cell">Incidents</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {rows.length === 0 && (
-                    <tr><td colSpan={7} className="text-center py-8 text-xs text-muted-foreground">No drivers found</td></tr>
+                    <TableRow><TableCell colSpan={7} className="text-center py-8 text-xs text-muted-foreground">No drivers found</TableCell></TableRow>
                   )}
                   {rows.map((d) => (
-                    <tr key={d.id} className="border-b hover:bg-muted/30 cursor-pointer transition-colors" onClick={() => navigate(`/fleet/drivers/${d.id}`)}>
-                      <td className="px-3 py-2 text-xs font-medium">{driverDisplayName(d)}</td>
-                      <td className="px-3 py-2">{statusBadge(d.status)}</td>
-                      <td className="px-3 py-2 text-xs hidden md:table-cell">
+                    <TableRow key={d.id} className="erp-table-row cursor-pointer" onClick={() => navigate(`/fleet/drivers/${d.id}`)}>
+                      <TableCell className="text-xs font-medium">{driverDisplayName(d)}</TableCell>
+                      <TableCell>{statusBadge(d.status)}</TableCell>
+                      <TableCell className="text-xs hidden md:table-cell">
                         {d.licence_number || '—'}
                         {d.licence_classes.length > 0 ? ` (${d.licence_classes.join(', ')})` : ''}
-                      </td>
-                      <td className="px-3 py-2 hidden md:table-cell">{licenceExpiryBadge(d.licence_expiry)}</td>
-                      <td className="px-3 py-2 text-center">{safetyBadge(d.safety_score)}</td>
-                      <td className="px-3 py-2 text-xs hidden lg:table-cell">{d.assigned_vehicle_plate || <span className="text-muted-foreground">None</span>}</td>
-                      <td className="px-3 py-2 text-xs text-center hidden lg:table-cell">{d.incidents_count}</td>
-                    </tr>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">{licenceExpiryBadge(d.licence_expiry)}</TableCell>
+                      <TableCell className="text-center">{safetyBadge(d.safety_score)}</TableCell>
+                      <TableCell className="text-xs hidden lg:table-cell">{d.assigned_vehicle_plate || <span className="text-muted-foreground">None</span>}</TableCell>
+                      <TableCell className="text-xs text-center hidden lg:table-cell">{d.incidents_count}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </CardContent>
         </Card>

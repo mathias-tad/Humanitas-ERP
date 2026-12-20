@@ -99,7 +99,7 @@ export function CreateChannelModal({ isOpen, onClose, onSuccess }: CreateChannel
             <DialogContent className="sm:max-w-[480px]">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-lg">
-                        <Megaphone className="w-5 h-5 text-purple-600" />
+                        <Megaphone className="w-5 h-5 text-primary" />
                         Create Announcement Channel
                     </DialogTitle>
                 </DialogHeader>
@@ -122,7 +122,7 @@ export function CreateChannelModal({ isOpen, onClose, onSuccess }: CreateChannel
                         />
                     </div>
 
-                    <div className="flex items-center space-x-2 border p-3 rounded-md bg-purple-500/5 border-purple-500/20">
+                    <div className="flex items-center space-x-2 border p-3 rounded-md bg-primary/5 border-primary/20">
                         <Checkbox
                             id="onlyAdmins"
                             checked={onlyAdminsCanPost}
@@ -130,7 +130,7 @@ export function CreateChannelModal({ isOpen, onClose, onSuccess }: CreateChannel
                         />
                         <label htmlFor="onlyAdmins" className="text-xs text-foreground cursor-pointer flex flex-col">
                             <span className="font-semibold flex items-center gap-1">
-                                <ShieldAlert className="w-3.5 h-3.5 text-purple-600" />
+                                <ShieldAlert className="w-3.5 h-3.5 text-primary" />
                                 Only Admins Can Post
                             </span>
                             <span className="text-muted-foreground">Subscribers can view and react to announcements</span>
@@ -143,7 +143,7 @@ export function CreateChannelModal({ isOpen, onClose, onSuccess }: CreateChannel
                             {selectedUserIds.map(id => {
                                 const selectedUser = users.find(u => u.id === id);
                                 return (
-                                    <div key={id} className="flex items-center gap-1 bg-purple-600/10 text-purple-600 text-xs font-medium px-2 py-1 rounded-full">
+                                    <div key={id} className="flex items-center gap-1 bg-primary/10 text-primary text-xs font-medium px-2 py-1 rounded-full">
                                         <span>{selectedUser?.full_name}</span>
                                         <X className="w-3 h-3 cursor-pointer hover:opacity-80" onClick={() => toggleUser(id)} />
                                     </div>
@@ -202,7 +202,7 @@ export function CreateChannelModal({ isOpen, onClose, onSuccess }: CreateChannel
 
                     <DialogFooter className="pt-2">
                         <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-                        <Button type="submit" disabled={isSubmitting} className="bg-purple-600 hover:bg-purple-700 text-white">
+                        <Button type="submit" disabled={isSubmitting} className="bg-primary hover:bg-primary/90 text-white">
                             {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                             Create Channel
                         </Button>

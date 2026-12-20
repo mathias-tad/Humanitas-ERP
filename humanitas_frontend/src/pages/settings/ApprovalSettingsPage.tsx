@@ -377,7 +377,7 @@ export default function ApprovalSettingsPage() {
                           {wf.routing_mode} Routing
                         </span>
                         {(wf.min_amount !== undefined || wf.max_amount !== undefined) && (
-                          <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center gap-1">
+                          <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-warning-surface text-warning-foreground border border-warning/20 flex items-center gap-1">
                             <DollarSign className="w-3 h-3" />
                             {wf.min_amount !== undefined && wf.max_amount !== undefined
                               ? `$${wf.min_amount.toLocaleString()} — $${wf.max_amount.toLocaleString()}`
@@ -387,7 +387,7 @@ export default function ApprovalSettingsPage() {
                           </span>
                         )}
                         {!wf.is_active && (
-                          <span className="text-xs px-2 py-0.5 rounded bg-rose-500/10 text-rose-600 font-semibold">
+                          <span className="text-xs px-2 py-0.5 rounded bg-destructive-surface text-destructive font-semibold">
                             Inactive
                           </span>
                         )}
@@ -460,7 +460,7 @@ export default function ApprovalSettingsPage() {
                         variant="ghost"
                         size="sm"
                         onClick={() => handleDeleteWorkflow(wf.id, wf.name)}
-                        className="h-8 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                        className="h-8 text-xs text-destructive hover:text-destructive hover:bg-destructive-surface"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
@@ -704,7 +704,7 @@ export default function ApprovalSettingsPage() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleRemoveStep(idx)}
-                          className="h-7 w-7 p-0 text-rose-500 hover:text-rose-700"
+                          className="h-7 w-7 p-0 text-destructive hover:text-destructive"
                           title="Delete step"
                         >
                           <Trash2 className="w-3.5 h-3.5" />

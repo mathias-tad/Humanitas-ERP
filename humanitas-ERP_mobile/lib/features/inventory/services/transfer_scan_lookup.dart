@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../products/widgets/barcode_capture_screen.dart';
 import '../providers/operations_providers.dart';
 
@@ -78,7 +77,7 @@ Future<bool> openTransferFromScanCode({
   } catch (e) {
     if (!context.mounted) return false;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+      SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error),
     );
     return false;
   }

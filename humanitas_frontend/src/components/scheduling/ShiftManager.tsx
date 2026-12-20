@@ -238,7 +238,7 @@ function ShiftList({ canManage }: { canManage: boolean }) {
                                                 variant="ghost"
                                                 size="icon"
                                                 onClick={() => handleEdit(shift)}
-                                                className="text-blue-500 hover:text-blue-700 hover:bg-blue-50"
+                                                className="text-primary hover:text-primary hover:bg-primary/10"
                                             >
                                                 <div className="h-4 w-4">✎</div>
                                             </Button>
@@ -246,7 +246,7 @@ function ShiftList({ canManage }: { canManage: boolean }) {
                                                 variant="ghost"
                                                 size="icon"
                                                 onClick={() => handleDelete(shift.id)}
-                                                className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                                                className="text-destructive hover:text-destructive hover:bg-destructive-surface"
                                             >
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
@@ -505,10 +505,10 @@ function PatternList({ canManage }: { canManage: boolean }) {
                                 <TableCell className="text-right">
                                     {canManage && (
                                         <div className="flex justify-end gap-2">
-                                            <Button aria-label="Edit" variant="ghost" size="icon" onClick={() => handleEdit(p)} className="text-blue-500 hover:text-blue-700 hover:bg-blue-50">
+                                            <Button aria-label="Edit" variant="ghost" size="icon" onClick={() => handleEdit(p)} className="text-primary hover:text-primary hover:bg-primary/10">
                                                 <div className="h-4 w-4">✎</div>
                                             </Button>
-                                            <Button aria-label="Delete" variant="ghost" size="icon" onClick={() => handleDelete(p.id)} className="text-red-500">
+                                            <Button aria-label="Delete" variant="ghost" size="icon" onClick={() => handleDelete(p.id)} className="text-destructive">
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </div>
@@ -586,7 +586,7 @@ function PatternList({ canManage }: { canManage: boolean }) {
                                             <Button aria-label="Delete"
                                                 variant="ghost"
                                                 size="icon"
-                                                className="h-6 w-6 text-muted-foreground hover:text-red-500"
+                                                className="h-6 w-6 text-muted-foreground hover:text-destructive"
                                                 onClick={() => {
                                                     const updated = newPattern.rotation_weeks.filter((_, i) => i !== index);
                                                     // Re-index weeks

@@ -236,7 +236,7 @@ export default function EmployeeDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold text-foreground">{e.full_name}</h2>
               <Badge variant="outline">{e.role_name || "No role"}</Badge>
-              <Badge className={e.is_active ? "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20" : "bg-surface-2 text-muted-foreground border border-border"}>
+              <Badge className={e.is_active ? "bg-success-surface text-success-foreground border border-success/20" : "bg-surface-2 text-muted-foreground border border-border"}>
                 {e.is_active ? "Active" : "Inactive"}
               </Badge>
             </div>
@@ -253,7 +253,7 @@ export default function EmployeeDetailPage() {
                 <span
                   key={m.key}
                   title={`${m.label}: ${m.detail}`}
-                  className={`h-8 w-8 rounded-md flex items-center justify-center border ${m.enrolled ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" : "bg-surface-2 text-muted-foreground/50 border-border"}`}
+                  className={`h-8 w-8 rounded-md flex items-center justify-center border ${m.enrolled ? "bg-success-surface text-success-foreground border-success/20" : "bg-surface-2 text-muted-foreground/50 border-border"}`}
                 >
                   <Icon className="h-4 w-4" />
                 </span>
@@ -369,12 +369,12 @@ export default function EmployeeDetailPage() {
               return (
                 <Card key={m.key}>
                   <CardContent className="py-4 flex items-center gap-3">
-                    <div className={`p-2 rounded-lg ${m.enrolled ? "bg-emerald-500/10 text-emerald-600" : "bg-surface-2 text-muted-foreground"}`}>
+                    <div className={`p-2 rounded-lg ${m.enrolled ? "bg-emerald-500/10 text-success-foreground" : "bg-surface-2 text-muted-foreground"}`}>
                       <Icon className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-medium">{m.label}</p>
-                      <p className={`text-xs ${m.enrolled ? "text-emerald-600" : "text-muted-foreground"}`}>{m.detail}</p>
+                      <p className={`text-xs ${m.enrolled ? "text-success-foreground" : "text-muted-foreground"}`}>{m.detail}</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -407,10 +407,10 @@ export default function EmployeeDetailPage() {
                       <div className="text-right">
                         {(() => {
                           const st = deviceSyncLabel(d.sync_status);
-                          const tone = st.tone === "ok" ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" : st.tone === "bad" ? "bg-red-500/10 text-red-600 border-red-500/20" : "bg-amber-500/10 text-amber-600 border-amber-500/20";
+                          const tone = st.tone === "ok" ? "bg-success-surface text-success-foreground border-success/20" : st.tone === "bad" ? "bg-destructive-surface text-destructive border-destructive/20" : "bg-warning-surface text-warning-foreground border-warning/20";
                           return <Badge variant="outline" className={tone}>{st.label}</Badge>;
                         })()}
-                        {d.sync_error && <p className="text-xs text-red-600 mt-0.5">{String(d.sync_error)}</p>}
+                        {d.sync_error && <p className="text-xs text-destructive mt-0.5">{String(d.sync_error)}</p>}
                         {d.sync_status === "synced" && d.last_synced_at && (
                           <p className="text-xs text-muted-foreground mt-0.5">{new Date(d.last_synced_at).toLocaleString()}</p>
                         )}

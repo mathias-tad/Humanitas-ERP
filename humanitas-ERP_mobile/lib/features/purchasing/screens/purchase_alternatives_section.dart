@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/printing/print_format.dart' show money;
 import '../../../core/providers/auth_provider.dart';
 import '../models/purchase_alternatives.dart';
@@ -32,18 +31,19 @@ class _PurchaseAlternativesSectionState extends ConsumerState<PurchaseAlternativ
     final v = await widget.pickVendor();
     if (v == null || !mounted) return;
     if (v.id == widget.vendorId) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Choose another vendor than this request's")));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Choose another vendor than this request's")));
       return;
     }
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       final name = await ref.read(purchasingRepositoryProvider).createAlternative(widget.orderId, v.id);
       messenger.showSnackBar(SnackBar(content: Text('Alternative $name asked from ${v.name}')));
       ref.invalidate(purchaseAlternativesProvider(widget.orderId));
       widget.onChanged();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: errorColor));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -58,10 +58,10 @@ class _PurchaseAlternativesSectionState extends ConsumerState<PurchaseAlternativ
     final others = (alts.valueOrNull ?? const <PurchaseAlternative>[]).where((a) => a.id != widget.orderId).toList();
     if (others.isEmpty && !mayCreate) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SizedBox(height: 16),
+      SizedBox(height: 16),
       Text('Alternatives', style: Theme.of(context).textTheme.titleMedium),
-      if (alts.isLoading) const LinearProgressIndicator(),
-      if (alts.hasError) Text('${alts.error}', style: const TextStyle(color: AppColors.error)),
+      if (alts.isLoading) LinearProgressIndicator(),
+      if (alts.hasError) Text('${alts.error}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
       if (!alts.isLoading && others.isEmpty)
         const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Text('Ask other vendors for the same products, then compare their offers.')),
       for (final a in others)
@@ -122,13 +122,14 @@ class _PurchaseCompareScreenState extends ConsumerState<PurchaseCompareScreen> {
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     final nav = Navigator.of(context);
     try {
       final cancelled = await ref.read(purchasingRepositoryProvider).chooseAlternative(o.orderId);
       messenger.showSnackBar(SnackBar(content: Text('${o.name} chosen${cancelled.isEmpty ? '' : '; ${cancelled.join(', ')} cancelled'}')));
       nav.pop(true);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: errorColor));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -139,10 +140,10 @@ class _PurchaseCompareScreenState extends ConsumerState<PurchaseCompareScreen> {
     final mayChoose = ref.watch(authProvider).hasPermission('confirm_purchase_orders');
     final data = ref.watch(purchaseComparisonProvider(widget.orderId));
     return Scaffold(
-      appBar: AppBar(title: const Text('Compare offers')),
+      appBar: AppBar(title: Text('Compare offers')),
       body: data.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e', style: const TextStyle(color: AppColors.error))),
+        loading: () => Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('$e', style: TextStyle(color: Theme.of(context).colorScheme.error))),
         data: (c) => ListView(padding: const EdgeInsets.all(16), children: [
           for (final r in c.rows)
             Card(
@@ -156,10 +157,10 @@ class _PurchaseCompareScreenState extends ConsumerState<PurchaseCompareScreen> {
                       child: Row(children: [
                         Expanded(child: Text(o.vendorName, overflow: TextOverflow.ellipsis)),
                         if (r.cells[o.orderId] == null)
-                          const Text('Not offered', style: TextStyle(color: Colors.grey))
+                          Text('Not offered', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))
                         else ...[
                           if (r.cells[o.orderId]!.best)
-                            const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.star, size: 16, color: Colors.green, semanticLabel: 'Best price')),
+                            Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.star, size: 16, color: Colors.green, semanticLabel: 'Best price')),
                           Text(money(r.cells[o.orderId]!.netUnitPrice),
                               style: TextStyle(fontWeight: r.cells[o.orderId]!.best ? FontWeight.bold : FontWeight.normal, color: r.cells[o.orderId]!.best ? Colors.green.shade700 : null)),
                           if (r.cells[o.orderId]!.datePlanned != null)
@@ -185,9 +186,9 @@ class _PurchaseCompareScreenState extends ConsumerState<PurchaseCompareScreen> {
                     : null,
               ),
             ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 8),
-            child: Text('Prices are per unit after discount, before tax.', style: TextStyle(color: Colors.grey)),
+            child: Text('Prices are per unit after discount, before tax.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
         ]),
       ),

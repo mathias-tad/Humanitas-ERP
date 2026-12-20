@@ -536,7 +536,7 @@ export default function UnifiedCalendar() {
               <Button
                 size="sm"
                 onClick={() => openCreateModal()}
-                className="h-9 px-4 text-xs font-bold gold-gradient gold-glow border-none text-slate-950 transition-transform hover:scale-105"
+                className="h-9 px-4 text-xs font-bold gold-gradient gold-glow border-none text-foreground transition-transform hover:scale-105"
               >
                 <Plus className="h-4 w-4 mr-1.5 stroke-[2.5]" />
                 New Event
@@ -557,7 +557,7 @@ export default function UnifiedCalendar() {
               onClick={() => setCategoryFilter(tab.id)}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 border ${
                 isActive
-                  ? "bg-primary text-slate-950 gold-gradient border-primary shadow-sm font-bold"
+                  ? "bg-primary text-foreground gold-gradient border-primary shadow-sm font-bold"
                   : "bg-card hover:bg-surface-1 text-muted-foreground border-border"
               }`}
             >
@@ -583,24 +583,24 @@ export default function UnifiedCalendar() {
           value={kpiStats.leaves}
           subtitle="Workforce vacation & rest"
           icon={Clock}
-          iconColor="text-amber-500"
-          iconBg="bg-amber-500/10"
+          iconColor="text-warning-foreground"
+          iconBg="bg-warning-surface"
         />
         <KPITile
           title="PMS Deadlines"
           value={kpiStats.tasks}
           subtitle="Tasks & sprint milestones"
           icon={CheckCircle2}
-          iconColor="text-indigo-500"
-          iconBg="bg-indigo-500/10"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="Commercial Orders"
           value={kpiStats.commercial}
           subtitle="Sales delivery & PO arrivals"
           icon={ShoppingCart}
-          iconColor="text-emerald-500"
-          iconBg="bg-emerald-500/10"
+          iconColor="text-success-foreground"
+          iconBg="bg-success-surface"
         />
       </div>
 
@@ -775,7 +775,7 @@ export default function UnifiedCalendar() {
                             <span
                               className={`text-xs sm:text-sm font-bold flex items-center justify-center rounded-lg ${
                                 isCurrentDay
-                                  ? "w-6 h-6 bg-primary text-slate-950 gold-gradient font-black shadow-sm"
+                                  ? "w-6 h-6 bg-primary text-foreground gold-gradient font-black shadow-sm"
                                   : isSelectedDate
                                   ? "text-primary font-black"
                                   : isWeekend
@@ -855,7 +855,7 @@ export default function UnifiedCalendar() {
                           </span>
                           <span
                             className={`inline-block text-sm font-extrabold mt-1 px-2 py-0.5 rounded-full ${
-                              isCurrentDay ? "bg-primary text-slate-950" : "text-foreground"
+                              isCurrentDay ? "bg-primary text-foreground" : "text-foreground"
                             }`}
                           >
                             {date.getDate()}
@@ -1141,7 +1141,7 @@ export default function UnifiedCalendar() {
 
                 {selectedEvent.location && (
                   <div className="flex items-center gap-2 text-muted-foreground">
-                    <MapPin className="h-4 w-4 text-rose-500 shrink-0" />
+                    <MapPin className="h-4 w-4 text-destructive shrink-0" />
                     <span>{selectedEvent.location}</span>
                   </div>
                 )}
@@ -1358,7 +1358,7 @@ export default function UnifiedCalendar() {
               size="sm"
               onClick={handleSaveCreate}
               disabled={isCreating || !formTitle.trim()}
-              className="gold-gradient text-slate-950 font-bold"
+              className="gold-gradient text-foreground font-bold"
             >
               {isCreating ? "Saving..." : "Create Event"}
             </Button>
@@ -1506,7 +1506,7 @@ export default function UnifiedCalendar() {
               size="sm"
               onClick={handleSaveEdit}
               disabled={isUpdating || !formTitle.trim()}
-              className="gold-gradient text-slate-950 font-bold"
+              className="gold-gradient text-foreground font-bold"
             >
               {isUpdating ? "Saving..." : "Update Event"}
             </Button>

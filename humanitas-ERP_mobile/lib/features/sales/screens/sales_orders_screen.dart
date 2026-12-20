@@ -1,10 +1,10 @@
 import 'dart:async';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/modules/module_slots.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../contacts/models/contact_models.dart';
@@ -102,7 +102,7 @@ class _SalesOrdersScreenState extends ConsumerState<SalesOrdersScreen> {
             child: RefreshIndicator(
               onRefresh: () => ref.read(salesOrderPagesProvider(_query).notifier).refresh(),
               child: pages.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => Center(child: CircularProgressIndicator()),
                 error: (e, _) => ListView(children: [ProductsErrorView(error: e, onRetry: () => ref.invalidate(salesOrderPagesProvider(_query)))]),
                 data: (page) => page.items.isEmpty
                     ? ListView(children: [
@@ -110,14 +110,14 @@ class _SalesOrdersScreenState extends ConsumerState<SalesOrdersScreen> {
                           padding: const EdgeInsets.all(32),
                           child: Center(
                             child: Text(_kind == 'orders' ? 'No sales orders yet.' : 'No quotations yet.',
-                                style: const TextStyle(color: AppColors.textSecondaryLight)),
+                                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                           ),
                         ),
                       ])
                     : ListView.separated(
                         padding: const EdgeInsets.only(bottom: 96),
                         itemCount: page.items.length + (page.hasMore ? 1 : 0),
-                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        separatorBuilder: (_, _) => Divider(height: 1),
                         itemBuilder: (_, i) {
                           if (i == page.items.length) {
                             // Fetch the next page once this row is on screen (never during the build).
@@ -126,7 +126,7 @@ class _SalesOrdersScreenState extends ConsumerState<SalesOrdersScreen> {
                             });
                             return Padding(
                               padding: const EdgeInsets.all(12),
-                              child: Center(child: Text('Showing ${page.items.length} of ${page.total}', style: const TextStyle(color: AppColors.textSecondaryLight))),
+                              child: Center(child: Text('Showing ${page.items.length} of ${page.total}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
                             );
                           }
                           final o = page.items[i];
@@ -156,9 +156,9 @@ class _StateChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = switch (state) {
       'sale' => AppColors.success,
-      'cancel' => AppColors.error,
+      'cancel' => Theme.of(context).colorScheme.error,
       'sent' => Theme.of(context).colorScheme.primary,
-      _ => AppColors.textSecondaryLight,
+      _ => Theme.of(context).colorScheme.onSurfaceVariant,
     };
     final showDelivery = (state == 'sale' || state == 'done') && deliveryLabels.containsKey(delivery);
     return Column(
@@ -166,7 +166,7 @@ class _StateChip extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Text(orderStateLabels[state] ?? state, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
-        if (showDelivery) Text(deliveryLabels[delivery]!, style: const TextStyle(fontSize: 11, color: AppColors.textSecondaryLight)),
+        if (showDelivery) Text(deliveryLabels[delivery]!, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
     );
   }
@@ -193,7 +193,7 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
       ref.invalidate(salesOrderDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -208,7 +208,7 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
       ref.invalidate(salesOrderDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -245,7 +245,7 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
       ref.invalidate(salesOrderInvoicesProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -260,7 +260,7 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
       await Printing.layoutPdf(onLayout: (_) async => bytes, name: '${printData.order.row.name}.pdf');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -292,11 +292,11 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
             child: ListView(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
               children: [
-                Text(d.row.customerName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                Text(d.row.customerName, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 Text([d.row.stateLabel, d.transactionType, ?d.priceListName, if (d.customerReference != null) 'Ref. ${d.customerReference}'].join(' · '),
-                    style: const TextStyle(color: AppColors.textSecondaryLight)),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 if (d.row.state == 'cancel' && d.cancelReason != null) Text('Cancelled: ${d.cancelReason}'),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 // Progress: Quotation -> Sales order -> Picking -> Shipped -> Invoiced.
                 Wrap(
                   spacing: 4,
@@ -307,14 +307,14 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
                         visualDensity: VisualDensity.compact,
                         label: Text(s, style: TextStyle(fontSize: 12, fontWeight: s == d.progress.current ? FontWeight.w700 : FontWeight.w400)),
                         backgroundColor: s == d.progress.current ? Theme.of(context).colorScheme.primaryContainer : null,
-                        side: BorderSide(color: s == d.progress.current ? Theme.of(context).colorScheme.primary : AppColors.borderLight),
+                        side: BorderSide(color: s == d.progress.current ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outline),
                       ),
                   ],
                 ),
                 if (d.overdueText != null)
                   Card(
                     child: ListTile(
-                      leading: Icon(Icons.warning_amber_rounded, color: d.overdue!.check == 'block' ? AppColors.error : AppColors.warning),
+                      leading: Icon(Icons.warning_amber_rounded, color: d.overdue!.check == 'block' ? Theme.of(context).colorScheme.error : AppColors.warning),
                       title: const Text('Overdue invoices'),
                       subtitle: Text(d.overdueText!),
                     ),
@@ -367,8 +367,8 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
                           padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
                           child: Text(l.name,
                               style: l.displayType == 'section'
-                                  ? const TextStyle(fontWeight: FontWeight.w700)
-                                  : const TextStyle(fontStyle: FontStyle.italic, color: AppColors.textSecondaryLight)),
+                                  ? TextStyle(fontWeight: FontWeight.w700)
+                                  : TextStyle(fontStyle: FontStyle.italic, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         ),
                 const Divider(),
                 _Total('Untaxed', money(d.untaxed)),
@@ -380,8 +380,8 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
                 if (d.options.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   const Text('Optional products', style: TextStyle(fontWeight: FontWeight.w600)),
-                  const Text('Offered on the quotation, outside the total until the customer takes one.',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+                  Text('Offered on the quotation, outside the total until the customer takes one.',
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   for (final op in d.options)
                     Card(
                       child: ListTile(
@@ -395,7 +395,7 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
                 ],
                 if (d.incomeWithholding > 0)
                   Text('3% withholding the buyer may keep: ${money(d.incomeWithholding)} (not deducted)',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 16),
                 if (_busy) const LinearProgressIndicator(),
                 Wrap(
@@ -442,9 +442,9 @@ class _SalesOrderDetailScreenState extends ConsumerState<SalesOrderDetailScreen>
                   ],
                 ),
                 if (d.row.isQuotation)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 12),
-                    child: Text('Change lines, prices and terms in the web app (Sales -> Quotations).', style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+                    child: Text('Change lines, prices and terms in the web app (Sales -> Quotations).', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   ),
                 if (auth.isModuleSubscribed('invoicing') && auth.hasPermission('view_invoices'))
                   _OrderInvoicesSection(
@@ -510,16 +510,16 @@ class _OrderInvoicesSection extends ConsumerWidget {
         const SizedBox(height: 16),
         const Divider(),
         const Text('Invoices', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
+        SizedBox(height: 6),
         asyncInv.when(
-          loading: () => const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: LinearProgressIndicator()),
-          error: (e, _) => Text(e.toString(), style: const TextStyle(color: AppColors.error, fontSize: 12)),
+          loading: () => Padding(padding: EdgeInsets.symmetric(vertical: 8), child: LinearProgressIndicator()),
+          error: (e, _) => Text(e.toString(), style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
           data: (SalesOrderInvoices s) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 s.invoiceStatusLabel.isEmpty ? s.invoiceStatus : s.invoiceStatusLabel,
-                style: const TextStyle(color: AppColors.textSecondaryLight, fontWeight: FontWeight.w600),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
               _Total('Invoiced', '${money(s.amountInvoiced)} $currency'),
@@ -614,7 +614,7 @@ class _NewQuotationScreenState extends ConsumerState<NewQuotationScreen> {
       Navigator.of(context).pop(o.row.id);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -674,10 +674,10 @@ class _NewQuotationScreenState extends ConsumerState<NewQuotationScreen> {
                           onChanged: (v) => setState(() => _templateId = v),
                         ),
                         if (_templateId != null)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.only(top: 4),
                             child: Text('The template fills the lines and optional products; products you add here replace them.',
-                                style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+                                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                           ),
                       ],
                 orElse: () => const <Widget>[],
@@ -780,8 +780,8 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
         ),
         Expanded(
           child: list.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text(e.toString(), style: const TextStyle(color: AppColors.error))),
+            loading: () => Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(child: Text(e.toString(), style: TextStyle(color: Theme.of(context).colorScheme.error))),
             data: (page) => page.items.isEmpty
                 ? Center(
                     child: Column(
@@ -857,8 +857,8 @@ class _ProductPickerState extends ConsumerState<_ProductPicker> {
           child: FutureBuilder(
             future: _results,
             builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-              if (snap.hasError) return Center(child: Text(snap.error.toString(), style: const TextStyle(color: AppColors.error)));
+              if (snap.connectionState != ConnectionState.done) return Center(child: CircularProgressIndicator());
+              if (snap.hasError) return Center(child: Text(snap.error.toString(), style: TextStyle(color: Theme.of(context).colorScheme.error)));
               final items = snap.data ?? const [];
               if (items.isEmpty) return const Center(child: Text('No product found'));
               return ListView.builder(

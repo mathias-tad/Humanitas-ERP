@@ -771,7 +771,7 @@ export function DataTable<T extends Record<string, any>>({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem onClick={exportToCSV} className="gap-2 cursor-pointer text-xs">
-                  <FileText className="h-3.5 w-3.5 text-blue-600" />
+                  <FileText className="h-3.5 w-3.5 text-primary" />
                   <span>Export to CSV</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={exportToExcel} className="gap-2 cursor-pointer text-xs">
@@ -780,7 +780,7 @@ export function DataTable<T extends Record<string, any>>({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={exportToPrint} className="gap-2 cursor-pointer text-xs">
-                  <Printer className="h-3.5 w-3.5 text-purple-600" />
+                  <Printer className="h-3.5 w-3.5 text-primary" />
                   <span>Print / Save as PDF</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>

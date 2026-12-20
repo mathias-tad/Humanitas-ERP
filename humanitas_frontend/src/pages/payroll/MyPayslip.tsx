@@ -59,31 +59,31 @@ function PayslipDetailDialog({ payslipId, open, onOpenChange }: { payslipId: str
             {/* Header Info */}
             <div className="flex justify-between items-start border-b pb-4">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">{detail.employee_name}</h2>
-                <p className="text-gray-500">{detail.position} - {detail.department}</p>
-                <div className="flex gap-4 mt-2 text-sm text-gray-600">
+                <h2 className="text-2xl font-bold text-foreground">{detail.employee_name}</h2>
+                <p className="text-muted-foreground">{detail.position} - {detail.department}</p>
+                <div className="flex gap-4 mt-2 text-sm text-muted-foreground">
                   <span className="flex items-center gap-1"><FileText className="h-4 w-4" /> TIN: {detail.tin}</span>
                   <span className="flex items-center gap-1"><Calendar className="h-4 w-4" /> {months[detail.month - 1]} {detail.year}</span>
                 </div>
               </div>
               <div className="text-right">
-                <p className="text-sm text-gray-500">Net Pay</p>
-                <p className="text-3xl font-bold text-green-600 font-mono">{formatCurrency(detail.net_salary)}</p>
-                <Badge className="bg-green-100 text-green-800 mt-1">Paid</Badge>
+                <p className="text-sm text-muted-foreground">Net Pay</p>
+                <p className="text-3xl font-bold text-success-foreground font-mono">{formatCurrency(detail.net_salary)}</p>
+                <Badge className="bg-success-surface text-success-foreground mt-1">Paid</Badge>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {/* Earnings Section */}
               <Card className="border shadow-sm">
-                <CardHeader className="bg-green-50/50 pb-3 border-b border-green-100">
-                  <CardTitle className="text-green-800 text-lg flex items-center gap-2">
+                <CardHeader className="bg-success-surface/50 pb-3 border-b border-success/20">
+                  <CardTitle className="text-success-foreground text-lg flex items-center gap-2">
                     <DollarSign className="h-5 w-5" /> Earnings
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="pt-4 space-y-4">
                   <div className="grid grid-cols-[1fr,auto] gap-4 items-center">
-                    <span className="font-medium text-gray-700">Basic Salary</span>
+                    <span className="font-medium text-foreground">Basic Salary</span>
                     <span className="font-mono font-medium">{formatCurrency(detail.basic_salary)}</span>
                   </div>
 
@@ -97,34 +97,34 @@ function PayslipDetailDialog({ payslipId, open, onOpenChange }: { payslipId: str
                       return allowances.length > 0 ? (
                         allowances.map((allowance: any, idx: number) => (
                           <div key={idx} className="grid grid-cols-[1fr,auto] gap-4 text-sm">
-                            <span className="text-gray-600">{allowance.name}</span>
-                            <span className="text-gray-900 font-mono">{formatCurrency(allowance.amount)}</span>
+                            <span className="text-muted-foreground">{allowance.name}</span>
+                            <span className="text-foreground font-mono">{formatCurrency(allowance.amount)}</span>
                           </div>
                         ))
                       ) : (
-                        <p className="text-xs text-gray-400 italic py-1">No additional allowances</p>
+                        <p className="text-xs text-muted-foreground italic py-1">No additional allowances</p>
                       );
                     })()}
                   </div>
 
-                  <div className="border-t pt-3 mt-2 grid grid-cols-[1fr,auto] gap-4 font-bold text-lg bg-green-50/30 p-2 rounded-md -mx-2">
-                    <span className="text-gray-900">Gross Salary</span>
-                    <span className="text-green-700 font-mono">{formatCurrency(detail.gross_salary)}</span>
+                  <div className="border-t pt-3 mt-2 grid grid-cols-[1fr,auto] gap-4 font-bold text-lg bg-success-surface/30 p-2 rounded-md -mx-2">
+                    <span className="text-foreground">Gross Salary</span>
+                    <span className="text-success-foreground font-mono">{formatCurrency(detail.gross_salary)}</span>
                   </div>
                 </CardContent>
               </Card>
 
               {/* Deductions Section */}
               <Card className="border shadow-sm">
-                <CardHeader className="bg-red-50/50 pb-3 border-b border-red-100">
-                  <CardTitle className="text-red-800 text-lg flex items-center gap-2">
+                <CardHeader className="bg-destructive-surface/50 pb-3 border-b border-destructive/20">
+                  <CardTitle className="text-destructive text-lg flex items-center gap-2">
                     <AlertCircle className="h-5 w-5" /> Deductions
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="pt-4 space-y-4">
                   <div className="grid grid-cols-[1fr,auto] gap-4 items-center text-sm">
-                    <span className="text-gray-500">Taxable Income</span>
-                    <span className="font-mono text-gray-400">{formatCurrency(detail.taxable_income)}</span>
+                    <span className="text-muted-foreground">Taxable Income</span>
+                    <span className="font-mono text-muted-foreground">{formatCurrency(detail.taxable_income)}</span>
                   </div>
 
                   <div className="space-y-2 border-t pt-2 mt-2">
@@ -132,11 +132,11 @@ function PayslipDetailDialog({ payslipId, open, onOpenChange }: { payslipId: str
                     {(() => {
                       const taxRule = getTaxInfo(Number(detail.taxable_income));
                       return (
-                        <div className="grid grid-cols-[1fr,auto] gap-4 text-sm text-red-600">
+                        <div className="grid grid-cols-[1fr,auto] gap-4 text-sm text-destructive">
                           <span className="flex flex-col">
                             <span>Income Tax</span>
                             {taxRule && (
-                              <span className="text-[10px] bg-red-100 text-red-700 px-1 rounded w-fit mt-0.5">
+                              <span className="text-[10px] bg-destructive-surface text-destructive px-1 rounded w-fit mt-0.5">
                                 Rate: {taxRule.tax_rate}% | Ded: {formatCurrency(taxRule.deductible)}
                               </span>
                             )}
@@ -146,20 +146,20 @@ function PayslipDetailDialog({ payslipId, open, onOpenChange }: { payslipId: str
                       );
                     })()}
 
-                    <div className="grid grid-cols-[1fr,auto] gap-4 text-sm text-red-600">
+                    <div className="grid grid-cols-[1fr,auto] gap-4 text-sm text-destructive">
                       <span>Pension (7%)</span>
                       <span className="font-mono">-{formatCurrency(detail.pension_employee)}</span>
                     </div>
 
                     {Number(detail.late_deduction) > 0 && (
-                      <div className="grid grid-cols-[1fr,auto] gap-4 text-sm text-red-600">
+                      <div className="grid grid-cols-[1fr,auto] gap-4 text-sm text-destructive">
                         <span>Late Penalty ({Math.round(detail.late_minutes)}m)</span>
                         <span className="font-mono">-{formatCurrency(detail.late_deduction)}</span>
                       </div>
                     )}
 
                     {Number(detail.absent_deduction) > 0 && (
-                      <div className="grid grid-cols-[1fr,auto] gap-4 text-sm text-red-600">
+                      <div className="grid grid-cols-[1fr,auto] gap-4 text-sm text-destructive">
                         <span>Absence ({detail.days_absent} days)</span>
                         <span className="font-mono">-{formatCurrency(detail.absent_deduction)}</span>
                       </div>
@@ -172,7 +172,7 @@ function PayslipDetailDialog({ payslipId, open, onOpenChange }: { payslipId: str
                         : [];
 
                       return Array.isArray(penalties) && penalties.map((p: any, idx: number) => (
-                        <div key={idx} className="grid grid-cols-[1fr,auto] gap-4 text-sm text-red-600">
+                        <div key={idx} className="grid grid-cols-[1fr,auto] gap-4 text-sm text-destructive">
                           <span>{p.reason || p.type || 'Penalty'}</span>
                           <span className="font-mono">-{formatCurrency(p.amount)}</span>
                         </div>
@@ -180,16 +180,16 @@ function PayslipDetailDialog({ payslipId, open, onOpenChange }: { payslipId: str
                     })()}
 
                     {Number(detail.loan_deduction) > 0 && (
-                      <div className="grid grid-cols-[1fr,auto] gap-4 text-sm text-red-600">
+                      <div className="grid grid-cols-[1fr,auto] gap-4 text-sm text-destructive">
                         <span>Loan Repayment</span>
                         <span className="font-mono">-{formatCurrency(detail.loan_deduction)}</span>
                       </div>
                     )}
                   </div>
 
-                  <div className="border-t pt-3 mt-2 grid grid-cols-[1fr,auto] gap-4 font-bold text-lg bg-red-50/30 p-2 rounded-md -mx-2">
-                    <span className="text-gray-900">Total Deductions</span>
-                    <span className="text-red-700 font-mono">-{formatCurrency(detail.total_deductions)}</span>
+                  <div className="border-t pt-3 mt-2 grid grid-cols-[1fr,auto] gap-4 font-bold text-lg bg-destructive-surface/30 p-2 rounded-md -mx-2">
+                    <span className="text-foreground">Total Deductions</span>
+                    <span className="text-destructive font-mono">-{formatCurrency(detail.total_deductions)}</span>
                   </div>
                 </CardContent>
               </Card>
@@ -197,18 +197,18 @@ function PayslipDetailDialog({ payslipId, open, onOpenChange }: { payslipId: str
 
             {/* Additional Info / Attendance Context */}
             <div className="grid grid-cols-3 gap-4">
-              <div className="bg-gray-50 rounded-lg p-3 text-center border border-gray-100">
-                <p className="text-xs text-gray-500 uppercase tracking-wide">Working Days</p>
-                <p className="font-bold text-gray-900 text-lg">{detail.days_worked}</p>
+              <div className="bg-muted rounded-lg p-3 text-center border border-border">
+                <p className="text-xs text-muted-foreground uppercase tracking-wide">Working Days</p>
+                <p className="font-bold text-foreground text-lg">{detail.days_worked}</p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-3 text-center border border-gray-100">
-                <p className="text-xs text-gray-500 uppercase tracking-wide">Absent Days</p>
-                <p className="font-bold text-red-600 text-lg">{detail.days_absent}</p>
+              <div className="bg-muted rounded-lg p-3 text-center border border-border">
+                <p className="text-xs text-muted-foreground uppercase tracking-wide">Absent Days</p>
+                <p className="font-bold text-destructive text-lg">{detail.days_absent}</p>
               </div>
               {/* Removed Pension (11%) as per user request */}
-              <div className="bg-gray-50 rounded-lg p-3 text-center border border-gray-100">
-                <p className="text-xs text-gray-500 uppercase tracking-wide">Run Date</p>
-                <p className="font-bold text-gray-700 text-lg">{new Date(detail.run_at).toLocaleDateString()}</p>
+              <div className="bg-muted rounded-lg p-3 text-center border border-border">
+                <p className="text-xs text-muted-foreground uppercase tracking-wide">Run Date</p>
+                <p className="font-bold text-foreground text-lg">{new Date(detail.run_at).toLocaleDateString()}</p>
               </div>
             </div>
           </div>
@@ -234,8 +234,8 @@ export default function MyPayslip() {
       <div className="p-6 space-y-8">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">My Payslips</h1>
-            <p className="text-gray-500 mt-1">
+            <h1 className="text-2xl font-bold text-foreground">My Payslips</h1>
+            <p className="text-muted-foreground mt-1">
               View your payroll history and earnings details
             </p>
           </div>
@@ -284,17 +284,17 @@ export default function MyPayslip() {
             </div>
 
             {/* Decorative bottom border */}
-            <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 opacity-20" />
+            <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-primary/80 to-destructive/50 opacity-20" />
           </div>
         )}
 
         {/* History Table */}
         <div className="space-y-4">
-          <h3 className="text-lg font-semibold text-gray-900">Payslip History</h3>
+          <h3 className="text-lg font-semibold text-foreground">Payslip History</h3>
           <Card>
             <CardContent className="p-0">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>Period</TableHead>
                     <TableHead>Run Date</TableHead>
@@ -308,29 +308,29 @@ export default function MyPayslip() {
                 <TableBody>
                   {!payslips || payslips.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                         No payslips found
                       </TableCell>
                     </TableRow>
                   ) : (
                     payslips.map((payslip: any) => (
-                      <TableRow key={payslip.id} className="hover:bg-gray-50">
+                      <TableRow key={payslip.id} className="erp-table-row hover:bg-muted">
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-2">
-                            <FileText className="h-4 w-4 text-gray-400" />
+                            <FileText className="h-4 w-4 text-muted-foreground" />
                             {months[payslip.month - 1]} {payslip.year}
                           </div>
                         </TableCell>
-                        <TableCell className="text-gray-500">
+                        <TableCell className="text-muted-foreground">
                           {new Date(payslip.run_at).toLocaleDateString()}
                         </TableCell>
                         <TableCell>{formatCurrency(payslip.gross_salary)}</TableCell>
-                        <TableCell className="text-red-500">-{formatCurrency(payslip.total_deductions)}</TableCell>
-                        <TableCell className="font-medium text-green-600">
+                        <TableCell className="text-destructive">-{formatCurrency(payslip.total_deductions)}</TableCell>
+                        <TableCell className="font-medium text-success-foreground">
                           {formatCurrency(payslip.net_salary)}
                         </TableCell>
                         <TableCell>
-                          <Badge className="bg-green-100 text-green-800 hover:bg-green-100 hover:text-green-800 border-none shadow-none">
+                          <Badge className="bg-success-surface text-success-foreground hover:bg-success-surface hover:text-success-foreground border-none shadow-none">
                             {payslip.status}
                           </Badge>
                         </TableCell>

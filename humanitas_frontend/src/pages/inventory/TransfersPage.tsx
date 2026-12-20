@@ -135,7 +135,7 @@ export default function TransfersPage() {
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Number</TableHead>
               <TableHead>Type</TableHead>
@@ -149,7 +149,7 @@ export default function TransfersPage() {
           </TableHeader>
           <TableBody>
             {transfers.rows.map((t) => (
-              <TableRow key={t.id} className="cursor-pointer" tabIndex={0} onClick={() => open(t.id, t.name)}
+              <TableRow key={t.id} className="erp-table-row cursor-pointer" tabIndex={0} onClick={() => open(t.id, t.name)}
                 onKeyDown={(e) => e.key === 'Enter' && open(t.id, t.name)}>
                 <TableCell className="font-medium">{t.name}</TableCell>
                 <TableCell>{TRANSFER_TYPE_LABELS[t.transfer_type]}{t.step ? <span className="text-xs text-muted-foreground"> · {STEP_LABELS[t.step]}</span> : null}</TableCell>

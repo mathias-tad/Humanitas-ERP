@@ -193,7 +193,7 @@ export default function AccountingReportsPage() {
           {tb.data && (
             <div className="rounded-lg border">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead className="w-24">Code</TableHead>
                     <TableHead>Account</TableHead>
@@ -212,7 +212,7 @@ export default function AccountingReportsPage() {
                       {tb.data.lines.map((l) => (
                         <TableRow
                           key={l.account_id ?? l.name}
-                          className={l.account_id ? 'cursor-pointer' : ''}
+                          className={`erp-table-row ${l.account_id ? 'cursor-pointer' : ''}`}
                           onClick={() => l.account_id && openGl(l.account_id)}
                         >
                           <TableCell className="font-mono text-xs">{l.code}</TableCell>
@@ -296,7 +296,7 @@ export default function AccountingReportsPage() {
 
               <div className="rounded-lg border">
                 <Table>
-                  <TableHeader>
+                  <TableHeader className="erp-table-header">
                     <TableRow>
                       <TableHead>Date</TableHead>
                       <TableHead>Entry</TableHead>
@@ -314,7 +314,7 @@ export default function AccountingReportsPage() {
                       gl.data.data.map((l) => {
                         const src = accountingSourceLink(l.source_model, l.source_id);
                         return (
-                          <TableRow key={l.id}>
+                          <TableRow key={l.id} className="erp-table-row">
                             <TableCell className="text-xs">{l.entry_date}</TableCell>
                             <TableCell className="text-xs">
                               <Link className="font-mono font-medium text-primary hover:underline" to={`/accounting/entries/${l.entry_id}`}>
@@ -371,7 +371,7 @@ export default function AccountingReportsPage() {
           {partners.data && (
             <div className="rounded-lg border">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>{partnerKind === 'payable' ? 'Vendor' : 'Customer'}</TableHead>
                     <TableHead className="text-right">Balance</TableHead>
@@ -385,7 +385,7 @@ export default function AccountingReportsPage() {
                       {partners.data.data.map((r) => (
                         <TableRow
                           key={r.partner_id ?? r.partner_name}
-                          className="cursor-pointer"
+                          className="erp-table-row cursor-pointer"
                           onClick={() => openPartnerGl(r.partner_id)}
                         >
                           <TableCell className="font-medium">{r.partner_name}</TableCell>

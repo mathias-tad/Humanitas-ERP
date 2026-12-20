@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/conversation_model.dart';
 import '../providers/messaging_provider.dart';
 import '../widgets/global_voice_player_banner.dart';
@@ -110,25 +109,24 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final conversationsAsync = ref.watch(conversationsProvider);
     final allConversations = conversationsAsync.asData?.value ?? [];
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
-      appBar: _buildAppBar(isDark, allConversations),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: _buildAppBar(allConversations),
       body: Column(
         children: [
           const GlobalVoicePlayerBanner(),
           Expanded(
             child: conversationsAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => _buildError(e, isDark),
+              error: (e, _) => _buildError(e),
               data: (all) => TabBarView(
                 controller: _tabController,
                 children: List.generate(_tabItems.length, (i) {
                   final filtered = _filterByTab(all, i);
-                  return _buildList(filtered, isDark);
+                  return _buildList(filtered);
                 }),
               ),
             ),
@@ -139,9 +137,9 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
     );
   }
 
-  PreferredSizeWidget _buildAppBar(bool isDark, List<ConversationModel> allConversations) {
+  PreferredSizeWidget _buildAppBar(List<ConversationModel> allConversations) {
     return AppBar(
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       elevation: 0,
       scrolledUnderElevation: 0,
       title: Text(
@@ -167,14 +165,14 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
       ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(52),
-        child: _buildSmoothTabs(isDark, allConversations),
+        child: _buildSmoothTabs(allConversations),
       ),
     );
   }
 
   /// Telegram-style smooth tab indicator: reads fractional animation value
   /// so the active pill glides with the swipe gesture.
-  Widget _buildSmoothTabs(bool isDark, List<ConversationModel> allConversations) {
+  Widget _buildSmoothTabs(List<ConversationModel> allConversations) {
     return AnimatedBuilder(
       animation: _tabController.animation!,
       builder: (context, _) {
@@ -186,9 +184,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isDark
-                    ? AppColors.borderDark
-                    : AppColors.borderLight.withValues(alpha: 0.5),
+                color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.5),
                 width: 1,
               ),
             ),
@@ -208,13 +204,13 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
 
               // Interpolate colors based on proximity
               final bg = Color.lerp(
-                isDark ? Colors.white.withValues(alpha: 0.08) : Colors.grey.shade100,
+                Theme.of(context).colorScheme.surfaceContainerHighest,
                 Theme.of(context).colorScheme.primary,
                 proximity,
               )!;
               final textColor = Color.lerp(
-                isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                const Color(0xFF1A1200),
+                Theme.of(context).colorScheme.onSurface,
+                Theme.of(context).colorScheme.onPrimary,
                 proximity,
               )!;
 
@@ -227,7 +223,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: Color.lerp(
-                        isDark ? Colors.white12 : Colors.grey.shade300,
+                        Theme.of(context).colorScheme.outlineVariant,
                         Theme.of(context).colorScheme.primary,
                         proximity,
                       )!,
@@ -257,12 +253,12 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
                         ),
                       ),
                       if (unread > 0) ...[
-                        const SizedBox(width: 6),
+                        SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                           decoration: BoxDecoration(
                             color: proximity > 0.5
-                                ? const Color(0xFF1A1200)
+                                ? Theme.of(context).colorScheme.onPrimary
                                 : Theme.of(context).colorScheme.primary,
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -272,7 +268,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: proximity > 0.5 ? Theme.of(context).colorScheme.primary : const Color(0xFF1A1200),
+                              color: proximity > 0.5 ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onPrimary,
                             ),
                             textAlign: TextAlign.center,
                           ),
@@ -299,14 +295,14 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
     }
   }
 
-  Widget _buildError(Object e, bool isDark) {
+  Widget _buildError(Object e) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline, color: AppColors.error, size: 48),
+            Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 48),
             const SizedBox(height: 12),
             Text(e.toString().replaceAll('Exception: ', ''),
                 textAlign: TextAlign.center,
@@ -323,7 +319,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
     );
   }
 
-  Widget _buildList(List<ConversationModel> items, bool isDark) {
+  Widget _buildList(List<ConversationModel> items) {
     if (items.isEmpty) {
       return Center(
         child: Column(
@@ -331,16 +327,16 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
           children: [
             Icon(Icons.chat_bubble_outline_rounded,
                 size: 72,
-                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
             const SizedBox(height: 16),
             Text('Nothing here yet',
                 style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Text('Start a new conversation using the + button',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                     fontSize: 13,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
         ),
       );
@@ -357,7 +353,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
         separatorBuilder: (_, _) => Divider(
           height: 1,
           indent: 74,
-          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+          color: Theme.of(context).colorScheme.outline,
         ),
         itemBuilder: (context, i) {
           final conv = sorted[i];
@@ -375,12 +371,12 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
     return FloatingActionButton(
       tooltip: 'Edit',
       backgroundColor: Theme.of(context).colorScheme.primary,
-      onPressed: _showNewConversationMenu,
+      onPressed: () => _showNewConversationMenu(context),
       child: const Icon(Icons.edit_rounded, color: Colors.black),
     );
   }
 
-  void _showNewConversationMenu() {
+  void _showNewConversationMenu(BuildContext context) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -414,7 +410,6 @@ class _ConvTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasUnread = conv.unreadCount > 0;
 
     return InkWell(
@@ -430,7 +425,7 @@ class _ConvTile extends ConsumerWidget {
         child: Row(
           children: [
             _ConvAvatar(conv: conv),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -469,20 +464,20 @@ class _ConvTile extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      SizedBox(width: 8),
                       Text(
                         _timeLabel(conv.lastMessageAt),
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           color: hasUnread
                               ? Theme.of(context).colorScheme.primary
-                              : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                              : (Theme.of(context).colorScheme.onSurfaceVariant),
                           fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w400,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 3),
+                  SizedBox(height: 3),
                   Row(
                     children: [
                       Expanded(
@@ -493,7 +488,7 @@ class _ConvTile extends ConsumerWidget {
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: hasUnread ? FontWeight.w500 : FontWeight.w400,
-                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -525,11 +520,10 @@ class _ConvTile extends ConsumerWidget {
   }
 
   void _showContextMenu(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -538,7 +532,7 @@ class _ConvTile extends ConsumerWidget {
               width: 36, height: 4,
               margin: const EdgeInsets.symmetric(vertical: 12),
               decoration: BoxDecoration(
-                color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                color: Theme.of(context).colorScheme.outline,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -646,7 +640,6 @@ class _NewChatMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -656,11 +649,11 @@ class _NewChatMenu extends StatelessWidget {
             Container(
               width: 40, height: 4,
               decoration: BoxDecoration(
-                color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                color: Theme.of(context).colorScheme.outline,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             _MenuItem(icon: Icons.person_add_rounded, label: 'New Chat', color: Theme.of(context).colorScheme.primary, onTap: onNewChat),
             _MenuItem(icon: Icons.group_add_rounded, label: 'New Group', color: const Color(0xFF5CCA8B), onTap: onNewGroup),
             _MenuItem(icon: Icons.campaign_rounded, label: 'New Channel', color: const Color(0xFF9C6FE4), onTap: onNewChannel),

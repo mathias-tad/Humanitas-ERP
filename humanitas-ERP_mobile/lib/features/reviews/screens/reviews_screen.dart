@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/reviews/models/review_model.dart';
 import 'package:humanitas_erp_mobile/features/reviews/providers/review_provider.dart';
@@ -66,22 +66,22 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline, size: 64, color: AppColors.error),
-              const SizedBox(height: 16),
+              Icon(Icons.lock_outline, size: 64, color: Theme.of(context).colorScheme.error),
+              SizedBox(height: 16),
               Text(
                 'Access Denied',
                 style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 'You do not have permission to access performance reviews.',
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  color: AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -111,7 +111,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
         bottom: TabBar(
           controller: _tabController,
           labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: AppColors.textSecondaryLight,
+          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
           indicatorColor: Theme.of(context).colorScheme.primary,
           labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
           tabs: [
@@ -212,7 +212,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
               title,
               style: GoogleFonts.inter(
                 fontSize: 10,
-                color: AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -231,7 +231,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
       return Center(
         child: Text(
           'No personal reviews or pending feedback requests.',
-          style: GoogleFonts.inter(color: AppColors.textSecondaryLight, fontSize: 14),
+          style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14),
         ),
       );
     }
@@ -258,7 +258,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
             style: GoogleFonts.inter(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimaryLight,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 8),
@@ -303,33 +303,33 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                   'Due: ${req.cycleDueDate ?? 'Upcoming'}',
                   style: GoogleFonts.inter(
                     fontSize: 11,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             Text(
               '${req.subjectFirstName ?? ''} ${req.subjectLastName ?? 'Colleague'}',
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: AppColors.textPrimaryLight,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             Text(
               '${req.subjectJobTitle ?? 'Team Member'} • ${req.subjectDepartment ?? 'General'}',
               style: GoogleFonts.inter(
                 fontSize: 12,
-                color: AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Text(
               'Cycle: ${req.cycleTitle ?? '360 Evaluation'}',
               style: GoogleFonts.inter(
                 fontSize: 11,
-                color: AppColors.textSecondaryLight,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 12),
@@ -384,7 +384,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: 0.1),
+                    color: Colors.green.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -422,7 +422,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontStyle: FontStyle.italic,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -440,16 +440,16 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
           label,
           style: GoogleFonts.inter(
             fontSize: 10,
-            color: AppColors.textSecondaryLight,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 2),
+        SizedBox(height: 2),
         Text(
           value,
           style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.bold,
-            color: isPrimary ? Theme.of(context).colorScheme.primary : AppColors.textPrimaryLight,
+            color: isPrimary ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface,
           ),
         ),
       ],
@@ -461,7 +461,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
       return Center(
         child: Text(
           'No review cycles found.',
-          style: GoogleFonts.inter(color: AppColors.textSecondaryLight, fontSize: 14),
+          style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14),
         ),
       );
     }
@@ -509,7 +509,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                       '${c.startDate} → ${c.dueDate}',
                       style: GoogleFonts.inter(
                         fontSize: 11,
-                        color: AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -523,24 +523,24 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                   ),
                 ),
                 if (c.description != null) ...[
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   Text(
                     c.description!,
                     style: GoogleFonts.inter(
                       fontSize: 12,
-                      color: AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       'Participants: ${c.totalParticipants}',
-                      style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondaryLight),
+                      style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                     Text(
                       'Progress: $percent%',
@@ -584,7 +584,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen>
                   'Evaluating: ${req.subjectFirstName} ${req.subjectLastName}',
                   style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 Text(
                   'Rating: ${rating.toStringAsFixed(1)} ★',
                   style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),

@@ -40,7 +40,7 @@ const getStatusColor = (status: string) => {
     case "Rejected":
       return "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20";
     case "Pending":
-      return "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20";
+      return "bg-warning/10 text-warning-foreground dark:text-warning-foreground border border-warning/20";
     default:
       return "bg-surface-2 text-muted-foreground border border-border";
   }
@@ -49,8 +49,8 @@ const getStatusColor = (status: string) => {
 const getTypeColor = (type: string) => {
   const colors: Record<string, string> = {
     "Annual Leave": "bg-primary/10 text-primary border border-primary/20",
-    "Sick Leave": "bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20",
-    "Personal Leave": "bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20",
+    "Sick Leave": "bg-warning/10 text-warning-foreground dark:text-warning-foreground border border-warning/20",
+    "Personal Leave": "bg-primary/10 text-primary border border-primary/20",
     "Unpaid Leave": "bg-surface-2 text-muted-foreground border border-border",
   };
   return colors[type] || "bg-primary/10 text-primary border border-primary/20";
@@ -231,7 +231,7 @@ export default function LeaveRequests() {
   if (isLoading || authLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
@@ -252,7 +252,7 @@ export default function LeaveRequests() {
               variant={isLiveMode ? "default" : "outline"}
               size="sm"
               onClick={() => setIsLiveMode(!isLiveMode)}
-              className={isLiveMode ? "gold-gradient gold-glow border-none font-bold text-slate-950" : "h-8 text-xs font-semibold"}
+              className={isLiveMode ? "gold-gradient gold-glow border-none font-bold text-foreground" : "h-8 text-xs font-semibold"}
             >
               {isLiveMode ? (
                 <>
@@ -264,7 +264,7 @@ export default function LeaveRequests() {
                 </>
               ) : (
                 <>
-                  <span className="h-2 w-2 mr-2 rounded-full bg-gray-400"></span>
+                  <span className="h-2 w-2 mr-2 rounded-full bg-muted-foreground"></span>
                   Go Live
                 </>
               )}
@@ -284,8 +284,8 @@ export default function LeaveRequests() {
           value={stats.pending}
           subtitle="Awaiting management action"
           icon={Clock}
-          iconColor="text-amber-500"
-          iconBg="bg-amber-500/10"
+          iconColor="text-warning-foreground"
+          iconBg="bg-warning/10"
         />
         <KPITile
           title="Approved Leaves"
@@ -325,17 +325,17 @@ export default function LeaveRequests() {
         <CardContent className="py-4">
           <div className="flex items-center gap-4">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <input
                 type="text"
                 placeholder="Search employees or departments..."
-                className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
             <select
-              className="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
@@ -357,7 +357,7 @@ export default function LeaveRequests() {
         </CardHeader>
         <CardContent className="p-0">
           <Table>
-            <TableHeader>
+            <TableHeader className="erp-table-header">
               <TableRow>
                 <TableHead>Employee</TableHead>
                 <TableHead>Leave Type</TableHead>
@@ -372,13 +372,13 @@ export default function LeaveRequests() {
             <TableBody>
               {filteredRequests.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                     No leave requests found
                   </TableCell>
                 </TableRow>
               ) : (
                 filteredRequests.map((request) => (
-                  <TableRow key={request.id} className="hover:bg-surface-1 transition-colors">
+                  <TableRow key={request.id} className="erp-table-row hover:bg-surface-1 transition-colors">
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <div className="relative">
@@ -450,7 +450,7 @@ export default function LeaveRequests() {
                             size="sm"
                             onClick={() => handleApprove(request.id)}
                             disabled={isProcessing}
-                            className="text-green-600 hover:text-green-700 hover:bg-green-50"
+                            className="text-success-foreground hover:text-success-foreground hover:bg-success-surface"
                             title="Approve"
                           >
                             <Check className="h-4 w-4" />
@@ -460,7 +460,7 @@ export default function LeaveRequests() {
                             size="sm"
                             onClick={() => openRejectModal(request)}
                             disabled={isProcessing}
-                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                            className="text-destructive hover:text-destructive hover:bg-destructive-surface"
                             title="Reject"
                           >
                             <X className="h-4 w-4" />
@@ -468,7 +468,7 @@ export default function LeaveRequests() {
                         </div>
                       )}
                       {!checkCanApprove(request) && request.status === 'Pending' && (
-                        <span className="text-xs text-gray-400 italic">Waiting approval</span>
+                        <span className="text-xs text-muted-foreground italic">Waiting approval</span>
                       )}
                     </TableCell>
                   </TableRow>
@@ -487,12 +487,12 @@ export default function LeaveRequests() {
           </DialogHeader>
           {selectedRequest && (
             <div className="space-y-4 py-4">
-              <div className="bg-gray-50 p-3 rounded-lg">
+              <div className="bg-muted p-3 rounded-lg">
                 <p className="font-medium">{selectedRequest.user_name}</p>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-muted-foreground">
                   {selectedRequest.leave_type_name} - {selectedRequest.days} days
                 </p>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-muted-foreground">
                   {new Date(selectedRequest.start_date).toLocaleDateString()} to {new Date(selectedRequest.end_date).toLocaleDateString()}
                 </p>
               </div>

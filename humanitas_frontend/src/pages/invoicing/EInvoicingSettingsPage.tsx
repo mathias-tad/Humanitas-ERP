@@ -87,7 +87,7 @@ export default function EInvoicingSettingsPage() {
       <PageHeader title="E-invoicing (MoR)" description="Registers every invoice, credit note and receipt with the Ethiopian Ministry of Revenues. For the company selected at the top." />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline" className={locked ? 'text-emerald-700' : 'text-amber-700'}>{locked ? <><Lock className="mr-1 h-3 w-3" /> Onboarding locked</> : 'Onboarding open'}</Badge>
+        <Badge variant="outline" className={locked ? 'text-emerald-700' : 'text-warning-foreground'}>{locked ? <><Lock className="mr-1 h-3 w-3" /> Onboarding locked</> : 'Onboarding open'}</Badge>
         <Badge variant="outline" className={s.enabled ? 'text-emerald-700' : 'text-muted-foreground'}>{s.enabled ? <><BadgeCheck className="mr-1 h-3 w-3" /> E-invoicing on</> : 'E-invoicing off'}</Badge>
         <Badge variant="outline">{s.environment === 'production' ? 'Production' : 'Sandbox'}</Badge>
         {s.certificate_expiring && <Badge variant="outline" className="text-destructive"><AlertTriangle className="mr-1 h-3 w-3" /> Certificate expires in {s.certificate_days_left} days</Badge>}
@@ -156,7 +156,7 @@ export default function EInvoicingSettingsPage() {
                 {locked && <Button variant="outline" onClick={() => setReopenOpen(true)}><LockOpen className="mr-1 h-4 w-4" /> Re-open onboarding</Button>}
               </div>
             )}
-            {!locked && s.missing_to_lock.length > 0 && <p className="mt-2 text-xs text-amber-700">Before locking: {s.missing_to_lock.join(', ')}</p>}
+            {!locked && s.missing_to_lock.length > 0 && <p className="mt-2 text-xs text-warning-foreground">Before locking: {s.missing_to_lock.join(', ')}</p>}
           </div>
         </TabsContent>
 
@@ -240,21 +240,21 @@ export default function EInvoicingSettingsPage() {
             <>
               <div className="grid gap-3 sm:grid-cols-4">
                 <Stat label="Registered" value={queue.data.counts.registered} />
-                <Stat label="In WORM queue (MoR did not answer)" value={queue.data.counts.queued} tone={queue.data.counts.queued ? 'text-amber-700' : ''} />
+                <Stat label="In WORM queue (MoR did not answer)" value={queue.data.counts.queued} tone={queue.data.counts.queued ? 'text-warning-foreground' : ''} />
                 <Stat label="Refused" value={queue.data.counts.failed} tone={queue.data.counts.failed ? 'text-destructive' : ''} />
                 <Stat label="Last invoice counter" value={queue.data.chain?.invoice_counter ?? 0} hint={queue.data.chain?.last_irn ? `Last IRN ${queue.data.chain.last_irn.slice(0, 18)}…` : undefined} />
               </div>
               <div className="rounded-lg border">
                 <Table>
-                  <TableHeader><TableRow><TableHead>Document</TableHead><TableHead>Customer</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Status</TableHead><TableHead>MoR's answer / next try</TableHead></TableRow></TableHeader>
+                  <TableHeader className="erp-table-header"><TableRow><TableHead>Document</TableHead><TableHead>Customer</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Status</TableHead><TableHead>MoR's answer / next try</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {queue.data.waiting.length === 0 && <TableRow><TableCell colSpan={5} className="py-8 text-center text-muted-foreground">Nothing is waiting: every posted document is registered.</TableCell></TableRow>}
                     {queue.data.waiting.map((w) => (
-                      <TableRow key={w.id}>
+                      <TableRow key={w.id} className="erp-table-row">
                         <TableCell><Link className="font-medium text-primary hover:underline" to={`/invoicing/invoices/${w.id}`}>{invoiceTitle(w)}</Link></TableCell>
                         <TableCell>{w.customer_name}</TableCell>
                         <TableCell className="text-right tabular-nums">{money(w.amount_total)}</TableCell>
-                        <TableCell><Badge variant="outline" className={(w.eims_status === 'failed' || w.eims_status === 'refused') ? 'text-destructive' : 'text-amber-700'}>{EIMS_LABELS[w.eims_status]}</Badge></TableCell>
+                        <TableCell><Badge variant="outline" className={(w.eims_status === 'failed' || w.eims_status === 'refused') ? 'text-destructive' : 'text-warning-foreground'}>{EIMS_LABELS[w.eims_status]}</Badge></TableCell>
                         <TableCell className="text-xs">
                           {w.eims_error_message}
                           {w.next_attempt_at && w.outbox_status === 'pending' && <span className="block text-muted-foreground">Try {(w.attempts ?? 0) + 1} at {new Date(w.next_attempt_at).toLocaleTimeString()}</span>}
@@ -272,14 +272,14 @@ export default function EInvoicingSettingsPage() {
         <TabsContent value="log" className="pt-3">
           <div className="rounded-lg border">
             <Table>
-              <TableHeader><TableRow><TableHead>When</TableHead><TableHead>What</TableHead><TableHead>Result</TableHead><TableHead>Message</TableHead><TableHead className="text-right">Time</TableHead></TableRow></TableHeader>
+              <TableHeader className="erp-table-header"><TableRow><TableHead>When</TableHead><TableHead>What</TableHead><TableHead>Result</TableHead><TableHead>Message</TableHead><TableHead className="text-right">Time</TableHead></TableRow></TableHeader>
               <TableBody>
                 {(audit.data ?? []).length === 0 && <TableRow><TableCell colSpan={5} className="py-8 text-center text-muted-foreground">No exchange with MoR yet.</TableCell></TableRow>}
                 {(audit.data ?? []).map((a) => (
-                  <TableRow key={a.id}>
+                  <TableRow key={a.id} className="erp-table-row">
                     <TableCell className="whitespace-nowrap text-xs">{new Date(a.created_at).toLocaleString()}</TableCell>
                     <TableCell className="text-xs">{a.action}{a.endpoint ? <span className="block text-muted-foreground">{a.endpoint}</span> : null}</TableCell>
-                    <TableCell><Badge variant="outline" className={a.success ? 'text-emerald-700' : 'text-destructive'}>{a.success ? 'OK' : a.mor_code ?? (a.http_status ? `HTTP ${a.http_status}` : 'Failed')}</Badge></TableCell>
+                    <TableCell><Badge variant="outline" className={a.success ? 'text-success-foreground' : 'text-destructive'}>{a.success ? 'OK' : a.mor_code ?? (a.http_status ? `HTTP ${a.http_status}` : 'Failed')}</Badge></TableCell>
                     <TableCell className="text-xs">{a.message}</TableCell>
                     <TableCell className="text-right text-xs tabular-nums">{a.duration_ms !== null ? `${a.duration_ms} ms` : ''}</TableCell>
                   </TableRow>

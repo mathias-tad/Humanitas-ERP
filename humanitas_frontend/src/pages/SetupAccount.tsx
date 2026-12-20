@@ -162,7 +162,7 @@ function SetupAccount() {
   if (isComplete) {
     return (
       <PageLayout>
-        <CheckCircle className="h-16 w-16 text-green-500" />
+        <CheckCircle className="h-16 w-16 text-success-foreground" />
         <h1 className="text-2xl font-bold text-foreground mt-4">Account Setup Complete!</h1>
         <p className="text-muted-foreground mt-2">Your password has been set successfully.</p>
         <p className="text-muted-foreground/80 mt-2">Redirecting to login...</p>

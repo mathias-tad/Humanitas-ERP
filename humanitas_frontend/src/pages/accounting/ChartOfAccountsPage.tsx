@@ -174,7 +174,7 @@ export default function ChartOfAccountsPage() {
               {g.label}
             </div>
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead className="w-28">Code</TableHead>
                   <TableHead>Name</TableHead>
@@ -189,7 +189,7 @@ export default function ChartOfAccountsPage() {
                   return (
                     <TableRow
                       key={a.id}
-                      className={`cursor-pointer ${!a.is_active ? 'opacity-60' : ''}`}
+                      className={`erp-table-row cursor-pointer ${!a.is_active ? 'opacity-60' : ''}`}
                       onClick={() => navigate(`/accounting/reports?tab=gl&accountId=${a.id}`)}
                     >
                       <TableCell className="font-mono text-xs font-medium">{a.code}</TableCell>

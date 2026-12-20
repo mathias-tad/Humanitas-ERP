@@ -15,7 +15,7 @@ import { ISSUE_HELP, downloadGapsCsv, useProductReport, type CatalogIssue } from
 
 const ALL = '__all__';
 const TYPE_LABEL: Record<string, string> = { storable: 'Stock items', consumable: 'Consumables', service: 'Services' };
-const BAND_COLOR: Record<string, string> = { negative: 'bg-red-500', low: 'bg-amber-500', fair: 'bg-yellow-400', good: 'bg-emerald-500', high: 'bg-sky-500' };
+const BAND_COLOR: Record<string, string> = { negative: 'bg-destructive-surface', low: 'bg-warning-surface', fair: 'bg-warning', good: 'bg-success', high: 'bg-info' };
 
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
@@ -85,7 +85,7 @@ export default function ProductReportsPage() {
                   className={`rounded-lg border p-4 text-left transition-colors ${i.count ? 'hover:border-primary hover:bg-primary/5' : 'opacity-60'}`}>
                   <div className="flex items-baseline justify-between">
                     <span className="text-sm font-medium">{i.label}</span>
-                    <span className={`text-xl font-semibold tabular-nums ${i.count ? 'text-amber-700' : 'text-emerald-700'}`}>{i.count}</span>
+                    <span className={`text-xl font-semibold tabular-nums ${i.count ? 'text-warning-foreground' : 'text-success-foreground'}`}>{i.count}</span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">{ISSUE_HELP[i.key]}</p>
                 </button>
@@ -115,10 +115,10 @@ export default function ProductReportsPage() {
               </ul>
               {r.margins.lowest.length > 0 && (
                 <Table>
-                  <TableHeader><TableRow><TableHead>Lowest margins</TableHead><TableHead className="text-right">Price</TableHead><TableHead className="text-right">Cost</TableHead><TableHead className="text-right">Margin</TableHead></TableRow></TableHeader>
+                  <TableHeader className="erp-table-header"><TableRow><TableHead>Lowest margins</TableHead><TableHead className="text-right">Price</TableHead><TableHead className="text-right">Cost</TableHead><TableHead className="text-right">Margin</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {r.margins.lowest.map((p) => (
-                      <TableRow key={p.id} className="cursor-pointer" onClick={() => drawer.open({ type: 'product', mode: 'edit', id: p.id, title: 'Product' })}>
+                      <TableRow key={p.id} className="erp-table-row cursor-pointer" onClick={() => drawer.open({ type: 'product', mode: 'edit', id: p.id, title: 'Product' })}>
                         <TableCell className="font-medium">{p.name}</TableCell>
                         <TableCell className="text-right tabular-nums">{Number(p.sales_price).toFixed(2)}</TableCell>
                         <TableCell className="text-right tabular-nums">{Number(p.cost_price).toFixed(2)}</TableCell>

@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   Loader2,
 } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useHrmsReports } from '@/hooks/useHrmsReports';
 import { toast } from 'sonner';
 import { ReportExportMenu, type ReportExportColumn } from '@/components/common/ReportExportMenu';
@@ -155,8 +156,8 @@ export default function HRReportsDashboard() {
           title="Total Headcount"
           value={loadingSummary ? '...' : (summary?.totalHeadcount ?? 0).toString()}
           icon={Users}
-          iconColor="text-blue-500"
-          iconBg="bg-blue-500/10"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
           subtitle={`${summary?.newHiresThisMonth ?? 0} new this month`}
         />
         <KPITile
@@ -171,16 +172,16 @@ export default function HRReportsDashboard() {
           title="Turnover Rate"
           value={loadingSummary ? '...' : `${summary?.turnoverRatePercentage ?? 0}%`}
           icon={TrendingDown}
-          iconColor="text-amber-500"
-          iconBg="bg-amber-500/10"
+          iconColor="text-warning-foreground"
+          iconBg="bg-warning/10"
           subtitle="Annualized attrition"
         />
         <KPITile
           title="Average Tenure"
           value={loadingSummary ? '...' : `${summary?.averageTenureYears ?? 0} yrs`}
           icon={Clock}
-          iconColor="text-purple-500"
-          iconBg="bg-purple-500/10"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
           subtitle="Service longevity"
         />
         <KPITile
@@ -195,8 +196,8 @@ export default function HRReportsDashboard() {
           title="Workforce Spend"
           value={loadingSummary ? '...' : formatCurrency(summary?.monthlyWorkforceSpend)}
           icon={DollarSign}
-          iconColor="text-indigo-500"
-          iconBg="bg-indigo-500/10"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
           subtitle="Gross monthly cost"
         />
       </div>
@@ -368,22 +369,22 @@ export default function HRReportsDashboard() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
-                    <thead className="bg-muted/50 text-muted-foreground font-semibold uppercase tracking-wider border-b border-border/50">
-                      <tr>
-                        <th className="py-2.5 px-3">Period</th>
-                        <th className="py-2.5 px-3">New Hires</th>
-                        <th className="py-2.5 px-3">Departures</th>
-                        <th className="py-2.5 px-3">Net Expansion</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/40">
+                  <Table>
+                    <TableHeader className="erp-table-header">
+                      <TableRow>
+                        <TableHead>Period</TableHead>
+                        <TableHead>New Hires</TableHead>
+                        <TableHead>Departures</TableHead>
+                        <TableHead>Net Expansion</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {turnover?.monthlyTrend.map((row) => (
-                        <tr key={row.month} className="hover:bg-muted/30">
-                          <td className="py-2.5 px-3 font-semibold text-foreground">{row.month}</td>
-                          <td className="py-2.5 px-3 text-emerald-600 font-bold">+{row.hired}</td>
-                          <td className="py-2.5 px-3 text-rose-600 font-bold">-{row.exited}</td>
-                          <td className="py-2.5 px-3">
+                        <TableRow key={row.month} className="erp-table-row">
+                          <TableCell className="font-semibold text-foreground">{row.month}</TableCell>
+                          <TableCell className="text-emerald-600 font-bold">+{row.hired}</TableCell>
+                          <TableCell className="text-rose-600 font-bold">-{row.exited}</TableCell>
+                          <TableCell>
                             <span
                               className={`inline-flex items-center gap-1 font-mono font-bold ${
                                 row.netGrowth >= 0 ? 'text-emerald-600' : 'text-rose-600'
@@ -392,11 +393,11 @@ export default function HRReportsDashboard() {
                               {row.netGrowth >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
                               {row.netGrowth > 0 ? `+${row.netGrowth}` : row.netGrowth}
                             </span>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               )}
             </div>
@@ -441,7 +442,7 @@ export default function HRReportsDashboard() {
                     <span className="font-semibold text-foreground w-24">{w.day}</span>
                     <div className="flex items-center gap-3">
                       <span className="text-emerald-600 font-bold font-mono">Present: {w.presentRate}%</span>
-                      <span className="text-amber-600 font-mono">Late: {w.lateRate}%</span>
+                      <span className="text-warning-foreground font-mono">Late: {w.lateRate}%</span>
                       <span className="text-rose-600 font-mono">Absent: {w.absentRate}%</span>
                     </div>
                   </div>
@@ -520,30 +521,30 @@ export default function HRReportsDashboard() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-muted/50 text-muted-foreground font-semibold uppercase tracking-wider border-b border-border/50">
-                    <tr>
-                      <th className="py-2.5 px-3">Department</th>
-                      <th className="py-2.5 px-3">Headcount</th>
-                      <th className="py-2.5 px-3">Gross Compensation</th>
-                      <th className="py-2.5 px-3">Total Deductions</th>
-                      <th className="py-2.5 px-3">Net Disbursed</th>
-                      <th className="py-2.5 px-3">Employer Pension (11%)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/40">
+                <Table>
+                  <TableHeader className="erp-table-header">
+                    <TableRow>
+                      <TableHead>Department</TableHead>
+                      <TableHead>Headcount</TableHead>
+                      <TableHead>Gross Compensation</TableHead>
+                      <TableHead>Total Deductions</TableHead>
+                      <TableHead>Net Disbursed</TableHead>
+                      <TableHead>Employer Pension (11%)</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {payroll?.departmentSpend.map((row) => (
-                      <tr key={row.department} className="hover:bg-muted/30">
-                        <td className="py-2.5 px-3 font-semibold text-foreground">{row.department}</td>
-                        <td className="py-2.5 px-3 font-mono">{row.employeeCount}</td>
-                        <td className="py-2.5 px-3 font-mono font-bold text-foreground">{formatCurrency(row.grossSalary)}</td>
-                        <td className="py-2.5 px-3 font-mono text-rose-600">{formatCurrency(row.totalDeductions)}</td>
-                        <td className="py-2.5 px-3 font-mono font-bold text-emerald-600">{formatCurrency(row.netSalary)}</td>
-                        <td className="py-2.5 px-3 font-mono text-muted-foreground">{formatCurrency(row.employerPension)}</td>
-                      </tr>
+                      <TableRow key={row.department} className="erp-table-row">
+                        <TableCell className="font-semibold text-foreground">{row.department}</TableCell>
+                        <TableCell className="font-mono">{row.employeeCount}</TableCell>
+                        <TableCell className="font-mono font-bold text-foreground">{formatCurrency(row.grossSalary)}</TableCell>
+                        <TableCell className="font-mono text-rose-600">{formatCurrency(row.totalDeductions)}</TableCell>
+                        <TableCell className="font-mono font-bold text-emerald-600">{formatCurrency(row.netSalary)}</TableCell>
+                        <TableCell className="font-mono text-muted-foreground">{formatCurrency(row.employerPension)}</TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
           </div>

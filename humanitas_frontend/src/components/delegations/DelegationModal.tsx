@@ -226,11 +226,11 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
       case "ALL":
         return <Badge className="bg-primary text-primary-foreground">Full Position Authority</Badge>;
       case "APPROVALS":
-        return <Badge className="bg-amber-600 text-white">Approvals Only</Badge>;
+        return <Badge className="bg-warning text-white">Approvals Only</Badge>;
       case "ATTENDANCE":
         return <Badge className="bg-primary text-primary-foreground">Attendance & Shifts</Badge>;
       case "PMS":
-        return <Badge className="bg-purple-600 text-white">PMS & Tasks</Badge>;
+        return <Badge className="bg-primary text-white">PMS & Tasks</Badge>;
       default:
         return <Badge variant="outline">{scope}</Badge>;
     }
@@ -268,7 +268,7 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
           {/* Tab 1: Grant Delegation */}
           <TabsContent value="grant" className="space-y-4 py-2">
             <div className="bg-muted/40 p-3 rounded-lg border border-border flex items-start gap-3">
-              <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+              <ShieldAlert className="h-5 w-5 text-warning-foreground shrink-0 mt-0.5" />
               <div className="text-xs space-y-1">
                 <p className="font-semibold text-foreground">Universal Delegation Policy</p>
                 <p className="text-muted-foreground">
@@ -346,7 +346,7 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
 
             {/* HR Subscription Acting Assignment & Allowance Section */}
             {hasHR && (
-              <div className="border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/20 p-4 rounded-xl space-y-3">
+              <div className="border border-primary/20 dark:border-primary/60 bg-primary/5 p-4 rounded-xl space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
@@ -370,11 +370,11 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
                 </div>
 
                 {form.is_acting_assignment && (
-                  <div className="pt-3 space-y-3 border-t border-indigo-200/60 dark:border-indigo-900/40">
+                  <div className="pt-3 space-y-3 border-t border-primary/12 dark:border-primary/40">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div className="space-y-1.5">
                         <Label htmlFor="acting_position_title" className="text-xs font-medium flex items-center gap-1.5">
-                          <Briefcase className="h-3.5 w-3.5 text-indigo-600" />
+                          <Briefcase className="h-3.5 w-3.5 text-primary" />
                           Acting Position Title
                         </Label>
                         <Input
@@ -389,7 +389,7 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
 
                       <div className="space-y-1.5">
                         <Label htmlFor="acting_allowance_type" className="text-xs font-medium flex items-center gap-1.5">
-                          <Coins className="h-3.5 w-3.5 text-indigo-600" />
+                          <Coins className="h-3.5 w-3.5 text-primary" />
                           Allowance Mode
                         </Label>
                         <Select
@@ -475,10 +475,10 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
                     </div>
 
                     {actingPreview && (
-                      <div className="bg-background/90 p-3 rounded-lg border border-indigo-200 dark:border-indigo-900 text-xs space-y-1">
+                      <div className="bg-background/90 p-3 rounded-lg border border-primary/20 dark:border-primary text-xs space-y-1">
                         <div className="flex justify-between items-center text-foreground font-medium">
                           <span>Covered Role: {actingPreview.delegator_position}</span>
-                          <span className="text-indigo-600 dark:text-indigo-400 font-bold">
+                          <span className="text-primary dark:text-primary/80 font-bold">
                             Est. Monthly Allowance: {actingPreview.estimated_monthly_allowance?.toLocaleString()} ETB
                           </span>
                         </div>
@@ -560,7 +560,7 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
                                 <Badge className="bg-primary hover:bg-primary-hover text-primary-foreground text-[10px] px-1.5 py-0">
                                   Acting
                                 </Badge>
-                                <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400">
+                                <span className="text-[11px] font-semibold text-primary dark:text-primary/80">
                                   {d.acting_position_title || "Covering Role"}
                                 </span>
                                 <span className="text-[10px] text-muted-foreground">
@@ -630,7 +630,7 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
                                 <Badge className="bg-primary hover:bg-primary-hover text-primary-foreground text-[10px] px-1.5 py-0">
                                   Acting Assignment
                                 </Badge>
-                                <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400">
+                                <span className="text-[11px] font-semibold text-primary dark:text-primary/80">
                                   {d.acting_position_title || "Covering Role"}
                                 </span>
                                 <span className="text-[10px] text-muted-foreground">
@@ -703,7 +703,7 @@ export const DelegationModal: React.FC<DelegationModalProps> = ({
                             log.on_behalf_of_name ||
                             log.on_behalf_of}
                           {log.acting_position_title && (
-                            <span className="text-[10px] block font-normal text-indigo-600 dark:text-indigo-400">
+                            <span className="text-[10px] block font-normal text-primary dark:text-primary/80">
                               (Acting: {log.acting_position_title})
                             </span>
                           )}

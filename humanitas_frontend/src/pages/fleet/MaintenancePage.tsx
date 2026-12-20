@@ -16,6 +16,7 @@ import { LoadMore } from "@/components/platform/InfiniteList";
 import { DateInput } from "@/components/ui/date-input";
 import { toast } from "sonner";
 import { Wrench, Plus, Search, Loader2 } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { money } from "@/lib/printFormat";
 import {
   useMaintenancePlans,
@@ -27,11 +28,11 @@ import {
 type MaintenancePlanStatus = "overdue" | "due_today" | "due_soon" | "on_track" | "never_serviced";
 
 const STATUS_BADGE: Record<MaintenancePlanStatus, string> = {
-  overdue: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
-  due_today: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
-  due_soon: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300",
-  on_track: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
-  never_serviced: "bg-gray-100 text-gray-700 dark:bg-gray-900/40 dark:text-gray-300",
+  overdue: "bg-destructive-surface text-destructive dark:bg-destructive/40 dark:text-destructive/70",
+  due_today: "bg-warning-surface text-warning-foreground",
+  due_soon: "bg-warning-surface text-warning-foreground dark:bg-warning/40",
+  on_track: "bg-success-surface text-success-foreground dark:bg-success/40 dark:text-success-foreground/70",
+  never_serviced: "bg-muted text-foreground dark:bg-foreground/40 dark:text-muted-foreground",
 };
 
 const STATUS_LABEL: Record<MaintenancePlanStatus, string> = {
@@ -162,19 +163,19 @@ export default function MaintenancePage() {
             </div>
           ) : (
             <div className="rounded-lg border overflow-hidden">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b bg-muted/40">
-                    <th className="text-left px-3 py-2 font-medium">Name</th>
-                    <th className="text-left px-3 py-2 font-medium">Vehicle</th>
-                    <th className="text-left px-3 py-2 font-medium">Status</th>
-                    <th className="text-left px-3 py-2 font-medium hidden md:table-cell">Last Service</th>
-                    <th className="text-right px-3 py-2 font-medium hidden md:table-cell">Last Km</th>
-                    <th className="text-right px-3 py-2 font-medium hidden lg:table-cell">Last Hours</th>
-                    <th className="text-left px-3 py-2 font-medium hidden lg:table-cell">Trigger</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Vehicle</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="hidden md:table-cell">Last Service</TableHead>
+                    <TableHead className="text-right hidden md:table-cell">Last Km</TableHead>
+                    <TableHead className="text-right hidden lg:table-cell">Last Hours</TableHead>
+                    <TableHead className="hidden lg:table-cell">Trigger</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {plans.map((p) => {
                     const name = (field(p, "name") as string) ?? (field(p, "title") as string) ?? "";
                     const plate = field(p, "vehicle_plate") as string;
@@ -187,39 +188,39 @@ export default function MaintenancePage() {
                     const triggerHours = field(p, "trigger_hours") as number | null ?? field(p, "interval_hours") as number | null;
 
                     return (
-                      <tr
+                      <TableRow
                         key={p.id}
-                        className={`border-b hover:bg-muted/30 transition-colors ${
-                          status === "overdue" ? "bg-red-50/50 dark:bg-red-950/20" : ""
+                        className={`erp-table-row ${
+                          status === "overdue" ? "bg-destructive-surface/10" : ""
                         }`}
                       >
-                        <td className="px-3 py-2 font-medium">{name}</td>
-                        <td className="px-3 py-2">{plate}</td>
-                        <td className="px-3 py-2">
+                        <TableCell className="font-medium">{name}</TableCell>
+                        <TableCell>{plate}</TableCell>
+                        <TableCell>
                           <Badge variant="outline" className={`text-[10px] ${STATUS_BADGE[status] ?? STATUS_BADGE.on_track}`}>
                             {STATUS_LABEL[status] ?? status.replace(/_/g, " ")}
                           </Badge>
-                        </td>
-                        <td className="px-3 py-2 hidden md:table-cell text-muted-foreground">
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell text-muted-foreground">
                           {fmtDate(lastServiceDate)}
-                        </td>
-                        <td className="px-3 py-2 text-right hidden md:table-cell tabular-nums">
+                        </TableCell>
+                        <TableCell className="text-right hidden md:table-cell tabular-nums">
                           {lastServiceKm != null ? `${lastServiceKm.toLocaleString()} km` : "-"}
-                        </td>
-                        <td className="px-3 py-2 text-right hidden lg:table-cell tabular-nums">
+                        </TableCell>
+                        <TableCell className="text-right hidden lg:table-cell tabular-nums">
                           {lastServiceHours != null ? `${lastServiceHours.toFixed(1)} hrs` : "-"}
-                        </td>
-                        <td className="px-3 py-2 hidden lg:table-cell text-muted-foreground">
+                        </TableCell>
+                        <TableCell className="hidden lg:table-cell text-muted-foreground">
                           {triggerDays ? `Every ${triggerDays}d` : ""}
                           {triggerKm ? `${triggerDays ? " / " : ""}${triggerKm.toLocaleString()} km` : ""}
                           {triggerHours ? `${triggerDays || triggerKm ? " / " : ""}${triggerHours} hrs` : ""}
                           {!triggerDays && !triggerKm && !triggerHours ? "-" : ""}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </TabsContent>
@@ -242,19 +243,19 @@ export default function MaintenancePage() {
           ) : (
             <>
               <div className="rounded-lg border overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b bg-muted/40">
-                      <th className="text-left px-3 py-2 font-medium">Vehicle</th>
-                      <th className="text-left px-3 py-2 font-medium">Date</th>
-                      <th className="text-right px-3 py-2 font-medium hidden md:table-cell">Odometer</th>
-                      <th className="text-right px-3 py-2 font-medium hidden md:table-cell">Engine Hrs</th>
-                      <th className="text-right px-3 py-2 font-medium">Cost</th>
-                      <th className="text-left px-3 py-2 font-medium hidden lg:table-cell">Workshop</th>
-                      <th className="text-left px-3 py-2 font-medium hidden lg:table-cell">Technician</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table>
+                  <TableHeader className="erp-table-header">
+                    <TableRow>
+                      <TableHead>Vehicle</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead className="text-right hidden md:table-cell">Odometer</TableHead>
+                      <TableHead className="text-right hidden md:table-cell">Engine Hrs</TableHead>
+                      <TableHead className="text-right">Cost</TableHead>
+                      <TableHead className="hidden lg:table-cell">Workshop</TableHead>
+                      <TableHead className="hidden lg:table-cell">Technician</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {serviceLogs.map((s) => {
                       const serviceDate = (field(s, "service_date") as string) ?? (field(s, "date") as string) ?? "";
                       const odoKm = field(s, "odometer_km") as number | null;
@@ -265,29 +266,29 @@ export default function MaintenancePage() {
                       const plate = field(s, "vehicle_plate") as string;
 
                       return (
-                        <tr key={s.id} className="border-b hover:bg-muted/30 transition-colors">
-                          <td className="px-3 py-2 font-medium">{plate}</td>
-                          <td className="px-3 py-2 text-muted-foreground">{fmtDate(serviceDate)}</td>
-                          <td className="px-3 py-2 text-right hidden md:table-cell tabular-nums">
+                        <TableRow key={s.id} className="erp-table-row">
+                          <TableCell className="font-medium">{plate}</TableCell>
+                          <TableCell className="text-muted-foreground">{fmtDate(serviceDate)}</TableCell>
+                          <TableCell className="text-right hidden md:table-cell tabular-nums">
                             {odoKm != null ? `${odoKm.toLocaleString()} km` : "-"}
-                          </td>
-                          <td className="px-3 py-2 text-right hidden md:table-cell tabular-nums">
+                          </TableCell>
+                          <TableCell className="text-right hidden md:table-cell tabular-nums">
                             {engHrs != null ? `${engHrs.toFixed(1)}` : "-"}
-                          </td>
-                          <td className="px-3 py-2 text-right tabular-nums font-medium">
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums font-medium">
                             {cost != null ? money(cost, "ETB") : "-"}
-                          </td>
-                          <td className="px-3 py-2 hidden lg:table-cell text-muted-foreground">
+                          </TableCell>
+                          <TableCell className="hidden lg:table-cell text-muted-foreground">
                             {workshop ?? "-"}
-                          </td>
-                          <td className="px-3 py-2 hidden lg:table-cell text-muted-foreground">
+                          </TableCell>
+                          <TableCell className="hidden lg:table-cell text-muted-foreground">
                             {technician ?? "-"}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
               <LoadMore
                 hasNextPage={hasNextPage}

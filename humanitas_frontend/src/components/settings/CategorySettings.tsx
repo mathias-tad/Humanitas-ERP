@@ -346,8 +346,8 @@ export function CategorySettings({ disabled: _disabled = false }: CategorySettin
             {message.text && (
                 <div
                     className={`px-4 py-2 rounded text-sm ${message.type === "success"
-                        ? "bg-green-50 text-green-600"
-                        : "bg-red-50 text-red-600"
+                        ? "bg-success-surface text-success-foreground"
+                        : "bg-destructive-surface text-destructive"
                         }`}
                 >
                     {message.text}
@@ -405,7 +405,7 @@ export function CategorySettings({ disabled: _disabled = false }: CategorySettin
                             ))}
                             {categories.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center text-gray-500 py-4">
+                                    <TableCell colSpan={5} className="text-center text-muted-foreground py-4">
                                         No categories found.
                                     </TableCell>
                                 </TableRow>
@@ -688,9 +688,9 @@ export function CategorySettings({ disabled: _disabled = false }: CategorySettin
                                                         <TableCell className="py-2 text-xs">
                                                             {(allowance.min_amount > 0 || allowance.mid_amount > 0 || allowance.max_amount > 0) ? (
                                                                 <div className="grid grid-cols-3 gap-1 w-full text-center">
-                                                                    <div className="bg-slate-100 dark:bg-slate-800 rounded px-1" title="Min">{allowance.min_amount}</div>
-                                                                    <div className="bg-slate-100 dark:bg-slate-800 rounded px-1" title="Mid">{allowance.mid_amount}</div>
-                                                                    <div className="bg-slate-100 dark:bg-slate-800 rounded px-1" title="Max">{allowance.max_amount}</div>
+                                                                    <div className="bg-muted rounded px-1" title="Min">{allowance.min_amount}</div>
+                                                                    <div className="bg-muted rounded px-1" title="Mid">{allowance.mid_amount}</div>
+                                                                    <div className="bg-muted rounded px-1" title="Max">{allowance.max_amount}</div>
                                                                 </div>
                                                             ) : '-'}
                                                         </TableCell>
@@ -699,7 +699,7 @@ export function CategorySettings({ disabled: _disabled = false }: CategorySettin
                                                             <Button
                                                                 variant="ghost"
                                                                 size="sm"
-                                                                className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
+                                                                className="h-6 w-6 p-0 text-destructive hover:text-destructive"
                                                                 onClick={() => handleDeleteAllowance(allowance.id)}
                                                             >
                                                                 <Trash2 className="h-4 w-4" />
@@ -806,7 +806,7 @@ export function CategorySettings({ disabled: _disabled = false }: CategorySettin
                         </div>
 
                         {editingCategory?.is_system && (
-                            <div className="rounded-md bg-yellow-50 p-3 flex gap-2 text-sm text-yellow-800">
+                            <div className="rounded-md bg-warning-surface p-3 flex gap-2 text-sm text-warning-foreground">
                                 <AlertCircle className="h-4 w-4 mt-0.5" />
                                 <div>This is a system default category. Some fields may be locked to ensure system stability.</div>
                             </div>

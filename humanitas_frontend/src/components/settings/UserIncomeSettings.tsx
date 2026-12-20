@@ -394,11 +394,11 @@ export function UserIncomeSettings() {
                     <div className="border rounded-md p-2 max-h-48 overflow-y-auto mb-4">
                         {users.map(u => (
                             <div key={u.id}
-                                className="p-2 hover:bg-gray-100 cursor-pointer flex justify-between"
+                                className="p-2 hover:bg-muted cursor-pointer flex justify-between"
                                 onClick={() => selectUser(u)}
                             >
                                 <span>{u.full_name}</span>
-                                <span className="text-gray-500 text-sm">{u.department}</span>
+                                <span className="text-muted-foreground text-sm">{u.department}</span>
                             </div>
                         ))}
                     </div>
@@ -406,10 +406,10 @@ export function UserIncomeSettings() {
 
                 {selectedUser && (
                     <div className="space-y-4">
-                        <div className="flex justify-between items-center bg-gray-50 p-4 rounded-md">
+                        <div className="flex justify-between items-center bg-muted p-4 rounded-md">
                             <div>
                                 <h3 className="font-bold">{selectedUser.full_name}</h3>
-                                <div className="flex items-center gap-4 text-sm text-gray-600 mt-1">
+                                <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1">
                                     <span>{userIncomes.length} income assignment(s)</span>
                                     {selectedUser.basic_salary !== undefined && (
                                         <span className="font-medium">
@@ -446,7 +446,7 @@ export function UserIncomeSettings() {
                             <TableBody>
                                 {userIncomes.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={5} className="text-center text-gray-500">
+                                        <TableCell colSpan={5} className="text-center text-muted-foreground">
                                             No income assignments. Click "Add Income" to get started.
                                         </TableCell>
                                     </TableRow>
@@ -458,7 +458,7 @@ export function UserIncomeSettings() {
                                             </TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-1">
-                                                    <DollarSign className="h-3 w-3 text-gray-400" />
+                                                    <DollarSign className="h-3 w-3 text-muted-foreground" />
                                                     {income.amount.toFixed(2)}
                                                 </div>
                                             </TableCell>
@@ -469,7 +469,7 @@ export function UserIncomeSettings() {
                                                 {income.alias ? (
                                                     <Badge variant="outline">{income.alias}</Badge>
                                                 ) : (
-                                                    <span className="text-gray-400 text-sm">—</span>
+                                                    <span className="text-muted-foreground text-sm">—</span>
                                                 )}
                                             </TableCell>
                                             <TableCell className="text-right">
@@ -486,7 +486,7 @@ export function UserIncomeSettings() {
                                                         size="sm"
                                                         onClick={() => handleDelete(income.id)}
                                                     >
-                                                        <Trash2 className="h-4 w-4 text-red-500" />
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
                                                     </Button>
                                                 </div>
                                             </TableCell>
@@ -536,9 +536,9 @@ export function UserIncomeSettings() {
 
                             {/* Category Override Warning */}
                             {categoryOverrideWarning && (
-                                <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3 flex items-start gap-2">
-                                    <AlertTriangle className="h-4 w-4 text-yellow-600 mt-0.5" />
-                                    <p className="text-sm text-yellow-800">
+                                <div className="bg-warning-surface border border-warning/30 rounded-md p-3 flex items-start gap-2">
+                                    <AlertTriangle className="h-4 w-4 text-warning-foreground mt-0.5" />
+                                    <p className="text-sm text-warning-foreground">
                                         {categoryOverrideWarning}
                                     </p>
                                 </div>
@@ -552,14 +552,14 @@ export function UserIncomeSettings() {
 
                                 if (!hasBaseAssignment) {
                                     return (
-                                        <div className="bg-green-50 border border-green-200 rounded-md p-3">
+                                        <div className="bg-success-surface border border-success/30 rounded-md p-3">
                                             <div className="flex items-start gap-2">
                                                 <div className="mt-0.5">💰</div>
                                                 <div className="flex-1">
-                                                    <p className="text-sm font-medium text-green-900">
+                                                    <p className="text-sm font-medium text-success-foreground">
                                                         Calculated Base Amount
                                                     </p>
-                                                    <div className="mt-2 space-y-1 text-xs text-green-800">
+                                                    <div className="mt-2 space-y-1 text-xs text-success-foreground">
                                                         <div>Employee: {selectedUser?.full_name}</div>
                                                         {selectedUser?.basic_salary && (
                                                             <div>Basic Salary: ${parseFloat(selectedUser.basic_salary.toString()).toFixed(2)}</div>
@@ -567,11 +567,11 @@ export function UserIncomeSettings() {
                                                         <div className="font-medium mt-1">
                                                             Calculation: {calculatedAmount.details}
                                                         </div>
-                                                        <div className="pt-1 mt-1 border-t border-green-300 text-sm font-bold text-green-900">
+                                                        <div className="pt-1 mt-1 border-t border-success/30 text-sm font-bold text-success-foreground">
                                                             Base Amount: ${calculatedAmount.amount.toFixed(2)}
                                                         </div>
                                                     </div>
-                                                    <p className="text-xs text-green-700 mt-2">
+                                                    <p className="text-xs text-success-foreground mt-2">
                                                         ✓ This will create the BASE assignment automatically
                                                     </p>
                                                 </div>
@@ -588,11 +588,11 @@ export function UserIncomeSettings() {
                                 if (existing.length > 0) {
                                     const totalExisting = existing.reduce((sum, ui) => sum + ui.amount, 0);
                                     return (
-                                        <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
+                                        <div className="bg-primary/10 border border-primary/20 rounded-md p-3">
                                             <div className="flex items-start gap-2">
                                                 <div className="mt-0.5">ℹ️</div>
                                                 <div className="flex-1">
-                                                    <p className="text-sm font-medium text-blue-900">
+                                                    <p className="text-sm font-medium text-primary">
                                                         Existing Assignments for {selectedIncomeType?.name}:
                                                     </p>
                                                     <div className="mt-2 space-y-1">
@@ -600,9 +600,9 @@ export function UserIncomeSettings() {
                                                             const effectiveTaxable = ui.is_taxable !== null ? ui.is_taxable : ui.default_taxable;
                                                             return (
                                                                 <div key={ui.id} className="flex items-center justify-between text-xs">
-                                                                    <span className="text-blue-800">
+                                                                    <span className="text-primary">
                                                                         {ui.alias ? `${ui.alias}: ` : ''}${ui.amount.toFixed(2)}
-                                                                        {ui.start_date && <span className="text-gray-500 ml-1">({ui.start_date.split('T')[0]})</span>}
+                                                                        {ui.start_date && <span className="text-muted-foreground ml-1">({ui.start_date.split('T')[0]})</span>}
                                                                     </span>
                                                                     <Badge
                                                                         variant={effectiveTaxable ? "destructive" : "secondary"}
@@ -613,11 +613,11 @@ export function UserIncomeSettings() {
                                                                 </div>
                                                             );
                                                         })}
-                                                        <div className="pt-1 mt-1 border-t border-blue-300 font-medium text-blue-900">
+                                                        <div className="pt-1 mt-1 border-t border-primary/30 font-medium text-primary">
                                                             Total: ${totalExisting.toFixed(2)}
                                                         </div>
                                                     </div>
-                                                    <p className="text-xs text-blue-700 mt-2">
+                                                    <p className="text-xs text-primary mt-2">
                                                         💡 You are adding an <strong>additional</strong> assignment. This will create a separate entry.
                                                     </p>
                                                 </div>
@@ -651,7 +651,7 @@ export function UserIncomeSettings() {
                                         onChange={(e) => setModalStartDate(e.target.value)}
                                         required
                                     />
-                                    <p className="text-[10px] text-gray-500">Applicable from this date</p>
+                                    <p className="text-[10px] text-muted-foreground">Applicable from this date</p>
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="end-date">End Date (Optional)</Label>
@@ -660,7 +660,7 @@ export function UserIncomeSettings() {
                                         value={modalEndDate}
                                         onChange={(e) => setModalEndDate(e.target.value)}
                                     />
-                                    <p className="text-[10px] text-gray-500">Leave empty for unlimited</p>
+                                    <p className="text-[10px] text-muted-foreground">Leave empty for unlimited</p>
                                 </div>
                             </div>
 
@@ -672,16 +672,16 @@ export function UserIncomeSettings() {
                                     value={modalAlias}
                                     onChange={(e) => setModalAlias(e.target.value)}
                                 />
-                                <p className="text-xs text-gray-500">
+                                <p className="text-xs text-muted-foreground">
                                     Recommended when adding multiple assignments of the same type.
                                 </p>
                             </div>
 
-                            <div className="space-y-3 border rounded-md p-3 bg-gray-50">
+                            <div className="space-y-3 border rounded-md p-3 bg-muted">
                                 <div className="flex items-center justify-between">
                                     <div>
                                         <Label>Taxability</Label>
-                                        <p className="text-xs text-gray-500 mt-1">
+                                        <p className="text-xs text-muted-foreground mt-1">
                                             Default for <strong>{selectedIncomeType?.name || 'this type'}</strong>: {' '}
                                             <Badge variant={defaultTaxable ? "destructive" : "secondary"} className="text-xs">
                                                 {defaultTaxable ? 'Taxable' : 'Non-Taxable'}

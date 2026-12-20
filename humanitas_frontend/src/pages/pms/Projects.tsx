@@ -31,32 +31,32 @@ import { usePMS, ProjectStatus, ProjectPriority, type Project } from "@/hooks/us
 const getStatusColor = (status: ProjectStatus | string) => {
   switch (status) {
     case ProjectStatus.ACTIVE:
-      return "bg-green-100 text-green-800";
+      return "bg-success-surface text-success-foreground";
     case ProjectStatus.ON_HOLD:
-      return "bg-yellow-100 text-yellow-800";
+      return "bg-warning-surface text-warning-foreground";
     case ProjectStatus.COMPLETED:
       return "bg-primary/10 text-primary";
     case ProjectStatus.PLANNING:
-      return "bg-purple-100 text-purple-800";
+      return "bg-primary/10 text-primary";
     case ProjectStatus.ARCHIVED:
-      return "bg-gray-100 text-gray-800";
+      return "bg-muted text-foreground";
     default:
-      return "bg-gray-100 text-gray-800";
+      return "bg-muted text-foreground";
   }
 };
 
 const getPriorityColor = (priority: ProjectPriority | string) => {
   switch (priority) {
     case ProjectPriority.HIGH:
-      return "bg-red-100 text-red-800";
+      return "bg-destructive-surface text-destructive";
     case ProjectPriority.MEDIUM:
-      return "bg-orange-100 text-orange-800";
+      return "bg-warning-surface text-warning-foreground";
     case ProjectPriority.LOW:
-      return "bg-gray-100 text-gray-800";
+      return "bg-muted text-foreground";
     case ProjectPriority.CRITICAL:
-      return "bg-red-200 text-red-900";
+      return "bg-destructive-surface text-destructive";
     default:
-      return "bg-gray-100 text-gray-800";
+      return "bg-muted text-foreground";
   }
 };
 
@@ -140,8 +140,8 @@ export default function PMSProjects() {
       <div className="p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Projects</h1>
-            <p className="text-gray-500 mt-1">
+            <h1 className="text-2xl font-bold text-foreground">Projects</h1>
+            <p className="text-muted-foreground mt-1">
               Manage and track all your projects
             </p>
           </div>
@@ -165,40 +165,40 @@ export default function PMSProjects() {
                 <FolderKanban className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-gray-500">Total Projects</p>
+                <p className="text-sm text-muted-foreground">Total Projects</p>
                 <p className="text-2xl font-bold">{projectStats.total}</p>
               </div>
             </CardContent>
           </Card>
           <Card className="py-3">
             <CardContent className="flex items-center gap-4">
-              <div className="p-3 rounded-lg bg-green-100">
-                <Clock className="h-5 w-5 text-green-600" />
+              <div className="p-3 rounded-lg bg-success-surface">
+                <Clock className="h-5 w-5 text-success-foreground" />
               </div>
               <div>
-                <p className="text-sm text-gray-500">Active</p>
+                <p className="text-sm text-muted-foreground">Active</p>
                 <p className="text-2xl font-bold">{projectStats.active}</p>
               </div>
             </CardContent>
           </Card>
           <Card className="py-3">
             <CardContent className="flex items-center gap-4">
-              <div className="p-3 rounded-lg bg-purple-100">
-                <CheckCircle2 className="h-5 w-5 text-purple-600" />
+              <div className="p-3 rounded-lg bg-primary/10">
+                <CheckCircle2 className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-gray-500">Completed</p>
+                <p className="text-sm text-muted-foreground">Completed</p>
                 <p className="text-2xl font-bold">{projectStats.completed}</p>
               </div>
             </CardContent>
           </Card>
           <Card className="py-3">
             <CardContent className="flex items-center gap-4">
-              <div className="p-3 rounded-lg bg-yellow-100">
-                <Clock className="h-5 w-5 text-yellow-600" />
+              <div className="p-3 rounded-lg bg-warning-surface">
+                <Clock className="h-5 w-5 text-warning-foreground" />
               </div>
               <div>
-                <p className="text-sm text-gray-500">On Hold</p>
+                <p className="text-sm text-muted-foreground">On Hold</p>
                 <p className="text-2xl font-bold">{projectStats.onHold}</p>
               </div>
             </CardContent>
@@ -210,17 +210,17 @@ export default function PMSProjects() {
           <CardContent className="py-4">
             <div className="flex items-center gap-4">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <input
                   type="text"
                   placeholder="Search projects..."
-                  className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
               <select
-                className="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
               >
@@ -231,7 +231,7 @@ export default function PMSProjects() {
                 <option value={ProjectStatus.COMPLETED}>Completed</option>
               </select>
               <select
-                className="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 value={visibilityFilter}
                 onChange={(e) => setVisibilityFilter(e.target.value)}
               >
@@ -256,11 +256,11 @@ export default function PMSProjects() {
                     <div className="flex items-center gap-2">
                       <CardTitle className="text-lg">{project.name}</CardTitle>
                       {project.visibility === 'private' ? (
-                        <Badge variant="outline" className="text-amber-700 bg-amber-50 border-amber-200 text-xs flex items-center gap-1">
+                        <Badge variant="warning-surface" className="text-xs flex items-center gap-1">
                           <Lock className="h-3 w-3" /> Private
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-muted-foreground border-gray-200 text-xs flex items-center gap-1">
+                        <Badge variant="outline" className="text-muted-foreground border-border text-xs flex items-center gap-1">
                           <Globe className="h-3 w-3" /> Public
                         </Badge>
                       )}
@@ -276,8 +276,8 @@ export default function PMSProjects() {
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <button className="p-1 hover:bg-gray-100 rounded">
-                        <MoreVertical className="h-4 w-4 text-gray-400" />
+                      <button className="p-1 hover:bg-muted rounded">
+                        <MoreVertical className="h-4 w-4 text-muted-foreground" />
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
@@ -290,7 +290,7 @@ export default function PMSProjects() {
                         Manage Members
                       </DropdownMenuItem>
                       <DropdownMenuItem
-                        className="text-red-600"
+                        className="text-destructive"
                         onClick={() => handleDeleteClick(project)}
                       >
                         <Trash2 className="mr-2 h-4 w-4" />
@@ -301,7 +301,7 @@ export default function PMSProjects() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                <p className="text-sm text-gray-600 line-clamp-2">
+                <p className="text-sm text-muted-foreground line-clamp-2">
                   {project.description}
                 </p>
 
@@ -309,23 +309,23 @@ export default function PMSProjects() {
                 {/*
                  <div className="space-y-2">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-500">Progress</span>
+                    <span className="text-muted-foreground">Progress</span>
                     <span className="font-medium">{0}%</span>
                   </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div className="w-full bg-muted rounded-full h-2">
                     <div
                       className={`h-2 rounded-full transition-all duration-300 ${getProgressColor(0)}`}
                       style={{ width: `0%` }}
                     />
                   </div>
-                   <p className="text-xs text-gray-400">
+                   <p className="text-xs text-muted-foreground">
                     Calculated from Tasks
                    </p>
                 </div>
                  */}
 
                 {/* Dates */}
-                <div className="flex items-center gap-4 text-sm text-gray-500">
+                <div className="flex items-center gap-4 text-sm text-muted-foreground">
                   <div className="flex items-center gap-1">
                     <Calendar className="h-3 w-3" />
                     <span>{project.start_date || 'TBD'}</span>
@@ -337,8 +337,8 @@ export default function PMSProjects() {
                 {/* Team */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1">
-                    <Users className="h-4 w-4 text-gray-400" />
-                    <span className="text-sm text-gray-500">
+                    <Users className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground">
                       {project.members?.length || 0} members
                     </span>
                   </div>
@@ -346,16 +346,16 @@ export default function PMSProjects() {
                     {project.members?.slice(0, 3).map((member, index) => (
                       <Avatar
                         key={index}
-                        className="h-7 w-7 border-2 border-white"
+                        className="h-7 w-7 border-2 border-background"
                       >
-                        <AvatarFallback className="text-xs bg-blue-100 text-blue-700">
+                        <AvatarFallback className="text-xs bg-primary/10 text-primary">
                           {member.user.full_name?.[0] || '?'}
                         </AvatarFallback>
                       </Avatar>
                     ))}
                     {(project.members?.length || 0) > 3 && (
-                      <div className="h-7 w-7 rounded-full bg-gray-200 border-2 border-white flex items-center justify-center">
-                        <span className="text-xs text-gray-600">
+                      <div className="h-7 w-7 rounded-full bg-muted border-2 border-background flex items-center justify-center">
+                        <span className="text-xs text-muted-foreground">
                           +{(project.members?.length || 0) - 3}
                         </span>
                       </div>
@@ -368,7 +368,7 @@ export default function PMSProjects() {
         </div>
 
         {filteredProjects.length === 0 && (
-          <div className="text-center py-12 text-gray-500">
+          <div className="text-center py-12 text-muted-foreground">
             {isLoading ? 'Loading projects...' : 'No projects found matching your criteria.'}
           </div>
         )}

@@ -175,7 +175,7 @@ function Stat({ label, value, tone }: { label: string; value: string | number; t
   return (
     <div className="rounded-md border p-3">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={`text-lg font-semibold tabular-nums ${tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-amber-600' : ''}`}>{value}</div>
+      <div className={`text-lg font-semibold tabular-nums ${tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-warning-foreground' : ''}`}>{value}</div>
     </div>
   );
 }
@@ -210,8 +210,8 @@ function ValuationTab({ filters, canMoney }: { filters: ReportFilters; canMoney:
           </div>
           {!r.as_of_today && <p className="text-xs text-muted-foreground">Quantities at the end of {r.at} come from the stock ledger; they are valued at each product's cost today.</p>}
           {r.mismatches.length > 0 && (
-            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">
-              <div className="flex items-center gap-2 font-medium"><AlertTriangle className="h-4 w-4 text-amber-600" /> Valuation check: {r.mismatches.length} product{r.mismatches.length === 1 ? '' : 's'} whose valuation layers do not hold the stock</div>
+            <div className="rounded-md border border-warning/40 bg-warning-surface p-3 text-sm dark:bg-warning/30">
+              <div className="flex items-center gap-2 font-medium"><AlertTriangle className="h-4 w-4 text-warning-foreground" /> Valuation check: {r.mismatches.length} product{r.mismatches.length === 1 ? '' : 's'} whose valuation layers do not hold the stock</div>
               <p className="mt-1 text-xs text-muted-foreground">The valuation engine is behind or was down when stock moved; it catches up on its next run.</p>
               <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
                 {r.mismatches.slice(0, 12).map((m) => <li key={m.product_id}>{m.product_name}: {qty(m.on_hand)} on hand, layers hold {qty(m.layer_qty)}</li>)}
@@ -220,7 +220,7 @@ function ValuationTab({ filters, canMoney }: { filters: ReportFilters; canMoney:
           )}
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>{r.group === 'product' ? 'Product' : r.group === 'category' ? 'Category' : 'Warehouse'}</TableHead>
                   {r.group !== 'product' && <TableHead className="text-right">Products</TableHead>}
@@ -231,7 +231,7 @@ function ValuationTab({ filters, canMoney }: { filters: ReportFilters; canMoney:
               </TableHeader>
               <TableBody>
                 {r.data.map((g) => (
-                  <TableRow key={g.key}>
+                  <TableRow key={g.key} className="erp-table-row">
                     <TableCell className="font-medium">{g.label}{g.sku ? <span className="text-xs text-muted-foreground"> · {g.sku}</span> : null}</TableCell>
                     {r.group !== 'product' && <TableCell className="text-right tabular-nums">{g.products}</TableCell>}
                     <TableCell className="text-right tabular-nums">{qty(g.quantity)}</TableCell>
@@ -251,7 +251,7 @@ function ValuationTab({ filters, canMoney }: { filters: ReportFilters; canMoney:
               {showLines && (
                 <div className="mt-2 rounded-lg border">
                   <Table>
-                    <TableHeader>
+                    <TableHeader className="erp-table-header">
                       <TableRow>
                         <TableHead>Product</TableHead><TableHead>Warehouse</TableHead><TableHead>Costing</TableHead>
                         <TableHead className="text-right">Quantity</TableHead>
@@ -263,7 +263,7 @@ function ValuationTab({ filters, canMoney }: { filters: ReportFilters; canMoney:
                     </TableHeader>
                     <TableBody>
                       {r.lines.map((l) => (
-                        <TableRow key={`${l.product_id}-${l.warehouse_id}`}>
+                        <TableRow key={`${l.product_id}-${l.warehouse_id}`} className="erp-table-row">
                           <TableCell>{l.product_name}</TableCell>
                           <TableCell className="text-xs">{l.warehouse_name ?? '—'}</TableCell>
                           <TableCell className="text-xs">{l.method.toUpperCase()}{l.basis === 'stock_cost' || l.basis === 'product_cost' ? <Badge variant="outline" className="ml-1">no layers yet</Badge> : null}</TableCell>
@@ -300,7 +300,7 @@ function MovesTab({ filters }: { filters: ReportFilters }) {
           <p className="text-xs text-muted-foreground">Done moves from {r.from} to {r.to} that touch storage. {r.measure === 'value' ? 'Values at the cost on each move.' : ''}</p>
           <div className="overflow-x-auto rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>{PIVOT_DIMENSION_LABELS[r.rows_by]}</TableHead>
                   {r.cols.map((c) => <TableHead key={c} className="text-right">{pivotLabel(r.cols_by, c)}</TableHead>)}
@@ -309,7 +309,7 @@ function MovesTab({ filters }: { filters: ReportFilters }) {
               </TableHeader>
               <TableBody>
                 {r.rows.map((row) => (
-                  <TableRow key={row.key}>
+                  <TableRow key={row.key} className="erp-table-row">
                     <TableCell className="font-medium">{pivotLabel(r.rows_by, row.key)}</TableCell>
                     {r.cols.map((c) => (
                       <TableCell key={c} className="text-right tabular-nums" style={{ backgroundColor: `hsl(var(--primary) / ${heat(row.values[c], max) / 400})` }}>
@@ -350,15 +350,15 @@ function AgingTab({ filters, canMoney }: { filters: ReportFilters; canMoney: boo
             {r.buckets.map((b, i) => (
               <div key={b.key} className="rounded-md border p-3">
                 <div className="text-xs text-muted-foreground">{b.label}</div>
-                <div className={`text-lg font-semibold tabular-nums ${i >= 3 && b.quantity ? 'text-amber-600' : ''}`}>{canMoney ? money.format(b.value ?? 0) : qty(b.quantity)}</div>
+                <div className={`text-lg font-semibold tabular-nums ${i >= 3 && b.quantity ? 'text-warning-foreground' : ''}`}>{canMoney ? money.format(b.value ?? 0) : qty(b.quantity)}</div>
                 <div className="text-xs text-muted-foreground">{qty(b.quantity)} units · {totalQty ? Math.round((b.quantity / totalQty) * 100) : 0}%</div>
-                <Bar pct={totalQty ? (b.quantity / totalQty) * 100 : 0} tone={i >= 3 ? 'bg-amber-500' : 'bg-primary'} />
+                <Bar pct={totalQty ? (b.quantity / totalQty) * 100 : 0} tone={i >= 3 ? 'bg-warning' : 'bg-primary'} />
               </div>
             ))}
           </div>
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Product</TableHead><TableHead>Warehouse</TableHead><TableHead className="text-right">On hand</TableHead>
                   {r.buckets.map((b) => <TableHead key={b.key} className="text-right">{b.label}</TableHead>)}
@@ -368,7 +368,7 @@ function AgingTab({ filters, canMoney }: { filters: ReportFilters; canMoney: boo
               </TableHeader>
               <TableBody>
                 {r.data.map((l) => (
-                  <TableRow key={`${l.product_id}-${l.warehouse_id}`}>
+                  <TableRow key={`${l.product_id}-${l.warehouse_id}`} className="erp-table-row">
                     <TableCell>{l.product_name}{l.unknown_age_qty > 0 && <Badge variant="outline" className="ml-2" title="Stock no receipt explains (opening balance) is counted as the oldest">{qty(l.unknown_age_qty)} of unknown age</Badge>}</TableCell>
                     <TableCell className="text-xs">{l.warehouse_name ?? '—'}</TableCell>
                     <TableCell className="text-right tabular-nums">{qty(l.quantity)}</TableCell>
@@ -402,7 +402,7 @@ function SlowTab({ filters, canMoney, onStatus }: { filters: ReportFilters; canM
                 className={`rounded-md border p-3 text-left transition-colors hover:bg-muted/50 ${filters.status === s.status ? 'ring-2 ring-primary' : ''}`}
                 title={filters.status === s.status ? 'Show every product' : `Show only ${MOVEMENT_LABELS[s.status].toLowerCase()}`}>
                 <div className="text-xs text-muted-foreground">{MOVEMENT_LABELS[s.status]}</div>
-                <div className={`text-lg font-semibold tabular-nums ${s.status === 'dead' && s.products ? 'text-destructive' : s.status === 'slow' && s.products ? 'text-amber-600' : ''}`}>
+                <div className={`text-lg font-semibold tabular-nums ${s.status === 'dead' && s.products ? 'text-destructive' : s.status === 'slow' && s.products ? 'text-warning-foreground' : ''}`}>
                   {s.products} product{s.products === 1 ? '' : 's'}
                 </div>
                 {canMoney && <div className="text-xs text-muted-foreground">{money.format(s.value ?? 0)} tied up</div>}
@@ -412,7 +412,7 @@ function SlowTab({ filters, canMoney, onStatus }: { filters: ReportFilters; canM
           <p className="text-xs text-muted-foreground">Dead: nothing went out in {r.window_days} days. Slow: more than {r.slow_cover_days} days of cover at the pace of the last {r.window_days} days. Scrap and stocktake adjustments are not sales.</p>
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Product</TableHead><TableHead className="text-right">On hand</TableHead><TableHead className="text-right">Out in {r.window_days} d</TableHead>
                   <TableHead>Last out</TableHead><TableHead className="text-right">Days of cover</TableHead><TableHead className="text-right">Turnover</TableHead><TableHead>Status</TableHead>
@@ -421,7 +421,7 @@ function SlowTab({ filters, canMoney, onStatus }: { filters: ReportFilters; canM
               </TableHeader>
               <TableBody>
                 {r.data.map((l) => (
-                  <TableRow key={l.product_id}>
+                  <TableRow key={l.product_id} className="erp-table-row">
                     <TableCell>{l.product_name}{l.category_name ? <div className="text-xs text-muted-foreground">{l.category_name}</div> : null}</TableCell>
                     <TableCell className="text-right tabular-nums">{qty(l.quantity)}</TableCell>
                     <TableCell className="text-right tabular-nums">{qty(l.out_qty)}</TableCell>
@@ -464,7 +464,7 @@ function ExpiringTab({ filters, canMoney, onStatus }: { filters: ReportFilters; 
           </div>
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Lot / serial</TableHead><TableHead>Product</TableHead><TableHead>Expiry</TableHead><TableHead className="text-right">Days left</TableHead>
                   <TableHead>Quality</TableHead><TableHead className="text-right">Quantity</TableHead><TableHead>Where</TableHead>
@@ -473,11 +473,11 @@ function ExpiringTab({ filters, canMoney, onStatus }: { filters: ReportFilters; 
               </TableHeader>
               <TableBody>
                 {r.data.map((l) => (
-                  <TableRow key={l.lot_id}>
+                  <TableRow key={l.lot_id} className="erp-table-row">
                     <TableCell className="font-medium">{l.lot_name}</TableCell>
                     <TableCell>{l.product_name}</TableCell>
                     <TableCell className="text-xs">{l.expiry_date}</TableCell>
-                    <TableCell className={`text-right tabular-nums ${l.days_left < 0 ? 'text-destructive' : l.days_left <= 7 ? 'text-amber-600' : ''}`}>{l.days_left}</TableCell>
+                    <TableCell className={`text-right tabular-nums ${l.days_left < 0 ? 'text-destructive' : l.days_left <= 7 ? 'text-warning-foreground' : ''}`}>{l.days_left}</TableCell>
                     <TableCell className="text-xs">{l.quality_state}</TableCell>
                     <TableCell className="text-right tabular-nums">{qty(l.quantity)}</TableCell>
                     <TableCell className="text-xs">{l.warehouses ? `${l.warehouses} · ` : ''}{l.locations}</TableCell>
@@ -517,7 +517,7 @@ function VarianceTab({ filters, canMoney }: { filters: ReportFilters; canMoney: 
               <Table>
                 <TableBody>
                   {r.products.map((p) => (
-                    <TableRow key={p.product_id}>
+                    <TableRow key={p.product_id} className="erp-table-row">
                       <TableCell>{p.product_name}{p.repeat && <Badge variant="destructive" className="ml-2">Off in {p.counts} counts</Badge>}
                         <div className="text-xs text-muted-foreground">Off {p.times_off}× · net {qty(p.net_quantity)} · last {p.last_off ?? '—'}</div></TableCell>
                       {canMoney && <TableCell className="text-right tabular-nums">{money.format(p.value_off ?? 0)}</TableCell>}
@@ -532,9 +532,9 @@ function VarianceTab({ filters, canMoney }: { filters: ReportFilters; canMoney: 
               <Table>
                 <TableBody>
                   {r.counters.map((c) => (
-                    <TableRow key={c.counted_by ?? 'unknown'}>
+                    <TableRow key={c.counted_by ?? 'unknown'} className="erp-table-row">
                       <TableCell>{c.name}<div className="text-xs text-muted-foreground">{c.lines} line{c.lines === 1 ? '' : 's'} · {c.off} off</div></TableCell>
-                      <TableCell className="w-40 text-right tabular-nums">{percent(c.accuracy)}<Bar pct={c.accuracy ?? 0} tone={(c.accuracy ?? 0) < 95 ? 'bg-amber-500' : 'bg-emerald-500'} /></TableCell>
+                      <TableCell className="w-40 text-right tabular-nums">{percent(c.accuracy)}<Bar pct={c.accuracy ?? 0} tone={(c.accuracy ?? 0) < 95 ? 'bg-warning' : 'bg-emerald-500'} /></TableCell>
                     </TableRow>
                   ))}
                   {!r.counters.length && <TableRow><TableCell className="py-6 text-center text-xs text-muted-foreground">No posted counts in these dates.</TableCell></TableRow>}
@@ -544,7 +544,7 @@ function VarianceTab({ filters, canMoney }: { filters: ReportFilters; canMoney: 
           </div>
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Stocktake</TableHead><TableHead>Warehouse</TableHead><TableHead>Posted</TableHead><TableHead className="text-right">Lines</TableHead>
                   <TableHead className="text-right">Off</TableHead><TableHead className="text-right">Accuracy</TableHead><TableHead className="text-right">Net quantity</TableHead>
@@ -553,7 +553,7 @@ function VarianceTab({ filters, canMoney }: { filters: ReportFilters; canMoney: 
               </TableHeader>
               <TableBody>
                 {r.counts.map((c) => (
-                  <TableRow key={c.id}>
+                  <TableRow key={c.id} className="erp-table-row">
                     <TableCell className="font-medium">{c.name} <span className="text-xs text-muted-foreground">{c.count_type}{c.is_blind ? ' · blind' : ''}</span></TableCell>
                     <TableCell className="text-xs">{c.warehouse_name ?? '—'}</TableCell>
                     <TableCell className="text-xs">{c.posted_at ?? '—'}</TableCell>
@@ -579,7 +579,7 @@ function CostVariancesTab({ filters }: { filters: ReportFilters }) {
   const q = useInventoryReport<CostVarianceReport>('cost-variances', filters);
   const r = q.data;
   const sm = (v: number) => signedMoney(v, (n) => money.format(n));
-  const tone = (v: number) => (v > 0 ? 'text-destructive' : v < 0 ? 'text-emerald-600' : '');
+  const tone = (v: number) => (v > 0 ? 'text-destructive' : v < 0 ? 'text-success-foreground' : '');
   return (
     <div className="space-y-4">
       <Loading q={q} />
@@ -599,7 +599,7 @@ function CostVariancesTab({ filters }: { filters: ReportFilters }) {
           <div className="rounded-lg border">
             <div className="border-b px-3 py-2 text-sm font-medium">By product</div>
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Product</TableHead><TableHead className="text-right">Received</TableHead><TableHead className="text-right">Standard</TableHead>
                   <TableHead className="text-right">Average paid</TableHead><TableHead className="text-right">Gap</TableHead><TableHead className="text-right">Variance</TableHead>
@@ -608,7 +608,7 @@ function CostVariancesTab({ filters }: { filters: ReportFilters }) {
               </TableHeader>
               <TableBody>
                 {r.products.map((p) => (
-                  <TableRow key={p.product_id}>
+                  <TableRow key={p.product_id} className="erp-table-row">
                     <TableCell>{p.product_name}<div className="text-xs text-muted-foreground">{p.sku ?? ''}{p.sku ? ' · ' : ''}{p.receipts} receipt{p.receipts === 1 ? '' : 's'}</div></TableCell>
                     <TableCell className="text-right tabular-nums">{qty(p.quantity)}</TableCell>
                     <TableCell className="text-right tabular-nums">{money.format(p.standard_cost)}</TableCell>
@@ -617,7 +617,7 @@ function CostVariancesTab({ filters }: { filters: ReportFilters }) {
                     <TableCell className={`text-right tabular-nums ${tone(p.variance)}`}>{sm(p.variance)}</TableCell>
                     <TableCell className="text-xs">
                       {p.suggested_standard !== null
-                        ? <Badge variant="outline" className="border-amber-500 text-amber-700">Set standard to {money.format(p.suggested_standard)}</Badge>
+                        ? <Badge variant="outline" className="border-warning text-warning-foreground">Set standard to {money.format(p.suggested_standard)}</Badge>
                         : <span className="text-muted-foreground">Standard is close</span>}
                     </TableCell>
                   </TableRow>
@@ -632,7 +632,7 @@ function CostVariancesTab({ filters }: { filters: ReportFilters }) {
               <Table>
                 <TableBody>
                   {r.vendors.map((v) => (
-                    <TableRow key={v.partner_name}>
+                    <TableRow key={v.partner_name} className="erp-table-row">
                       <TableCell>{v.partner_name}<div className="text-xs text-muted-foreground">{v.receipts} receipt{v.receipts === 1 ? '' : 's'} · {qty(v.quantity)} units</div></TableCell>
                       <TableCell className={`text-right tabular-nums ${tone(v.variance)}`}>{sm(v.variance)}</TableCell>
                     </TableRow>
@@ -644,10 +644,10 @@ function CostVariancesTab({ filters }: { filters: ReportFilters }) {
             <div className="rounded-lg border">
               <div className="border-b px-3 py-2 text-sm font-medium">By month</div>
               <Table>
-                <TableHeader><TableRow><TableHead>Month</TableHead><TableHead className="text-right">Purchase price</TableHead><TableHead className="text-right">Revaluation</TableHead></TableRow></TableHeader>
+                <TableHeader className="erp-table-header"><TableRow><TableHead>Month</TableHead><TableHead className="text-right">Purchase price</TableHead><TableHead className="text-right">Revaluation</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {r.months.map((m) => (
-                    <TableRow key={m.month}>
+                    <TableRow key={m.month} className="erp-table-row">
                       <TableCell>{m.month}</TableCell>
                       <TableCell className={`text-right tabular-nums ${tone(m.purchase_price)}`}>{sm(m.purchase_price)}</TableCell>
                       <TableCell className="text-right tabular-nums">{sm(m.revaluation)}</TableCell>
@@ -661,7 +661,7 @@ function CostVariancesTab({ filters }: { filters: ReportFilters }) {
           <div className="rounded-lg border">
             <div className="border-b px-3 py-2 text-sm font-medium">Revaluations</div>
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Date</TableHead><TableHead>Product</TableHead><TableHead>Warehouse</TableHead><TableHead className="text-right">On hand</TableHead>
                   <TableHead className="text-right">Old standard</TableHead><TableHead className="text-right">New standard</TableHead><TableHead className="text-right">Stock value change</TableHead><TableHead>By</TableHead>
@@ -669,7 +669,7 @@ function CostVariancesTab({ filters }: { filters: ReportFilters }) {
               </TableHeader>
               <TableBody>
                 {r.revaluations.map((x) => (
-                  <TableRow key={x.id}>
+                  <TableRow key={x.id} className="erp-table-row">
                     <TableCell className="text-xs">{x.date ?? '—'}</TableCell>
                     <TableCell>{x.product_name}</TableCell>
                     <TableCell className="text-xs">{x.warehouse_name ?? '—'}</TableCell>

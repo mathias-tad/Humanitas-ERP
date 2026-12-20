@@ -51,25 +51,25 @@ function Dashboard() {
       )}
       <div className="w-full overflow-x-auto">
         <div className="grid grid-cols-2 md:grid-cols-4 mt-2 gap-2 w-full">
-          <div className="p-2 md:p-3 lg:p-4 bg-gray-50 shadow-md mb-5 rounded-md flex flex-col items-center max-w-[130px]">
-            <LucideUser size={40} className="mb-4 text-blue-600" />
+          <div className="p-2 md:p-3 lg:p-4 bg-muted shadow-md mb-5 rounded-md flex flex-col items-center max-w-[130px]">
+            <LucideUser size={40} className="mb-4 text-primary" />
             <div className="text-2xl font-semibold">{stats.activeUsers}</div>
-            <div className="text-gray-500">Active Users</div>
+            <div className="text-muted-foreground">Active Users</div>
           </div>
-          <div className="p-2 md:p-3 lg:p-4 bg-gray-50 shadow-md mb-5 rounded-md flex flex-col items-center max-w-[130px]">
-            <LucideCheck size={40} className="mb-4 text-green-600" />
+          <div className="p-2 md:p-3 lg:p-4 bg-muted shadow-md mb-5 rounded-md flex flex-col items-center max-w-[130px]">
+            <LucideCheck size={40} className="mb-4 text-success-foreground" />
             <div className="text-2xl font-semibold">{stats.attendanceToday}</div>
-            <div className="text-gray-500">Attendance Today</div>
+            <div className="text-muted-foreground">Attendance Today</div>
           </div>
-          <div className="p-2 md:p-3 lg:p-4 bg-gray-50 shadow-md mb-5 rounded-md flex flex-col items-center w-[130px]">
-            <LucideCalendar size={40} className="mb-4 text-purple-600" />
+          <div className="p-2 md:p-3 lg:p-4 bg-muted shadow-md mb-5 rounded-md flex flex-col items-center w-[130px]">
+            <LucideCalendar size={40} className="mb-4 text-primary" />
             <div className="text-2xl font-semibold">{stats.leavesPending}</div>
-            <div className="text-gray-500">Leaves Pending</div>
+            <div className="text-muted-foreground">Leaves Pending</div>
           </div>
-          <div className="p-2 md:p-3 lg:p-4 bg-gray-50 shadow-md mb-5 rounded-md flex flex-col items-center w-[130px]">
-            <LucideIdCardLanyard size={40} className="mb-4 text-yellow-600" />
+          <div className="p-2 md:p-3 lg:p-4 bg-muted shadow-md mb-5 rounded-md flex flex-col items-center w-[130px]">
+            <LucideIdCardLanyard size={40} className="mb-4 text-warning-foreground" />
             <div className="text-2xl font-semibold">{stats.newHires}</div>
-            <div className="text-gray-500">This Month Hire</div>
+            <div className="text-muted-foreground">This Month Hire</div>
           </div>
         </div>
       </div>

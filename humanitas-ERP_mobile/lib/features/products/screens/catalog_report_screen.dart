@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../providers/products_providers.dart';
 import '../widgets/products_common.dart';
 
@@ -44,8 +44,8 @@ class CatalogReportScreen extends ConsumerWidget {
                   title: Text(i.label),
                   trailing: Text('${i.count}', style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
-              const Text('Open Product Reports in the web app to fix them from the list.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+              Text('Open Product Reports in the web app to fix them from the list.',
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               if (r.lowestMargins.isNotEmpty) ...[
                 const ProductsSectionTitle('Lowest margins', icon: Icons.trending_down),
                 for (final m in r.lowestMargins)
@@ -54,7 +54,7 @@ class CatalogReportScreen extends ConsumerWidget {
                     dense: true,
                     title: Text(m.name),
                     trailing: Text('${m.margin.toStringAsFixed(1)}%',
-                        style: TextStyle(color: m.margin < 0 ? AppColors.error : null, fontWeight: FontWeight.w600)),
+                        style: TextStyle(color: m.margin < 0 ? Theme.of(context).colorScheme.error : null, fontWeight: FontWeight.w600)),
                   ),
               ],
             ],
@@ -83,10 +83,10 @@ class _Tile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+              Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 4),
-              Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-              if (hint.isNotEmpty) Text(hint, style: const TextStyle(fontSize: 11, color: AppColors.textSecondaryLight)),
+              Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              if (hint.isNotEmpty) Text(hint, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
           ),
         ),

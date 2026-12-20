@@ -96,7 +96,7 @@ class _ProductScanScreenState extends ConsumerState<ProductScanScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Scan a product')),
+      appBar: AppBar(title: Text('Scan a product')),
       body: Column(
         children: [
           Expanded(

@@ -253,7 +253,7 @@ export function TaskModal({
                                         checked={Boolean(formData.isMilestone)}
                                         onChange={(e) => setFormData({ ...formData, isMilestone: e.target.checked })}
                                         disabled={readOnly}
-                                        className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                                        className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                                     />
                                     <Label htmlFor="isMilestone" className="text-sm font-medium cursor-pointer">
                                         Mark as Project Milestone

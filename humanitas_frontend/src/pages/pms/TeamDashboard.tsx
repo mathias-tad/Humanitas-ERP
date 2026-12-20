@@ -33,7 +33,7 @@ export default function TeamDashboard() {
     if (!team) {
         return (
             <div className="p-6 text-center">
-                <p className="text-gray-500">Team not found</p>
+                <p className="text-muted-foreground">Team not found</p>
                 <Link to="/pms/teams">
                     <Button variant="outline" className="mt-4">
                         Back to Teams
@@ -54,19 +54,19 @@ export default function TeamDashboard() {
             label: "Completed",
             value: dashboard?.completed_tasks || 0,
             icon: CheckCircle2,
-            color: "bg-green-100 text-green-600",
+            color: "bg-success-surface text-success-foreground",
         },
         {
             label: "In Progress",
             value: dashboard?.in_progress_tasks || 0,
             icon: Clock,
-            color: "bg-amber-100 text-amber-600",
+            color: "bg-warning-surface text-warning-foreground",
         },
         {
             label: "Blocked",
             value: dashboard?.blocked_tasks || 0,
             icon: AlertTriangle,
-            color: "bg-red-100 text-red-600",
+            color: "bg-destructive-surface text-destructive",
         },
     ];
 
@@ -81,8 +81,8 @@ export default function TeamDashboard() {
                     </Button>
                 </Link>
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">{team.name}</h1>
-                    <p className="text-gray-500">{team.description}</p>
+                    <h1 className="text-2xl font-bold text-foreground">{team.name}</h1>
+                    <p className="text-muted-foreground">{team.description}</p>
                 </div>
             </div>
 
@@ -95,7 +95,7 @@ export default function TeamDashboard() {
                                 <stat.icon className="h-6 w-6" />
                             </div>
                             <div>
-                                <p className="text-sm text-gray-500">{stat.label}</p>
+                                <p className="text-sm text-muted-foreground">{stat.label}</p>
                                 <p className="text-2xl font-bold">{stat.value}</p>
                             </div>
                         </CardContent>
@@ -132,18 +132,18 @@ export default function TeamDashboard() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {/* Leader First */}
                         {team.leader && (
-                            <div className="flex items-center gap-3 p-4 bg-amber-50 rounded-xl border border-amber-100">
+                            <div className="flex items-center gap-3 p-4 bg-warning-surface rounded-xl border border-warning/20">
                                 <Avatar className="h-12 w-12">
-                                    <AvatarFallback className="bg-amber-100 text-amber-700 text-lg">
+                                    <AvatarFallback className="bg-warning-surface text-warning-foreground text-lg">
                                         {team.leader.full_name?.[0] || "?"}
                                     </AvatarFallback>
                                 </Avatar>
                                 <div>
                                     <div className="flex items-center gap-2">
                                         <span className="font-semibold">{team.leader.full_name}</span>
-                                        <Crown className="h-4 w-4 text-amber-500" />
+                                        <Crown className="h-4 w-4 text-warning-foreground" />
                                     </div>
-                                    <p className="text-sm text-amber-700">Team Leader</p>
+                                    <p className="text-sm text-warning-foreground">Team Leader</p>
                                 </div>
                             </div>
                         )}
@@ -154,7 +154,7 @@ export default function TeamDashboard() {
                             .map((member) => (
                                 <div
                                     key={member.user.id}
-                                    className="flex items-center gap-3 p-4 bg-gray-50 rounded-xl"
+                                    className="flex items-center gap-3 p-4 bg-muted rounded-xl"
                                 >
                                     <Avatar className="h-12 w-12">
                                         <AvatarFallback className="bg-primary/10 text-primary text-lg">
@@ -163,14 +163,14 @@ export default function TeamDashboard() {
                                     </Avatar>
                                     <div>
                                         <span className="font-semibold">{member.user.full_name}</span>
-                                        <p className="text-sm text-gray-500 capitalize">{member.role}</p>
+                                        <p className="text-sm text-muted-foreground capitalize">{member.role}</p>
                                     </div>
                                 </div>
                             ))}
                     </div>
 
                     {(!team.members || team.members.length === 0) && (
-                        <p className="text-center text-gray-500 py-8">
+                        <p className="text-center text-muted-foreground py-8">
                             No members in this team yet
                         </p>
                     )}

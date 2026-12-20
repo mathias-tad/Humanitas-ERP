@@ -415,7 +415,7 @@ function UnclaimedTable({ data, isLoading, isError, onClaim, canClaim }: {
   return (
     <>
       <Table>
-        <TableHeader>
+        <TableHeader className="erp-table-header">
           <TableRow>
             <TableHead className="text-xs">IMEI (masked)</TableHead>
             <TableHead className="text-xs">Protocol</TableHead>
@@ -428,7 +428,7 @@ function UnclaimedTable({ data, isLoading, isError, onClaim, canClaim }: {
         </TableHeader>
         <TableBody>
           {data.map((d, i) => (
-            <TableRow key={`${d.imei_masked}-${i}`}>
+            <TableRow key={`${d.imei_masked}-${i}`} className="erp-table-row">
               <TableCell className="text-sm font-mono">{d.imei_masked}</TableCell>
               <TableCell className="text-sm">{d.protocol}</TableCell>
               <TableCell className="text-sm text-muted-foreground">
@@ -439,7 +439,7 @@ function UnclaimedTable({ data, isLoading, isError, onClaim, canClaim }: {
               </TableCell>
               <TableCell>
                 {d.online ? (
-                  <span className="inline-flex items-center gap-1 text-xs text-green-600">
+                  <span className="inline-flex items-center gap-1 text-xs text-success-foreground">
                     <Wifi className="h-3 w-3" /> Online
                   </span>
                 ) : (
@@ -501,7 +501,7 @@ function ManagedDeviceTable({ stage, managed, onAuthorize, onRevoke, onBind, onU
   return (
     <>
       <Table>
-        <TableHeader>
+        <TableHeader className="erp-table-header">
           <TableRow>
             <TableHead className="text-xs">IMEI</TableHead>
             <TableHead className="text-xs">Protocol</TableHead>
@@ -514,7 +514,7 @@ function ManagedDeviceTable({ stage, managed, onAuthorize, onRevoke, onBind, onU
         </TableHeader>
         <TableBody>
           {rows.map((d: GpsDevice) => (
-            <TableRow key={d.id}>
+            <TableRow key={d.id} className="erp-table-row">
               <TableCell className="text-sm font-mono">{d.imei}</TableCell>
               <TableCell className="text-sm">{d.protocol || "—"}</TableCell>
               <TableCell className="text-sm">{d.model || "—"}</TableCell>
@@ -529,7 +529,7 @@ function ManagedDeviceTable({ stage, managed, onAuthorize, onRevoke, onBind, onU
               )}
               <TableCell>
                 {d.online ? (
-                  <span className="inline-flex items-center gap-1 text-xs text-green-600">
+                  <span className="inline-flex items-center gap-1 text-xs text-success-foreground">
                     <Wifi className="h-3 w-3" /> Online
                   </span>
                 ) : (

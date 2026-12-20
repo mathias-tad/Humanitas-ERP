@@ -139,7 +139,7 @@ export function GroupChannelCreateView({ type, onBack, onSuccess }: GroupChannel
                         <ArrowLeft className="w-4 h-4" />
                     </Button>
                     <div className="flex items-center gap-2 font-bold text-sm">
-                        {isChannel ? <Megaphone className="w-4 h-4 text-purple-600" /> : <Users className="w-4 h-4 text-green-600" />}
+                        {isChannel ? <Megaphone className="w-4 h-4 text-primary" /> : <Users className="w-4 h-4 text-success-foreground" />}
                         <span>{isChannel ? 'New Channel' : 'New Group'}</span>
                     </div>
                 </div>
@@ -158,7 +158,7 @@ export function GroupChannelCreateView({ type, onBack, onSuccess }: GroupChannel
                             <Avatar className="w-20 h-20 border-2 border-dashed border-primary/30 shadow-sm">
                                 {avatarPreview && <AvatarImage src={avatarPreview} className="object-cover" />}
                                 <AvatarFallback className={`text-2xl font-bold ${
-                                    isChannel ? 'bg-purple-500/10 text-purple-500' : 'bg-green-500/10 text-green-600'
+                                    isChannel ? 'bg-primary/10 text-primary' : 'bg-success/10 text-success-foreground'
                                 }`}>
                                     {name?.[0]?.toUpperCase() || (isChannel ? '📢' : '👥')}
                                 </AvatarFallback>
@@ -196,7 +196,7 @@ export function GroupChannelCreateView({ type, onBack, onSuccess }: GroupChannel
 
                     {/* Channel specific permission toggle */}
                     {isChannel && (
-                        <div className="flex items-center space-x-2 border p-3 rounded-xl bg-purple-500/5 border-purple-500/20">
+                        <div className="flex items-center space-x-2 border p-3 rounded-xl bg-primary/5 border-primary/20">
                             <Checkbox
                                 id="onlyAdmins"
                                 checked={onlyAdminsCanPost}
@@ -204,7 +204,7 @@ export function GroupChannelCreateView({ type, onBack, onSuccess }: GroupChannel
                             />
                             <label htmlFor="onlyAdmins" className="text-xs text-foreground cursor-pointer flex flex-col">
                                 <span className="font-semibold flex items-center gap-1">
-                                    <ShieldAlert className="w-3.5 h-3.5 text-purple-600" />
+                                    <ShieldAlert className="w-3.5 h-3.5 text-primary" />
                                     Only Admins Can Post
                                 </span>
                                 <span className="text-muted-foreground text-[11px]">Subscribers receive broadcast announcements</span>

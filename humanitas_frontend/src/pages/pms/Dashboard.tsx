@@ -22,15 +22,15 @@ import { PerformanceOverview } from "@/components/pms/PerformanceOverview";
 const getStatusColor = (status: TaskStatus | string) => {
   switch (status) {
     case TaskStatus.DONE:
-      return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20";
+      return "bg-success-surface text-success-foreground border border-success/20";
     case TaskStatus.IN_PROGRESS:
       return "bg-primary/10 text-primary border border-primary/20";
     case TaskStatus.IN_REVIEW:
-      return "bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20";
+      return "bg-info-surface text-info-foreground border border-info/20";
     case TaskStatus.BLOCKED:
-      return "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20";
+      return "bg-destructive-surface text-destructive border border-destructive/20";
     case TaskStatus.TODO:
-      return "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20";
+      return "bg-warning-surface text-warning-foreground border border-warning/20";
     case TaskStatus.BACKLOG:
       return "bg-surface-2 text-muted-foreground border border-border";
     default:
@@ -41,11 +41,11 @@ const getStatusColor = (status: TaskStatus | string) => {
 const getPriorityColor = (priority: string) => {
   switch (priority) {
     case ProjectPriority.CRITICAL:
-      return "bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/30 font-bold";
+      return "bg-destructive/20 text-destructive border border-destructive/30 font-bold";
     case ProjectPriority.HIGH:
-      return "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20";
+      return "bg-destructive-surface text-destructive border border-destructive/20";
     case ProjectPriority.MEDIUM:
-      return "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20";
+      return "bg-warning-surface text-warning-foreground border border-warning/20";
     case ProjectPriority.LOW:
       return "bg-surface-2 text-muted-foreground border border-border";
     default:
@@ -75,30 +75,30 @@ export default function PMSDashboard() {
       title: "Total Projects",
       value: projects.filter(p => p.status !== ProjectStatus.ARCHIVED).length,
       icon: FolderKanban,
-      color: "text-blue-500",
-      bg: "bg-blue-500/10",
+      color: "text-primary",
+      bg: "bg-primary/10",
     },
     {
       title: "Active Tasks",
       value: tasks.filter(t => t.status === TaskStatus.IN_PROGRESS || t.status === TaskStatus.TODO).length,
       icon: Clock,
-      color: "text-orange-500",
-      bg: "bg-orange-500/10",
+      color: "text-warning-foreground",
+      bg: "bg-warning/10",
     },
     {
       title: "Completed Tasks",
       value: tasks.filter(t => t.status === TaskStatus.DONE).length,
       icon: CheckCircle2,
-      color: "text-green-500",
-      bg: "bg-green-500/10",
+      color: "text-success-foreground",
+      bg: "bg-success-surface",
     },
     {
       // TODO: This should be team members count, for now just users count
       title: "Team Members",
       value: users.length,
       icon: Users,
-      color: "text-purple-500",
-      bg: "bg-purple-500/10",
+      color: "text-primary",
+      bg: "bg-primary/10",
     },
   ];
 
@@ -170,7 +170,7 @@ export default function PMSDashboard() {
         actions={
           <Button
             onClick={() => setIsTaskModalOpen(true)}
-            className="gap-2 h-9 px-3.5 text-xs font-bold gold-gradient gold-glow border-none text-slate-950 transition-transform hover:scale-105"
+            className="gap-2 h-9 px-3.5 text-xs font-bold gold-gradient gold-glow border-none text-foreground transition-transform hover:scale-105"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
             New Task
@@ -203,18 +203,18 @@ export default function PMSDashboard() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="divide-y">
-                {recentTasks.length === 0 && <div className="p-4 text-gray-500 text-center">No tasks found.</div>}
+                {recentTasks.length === 0 && <div className="p-4 text-muted-foreground text-center">No tasks found.</div>}
                 {recentTasks.map((task) => (
                   <div
                     key={task.id}
-                    className="p-4 hover:bg-gray-50 transition-colors"
+                    className="p-4 hover:bg-muted transition-colors"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex-1">
-                        <p className="font-medium text-gray-900">
+                        <p className="font-medium text-foreground">
                           {task.title}
                         </p>
-                        <p className="text-sm text-gray-500">{task.project?.name || 'Unknown Project'}</p>
+                        <p className="text-sm text-muted-foreground">{task.project?.name || 'Unknown Project'}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <Badge className={getPriorityColor(task.priority)}>
@@ -225,7 +225,7 @@ export default function PMSDashboard() {
                         </Badge>
                       </div>
                     </div>
-                    <p className="text-xs text-gray-400 mt-2">
+                    <p className="text-xs text-muted-foreground mt-2">
                       Assigned to: {task.assignee ? task.assignee.full_name : 'Unassigned'}
                     </p>
                   </div>
@@ -261,7 +261,7 @@ export default function PMSDashboard() {
                   </p>
                 </div>
               ))}
-              {projectProgressList.length === 0 && <div className="text-gray-500 text-center">No active projects.</div>}
+              {projectProgressList.length === 0 && <div className="text-muted-foreground text-center">No active projects.</div>}
             </CardContent>
           </Card>
         </div>
@@ -282,13 +282,13 @@ export default function PMSDashboard() {
               </button>
               <button
                 onClick={() => navigate('/pms/projects')}
-                className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors flex items-center gap-2">
+                className="px-4 py-2 bg-muted text-foreground rounded-lg hover:bg-muted transition-colors flex items-center gap-2">
                 <FolderKanban className="h-4 w-4" />
                 New Project
               </button>
               <button
                 onClick={() => navigate('/pms/team')}
-                className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors flex items-center gap-2">
+                className="px-4 py-2 bg-muted text-foreground rounded-lg hover:bg-muted transition-colors flex items-center gap-2">
                 <Users className="h-4 w-4" />
                 View Team
               </button>

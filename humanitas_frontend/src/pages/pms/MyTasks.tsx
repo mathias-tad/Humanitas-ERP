@@ -22,13 +22,13 @@ import { PerformanceOverview } from "@/components/pms/PerformanceOverview";
 const getStatusIcon = (status: TaskStatus | string) => {
   switch (status) {
     case TaskStatus.DONE:
-      return <CheckCircle2 className="h-4 w-4 text-green-600" />;
+      return <CheckCircle2 className="h-4 w-4 text-success-foreground" />;
     case TaskStatus.IN_PROGRESS:
       return <Clock className="h-4 w-4 text-primary" />;
     case TaskStatus.TODO:
-      return <Circle className="h-4 w-4 text-gray-400" />;
+      return <Circle className="h-4 w-4 text-muted-foreground" />;
     default:
-      return <Circle className="h-4 w-4 text-gray-400" />;
+      return <Circle className="h-4 w-4 text-muted-foreground" />;
   }
 };
 
@@ -135,7 +135,7 @@ export default function PMSMyTasks() {
   if (loadingTasks || isUserLoading) {
     return (
       <div className="flex items-center justify-center p-8">
-        <Loader2 className="h-8 w-8 animate-spin text-gray-500" />
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -201,15 +201,15 @@ export default function PMSMyTasks() {
               return (
                 <Card
                   key={status}
-                  className={`py-3 cursor-pointer transition-all ${filter === status ? "ring-2 ring-blue-500" : ""}`}
+                  className={`py-3 cursor-pointer transition-all ${filter === status ? "ring-2 ring-primary" : ""}`}
                   onClick={() => setFilter(status)}
                 >
                   <CardContent className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm text-gray-500 capitalize">
+                      <p className="text-sm text-muted-foreground capitalize">
                         {status === "all" ? "All Tasks" : status}
                       </p>
-                      <p className="text-2xl font-bold text-gray-900">{countValue}</p>
+                      <p className="text-2xl font-bold text-foreground">{countValue}</p>
                     </div>
                     {status !== "all" && getStatusIcon(status)}
                   </CardContent>
@@ -223,16 +223,16 @@ export default function PMSMyTasks() {
           <CardContent className="py-4">
             <div className="flex items-center gap-4">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <input
                   type="text"
                   placeholder="Search tasks..."
-                  className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
-              <button className="px-4 py-2 border rounded-lg hover:bg-gray-50 flex items-center gap-2">
+              <button className="px-4 py-2 border rounded-lg hover:bg-muted/50 flex items-center gap-2">
                 <Filter className="h-4 w-4" />
                 Filters
               </button>

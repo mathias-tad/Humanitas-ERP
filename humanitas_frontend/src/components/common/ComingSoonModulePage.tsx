@@ -184,8 +184,8 @@ export const ComingSoonModulePage: React.FC<ComingSoonModulePageProps> = ({
             </div>
 
             <div className="flex items-center justify-center gap-2 mb-2">
-              <Badge variant="default" className="bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 border-amber-500/30 px-3 py-1 font-semibold text-xs tracking-wider uppercase">
-                <Clock className="mr-1.5 h-3.5 w-3.5 animate-pulse text-amber-500" />
+              <Badge variant="default" className="bg-warning/15 text-warning-foreground dark:text-warning-foreground hover:bg-warning/20 border-warning/30 px-3 py-1 font-semibold text-xs tracking-wider uppercase">
+                <Clock className="mr-1.5 h-3.5 w-3.5 animate-pulse text-warning-foreground" />
                 Coming Soon
               </Badge>
               <Badge variant="outline" className="text-xs text-muted-foreground">

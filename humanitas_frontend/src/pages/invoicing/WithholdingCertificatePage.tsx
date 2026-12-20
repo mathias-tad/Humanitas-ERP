@@ -28,12 +28,12 @@ const r2 = (v: number) => Math.round((v + (v >= 0 ? 1e-9 : -1e-9)) * 100) / 100;
 const day = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : '');
 
 const STATE_STYLE: Record<CertState, string> = {
-  draft: 'bg-slate-500/10 text-slate-700', confirmed: 'bg-blue-500/10 text-blue-700',
-  sent: 'bg-amber-500/10 text-amber-700', cancelled: 'bg-rose-500/10 text-rose-700',
+  draft: 'bg-muted-foreground/10 text-foreground', confirmed: 'bg-primary/10 text-primary',
+  sent: 'bg-warning/10 text-warning-foreground', cancelled: 'bg-rose-500/10 text-rose-700',
 };
 const EIMS_STYLE: Record<CertEimsStatus, string> = {
-  draft: 'bg-slate-500/10 text-slate-600', ready: 'bg-sky-500/10 text-sky-700',
-  pending: 'bg-amber-500/10 text-amber-700', queued: 'bg-amber-500/10 text-amber-700',
+  draft: 'bg-muted-foreground/10 text-muted-foreground', ready: 'bg-sky-500/10 text-sky-700',
+  pending: 'bg-warning/10 text-warning-foreground', queued: 'bg-warning/10 text-warning-foreground',
   registered: 'bg-emerald-500/10 text-emerald-700', refused: 'bg-rose-500/10 text-rose-700', failed: 'bg-rose-500/10 text-rose-700',
 };
 
@@ -231,18 +231,18 @@ export default function WithholdingCertificatePage() {
 
       {/* RRN and QR for registered certificates */}
       {cert?.rrn && (
-        <Card className="border-emerald-200 bg-emerald-50/50">
+        <Card className="border-success/20 bg-success-surface">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-emerald-800">MoR Registration</CardTitle>
+            <CardTitle className="text-sm font-medium text-success-foreground">MoR Registration</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-2 sm:grid-cols-2">
             <div>
-              <Label className="text-xs text-emerald-600">Receipt Reference Number (RRN)</Label>
-              <p className="font-mono text-lg font-semibold text-emerald-900">{cert.rrn}</p>
+              <Label className="text-xs text-success-foreground/80">Receipt Reference Number (RRN)</Label>
+              <p className="font-mono text-lg font-semibold text-foreground">{cert.rrn}</p>
             </div>
             {cert.qr_code && (
               <div>
-                <Label className="text-xs text-emerald-600">Signed QR</Label>
+                <Label className="text-xs text-success-foreground/80">Signed QR</Label>
                 <p className="font-mono text-xs break-all">{cert.qr_code.slice(0, 80)}…</p>
               </div>
             )}

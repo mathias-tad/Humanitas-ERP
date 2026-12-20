@@ -66,8 +66,8 @@ export function TaskHistory({ taskId }: { taskId: string }) {
     };
 
     if (loading) return <div className="p-4 space-y-4"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>;
-    if (error) return <div className="p-8 text-center text-red-500">{error}</div>;
-    if (logs.length === 0) return <div className="p-8 text-center text-gray-500">No activity yet.</div>;
+    if (error) return <div className="p-8 text-center text-destructive">{error}</div>;
+    if (logs.length === 0) return <div className="p-8 text-center text-muted-foreground">No activity yet.</div>;
 
     return (
         <ScrollArea className="h-[400px] pr-4">
@@ -75,27 +75,27 @@ export function TaskHistory({ taskId }: { taskId: string }) {
                 {logs.map((log) => (
                     <div key={log.id} className="relative flex gap-4 pb-2">
                         {/* Timeline Line */}
-                        <div className="absolute left-[15px] top-8 bottom-0 w-px bg-gray-200 -z-10 last:hidden" />
+                        <div className="absolute left-[15px] top-8 bottom-0 w-px bg-border -z-10 last:hidden" />
 
-                        <Avatar className="h-8 w-8 border-2 border-white bg-white">
+                        <Avatar className="h-8 w-8 border-2 border-card bg-card">
                             {/* Use initials if no image */}
-                            <AvatarFallback className="bg-blue-100 text-blue-700 text-xs">
+                            <AvatarFallback className="bg-primary/10 text-primary text-xs">
                                 {log.user.full_name ? log.user.full_name.split(' ').map(n => n[0]).join('').substring(0, 2) : 'U'}
                             </AvatarFallback>
                         </Avatar>
 
                         <div className="flex-1 space-y-1">
                             <div className="flex items-center justify-between">
-                                <p className="text-sm font-medium text-gray-900">{log.user.full_name}</p>
-                                <span className="text-xs text-gray-500">{formatDate(log.created_at)}</span>
+                                <p className="text-sm font-medium text-foreground">{log.user.full_name}</p>
+                                <span className="text-xs text-muted-foreground">{formatDate(log.created_at)}</span>
                             </div>
 
-                            <div className="text-sm text-gray-600">
+                            <div className="text-sm text-muted-foreground">
                                 {getActionLabel(log)}
                             </div>
 
                             {log.reason && (
-                                <div className="mt-2 text-sm bg-gray-50 p-2 rounded border border-gray-100 italic text-gray-600">
+                                <div className="mt-2 text-sm bg-muted/50 p-2 rounded border border-border italic text-muted-foreground">
                                     "{log.reason}"
                                 </div>
                             )}
@@ -114,19 +114,19 @@ function getActionLabel(log: TaskActivityLog) {
         case 'STATUS_CHANGE':
             return (
                 <span className="flex items-center gap-2">
-                    Changed status from <strong className="px-1.5 py-0.5 bg-gray-100 rounded text-xs">{log.from_value}</strong>
+                    Changed status from <strong className="px-1.5 py-0.5 bg-muted rounded text-xs">{log.from_value}</strong>
                     <ArrowRight className="h-3 w-3" />
-                    <strong className="px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded text-xs">{log.to_value}</strong>
+                    <strong className="px-1.5 py-0.5 bg-primary/10 text-primary rounded text-xs">{log.to_value}</strong>
                 </span>
             );
         case 'ASSIGN':
             return <span>Assigned to <strong>{log.to_value}</strong></span>;
         case 'CLAIM_REVIEW':
-            return <span className="text-purple-600 font-medium flex items-center gap-1"><GitPullRequest className="h-3 w-3" /> Claimed for Review</span>;
+            return <span className="text-primary font-medium flex items-center gap-1"><GitPullRequest className="h-3 w-3" /> Claimed for Review</span>;
         case 'BLOCK':
-            return <span className="text-red-600 font-bold flex items-center gap-1"><ShieldAlert className="h-3 w-3" /> BLOCKED TASK</span>;
+            return <span className="text-destructive font-bold flex items-center gap-1"><ShieldAlert className="h-3 w-3" /> BLOCKED TASK</span>;
         case 'UNDO':
-            return <span className="text-orange-600 flex items-center gap-1">Undid previous action</span>;
+            return <span className="text-warning-foreground flex items-center gap-1">Undid previous action</span>;
         default:
             return <span>{log.action}</span>;
     }

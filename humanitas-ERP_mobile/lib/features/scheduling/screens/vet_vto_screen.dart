@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/wfm_opportunity_model.dart';
 import '../providers/wfm_provider.dart';
@@ -57,10 +56,10 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                     opp.title,
                     style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15),
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   Text(
                     'Date: ${opp.date} • Available: ${opp.hours} Hours',
-                    style: GoogleFonts.inter(fontSize: 13, color: Colors.grey.shade600),
+                    style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 12),
 
@@ -190,15 +189,13 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
 
                   // VTO PTO toggle
                   if (opp.type == 'VTO' && !isCompanyPaidVto) ...[
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white10
-                            : Colors.grey.shade50,
+                        color: Theme.of(context).colorScheme.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.grey.shade300),
+                        border: Border.all(color: Theme.of(context).dividerColor),
                       ),
                       child: Row(
                         children: [
@@ -220,7 +217,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                 ),
                                 Text(
                                   'Use accrued PTO balance so this time off is fully paid without salary deduction.',
-                                  style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
+                                  style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                 ),
                               ],
                             ),
@@ -348,12 +345,11 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
             final isVet = broadcastType == 'VET';
             final currentRate = payrollRates.getRate(otCategory);
             final isRateConfigured = currentRate != null && currentRate > 0;
-            final isDark = Theme.of(context).brightness == Brightness.dark;
 
             return Container(
               height: MediaQuery.of(context).size.height * 0.88,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E1E2D) : Colors.white,
+                color: Theme.of(context).colorScheme.surfaceContainer,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
               ),
               child: Column(
@@ -364,7 +360,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade400,
+                        color: Theme.of(context).colorScheme.outlineVariant,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -407,7 +403,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                   decoration: BoxDecoration(
                                     color: isVet
                                         ? Colors.amber.withValues(alpha: 0.15)
-                                        : (isDark ? Colors.white10 : Colors.grey.shade100),
+                                        : (Theme.of(context).colorScheme.surfaceContainerHighest),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
                                       color: isVet ? Colors.amber.shade700 : Colors.transparent,
@@ -424,17 +420,17 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                           Text('VET', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14)),
                                         ],
                                       ),
-                                      const SizedBox(height: 2),
+                                      SizedBox(height: 2),
                                       Text(
                                         'Paid Overtime',
-                                        style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
+                                        style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                       ),
                                     ],
                                   ),
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            SizedBox(width: 12),
                             Expanded(
                               child: GestureDetector(
                                 onTap: () {
@@ -448,7 +444,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                   decoration: BoxDecoration(
                                     color: !isVet
                                         ? Colors.teal.withValues(alpha: 0.15)
-                                        : (isDark ? Colors.white10 : Colors.grey.shade100),
+                                        : (Theme.of(context).colorScheme.surfaceContainerHighest),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
                                       color: !isVet ? Colors.teal.shade700 : Colors.transparent,
@@ -465,10 +461,10 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                           Text('VTO', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14)),
                                         ],
                                       ),
-                                      const SizedBox(height: 2),
+                                      SizedBox(height: 2),
                                       Text(
                                         'Excused Absence',
-                                        style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
+                                        style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                       ),
                                     ],
                                   ),
@@ -617,7 +613,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                             'VTO Compensation Policy *',
                             style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
                           ),
-                          const SizedBox(height: 6),
+                          SizedBox(height: 6),
                           Row(
                             children: [
                               Expanded(
@@ -628,7 +624,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                     decoration: BoxDecoration(
                                       color: vtoCompensationType == 'unpaid'
                                           ? Colors.amber.withValues(alpha: 0.15)
-                                          : (isDark ? Colors.white10 : Colors.grey.shade100),
+                                          : (Theme.of(context).colorScheme.surfaceContainerHighest),
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
                                         color: vtoCompensationType == 'unpaid'
@@ -654,17 +650,17 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(height: 3),
+                                        SizedBox(height: 3),
                                         Text(
                                           'Unworked hours are deducted on payroll run unless funded with PTO.',
-                                          style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
+                                          style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                         ),
                                       ],
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 10),
+                              SizedBox(width: 10),
                               Expanded(
                                 child: GestureDetector(
                                   onTap: () => setSheetState(() => vtoCompensationType = 'paid'),
@@ -673,7 +669,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                     decoration: BoxDecoration(
                                       color: vtoCompensationType == 'paid'
                                           ? Colors.green.withValues(alpha: 0.15)
-                                          : (isDark ? Colors.white10 : Colors.grey.shade100),
+                                          : (Theme.of(context).colorScheme.surfaceContainerHighest),
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
                                         color: vtoCompensationType == 'paid'
@@ -699,10 +695,10 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(height: 3),
+                                        SizedBox(height: 3),
                                         Text(
                                           'Sponsored downtime. 100% full pay with no salary deduction.',
-                                          style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
+                                          style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                         ),
                                       ],
                                     ),
@@ -756,11 +752,11 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: isRateConfigured
-                                  ? (isDark ? Colors.white10 : Colors.grey.shade100)
+                                  ? (Theme.of(context).colorScheme.surfaceContainerHighest)
                                   : Colors.red.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: isRateConfigured ? Colors.grey.shade300 : Colors.red.shade400,
+                                color: isRateConfigured ? Theme.of(context).dividerColor : Colors.red.shade400,
                               ),
                             ),
                             child: isRateConfigured
@@ -776,7 +772,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                           ),
                                           Text(
                                             'Sourced from Settings → Payroll Settings',
-                                            style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
+                                            style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                           ),
                                         ],
                                       ),
@@ -964,7 +960,6 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final auth = ref.watch(authProvider);
     final canBroadcast = auth.hasAnyPermission([
       'broadcast_wfm_opportunities',
@@ -974,11 +969,11 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
     ]);
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       floatingActionButton: canBroadcast
           ? FloatingActionButton.extended(
               onPressed: _openBroadcastSheet,
-              icon: const Icon(Icons.campaign_outlined),
+              icon: Icon(Icons.campaign_outlined),
               label: Text('Broadcast', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
               backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
@@ -1032,7 +1027,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                   builder: (context, ref, _) {
                     final oppsAsync = ref.watch(wfmOpportunitiesProvider(_typeFilter));
                     return oppsAsync.when(
-                      loading: () => const Center(child: CircularProgressIndicator()),
+                      loading: () => Center(child: CircularProgressIndicator()),
                       error: (err, _) => Center(child: Text('Error: $err')),
                       data: (opps) {
                         if (opps.isEmpty) {
@@ -1042,17 +1037,17 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.event_available, size: 48, color: Colors.grey.shade400),
+                                  Icon(Icons.event_available, size: 48, color: Theme.of(context).colorScheme.outlineVariant),
                                   const SizedBox(height: 12),
                                   Text(
                                     'No open opportunities',
                                     style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 16),
                                   ),
-                                  const SizedBox(height: 4),
+                                  SizedBox(height: 4),
                                   Text(
                                     'Check back later for extra shifts or voluntary time-off broadcasts.',
                                     textAlign: TextAlign.center,
-                                    style: GoogleFonts.inter(fontSize: 13, color: Colors.grey.shade600),
+                                    style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                   ),
                                 ],
                               ),
@@ -1075,7 +1070,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   side: BorderSide(
-                                    color: isDark ? Colors.white12 : Colors.black12,
+                                    color: Theme.of(context).colorScheme.outlineVariant,
                                   ),
                                 ),
                                 child: Padding(
@@ -1173,37 +1168,37 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                           fontSize: 16,
                                         ),
                                       ),
-                                      const SizedBox(height: 4),
+                                      SizedBox(height: 4),
                                       Row(
                                         children: [
-                                          Icon(Icons.calendar_today, size: 13, color: Colors.grey.shade600),
-                                          const SizedBox(width: 4),
+                                          Icon(Icons.calendar_today, size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                          SizedBox(width: 4),
                                           Text(
                                             opp.date,
-                                            style: GoogleFonts.inter(fontSize: 13, color: Colors.grey.shade600),
+                                            style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                           ),
                                           if (opp.startTime != null && opp.endTime != null) ...[
-                                            const SizedBox(width: 8),
+                                            SizedBox(width: 8),
                                             Text(
                                               '• ${opp.startTime!.substring(0, 5)} - ${opp.endTime!.substring(0, 5)}',
-                                              style: GoogleFonts.inter(fontSize: 13, color: Colors.grey.shade600),
+                                              style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                             ),
                                           ],
                                         ],
                                       ),
                                       if (opp.expiresAt != null) ...[
-                                        const SizedBox(height: 3),
+                                        SizedBox(height: 3),
                                         Row(
                                           children: [
-                                            Icon(Icons.access_time, size: 12, color: Colors.grey.shade600),
-                                            const SizedBox(width: 4),
+                                            Icon(Icons.access_time, size: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                            SizedBox(width: 4),
                                             Text(
                                               opp.isExpired
                                                   ? 'Claims closed (Expired)'
                                                   : 'Closes: ${opp.expiresAt!.substring(0, 16).replaceAll('T', ' ')}',
                                               style: GoogleFonts.inter(
                                                 fontSize: 11,
-                                                color: opp.isExpired ? Colors.red.shade700 : Colors.grey.shade600,
+                                                color: opp.isExpired ? Colors.red.shade700 : Theme.of(context).colorScheme.onSurfaceVariant,
                                                 fontWeight: opp.isExpired ? FontWeight.w600 : FontWeight.w400,
                                               ),
                                             ),
@@ -1242,7 +1237,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                                           ),
                                           Text(
                                             '${opp.slotsRemaining} of ${opp.slotsAvailable} open',
-                                            style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                                            style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                           ),
                                         ],
                                       ),
@@ -1295,14 +1290,14 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
             builder: (context, ref, _) {
               final claimsAsync = ref.watch(myWfmClaimsProvider);
               return claimsAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => Center(child: CircularProgressIndicator()),
                 error: (err, _) => Center(child: Text('Error: $err')),
                 data: (claims) {
                   if (claims.isEmpty) {
                     return Center(
                       child: Text(
                         'No claims submitted yet',
-                        style: GoogleFonts.inter(fontSize: 14, color: Colors.grey.shade600),
+                        style: GoogleFonts.inter(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     );
                   }
@@ -1312,7 +1307,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                     child: ListView.separated(
                       padding: const EdgeInsets.all(14),
                       itemCount: claims.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      separatorBuilder: (_, _) => SizedBox(height: 10),
                       itemBuilder: (context, idx) {
                         final c = claims[idx];
                         return Card(
@@ -1320,7 +1315,7 @@ class _VetVtoScreenState extends ConsumerState<VetVtoScreen> with SingleTickerPr
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                             side: BorderSide(
-                              color: isDark ? Colors.white12 : Colors.black12,
+                              color: Theme.of(context).colorScheme.outlineVariant,
                             ),
                           ),
                           child: ListTile(
@@ -1398,7 +1393,7 @@ class _FilterChip extends StatelessWidget {
           color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? Theme.of(context).colorScheme.primary : Colors.grey.shade400,
+            color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outlineVariant,
           ),
         ),
         child: Text(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../contacts/providers/contacts_providers.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
@@ -68,11 +68,11 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
               child: Row(
                 children: [
                   _SummaryCard(label: 'Receivable', value: '${money(counts.receivable)} ETB'),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   _SummaryCard(
                     label: 'Overdue',
                     value: '${money(counts.overdueAmount)} ETB',
-                    color: counts.overdueAmount > 0 ? AppColors.error : null,
+                    color: counts.overdueAmount > 0 ? Theme.of(context).colorScheme.error : null,
                   ),
                 ],
               ),
@@ -127,7 +127,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                                 'draft' => 'No draft invoices.',
                                 _ => 'No invoices yet.',
                               },
-                              style: const TextStyle(color: AppColors.textSecondaryLight),
+                              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                           ),
                         ),
@@ -135,7 +135,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                     : ListView.separated(
                         padding: const EdgeInsets.only(bottom: 32),
                         itemCount: page.items.length + (page.hasMore ? 1 : 0),
-                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        separatorBuilder: (_, _) => Divider(height: 1),
                         itemBuilder: (_, i) {
                           if (i == page.items.length) {
                             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -146,7 +146,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                               child: Center(
                                 child: Text(
                                   'Showing ${page.items.length} of ${page.total}',
-                                  style: const TextStyle(color: AppColors.textSecondaryLight),
+                                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                                 ),
                               ),
                             );
@@ -167,7 +167,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: AppColors.success.withValues(alpha: 0.12),
+                                      color: Colors.green.withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: const Text(
@@ -176,7 +176,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                                     ),
                                   ),
                                 ] else if (inv.eimsStatus == 'ready') ...[
-                                  const SizedBox(width: 6),
+                                  SizedBox(width: 6),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
@@ -189,16 +189,16 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                                     ),
                                   ),
                                 ] else if (inv.eimsStatus == 'refused' || inv.eimsStatus == 'failed') ...[
-                                  const SizedBox(width: 6),
+                                  SizedBox(width: 6),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: AppColors.error.withValues(alpha: 0.12),
+                                      color: Theme.of(context).colorScheme.error.withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
-                                    child: const Text(
+                                    child: Text(
                                       'MoR refused',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.error),
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.error),
                                     ),
                                   ),
                                 ],
@@ -211,7 +211,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                                 if (inv.isOverdue)
                                   Text(
                                     '${inv.daysOverdue}d overdue',
-                                    style: const TextStyle(color: AppColors.error, fontSize: 12, fontWeight: FontWeight.w600),
+                                    style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12, fontWeight: FontWeight.w600),
                                   ),
                               ],
                             ),
@@ -245,7 +245,7 @@ class _SummaryCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+              Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 2),
               Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
             ],
@@ -266,9 +266,9 @@ class _InvoiceTrailing extends StatelessWidget {
     final color = switch (inv.state) {
       'posted' => inv.paymentState == 'paid'
           ? AppColors.success
-          : (inv.isOverdue ? AppColors.error : Theme.of(context).colorScheme.primary),
-      'cancel' => AppColors.error,
-      _ => AppColors.textSecondaryLight,
+          : (inv.isOverdue ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.primary),
+      'cancel' => Theme.of(context).colorScheme.error,
+      _ => Theme.of(context).colorScheme.onSurfaceVariant,
     };
     final statusText = inv.state == 'posted' ? inv.paymentStateLabel : inv.stateLabel;
     return Column(
@@ -279,7 +279,7 @@ class _InvoiceTrailing extends StatelessWidget {
         if (inv.state == 'posted' && inv.amountResidual > 0 && inv.amountResidual < inv.amountTotal)
           Text(
             'Due ${money(inv.amountResidual)}',
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondaryLight),
+            style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
       ],
     );
@@ -303,11 +303,11 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
     try {
       await ref.read(invoicingRepositoryProvider).postInvoice(widget.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invoice posted')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Invoice posted')));
       ref.invalidate(invoiceDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -318,11 +318,11 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
     try {
       await ref.read(invoicingRepositoryProvider).retryEinvoice(widget.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('E-invoice retry submitted')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('E-invoice retry submitted')));
       ref.invalidate(invoiceDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -340,12 +340,12 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
               : 'Submitted to MoR';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(msg),
-        backgroundColor: (res.eimsStatus == 'refused' || res.eimsStatus == 'failed') ? AppColors.error : null,
+        backgroundColor: (res.eimsStatus == 'refused' || res.eimsStatus == 'failed') ? Theme.of(context).colorScheme.error : null,
       ));
       ref.invalidate(invoiceDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -356,11 +356,11 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
     try {
       await ref.read(invoicingRepositoryProvider).sendPaymentEinvoice(paymentId);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Receipt sent to MoR')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Receipt sent to MoR')));
       ref.invalidate(invoiceDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -375,7 +375,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
       await Printing.layoutPdf(onLayout: (_) async => bytes, name: '${printData.invoice.row.displayName}.pdf');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -390,7 +390,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
       await Printing.layoutPdf(onLayout: (_) async => bytes, name: '${printData.payment.name}.pdf');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -492,7 +492,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
     if (result != true || !mounted) return;
     if (amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a positive payment amount'), backgroundColor: AppColors.error),
+        SnackBar(content: Text('Enter a positive payment amount'), backgroundColor: Theme.of(context).colorScheme.error),
       );
       return;
     }
@@ -508,11 +508,11 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
             memo: memo,
           );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment registered')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Payment registered')));
       ref.invalidate(invoiceDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -546,17 +546,17 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
               children: [
-                Text(d.row.customerName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                Text(d.row.customerName, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 Text(
                   [d.documentLabel, d.stateLabel, d.paymentStateLabel, ?d.paymentTerm, ?d.row.origin].join(' · '),
-                  style: const TextStyle(color: AppColors.textSecondaryLight),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 if (d.daysOverdue > 0 && d.row.state == 'posted' && d.row.paymentState != 'paid')
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       '${d.daysOverdue} days overdue',
-                      style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                      style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600),
                     ),
                   ),
                 // A draft shows what its sales type still needs from the customer, to fill in before posting.
@@ -586,11 +586,11 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                           child: Text(
                             l.name,
                             style: l.displayType == 'section'
-                                ? const TextStyle(fontWeight: FontWeight.w700)
-                                : const TextStyle(fontStyle: FontStyle.italic, color: AppColors.textSecondaryLight),
+                                ? TextStyle(fontWeight: FontWeight.w700)
+                                : TextStyle(fontStyle: FontStyle.italic, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                         ),
-                const Divider(),
+                Divider(),
                 _Total('Untaxed', money(d.row.amountUntaxed)),
                 _Total('Taxes', money(d.row.amountTax)),
                 _Total('Total', '${money(d.row.amountTotal)} ${d.row.currency}', strong: true),
@@ -598,7 +598,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                 if (d.amountIncomeWithholding > 0)
                   Text(
                     '3% income withholding: ${money(d.amountIncomeWithholding)} (display only)',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 if (d.amountPaid > 0) _Total('Paid', money(d.amountPaid)),
                 _Total('Amount due', '${money(d.amountDue)} ${d.row.currency}', strong: true),
@@ -706,8 +706,8 @@ class _EinvoiceCard extends StatelessWidget {
       'ready' => ('Waiting for MoR', Theme.of(context).colorScheme.primary, Icons.schedule_send_outlined),
       'queued' => ('In WORM queue (MoR did not answer)', AppColors.warning, Icons.schedule),
       'pending' => ('Sending to MoR', AppColors.warning, Icons.schedule),
-      'refused' || 'failed' => ('MoR refused', AppColors.error, Icons.error_outline),
-      'cancelled' => ('Cancelled at MoR', AppColors.error, Icons.cancel_outlined),
+      'refused' || 'failed' => ('MoR refused', Theme.of(context).colorScheme.error, Icons.error_outline),
+      'cancelled' => ('Cancelled at MoR', Theme.of(context).colorScheme.error, Icons.cancel_outlined),
       _ => (detail.hasIrn ? 'Registered with MoR' : 'E-Invoice', Theme.of(context).colorScheme.primary, Icons.receipt_long_outlined),
     };
 
@@ -758,10 +758,10 @@ class _EinvoiceCard extends StatelessWidget {
               ),
             ],
             if (detail.eimsErrorMessage != null) ...[
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               // A queued document waits for MoR (amber); a refused one shows MoR's code and detail (red).
               Text(detail.eimsErrorMessage!,
-                  style: TextStyle(color: detail.eimsStatus == 'queued' ? AppColors.warning : AppColors.error, fontSize: 13)),
+                  style: TextStyle(color: detail.eimsStatus == 'queued' ? AppColors.warning : Theme.of(context).colorScheme.error, fontSize: 13)),
             ],
             if (detail.canSendEinvoice && canSend) ...[
               const SizedBox(height: 8),

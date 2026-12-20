@@ -20,7 +20,7 @@ import { UserSelect } from './CrmCommon';
 export const ACTIVITY_ICON: Record<ActivityType, typeof Phone> = { call: Phone, meeting: Users, email: Mail, visit: MapPin, todo: SquareCheck };
 
 const STATE_STYLE: Record<string, string> = {
-  overdue: 'text-destructive', today: 'text-amber-700', upcoming: 'text-muted-foreground', done: 'text-emerald-700',
+  overdue: 'text-destructive', today: 'text-warning-foreground', upcoming: 'text-muted-foreground', done: 'text-emerald-700',
 };
 
 export function dueText(a: Activity): string {

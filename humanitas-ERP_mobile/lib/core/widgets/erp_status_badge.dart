@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
 enum ERPStatusType {
   active,
@@ -29,8 +30,7 @@ class ERPStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
 
     final norm = status.toLowerCase().replaceAll(RegExp(r'[\s-]'), '_');
     Color bg;
@@ -41,27 +41,27 @@ class ERPStatusBadge extends StatelessWidget {
       case 'approved':
       case 'completed':
       case 'paid':
-        bg = isDark ? const Color(0xFF064E3B) : const Color(0xFFD1FAE5);
-        fg = isDark ? const Color(0xFF34D399) : const Color(0xFF065F46);
+        bg = Colors.green.withValues(alpha: 0.15);
+        fg = AppColors.success;
         break;
       case 'pending':
       case 'in_progress':
       case 'partial':
       case 'open':
-        bg = isDark ? const Color(0xFF78350F) : const Color(0xFFFEF3C7);
-        fg = isDark ? const Color(0xFFFBBF24) : const Color(0xFF92400E);
+        bg = Colors.amber.withValues(alpha: 0.15);
+        fg = AppColors.warning;
         break;
       case 'rejected':
       case 'cancelled':
       case 'overdue':
       case 'unpaid':
       case 'low_stock':
-        bg = isDark ? const Color(0xFF7F1D1D) : const Color(0xFFFEE2E2);
-        fg = isDark ? const Color(0xFFF87171) : const Color(0xFF991B1B);
+        bg = scheme.error.withValues(alpha: 0.15);
+        fg = scheme.error;
         break;
       default:
-        bg = isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
-        fg = isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+        bg = scheme.surfaceContainerHighest;
+        fg = scheme.onSurfaceVariant;
     }
 
     final displayText = label ??

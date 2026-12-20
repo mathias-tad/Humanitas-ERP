@@ -73,8 +73,8 @@ export function CustomerField({ id, value, valueLabel, transactionType, disabled
         onChange={(cid, rec) => onChange(cid, rec as Contact | undefined)} placeholder="Customer…" />
       {value && contact.isLoading && <p className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Checking the customer…</p>}
       {c && !disabled && missing.length > 0 && (
-        <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="status" aria-live="polite">
-          <p className="flex items-start gap-2 font-medium text-amber-900">
+        <div className="space-y-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status" aria-live="polite">
+          <p className="flex items-start gap-2 font-medium text-warning-foreground">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{buyerNeedsText(transactionType, missing)}{unknownRegion ? ` “${c.region}” is not a region MoR knows.` : ''} Fill it in here; the {transactionType === 'B2C' ? 'sale' : 'document'} uses it at once.</span>
           </p>

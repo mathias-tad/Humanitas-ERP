@@ -6,13 +6,13 @@ import { Truck, MapPin, AlertTriangle, Wrench, Activity, Wifi, BarChart3, Dollar
 import { money } from '@/lib/printFormat';
 
 const KPI_COLORS = {
-  moving: 'text-green-600 bg-green-50 dark:bg-green-950/30',
-  idle: 'text-yellow-600 bg-yellow-50 dark:bg-yellow-950/30',
-  parked: 'text-blue-600 bg-blue-50 dark:bg-blue-950/30',
-  offline: 'text-gray-500 bg-gray-50 dark:bg-gray-800/30',
-  alerts: 'text-red-600 bg-red-50 dark:bg-red-950/30',
-  maintenance: 'text-orange-600 bg-orange-50 dark:bg-orange-950/30',
-  cost: 'text-violet-600 bg-violet-50 dark:bg-violet-950/30',
+  moving: 'text-success-foreground bg-success-surface',
+  idle: 'text-warning-foreground bg-warning-surface',
+  parked: 'text-info-foreground bg-info-surface',
+  offline: 'text-muted-foreground bg-muted',
+  alerts: 'text-destructive bg-destructive-surface',
+  maintenance: 'text-warning-foreground bg-warning-surface',
+  cost: 'text-primary bg-primary/10',
 };
 
 const EMPTY: FleetDashboardData = {
@@ -51,7 +51,7 @@ export default function FleetDashboardPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-bold text-foreground flex items-center gap-2">
-            <BarChart3 className="h-5 w-5 text-lime-600" />
+            <BarChart3 className="h-5 w-5 text-primary" />
             Fleet Dashboard
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -86,15 +86,15 @@ export default function FleetDashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-red-500" /> Active Alerts
+              <AlertTriangle className="h-4 w-4 text-destructive" /> Active Alerts
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <StatBlock label="Total" value={d.alerts.total} className="text-red-600" />
-              <StatBlock label="Critical" value={d.alerts.critical} className="text-red-700" />
-              <StatBlock label="High" value={d.alerts.high} className="text-orange-600" />
-              <StatBlock label="Medium" value={d.alerts.medium} className="text-yellow-600" />
+              <StatBlock label="Total" value={d.alerts.total} className="text-destructive" />
+              <StatBlock label="Critical" value={d.alerts.critical} className="text-destructive" />
+              <StatBlock label="High" value={d.alerts.high} className="text-warning-foreground" />
+              <StatBlock label="Medium" value={d.alerts.medium} className="text-warning-foreground" />
             </div>
             <Button
               variant="link" size="sm" className="mt-2 px-0 text-xs"
@@ -109,14 +109,14 @@ export default function FleetDashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <Wrench className="h-4 w-4 text-orange-500" /> Maintenance
+              <Wrench className="h-4 w-4 text-warning-foreground" /> Maintenance
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-3 gap-3">
-              <StatBlock label="Overdue" value={d.maintenance.overdue} className="text-red-600" />
-              <StatBlock label="Due Today" value={d.maintenance.due_today} className="text-orange-600" />
-              <StatBlock label="Due Soon" value={d.maintenance.due_soon} className="text-yellow-600" />
+              <StatBlock label="Overdue" value={d.maintenance.overdue} className="text-destructive" />
+              <StatBlock label="Due Today" value={d.maintenance.due_today} className="text-warning-foreground" />
+              <StatBlock label="Due Soon" value={d.maintenance.due_soon} className="text-muted-foreground" />
             </div>
             <Button
               variant="link" size="sm" className="mt-2 px-0 text-xs"
@@ -133,7 +133,7 @@ export default function FleetDashboardPage() {
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-semibold flex items-center gap-2">
-            <DollarSign className="h-4 w-4 text-violet-500" /> Costs This Month
+            <DollarSign className="h-4 w-4 text-primary" /> Costs This Month
           </CardTitle>
         </CardHeader>
         <CardContent>

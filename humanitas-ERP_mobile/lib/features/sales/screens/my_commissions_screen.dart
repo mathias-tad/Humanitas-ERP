@@ -102,7 +102,7 @@ class _MySummaryTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Period ${data.periodKey}', style: Theme.of(context).textTheme.labelMedium),
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 Text(mine.commissionEarned.toStringAsFixed(2), style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 4),
                 Text('Status: ${mine.payoutStatus == 'paid' ? 'Paid' : 'To pay'} · Rank #${mine.rank}'),
@@ -113,7 +113,7 @@ class _MySummaryTab extends StatelessWidget {
         const SizedBox(height: 8),
         Card(
           child: ListTile(
-            title: const Text('Quota Attainment'),
+            title: Text('Quota Attainment'),
             subtitle: Text('Revenue ${mine.revenue.toStringAsFixed(2)} / Quota ${mine.quotaAmount.toStringAsFixed(2)}'),
             trailing: Text('${mine.quotaAttainmentPercent.toStringAsFixed(1)}%', style: Theme.of(context).textTheme.titleMedium),
           ),
@@ -147,7 +147,7 @@ class _LeaderboardTab extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(e.commissionEarned.toStringAsFixed(2), style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(e.commissionEarned.toStringAsFixed(2), style: TextStyle(fontWeight: FontWeight.bold)),
                 Text(e.payoutStatus == 'paid' ? 'Paid' : 'To pay', style: Theme.of(context).textTheme.bodySmall),
               ],
             ),

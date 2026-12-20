@@ -204,7 +204,7 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
           {deal.status === 'open' ? deal.stage_name : deal.status === 'won' ? 'Won' : 'Lost'}
         </Badge>
         <span className="text-muted-foreground">{formatMoney(deal.expected_revenue)} {deal.currency} · {deal.effective_probability}% · weighted {formatMoney(deal.weighted_revenue)}</span>
-        {deal.is_stuck && <Badge variant="outline" className="border-amber-400 text-amber-700">Stuck {deal.days_in_stage} days</Badge>}
+        {deal.is_stuck && <Badge variant="outline" className="border-warning/80 text-warning-foreground">Stuck {deal.days_in_stage} days</Badge>}
         {isOverdue(deal) && <Badge variant="outline" className="border-destructive text-destructive">Past close date</Badge>}
         <div className="ml-auto flex gap-2">
           {canAct && <Button size="sm" variant="outline" onClick={() => setFollowing(true)}>Log follow-up</Button>}
@@ -232,7 +232,7 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
         </p>
       )}
       {deal.status === 'lost' && (
-        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">Lost: {deal.lost_reason_name ?? '—'}{deal.lost_note ? ` · ${deal.lost_note}` : ''}</p>
+        <p className="rounded-md border border-warning/40 bg-warning-surface px-3 py-2 text-xs text-warning-foreground">Lost: {deal.lost_reason_name ?? '—'}{deal.lost_note ? ` · ${deal.lost_note}` : ''}</p>
       )}
       <Tabs defaultValue="details">
         <TabsList>

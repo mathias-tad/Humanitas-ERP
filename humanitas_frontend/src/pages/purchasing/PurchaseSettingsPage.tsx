@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/context/AuthContext';
@@ -29,7 +30,14 @@ export default function PurchaseSettingsPage() {
   const canEdit = hasPermission('edit_purchase_settings');
 
   if (settings.isError) return <div className="p-6 text-sm text-destructive">{errorMessage(settings.error)}</div>;
-  if (!form) return <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  if (!form) return (
+    <div className="max-w-3xl space-y-4 p-6">
+      <div><Skeleton className="h-6 w-48" /><Skeleton className="mt-1 h-3 w-72" /></div>
+      <div className="space-y-5 rounded-lg border p-5">
+        {Array.from({ length: 4 }).map((_, i) => <div key={i} className="space-y-1.5"><Skeleton className="h-3 w-32" /><Skeleton className="h-8 w-full" /></div>)}
+      </div>
+    </div>
+  );
   const amount = Number(form.approval_amount ?? 0);
   const submit = () => {
     if (approvalOn && !(amount >= 0)) { toast.error('Enter the amount that needs approval'); return; }

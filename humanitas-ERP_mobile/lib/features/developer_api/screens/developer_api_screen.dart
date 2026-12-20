@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/developer_api/models/developer_api_model.dart';
 import 'package:humanitas_erp_mobile/features/developer_api/providers/developer_api_provider.dart';
@@ -79,7 +79,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
               } catch (e) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+                    SnackBar(content: Text('Error: $e'), backgroundColor: Theme.of(context).colorScheme.error),
                   );
                 }
               }
@@ -105,13 +105,13 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
               'Copy this key now — it will never be shown again.',
               style: GoogleFonts.inter(fontSize: 13, color: Colors.orange.shade800),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.grey.shade100,
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey.shade300),
+                border: Border.all(color: Theme.of(context).dividerColor),
               ),
               child: Row(
                 children: [
@@ -183,7 +183,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: Theme.of(context).dividerColor,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -223,7 +223,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
                         'Events to Subscribe',
                         style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: 8),
                       ...availableEvents.map((event) => CheckboxListTile(
                             dense: true,
                             title: Text(event, style: GoogleFonts.inter(fontSize: 13)),
@@ -240,7 +240,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
                               });
                             },
                           )),
-                      const SizedBox(height: 20),
+                      SizedBox(height: 20),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Theme.of(context).colorScheme.primary,
@@ -269,7 +269,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
                           } catch (e) {
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+                                SnackBar(content: Text('Error: $e'), backgroundColor: Theme.of(context).colorScheme.error),
                               );
                             }
                           }
@@ -304,16 +304,16 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.lock_outline, size: 56, color: Colors.grey),
+              Icon(Icons.lock_outline, size: 56, color: Theme.of(context).colorScheme.onSurfaceVariant),
               const SizedBox(height: 16),
               Text(
                 'Access Restricted',
                 style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 'You do not have permission to view Developer API settings.',
-                style: GoogleFonts.inter(fontSize: 14, color: Colors.grey.shade600),
+                style: GoogleFonts.inter(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -338,7 +338,7 @@ class _DeveloperApiScreenState extends ConsumerState<DeveloperApiScreen>
         bottom: TabBar(
           controller: _tabController,
           labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: Colors.grey.shade600,
+          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
           indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: const [
             Tab(icon: Icon(Icons.key, size: 18), text: 'API Keys'),
@@ -385,9 +385,9 @@ class _ApiKeysTab extends ConsumerWidget {
     final keysAsync = ref.watch(apiKeysProvider);
 
     return keysAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
-        child: Text('Error: $e', style: GoogleFonts.inter(color: AppColors.error)),
+        child: Text('Error: $e', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error)),
       ),
       data: (keys) {
         if (keys.isEmpty) {
@@ -395,16 +395,16 @@ class _ApiKeysTab extends ConsumerWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.vpn_key_off_outlined, size: 56, color: Colors.grey.shade400),
-                const SizedBox(height: 12),
+                Icon(Icons.vpn_key_off_outlined, size: 56, color: Theme.of(context).colorScheme.outlineVariant),
+                SizedBox(height: 12),
                 Text(
                   'No API Keys yet',
-                  style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.grey.shade600),
+                  style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text(
                   'Create your first API key to get started.',
-                  style: GoogleFonts.inter(fontSize: 13, color: Colors.grey.shade500),
+                  style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -419,7 +419,7 @@ class _ApiKeysTab extends ConsumerWidget {
           child: ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
             itemCount: keys.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => SizedBox(height: 12),
             itemBuilder: (context, index) {
               final key = keys[index];
               final isRevoked = key.status == 'revoked';
@@ -429,7 +429,7 @@ class _ApiKeysTab extends ConsumerWidget {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isRevoked ? Colors.grey.shade200 : Colors.grey.shade200,
+                    color: isRevoked ? Theme.of(context).colorScheme.outlineVariant : Theme.of(context).colorScheme.outlineVariant,
                   ),
                   boxShadow: [
                     BoxShadow(
@@ -447,16 +447,16 @@ class _ApiKeysTab extends ConsumerWidget {
                         Icon(
                           Icons.vpn_key,
                           size: 18,
-                          color: isRevoked ? Colors.grey : Theme.of(context).colorScheme.primary,
+                          color: isRevoked ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.primary,
                         ),
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             key.name,
                             style: GoogleFonts.inter(
                               fontWeight: FontWeight.w600,
                               fontSize: 15,
-                              color: isRevoked ? Colors.grey : Colors.black87,
+                              color: isRevoked ? Theme.of(context).colorScheme.onSurfaceVariant : Colors.black87,
                             ),
                           ),
                         ),
@@ -465,7 +465,7 @@ class _ApiKeysTab extends ConsumerWidget {
                           decoration: BoxDecoration(
                             color: isRevoked
                                 ? Colors.grey.withValues(alpha: 0.12)
-                                : AppColors.success.withValues(alpha: 0.12),
+                                : Colors.green.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -473,39 +473,39 @@ class _ApiKeysTab extends ConsumerWidget {
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: isRevoked ? Colors.grey : AppColors.success,
+                              color: isRevoked ? Theme.of(context).colorScheme.onSurfaceVariant : AppColors.success,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: Colors.grey.shade50,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.grey.shade200),
+                        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                       ),
                       child: Text(
                         '${key.keyPrefix}••••••••••••••••••••••••••••••••••••',
-                        style: GoogleFonts.robotoMono(fontSize: 12, color: Colors.grey.shade700),
+                        style: GoogleFonts.robotoMono(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Row(
                       children: [
-                        Icon(Icons.access_time, size: 12, color: Colors.grey.shade500),
-                        const SizedBox(width: 4),
+                        Icon(Icons.access_time, size: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        SizedBox(width: 4),
                         Text(
                           key.lastUsedAt != null ? 'Last used: ${_fmtDate(key.lastUsedAt!)}' : 'Never used',
-                          style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade500),
+                          style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                         const Spacer(),
                         if (!isRevoked && hasManage)
                           TextButton(
                             style: TextButton.styleFrom(
-                              foregroundColor: AppColors.error,
+                              foregroundColor: Theme.of(context).colorScheme.error,
                               padding: const EdgeInsets.symmetric(horizontal: 8),
                             ),
                             onPressed: () async {
@@ -523,7 +523,7 @@ class _ApiKeysTab extends ConsumerWidget {
                                       child: Text('Cancel', style: GoogleFonts.inter()),
                                     ),
                                     ElevatedButton(
-                                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                                      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
                                       onPressed: () => Navigator.pop(ctx, true),
                                       child: Text('Revoke', style: GoogleFonts.inter(color: Colors.white)),
                                     ),
@@ -542,7 +542,7 @@ class _ApiKeysTab extends ConsumerWidget {
                                 } catch (e) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+                                      SnackBar(content: Text('Error: $e'), backgroundColor: Theme.of(context).colorScheme.error),
                                     );
                                   }
                                 }
@@ -583,9 +583,9 @@ class _WebhooksTab extends ConsumerWidget {
     final webhooksAsync = ref.watch(webhooksProvider);
 
     return webhooksAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
-        child: Text('Error: $e', style: GoogleFonts.inter(color: AppColors.error)),
+        child: Text('Error: $e', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error)),
       ),
       data: (webhooks) {
         if (webhooks.isEmpty) {
@@ -593,16 +593,16 @@ class _WebhooksTab extends ConsumerWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.webhook, size: 56, color: Colors.grey.shade400),
-                const SizedBox(height: 12),
+                Icon(Icons.webhook, size: 56, color: Theme.of(context).colorScheme.outlineVariant),
+                SizedBox(height: 12),
                 Text(
                   'No Webhooks configured',
-                  style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.grey.shade600),
+                  style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text(
                   'Subscribe to events to get real-time notifications.',
-                  style: GoogleFonts.inter(fontSize: 13, color: Colors.grey.shade500),
+                  style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -618,7 +618,7 @@ class _WebhooksTab extends ConsumerWidget {
           child: ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
             itemCount: webhooks.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => SizedBox(height: 12),
             itemBuilder: (context, index) {
               final wh = webhooks[index];
               return Container(
@@ -626,7 +626,7 @@ class _WebhooksTab extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.03),
@@ -650,7 +650,7 @@ class _WebhooksTab extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: wh.isActive
-                                ? AppColors.success.withValues(alpha: 0.12)
+                                ? Colors.green.withValues(alpha: 0.12)
                                 : Colors.grey.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -659,7 +659,7 @@ class _WebhooksTab extends ConsumerWidget {
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: wh.isActive ? AppColors.success : Colors.grey,
+                              color: wh.isActive ? AppColors.success : Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -671,7 +671,7 @@ class _WebhooksTab extends ConsumerWidget {
                       style: GoogleFonts.inter(fontSize: 12, color: Colors.blue.shade700),
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Wrap(
                       spacing: 4,
                       runSpacing: 4,
@@ -703,7 +703,7 @@ class _WebhooksTab extends ConsumerWidget {
                               } catch (e) {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+                                    SnackBar(content: Text('Error: $e'), backgroundColor: Theme.of(context).colorScheme.error),
                                   );
                                 }
                               }
@@ -712,7 +712,7 @@ class _WebhooksTab extends ConsumerWidget {
                             label: Text(wh.isActive ? 'Pause' : 'Resume', style: GoogleFonts.inter(fontSize: 12)),
                           ),
                           TextButton.icon(
-                            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
                             onPressed: () async {
                               final confirm = await showDialog<bool>(
                                 context: context,
@@ -723,9 +723,9 @@ class _WebhooksTab extends ConsumerWidget {
                                     style: GoogleFonts.inter(),
                                   ),
                                   actions: [
-                                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
                                     ElevatedButton(
-                                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                                      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
                                       onPressed: () => Navigator.pop(ctx, true),
                                       child: Text('Delete', style: GoogleFonts.inter(color: Colors.white)),
                                     ),
@@ -744,7 +744,7 @@ class _WebhooksTab extends ConsumerWidget {
                                 } catch (e) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+                                      SnackBar(content: Text('Error: $e'), backgroundColor: Theme.of(context).colorScheme.error),
                                     );
                                   }
                                 }

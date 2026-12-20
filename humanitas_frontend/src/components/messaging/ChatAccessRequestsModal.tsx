@@ -327,7 +327,7 @@ export function ChatAccessRequestsModal({
         {/* Header */}
         <div className="bg-muted/40 p-5 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+            <div className="p-2.5 rounded-xl bg-warning/10 text-warning-foreground dark:text-warning-foreground border border-warning/20">
               <Shield className="w-5 h-5" />
             </div>
             <div>
@@ -347,14 +347,14 @@ export function ChatAccessRequestsModal({
             onClick={() => setActiveTab('requests')}
             className={`py-3 px-3 text-xs font-semibold border-b-2 flex items-center gap-2 transition-all ${
               activeTab === 'requests'
-                ? 'border-amber-500 text-amber-600 dark:text-amber-400'
+                ? 'border-warning text-warning-foreground dark:text-warning-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
             Incoming Requests
             {pendingRequests.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500 text-black font-bold">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-warning text-black font-bold">
                 {pendingRequests.length}
               </span>
             )}
@@ -364,7 +364,7 @@ export function ChatAccessRequestsModal({
             onClick={() => setActiveTab('privacy')}
             className={`py-3 px-3 text-xs font-semibold border-b-2 flex items-center gap-2 transition-all ${
               activeTab === 'privacy'
-                ? 'border-amber-500 text-amber-600 dark:text-amber-400'
+                ? 'border-warning text-warning-foreground dark:text-warning-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -377,7 +377,7 @@ export function ChatAccessRequestsModal({
               onClick={() => setActiveTab('admin')}
               className={`py-3 px-3 text-xs font-semibold border-b-2 flex items-center gap-2 transition-all ${
                 activeTab === 'admin'
-                  ? 'border-amber-500 text-amber-600 dark:text-amber-400'
+                  ? 'border-warning text-warning-foreground dark:text-warning-foreground'
                   : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -394,7 +394,7 @@ export function ChatAccessRequestsModal({
             <div className="space-y-4">
               {isLoading ? (
                 <div className="py-12 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-amber-500" />
+                  <Loader2 className="w-4 h-4 animate-spin text-warning-foreground" />
                   Loading access requests...
                 </div>
               ) : pendingRequests.length === 0 ? (
@@ -470,7 +470,7 @@ export function ChatAccessRequestsModal({
                           variant="ghost"
                           onClick={() => handleRespond(req.id, 'reject')}
                           disabled={respondingId === req.id}
-                          className="text-xs text-red-500 hover:text-red-600 hover:bg-red-500/10 h-8"
+                          className="text-xs text-destructive hover:text-destructive hover:bg-destructive/10 h-8"
                         >
                           <X className="w-3.5 h-3.5 mr-1" />
                           Decline
@@ -515,7 +515,7 @@ export function ChatAccessRequestsModal({
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                               req.status === 'approved'
                                 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                : 'bg-red-500/15 text-red-600 dark:text-red-400'
+                                : 'bg-destructive/15 text-destructive'
                             }`}
                           >
                             {req.status}
@@ -536,10 +536,10 @@ export function ChatAccessRequestsModal({
           {/* TAB 2: DIRECT CHAT PRIVACY & OVERRIDE */}
           {activeTab === 'privacy' && (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 space-y-2">
+              <div className="p-4 rounded-xl border border-warning/30 bg-warning/10 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 font-bold text-sm text-foreground">
-                    <Unlock className="w-4 h-4 text-amber-500" />
+                    <Unlock className="w-4 h-4 text-warning-foreground" />
                     <span>Direct Chat Self-Override</span>
                   </div>
                   <Switch
@@ -552,7 +552,7 @@ export function ChatAccessRequestsModal({
                   When enabled, all employees can start direct 1-on-1 chats with you immediately.
                   This bypasses the administrator's role-based triage requirement for your account.
                 </p>
-                <div className="pt-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                <div className="pt-2 text-[11px] font-semibold text-warning-foreground dark:text-warning-foreground/70">
                   Current Status:{' '}
                   {allowOverride
                     ? '🔓 Unlocked for ALL employees'
@@ -659,7 +659,7 @@ export function ChatAccessRequestsModal({
                           variant="ghost"
                           onClick={() => handleRevoke(g.id)}
                           disabled={revokingId === g.id}
-                          className="h-7 text-[11px] text-red-500 hover:text-red-600 hover:bg-red-500/10"
+                          className="h-7 text-[11px] text-destructive hover:text-destructive hover:bg-destructive/10"
                         >
                           Revoke
                         </Button>
@@ -700,7 +700,7 @@ export function ChatAccessRequestsModal({
                   size="sm"
                   onClick={handleSaveRestrictions}
                   disabled={isSavingRestrictions}
-                  className="bg-amber-500 hover:bg-amber-600 text-black font-bold text-xs h-8 shadow-xs"
+                  className="bg-warning hover:bg-warning text-black font-bold text-xs h-8 shadow-xs"
                 >
                   {isSavingRestrictions ? 'Saving...' : 'Save Restrictions'}
                 </Button>
@@ -725,7 +725,7 @@ export function ChatAccessRequestsModal({
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                               r.is_restricted
-                                ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
+                                ? 'bg-warning/20 text-warning-foreground dark:text-warning-foreground'
                                 : 'bg-muted text-muted-foreground'
                             }`}
                           >

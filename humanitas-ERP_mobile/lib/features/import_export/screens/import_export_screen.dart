@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/import_export/providers/import_export_provider.dart';
 
@@ -39,14 +39,14 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
       case 'completed':
         return AppColors.success;
       case 'failed':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       case 'rolled_back':
         return Colors.purple;
       case 'validated':
       case 'validating':
         return Colors.blue;
       default:
-        return Colors.grey;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
@@ -77,7 +77,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -99,12 +99,12 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Text(
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
+              style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -121,11 +121,11 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.lock_outline, size: 48, color: Colors.grey),
-              const SizedBox(height: 12),
+              Icon(Icons.lock_outline, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              SizedBox(height: 12),
               Text(
                 'You do not have permission to view bulk import/export.',
-                style: GoogleFonts.inter(fontSize: 14, color: Colors.grey.shade700),
+                style: GoogleFonts.inter(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -153,7 +153,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
         bottom: TabBar(
           controller: _tabController,
           labelColor: Theme.of(context).colorScheme.primary,
-          unselectedLabelColor: Colors.grey.shade600,
+          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
           indicatorColor: Theme.of(context).colorScheme.primary,
           tabs: const [
             Tab(text: 'Audit Log'),
@@ -208,9 +208,9 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.history, size: 48, color: Colors.grey.shade400),
-                const SizedBox(height: 8),
-                Text('No import/export activity recorded yet', style: GoogleFonts.inter(color: Colors.grey.shade600)),
+                Icon(Icons.history, size: 48, color: Theme.of(context).colorScheme.outlineVariant),
+                SizedBox(height: 8),
+                Text('No import/export activity recorded yet', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ],
             ),
           );
@@ -224,7 +224,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
           child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: jobs.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => SizedBox(height: 12),
             itemBuilder: (context, index) {
               final job = jobs[index];
               return Container(
@@ -232,7 +232,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.02),
@@ -274,23 +274,23 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
                         _statusChip(job.status),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Text(
                       job.fileName ?? 'Batch Job #${job.id.substring(0, 8)}',
-                      style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade700),
+                      style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                     Row(
                       children: [
                         Text(
                           '${job.processedRows} of ${job.totalRows} rows (${job.format.toUpperCase()})',
-                          style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade600),
+                          style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                         if (job.errorRows > 0) ...[
-                          const SizedBox(width: 6),
+                          SizedBox(width: 6),
                           Text(
                             '• ${job.errorRows} errors',
-                            style: GoogleFonts.inter(fontSize: 11, color: AppColors.error, fontWeight: FontWeight.bold),
+                            style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.bold),
                           ),
                         ],
                         const Spacer(),
@@ -325,8 +325,8 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
           ),
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Error: $e', style: GoogleFonts.inter(color: AppColors.error))),
+      loading: () => Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Error: $e', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error))),
     );
   }
 
@@ -340,9 +340,9 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.schedule, size: 48, color: Colors.grey.shade400),
-                const SizedBox(height: 8),
-                Text('No scheduled export recipes configured', style: GoogleFonts.inter(color: Colors.grey.shade600)),
+                Icon(Icons.schedule, size: 48, color: Theme.of(context).colorScheme.outlineVariant),
+                SizedBox(height: 8),
+                Text('No scheduled export recipes configured', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ],
             ),
           );
@@ -356,7 +356,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
           child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: recipes.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => SizedBox(height: 12),
             itemBuilder: (context, index) {
               final recipe = recipes[index];
               return Container(
@@ -364,7 +364,7 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.02),
@@ -396,21 +396,21 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: recipe.isActive ? AppColors.success : Colors.grey,
+                              color: recipe.isActive ? AppColors.success : Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                     Text(
                       'Entity: ${recipe.entityType.toUpperCase().replaceAll('_', ' ')}',
-                      style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                      style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
-                    const SizedBox(height: 4),
+                    SizedBox(height: 4),
                     Text(
                       'Schedule: ${recipe.scheduleCron ?? 'On-Demand'} • Email: ${recipe.deliveryEmail ?? 'Manual'}',
-                      style: GoogleFonts.inter(fontSize: 11, color: Colors.grey.shade500),
+                      style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -419,8 +419,8 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> with Si
           ),
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Error: $e', style: GoogleFonts.inter(color: AppColors.error))),
+      loading: () => Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Error: $e', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error))),
     );
   }
 }

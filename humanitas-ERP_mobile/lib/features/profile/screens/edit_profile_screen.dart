@@ -1,9 +1,9 @@
 import 'dart:ui';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/widgets/full_screen_avatar_viewer.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/user_model.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../providers/profile_provider.dart';
@@ -46,7 +46,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         } catch (e) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Failed to upload photo: ${e.toString().replaceAll("Exception: ", "")}'), backgroundColor: AppColors.error),
+              SnackBar(content: Text('Failed to upload photo: ${e.toString().replaceAll("Exception: ", "")}'), backgroundColor: Theme.of(context).colorScheme.error),
             );
           }
         }
@@ -68,7 +68,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to remove photo: ${e.toString().replaceAll("Exception: ", "")}'), backgroundColor: AppColors.error),
+          SnackBar(content: Text('Failed to remove photo: ${e.toString().replaceAll("Exception: ", "")}'), backgroundColor: Theme.of(context).colorScheme.error),
         );
       }
     }
@@ -161,7 +161,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(cleanMsg),
-              backgroundColor: AppColors.error,
+              backgroundColor: Theme.of(context).colorScheme.error,
               behavior: SnackBarBehavior.floating,
               duration: const Duration(seconds: 4),
             ),
@@ -176,7 +176,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final canEditWorkInfo = ref.watch(authProvider.notifier).hasPermission('edit_users');
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -247,7 +246,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             shape: BoxShape.circle,
                             border: Border.all(color: Colors.white, width: 2),
                           ),
-                          child: const Icon(Icons.camera_alt, size: 16, color: Color(0xFF1A1200)),
+                          child: Icon(Icons.camera_alt, size: 16, color: Theme.of(context).colorScheme.onPrimary),
                         ),
                       ),
                     ),
@@ -289,7 +288,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 value: widget.user.email,
                 icon: Icons.email_outlined,
                 reason: 'Managed by Organization Administrator',
-                isDark: isDark,
               ),
 
               const SizedBox(height: 18),
@@ -334,7 +332,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   value: widget.user.department ?? 'General Operations',
                   icon: Icons.business_outlined,
                   reason: 'Requires HR Admin Permission to edit',
-                  isDark: isDark,
                 ),
 
               const SizedBox(height: 18),
@@ -355,7 +352,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   value: widget.user.position ?? 'Team Member',
                   icon: Icons.work_outline,
                   reason: 'Requires HR Admin Permission to edit',
-                  isDark: isDark,
                 ),
 
               const SizedBox(height: 32),
@@ -387,8 +383,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     required String value,
     required IconData icon,
     required String reason,
-    required bool isDark,
   }) {
+    final cs = Theme.of(context).colorScheme;
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: BackdropFilter(
@@ -396,14 +392,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.04)
-                : Colors.black.withValues(alpha: 0.04),
+            color: cs.onSurface.withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.12)
-                  : Colors.black.withValues(alpha: 0.12),
+              color: cs.onSurface.withValues(alpha: 0.12),
             ),
           ),
           child: Column(
@@ -412,33 +404,33 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               Row(
                 children: [
                   Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7)),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   Text(
                     label,
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.15),
+                      color: Theme.of(context).colorScheme.error.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.lock, size: 11, color: AppColors.error),
-                        const SizedBox(width: 4),
+                        Icon(Icons.lock, size: 11, color: Theme.of(context).colorScheme.error),
+                        SizedBox(width: 4),
                         Text(
                           'LOCKED',
                           style: GoogleFonts.inter(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.error,
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ),
                       ],
@@ -446,23 +438,23 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Text(
                 value.isNotEmpty ? value : 'Not Set',
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)
+                  color: (Theme.of(context).colorScheme.onSurface)
                       .withValues(alpha: 0.7),
                 ),
               ),
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Text(
                 reason,
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   fontStyle: FontStyle.italic,
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],

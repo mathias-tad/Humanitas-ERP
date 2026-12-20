@@ -70,7 +70,7 @@ export default function PutawayPage() {
       </div>
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>When it arrives in</TableHead>
               <TableHead>For</TableHead>
@@ -82,7 +82,7 @@ export default function PutawayPage() {
           </TableHeader>
           <TableBody>
             {(rules.data?.data ?? []).map((r) => (
-              <TableRow key={r.id} className={r.is_active ? '' : 'opacity-60'}>
+              <TableRow key={r.id} className={`erp-table-row ${r.is_active ? '' : 'opacity-60'}`}>
                 <TableCell className="font-medium">{r.location_in_code}{r.warehouse_name ? <div className="text-xs text-muted-foreground">{r.warehouse_name}</div> : null}</TableCell>
                 <TableCell>{ruleScope(r)}</TableCell>
                 <TableCell><span className="flex items-center gap-1"><ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> {r.location_out_code}</span></TableCell>
@@ -145,7 +145,7 @@ function Tester({ warehouseId }: { warehouseId?: string }) {
             <span>
               Goes to <span className="font-semibold">{preview.data.goes_to?.code ?? preview.data.arrives_in.code}</span>
               {!preview.data.rule_id && <span className="text-muted-foreground"> (no rule: stays where it arrives)</span>}
-              {preview.data.skipped_full > 0 && <span className="text-amber-600"> · {preview.data.skipped_full} full location{preview.data.skipped_full === 1 ? '' : 's'} skipped</span>}
+              {preview.data.skipped_full > 0 && <span className="text-warning-foreground"> · {preview.data.skipped_full} full location{preview.data.skipped_full === 1 ? '' : 's'} skipped</span>}
             </span>
           )}
         </div>

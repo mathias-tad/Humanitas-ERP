@@ -366,7 +366,7 @@ export default function ClockIn() {
   if (isLoading || authLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
@@ -375,17 +375,17 @@ export default function ClockIn() {
     <div className="p-6 space-y-6 max-w-2xl mx-auto">
       <div className="text-center">
         <h1 className="text-2xl font-bold text-foreground">Attendance Clock</h1>
-        <p className="text-gray-500 mt-1">Clock in/out using QR code verification</p>
+        <p className="text-muted-foreground mt-1">Clock in/out using QR code verification</p>
       </div>
 
       {/* Current Time Display */}
       <Card>
         <CardContent className="py-8 text-center">
-          <Clock className="h-12 w-12 mx-auto text-blue-600 mb-4" />
+          <Clock className="h-12 w-12 mx-auto text-primary mb-4" />
           <p className="text-4xl font-bold text-foreground font-mono">
             {new Date().toLocaleTimeString()}
           </p>
-          <p className="text-gray-500 mt-2">
+          <p className="text-muted-foreground mt-2">
             {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
           </p>
         </CardContent>
@@ -395,26 +395,26 @@ export default function ClockIn() {
       {scheduleInfo && (
         <Card className={
           !scheduleInfo.validation.canClockIn
-            ? 'border-red-200 bg-red-50'
+            ? 'border-destructive/30 bg-destructive/5'
             : scheduleInfo.validation.isLate
-              ? 'border-yellow-200 bg-yellow-50'
-              : 'border-green-200 bg-green-50'
+              ? 'border-warning/30 bg-warning-surface'
+              : 'border-success/30 bg-success-surface'
         }>
           <CardContent className="py-4">
             <div className="flex items-start gap-3">
               {!scheduleInfo.validation.canClockIn ? (
-                <XCircle className="h-6 w-6 text-red-600 mt-0.5" />
+                <XCircle className="h-6 w-6 text-destructive mt-0.5" />
               ) : scheduleInfo.validation.isLate ? (
-                <Clock className="h-6 w-6 text-yellow-600 mt-0.5" />
+                <Clock className="h-6 w-6 text-warning-foreground mt-0.5" />
               ) : (
-                <CheckCircle2 className="h-6 w-6 text-green-600 mt-0.5" />
+                <CheckCircle2 className="h-6 w-6 text-success-foreground mt-0.5" />
               )}
               <div>
                 <p className={`font-medium ${!scheduleInfo.validation.canClockIn
-                  ? 'text-red-800'
+                  ? 'text-destructive'
                   : scheduleInfo.validation.isLate
-                    ? 'text-yellow-800'
-                    : 'text-green-800'
+                    ? 'text-warning-foreground'
+                    : 'text-success-foreground'
                   }`}>
                   {!scheduleInfo.validation.canClockIn
                     ? 'Cannot Clock In'
@@ -423,15 +423,15 @@ export default function ClockIn() {
                       : 'Ready to Clock In'}
                 </p>
                 <p className={`text-sm ${!scheduleInfo.validation.canClockIn
-                  ? 'text-red-700'
+                  ? 'text-destructive'
                   : scheduleInfo.validation.isLate
-                    ? 'text-yellow-700'
-                    : 'text-green-700'
+                    ? 'text-warning-foreground'
+                    : 'text-success-foreground'
                   }`}>
                   {scheduleInfo.validation.message}
                 </p>
                 {scheduleInfo.schedule && scheduleInfo.schedule.shift && (
-                  <p className="text-sm text-gray-600 mt-2">
+                  <p className="text-sm text-muted-foreground mt-2">
                     Today's shift: <strong>{scheduleInfo.schedule.shift.name}</strong> ({scheduleInfo.schedule.shift.start_time} - {scheduleInfo.schedule.shift.end_time})
                   </p>
                 )}
@@ -450,13 +450,13 @@ export default function ClockIn() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+          <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
             <div>
               <p className="font-medium">This Device</p>
-              <p className="text-sm text-gray-500">{currentDeviceId}</p>
+              <p className="text-sm text-muted-foreground">{currentDeviceId}</p>
             </div>
             {isDeviceRegistered ? (
-              <Badge className="bg-green-100 text-green-800">
+              <Badge variant="success-surface">
                 <CheckCircle2 className="h-4 w-4 mr-1" />
                 Registered
               </Badge>
@@ -470,13 +470,13 @@ export default function ClockIn() {
 
           {devices.length > 0 && (
             <div className="mt-4">
-              <p className="text-sm font-medium text-gray-700 mb-2">Your Registered Devices</p>
+              <p className="text-sm font-medium text-foreground mb-2">Your Registered Devices</p>
               <div className="space-y-2">
                 {devices.map((device) => (
                   <div key={device.id} className="flex items-center justify-between p-3 border rounded-lg">
                     <div>
                       <p className="font-medium">{device.device_name}</p>
-                      <p className="text-xs text-gray-500">{device.device_id}</p>
+                      <p className="text-xs text-muted-foreground">{device.device_id}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       {device.device_id === currentDeviceId && (
@@ -487,7 +487,7 @@ export default function ClockIn() {
                         size="sm"
                         onClick={() => handleRemoveDevice(device.device_id)}
                       >
-                        <Trash2 className="h-4 w-4 text-red-500" />
+                        <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>
                   </div>
@@ -520,13 +520,13 @@ export default function ClockIn() {
                   <Camera className="h-4 w-4" />
                 </Button>
               </div>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Scan the QR code displayed on the office screen
               </p>
             </div>
 
             {clockStatus !== 'idle' && (
-              <div className={`p-4 rounded-lg flex items-center gap-2 ${clockStatus === 'success' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'
+              <div className={`p-4 rounded-lg flex items-center gap-2 ${clockStatus === 'success' ? 'bg-success-surface text-success-foreground' : 'bg-destructive/10 text-destructive'
                 }`}>
                 {clockStatus === 'success' ? (
                   <CheckCircle2 className="h-5 w-5" />
@@ -540,7 +540,7 @@ export default function ClockIn() {
             <div className="grid grid-cols-2 gap-4">
               <Button
                 size="lg"
-                className="h-16 bg-green-600 hover:bg-green-700 disabled:opacity-50"
+                className="h-16 bg-success hover:bg-success/90 text-success-foreground disabled:opacity-50"
                 onClick={() => handleClock('in')}
                 disabled={isClocking || !qrCode || !!(scheduleInfo && !scheduleInfo.validation.canClockIn)}
               >
@@ -553,7 +553,7 @@ export default function ClockIn() {
               </Button>
               <Button
                 size="lg"
-                className="h-16 bg-orange-600 hover:bg-orange-700"
+                className="h-16 bg-warning hover:bg-warning/90 text-warning-foreground"
                 onClick={() => handleClock('out')}
                 disabled={isClocking || !qrCode}
               >
@@ -575,7 +575,7 @@ export default function ClockIn() {
           <CardTitle>How to Clock In/Out</CardTitle>
         </CardHeader>
         <CardContent>
-          <ol className="list-decimal list-inside space-y-2 text-gray-600">
+          <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
             <li>Register this device (one-time setup)</li>
             <li>Go to the office QR display screen</li>
             <li>Enter or scan the QR code shown on the display</li>
@@ -600,14 +600,14 @@ export default function ClockIn() {
             />
 
             {isScanning && (
-              <div className="flex items-center justify-center gap-2 text-blue-600">
+              <div className="flex items-center justify-center gap-2 text-primary">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 <span>Scanning... Point camera at QR code</span>
               </div>
             )}
 
             {scannerError && (
-              <div className="p-3 bg-red-50 text-red-700 rounded-lg text-sm">
+              <div className="p-3 bg-destructive/10 text-destructive rounded-lg text-sm">
                 <p className="font-medium">Camera Error</p>
                 <p>{scannerError}</p>
                 <Button
@@ -621,7 +621,7 @@ export default function ClockIn() {
               </div>
             )}
 
-            <p className="text-sm text-gray-500 text-center">
+            <p className="text-sm text-muted-foreground text-center">
               Position the QR code within the frame to scan
             </p>
           </div>

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../models/user_model.dart';
 import '../providers/users_provider.dart';
 import 'user_detail_screen.dart';
@@ -38,13 +38,12 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final asyncUsers = ref.watch(widget.employeesOnly ? employeesProvider : usersProvider);
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
         title: Text(widget.employeesOnly ? 'Employees' : 'Team', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
@@ -67,14 +66,14 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         tooltip: 'Clear',
-                        icon: const Icon(Icons.clear_rounded, size: 18),
+                        icon: Icon(Icons.clear_rounded, size: 18),
                         onPressed: () { _searchCtrl.clear(); setState(() => _searchQuery = ''); })
                     : null,
                 isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                contentPadding: EdgeInsets.symmetric(vertical: 10),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                 filled: true,
-                fillColor: isDark ? AppColors.surfaceDark : Colors.grey.shade100,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
               ),
               onChanged: (v) => setState(() => _searchQuery = v),
             ),
@@ -83,16 +82,16 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
           // ── List ────────────────────────────────────────────────────
           Expanded(
             child: asyncUsers.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => Center(child: CircularProgressIndicator()),
               error: (e, _) => _buildError(e),
               data: (users) {
                 final filtered = _filtered(users);
                 if (filtered.isEmpty) {
                   return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(Icons.people_outline, size: 60, color: isDark ? Colors.white24 : Colors.black26),
-                    const SizedBox(height: 12),
+                    Icon(Icons.people_outline, size: 60, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    SizedBox(height: 12),
                     Text(_searchQuery.isNotEmpty ? 'No results for "$_searchQuery"' : 'No employees found',
-                        style: GoogleFonts.inter(fontSize: 15, color: isDark ? Colors.white54 : Colors.black45)),
+                        style: GoogleFonts.inter(fontSize: 15, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   ]));
                 }
                 return RefreshIndicator(
@@ -103,7 +102,6 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (ctx, i) => _UserCard(
                       user: filtered[i],
-                      isDark: isDark,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => UserDetailScreen(user: filtered[i])),
                       ),
@@ -118,18 +116,22 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     );
   }
 
-  Widget _buildError(Object e) => Center(
-    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      const Icon(Icons.error_outline, color: AppColors.error, size: 48),
-      const SizedBox(height: 12),
-      Text(e.toString().replaceAll('Exception: ', ''), textAlign: TextAlign.center),
-      const SizedBox(height: 16),
-      ElevatedButton.icon(
-        icon: const Icon(Icons.refresh),
-        label: const Text('Retry'),
-        onPressed: () => ref.invalidate(widget.employeesOnly ? employeesProvider : usersProvider),
-      ),
-    ]),
+  Widget _buildError(Object e) => Builder(
+    builder: (context) {
+      return Center(
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 48),
+          const SizedBox(height: 12),
+          Text(e.toString().replaceAll('Exception: ', ''), textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry'),
+            onPressed: () => ref.invalidate(widget.employeesOnly ? employeesProvider : usersProvider),
+          ),
+        ]),
+      );
+    },
   );
 }
 
@@ -137,10 +139,9 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
 
 class _UserCard extends StatelessWidget {
   final UserModel user;
-  final bool isDark;
   final VoidCallback onTap;
 
-  const _UserCard({required this.user, required this.isDark, required this.onTap});
+  const _UserCard({required this.user, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -154,7 +155,7 @@ class _UserCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: EdgeInsets.all(14),
           child: Row(children: [
             // Avatar
             CircleAvatar(
@@ -169,21 +170,21 @@ class _UserCard extends StatelessWidget {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(user.displayName,
                   style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)),
+                      color: Theme.of(context).colorScheme.onSurface)),
               if ((user.position ?? '').isNotEmpty || (user.department ?? '').isNotEmpty)
                 Text(
                   [user.position, user.department].where((s) => s != null && s.isNotEmpty).join(' · '),
                   style: GoogleFonts.inter(fontSize: 12,
-                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Row(children: [
                 // Active/Inactive badge
                 _Badge(
                   label: user.isActive ? 'Active' : 'Inactive',
-                  color: user.isActive ? AppColors.success : AppColors.error,
+                  color: user.isActive ? AppColors.success : Theme.of(context).colorScheme.error,
                 ),
                 const SizedBox(width: 6),
                 // Role badge
@@ -200,11 +201,11 @@ class _UserCard extends StatelessWidget {
 
   Color _roleColor(BuildContext context, String role) {
     switch (role.toLowerCase()) {
-      case 'admin': return const Color(0xFF7C3AED);
+      case 'admin': return Color(0xFF7C3AED);
       case 'hr_manager':
       case 'hr': return Theme.of(context).colorScheme.secondary;
       case 'manager': return Theme.of(context).colorScheme.secondary;
-      default: return Colors.grey;
+      default: return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 }

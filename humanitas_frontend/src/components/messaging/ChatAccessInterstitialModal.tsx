@@ -99,25 +99,25 @@ export function ChatAccessInterstitialModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
-      <DialogContent className="sm:max-w-md p-0 overflow-hidden border border-amber-500/20 shadow-2xl bg-card">
+      <DialogContent className="sm:max-w-md p-0 overflow-hidden border border-warning/20 shadow-2xl bg-card">
         {/* Header with warning accent */}
         <div className="bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent p-5 border-b border-border">
           <div className="flex items-start gap-4">
             <div className="relative">
-              <Avatar className="h-12 w-12 border-2 border-amber-500/40">
+              <Avatar className="h-12 w-12 border-2 border-warning/40">
                 <AvatarImage src={targetUser.avatarUrl} />
-                <AvatarFallback className="bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold">
+                <AvatarFallback className="bg-warning/20 text-warning-foreground dark:text-warning-foreground/70 font-bold">
                   {targetUser.fullName.charAt(0)}
                 </AvatarFallback>
               </Avatar>
-              <div className="absolute -bottom-1 -right-1 bg-amber-500 text-black p-1 rounded-full shadow-sm">
+              <div className="absolute -bottom-1 -right-1 bg-warning text-black p-1 rounded-full shadow-sm">
                 <ShieldAlert className="w-3.5 h-3.5" />
               </div>
             </div>
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400">
+                <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-warning/20 text-warning-foreground dark:text-warning-foreground">
                   Role-Protected Direct Chat
                 </span>
               </div>
@@ -133,8 +133,8 @@ export function ChatAccessInterstitialModal({
 
         <div className="p-5 space-y-4">
           {/* Triage Guidance Box */}
-          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-foreground space-y-1.5">
-            <div className="flex items-center gap-1.5 font-bold text-amber-600 dark:text-amber-400">
+          <div className="p-3.5 rounded-xl bg-warning/10 border border-warning/20 text-xs text-foreground space-y-1.5">
+            <div className="flex items-center gap-1.5 font-bold text-warning-foreground dark:text-warning-foreground">
               <HelpCircle className="w-4 h-4" />
               <span>Department Communication Notice</span>
             </div>
@@ -148,10 +148,10 @@ export function ChatAccessInterstitialModal({
           <div className="p-4 rounded-xl border border-border bg-muted/40 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <Sparkles className="w-3.5 h-3.5 text-warning-foreground" />
                 Step 1: Check with AI Assistant First
               </span>
-              <span className="text-[10px] text-amber-500 font-semibold bg-amber-500/10 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] text-warning-foreground font-semibold bg-warning/10 px-2 py-0.5 rounded-full">
                 Instant Answers
               </span>
             </div>
@@ -171,13 +171,13 @@ export function ChatAccessInterstitialModal({
           <div className="p-4 rounded-xl border border-border bg-card space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <Send className="w-3.5 h-3.5 text-blue-500" />
+                <Send className="w-3.5 h-3.5 text-primary" />
                 Step 2: Request Direct Chat Permission
               </span>
             </div>
 
             {currentPending ? (
-              <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-blue-600 dark:text-blue-400 space-y-1">
+              <div className="p-3 rounded-lg bg-primary/10 border border-primary/20 text-xs text-primary dark:text-primary/80 space-y-1">
                 <div className="flex items-center gap-1.5 font-semibold">
                   <Clock className="w-3.5 h-3.5 animate-spin" />
                   <span>Access Request Pending</span>
@@ -207,7 +207,7 @@ export function ChatAccessInterstitialModal({
                   onClick={handleRequestAccess}
                   disabled={isSubmitting || !reason.trim()}
                   variant="outline"
-                  className="w-full text-xs h-9 border-amber-500/40 hover:bg-amber-500/10 hover:text-amber-600 font-semibold"
+                  className="w-full text-xs h-9 border-warning/40 hover:bg-warning/10 hover:text-warning-foreground font-semibold"
                 >
                   <Send className="w-3.5 h-3.5 mr-2" />
                   {isSubmitting ? 'Submitting...' : 'Submit Direct Chat Request'}

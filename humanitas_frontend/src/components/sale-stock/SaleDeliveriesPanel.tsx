@@ -42,7 +42,7 @@ export function SaleDeliveriesPanel({ orderId, state }: { orderId: string; state
                 <button type="button" className="font-medium text-primary hover:underline" onClick={() => drawer.open({ type: 'transfer', mode: 'edit', id: d.id, title: `Delivery ${d.name}` })}>{d.name}</button>
                 <span className="flex items-center gap-1">
                   {d.is_backorder && <Badge variant="outline" className="text-xs">Backorder</Badge>}
-                  <Badge variant="outline" className={d.state === 'done' ? 'text-emerald-700' : d.state === 'cancelled' ? 'text-muted-foreground' : 'text-amber-700'}>{STATE[d.state] ?? d.state}</Badge>
+                  <Badge variant="outline" className={d.state === 'done' ? 'text-emerald-700' : d.state === 'cancelled' ? 'text-muted-foreground' : 'text-warning-foreground'}>{STATE[d.state] ?? d.state}</Badge>
                 </span>
               </li>
             ))}
@@ -61,7 +61,7 @@ export function SaleDeliveriesPanel({ orderId, state }: { orderId: string; state
                     <td className="truncate pr-2">{names.get(l.line_id) ?? ''}</td>
                     <td className="text-right tabular-nums">{qty(l.qty_delivered)}</td>
                     <td className="text-right tabular-nums">{qty(l.to_deliver)}</td>
-                    <td className={`text-right tabular-nums ${l.to_deliver > 0 && (l.reserved ?? 0) < l.to_deliver ? 'text-amber-700' : 'text-emerald-700'}`}
+                    <td className={`text-right tabular-nums ${l.to_deliver > 0 && (l.reserved ?? 0) < l.to_deliver ? 'text-warning-foreground' : 'text-emerald-700'}`}
                       title={l.to_deliver > 0 && (l.reserved ?? 0) < l.to_deliver ? 'Not all of it is reserved yet; Check availability on the delivery when stock arrives' : undefined}>
                       {l.to_deliver > 0 ? qty(Math.min(l.reserved ?? 0, l.to_deliver)) : '—'}
                     </td>

@@ -313,7 +313,7 @@ export function paymentTone(s: PaymentState, overdue = 0): string {
   if (s === 'paid') return 'text-emerald-700';
   if (s === 'reversed') return 'text-muted-foreground';
   if (overdue > 0) return 'text-destructive';
-  return s === 'partial' ? 'text-amber-700' : 'text-foreground';
+  return s === 'partial' ? 'text-warning-foreground' : 'text-foreground';
 }
 
 /** "Due in 5 days" / "Due today" / "12 days overdue". */

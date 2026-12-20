@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/providers.dart';
 
 // ─── Model ──────────────────────────────────────────────────────────────────
@@ -97,7 +97,7 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
       case 'approved':
         return AppColors.success;
       case 'rejected':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       case 'pending':
       default:
         return AppColors.warning;
@@ -122,10 +122,10 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
         title: Text(action == 'approve' ? 'Approve Leave' : 'Reject Leave'),
         content: Text('Are you sure you want to ${action == 'approve' ? 'approve' : 'reject'} this leave request?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text('Cancel')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: action == 'approve' ? AppColors.success : AppColors.error,
+              backgroundColor: action == 'approve' ? AppColors.success : Theme.of(context).colorScheme.error,
             ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(action == 'approve' ? 'Approve' : 'Reject',
@@ -144,7 +144,7 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Leave request ${action == 'approve' ? 'approved' : 'rejected'}'),
-            backgroundColor: action == 'approve' ? AppColors.success : AppColors.error,
+            backgroundColor: action == 'approve' ? AppColors.success : Theme.of(context).colorScheme.error,
           ),
         );
         ref.invalidate(adminLeaveRequestsProvider(_statusFilter));
@@ -152,7 +152,7 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+          SnackBar(content: Text('Error: $e'), backgroundColor: Theme.of(context).colorScheme.error),
         );
       }
     }
@@ -160,7 +160,6 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final requestsAsync = ref.watch(adminLeaveRequestsProvider(_statusFilter));
 
     return Scaffold(
@@ -178,7 +177,7 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
         children: [
           // Status filter chips
           Container(
-            color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+            color: Theme.of(context).colorScheme.surfaceContainer,
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -233,12 +232,12 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
           // Content
           Expanded(
             child: requestsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                    Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
                     const SizedBox(height: 12),
                     Text('Failed to load leave requests', style: GoogleFonts.inter()),
                     const SizedBox(height: 8),
@@ -261,12 +260,12 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(Icons.beach_access_outlined, size: 56,
-                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                            color: Theme.of(context).colorScheme.onSurfaceVariant),
                         const SizedBox(height: 16),
                         Text('No leave requests found', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 4),
+                        SizedBox(height: 4),
                         Text('Filter: $_statusFilter',
-                            style: GoogleFonts.inter(color: Colors.grey, fontSize: 13)),
+                            style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
                       ],
                     ),
                   );
@@ -312,7 +311,7 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
                                         ),
                                         Text(
                                           req.leaveType ?? 'Leave',
-                                          style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                                          style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                         ),
                                       ],
                                     ),
@@ -339,17 +338,17 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 10),
+                              SizedBox(height: 10),
                               Row(
                                 children: [
-                                  const Icon(Icons.date_range_outlined, size: 14, color: Colors.grey),
+                                  Icon(Icons.date_range_outlined, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                   const SizedBox(width: 4),
                                   Text(
                                     '${req.startDate}  →  ${req.endDate}',
                                     style: GoogleFonts.inter(fontSize: 12),
                                   ),
                                   if (req.days != null) ...[
-                                    const SizedBox(width: 8),
+                                    SizedBox(width: 8),
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                       decoration: BoxDecoration(
@@ -366,26 +365,26 @@ class _AdminLeaveScreenState extends ConsumerState<AdminLeaveScreen> {
                                 ],
                               ),
                               if (req.reason?.isNotEmpty == true) ...[
-                                const SizedBox(height: 6),
+                                SizedBox(height: 6),
                                 Text(
                                   req.reason!,
-                                  style: GoogleFonts.inter(fontSize: 12, color: Colors.grey, fontStyle: FontStyle.italic),
+                                  style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                               // Approve/Reject buttons for pending
                               if (req.status.toLowerCase() == 'pending') ...[
-                                const SizedBox(height: 10),
+                                SizedBox(height: 10),
                                 Row(
                                   children: [
                                     Expanded(
                                       child: OutlinedButton.icon(
-                                        icon: const Icon(Icons.cancel_outlined, size: 16, color: AppColors.error),
+                                        icon: Icon(Icons.cancel_outlined, size: 16, color: Theme.of(context).colorScheme.error),
                                         label: Text('Reject',
-                                            style: GoogleFonts.inter(color: AppColors.error, fontSize: 13)),
+                                            style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error, fontSize: 13)),
                                         style: OutlinedButton.styleFrom(
-                                          side: const BorderSide(color: AppColors.error),
+                                          side: BorderSide(color: Theme.of(context).colorScheme.error),
                                           padding: const EdgeInsets.symmetric(vertical: 6),
                                         ),
                                         onPressed: () => _approveOrReject(req.id, 'reject'),

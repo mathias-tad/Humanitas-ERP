@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, Loader2, Plus, Search } from 'lucide-react';
+import { Download, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { LoadMore } from '@/components/platform/InfiniteList';
@@ -19,17 +20,17 @@ import {
 
 export type PurchaseListKind = 'rfqs' | 'to_approve' | 'orders' | 'to_receive' | 'all';
 
-const STATE_STYLE: Record<PurchaseState, string> = {
-  draft: 'bg-slate-500/10 text-slate-700 border-slate-500/20',
-  sent: 'bg-sky-500/10 text-sky-700 border-sky-500/20',
-  to_approve: 'bg-amber-500/10 text-amber-700 border-amber-500/20',
-  purchase: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20',
-  done: 'bg-violet-500/10 text-violet-700 border-violet-500/20',
-  cancel: 'bg-rose-500/10 text-rose-700 border-rose-500/20',
+const STATE_VARIANT: Record<PurchaseState, 'secondary' | 'info-surface' | 'warning-surface' | 'success-surface' | 'outline' | 'destructive-surface'> = {
+  draft: 'secondary',
+  sent: 'info-surface',
+  to_approve: 'warning-surface',
+  purchase: 'success-surface',
+  done: 'outline',
+  cancel: 'destructive-surface',
 };
 
 export function PurchaseStateBadge({ state }: { state: PurchaseState }) {
-  return <Badge variant="outline" className={STATE_STYLE[state]}>{PURCHASE_STATE_LABELS[state]}</Badge>;
+  return <Badge variant={STATE_VARIANT[state]}>{PURCHASE_STATE_LABELS[state]}</Badge>;
 }
 
 const day = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateString() : '');
@@ -120,7 +121,7 @@ export default function PurchaseOrdersPage({ kind: initialKind = 'rfqs' }: { kin
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Number</TableHead>
               <TableHead>{kind === 'orders' || kind === 'to_receive' ? 'Expected' : 'Date'}</TableHead>
@@ -133,14 +134,23 @@ export default function PurchaseOrdersPage({ kind: initialKind = 'rfqs' }: { kin
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading && (
-              <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></TableCell></TableRow>
-            )}
+            {loading && Array.from({ length: 5 }).map((_, i) => (
+              <TableRow key={i} className="erp-table-row">
+                <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+                <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                <TableCell className="text-right"><Skeleton className="ml-auto h-4 w-16" /></TableCell>
+                <TableCell className="text-right"><Skeleton className="ml-auto h-4 w-20" /></TableCell>
+                <TableCell><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
+              </TableRow>
+            ))}
             {!loading && rows.length === 0 && (
               <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">{empty}</TableCell></TableRow>
             )}
             {rows.map((o) => (
-              <TableRow key={o.id} className="cursor-pointer" onClick={() => navigate(`/purchasing/orders/${o.id}`)}>
+              <TableRow key={o.id} className="erp-table-row cursor-pointer" onClick={() => navigate(`/purchasing/orders/${o.id}`)}>
                 <TableCell className="font-medium">{o.name}</TableCell>
                 <TableCell>
                   {isPurchaseConfirmed(o.state) ? day(o.date_planned) || day(o.confirmed_at) : day(o.order_date)}
@@ -157,7 +167,7 @@ export default function PurchaseOrdersPage({ kind: initialKind = 'rfqs' }: { kin
                   <div className="flex flex-wrap items-center gap-1">
                     <PurchaseStateBadge state={o.state} />
                     {isPurchaseConfirmed(o.state) && o.receipt_status && o.receipt_status !== 'none' && (
-                      <Badge variant="outline" className={o.receipt_status === 'full' ? 'text-emerald-700' : 'text-amber-700'}>{RECEIPT_LABELS[o.receipt_status]}</Badge>
+                      <Badge variant={o.receipt_status === 'full' ? 'success-surface' : 'warning-surface'}>{RECEIPT_LABELS[o.receipt_status]}</Badge>
                     )}
                   </div>
                 </TableCell>

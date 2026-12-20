@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/context/AuthContext';
 import { useCompanyScope } from '@/hooks/useCompanyScope';
@@ -171,7 +172,7 @@ export default function SalesCommissionsPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <Award className="h-4 w-4 text-amber-500" /> Representative Performance ({periodKey})
+                <Award className="h-4 w-4 text-warning-foreground" /> Representative Performance ({periodKey})
               </CardTitle>
               <CardDescription>
                 {leaderboardData?.sees_all ? 'All salespeople in scope' : 'Personal performance view'}
@@ -183,38 +184,38 @@ export default function SalesCommissionsPage() {
               ) : !(leaderboardData?.entries?.length) ? (
                 <p className="text-sm text-muted-foreground">No commission data computed for {periodKey} yet.</p>
               ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b text-left text-muted-foreground">
-                      <th className="py-2 pr-3">Rank</th>
-                      <th className="py-2 pr-3">Salesperson</th>
-                      <th className="py-2 pr-3 text-right">Revenue</th>
-                      <th className="py-2 pr-3 text-right">Margin</th>
-                      <th className="py-2 pr-3 text-right">Quota</th>
-                      <th className="py-2 pr-3 text-right">Attainment %</th>
-                      <th className="py-2 pr-3 text-right">Commission</th>
-                      <th className="py-2">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table>
+                  <TableHeader className="erp-table-header">
+                    <TableRow>
+                      <TableHead>Rank</TableHead>
+                      <TableHead>Salesperson</TableHead>
+                      <TableHead className="text-right">Revenue</TableHead>
+                      <TableHead className="text-right">Margin</TableHead>
+                      <TableHead className="text-right">Quota</TableHead>
+                      <TableHead className="text-right">Attainment %</TableHead>
+                      <TableHead className="text-right">Commission</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {leaderboardData.entries.map((e) => (
-                      <tr key={e.user_id} className="border-b last:border-0">
-                        <td className="py-2 pr-3 font-semibold">#{e.rank}</td>
-                        <td className="py-2 pr-3">{e.user_name}</td>
-                        <td className="py-2 pr-3 text-right tabular-nums">{num(e.revenue)}</td>
-                        <td className="py-2 pr-3 text-right tabular-nums">{num(e.margin)}</td>
-                        <td className="py-2 pr-3 text-right tabular-nums">{num(e.quota_amount)}</td>
-                        <td className="py-2 pr-3 text-right tabular-nums">{e.quota_attainment_percent.toFixed(1)}%</td>
-                        <td className="py-2 pr-3 text-right font-semibold tabular-nums">{num(e.commission_earned)}</td>
-                        <td className="py-2">
-                          <Badge variant={e.payout_status === 'paid' ? 'default' : 'secondary'}>
+                      <TableRow key={e.user_id} className="erp-table-row">
+                        <TableCell className="font-semibold">#{e.rank}</TableCell>
+                        <TableCell>{e.user_name}</TableCell>
+                        <TableCell className="text-right tabular-nums">{num(e.revenue)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{num(e.margin)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{num(e.quota_amount)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{e.quota_attainment_percent.toFixed(1)}%</TableCell>
+                        <TableCell className="text-right font-semibold tabular-nums">{num(e.commission_earned)}</TableCell>
+                        <TableCell>
+                          <Badge variant={e.payout_status === 'paid' ? 'success' : 'secondary'}>
                             {e.payout_status === 'paid' ? 'Paid' : 'To pay'}
                           </Badge>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               )}
             </CardContent>
           </Card>
@@ -251,35 +252,35 @@ export default function SalesCommissionsPage() {
                   )}
                 </CardHeader>
                 <CardContent className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b text-left text-muted-foreground">
-                        <th className="py-2 pr-3">Salesperson</th>
-                        <th className="py-2 pr-3 text-right">Base</th>
-                        <th className="py-2 pr-3 text-right">Quota</th>
-                        <th className="py-2 pr-3 text-right">Attainment</th>
-                        <th className="py-2 pr-3 text-right">Commission</th>
-                        <th className="py-2 pr-3">Payout</th>
-                        {canApprove && <th className="py-2">Action</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
+                  <Table>
+                    <TableHeader className="erp-table-header">
+                      <TableRow>
+                        <TableHead>Salesperson</TableHead>
+                        <TableHead className="text-right">Base</TableHead>
+                        <TableHead className="text-right">Quota</TableHead>
+                        <TableHead className="text-right">Attainment</TableHead>
+                        <TableHead className="text-right">Commission</TableHead>
+                        <TableHead>Payout</TableHead>
+                        {canApprove && <TableHead>Action</TableHead>}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {periodDetail.payouts.map((py) => (
-                        <tr key={py.id} className="border-b last:border-0">
-                          <td className="py-2 pr-3">{py.user_name}</td>
-                          <td className="py-2 pr-3 text-right tabular-nums">{num(py.total_base)}</td>
-                          <td className="py-2 pr-3 text-right tabular-nums">{num(py.quota_amount)}</td>
-                          <td className="py-2 pr-3 text-right tabular-nums">{Number(py.quota_attainment_percent).toFixed(1)}%</td>
-                          <td className="py-2 pr-3 text-right font-semibold tabular-nums">{num(py.commission_amount)}</td>
-                          <td className="py-2 pr-3">
+                        <TableRow key={py.id} className="erp-table-row">
+                          <TableCell>{py.user_name}</TableCell>
+                          <TableCell className="text-right tabular-nums">{num(py.total_base)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{num(py.quota_amount)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{Number(py.quota_attainment_percent).toFixed(1)}%</TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums">{num(py.commission_amount)}</TableCell>
+                          <TableCell>
                             {py.status === 'paid' ? (
-                              <span className="text-emerald-600 text-xs">Paid {py.paid_date ?? ''} {py.payment_reference ? `(${py.payment_reference})` : ''}</span>
+                              <Badge variant="success-surface" className="text-xs">Paid {py.paid_date ?? ''} {py.payment_reference ? `(${py.payment_reference})` : ''}</Badge>
                             ) : (
                               <Badge variant="secondary">To pay</Badge>
                             )}
-                          </td>
+                          </TableCell>
                           {canApprove && (
-                            <td className="py-2">
+                            <TableCell>
                               {py.status !== 'paid' && periodDetail.period.status !== 'closed' && (
                                 <span className="text-xs text-muted-foreground">Close the period to pay</span>
                               )}
@@ -300,12 +301,12 @@ export default function SalesCommissionsPage() {
                                   </Button>
                                 </div>
                               )}
-                            </td>
+                            </TableCell>
                           )}
-                        </tr>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </CardContent>
               </Card>
 
@@ -314,32 +315,32 @@ export default function SalesCommissionsPage() {
                   <CardTitle className="text-base">Computed Commission Lines ({periodDetail.lines.length})</CardTitle>
                 </CardHeader>
                 <CardContent className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b text-left text-muted-foreground">
-                        <th className="py-2 pr-3">Rep</th>
-                        <th className="py-2 pr-3">Source</th>
-                        <th className="py-2 pr-3 text-right">Split %</th>
-                        <th className="py-2 pr-3 text-right">Base</th>
-                        <th className="py-2 pr-3 text-right">Rate %</th>
-                        <th className="py-2 pr-3 text-right">Accel</th>
-                        <th className="py-2 text-right">Commission</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                  <Table>
+                    <TableHeader className="erp-table-header">
+                      <TableRow>
+                        <TableHead>Rep</TableHead>
+                        <TableHead>Source</TableHead>
+                        <TableHead className="text-right">Split %</TableHead>
+                        <TableHead className="text-right">Base</TableHead>
+                        <TableHead className="text-right">Rate %</TableHead>
+                        <TableHead className="text-right">Accel</TableHead>
+                        <TableHead className="text-right">Commission</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {periodDetail.lines.map((l) => (
-                        <tr key={l.id} className="border-b last:border-0">
-                          <td className="py-2 pr-3">{l.user_name}</td>
-                          <td className="py-2 pr-3">{l.invoice_name || l.order_name || l.source_type}</td>
-                          <td className="py-2 pr-3 text-right tabular-nums">{Number(l.split_percent).toFixed(0)}%</td>
-                          <td className="py-2 pr-3 text-right tabular-nums">{num(l.base_amount)}</td>
-                          <td className="py-2 pr-3 text-right tabular-nums">{Number(l.rate_percent).toFixed(2)}%</td>
-                          <td className="py-2 pr-3 text-right tabular-nums">{Number(l.accelerator_multiplier).toFixed(2)}x</td>
-                          <td className="py-2 text-right font-semibold tabular-nums">{num(l.commission_amount)}</td>
-                        </tr>
+                        <TableRow key={l.id} className="erp-table-row">
+                          <TableCell>{l.user_name}</TableCell>
+                          <TableCell>{l.invoice_name || l.order_name || l.source_type}</TableCell>
+                          <TableCell className="text-right tabular-nums">{Number(l.split_percent).toFixed(0)}%</TableCell>
+                          <TableCell className="text-right tabular-nums">{num(l.base_amount)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{Number(l.rate_percent).toFixed(2)}%</TableCell>
+                          <TableCell className="text-right tabular-nums">{Number(l.accelerator_multiplier).toFixed(2)}x</TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums">{num(l.commission_amount)}</TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </CardContent>
               </Card>
             </>

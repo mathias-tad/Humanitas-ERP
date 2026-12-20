@@ -14,6 +14,7 @@ import { LoadMore } from "@/components/platform/InfiniteList";
 import { DateInput } from "@/components/ui/date-input";
 import { toast } from "sonner";
 import { Fuel, Plus, Search, Loader2, Download } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { money } from "@/lib/printFormat";
 import { useFuelLogs, useCreateFuelLog } from "@/hooks/useFleet";
 import {
@@ -191,20 +192,20 @@ export default function FuelPage() {
       ) : (
         <>
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-muted/40">
-                  <th className="text-left px-3 py-2 font-medium">Date</th>
-                  <th className="text-left px-3 py-2 font-medium">Vehicle</th>
-                  <th className="text-right px-3 py-2 font-medium">Litres</th>
-                  <th className="text-right px-3 py-2 font-medium hidden sm:table-cell">Price/L</th>
-                  <th className="text-right px-3 py-2 font-medium">Total Cost</th>
-                  <th className="text-right px-3 py-2 font-medium hidden md:table-cell">Odometer</th>
-                  <th className="text-right px-3 py-2 font-medium hidden md:table-cell">Engine Hrs</th>
-                  <th className="text-left px-3 py-2 font-medium hidden lg:table-cell">Station</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Vehicle</TableHead>
+                  <TableHead className="text-right">Litres</TableHead>
+                  <TableHead className="text-right hidden sm:table-cell">Price/L</TableHead>
+                  <TableHead className="text-right">Total Cost</TableHead>
+                  <TableHead className="text-right hidden md:table-cell">Odometer</TableHead>
+                  <TableHead className="text-right hidden md:table-cell">Engine Hrs</TableHead>
+                  <TableHead className="hidden lg:table-cell">Station</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {rows.map((log) => {
                   const litres = (field(log, "litres") as number) ?? 0;
                   const pricePerLitre = field(log, "price_per_litre") as number | null;
@@ -216,32 +217,32 @@ export default function FuelPage() {
                   const plate = field(log, "vehicle_plate") as string;
 
                   return (
-                    <tr key={log.id} className="border-b hover:bg-muted/30 transition-colors">
-                      <td className="px-3 py-2 whitespace-nowrap text-xs text-muted-foreground">
+                    <TableRow key={log.id} className="erp-table-row">
+                      <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                         {fmtDate(loggedAt)}
-                      </td>
-                      <td className="px-3 py-2 font-medium">{plate}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{litres.toFixed(1)} L</td>
-                      <td className="px-3 py-2 text-right tabular-nums hidden sm:table-cell">
+                      </TableCell>
+                      <TableCell className="font-medium">{plate}</TableCell>
+                      <TableCell className="text-right tabular-nums">{litres.toFixed(1)} L</TableCell>
+                      <TableCell className="text-right tabular-nums hidden sm:table-cell">
                         {pricePerLitre != null ? money(pricePerLitre) : "-"}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums font-medium">
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums font-medium">
                         {money(totalCost, "ETB")}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums hidden md:table-cell">
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums hidden md:table-cell">
                         {odoKm != null ? `${odoKm.toLocaleString()} km` : "-"}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums hidden md:table-cell">
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums hidden md:table-cell">
                         {engHrs != null ? engHrs.toFixed(1) : "-"}
-                      </td>
-                      <td className="px-3 py-2 hidden lg:table-cell text-muted-foreground">
+                      </TableCell>
+                      <TableCell className="hidden lg:table-cell text-muted-foreground">
                         {station ?? "-"}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
           <LoadMore
             hasNextPage={hasNextPage}

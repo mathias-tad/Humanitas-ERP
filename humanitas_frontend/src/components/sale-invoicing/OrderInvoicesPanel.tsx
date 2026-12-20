@@ -27,7 +27,7 @@ export function OrderInvoicesPanel({ orderId, state }: { orderId: string; state:
     <div className="space-y-3 rounded-lg border p-4">
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-2 text-sm font-semibold"><FileText className="h-4 w-4" /> Invoices</h2>
-        {d && <Badge variant="outline" className={d.invoice_status === 'invoiced' ? 'text-emerald-700' : d.invoice_status === 'to_invoice' ? 'text-amber-700' : ''}>{d.invoice_status_label}</Badge>}
+        {d && <Badge variant="outline" className={d.invoice_status === 'invoiced' ? 'text-emerald-700' : d.invoice_status === 'to_invoice' ? 'text-warning-foreground' : ''}>{d.invoice_status_label}</Badge>}
       </div>
       {q.isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
       {q.isError && <p className="text-xs text-destructive">{errorMessage(q.error)}</p>}

@@ -177,7 +177,7 @@ export function FollowUpsPanel({ target, id, name, canLog }: { target: FollowUpT
             <span className={`ml-2 text-xs ${new Date(upcoming.due_at) < new Date() ? 'text-destructive' : 'text-muted-foreground'}`}>{dueText(upcoming)}{upcoming.assigned_to_name ? ` · ${upcoming.assigned_to_name}` : ''}</span>
             {next.rows.length > 1 && <span className="ml-2 text-xs text-muted-foreground">+{next.rows.length - 1} more planned (Activities tab)</span>}
           </div>
-        ) : <span className="text-amber-700">Nothing planned. Plan the next step when you log a follow-up.</span>}
+        ) : <span className="text-warning-foreground">Nothing planned. Plan the next step when you log a follow-up.</span>}
       </section>
       <ol className="space-y-2" aria-label="Follow-ups">
         {events.map((e) => {

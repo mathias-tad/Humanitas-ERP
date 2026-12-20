@@ -92,7 +92,7 @@ class _DualDatePickerDialogState extends State<DualDatePickerDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(widget.helpText ?? 'Select date', style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Text(shown?.primary ?? '—', style: Theme.of(context).textTheme.titleLarge),
               if (shown != null) Text(shown.secondary, style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13)),
               const SizedBox(height: 10),

@@ -67,13 +67,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 
 const getStatusColor = (isActive: boolean) => {
   return isActive
-    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+    ? "bg-success-surface text-success-foreground border border-success"
     : "bg-surface-2 text-muted-foreground border border-border";
 };
 
 const getStatusIcon = (isActive: boolean) => {
   return isActive ? (
-    <CheckCircle className="h-4 w-4 text-emerald-500 shrink-0" />
+    <CheckCircle className="h-4 w-4 text-success-foreground shrink-0" />
   ) : (
     <XCircle className="h-4 w-4 text-muted-foreground shrink-0" />
   );
@@ -329,7 +329,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
               setIsModalOpen(true);
             }}
             disabled={!canCreate}
-            className="gap-2 h-9 px-3.5 text-xs font-bold gold-gradient gold-glow border-none text-slate-950 transition-transform hover:scale-105"
+            className="gap-2 h-9 px-3.5 text-xs font-bold gold-gradient gold-glow border-none text-foreground transition-transform hover:scale-105"
           >
             <UserPlus className="h-4 w-4 stroke-[2.5]" />
             {employeesMode ? "Add Employee" : "Add User"}
@@ -352,8 +352,8 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
           value={stats.active}
           subtitle="Currently active in directory"
           icon={UserCheck}
-          iconColor="text-emerald-500"
-          iconBg="bg-emerald-500/10"
+          iconColor="text-success-foreground"
+          iconBg="bg-success-surface"
         />
         <KPITile
           title="Inactive / Suspended"
@@ -370,11 +370,11 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
         <Card>
           <CardContent className="py-4">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <input
                 type="text"
                 placeholder="Search by name, email, department, or position..."
-                className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -392,7 +392,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>User</TableHead>
                     <TableHead>Role & Department</TableHead>
@@ -407,7 +407,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
                   {filteredUsers.map((user) => (
                     <TableRow
                       key={user.id}
-                      className="hover:bg-surface-1 transition-colors cursor-pointer"
+                      className="erp-table-row hover:bg-surface-1 transition-colors cursor-pointer"
                       onClick={() => openRow(user)}
                     >
                       <TableCell>
@@ -431,7 +431,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
                               </div>
                             )}
                             <span
-                              className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-card ${isUserOnline(user.id) ? "bg-emerald-500" : "bg-muted-foreground/30"
+                              className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-card ${isUserOnline(user.id) ? "bg-success" : "bg-muted-foreground/30"
                                 }`}
                               title={isUserOnline(user.id) ? "Online" : "Offline"}
                             />
@@ -523,7 +523,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
                               size="sm"
                               className="h-8 w-8 p-0"
                             >
-                              <MoreVertical className="h-4 w-4 text-gray-500" />
+                              <MoreVertical className="h-4 w-4 text-muted-foreground" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
@@ -550,7 +550,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
                             </DropdownMenuItem>
                             {user.is_active ? (
                               <DropdownMenuItem
-                                className="text-orange-600"
+                                className="text-warning-foreground"
                                 onClick={() => {
                                   setDeleteUserId(user.id);
                                   setActionType("suspend");
@@ -562,7 +562,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
                               </DropdownMenuItem>
                             ) : (
                               <DropdownMenuItem
-                                className="text-green-600"
+                                className="text-success-foreground"
                                 onClick={() => {
                                   setDeleteUserId(user.id);
                                   setActionType("activate");
@@ -574,7 +574,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
                               </DropdownMenuItem>
                             )}
                             <DropdownMenuItem
-                              className="text-red-600"
+                              className="text-destructive"
                               onClick={() => {
                                 setDeleteUserId(user.id);
                                 setActionType("delete");
@@ -593,7 +593,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
               </Table>
             </div>
             {filteredUsers.length === 0 && (
-              <div className="p-8 text-center text-gray-500">
+              <div className="p-8 text-center text-muted-foreground">
                 {users.length === 0
                   ? "No users found. Add your first user to get started."
                   : "No users found matching your search criteria."}
@@ -637,10 +637,10 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
               onClick={handleUserAction}
               className={
                 actionType === "delete"
-                  ? "bg-red-600 hover:bg-red-700"
+                  ? "bg-destructive hover:bg-destructive/90"
                   : actionType === "suspend"
-                    ? "bg-orange-600 hover:bg-orange-700"
-                    : "bg-green-600 hover:bg-green-700"
+                    ? "bg-warning hover:bg-warning/90"
+                    : "bg-success hover:bg-success/90"
               }
             >
               {actionType === "delete" && "Delete Permanently"}
@@ -664,7 +664,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
           <div className="flex-1 overflow-y-auto space-y-4">
             {/* Upload Section - Only for users with manage permission */}
             {canManageAttachments && (
-              <div className="border rounded-lg p-4 bg-gray-50">
+              <div className="border rounded-lg p-4 bg-surface-1">
                 <h4 className="font-medium mb-3 flex items-center gap-2">
                   <Upload className="h-4 w-4" />
                   Upload New Document
@@ -721,7 +721,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
                       </>
                     )}
                   </Button>
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-muted-foreground">
                     PDF, DOC, DOCX, JPG, PNG (Max 5MB)
                   </span>
                 </div>
@@ -734,7 +734,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
                 <Loader2 className="h-6 w-6 animate-spin" />
               </div>
             ) : attachments.length === 0 ? (
-              <p className="text-sm text-gray-500 text-center py-8">
+              <p className="text-sm text-muted-foreground text-center py-8">
                 No documents uploaded for this user.
               </p>
             ) : (
@@ -742,19 +742,19 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
                 {attachments.map((attachment) => (
                   <div
                     key={attachment.id}
-                    className="flex items-center justify-between p-3 border rounded-md hover:bg-gray-50"
+                    className="flex items-center justify-between p-3 border rounded-md hover:bg-surface-1"
                   >
                     <div className="flex items-center gap-3">
                       <div className="p-2 bg-primary/10 rounded">
                         {attachment.file_type?.includes('pdf') ? (
-                          <FileText className="h-5 w-5 text-blue-600" />
+                          <FileText className="h-5 w-5 text-primary" />
                         ) : (
-                          <File className="h-5 w-5 text-blue-600" />
+                          <File className="h-5 w-5 text-primary" />
                         )}
                       </div>
                       <div>
                         <p className="font-medium text-sm">{attachment.original_name}</p>
-                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <span className="capitalize">{attachment.category?.replace('_', ' ')}</span>
                           <span>•</span>
                           <span>{(attachment.file_size / 1024).toFixed(1)} KB</span>
@@ -768,7 +768,7 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
                           )}
                         </div>
                         {attachment.description && (
-                          <p className="text-xs text-gray-400 mt-1">{attachment.description}</p>
+                          <p className="text-xs text-muted-foreground mt-1">{attachment.description}</p>
                         )}
                       </div>
                     </div>
@@ -777,15 +777,15 @@ function Accounts({ mode = "users" }: { mode?: "employees" | "users" }) {
                         href={`${API_BASE_URL.replace('/api/v1', '')}${attachment.file_path}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="p-2 hover:bg-gray-100 rounded"
+                        className="p-2 hover:bg-muted rounded"
                         title="Download"
                       >
-                        <Download className="h-4 w-4 text-gray-600" />
+                        <Download className="h-4 w-4 text-muted-foreground" />
                       </a>
                       {canManageAttachments && (
                         <button
                           onClick={() => handleDeleteAttachment(attachment.id)}
-                          className="p-2 hover:bg-red-100 rounded text-red-600"
+                          className="p-2 hover:bg-destructive-surface rounded text-destructive"
                           title="Delete"
                         >
                           <Trash2 className="h-4 w-4" />

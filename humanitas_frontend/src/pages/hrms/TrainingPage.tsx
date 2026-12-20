@@ -18,6 +18,7 @@ import {
   X,
   FileCheck,
 } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   useCourses,
   useSessions,
@@ -38,18 +39,18 @@ import { toast } from 'sonner';
 
 const CATEGORY_COLORS: Record<string, string> = {
   compliance: 'bg-rose-50 text-rose-700 border-rose-200',
-  technical: 'bg-blue-50 text-blue-700 border-blue-200',
-  leadership: 'bg-purple-50 text-purple-700 border-purple-200',
-  safety: 'bg-amber-50 text-amber-700 border-amber-200',
+  technical: 'bg-primary/10 text-primary border-primary/20',
+  leadership: 'bg-primary/10 text-primary border-primary/20',
+  safety: 'bg-warning-surface text-warning-foreground border-warning/30',
   onboarding: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  soft_skills: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  soft_skills: 'bg-primary/10 text-primary border-primary/20',
 };
 
 const PROFICIENCY_COLORS: Record<string, string> = {
-  beginner: 'bg-slate-100 text-slate-700 border-slate-200',
+  beginner: 'bg-muted text-foreground border-border',
   intermediate: 'bg-sky-50 text-sky-700 border-sky-200',
-  advanced: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  expert: 'bg-purple-50 text-purple-700 border-purple-200',
+  advanced: 'bg-primary/10 text-primary border-primary/20',
+  expert: 'bg-primary/10 text-primary border-primary/20',
 };
 
 export default function TrainingPage() {
@@ -228,7 +229,7 @@ export default function TrainingPage() {
                   onClick={() => setShowSkillModal(true)}
                   className="gap-2 text-xs"
                 >
-                  <Award className="h-4 w-4 text-purple-600" />
+                  <Award className="h-4 w-4 text-primary" />
                   Endorse Skill
                 </Button>
                 <Button
@@ -277,16 +278,16 @@ export default function TrainingPage() {
           value={stats?.active_enrollments?.toString() || '0'}
           subtitle={`${stats?.completed_enrollments || 0} completions (${stats?.completion_rate || 0}%)`}
           icon={Users}
-          iconColor="text-indigo-600"
-          iconBg="bg-indigo-100"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="Skills Verified"
           value={stats?.verified_skills?.toString() || '0'}
           subtitle={`${stats?.total_skills_logged || 0} skills in workforce matrix`}
           icon={Award}
-          iconColor="text-amber-600"
-          iconBg="bg-amber-100"
+          iconColor="text-warning-foreground"
+          iconBg="bg-warning-surface"
         />
       </div>
 
@@ -379,7 +380,7 @@ export default function TrainingPage() {
                   <div className="flex items-start justify-between gap-2">
                     <span
                       className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${
-                        CATEGORY_COLORS[course.category] || 'bg-slate-50 text-slate-700 border-slate-200'
+                        CATEGORY_COLORS[course.category] || 'bg-muted text-foreground border-border'
                       }`}
                     >
                       {course.category.toUpperCase()}
@@ -471,27 +472,27 @@ export default function TrainingPage() {
             )}
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-muted/50 text-muted-foreground font-semibold border-b border-border">
-                <tr>
-                  <th className="p-3">Course / Curricula</th>
-                  <th className="p-3">Instructor</th>
-                  <th className="p-3">Venue / Digital Room</th>
-                  <th className="p-3">Schedule Time</th>
-                  <th className="p-3">Capacity</th>
-                  <th className="p-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead>Course / Curricula</TableHead>
+                  <TableHead>Instructor</TableHead>
+                  <TableHead>Venue / Digital Room</TableHead>
+                  <TableHead>Schedule Time</TableHead>
+                  <TableHead>Capacity</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {sessions.map((session) => (
-                  <tr key={session.id} className="hover:bg-muted/20">
-                    <td className="p-3 font-semibold text-foreground">
+                  <TableRow key={session.id} className="erp-table-row">
+                    <TableCell className="font-semibold text-foreground">
                       {session.course_title}
-                    </td>
-                    <td className="p-3 text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
                       {session.instructor_name || 'TBA'}
-                    </td>
-                    <td className="p-3 text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
                       {session.venue_or_link ? (
                         <span className="flex items-center gap-1 text-primary">
                           <ExternalLink className="h-3 w-3" />
@@ -500,8 +501,8 @@ export default function TrainingPage() {
                       ) : (
                         'Internal Academy'
                       )}
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       <div className="font-medium text-foreground">
                         {new Date(session.start_time).toLocaleDateString()}
                       </div>
@@ -509,8 +510,8 @@ export default function TrainingPage() {
                         {new Date(session.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} -{' '}
                         {new Date(session.end_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </div>
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       <div className="flex items-center gap-2">
                         <span className="font-medium">
                           {session.enrolled_count || 0} / {session.max_participants}
@@ -524,16 +525,16 @@ export default function TrainingPage() {
                           />
                         </div>
                       </div>
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                         {session.status.toUpperCase()}
                       </span>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}
@@ -545,45 +546,45 @@ export default function TrainingPage() {
             <h3 className="font-semibold text-sm">Learner Progress & Certification Compliance</h3>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-muted/50 text-muted-foreground font-semibold border-b border-border">
-                <tr>
-                  <th className="p-3">Learner</th>
-                  <th className="p-3">Course Title</th>
-                  <th className="p-3">Compliance Status</th>
-                  <th className="p-3">Progress</th>
-                  <th className="p-3">Exam Score</th>
-                  <th className="p-3">Certification Expiry</th>
-                  {canManage && <th className="p-3 text-right">Actions</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead>Learner</TableHead>
+                  <TableHead>Course Title</TableHead>
+                  <TableHead>Compliance Status</TableHead>
+                  <TableHead>Progress</TableHead>
+                  <TableHead>Exam Score</TableHead>
+                  <TableHead>Certification Expiry</TableHead>
+                  {canManage && <TableHead className="text-right">Actions</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {enrollments.map((enr) => (
-                  <tr key={enr.id} className="hover:bg-muted/20">
-                    <td className="p-3">
+                  <TableRow key={enr.id} className="erp-table-row">
+                    <TableCell>
                       <div className="font-semibold text-foreground">{enr.user_name || 'Employee'}</div>
                       <div className="text-[11px] text-muted-foreground">{enr.user_department || enr.user_email}</div>
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       <div className="font-medium text-foreground">{enr.course_title}</div>
                       {enr.is_mandatory && (
                         <span className="text-[10px] font-bold text-rose-600">Mandatory</span>
                       )}
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       <span
                         className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                           enr.status === 'completed'
                             ? 'bg-emerald-50 text-emerald-700'
                             : enr.status === 'confirmed'
-                            ? 'bg-blue-50 text-blue-700'
-                            : 'bg-amber-50 text-amber-700'
+                            ? 'bg-primary/10 text-primary'
+                            : 'bg-warning-surface text-warning-foreground'
                         }`}
                       >
                         {enr.status.toUpperCase()}
                       </span>
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-foreground">{enr.completion_percentage}%</span>
                         <div className="h-1.5 w-20 rounded-full bg-secondary overflow-hidden">
@@ -595,15 +596,15 @@ export default function TrainingPage() {
                           />
                         </div>
                       </div>
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       {enr.score !== undefined && enr.score !== null ? (
                         <span className="font-bold text-foreground">{enr.score}%</span>
                       ) : (
                         <span className="text-muted-foreground">-</span>
                       )}
-                    </td>
-                    <td className="p-3">
+                    </TableCell>
+                    <TableCell>
                       {enr.expiry_date ? (
                         <span className="text-muted-foreground font-medium">
                           {new Date(enr.expiry_date).toLocaleDateString()}
@@ -611,9 +612,9 @@ export default function TrainingPage() {
                       ) : (
                         <span className="text-muted-foreground">N/A</span>
                       )}
-                    </td>
+                    </TableCell>
                     {canManage && (
-                      <td className="p-3 text-right">
+                      <TableCell className="text-right">
                         <Button
                           variant="outline"
                           size="sm"
@@ -633,12 +634,12 @@ export default function TrainingPage() {
                           <FileCheck className="h-3.5 w-3.5 text-primary" />
                           Certify
                         </Button>
-                      </td>
+                      </TableCell>
                     )}
-                  </tr>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}
@@ -667,7 +668,7 @@ export default function TrainingPage() {
                     </div>
                     <span
                       className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold capitalize ${
-                        PROFICIENCY_COLORS[skill.proficiency_level] || 'bg-slate-50 text-slate-700'
+                        PROFICIENCY_COLORS[skill.proficiency_level] || 'bg-muted text-foreground'
                       }`}
                     >
                       {skill.proficiency_level}
@@ -681,7 +682,7 @@ export default function TrainingPage() {
                         Verified
                       </span>
                     ) : (
-                      <span className="text-amber-600 font-medium">Self-Reported</span>
+                      <span className="text-warning-foreground font-medium">Self-Reported</span>
                     )}
                   </div>
                 </div>

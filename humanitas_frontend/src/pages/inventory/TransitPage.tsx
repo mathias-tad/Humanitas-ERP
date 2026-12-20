@@ -124,7 +124,7 @@ export default function TransitPage() {
           <p className="text-xs text-muted-foreground">Open one to receive it: change any quantity that did not arrive, then Mark done.</p>
         </div>
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Receipt</TableHead>
               <TableHead>Shipped by</TableHead>
@@ -140,7 +140,7 @@ export default function TransitPage() {
           </TableHeader>
           <TableBody>
             {shipments.map((s) => (
-              <TableRow key={s.id} className="cursor-pointer" onClick={() => open(s.id, s.name)}>
+              <TableRow key={s.id} className="erp-table-row cursor-pointer" onClick={() => open(s.id, s.name)}>
                 <TableCell className="font-medium">{s.name}</TableCell>
                 <TableCell>
                   {s.previous_transfer_id && s.origin
@@ -176,7 +176,7 @@ export default function TransitPage() {
           <p className="text-xs text-muted-foreground">What each warehouse's Transit location holds. Not expected: no open receipt will take it in (it was left out of a receipt); receive it with a new transfer or scrap it.</p>
         </div>
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Warehouse</TableHead>
               <TableHead>Product</TableHead>
@@ -189,7 +189,7 @@ export default function TransitPage() {
           </TableHeader>
           <TableBody>
             {stock.map((r) => (
-              <TableRow key={`${r.location_id}|${r.product_id}|${r.lot_id ?? ''}`}>
+              <TableRow key={`${r.location_id}|${r.product_id}|${r.lot_id ?? ''}`} className="erp-table-row">
                 <TableCell>{r.warehouse_name ?? '—'}<div className="font-mono text-xs text-muted-foreground">{r.location_code}</div></TableCell>
                 <TableCell>{r.product_name}{r.sku ? <span className="ml-1 text-xs text-muted-foreground">{r.sku}</span> : null}</TableCell>
                 <TableCell>{r.lot_name ?? '—'}</TableCell>
@@ -231,7 +231,7 @@ export default function TransitPage() {
 
 function Tile({ label, value, icon, tone }: { label: string; value: string; icon?: ReactNode; tone?: 'warn' }) {
   return (
-    <div className={`rounded-lg border p-3 ${tone === 'warn' ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/20' : ''}`}>
+    <div className={`rounded-lg border p-3 ${tone === 'warn' ? 'border-warning/80 bg-warning-surface dark:bg-warning/20' : ''}`}>
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">{icon}{label}</div>
       <div className="mt-1 text-xl font-semibold tabular-nums">{value}</div>
     </div>

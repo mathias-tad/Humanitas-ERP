@@ -164,7 +164,7 @@ export function VariantsPanel({ product }: { product: Product }) {
       </div>
 
       {blockedByBarcodes && (
-        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <p className="rounded-md border border-warning/40 bg-warning-surface px-3 py-2 text-xs text-warning-foreground">
           Each variant gets its own barcode. Remove this product's barcodes on the Details tab first, then add one to each variant.
         </p>
       )}
@@ -206,7 +206,7 @@ export function VariantsPanel({ product }: { product: Product }) {
                     </span>
                   </TableCell>
                   <TableCell className="font-mono text-xs">{v.sku ?? '—'}</TableCell>
-                  <TableCell className="font-mono text-xs">{v.barcodes?.find((b) => b.is_primary)?.barcode ?? <span className="text-amber-700">none</span>}</TableCell>
+                  <TableCell className="font-mono text-xs">{v.barcodes?.find((b) => b.is_primary)?.barcode ?? <span className="text-warning-foreground">none</span>}</TableCell>
                   <TableCell className="text-right tabular-nums">{Number(v.price_extra) ? `${Number(v.price_extra) > 0 ? '+' : ''}${Number(v.price_extra).toFixed(2)}` : '—'}</TableCell>
                   <TableCell className="text-right tabular-nums">{Number(v.sales_price).toFixed(2)}</TableCell>
                 </TableRow>

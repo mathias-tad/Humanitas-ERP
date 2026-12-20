@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/barcode_capture_screen.dart';
 import '../models/fleet_models.dart';
@@ -65,14 +65,14 @@ class _UnclaimedTab extends ConsumerWidget {
     final devicesAsync = ref.watch(unclaimedDevicesProvider);
 
     return devicesAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+              Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
               const SizedBox(height: 12),
               Text(e.toString(), textAlign: TextAlign.center),
               const SizedBox(height: 12),
@@ -98,7 +98,7 @@ class _UnclaimedTab extends ConsumerWidget {
                   child: ElevatedButton.icon(
                     onPressed: () => _showClaimDialog(context, ref),
                     icon: const Icon(Icons.add_link, size: 18),
-                    label: const Text('Claim device by IMEI'),
+                    label: Text('Claim device by IMEI'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
@@ -120,12 +120,12 @@ class _UnclaimedTab extends ConsumerWidget {
                   ),
                 ),
               if (devices.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 48),
                   child: Center(
                     child: Column(
                       children: [
-                        Icon(Icons.gps_off_outlined, size: 56, color: AppColors.textSecondaryLight),
+                        Icon(Icons.gps_off_outlined, size: 56, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         SizedBox(height: 12),
                         Text('No unclaimed devices'),
                       ],
@@ -158,7 +158,6 @@ class _UnclaimedDeviceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -172,17 +171,17 @@ class _UnclaimedDeviceCard extends StatelessWidget {
                   height: 10,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: device.online ? AppColors.success : Colors.grey,
+                    color: device.online ? AppColors.success : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     device.imeiMasked,
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -199,12 +198,12 @@ class _UnclaimedDeviceCard extends StatelessWidget {
               ],
             ),
             if (device.lastSeen != null) ...[
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Text(
                 'Last seen: ${DateFormat.yMMMd().add_Hm().format(device.lastSeen!)}',
                 style: GoogleFonts.inter(
                   fontSize: 11,
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -215,7 +214,6 @@ class _UnclaimedDeviceCard extends StatelessWidget {
   }
 
   Widget _detail(BuildContext context, String label, String value) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -223,7 +221,7 @@ class _UnclaimedDeviceCard extends StatelessWidget {
           '$label: ',
           style: GoogleFonts.inter(
             fontSize: 11,
-            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
         Text(
@@ -231,7 +229,7 @@ class _UnclaimedDeviceCard extends StatelessWidget {
           style: GoogleFonts.inter(
             fontSize: 11,
             fontWeight: FontWeight.w500,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
       ],
@@ -253,14 +251,14 @@ class _ManagedDeviceTab extends ConsumerWidget {
     final devicesAsync = ref.watch(gpsDevicesProvider(stage));
 
     return devicesAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+              Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
               const SizedBox(height: 12),
               Text(e.toString(), textAlign: TextAlign.center),
               const SizedBox(height: 12),
@@ -283,12 +281,12 @@ class _ManagedDeviceTab extends ConsumerWidget {
               _InfoCard(count: devices.length, status: stage),
               const SizedBox(height: 12),
               if (devices.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 48),
                   child: Center(
                     child: Column(
                       children: [
-                        Icon(Icons.gps_off_outlined, size: 56, color: AppColors.textSecondaryLight),
+                        Icon(Icons.gps_off_outlined, size: 56, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         SizedBox(height: 12),
                         Text('No devices in this category'),
                       ],
@@ -446,7 +444,6 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final statusLabels = {
       'unclaimed': 'Unclaimed devices',
       'pending': 'Pending authorization',
@@ -461,7 +458,7 @@ class _InfoCard extends StatelessWidget {
         child: Row(
           children: [
             Icon(Icons.router_outlined, color: Theme.of(context).colorScheme.primary, size: 28),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -470,14 +467,14 @@ class _InfoCard extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 Text(
                   'GPS tracking devices',
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -499,7 +496,6 @@ class _DeviceCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Card(
       child: Padding(
@@ -514,24 +510,24 @@ class _DeviceCard extends ConsumerWidget {
                   height: 10,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: device.online ? AppColors.success : Colors.grey,
+                    color: device.online ? AppColors.success : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     device.imei ?? 'Unknown IMEI',
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: _statusColor(device.status).withValues(alpha: 0.1),
+                    color: _statusColor(context, device.status).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -539,7 +535,7 @@ class _DeviceCard extends ConsumerWidget {
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      color: _statusColor(device.status),
+                      color: _statusColor(context, device.status),
                     ),
                   ),
                 ),
@@ -559,11 +555,11 @@ class _DeviceCard extends ConsumerWidget {
               ],
             ),
             if (device.vehiclePlate != null) ...[
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Row(
                 children: [
                   Icon(Icons.local_shipping, size: 14, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 6),
+                  SizedBox(width: 6),
                   Text(
                     device.vehiclePlate!,
                     style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.primary),
@@ -572,12 +568,12 @@ class _DeviceCard extends ConsumerWidget {
               ),
             ],
             if (device.lastMessageAt != null) ...[
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Text(
                 'Last seen: ${DateFormat.yMMMd().add_Hm().format(device.lastMessageAt!)}',
                 style: GoogleFonts.inter(
                   fontSize: 11,
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -591,10 +587,10 @@ class _DeviceCard extends ConsumerWidget {
                       onPressed: () => _authorize(context, ref),
                       child: const Text('Authorize'),
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     TextButton(
                       onPressed: () => _revoke(context, ref),
-                      style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                      style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
                       child: const Text('Revoke'),
                     ),
                   ],
@@ -619,7 +615,6 @@ class _DeviceCard extends ConsumerWidget {
   }
 
   Widget _detail(BuildContext context, String label, String value) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -627,7 +622,7 @@ class _DeviceCard extends ConsumerWidget {
           '$label: ',
           style: GoogleFonts.inter(
             fontSize: 11,
-            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
         Text(
@@ -635,7 +630,7 @@ class _DeviceCard extends ConsumerWidget {
           style: GoogleFonts.inter(
             fontSize: 11,
             fontWeight: FontWeight.w500,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
       ],
@@ -644,6 +639,7 @@ class _DeviceCard extends ConsumerWidget {
 
   void _authorize(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       await ref.read(fleetRepositoryProvider).authorizeDevice(device.id);
       ref.invalidate(gpsDevicesProvider(stage));
@@ -652,13 +648,14 @@ class _DeviceCard extends ConsumerWidget {
       );
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+        SnackBar(content: Text(e.toString()), backgroundColor: errorColor),
       );
     }
   }
 
   void _revoke(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       await ref.read(fleetRepositoryProvider).revokeDevice(device.id);
       ref.invalidate(gpsDevicesProvider(stage));
@@ -667,13 +664,14 @@ class _DeviceCard extends ConsumerWidget {
       );
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+        SnackBar(content: Text(e.toString()), backgroundColor: errorColor),
       );
     }
   }
 
   void _unbind(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       await ref.read(fleetRepositoryProvider).unbindDevice(device.id);
       ref.invalidate(gpsDevicesProvider(stage));
@@ -682,7 +680,7 @@ class _DeviceCard extends ConsumerWidget {
       );
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+        SnackBar(content: Text(e.toString()), backgroundColor: errorColor),
       );
     }
   }
@@ -694,11 +692,11 @@ class _DeviceCard extends ConsumerWidget {
     );
   }
 
-  Color _statusColor(String s) => switch (s) {
+  Color _statusColor(BuildContext context, String s) => switch (s) {
         'pending' => AppColors.warning,
         'authorized' => AppColors.success,
-        'revoked' => AppColors.error,
-        _ => Colors.grey,
+        'revoked' => Theme.of(context).colorScheme.error,
+        _ => Theme.of(context).colorScheme.onSurfaceVariant,
       };
 }
 
@@ -728,6 +726,7 @@ class _BindDialogState extends State<_BindDialog> {
 
     setState(() => _loading = true);
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     final navigator = Navigator.of(context);
 
     try {
@@ -740,7 +739,7 @@ class _BindDialogState extends State<_BindDialog> {
     } catch (e) {
       if (mounted) setState(() => _loading = false);
       messenger.showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+        SnackBar(content: Text(e.toString()), backgroundColor: errorColor),
       );
     }
   }

@@ -149,7 +149,7 @@ export function InventoryValuationCard({ settings, accounts }: { settings: Accou
           {st.check && (
             <div
               role={st.check.matches ? undefined : 'alert'}
-              className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm ${st.check.matches ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-900'}`}
+              className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm ${st.check.matches ? 'border-success bg-success-surface text-success-foreground' : 'border-warning bg-warning-surface text-warning-foreground'}`}
             >
               {st.check.matches ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
               <span>

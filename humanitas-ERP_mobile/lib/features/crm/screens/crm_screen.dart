@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/crm_models.dart';
 import '../providers/crm_providers.dart';
@@ -104,7 +103,7 @@ class _MyDayState extends ConsumerState<_MyDay> {
                   child: ChoiceChip(
                     label: Text(label(w.$2, w.$3)),
                     selected: _when == w.$1,
-                    selectedColor: w.$1 == 'overdue' && (summary?.overdue ?? 0) > 0 ? AppColors.error.withValues(alpha: 0.2) : null,
+                    selectedColor: w.$1 == 'overdue' && (summary?.overdue ?? 0) > 0 ? Theme.of(context).colorScheme.error.withValues(alpha: 0.2) : null,
                     onSelected: (_) => setState(() => _when = w.$1),
                   ),
                 ),
@@ -399,7 +398,7 @@ class _DealsState extends ConsumerState<_Deals> {
                       final d = page.items[i];
                       final health = dealHealth(d);
                       return ListTile(
-                        leading: Container(width: 6, height: 40, decoration: BoxDecoration(color: dealHealthColor(health), borderRadius: BorderRadius.circular(3))),
+                        leading: Container(width: 6, height: 40, decoration: BoxDecoration(color: dealHealthColor(context, health), borderRadius: BorderRadius.circular(3))),
                         title: Text(d.name, overflow: TextOverflow.ellipsis),
                         subtitle: Text([
                           if (d.customer.isNotEmpty) d.customer,

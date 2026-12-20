@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../providers/events_provider.dart';
 
 class EventsListScreen extends ConsumerWidget {
@@ -11,19 +10,18 @@ class EventsListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final eventsAsync = ref.watch(eventsProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Company Events'),
       ),
       body: eventsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.event_outlined, color: AppColors.error, size: 48),
+              Icon(Icons.event_outlined, color: Theme.of(context).colorScheme.error, size: 48),
               const SizedBox(height: 12),
               Text('Failed to load events: $err'),
               const SizedBox(height: 16),
@@ -42,21 +40,21 @@ class EventsListScreen extends ConsumerWidget {
                 children: [
                   Icon(Icons.event_outlined,
                       size: 64, color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
-                  const SizedBox(height: 16),
+                  SizedBox(height: 16),
                   Text(
                     'No Upcoming Events',
                     style: GoogleFonts.inter(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Text(
                     'Check back later for scheduled events',
                     style: GoogleFonts.inter(
                       fontSize: 14,
-                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -69,7 +67,7 @@ class EventsListScreen extends ConsumerWidget {
             child: ListView.separated(
               padding: const EdgeInsets.all(16.0),
               itemCount: events.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              separatorBuilder: (_, _) => SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final event = events[index];
                 return Card(
@@ -102,7 +100,7 @@ class EventsListScreen extends ConsumerWidget {
                                     ),
                                   ),
                                   if (event.location != null) ...[
-                                    const SizedBox(height: 2),
+                                    SizedBox(height: 2),
                                     Text(
                                       event.location!,
                                       style: GoogleFonts.inter(
@@ -117,27 +115,25 @@ class EventsListScreen extends ConsumerWidget {
                           ],
                         ),
                         if (event.description != null) ...[
-                          const SizedBox(height: 10),
+                          SizedBox(height: 10),
                           Text(
                             event.description!,
                             style: GoogleFonts.inter(
                               fontSize: 13,
-                              color: isDark
-                                  ? AppColors.textSecondaryDark
-                                  : AppColors.textSecondaryLight,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
-                        const SizedBox(height: 12),
+                        SizedBox(height: 12),
                         Row(
                           children: [
-                            const Icon(Icons.access_time_outlined, size: 14, color: Colors.grey),
-                            const SizedBox(width: 4),
+                            Icon(Icons.access_time_outlined, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                            SizedBox(width: 4),
                             Text(
                               event.startDate != null
                                   ? DateFormat('MMM dd, yyyy • hh:mm a').format(event.startDate!)
                                   : 'TBD',
-                              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                              style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                             ),
                           ],
                         ),

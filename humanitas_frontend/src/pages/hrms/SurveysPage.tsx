@@ -16,6 +16,7 @@ import {
   TrendingUp,
   ListTodo,
 } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   useSurveys,
   useSurvey,
@@ -241,8 +242,8 @@ export default function SurveysPage() {
           title="Company eNPS Score"
           value={analytics?.enps_score !== undefined ? `${analytics.enps_score > 0 ? '+' : ''}${analytics.enps_score}` : '+42'}
           icon={TrendingUp}
-          iconColor={analytics?.enps_score && analytics.enps_score > 30 ? 'text-emerald-600' : 'text-blue-600'}
-          iconBg={analytics?.enps_score && analytics.enps_score > 30 ? 'bg-emerald-50' : 'bg-blue-50'}
+          iconColor={analytics?.enps_score && analytics.enps_score > 30 ? 'text-emerald-600' : 'text-primary'}
+          iconBg={analytics?.enps_score && analytics.enps_score > 30 ? 'bg-emerald-50' : 'bg-primary/10'}
         />
         <KPITile
           title="Active Surveys"
@@ -255,15 +256,15 @@ export default function SurveysPage() {
           title="Responses Collected"
           value={analytics?.total_responses || 0}
           icon={Users}
-          iconColor="text-purple-600"
-          iconBg="bg-purple-50"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
         <KPITile
           title="Action Plans Resolved"
           value={`${analytics?.completed_action_items || 0} / ${analytics?.total_action_items || 0}`}
           icon={CheckCircle2}
-          iconColor="text-teal-600"
-          iconBg="bg-teal-50"
+          iconColor="text-info-foreground"
+          iconBg="bg-info-surface"
         />
       </div>
 
@@ -396,13 +397,13 @@ export default function SurveysPage() {
           ) : !surveyResults ? (
             <div className="p-8 text-center text-muted-foreground">No data available.</div>
           ) : !surveyResults.threshold_met ? (
-            <div className="border border-amber-200 bg-amber-50/50 rounded-xl p-8 text-center space-y-3">
-              <AlertCircle className="w-10 h-10 text-amber-600 mx-auto" />
-              <div className="font-semibold text-amber-900 text-lg">Privacy Threshold Protection Active</div>
-              <p className="text-sm text-amber-800 max-w-md mx-auto">
+            <div className="border border-warning/30 bg-warning-surface/50 rounded-xl p-8 text-center space-y-3">
+              <AlertCircle className="w-10 h-10 text-warning-foreground mx-auto" />
+              <div className="font-semibold text-warning-foreground text-lg">Privacy Threshold Protection Active</div>
+              <p className="text-sm text-warning-foreground max-w-md mx-auto">
                 {surveyResults.message}
               </p>
-              <div className="text-xs text-amber-700 font-medium">
+              <div className="text-xs text-warning-foreground font-medium">
                 Current: {surveyResults.total_responses} / {surveyResults.survey.min_responses_for_results} required responses
               </div>
             </div>
@@ -450,9 +451,9 @@ export default function SurveysPage() {
                             <div className="font-bold text-emerald-800 text-lg">{q.promoters_pct}%</div>
                             <div className="text-emerald-700 font-medium">Promoters (9-10)</div>
                           </div>
-                          <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                            <div className="font-bold text-slate-800 text-lg">{q.passives_pct}%</div>
-                            <div className="text-slate-600 font-medium">Passives (7-8)</div>
+                          <div className="p-2.5 rounded-lg bg-muted border border-border">
+                            <div className="font-bold text-foreground text-lg">{q.passives_pct}%</div>
+                            <div className="text-muted-foreground font-medium">Passives (7-8)</div>
                           </div>
                           <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200">
                             <div className="font-bold text-rose-800 text-lg">{q.detractors_pct}%</div>
@@ -495,50 +496,50 @@ export default function SurveysPage() {
         <div className="space-y-4">
           <div className="border rounded-lg bg-card overflow-hidden">
             <div className="p-4 border-b font-medium">Leadership Follow-Up Action Commitments</div>
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 border-b">
-                <tr>
-                  <th className="px-4 py-3 text-left font-medium">Action Commitment</th>
-                  <th className="px-4 py-3 text-left font-medium">Department</th>
-                  <th className="px-4 py-3 text-left font-medium">Assigned Lead</th>
-                  <th className="px-4 py-3 text-left font-medium">Due Date</th>
-                  <th className="px-4 py-3 text-left font-medium">Status</th>
-                  <th className="px-4 py-3 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead>Action Commitment</TableHead>
+                  <TableHead>Department</TableHead>
+                  <TableHead>Assigned Lead</TableHead>
+                  <TableHead>Due Date</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {actionItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                  <TableRow className="erp-table-row">
+                    <TableCell colSpan={6} className="text-center text-muted-foreground">
                       No follow-up action items created yet.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   actionItems.map((item) => (
-                    <tr key={item.id} className="hover:bg-muted/30">
-                      <td className="px-4 py-3">
+                    <TableRow key={item.id} className="erp-table-row">
+                      <TableCell>
                         <div className="font-medium">{item.title}</div>
                         {item.description && (
                           <div className="text-xs text-muted-foreground line-clamp-1">{item.description}</div>
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">{item.department || 'All Company'}</td>
-                      <td className="px-4 py-3 font-medium text-xs">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{item.department || 'All Company'}</TableCell>
+                      <TableCell className="font-medium text-xs">
                         {item.first_name ? `${item.first_name} ${item.last_name}` : 'Unassigned'}
-                      </td>
-                      <td className="px-4 py-3 text-xs">{item.due_date || '-'}</td>
-                      <td className="px-4 py-3">
+                      </TableCell>
+                      <TableCell className="text-xs">{item.due_date || '-'}</TableCell>
+                      <TableCell>
                         <span
                           className={`px-2 py-0.5 rounded-full text-xs border font-medium ${
                             item.status === 'completed'
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-amber-50 text-amber-700 border-amber-200'
+                              : 'bg-warning-surface text-warning-foreground border-warning/30'
                           }`}
                         >
                           {item.status.toUpperCase()}
                         </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
+                      </TableCell>
+                      <TableCell className="text-right">
                         {canManage && (
                           <Button
                             variant="ghost"
@@ -548,12 +549,12 @@ export default function SurveysPage() {
                             {item.status === 'completed' ? 'Reopen' : 'Mark Done'}
                           </Button>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}

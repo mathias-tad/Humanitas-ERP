@@ -27,9 +27,9 @@ const TABS: { value: LeadStatus | 'open' | 'all'; label: string }[] = [
   { value: 'open', label: 'Open' }, { value: 'new', label: 'New' }, { value: 'contacted', label: 'Contacted' },
   { value: 'qualified', label: 'Qualified' }, { value: 'converted', label: 'Converted' }, { value: 'lost', label: 'Lost' }, { value: 'all', label: 'All' },
 ];
-const STATUS_STYLE: Record<LeadStatus, string> = {
-  new: 'bg-sky-100 text-sky-800', contacted: 'bg-indigo-100 text-indigo-800', qualified: 'bg-emerald-100 text-emerald-800',
-  converted: 'bg-slate-100 text-slate-700', lost: 'bg-red-100 text-red-800',
+const STATUS_VARIANT: Record<LeadStatus, 'info-surface' | 'default' | 'success-surface' | 'secondary' | 'destructive-surface'> = {
+  new: 'info-surface', contacted: 'default', qualified: 'success-surface',
+  converted: 'secondary', lost: 'destructive-surface',
 };
 
 /** CRM -> Leads (CRM 1.1): capture, assign, qualify and convert. */
@@ -101,7 +101,7 @@ export default function LeadsPage() {
       </Tabs>
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Lead</TableHead><TableHead>Who</TableHead><TableHead>Status</TableHead><TableHead>Source</TableHead>
               <TableHead>Owner</TableHead><TableHead className="text-right">Expected</TableHead><TableHead>Next step</TableHead><TableHead>Last contact</TableHead>
@@ -111,22 +111,22 @@ export default function LeadsPage() {
             {leads.rows.map((l) => {
               const overdue = l.next_activity_at && new Date(l.next_activity_at) < new Date();
               return (
-                <TableRow key={l.id} className="cursor-pointer" tabIndex={0} onClick={() => openLead(l.id)} onKeyDown={(e) => e.key === 'Enter' && openLead(l.id)}>
+                <TableRow key={l.id} className="erp-table-row cursor-pointer" tabIndex={0} onClick={() => openLead(l.id)} onKeyDown={(e) => e.key === 'Enter' && openLead(l.id)}>
                   <TableCell>
                     <div className="font-medium">{l.title} {!l.is_active && <Badge variant="outline">Archived</Badge>}</div>
                     <div className="text-xs text-muted-foreground">{l.code}{l.city ? ` · ${l.city}` : ''}</div>
                   </TableCell>
                   <TableCell><div>{leadWho(l)}</div><div className="text-xs text-muted-foreground">{l.phone ?? l.mobile ?? l.email ?? ''}</div></TableCell>
-                  <TableCell><span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLE[l.status]}`}>{LEAD_STATUS_LABEL[l.status]}</span></TableCell>
+                  <TableCell><Badge variant={STATUS_VARIANT[l.status]}>{LEAD_STATUS_LABEL[l.status]}</Badge></TableCell>
                   <TableCell className="text-sm">{l.source_name ?? '—'}</TableCell>
                   <TableCell className="text-sm">{l.owner_name ?? <span className="text-muted-foreground">Unassigned</span>}</TableCell>
                   <TableCell className="text-right tabular-nums">{l.expected_revenue ? formatMoney(l.expected_revenue) : '—'}</TableCell>
                   <TableCell className="text-xs">
                     {l.next_activity_at ? (
                       <span className={`flex items-center gap-1 ${overdue ? 'text-destructive' : ''}`}><CalendarClock className="h-3 w-3" />{new Date(l.next_activity_at).toLocaleDateString()}</span>
-                    ) : (l.status !== 'converted' && l.status !== 'lost' ? <span className="text-amber-700">None planned</span> : '—')}
+                    ) : (l.status !== 'converted' && l.status !== 'lost' ? <span className="text-warning-foreground">None planned</span> : '—')}
                   </TableCell>
-                  <TableCell className={`text-xs ${l.status !== 'converted' && l.status !== 'lost' && isStale(l.last_contact_at) ? 'text-amber-700' : ''}`}
+                  <TableCell className={`text-xs ${l.status !== 'converted' && l.status !== 'lost' && isStale(l.last_contact_at) ? 'text-warning-foreground' : ''}`}
                     title={l.contact_count ? `${l.contact_count} contacts` : undefined}>
                     {lastContactText(l.last_contact_at, l.last_contact_channel)}
                   </TableCell>

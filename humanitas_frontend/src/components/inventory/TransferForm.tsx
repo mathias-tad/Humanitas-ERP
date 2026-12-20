@@ -374,7 +374,7 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
             <DeliveryProofPanel proof={detail.proof} />
             {!finished && detail.availability && detail.availability.status !== 'not_applicable' && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <Badge variant="outline" className={detail.availability.status === 'available' ? 'border-emerald-500 text-emerald-700' : detail.availability.status === 'partial' ? 'border-amber-500 text-amber-700' : 'text-muted-foreground'}>
+                <Badge variant="outline" className={detail.availability.status === 'available' ? 'border-emerald-500 text-emerald-700' : detail.availability.status === 'partial' ? 'border-warning text-warning-foreground' : 'text-muted-foreground'}>
                   {AVAILABILITY_LABELS[detail.availability.status]} · {detail.availability.reserved} / {detail.availability.quantity}
                 </Badge>
                 {hasPermission('edit_transfers') && detail.availability.status !== 'available' && (
@@ -434,7 +434,7 @@ export function TransferForm({ mode, id, initial, onSaved, onCancel }: EntityFor
                       </TableCell>
                       <TableCell className="w-px whitespace-nowrap text-right">
                         {!finished && lineNeedsLots(m) && hasPermission('edit_transfers') && (
-                          <Button type="button" size="sm" variant="ghost" className="text-amber-700"
+                          <Button type="button" size="sm" variant="ghost" className="text-warning-foreground"
                             onClick={() => setLotLine({ id: m.id, product_name: m.product_name, quantity: m.quantity, tracking: m.tracking ?? 'lot' })}>
                             <Tag className="mr-1 h-3.5 w-3.5" /> {m.tracking === 'serial' ? 'Serials' : 'Lots'}
                           </Button>

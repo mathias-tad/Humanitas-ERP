@@ -145,7 +145,7 @@ export function OvertimeMonitor() {
   if (!user || (!canView && !isAdmin)) {
     return (
       <div className="p-8 text-center text-muted-foreground border rounded-lg bg-card">
-        <ShieldAlert className="w-12 h-12 mx-auto text-amber-500 mb-2 opacity-80" />
+        <ShieldAlert className="w-12 h-12 mx-auto text-warning-foreground mb-2 opacity-80" />
         <h3 className="font-semibold text-lg text-foreground">Access Restricted</h3>
         <p className="text-sm">You do not have permission to view the Real-Time Overtime Monitor.</p>
         <p className="text-xs text-muted-foreground mt-1">Required permissions: <code>view_overtime_workers</code></p>
@@ -167,7 +167,7 @@ export function OvertimeMonitor() {
             </Badge>
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2.5">
-            <Zap className="h-7 w-7 text-amber-500 fill-amber-500/20" />
+            <Zap className="h-7 w-7 text-warning-foreground fill-amber-500/20" />
             Real-Time Overtime & Active Shift Monitor
           </h2>
           <p className="text-sm text-muted-foreground mt-1">
@@ -203,35 +203,35 @@ export function OvertimeMonitor() {
       </div>
 
       {/* Operational Policy & Menu Guidance Card */}
-      <Card className="border-amber-200/60 dark:border-amber-900/40 bg-amber-50/30 dark:bg-amber-950/10">
+      <Card className="border-warning/7 bg-warning-surface/30">
         <CardHeader className="pb-3 flex flex-row items-center justify-between">
           <div className="flex items-center gap-2">
-            <Info className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-            <CardTitle className="text-base text-amber-900 dark:text-amber-200">
+            <Info className="h-5 w-5 text-warning-foreground" />
+            <CardTitle className="text-base text-warning-foreground">
               Operational Guide & Overtime Policy Governance
             </CardTitle>
           </div>
           <Button
             variant="ghost"
             size="sm"
-            className="text-xs text-amber-700 dark:text-amber-300 hover:bg-amber-100/50"
+            className="text-xs text-warning-foreground hover:bg-warning-surface/50"
             onClick={() => setShowPolicyGuide(!showPolicyGuide)}
           >
             {showPolicyGuide ? "Hide Guide" : "Show Guide"}
           </Button>
         </CardHeader>
         {showPolicyGuide && (
-          <CardContent className="pt-0 text-xs sm:text-sm text-amber-950/80 dark:text-amber-100/80 space-y-2">
+          <CardContent className="pt-0 text-xs sm:text-sm text-warning-foreground/80 space-y-2">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-              <div className="p-2.5 rounded-md bg-background/60 border border-amber-200/50 dark:border-amber-900/30 space-y-1">
+              <div className="p-2.5 rounded-md bg-background/60 border border-warning/4 space-y-1">
                 <p className="font-semibold text-foreground flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5 text-amber-600" /> Menu Location & Accessibility
+                  <Clock className="h-3.5 w-3.5 text-warning-foreground" /> Menu Location & Accessibility
                 </p>
                 <p className="text-muted-foreground text-xs leading-relaxed">
                   Located in the left Contextual Dock under <strong>Time & Attendance → Live OT Monitor</strong>, and directly linked from the Attendance Command Center top action toolbar and tabs.
                 </p>
               </div>
-              <div className="p-2.5 rounded-md bg-background/60 border border-amber-200/50 dark:border-amber-900/30 space-y-1">
+              <div className="p-2.5 rounded-md bg-background/60 border border-warning/4 space-y-1">
                 <p className="font-semibold text-foreground flex items-center gap-1.5">
                   <LogOut className="h-3.5 w-3.5 text-rose-600" /> Supervisory Manual Shift Closure
                 </p>
@@ -239,15 +239,15 @@ export function OvertimeMonitor() {
                   Supervisors with <code>force_clockout</code> permission can manually close active overdue sessions, explicitly deciding whether extra elapsed hours should be credited as Overtime or closed with 0 OT.
                 </p>
               </div>
-              <div className="p-2.5 rounded-md bg-background/60 border border-amber-200/50 dark:border-amber-900/30 space-y-1">
+              <div className="p-2.5 rounded-md bg-background/60 border border-warning/4 space-y-1">
                 <p className="font-semibold text-foreground flex items-center gap-1.5">
-                  <AlertTriangle className="h-3.5 w-3.5 text-amber-600" /> Midnight Auto-Close Safeguard
+                  <AlertTriangle className="h-3.5 w-3.5 text-warning-foreground" /> Midnight Auto-Close Safeguard
                 </p>
                 <p className="text-muted-foreground text-xs leading-relaxed">
                   Any day shift remaining open at <strong>00:00 (Midnight)</strong> is automatically closed with strictly <strong>0 Overtime credited</strong>. Pre-midnight warnings fire at 23:15 for employees and supervisors.
                 </p>
               </div>
-              <div className="p-2.5 rounded-md bg-background/60 border border-amber-200/50 dark:border-amber-900/30 space-y-1">
+              <div className="p-2.5 rounded-md bg-background/60 border border-warning/4 space-y-1">
                 <p className="font-semibold text-foreground flex items-center gap-1.5">
                   <CalendarClock className="h-3.5 w-3.5 text-primary" /> VET & VTO Policy Recommendation
                 </p>
@@ -268,11 +268,11 @@ export function OvertimeMonitor() {
 
       {/* Pending Overtime Approvals from Offline Sync Reconciliation */}
       {pendingOtWorkers.length > 0 && (
-        <Card className="border-amber-300 dark:border-amber-800 bg-amber-50/20 dark:bg-amber-950/10">
+        <Card className="border-warning/40 bg-warning-surface/20">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-2 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                <div className="p-2 rounded-lg bg-warning/10 text-warning-foreground">
                   <ShieldAlert className="h-5 w-5" />
                 </div>
                 <div>
@@ -284,14 +284,14 @@ export function OvertimeMonitor() {
                   </CardDescription>
                 </div>
               </div>
-              <Badge variant="outline" className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300">
+              <Badge variant="outline" className="bg-warning-surface text-warning-foreground border-warning/40">
                 Action Required
               </Badge>
             </div>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Employee</TableHead>
                   <TableHead>Shift Date</TableHead>
@@ -302,7 +302,7 @@ export function OvertimeMonitor() {
               </TableHeader>
               <TableBody>
                 {pendingOtWorkers.map((rec: any) => (
-                  <TableRow key={rec.id}>
+                  <TableRow key={rec.id} className="erp-table-row">
                     <TableCell>
                       <div className="font-medium text-foreground">{rec.first_name} {rec.last_name}</div>
                       <div className="text-xs text-muted-foreground">{rec.department_name || "General"}</div>
@@ -313,7 +313,7 @@ export function OvertimeMonitor() {
                       {rec.actual_out ? new Date(rec.actual_out).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--:--"}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="secondary" className="font-semibold text-amber-700 bg-amber-100/80 dark:bg-amber-950 dark:text-amber-300">
+                      <Badge variant="secondary" className="font-semibold text-warning-foreground bg-warning-surface/80">
                         +{rec.pending_overtime_hours || 0} hrs OT
                       </Badge>
                     </TableCell>
@@ -335,7 +335,7 @@ export function OvertimeMonitor() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-8 text-xs text-slate-600 hover:bg-slate-100 dark:text-slate-400"
+                          className="h-8 text-xs text-muted-foreground hover:bg-muted dark:text-muted-foreground"
                           disabled={decideOtMutation.isPending}
                           onClick={() => {
                             decideOtMutation.mutate({ recordId: rec.id, grantOvertime: false }, {
@@ -361,7 +361,7 @@ export function OvertimeMonitor() {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <Clock className="w-5 h-5 text-amber-500" />
+                <Clock className="w-5 h-5 text-warning-foreground" />
                 Current Active Overtime Workers ({workers.length})
               </CardTitle>
               <CardDescription>
@@ -369,7 +369,7 @@ export function OvertimeMonitor() {
               </CardDescription>
             </div>
             {workers.length > 0 && (
-              <Badge variant="outline" className="border-amber-500 text-amber-600 bg-amber-50 font-mono text-xs">
+              <Badge variant="outline" className="border-warning text-warning-foreground bg-warning-surface font-mono text-xs">
                 {workers.length} {workers.length === 1 ? "Employee" : "Employees"} Active
               </Badge>
             )}
@@ -407,7 +407,7 @@ export function OvertimeMonitor() {
           ) : (
             <div className="border rounded-md overflow-x-auto">
               <Table>
-                <TableHeader>
+                <TableHeader className="erp-table-header">
                   <TableRow>
                     <TableHead>Employee</TableHead>
                     <TableHead>Shift</TableHead>
@@ -419,7 +419,7 @@ export function OvertimeMonitor() {
                 </TableHeader>
                 <TableBody>
                   {workers.map((w: OTWorker) => (
-                    <TableRow key={w.record_id}>
+                    <TableRow key={w.record_id} className="erp-table-row">
                       <TableCell>
                         <div className="flex flex-col">
                           <span className="font-medium text-foreground">{w.full_name}</span>
@@ -438,7 +438,7 @@ export function OvertimeMonitor() {
                         {new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="border-amber-500 text-amber-700 dark:text-amber-400 font-bold bg-amber-50 dark:bg-amber-950/40">
+                        <Badge variant="outline" className="border-warning text-warning-foreground font-bold bg-warning-surface">
                           +{formatDuration(w.estimated_ot_hours)}
                         </Badge>
                       </TableCell>
@@ -487,7 +487,7 @@ export function OvertimeMonitor() {
                   <span className="text-muted-foreground">Scheduled End:</span>
                   <span className="font-mono">{selectedWorker.scheduled_out?.substring(0, 5)}</span>
                 </div>
-                <div className="flex justify-between font-semibold text-amber-700 dark:text-amber-400">
+                <div className="flex justify-between font-semibold text-warning-foreground">
                   <span>Elapsed Extra Time:</span>
                   <span>+{formatDuration(selectedWorker.estimated_ot_hours)}</span>
                 </div>
@@ -503,7 +503,7 @@ export function OvertimeMonitor() {
                     onClick={() => setGrantOvertime(true)}
                     className={`p-3 rounded-lg border cursor-pointer transition-all ${
                       grantOvertime
-                        ? "border-amber-500 bg-amber-500/10 text-amber-900 dark:text-amber-200 ring-1 ring-amber-500"
+                        ? "border-warning bg-warning/10 text-warning-foreground ring-1 ring-warning"
                         : "border-border hover:bg-muted/40"
                     }`}
                   >
@@ -512,7 +512,7 @@ export function OvertimeMonitor() {
                         type="radio"
                         checked={grantOvertime}
                         onChange={() => setGrantOvertime(true)}
-                        className="text-amber-600"
+                        className="text-warning-foreground"
                       />
                       <span>Approve & Grant Overtime Credit</span>
                     </div>

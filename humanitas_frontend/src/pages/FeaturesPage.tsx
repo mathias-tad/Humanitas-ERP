@@ -41,6 +41,44 @@ import { Boxes as FeatureBoxesIcon, Command as FeatureCommandIcon } from "lucide
 import { useAuth } from "@/context/AuthContext";
 import { ModeToggle } from "@/components/mode-toggle";
 import { useState } from "react";
+import { getModuleIconPath } from "@/lib/moduleIcons";
+
+const FEATURE_ICON_MAP: Record<string, string> = {
+    accounting: "accounting",
+    products: "products",
+    inventory: "inventory",
+    purchasing: "purchasing",
+    sales_crm: "sales",
+    pos: "pos",
+    fleet: "fleet",
+    agriculture: "agriculture",
+    biometrics: "hrms",
+    scheduling: "hrms",
+    workforce_flex: "hrms",
+    recruitment: "onboarding",
+    document_vault: "documents",
+    onboarding: "onboarding",
+    attendance_command: "hrms",
+    assets: "fixed_assets",
+    payroll: "hrms",
+    expenses: "expenses",
+    benefits: "benefits",
+    pms: "pms",
+    reviews: "reviews",
+    training_lms: "training",
+    surveys: "surveys",
+    grievances: "grievances",
+    ai: "ai",
+    productivity: "system",
+    delegation_acting: "approvals",
+    unified_calendar: "hrms",
+    approvals: "approvals",
+    messaging: "communications",
+    developer_api: "developer_api",
+    import_export: "import_export",
+    security: "system",
+    mobile: "system",
+};
 
 export default function FeaturesPage() {
     const navigate = useNavigate();
@@ -881,8 +919,20 @@ export default function FeaturesPage() {
                         >
                             <div>
                                 <div className="flex items-center justify-between mb-4">
-                                    <div className="p-3 bg-muted rounded-xl group-hover:scale-110 transition-transform">
-                                        {item.icon}
+                                    <div className="rounded-xl group-hover:scale-110 transition-transform overflow-hidden">
+                                        {getModuleIconPath(FEATURE_ICON_MAP[item.id] || item.id) ? (
+                                            <img
+                                                src={getModuleIconPath(FEATURE_ICON_MAP[item.id] || item.id)!}
+                                                alt=""
+                                                width={48}
+                                                height={48}
+                                                loading="lazy"
+                                                decoding="async"
+                                                className="rounded-xl"
+                                            />
+                                        ) : (
+                                            <div className="p-3 bg-muted">{item.icon}</div>
+                                        )}
                                     </div>
                                     <Badge variant="outline" className={`text-xs ${item.badgeColor}`}>
                                         {item.badge}

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/hrms_summary_model.dart';
 import '../providers/hrms_reports_provider.dart';
@@ -50,23 +50,23 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.lock_outline, size: 54, color: AppColors.textSecondaryLight),
-                const SizedBox(height: 16),
+                Icon(Icons.lock_outline, size: 54, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                SizedBox(height: 16),
                 Text(
                   'Access Denied',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.bold,
                     fontSize: 18,
-                    color: AppColors.textPrimaryLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Text(
                   'You do not have permission to view HRMS executive reports.',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.inter(
                     fontSize: 14,
-                    color: AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -123,12 +123,12 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
                     : Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.error.withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.error.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           'Failed to load metrics: $err',
-                          style: GoogleFonts.inter(color: AppColors.error, fontSize: 12),
+                          style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error, fontSize: 12),
                         ),
                       ),
               ),
@@ -140,7 +140,7 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.borderLight),
+                  border: Border.all(color: Theme.of(context).colorScheme.outline),
                 ),
                 child: Row(
                   children: [
@@ -163,7 +163,7 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
                                 fontWeight: FontWeight.bold,
                                 color: _selectedTab == 0
                                     ? Colors.white
-                                    : AppColors.textSecondaryLight,
+                                    : Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -189,7 +189,7 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
                                 fontWeight: FontWeight.bold,
                                 color: _selectedTab == 1
                                     ? Colors.white
-                                    : AppColors.textSecondaryLight,
+                                    : Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -227,7 +227,7 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
                             widget.initialHeadcount!.byTenure))
                     : Text(
                         'Failed to load breakdown: $err',
-                        style: GoogleFonts.inter(color: AppColors.error, fontSize: 12),
+                        style: GoogleFonts.inter(color: Theme.of(context).colorScheme.error, fontSize: 12),
                       ),
               ),
             ],
@@ -303,7 +303,7 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderLight),
+        border: Border.all(color: Theme.of(context).colorScheme.outline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -316,27 +316,27 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondaryLight,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
               Icon(icon, size: 18, color: color),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Text(
             value,
             style: GoogleFonts.inter(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimaryLight,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: 4),
           Text(
             subtitle,
             style: GoogleFonts.inter(
               fontSize: 10,
-              color: AppColors.textSecondaryLight,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -351,7 +351,7 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
           padding: const EdgeInsets.all(24.0),
           child: Text(
             'No department records found',
-            style: GoogleFonts.inter(color: AppColors.textSecondaryLight, fontSize: 13),
+            style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
           ),
         ),
       );
@@ -366,7 +366,7 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.borderLight),
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -376,7 +376,7 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
                 style: GoogleFonts.inter(
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
-                  color: AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               Container(
@@ -413,17 +413,17 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
           style: GoogleFonts.inter(
             fontWeight: FontWeight.bold,
             fontSize: 14,
-            color: AppColors.textPrimaryLight,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         ...genderList.map((g) => Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.borderLight),
+                border: Border.all(color: Theme.of(context).colorScheme.outline),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -440,29 +440,29 @@ class _HrReportsScreenState extends ConsumerState<HrReportsScreen> {
                     style: GoogleFonts.inter(
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
-                      color: AppColors.textPrimaryLight,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ],
               ),
             )),
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
         Text(
           'Tenure Distribution',
           style: GoogleFonts.inter(
             fontWeight: FontWeight.bold,
             fontSize: 14,
-            color: AppColors.textPrimaryLight,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         ...tenureList.map((t) => Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.borderLight),
+                border: Border.all(color: Theme.of(context).colorScheme.outline),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

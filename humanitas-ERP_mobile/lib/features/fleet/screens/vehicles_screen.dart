@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/fleet_models.dart';
 import '../providers/fleet_providers.dart';
@@ -37,7 +37,6 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
     final auth = ref.watch(authProvider);
     final canCreate = auth.hasPermission(FleetPerm.createVehicles);
     final pagerState = ref.watch(vehiclePagesProvider(_query));
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -54,7 +53,7 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
                 suffixIcon: _search.isNotEmpty
                     ? IconButton(
                         tooltip: 'Clear search',
-                        icon: const Icon(Icons.clear, size: 18),
+                        icon: Icon(Icons.clear, size: 18),
                         onPressed: () {
                           _searchController.clear();
                           setState(() => _search = '');
@@ -63,7 +62,7 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
                     : null,
                 isDense: true,
                 filled: true,
-                fillColor: isDark ? AppColors.surfaceDark : Colors.grey.shade100,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
               ),
@@ -102,7 +101,7 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
                   selected: _statusFilter == 'archived',
                   onSelected: (s) => setState(() => _statusFilter = s ? 'archived' : null),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 for (final pt in ['diesel', 'petrol', 'electric', 'hybrid', 'plugin_hybrid', 'cng_lpg']) ...[
                   _FilterChip(
                     label: powertrainLabels[pt] ?? pt,
@@ -119,14 +118,14 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
           // ── Vehicle list ──
           Expanded(
             child: pagerState.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                      Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
                       const SizedBox(height: 12),
                       Text('Could not load vehicles', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
                       const SizedBox(height: 4),
@@ -146,7 +145,7 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.local_shipping_outlined, size: 64, color: Colors.grey.shade400),
+                        Icon(Icons.local_shipping_outlined, size: 64, color: Theme.of(context).colorScheme.outlineVariant),
                         const SizedBox(height: 12),
                         Text('No vehicles found', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600)),
                       ],
@@ -182,7 +181,7 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
         children: [
           Text(
             'Showing ${page.items.length} of ${page.total}',
-            style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+            style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           if (page.hasMore) ...[
             const SizedBox(height: 8),
@@ -203,7 +202,6 @@ class _VehicleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: InkWell(
@@ -221,7 +219,7 @@ class _VehicleCard extends StatelessWidget {
                   Icon(
                     Icons.local_shipping,
                     size: 20,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -233,16 +231,16 @@ class _VehicleCard extends StatelessWidget {
                   _StatusChip(status: vehicle.status, label: vehicle.statusLabel),
                 ],
               ),
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               if (vehicle.displayName.isNotEmpty)
                 Text(
                   vehicle.displayName,
                   style: GoogleFonts.inter(
                     fontSize: 13,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Wrap(
                 spacing: 8,
                 runSpacing: 4,
@@ -255,10 +253,10 @@ class _VehicleCard extends StatelessWidget {
                     _InfoBadge(label: vehicle.driverName!, icon: Icons.person, color: Theme.of(context).colorScheme.primary),
                 ],
               ),
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Text(
                 '${vehicle.currentOdometerKm.toStringAsFixed(0)} km',
-                style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -277,8 +275,8 @@ class _StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = switch (status) {
       'active' => AppColors.success,
-      'archived' => Colors.grey,
-      _ => Colors.grey,
+      'archived' => Theme.of(context).colorScheme.onSurfaceVariant,
+      _ => Theme.of(context).colorScheme.onSurfaceVariant,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

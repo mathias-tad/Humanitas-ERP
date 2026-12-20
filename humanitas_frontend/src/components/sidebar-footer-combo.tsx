@@ -130,12 +130,12 @@ export function FooterCombobox({ collapsed = false }: FooterComboboxProps) {
                 My Profile
               </CommandItem>
               <CommandItem onSelect={handleDelegations} className="cursor-pointer">
-                <Shield className="mr-2 h-4 w-4 text-indigo-500" />
+                <Shield className="mr-2 h-4 w-4 text-primary" />
                 Delegations
               </CommandItem>
               <CommandItem
                 onSelect={handleLogout}
-                className="cursor-pointer text-red-600 hover:text-red-700"
+                className="cursor-pointer text-destructive hover:text-destructive"
               >
                 <LogOut className="mr-2 h-4 w-4" />
                 Log out

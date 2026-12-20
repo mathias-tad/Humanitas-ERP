@@ -78,7 +78,7 @@ export default function BatchesPage() {
       </div>
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Batch</TableHead>
               <TableHead>Warehouse</TableHead>
@@ -91,7 +91,7 @@ export default function BatchesPage() {
           </TableHeader>
           <TableBody>
             {list.rows.map((b) => (
-              <TableRow key={b.id} className="cursor-pointer" onClick={() => navigate(`/inventory/batch-transfers/${b.id}`)}>
+              <TableRow key={b.id} className="erp-table-row cursor-pointer" onClick={() => navigate(`/inventory/batch-transfers/${b.id}`)}>
                 <TableCell className="font-medium">
                   {b.kind === 'wave' ? <Waves className="mr-1 inline h-3.5 w-3.5 text-muted-foreground" /> : <Layers className="mr-1 inline h-3.5 w-3.5 text-muted-foreground" />}
                   {b.name}
@@ -175,7 +175,7 @@ function NewBatchDialog({ open, onClose, onCreated }: { open: boolean; onClose: 
         </div>
         <div className="max-h-80 overflow-y-auto rounded border">
           <Table>
-            <TableHeader>
+            <TableHeader className="erp-table-header">
               <TableRow>
                 <TableHead className="w-8" />
                 <TableHead>Transfer</TableHead>
@@ -187,7 +187,7 @@ function NewBatchDialog({ open, onClose, onCreated }: { open: boolean; onClose: 
             </TableHeader>
             <TableBody>
               {rows.map((r) => (
-                <TableRow key={r.id} className="cursor-pointer" onClick={() => toggle(r.id)}>
+                <TableRow key={r.id} className="erp-table-row cursor-pointer" onClick={() => toggle(r.id)}>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <Checkbox aria-label={`Select ${r.name}`} checked={picked.has(r.id)} onCheckedChange={() => toggle(r.id)} />
                   </TableCell>

@@ -10,7 +10,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/api/api_constants.dart';
 import '../../../core/models/conversation_model.dart';
 import '../../../core/models/chat_message_model.dart';
@@ -239,15 +238,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   // ── Attachment picker ─────────────────────────────────────────────
 
-  void _showAttachmentPicker() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  void _showAttachmentPicker(BuildContext context) {
+    final pickerColorScheme = Theme.of(context).colorScheme;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         margin: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1A2433) : Colors.white,
+          color: pickerColorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(20),
         ),
         child: SafeArea(
@@ -259,7 +258,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 Container(
                   width: 36, height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.4),
+                    color: pickerColorScheme.outlineVariant,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -438,6 +437,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _showSnack(String msg) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
     );
@@ -473,12 +473,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   // ── Delete confirmation dialogs ────────────────────────────────────
 
-  void _showDeleteDialog(ChatMessageModel msg) {
+  void _showDeleteDialog(BuildContext context, ChatMessageModel msg) {
     Navigator.pop(context); // Close action sheet
-    _confirmDeleteIds([msg.id]);
+    _confirmDeleteIds(context, [msg.id]);
   }
 
-  void _confirmDeleteIds(List<String> ids) {
+  void _confirmDeleteIds(BuildContext context, List<String> ids) {
     if (ids.isEmpty) return;
     final otherName = widget.conversation.displayName;
 
@@ -568,13 +568,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   void _showMessageActions(BuildContext context, ChatMessageModel msg) {
     final isMe = msg.senderId == _currentUserId;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
+      shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -613,7 +612,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             if (!msg.isDeleted)
               _ActionTile(Icons.delete_rounded, 'Delete',
                   isDestructive: true,
-                  onTap: () => _showDeleteDialog(msg)),
+                  onTap: () => _showDeleteDialog(context, msg)),
             _ActionTile(Icons.select_all_rounded, 'Select', onTap: () {
               Navigator.pop(context);
               setState(() {
@@ -651,7 +650,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     ));
   }
 
-  void _showEmojiPicker() {
+  void _showEmojiPicker(BuildContext context) {
     final emojis = [
       '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '😊', '😇',
       '🙂', '🙃', '😉', '😌', '😍', '🥰', '😘', '😗', '😙', '😚',
@@ -665,11 +664,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       '🔥', '✨', '🌟', '💫', '🎉', '🎊', '🎁', '🎈', '🏆', '🎯',
     ];
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     showModalBottomSheet(
       context: context,
-      backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => Container(
         height: 280,
@@ -722,13 +719,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final messagesAsync = ref.watch(activeChatMessagesProvider(widget.conversation.id));
     final conv = widget.conversation;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0E1621) : const Color(0xFFEFEFEF),
-      appBar: _buildAppBar(isDark, conv),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: _buildAppBar(conv),
       body: Column(
         children: [
           const GlobalVoicePlayerBanner(),
@@ -738,18 +734,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               error: (e, _) => Center(child: Text('Error: $e')),
               data: (messages) {
                 WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
-                return _buildMessageList(messages, isDark);
+                return _buildMessageList(messages);
               },
             ),
           ),
-          if (_isSelecting) _buildSelectionBar(isDark),
-          if (!_isSelecting) _buildInputArea(isDark, conv),
+          if (_isSelecting) _buildSelectionBar(),
+          if (!_isSelecting) _buildInputArea(conv),
         ],
       ),
     );
   }
 
-  PreferredSizeWidget _buildAppBar(bool isDark, ConversationModel conv) {
+  PreferredSizeWidget _buildAppBar(ConversationModel conv) {
     if (_isSelecting) {
       return AppBar(
         backgroundColor: Theme.of(context).colorScheme.primary,
@@ -761,18 +757,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         title: Text('${_selectedIds.length} selected',
             style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: Colors.black)),
         actions: [
-          IconButton(tooltip: 'Forward', icon: const Icon(Icons.forward_rounded, color: Colors.black), onPressed: _forwardSelected),
+          IconButton(tooltip: 'Forward', icon: const Icon(Icons.forward_rounded, color: Colors.black), onPressed: () => _forwardSelected()),
           IconButton(
             tooltip: 'Delete',
             icon: const Icon(Icons.delete_rounded, color: Colors.black),
-            onPressed: () => _confirmDeleteIds(List<String>.from(_selectedIds)),
+            onPressed: () => _confirmDeleteIds(context, List<String>.from(_selectedIds)),
           ),
         ],
       );
     }
 
     return AppBar(
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       elevation: 0,
       titleSpacing: 0,
       leading: IconButton(
@@ -800,7 +796,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             _SmallAvatar(conv: conv, onTap: conv.isDirect
                 ? null
                 : () => _showFullScreenGroupAvatar(context, conv)),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -813,7 +809,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         : '${conv.memberCount} members · tap to view info',
                     style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -846,7 +842,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     ));
   }
 
-  Widget _buildMessageList(List<ChatMessageModel> messages, bool isDark) {
+  Widget _buildMessageList(List<ChatMessageModel> messages) {
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -901,10 +897,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  Widget _buildSelectionBar(bool isDark) {
+  Widget _buildSelectionBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+      color: Theme.of(context).colorScheme.surfaceContainer,
       child: Row(
         children: [
           Text('${_selectedIds.length} selected',
@@ -913,23 +909,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           TextButton.icon(
             icon: const Icon(Icons.forward_rounded, size: 18),
             label: const Text('Forward'),
-            onPressed: _forwardSelected,
+            onPressed: () => _forwardSelected(),
           ),
           TextButton.icon(
-            icon: const Icon(Icons.delete_rounded, size: 18, color: AppColors.error),
-            label: const Text('Delete', style: TextStyle(color: AppColors.error)),
-            onPressed: () => _confirmDeleteIds(List<String>.from(_selectedIds)),
+            icon: Icon(Icons.delete_rounded, size: 18, color: Theme.of(context).colorScheme.error),
+            label: Text('Delete', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            onPressed: () => _confirmDeleteIds(context, List<String>.from(_selectedIds)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildInputArea(bool isDark, ConversationModel conv) {
+  Widget _buildInputArea(ConversationModel conv) {
     final canSend = conv.canSendMessages;
 
     return Container(
-      color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+      color: Theme.of(context).colorScheme.surfaceContainer,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -946,18 +942,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               file: _pendingAttachmentFile!,
               name: _pendingAttachmentName ?? 'Attachment',
               type: _pendingAttachmentType ?? 'file',
-              isDark: isDark,
               onRemove: _clearPendingAttachment,
             ),
           if (_replyingTo != null) _ReplyBanner(
             message: _replyingTo!,
             onCancel: _cancelCompose,
-            isDark: isDark,
           ),
           if (_editingMessage != null) _EditBanner(
             message: _editingMessage!,
             onCancel: _cancelCompose,
-            isDark: isDark,
           ),
           if (!canSend)
             Padding(
@@ -969,7 +962,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                     fontSize: 13,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             )
           else
@@ -977,17 +970,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 child: _isRecording
-                    ? _buildRecordingBar(isDark)
+                    ? _buildRecordingBar()
                     : Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
                             child: Container(
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF1E2C3A) : Colors.white,
+                                color: Theme.of(context).colorScheme.surfaceContainer,
                                 borderRadius: BorderRadius.circular(24),
                                 border: Border.all(
-                                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                                  color: Theme.of(context).colorScheme.outline,
                                 ),
                               ),
                               child: Row(
@@ -997,9 +990,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                     tooltip: 'Insert an emoji',
                                     icon: Icon(
                                       Icons.sentiment_satisfied_alt_rounded,
-                                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                                     ),
-                                    onPressed: _showEmojiPicker,
+                                    onPressed: () => _showEmojiPicker(context),
                                   ),
                                   Expanded(
                                     child: TextField(
@@ -1013,7 +1006,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                             ? 'Add a caption...'
                                             : (_editingMessage != null ? 'Edit message...' : 'Message'),
                                         hintStyle: GoogleFonts.inter(
-                                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                                             fontSize: 14),
                                         border: InputBorder.none,
                                         contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -1027,9 +1020,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                       Icons.attach_file_rounded,
                                       color: _pendingAttachmentFile != null
                                           ? Theme.of(context).colorScheme.primary
-                                          : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                                          : (Theme.of(context).colorScheme.onSurfaceVariant),
                                     ),
-                                    onPressed: _showAttachmentPicker,
+                                    onPressed: () => _showAttachmentPicker(context),
                                   ),
                                 ],
                               ),
@@ -1044,14 +1037,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               return AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
                                 decoration: BoxDecoration(
-                                  color: canSendNow ? Theme.of(context).colorScheme.primary : (isDark ? const Color(0xFF1E2C3A) : Colors.grey.shade300),
+                                  color: canSendNow ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.surfaceContainerHighest,
                                   shape: BoxShape.circle,
                                 ),
                                 child: IconButton(
                                   tooltip: 'Send or record a voice message',
                                   icon: Icon(
                                     canSendNow ? (_editingMessage != null ? Icons.check_rounded : Icons.send_rounded) : Icons.mic_rounded,
-                                    color: canSendNow ? Colors.black : (isDark ? Colors.white54 : Colors.grey),
+                                    color: canSendNow ? Colors.black : Theme.of(context).colorScheme.onSurfaceVariant,
                                     size: 20,
                                   ),
                                   onPressed: canSendNow ? _sendMessage : _startRecording,
@@ -1068,11 +1061,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  Widget _buildRecordingBar(bool isDark) {
+  Widget _buildRecordingBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2C3A) : Colors.white,
+        color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: Colors.red.withValues(alpha: 0.4)),
       ),
@@ -1092,8 +1085,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ),
           const Spacer(),
           Text('Release/Tap to send',
-              style: GoogleFonts.inter(fontSize: 12, color: isDark ? Colors.white54 : Colors.black45)),
-          const SizedBox(width: 12),
+              style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          SizedBox(width: 12),
           Container(
             decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle),
             child: IconButton(
@@ -1139,7 +1132,7 @@ class _PersonalDeleteDialogState extends State<_PersonalDeleteDialog> {
           Text(widget.count > 1
               ? 'Are you sure you want to delete these messages?'
               : 'Are you sure you want to delete this message?'),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           CheckboxListTile(
             value: _alsoDeleteForOther,
             onChanged: (val) => setState(() => _alsoDeleteForOther = val ?? false),
@@ -1331,13 +1324,12 @@ class _MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final msg = message;
 
     final bgColor = isMe
         ? Theme.of(context).colorScheme.primary
-        : (isDark ? const Color(0xFF182533) : Colors.white);
-    final textColor = isMe ? Colors.black87 : (isDark ? Colors.white : Colors.black87);
+        : Theme.of(context).colorScheme.surfaceContainer;
+    final textColor = isMe ? Colors.black87 : Theme.of(context).colorScheme.onSurface;
 
     final Map<String, int> reactionCounts = {};
     for (final r in msg.reactions) {
@@ -1386,7 +1378,7 @@ class _MessageBubble extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.forward_rounded, size: 13, color: isMe ? Colors.black54 : Theme.of(context).colorScheme.primary),
-                            const SizedBox(width: 4),
+                            SizedBox(width: 4),
                             Text('Forwarded',
                                 style: GoogleFonts.inter(
                                     fontSize: 11,
@@ -1405,13 +1397,13 @@ class _MessageBubble extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.block_rounded, size: 14, color: isMe ? Colors.black38 : Colors.grey),
-                          const SizedBox(width: 4),
+                          Icon(Icons.block_rounded, size: 14, color: isMe ? Colors.black38 : Theme.of(context).colorScheme.onSurfaceVariant),
+                          SizedBox(width: 4),
                           Text('This message was deleted',
                               style: GoogleFonts.inter(
                                   fontSize: 13,
                                   fontStyle: FontStyle.italic,
-                                  color: isMe ? Colors.black38 : Colors.grey)),
+                                  color: isMe ? Colors.black38 : Theme.of(context).colorScheme.onSurfaceVariant)),
                         ],
                       )
                     else if (isVoice)
@@ -1426,7 +1418,7 @@ class _MessageBubble extends StatelessWidget {
                       _AnimatedEmojiMessage(text: msg.content)
                     else
                       Text(msg.content, style: GoogleFonts.inter(fontSize: 14, color: textColor)),
-                    const SizedBox(height: 4),
+                    SizedBox(height: 4),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1435,11 +1427,11 @@ class _MessageBubble extends StatelessWidget {
                               style: GoogleFonts.inter(
                                   fontSize: 10,
                                   fontStyle: FontStyle.italic,
-                                  color: isMe ? Colors.black45 : Colors.grey)),
+                                  color: isMe ? Colors.black45 : Theme.of(context).colorScheme.onSurfaceVariant)),
                         Text(msg.timeFormatted,
                             style: GoogleFonts.inter(
                                 fontSize: 10,
-                                color: isMe ? Colors.black45 : Colors.grey)),
+                                color: isMe ? Colors.black45 : Theme.of(context).colorScheme.onSurfaceVariant)),
                         if (isMe) ...[
                           const SizedBox(width: 4),
                           Icon(
@@ -1461,10 +1453,10 @@ class _MessageBubble extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF2A3A4A) : Colors.white,
+                      color: Theme.of(context).colorScheme.surfaceContainer,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                          color: isDark ? AppColors.borderDark : Colors.grey.shade200),
+                          color: Theme.of(context).colorScheme.outlineVariant),
                       boxShadow: [
                         BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 4)
                       ],
@@ -1573,7 +1565,7 @@ class _VoiceMessageBubble extends ConsumerWidget {
                     thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                     overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
                     activeTrackColor: isMe ? Colors.black87 : Theme.of(context).colorScheme.primary,
-                    inactiveTrackColor: isMe ? Colors.black26 : Colors.grey.shade300,
+                    inactiveTrackColor: isMe ? Colors.black26 : Theme.of(context).dividerColor,
                     thumbColor: isMe ? Colors.black87 : Theme.of(context).colorScheme.primary,
                   ),
                   child: Slider(
@@ -1600,7 +1592,7 @@ class _VoiceMessageBubble extends ConsumerWidget {
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: isMe ? Colors.black54 : Colors.grey.shade700,
+                  color: isMe ? Colors.black54 : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -1684,7 +1676,7 @@ class _ReplyPreview extends StatelessWidget {
             Text(_formatReplyContent(replyTo.content, replyTo.messageType),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(fontSize: 12, color: isMe ? Colors.black54 : Colors.grey.shade600)),
+                style: GoogleFonts.inter(fontSize: 12, color: isMe ? Colors.black54 : Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
         ),
       ),
@@ -1697,8 +1689,7 @@ class _ReplyPreview extends StatelessWidget {
 class _ReplyBanner extends StatelessWidget {
   final ChatMessageModel message;
   final VoidCallback onCancel;
-  final bool isDark;
-  const _ReplyBanner({required this.message, required this.onCancel, required this.isDark});
+  const _ReplyBanner({required this.message, required this.onCancel});
 
   @override
   Widget build(BuildContext context) {
@@ -1735,8 +1726,7 @@ class _ReplyBanner extends StatelessWidget {
 class _EditBanner extends StatelessWidget {
   final ChatMessageModel message;
   final VoidCallback onCancel;
-  final bool isDark;
-  const _EditBanner({required this.message, required this.onCancel, required this.isDark});
+  const _EditBanner({required this.message, required this.onCancel});
 
   @override
   Widget build(BuildContext context) {
@@ -1780,19 +1770,18 @@ class _DateLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Center(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
-            color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.08),
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(label,
               style: GoogleFonts.inter(
-                  fontSize: 12, color: isDark ? Colors.white70 : Colors.black54)),
+                  fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ),
       ),
     );
@@ -1835,11 +1824,11 @@ class _ActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, color: isDestructive ? AppColors.error : null),
+      leading: Icon(icon, color: isDestructive ? Theme.of(context).colorScheme.error : null),
       title: Text(label,
           style: GoogleFonts.inter(
               fontWeight: FontWeight.w500,
-              color: isDestructive ? AppColors.error : null)),
+              color: isDestructive ? Theme.of(context).colorScheme.error : null)),
       onTap: onTap,
     );
   }
@@ -1862,12 +1851,11 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
   @override
   Widget build(BuildContext context) {
     final conversationsAsync = ref.watch(conversationsProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.75,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
@@ -1877,7 +1865,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
             height: 4,
             margin: const EdgeInsets.only(top: 10, bottom: 8),
             decoration: BoxDecoration(
-              color: Colors.grey.shade400,
+              color: Theme.of(context).colorScheme.outlineVariant,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -1908,9 +1896,9 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
               onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
               decoration: InputDecoration(
                 hintText: 'Search chats...',
-                prefixIcon: const Icon(Icons.search, size: 20),
+                prefixIcon: Icon(Icons.search, size: 20),
                 filled: true,
-                fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                 contentPadding: const EdgeInsets.symmetric(vertical: 8),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -1958,7 +1946,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
                       ),
                       subtitle: Text(
                         conv.isGroup ? 'Group' : 'Personal Chat',
-                        style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                        style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                       secondary: CircleAvatar(
                         backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
@@ -2056,14 +2044,12 @@ class _AttachmentPreviewBar extends StatelessWidget {
   final File file;
   final String name;
   final String type;
-  final bool isDark;
   final VoidCallback onRemove;
 
   const _AttachmentPreviewBar({
     required this.file,
     required this.name,
     required this.type,
-    required this.isDark,
     required this.onRemove,
   });
 
@@ -2072,10 +2058,10 @@ class _AttachmentPreviewBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1A2433) : Colors.grey.shade100,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         border: Border(
           top: BorderSide(
-            color: isDark ? AppColors.borderDark : AppColors.borderLight,
+            color: Theme.of(context).colorScheme.outline,
           ),
         ),
       ),
@@ -2097,7 +2083,7 @@ class _AttachmentPreviewBar extends StatelessWidget {
                     ),
                   ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2114,7 +2100,7 @@ class _AttachmentPreviewBar extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                       fontSize: 12,
-                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -2123,7 +2109,7 @@ class _AttachmentPreviewBar extends StatelessWidget {
             tooltip: 'Remove',
             icon: Icon(Icons.close_rounded,
                 size: 20,
-                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
             onPressed: onRemove,
           ),
         ],
@@ -2172,13 +2158,13 @@ class _ImageMessageBubble extends StatelessWidget {
               placeholder: (ctx, url) => Container(
                 width: 220,
                 height: 180,
-                color: Colors.grey.withValues(alpha: 0.2),
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
               ),
               errorWidget: (ctx, url, err) => Container(
                 width: 220,
                 height: 180,
-                color: Colors.grey.withValues(alpha: 0.2),
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 child: const Icon(Icons.broken_image_rounded, size: 40),
               ),
             ),

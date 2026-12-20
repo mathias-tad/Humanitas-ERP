@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/task_model.dart';
 import '../providers/pms_provider.dart';
 import 'log_time_screen.dart';
@@ -24,11 +24,11 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
     'done': 'Done',
   };
 
-  Color _priorityColor(String priority) {
+  Color _priorityColor(BuildContext context, ColorScheme colorScheme, String priority) {
     switch (priority.toLowerCase()) {
       case 'urgent':
       case 'high':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       case 'medium':
         return AppColors.warning;
       default:
@@ -55,7 +55,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(e.toString().replaceAll('Exception: ', '')),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -66,21 +66,21 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final taskAsync = ref.watch(_taskDetailProvider(widget.taskId));
     final historyAsync = ref.watch(_taskHistoryProvider(widget.taskId));
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Task Detail'),
       ),
       body: taskAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, color: AppColors.error, size: 48),
+              Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 48),
               const SizedBox(height: 12),
               Text(e.toString().replaceAll('Exception: ', ''),
                   textAlign: TextAlign.center, style: GoogleFonts.inter(fontSize: 14)),
@@ -112,7 +112,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: _priorityColor(task.priority).withValues(alpha: 0.12),
+                              color: _priorityColor(context, colorScheme, task.priority).withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -120,7 +120,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: _priorityColor(task.priority),
+                                color: _priorityColor(context, colorScheme, task.priority),
                               ),
                             ),
                           ),
@@ -138,12 +138,12 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                         style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold),
                       ),
                       if (task.description != null && task.description!.isNotEmpty) ...[
-                        const SizedBox(height: 10),
+                        SizedBox(height: 10),
                         Text(
                           task.description!,
                           style: GoogleFonts.inter(
                             fontSize: 14,
-                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -165,7 +165,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                       Text('Task Status', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 10),
                       if (_isUpdating)
-                        const Center(child: CircularProgressIndicator())
+                        Center(child: CircularProgressIndicator())
                       else
                         Wrap(
                           spacing: 8,
@@ -241,7 +241,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   icon: const Icon(Icons.add_alarm_rounded),
-                  label: const Text('Log Worked Hours'),
+                  label: Text('Log Worked Hours'),
                   style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.secondary, foregroundColor: Colors.white),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
@@ -257,11 +257,11 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
               const SizedBox(height: 12),
 
               historyAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Text('Could not load history', style: GoogleFonts.inter(color: Colors.grey)),
+                loading: () => Center(child: CircularProgressIndicator()),
+                error: (e, _) => Text('Could not load history', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 data: (history) {
                   if (history.isEmpty) {
-                    return Text('No changes recorded yet', style: GoogleFonts.inter(fontSize: 13, color: Colors.grey));
+                    return Text('No changes recorded yet', style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant));
                   }
                   return ListView.builder(
                     shrinkWrap: true,
@@ -287,7 +287,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                                   if (item['created_at'] != null)
                                     Text(
                                       item['created_at'].toString(),
-                                      style: GoogleFonts.inter(fontSize: 11, color: Colors.grey),
+                                      style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                     ),
                                 ],
                               ),
@@ -336,18 +336,18 @@ class _InfoTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.withValues(alpha: 0.15)),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: highlight ? Theme.of(context).colorScheme.primary : Colors.grey[500]),
-          const SizedBox(width: 10),
+          Icon(icon, size: 20, color: highlight ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant),
+          SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[500])),
-                const SizedBox(height: 2),
+                Text(label, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                SizedBox(height: 2),
                 Text(
                   value,
                   style: GoogleFonts.inter(

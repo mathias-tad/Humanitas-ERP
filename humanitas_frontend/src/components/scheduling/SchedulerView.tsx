@@ -429,7 +429,7 @@ export function SchedulerView() {
                                         <div className="font-medium mb-1 text-muted-foreground">{format(stat.date, 'EEE d')}</div>
                                         <div className="space-y-1">
                                             <div className="flex justify-between">
-                                                <span className="text-gray-500">Day Offs:</span>
+                                                <span className="text-muted-foreground">Day Offs:</span>
                                                 <span className="font-bold">{stat.dayOffs}</span>
                                             </div>
                                             {Object.entries(stat.shifts).map(([shift, count]) => (
@@ -502,7 +502,7 @@ export function SchedulerView() {
                                         return (
                                             <TableCell
                                                 key={day.toString()}
-                                                className={`p-1 border-l transition-colors ${isToday ? 'bg-muted/20' : ''} ${isLocked ? 'cursor-not-allowed opacity-60 bg-gray-50/50' : 'cursor-pointer hover:bg-muted/50'}`}
+                                                className={`p-1 border-l transition-colors ${isToday ? 'bg-muted/20' : ''} ${isLocked ? 'cursor-not-allowed opacity-60 bg-muted/30' : 'cursor-pointer hover:bg-muted/50'}`}
                                                 onClick={() => !isLocked && handleCellClick(user, day)}
                                             >
                                                 {schedule ? (
@@ -511,7 +511,7 @@ export function SchedulerView() {
                                                             <TooltipProvider>
                                                                 <Tooltip>
                                                                     <TooltipTrigger asChild>
-                                                                        <div className={`h-full min-h-[50px] rounded bg-purple-100 dark:bg-purple-900/20 flex items-center justify-center text-xs text-purple-700 dark:text-purple-400 font-medium ${isLocked ? 'grayscale' : ''} cursor-help`}>
+                                                                        <div className={`h-full min-h-[50px] rounded bg-primary/10 dark:bg-primary/20 flex items-center justify-center text-xs text-primary font-medium ${isLocked ? 'grayscale' : ''} cursor-help`}>
                                                                             OFF
                                                                         </div>
                                                                     </TooltipTrigger>
@@ -522,13 +522,13 @@ export function SchedulerView() {
                                                                 </Tooltip>
                                                             </TooltipProvider>
                                                         ) : (
-                                                            <div className={`h-full min-h-[50px] rounded bg-gray-100 dark:bg-gray-800/50 flex items-center justify-center text-xs text-gray-500 dark:text-gray-400 font-medium ${isLocked ? 'grayscale' : ''}`}>
+                                                            <div className={`h-full min-h-[50px] rounded bg-muted flex items-center justify-center text-xs text-muted-foreground font-medium ${isLocked ? 'grayscale' : ''}`}>
                                                                 OFF
                                                             </div>
                                                         )
                                                     ) : (
                                                         <div
-                                                            className={`h-full min-h-[50px] p-2 rounded flex flex-col justify-center text-xs border-l-4 ${schedule.is_override ? 'ring-1 ring-orange-200' : ''} ${isLocked ? 'grayscale filter brightness-95' : ''}`}
+                                                            className={`h-full min-h-[50px] p-2 rounded flex flex-col justify-center text-xs border-l-4 ${schedule.is_override ? 'ring-1 ring-warning/30' : ''} ${isLocked ? 'grayscale filter brightness-95' : ''}`}
                                                             style={{
                                                                 backgroundColor: schedule.shift?.color ? `${schedule.shift.color}15` : 'var(--accent)',
                                                                 borderLeftColor: schedule.shift?.color || 'var(--primary)'
@@ -544,21 +544,21 @@ export function SchedulerView() {
                                                                     className="mt-1 flex flex-col cursor-help"
                                                                     title={`Modified by: ${schedule.updated_by_name || 'Unknown'}\nWhen: ${schedule.updated_at ? new Date(schedule.updated_at).toLocaleString() : 'Unknown'}\nReason: ${schedule.note || 'No reason provided'}`}
                                                                 >
-                                                                    <span className="text-[10px] text-orange-600 font-medium">Modified</span>
+                                                                    <span className="text-[10px] text-warning-foreground font-medium">Modified</span>
                                                                     {schedule.updated_by_name && (
                                                                         <span className="text-[9px] text-muted-foreground truncate">by {schedule.updated_by_name}</span>
                                                                     )}
                                                                 </div>
                                                             )}
                                                             {schedule.has_attendance && (
-                                                                <div className="mt-1 text-[10px] text-green-600 font-medium flex items-center gap-1">
+                                                                <div className="mt-1 text-[10px] text-success-foreground font-medium flex items-center gap-1">
                                                                     <span>✓ Worked</span>
                                                                 </div>
                                                             )}
                                                         </div>
                                                     )
                                                 ) : (
-                                                    <div className={`h-full min-h-[50px] flex items-center justify-center text-xs text-gray-300 ${isLocked ? 'bg-gray-50/50' : ''}`}>
+                                                    <div className={`h-full min-h-[50px] flex items-center justify-center text-xs text-muted-foreground/40 ${isLocked ? 'bg-muted/30' : ''}`}>
                                                         {isLocked ? '🔒' : '-'}
                                                     </div>
                                                 )}
@@ -587,7 +587,7 @@ export function SchedulerView() {
                             <input
                                 type="checkbox"
                                 id="isDayOff"
-                                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                                className="h-4 w-4 rounded border-input text-primary focus:ring-primary"
                                 checked={assignmentForm.is_day_off}
                                 onChange={(e) => setAssignmentForm({ ...assignmentForm, is_day_off: e.target.checked })}
                             />
@@ -734,7 +734,7 @@ export function SchedulerView() {
                                 <input
                                     type="checkbox"
                                     id="auto_rotate_dayoff"
-                                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                                    className="h-4 w-4 rounded border-input text-primary focus:ring-primary"
                                     checked={patternForm.auto_rotate_dayoff}
                                     onChange={(e) => setPatternForm({ ...patternForm, auto_rotate_dayoff: e.target.checked })}
                                 />
@@ -750,8 +750,8 @@ export function SchedulerView() {
                                             className={`
                                             cursor-pointer px-3 py-1.5 rounded-md border text-sm transition-colors select-none
                                             ${patternForm.day_off_days.includes(index)
-                                                    ? 'bg-purple-600 text-white border-purple-600 font-medium'
-                                                    : 'bg-white hover:bg-gray-50 border-gray-200 text-gray-700'}
+                                                    ? 'bg-primary text-white border-primary font-medium'
+                                                    : 'bg-card hover:bg-muted/50 border-border text-foreground'}
                                         `}
                                             onClick={() => {
                                                 const current = patternForm.day_off_days;

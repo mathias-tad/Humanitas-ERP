@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/fleet_models.dart';
 import '../providers/fleet_providers.dart';
@@ -53,13 +53,13 @@ class MaintenanceScreen extends ConsumerWidget {
         data: (page) {
           final plans = page.items;
           if (plans.isEmpty) {
-            return const Center(
+            return Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.build_circle_outlined, size: 64, color: Colors.grey),
+                  Icon(Icons.build_circle_outlined, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   SizedBox(height: 12),
-                  Text('No maintenance plans', style: TextStyle(color: Colors.grey)),
+                  Text('No maintenance plans', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ],
               ),
             );
@@ -77,7 +77,7 @@ class MaintenanceScreen extends ConsumerWidget {
                       children: [
                         Text(
                           'Showing ${plans.length} of ${page.total}',
-                          style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                          style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                         if (page.hasMore) ...[
                           const SizedBox(height: 8),
@@ -140,19 +140,19 @@ class _PlanCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.15),
+                      color: Theme.of(context).colorScheme.error.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       'DUE',
-                      style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.error),
+                      style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.error),
                     ),
                   ),
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: _statusColor(plan.status).withValues(alpha: 0.15),
+                    color: _statusColor(context, plan.status).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -160,7 +160,7 @@ class _PlanCard extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      color: _statusColor(plan.status),
+                      color: _statusColor(context, plan.status),
                     ),
                   ),
                 ),
@@ -179,13 +179,13 @@ class _PlanCard extends StatelessWidget {
                   _TriggerInfo(icon: Icons.timer, text: 'Every ${NumberFormat('#,##0').format(plan.triggerHours)} hours'),
               ],
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Row(
               children: [
-                Text('Last service: ', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
+                Text('Last service: ', style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 Text(dateStr, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500)),
-                const SizedBox(width: 16),
-                Text('at ', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
+                SizedBox(width: 16),
+                Text('at ', style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 Text('$kmStr km', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500)),
               ],
             ),
@@ -195,12 +195,12 @@ class _PlanCard extends StatelessWidget {
     );
   }
 
-  Color _statusColor(String s) => switch (s) {
-        'overdue' || 'due_today' => AppColors.error,
+  Color _statusColor(BuildContext context, String s) => switch (s) {
+        'overdue' || 'due_today' => Theme.of(context).colorScheme.error,
         'due_soon' => AppColors.warning,
         'on_track' => AppColors.success,
-        'never_serviced' => Colors.grey,
-        _ => Colors.grey,
+        'never_serviced' => Theme.of(context).colorScheme.onSurfaceVariant,
+        _ => Theme.of(context).colorScheme.onSurfaceVariant,
       };
 }
 
@@ -214,9 +214,9 @@ class _TriggerInfo extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: Colors.grey[500]),
-        const SizedBox(width: 4),
-        Text(text, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[700])),
+        Icon(icon, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        SizedBox(width: 4),
+        Text(text, style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
     );
   }
@@ -248,6 +248,7 @@ class _AddServiceLogFormState extends State<_AddServiceLogForm> {
   Future<void> _submit() async {
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     final nav = Navigator.of(context);
     try {
       await widget.ref.read(fleetRepositoryProvider).createServiceLog({
@@ -262,7 +263,7 @@ class _AddServiceLogFormState extends State<_AddServiceLogForm> {
       widget.ref.read(maintenancePlanPagesProvider(widget.vehicleId).notifier).refresh();
       nav.pop();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: errorColor));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -301,7 +302,7 @@ class _AddServiceLogFormState extends State<_AddServiceLogForm> {
               decoration: const InputDecoration(labelText: 'Notes', border: OutlineInputBorder()),
               maxLines: 3,
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(

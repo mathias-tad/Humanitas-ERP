@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/providers.dart';
 
 class DirectChatRequestsScreen extends ConsumerStatefulWidget {
@@ -173,7 +172,6 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final pending = _requests.where((r) => r['status'] == 'pending').toList();
 
     return Scaffold(
@@ -184,7 +182,7 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
         ),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -194,7 +192,7 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                     borderRadius: BorderRadius.circular(16),
                     side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                   ),
-                  color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                  color: Theme.of(context).colorScheme.surfaceContainer,
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
@@ -217,10 +215,10 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                             ),
                           ],
                         ),
-                        const SizedBox(height: 6),
+                        SizedBox(height: 6),
                         Text(
                           'Allow all employees to message you directly without needing AI triage or prior approval.',
-                          style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                          style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -234,7 +232,7 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                     borderRadius: BorderRadius.circular(16),
                     side: BorderSide(color: Colors.blue.withValues(alpha: 0.3)),
                   ),
-                  color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                  color: Theme.of(context).colorScheme.surfaceContainer,
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Row(
@@ -256,10 +254,10 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                                 'Expose to Specific Employee',
                                 style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold),
                               ),
-                              const SizedBox(height: 2),
+                              SizedBox(height: 2),
                               Text(
                                 'Proactively whitelist a colleague with a timed or permanent duration.',
-                                style: GoogleFonts.inter(fontSize: 11, color: Colors.grey),
+                                style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                               ),
                             ],
                           ),
@@ -292,22 +290,22 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 if (_activeGrants.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: isDark ? AppColors.surfaceDark : Colors.grey.shade100,
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.info_outline_rounded, size: 18, color: Colors.grey),
-                        const SizedBox(width: 10),
+                        Icon(Icons.info_outline_rounded, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'No specific colleagues currently whitelisted. Use the button above to grant proactive access.',
-                            style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                            style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                         ),
                       ],
@@ -344,10 +342,10 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(name, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold)),
-                                  const SizedBox(height: 2),
+                                  SizedBox(height: 2),
                                   Row(
                                     children: [
-                                      Text(role, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
+                                      Text(role, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                       const SizedBox(width: 8),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -402,11 +400,11 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                     child: Center(
                       child: Column(
                         children: [
-                          Icon(Icons.shield_outlined, size: 40, color: Colors.grey.withValues(alpha: 0.5)),
-                          const SizedBox(height: 10),
+                          Icon(Icons.shield_outlined, size: 40, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+                          SizedBox(height: 10),
                           Text(
                             'No pending requests',
-                            style: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
+                            style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -435,35 +433,35 @@ class _DirectChatRequestsScreenState extends ConsumerState<DirectChatRequestsScr
                                   backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                                   child: Text(name.isNotEmpty ? name[0] : 'U', style: const TextStyle(fontWeight: FontWeight.bold)),
                                 ),
-                                const SizedBox(width: 10),
+                                SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(name, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold)),
-                                      Text(role, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
+                                      Text(role, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                     ],
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 10),
+                            SizedBox(height: 10),
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: isDark ? Colors.black26 : Colors.grey.shade100,
+                                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text('"$reason"', style: GoogleFonts.inter(fontSize: 12, fontStyle: FontStyle.italic)),
                             ),
-                            const SizedBox(height: 12),
+                            SizedBox(height: 12),
                             Row(
                               children: [
-                                Text('Duration: ', style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
+                                Text('Duration: ', style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                 DropdownButton<String>(
                                   value: _selectedDurations[grantId] ?? '24h',
-                                  underline: const SizedBox(),
-                                  style: GoogleFonts.inter(fontSize: 12, color: isDark ? Colors.white : Colors.black87),
+                                  underline: SizedBox(),
+                                  style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurface),
                                   items: const [
                                     DropdownMenuItem(value: '1h', child: Text('1 Hour')),
                                     DropdownMenuItem(value: '24h', child: Text('24 Hours')),
@@ -579,13 +577,12 @@ class _GrantEmployeeModalState extends ConsumerState<_GrantEmployeeModal> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Container(
       padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
@@ -614,9 +611,9 @@ class _GrantEmployeeModalState extends ConsumerState<_GrantEmployeeModal> {
             onChanged: _fetchUsers,
             decoration: InputDecoration(
               hintText: 'Search colleague name or email...',
-              prefixIcon: const Icon(Icons.search_rounded),
+              prefixIcon: Icon(Icons.search_rounded),
               filled: true,
-              fillColor: isDark ? Colors.black26 : Colors.grey.shade100,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: BorderSide.none,
@@ -628,12 +625,12 @@ class _GrantEmployeeModalState extends ConsumerState<_GrantEmployeeModal> {
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 160),
             child: _isLoadingUsers
-                ? const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
+                ? Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
                 : _users.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(12),
-                          child: Text('No colleagues found', style: GoogleFonts.inter(color: Colors.grey, fontSize: 12)),
+                          child: Text('No colleagues found', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                         ),
                       )
                     : ListView.builder(
@@ -649,7 +646,7 @@ class _GrantEmployeeModalState extends ConsumerState<_GrantEmployeeModal> {
                             contentPadding: EdgeInsets.zero,
                             leading: CircleAvatar(
                               radius: 16,
-                              backgroundColor: isSelected ? Colors.blue : Colors.grey.shade300,
+                              backgroundColor: isSelected ? Colors.blue : Theme.of(context).dividerColor,
                               child: Text(
                                 name.isNotEmpty ? name[0] : 'U',
                                 style: TextStyle(
@@ -660,7 +657,7 @@ class _GrantEmployeeModalState extends ConsumerState<_GrantEmployeeModal> {
                               ),
                             ),
                             title: Text(name, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600)),
-                            subtitle: Text(role, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
+                            subtitle: Text(role, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                             trailing: isSelected
                                 ? const Icon(Icons.check_circle_rounded, color: Colors.blue, size: 20)
                                 : null,
@@ -690,14 +687,14 @@ class _GrantEmployeeModalState extends ConsumerState<_GrantEmployeeModal> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           TextField(
             controller: _noteCtrl,
             decoration: InputDecoration(
               labelText: 'Optional note / context',
               hintText: 'e.g., Working on quarterly review project',
               filled: true,
-              fillColor: isDark ? Colors.black26 : Colors.grey.shade100,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),

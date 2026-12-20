@@ -7,7 +7,7 @@ import '../services/voice_player_service.dart';
 class GlobalVoicePlayerBanner extends ConsumerWidget {
   const GlobalVoicePlayerBanner({super.key});
 
-  String _formatDuration(Duration d) {
+  String _formatDuration(BuildContext context, Duration d) {
     final minutes = d.inMinutes;
     final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
     return '$minutes:$seconds';
@@ -18,7 +18,6 @@ class GlobalVoicePlayerBanner extends ConsumerWidget {
     final voiceState = ref.watch(voicePlayerProvider);
     if (voiceState.activeMessageId == null) return const SizedBox.shrink();
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final notifier = ref.read(voicePlayerProvider.notifier);
 
     final current = voiceState.position;
@@ -28,7 +27,7 @@ class GlobalVoicePlayerBanner extends ConsumerWidget {
         : 0.0;
 
     return Container(
-      color: isDark ? const Color(0xFF1E2C3A) : const Color(0xFFE8F1FA),
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -71,16 +70,16 @@ class GlobalVoicePlayerBanner extends ConsumerWidget {
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : Colors.black87,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
-                        '${_formatDuration(current)} / ${_formatDuration(total)}',
+                        '${_formatDuration(context, current)} / ${_formatDuration(context, total)}',
                         style: GoogleFonts.inter(
                           fontSize: 11,
-                          color: isDark ? Colors.white60 : Colors.black54,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -90,8 +89,8 @@ class GlobalVoicePlayerBanner extends ConsumerWidget {
                 // Close button
                 IconButton(
                   tooltip: 'Close',
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  color: isDark ? Colors.white70 : Colors.black54,
+                  icon: Icon(Icons.close_rounded, size: 18),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   onPressed: () => notifier.stop(),
                 ),
               ],
@@ -105,7 +104,7 @@ class GlobalVoicePlayerBanner extends ConsumerWidget {
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 8),
               activeTrackColor: Theme.of(context).colorScheme.primary,
-              inactiveTrackColor: isDark ? Colors.white24 : Colors.black12,
+              inactiveTrackColor: Theme.of(context).colorScheme.outlineVariant,
               thumbColor: Theme.of(context).colorScheme.primary,
             ),
             child: Slider(

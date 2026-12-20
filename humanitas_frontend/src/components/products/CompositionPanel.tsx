@@ -86,7 +86,7 @@ export function CompositionPanel({ product }: { product: Product }) {
         <section aria-label="Kit components" className="space-y-2">
           {components.map((c, i) => (
             <div key={c.component_id} className="grid grid-cols-[1fr_6rem_6rem_auto] items-center gap-2 text-sm">
-              <span className="truncate">{c.name}{c.is_active === false && <span className="ml-1 text-xs text-amber-700">(archived)</span>}</span>
+              <span className="truncate">{c.name}{c.is_active === false && <span className="ml-1 text-xs text-warning-foreground">(archived)</span>}</span>
               <Input aria-label={`Quantity of ${c.name}`} inputMode="decimal" value={String(c.quantity)} disabled={!canEdit}
                 onChange={(e) => { setComponents((cs) => cs.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x))); touch(); }} />
               <span className="text-right tabular-nums text-muted-foreground">{((Number(c.sales_price) || 0) * (Number(c.quantity) || 0)).toFixed(2)}</span>

@@ -206,13 +206,13 @@ export function AdminPerDiemClaims() {
     const getStatusBadge = (status: string) => {
         switch (status) {
             case 'PENDING_USER_ACTION':
-                return <Badge variant="outline" className="text-gray-500">Wait User Action</Badge>;
+                return <Badge variant="outline" className="text-muted-foreground">Wait User Action</Badge>;
             case 'PENDING_RECEIPT':
-                return <Badge variant="outline" className="text-orange-500 border-orange-200">Wait Upload</Badge>;
+                return <Badge variant="outline" className="text-warning-foreground border-warning/30">Wait Upload</Badge>;
             case 'PENDING_REVIEW':
-                return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Pending Review</Badge>;
+                return <Badge variant="secondary" className="bg-warning-surface text-warning-foreground">Pending Review</Badge>;
             case 'APPROVED':
-                return <Badge className="bg-green-600 hover:bg-green-700">Approved</Badge>;
+                return <Badge className="bg-success hover:bg-success/90">Approved</Badge>;
             case 'REJECTED':
                 return <Badge variant="destructive">Rejected</Badge>;
             default:
@@ -261,7 +261,7 @@ export function AdminPerDiemClaims() {
                 </CardHeader>
                 <CardContent>
                     <Table>
-                        <TableHeader>
+                        <TableHeader className="erp-table-header">
                             <TableRow>
                                 <TableHead>Employee</TableHead>
                                 <TableHead>Period</TableHead>
@@ -273,7 +273,7 @@ export function AdminPerDiemClaims() {
                         </TableHeader>
                         <TableBody>
                             {claims.map((claim) => (
-                                <TableRow key={claim.id}>
+                                <TableRow key={claim.id} className="erp-table-row">
                                     <TableCell className="font-medium">{claim.user_name}</TableCell>
                                     <TableCell>{MONTHS.find(m => m.value === claim.month)?.label} {claim.year}</TableCell>
                                     <TableCell>{getStatusBadge(claim.status)}</TableCell>
@@ -281,15 +281,15 @@ export function AdminPerDiemClaims() {
                                         {claim.has_receipt ? (
                                             claim.receipt_file_url ? (
                                                 <div className="flex items-center gap-2">
-                                                    <a href={API_BASE_URL + claim.receipt_file_url} target="_blank" className="text-blue-600 hover:underline flex items-center text-xs">
+                                                    <a href={API_BASE_URL + claim.receipt_file_url} target="_blank" className="text-primary hover:underline flex items-center text-xs">
                                                         <FileText className="h-3 w-3 mr-1" /> View
                                                     </a>
-                                                    <span className="text-xs text-gray-500">
+                                                    <span className="text-xs text-muted-foreground">
                                                         ({claim.receipt_amount} ETB)
                                                     </span>
                                                 </div>
-                                            ) : <span className="text-xs text-orange-400">Not Uploaded</span>
-                                        ) : <span className="text-xs text-gray-400">N/A</span>}
+                                            ) : <span className="text-xs text-warning-foreground">Not Uploaded</span>
+                                        ) : <span className="text-xs text-muted-foreground">N/A</span>}
                                     </TableCell>
                                     <TableCell className="font-bold">
                                         {claim.calculated_amount ? `${Number(claim.calculated_amount).toFixed(2)}` : '—'}
@@ -303,7 +303,7 @@ export function AdminPerDiemClaims() {
                             ))}
                             {claims.length === 0 && !loading && (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="text-center py-8 text-gray-500">
+                                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                                         No claims found.
                                     </TableCell>
                                 </TableRow>
@@ -382,14 +382,14 @@ export function AdminPerDiemClaims() {
 
                         {reviewStatus === 'APPROVED' && reviewingClaim?.has_receipt && (
                             <div className="grid gap-2">
-                                <Label>Receipt Amount (ETB) {reviewingClaim.receipt_file_url && <a href={API_BASE_URL + reviewingClaim.receipt_file_url} target="_blank" className="text-xs text-blue-600 ml-2 underline">View Receipt</a>}</Label>
+                                <Label>Receipt Amount (ETB) {reviewingClaim.receipt_file_url && <a href={API_BASE_URL + reviewingClaim.receipt_file_url} target="_blank" className="text-xs text-primary ml-2 underline">View Receipt</a>}</Label>
                                 <Input
                                     type="number"
                                     value={approvedAmount}
                                     onChange={(e) => setApprovedAmount(e.target.value)}
                                     placeholder="Enter verified amount"
                                 />
-                                <p className="text-xs text-gray-500">Edit this if the receipt amount differs from user input.</p>
+                                <p className="text-xs text-muted-foreground">Edit this if the receipt amount differs from user input.</p>
                             </div>
                         )}
 

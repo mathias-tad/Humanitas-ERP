@@ -85,8 +85,8 @@ class _CreateChannelScreenState extends ConsumerState<CreateChannelScreen> {
             Center(
               child: CircleAvatar(
                 radius: 40,
-                backgroundColor: const Color(0xFF9C6FE4).withValues(alpha: 0.15),
-                child: const Icon(Icons.campaign_rounded, size: 40, color: Color(0xFF9C6FE4)),
+                backgroundColor: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.15),
+                child: Icon(Icons.campaign_rounded, size: 40, color: Theme.of(context).colorScheme.tertiary),
               ),
             ),
             const SizedBox(height: 24),
@@ -105,7 +105,7 @@ class _CreateChannelScreenState extends ConsumerState<CreateChannelScreen> {
                 prefixIcon: Icon(Icons.description_outlined),
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             SwitchListTile(
               title: Text('Only Admins Can Post', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
               subtitle: Text('Subscribers will only read messages', style: GoogleFonts.inter(fontSize: 12)),

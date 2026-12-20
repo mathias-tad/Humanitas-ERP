@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/contact_models.dart';
@@ -114,7 +113,7 @@ class _ContactList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: 96),
       itemCount: page.items.length + 1,
-      separatorBuilder: (_, _) => const Divider(height: 1),
+      separatorBuilder: (_, _) => Divider(height: 1),
       itemBuilder: (context, i) {
         if (i == page.items.length) {
           return Padding(
@@ -122,7 +121,7 @@ class _ContactList extends StatelessWidget {
             child: Center(
               child: page.hasMore
                   ? _AutoLoad(onLoadMore: onLoadMore, label: 'Loading more (${page.items.length} of ${page.total})…')
-                  : Text('${page.total} contact${page.total == 1 ? '' : 's'}', style: const TextStyle(color: AppColors.textSecondaryLight)),
+                  : Text('${page.total} contact${page.total == 1 ? '' : 's'}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ),
           );
         }

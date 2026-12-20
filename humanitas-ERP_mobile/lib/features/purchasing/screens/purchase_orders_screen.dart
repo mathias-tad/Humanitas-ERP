@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/printing/print_format.dart' show money;
 import '../../../core/providers/auth_provider.dart';
 import '../models/purchase_models.dart';
@@ -107,8 +106,8 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
           ),
           Expanded(
             child: pages.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(16), child: Text('$e', style: const TextStyle(color: AppColors.error)))),
+              loading: () => Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Padding(padding: EdgeInsets.all(16), child: Text('$e', style: TextStyle(color: Theme.of(context).colorScheme.error)))),
               data: (data) {
                 if (data.items.isEmpty) {
                   return Center(
@@ -152,9 +151,9 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text('${money(o.amountTotal)} ${o.currency}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                              Text('${money(o.amountTotal)} ${o.currency}', style: TextStyle(fontWeight: FontWeight.w600)),
                               Text(o.isLate() ? 'Late' : o.stateLabel,
-                                  style: TextStyle(fontSize: 11, color: o.isLate() ? AppColors.error : purchaseStateColor(o.state))),
+                                  style: TextStyle(fontSize: 11, color: o.isLate() ? Theme.of(context).colorScheme.error : purchaseStateColor(o.state))),
                             ],
                           ),
                           onTap: () => _open(o.id),
@@ -217,6 +216,7 @@ class _PurchaseOrderDetailScreenState extends ConsumerState<PurchaseOrderDetailS
     }
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       final d = await ref.read(purchasingRepositoryProvider).act(widget.id, action, reason: reason);
       messenger.showSnackBar(SnackBar(content: Text(switch (action) {
@@ -232,7 +232,7 @@ class _PurchaseOrderDetailScreenState extends ConsumerState<PurchaseOrderDetailS
       ref.invalidate(purchaseDetailProvider(widget.id));
       ref.invalidate(purchaseReceiptsProvider(widget.id));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: errorColor));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -258,12 +258,13 @@ class _PurchaseOrderDetailScreenState extends ConsumerState<PurchaseOrderDetailS
 
   Future<void> _print() async {
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       final data = await ref.read(purchasingRepositoryProvider).printData(widget.id);
       final bytes = await buildPurchaseOrderPdfBytes(data);
       await Printing.layoutPdf(onLayout: (_) async => bytes, name: '${data.order.row.name}.pdf');
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: errorColor));
     }
   }
 
@@ -277,8 +278,8 @@ class _PurchaseOrderDetailScreenState extends ConsumerState<PurchaseOrderDetailS
         actions: [IconButton(tooltip: 'Print or share as PDF', icon: const Icon(Icons.print_outlined), onPressed: detail.hasValue ? _print : null)],
       ),
       body: detail.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e', style: const TextStyle(color: AppColors.error))),
+        loading: () => Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('$e', style: TextStyle(color: Theme.of(context).colorScheme.error))),
         data: (d) {
           final o = d.row;
           final taxes = purchaseTaxTotals(d.lines);
@@ -305,8 +306,8 @@ class _PurchaseOrderDetailScreenState extends ConsumerState<PurchaseOrderDetailS
                       if (d.warehouseName != null) Text('Deliver to ${d.warehouseName}'),
                       if (o.buyerName != null) Text('Buyer ${o.buyerName}'),
                       if (o.origin != null) Text('Source ${o.origin}'),
-                      if (isPurchaseConfirmed(o.state) && o.receiptLabel.isNotEmpty) Text(o.receiptLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      if (o.state == 'cancel' && d.cancelReason != null) Text('Cancelled: ${d.cancelReason}', style: const TextStyle(color: AppColors.error)),
+                      if (isPurchaseConfirmed(o.state) && o.receiptLabel.isNotEmpty) Text(o.receiptLabel, style: TextStyle(fontWeight: FontWeight.w600)),
+                      if (o.state == 'cancel' && d.cancelReason != null) Text('Cancelled: ${d.cancelReason}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                     ]),
                   ),
                 ),
@@ -327,7 +328,7 @@ class _PurchaseOrderDetailScreenState extends ConsumerState<PurchaseOrderDetailS
                           : FilledButton(onPressed: _busy ? null : () => _act(a), child: Text(purchaseActionLabels[a] ?? a)),
                   ]),
                 ],
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 Text('Lines', style: Theme.of(context).textTheme.titleMedium),
                 for (final l in d.lines)
                   if (!l.isProduct)
@@ -361,11 +362,11 @@ class _PurchaseOrderDetailScreenState extends ConsumerState<PurchaseOrderDetailS
                 ),
                 if (isPurchaseConfirmed(o.state)) PurchaseBillsSection(orderId: widget.id),
                 if (showReceipts) ...[
-                  const SizedBox(height: 16),
+                  SizedBox(height: 16),
                   Text('Receipts', style: Theme.of(context).textTheme.titleMedium),
                   ref.watch(purchaseReceiptsProvider(widget.id)).when(
-                        loading: () => const LinearProgressIndicator(),
-                        error: (e, _) => Text('$e', style: const TextStyle(color: AppColors.error)),
+                        loading: () => LinearProgressIndicator(),
+                        error: (e, _) => Text('$e', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                         data: (rs) => rs.isEmpty
                             ? const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('No receipt yet.'))
                             : Column(children: [
@@ -382,7 +383,7 @@ class _PurchaseOrderDetailScreenState extends ConsumerState<PurchaseOrderDetailS
                       ),
                 ],
                 if (d.notes != null) ...[
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   Text('Notes', style: Theme.of(context).textTheme.titleSmall),
                   Text(d.notes!),
                 ],
@@ -483,7 +484,7 @@ class _NewPurchaseRequestScreenState extends ConsumerState<NewPurchaseRequestScr
       final o = await ref.read(purchasingRepositoryProvider).create(vendorId: _vendor!.id, lines: _lines, vendorReference: _reference.text);
       if (mounted) Navigator.of(context).pop(o.row.id);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'), backgroundColor: AppColors.error));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -585,8 +586,8 @@ class _SearchPickerState<T> extends State<_SearchPicker<T>> {
         child: FutureBuilder<List<T>>(
           future: _results,
           builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-            if (snap.hasError) return Center(child: Text('${snap.error}', style: const TextStyle(color: AppColors.error)));
+            if (snap.connectionState != ConnectionState.done) return Center(child: CircularProgressIndicator());
+            if (snap.hasError) return Center(child: Text('${snap.error}', style: TextStyle(color: Theme.of(context).colorScheme.error)));
             final items = snap.data ?? const [];
             if (items.isEmpty) return Center(child: Padding(padding: const EdgeInsets.all(16), child: Text(widget.empty, textAlign: TextAlign.center)));
             return ListView.builder(

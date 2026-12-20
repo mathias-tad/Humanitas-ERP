@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { getAuthHeaders } from '@/context/AuthContext';
 import { API_BASE_URL } from '@/config/api.config';
 import { BarChart2, Users, Mail, Bell, AlertCircle, ArrowLeft, Copy, Check, Webhook, Send } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
 
 const API = import.meta.env.VITE_API_URL || API_BASE_URL;
@@ -124,20 +125,20 @@ export default function NotificationReportsPage() {
         <div className="flex items-center gap-3">
           <Link
             to="/settings/notifications"
-            className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+            className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-surface-1 transition-colors"
             title="Back to Preferences"
           >
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Notification Reports</h1>
-            <p className="text-gray-500 text-sm">Delivery rates, preference distribution, and channel analytics</p>
+            <h1 className="text-2xl font-bold text-foreground">Notification Reports</h1>
+            <p className="text-muted-foreground text-sm">Delivery rates, preference distribution, and channel analytics</p>
           </div>
         </div>
         <select
           value={days}
           onChange={(e) => setDays(Number(e.target.value))}
-          className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+          className="border border-border rounded-lg px-3 py-1.5 text-sm bg-card shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
         >
           <option value={7}>Last 7 days</option>
           <option value={30}>Last 30 days</option>
@@ -152,39 +153,39 @@ export default function NotificationReportsPage() {
             label: 'Total Sent',
             value: totalSent,
             icon: Bell,
-            color: 'text-blue-600',
-            bg: 'bg-blue-50',
+            color: 'text-primary',
+            bg: 'bg-primary/10',
           },
           {
             label: 'Delivered',
             value: delivered,
             icon: BarChart2,
-            color: 'text-green-600',
-            bg: 'bg-green-50',
+            color: 'text-success-foreground',
+            bg: 'bg-success-surface',
           },
           {
             label: 'Failed',
             value: failed,
             icon: AlertCircle,
-            color: 'text-red-500',
-            bg: 'bg-red-50',
+            color: 'text-destructive',
+            bg: 'bg-destructive-surface',
           },
           {
             label: 'Delivery Rate',
             value: deliveryRate,
             icon: Mail,
-            color: 'text-amber-600',
-            bg: 'bg-amber-50',
+            color: 'text-warning-foreground',
+            bg: 'bg-warning-surface',
           },
         ].map(({ label, value, icon: Icon, color, bg }) => (
-          <div key={label} className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+          <div key={label} className="bg-card rounded-xl border border-border p-4 shadow-sm">
             <div className="flex items-center gap-3">
               <div className={`p-2.5 rounded-lg ${bg}`}>
                 <Icon className={`w-5 h-5 ${color}`} />
               </div>
               <div>
-                <p className="text-2xl font-bold text-gray-900">{value}</p>
-                <p className="text-xs text-gray-500">{label}</p>
+                <p className="text-2xl font-bold text-foreground">{value}</p>
+                <p className="text-xs text-muted-foreground">{label}</p>
               </div>
             </div>
           </div>
@@ -192,8 +193,8 @@ export default function NotificationReportsPage() {
       </div>
 
       {/* Preference Distribution */}
-      <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-        <h2 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
+      <div className="bg-card rounded-xl border border-border p-5 shadow-sm">
+        <h2 className="font-semibold text-foreground mb-4 flex items-center gap-2">
           <Users className="w-4 h-4 text-primary" /> User Preference Distribution
         </h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -203,89 +204,89 @@ export default function NotificationReportsPage() {
             ['Both', prefDist?.both ?? 0],
             ['None', prefDist?.none ?? 0],
           ].map(([label, count]) => (
-            <div key={label} className="text-center p-3 rounded-lg bg-gray-50 border border-gray-100">
-              <p className="text-3xl font-bold text-gray-900">{count}</p>
-              <p className="text-xs text-gray-500 mt-1">{label}</p>
+            <div key={label} className="text-center p-3 rounded-lg bg-surface-1 border border-border">
+              <p className="text-3xl font-bold text-foreground">{count}</p>
+              <p className="text-xs text-muted-foreground mt-1">{label}</p>
             </div>
           ))}
         </div>
       </div>
 
       {/* Email Engagement & Deliverability (Opens & Bounces) */}
-      <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-        <h2 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
+      <div className="bg-card rounded-xl border border-border p-5 shadow-sm">
+        <h2 className="font-semibold text-foreground mb-4 flex items-center gap-2">
           <Mail className="w-4 h-4 text-primary" /> Email Open & Bounce Analytics
         </h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="text-center p-3 rounded-lg bg-blue-50/50 border border-blue-100">
-            <p className="text-3xl font-bold text-gray-900">{emailAnalytics?.total_emails_sent ?? 0}</p>
-            <p className="text-xs text-gray-500 mt-1">Total Emails</p>
+          <div className="text-center p-3 rounded-lg bg-primary/5 border border-primary/20">
+            <p className="text-3xl font-bold text-foreground">{emailAnalytics?.total_emails_sent ?? 0}</p>
+            <p className="text-xs text-muted-foreground mt-1">Total Emails</p>
           </div>
-          <div className="text-center p-3 rounded-lg bg-green-50/50 border border-green-100">
-            <p className="text-3xl font-bold text-green-700">{emailAnalytics?.opened_count ?? 0}</p>
-            <p className="text-xs text-gray-500 mt-1">
+          <div className="text-center p-3 rounded-lg bg-success-surface/50 border border-success/20">
+            <p className="text-3xl font-bold text-success-foreground">{emailAnalytics?.opened_count ?? 0}</p>
+            <p className="text-xs text-muted-foreground mt-1">
               Opened ({emailAnalytics?.open_rate_percent ?? 0}%)
             </p>
           </div>
-          <div className="text-center p-3 rounded-lg bg-amber-50/50 border border-amber-100">
-            <p className="text-3xl font-bold text-amber-700">{emailAnalytics?.bounced_count ?? 0}</p>
-            <p className="text-xs text-gray-500 mt-1">
+          <div className="text-center p-3 rounded-lg bg-warning-surface/50 border border-warning/20">
+            <p className="text-3xl font-bold text-warning-foreground">{emailAnalytics?.bounced_count ?? 0}</p>
+            <p className="text-xs text-muted-foreground mt-1">
               Bounced ({emailAnalytics?.bounce_rate_percent ?? 0}%)
             </p>
           </div>
-          <div className="text-center p-3 rounded-lg bg-purple-50/50 border border-purple-100">
-            <p className="text-3xl font-bold text-purple-700">{emailAnalytics?.delivery_rate_percent ?? 100}%</p>
-            <p className="text-xs text-gray-500 mt-1">Deliverability Rate</p>
+          <div className="text-center p-3 rounded-lg bg-primary/5 border border-primary/20">
+            <p className="text-3xl font-bold text-primary">{emailAnalytics?.delivery_rate_percent ?? 100}%</p>
+            <p className="text-xs text-muted-foreground mt-1">Deliverability Rate</p>
           </div>
         </div>
       </div>
 
       {/* Channel Summary Table */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
-        <div className="px-4 py-3 border-b border-gray-100">
-          <h2 className="font-semibold text-gray-800">Channel Performance</h2>
+      <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
+        <div className="px-4 py-3 border-b border-border">
+          <h2 className="font-semibold text-foreground">Channel Performance</h2>
         </div>
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50">
-            <tr>
+        <Table>
+          <TableHeader className="erp-table-header">
+            <TableRow>
               {['Channel', 'Sent', 'Delivered', 'Failed', 'Rate'].map((h) => (
-                <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                <TableHead key={h} className="uppercase tracking-wider">
                   {h}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {channelSummary.map((row: any) => (
-              <tr key={row.channel} className="hover:bg-gray-50 transition-colors">
-                <td className="px-4 py-3 font-medium capitalize text-gray-800">{row.channel}</td>
-                <td className="px-4 py-3 text-gray-700">{row.sent}</td>
-                <td className="px-4 py-3 text-green-600 font-medium">{row.delivered}</td>
-                <td className="px-4 py-3 text-red-500 font-medium">{row.failed}</td>
-                <td className="px-4 py-3 font-medium text-gray-900">
+              <TableRow key={row.channel} className="erp-table-row">
+                <TableCell className="font-medium capitalize">{row.channel}</TableCell>
+                <TableCell>{row.sent}</TableCell>
+                <TableCell className="text-success-foreground font-medium">{row.delivered}</TableCell>
+                <TableCell className="text-destructive font-medium">{row.failed}</TableCell>
+                <TableCell className="font-medium">
                   {row.sent > 0 ? `${Math.round((row.delivered * 100) / row.sent)}%` : '—'}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
             {!channelSummary.length && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
+              <TableRow>
+                <TableCell colSpan={5} className="p-8 text-center text-muted-foreground">
                   No delivery data yet for the selected period.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {/* Email Bounce Webhook Configuration */}
-      <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-4">
+      <div className="bg-card rounded-xl border border-border p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <Webhook className="w-5 h-5 text-primary" />
             <div>
-              <h2 className="font-semibold text-gray-800">Email Bounce Webhook Integration</h2>
-              <p className="text-xs text-gray-500">
+              <h2 className="font-semibold text-foreground">Email Bounce Webhook Integration</h2>
+              <p className="text-xs text-muted-foreground">
                 Configure this endpoint in your email provider (SendGrid, Mailgun, AWS SES, Postmark) to automatically record bounces.
               </p>
             </div>
@@ -293,7 +294,7 @@ export default function NotificationReportsPage() {
           <button
             onClick={handleSimulateBounce}
             disabled={isSimulating}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-foreground bg-surface-1 hover:bg-surface-2 rounded-lg transition-colors disabled:opacity-50"
           >
             <Send className="w-3.5 h-3.5" />
             {isSimulating ? 'Sending...' : 'Simulate Test Bounce'}
@@ -305,11 +306,11 @@ export default function NotificationReportsPage() {
             type="text"
             readOnly
             value={bounceWebhookUrl}
-            className="flex-1 bg-gray-50 border border-gray-200 text-gray-700 font-mono text-xs px-3 py-2 rounded-lg select-all"
+            className="flex-1 bg-surface-1 border border-border text-foreground font-mono text-xs px-3 py-2 rounded-lg select-all"
           />
           <button
             onClick={handleCopyWebhook}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg transition-colors shrink-0"
           >
             {copiedWebhook ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             {copiedWebhook ? 'Copied' : 'Copy URL'}
@@ -318,45 +319,45 @@ export default function NotificationReportsPage() {
       </div>
 
       {/* Bounced Emails Activity Log */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
-        <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-          <h2 className="font-semibold text-gray-800 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-amber-500" /> Bounced Emails Log
+      <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
+        <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+          <h2 className="font-semibold text-foreground flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-warning-foreground" /> Bounced Emails Log
           </h2>
-          <span className="text-xs text-gray-500">Recent {bouncedEmails.length} records</span>
+          <span className="text-xs text-muted-foreground">Recent {bouncedEmails.length} records</span>
         </div>
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50">
-            <tr>
+        <Table>
+          <TableHeader className="erp-table-header">
+            <TableRow>
               {['Recipient', 'Category / Template', 'Reason', 'Bounced Date'].map((h) => (
-                <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                <TableHead key={h} className="uppercase tracking-wider">
                   {h}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {bouncedEmails.map((item: any) => (
-              <tr key={item.id} className="hover:bg-gray-50 transition-colors">
-                <td className="px-4 py-3 font-medium text-gray-900">{item.recipient_email || '—'}</td>
-                <td className="px-4 py-3 text-xs text-gray-600 font-mono">{item.template_name || item.category || 'email'}</td>
-                <td className="px-4 py-3 text-xs text-red-600 max-w-xs truncate" title={item.error_message}>
+              <TableRow key={item.id} className="erp-table-row">
+                <TableCell className="font-medium">{item.recipient_email || '—'}</TableCell>
+                <TableCell className="text-xs font-mono">{item.template_name || item.category || 'email'}</TableCell>
+                <TableCell className="text-xs text-destructive max-w-xs truncate" title={item.error_message}>
                   {item.error_message || 'Delivery bounced by remote server'}
-                </td>
-                <td className="px-4 py-3 text-xs text-gray-500">
+                </TableCell>
+                <TableCell className="text-xs text-muted-foreground">
                   {item.sent_at ? new Date(item.sent_at).toLocaleString() : '—'}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
             {!bouncedEmails.length && (
-              <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-gray-400">
+              <TableRow>
+                <TableCell colSpan={4} className="p-8 text-center text-muted-foreground">
                   No bounced emails detected. Your deliverability health is optimal!
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   );

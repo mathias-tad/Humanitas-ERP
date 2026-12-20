@@ -111,7 +111,7 @@ export default function Apply() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className="min-h-screen flex items-center justify-center bg-muted">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
@@ -119,10 +119,10 @@ export default function Apply() {
 
   if (error && !formDef) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 p-4">
-        <div className="bg-white p-8 rounded-xl shadow-sm text-center max-w-md w-full border">
-          <h2 className="text-xl font-bold text-red-600 mb-2">Unavailable</h2>
-          <p className="text-slate-600">{error}</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-muted p-4">
+        <div className="bg-card p-8 rounded-xl shadow-sm text-center max-w-md w-full border">
+          <h2 className="text-xl font-bold text-destructive mb-2">Unavailable</h2>
+          <p className="text-muted-foreground">{error}</p>
         </div>
       </div>
     );
@@ -130,11 +130,11 @@ export default function Apply() {
 
   if (isSuccess) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 p-4">
-        <div className="bg-white p-10 rounded-xl shadow-sm text-center max-w-md w-full border">
-          <CheckCircle className="h-16 w-16 text-green-500 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-slate-800 mb-2">Application Submitted!</h2>
-          <p className="text-slate-600 mb-6">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-muted p-4">
+        <div className="bg-card p-10 rounded-xl shadow-sm text-center max-w-md w-full border">
+          <CheckCircle className="h-16 w-16 text-success-foreground mx-auto mb-4" />
+          <h2 className="text-2xl font-bold text-foreground mb-2">Application Submitted!</h2>
+          <p className="text-muted-foreground mb-6">
             Thank you for applying. We have received your application successfully.
           </p>
         </div>
@@ -143,16 +143,16 @@ export default function Apply() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-sm border overflow-hidden">
+    <div className="min-h-screen bg-muted py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-2xl mx-auto bg-card rounded-2xl shadow-sm border overflow-hidden">
         <div className="bg-primary/5 p-8 border-b">
-          <h1 className="text-2xl font-bold text-slate-900">Job Application</h1>
-          <p className="text-slate-600 mt-2">Please fill out the form below to submit your application.</p>
+          <h1 className="text-2xl font-bold text-foreground">Job Application</h1>
+          <p className="text-muted-foreground mt-2">Please fill out the form below to submit your application.</p>
         </div>
 
         <div className="p-8">
           {error && (
-            <div className="bg-red-50 text-red-600 p-4 rounded-lg mb-6 text-sm">
+            <div className="bg-destructive-surface text-destructive p-4 rounded-lg mb-6 text-sm">
               {error}
             </div>
           )}
@@ -162,7 +162,7 @@ export default function Apply() {
               <h3 className="text-lg font-semibold border-b pb-2">Personal Information</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <Label>Full Name <span className="text-red-500">*</span></Label>
+                  <Label>Full Name <span className="text-destructive">*</span></Label>
                   <Input 
                     required 
                     value={candidateName} 
@@ -171,7 +171,7 @@ export default function Apply() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>Email <span className="text-red-500">*</span></Label>
+                  <Label>Email <span className="text-destructive">*</span></Label>
                   <Input 
                     required 
                     type="email" 
@@ -198,9 +198,9 @@ export default function Apply() {
                 {formDef.questions.sort((a: any, b: any) => a.order - b.order).map((q: any) => (
                   <div key={q.id} className="space-y-2">
                     <Label className="text-base font-medium">
-                      {q.label} {q.required && <span className="text-red-500">*</span>}
+                      {q.label} {q.required && <span className="text-destructive">*</span>}
                     </Label>
-                    {q.helper_text && <p className="text-xs text-slate-500">{q.helper_text}</p>}
+                    {q.helper_text && <p className="text-xs text-muted-foreground">{q.helper_text}</p>}
                     
                     {q.type === 'short_text' || q.type === 'email' || q.type === 'phone' || q.type === 'url' ? (
                       <Input
@@ -295,18 +295,18 @@ export default function Apply() {
                           disabled={uploadingQuestions[q.id]}
                         />
                         {uploadingQuestions[q.id] && (
-                          <div className="flex items-center text-sm text-blue-600 gap-2">
+                          <div className="flex items-center text-sm text-primary gap-2">
                             <Loader2 className="h-4 w-4 animate-spin" /> Uploading...
                           </div>
                         )}
                         {uploadedFiles[q.id] && !uploadingQuestions[q.id] && (
-                          <div className="flex items-center text-sm text-green-600 gap-2">
+                          <div className="flex items-center text-sm text-success-foreground gap-2">
                             <CheckCircle className="h-4 w-4" /> File uploaded successfully
                           </div>
                         )}
                       </div>
                     ) : (
-                      <div className="text-sm italic text-slate-500">
+                      <div className="text-sm italic text-muted-foreground">
                         (Question type "{q.type}" is not fully supported in this view yet.)
                       </div>
                     )}

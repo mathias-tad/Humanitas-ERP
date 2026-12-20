@@ -244,8 +244,8 @@ export function IncomeTypeModal({ isOpen, onClose, incomeType, onSave, isSaving 
 
                         {formData.is_category_specific ? (
                             <div className="space-y-4">
-                                <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
-                                    <p className="text-sm text-blue-900 font-medium mb-2">
+                                <div className="bg-primary/10 border border-primary/20 rounded-md p-3">
+                                    <p className="text-sm text-primary font-medium mb-2">
                                         📊 Configure amounts for each employee category below:
                                     </p>
                                 </div>
@@ -310,7 +310,7 @@ export function IncomeTypeModal({ isOpen, onClose, incomeType, onSave, isSaving 
                                 </div>
                             </div>
                         ) : (
-                            <div className="space-y-4 bg-gray-50 border rounded-md p-4">
+                            <div className="space-y-4 bg-muted border rounded-md p-4">
                                 <div>
                                     <Label>Calculation Mode</Label>
                                     <Select
@@ -360,13 +360,13 @@ export function IncomeTypeModal({ isOpen, onClose, incomeType, onSave, isSaving 
                                                     universal_percentage_value: e.target.value ? parseFloat(e.target.value) : null
                                                 })}
                                             />
-                                            <span className="text-sm text-gray-500">%</span>
+                                            <span className="text-sm text-muted-foreground">%</span>
                                         </div>
                                     </div>
                                 )}
 
                                 {formData.universal_calculation_mode === 'both_highest' && (
-                                    <p className="text-xs text-gray-600 bg-yellow-50 border border-yellow-200 rounded p-2">
+                                    <p className="text-xs text-muted-foreground bg-warning-surface border border-warning/30 rounded p-2">
                                         💡 System will automatically calculate both the fixed amount and percentage, then assign the HIGHER value to the user.
                                     </p>
                                 )}

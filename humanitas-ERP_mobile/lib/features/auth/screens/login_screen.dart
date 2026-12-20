@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/providers.dart';
@@ -97,7 +96,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(next.errorMessage!),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 4),
             shape:
@@ -117,8 +116,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: isDark
-                    ? [AppColors.backgroundDark, AppColors.surfaceDark]
-                    : [AppColors.backgroundLight, Colors.white],
+                    ? [Theme.of(context).colorScheme.surface, Theme.of(context).colorScheme.surfaceContainer]
+                    : [Theme.of(context).colorScheme.surface, Colors.white],
               ),
             ),
           ),
@@ -215,20 +214,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                             style: GoogleFonts.inter(
                               fontSize: 26,
                               fontWeight: FontWeight.w800,
-                              color: isDark
-                                  ? AppColors.textPrimaryDark
-                                  : AppColors.textPrimaryLight,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          SizedBox(height: 6),
                           Text(
                             'Sign in to your HR workspace',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.inter(
                               fontSize: 14,
-                              color: isDark
-                                  ? AppColors.textSecondaryDark
-                                  : AppColors.textSecondaryLight,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
 
@@ -242,7 +237,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                   horizontal: 16, vertical: 14),
                               decoration: BoxDecoration(
                                 color: isDark
-                                    ? AppColors.cardDark
+                                    ? Theme.of(context).colorScheme.surfaceContainer
                                     : Theme.of(context).colorScheme.primaryContainer,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
@@ -254,7 +249,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                 children: [
                                   Icon(Icons.apartment_outlined,
                                       color: Theme.of(context).colorScheme.primary, size: 20),
-                                  const SizedBox(width: 12),
+                                  SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
@@ -264,9 +259,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                           'Organization',
                                           style: GoogleFonts.inter(
                                             fontSize: 11,
-                                            color: isDark
-                                                ? AppColors.textSecondaryDark
-                                                : AppColors.textSecondaryLight,
+                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                                           ),
                                         ),
                                         Text(
@@ -422,14 +415,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                       fit: BoxFit.cover),
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              SizedBox(width: 8),
                               Text(
                                 'Humanitas HR Platform',
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
-                                  color: isDark
-                                      ? AppColors.textSecondaryDark
-                                      : AppColors.textSecondaryLight,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ],

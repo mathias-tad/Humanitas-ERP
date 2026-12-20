@@ -56,7 +56,7 @@ class _PosSessionsScreenState extends ConsumerState<PosSessionsScreen> {
       ),
       floatingActionButton: auth.hasPermission('create_pos_session')
           ? FloatingActionButton.extended(
-              onPressed: _showOpenSessionDialog,
+              onPressed: () => _showOpenSessionDialog(context),
               icon: const Icon(Icons.login),
               label: const Text('Open Session'),
               tooltip: 'Open a new POS session',
@@ -111,12 +111,12 @@ class _PosSessionsScreenState extends ConsumerState<PosSessionsScreen> {
       itemCount: page.items.length,
       itemBuilder: (context, i) => _SessionCard(
         session: page.items[i],
-        onTap: () => _showSessionDetail(page.items[i]),
+        onTap: () => _showSessionDetail(context, page.items[i]),
       ),
     );
   }
 
-  void _showOpenSessionDialog() {
+  void _showOpenSessionDialog(BuildContext context) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -129,7 +129,7 @@ class _PosSessionsScreenState extends ConsumerState<PosSessionsScreen> {
     );
   }
 
-  void _showSessionDetail(PosSession session) {
+  void _showSessionDetail(BuildContext context, PosSession session) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -150,25 +150,26 @@ class _SessionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final fmt = NumberFormat.currency(symbol: 'Birr ');
     final dateFmt = DateFormat('MMM dd, yyyy HH:mm');
+    final colorScheme = Theme.of(context).colorScheme;
 
     Color stateColor;
     IconData stateIcon;
     switch (session.state) {
       case 'opened':
-        stateColor = Colors.green;
+        stateColor = colorScheme.primary;
         stateIcon = Icons.check_circle;
         break;
       case 'closed':
-        stateColor = Colors.grey;
+        stateColor = colorScheme.outline;
         stateIcon = Icons.lock;
         break;
       case 'opening':
       case 'closing':
-        stateColor = Colors.orange;
+        stateColor = colorScheme.tertiary;
         stateIcon = Icons.sync;
         break;
       default:
-        stateColor = Colors.grey;
+        stateColor = colorScheme.outline;
         stateIcon = Icons.help;
     }
 
@@ -205,12 +206,12 @@ class _SessionCard extends StatelessWidget {
                 session.configName,
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Text(
                 'Cashier: ${session.userName}',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -271,9 +272,9 @@ class _SessionDetailSheet extends ConsumerWidget {
       expand: false,
       builder: (context, scrollController) {
         return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: sessionAsync.when(
             data: (fullSession) => _buildDetailContent(context, ref, fullSession, scrollController),
@@ -289,6 +290,7 @@ class _SessionDetailSheet extends ConsumerWidget {
       BuildContext context, WidgetRef ref, PosSession session, ScrollController scrollController) {
     final fmt = NumberFormat.currency(symbol: 'Birr ');
     final dateFmt = DateFormat('MMM dd, yyyy HH:mm');
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Column(
       children: [
@@ -297,7 +299,7 @@ class _SessionDetailSheet extends ConsumerWidget {
           width: 40,
           height: 4,
           decoration: BoxDecoration(
-            color: Colors.grey[300],
+            color: colorScheme.outlineVariant,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -364,14 +366,14 @@ class _SessionDetailSheet extends ConsumerWidget {
               if (session.cashMoves != null && session.cashMoves!.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 const Divider(),
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 Text('Cash Moves',
                     style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 ...session.cashMoves!.map((move) => ListTile(
                       leading: Icon(
                         move.type == 'in' ? Icons.arrow_downward : Icons.arrow_upward,
-                        color: move.type == 'in' ? Colors.green : Colors.red,
+                        color: move.type == 'in' ? colorScheme.primary : colorScheme.error,
                       ),
                       title: Text(move.typeLabel),
                       subtitle: Text(move.reason ?? ''),
@@ -379,7 +381,7 @@ class _SessionDetailSheet extends ConsumerWidget {
                         fmt.format(double.tryParse(move.amount) ?? 0),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: move.type == 'in' ? Colors.green : Colors.red,
+                          color: move.type == 'in' ? colorScheme.primary : colorScheme.error,
                         ),
                       ),
                     )),
@@ -410,7 +412,7 @@ class _InfoRow extends StatelessWidget {
             child: Text(
               '$label:',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.grey[600],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),
           ),
@@ -640,10 +642,10 @@ class _CloseSessionSheetState extends ConsumerState<_CloseSessionSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Close Register', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Text('${widget.session.configName} — ${widget.session.userName}',
                 style: Theme.of(context).textTheme.bodyMedium),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             if (canSeeExpected && expected != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),

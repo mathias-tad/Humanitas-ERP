@@ -1,10 +1,10 @@
 import 'dart:async';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/printing/print_format.dart' show money;
 import '../../../core/providers/auth_provider.dart';
 import '../models/withholding_cert_models.dart';
@@ -14,19 +14,19 @@ import 'withholding_certificate_detail_screen.dart';
 final _day = DateFormat.yMMMd();
 
 Color _stateColor(BuildContext context, String state) => switch (state) {
-      'draft' => Colors.grey,
+      'draft' => Theme.of(context).colorScheme.onSurfaceVariant,
       'confirmed' => Theme.of(context).colorScheme.primary,
       'sent' => Theme.of(context).colorScheme.secondary,
-      'cancelled' => AppColors.error,
-      _ => Colors.grey,
+      'cancelled' => Theme.of(context).colorScheme.error,
+      _ => Theme.of(context).colorScheme.onSurfaceVariant,
     };
 
 Color _eimsColor(BuildContext context, String status) => switch (status) {
       'registered' => AppColors.success,
       'ready' => Theme.of(context).colorScheme.primary,
       'pending' || 'queued' => AppColors.warning,
-      'refused' || 'failed' => AppColors.error,
-      _ => Colors.grey,
+      'refused' || 'failed' => Theme.of(context).colorScheme.error,
+      _ => Theme.of(context).colorScheme.onSurfaceVariant,
     };
 
 /// Withholding tax certificates list screen.
@@ -135,8 +135,8 @@ class _WithholdingCertificatesScreenState extends ConsumerState<WithholdingCerti
           ),
           Expanded(
             child: pages.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('$e', style: const TextStyle(color: AppColors.error))),
+              loading: () => Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text('$e', style: TextStyle(color: Theme.of(context).colorScheme.error))),
               data: (p) => p.rows.isEmpty
                   ? const Center(
                       child: Padding(
@@ -149,7 +149,7 @@ class _WithholdingCertificatesScreenState extends ConsumerState<WithholdingCerti
                       child: ListView.separated(
                         padding: const EdgeInsets.only(bottom: 80),
                         itemCount: p.rows.length + (p.hasMore ? 1 : 0),
-                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        separatorBuilder: (_, _) => Divider(height: 1),
                         itemBuilder: (context, i) {
                           if (i == p.rows.length) {
                             return Padding(
@@ -157,7 +157,7 @@ class _WithholdingCertificatesScreenState extends ConsumerState<WithholdingCerti
                               child: Center(
                                 child: Text(
                                   'Showing ${p.rows.length} of ${p.total}',
-                                  style: const TextStyle(color: AppColors.textSecondaryLight),
+                                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                                 ),
                               ),
                             );
@@ -194,11 +194,11 @@ class _WithholdingCertificatesScreenState extends ConsumerState<WithholdingCerti
                                       '${money(c.withholdingAmount)} ETB',
                                       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                                     ),
-                                    const SizedBox(width: 8),
+                                    SizedBox(width: 8),
                                     if (c.certificateDate != null)
                                       Text(
                                         _day.format(c.certificateDate!),
-                                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondaryLight),
+                                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                       ),
                                   ],
                                 ),

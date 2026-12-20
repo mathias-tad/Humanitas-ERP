@@ -1,5 +1,6 @@
 import { errorMessage } from '@/lib/errors';
 import React, { useState } from 'react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { KPITile } from '@/components/design-system/KPITile';
 import { Button } from '@/components/ui/button';
@@ -44,13 +45,13 @@ import { toast } from 'sonner';
 import { DateInput } from '@/components/ui/date-input';
 
 const STATUS_BADGES: Record<string, string> = {
-  draft: 'bg-slate-100 text-slate-700 border-slate-200',
+  draft: 'bg-muted text-foreground border-border',
   active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  calibrating: 'bg-amber-50 text-amber-700 border-amber-200',
-  closed: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  pending_self: 'bg-blue-50 text-blue-700 border-blue-200',
-  pending_peers: 'bg-purple-50 text-purple-700 border-purple-200',
-  pending_manager: 'bg-amber-50 text-amber-700 border-amber-200',
+  calibrating: 'bg-warning-surface text-warning-foreground border-warning/30',
+  closed: 'bg-primary/10 text-primary border-primary/20',
+  pending_self: 'bg-primary/10 text-primary border-primary/20',
+  pending_peers: 'bg-primary/10 text-primary border-primary/20',
+  pending_manager: 'bg-warning-surface text-warning-foreground border-warning/30',
   completed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 };
 
@@ -322,7 +323,7 @@ export default function ReviewsPage() {
                   onClick={() => setShowPipModal(true)}
                   className="gap-2 text-xs"
                 >
-                  <ShieldAlert className="h-4 w-4 text-amber-600" />
+                  <ShieldAlert className="h-4 w-4 text-warning-foreground" />
                   Initiate PIP
                 </Button>
                 <Button
@@ -362,16 +363,16 @@ export default function ReviewsPage() {
           value={`${analytics?.average_rating || 0} / 5.0`}
           subtitle="Normalized calibration score"
           icon={Star}
-          iconColor="text-amber-600"
-          iconBg="bg-amber-100"
+          iconColor="text-warning-foreground"
+          iconBg="bg-warning-surface"
         />
         <KPITile
           title="Active PIPs"
           value={analytics?.active_pips?.toString() || '0'}
           subtitle="Active improvement roadmaps"
           icon={TrendingUp}
-          iconColor="text-indigo-600"
-          iconBg="bg-indigo-100"
+          iconColor="text-primary"
+          iconBg="bg-primary/10"
         />
       </div>
 
@@ -454,7 +455,7 @@ export default function ReviewsPage() {
                 <div key={c.id} className="flex flex-col justify-between rounded-xl border border-border bg-card p-5 shadow-sm">
                   <div>
                     <div className="flex items-start justify-between">
-                      <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${STATUS_BADGES[c.status] || 'bg-slate-100'}`}>
+                      <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${STATUS_BADGES[c.status] || 'bg-muted'}`}>
                         {c.status}
                       </span>
                       <span className="text-xs text-muted-foreground uppercase tracking-wide font-medium">
@@ -488,7 +489,7 @@ export default function ReviewsPage() {
                         <span className="text-muted-foreground">Progress:</span>
                         <span className="font-semibold text-foreground">{compPercent}%</span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                      <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
                         <div
                           className="h-full bg-emerald-500 rounded-full transition-all"
                           style={{ width: `${compPercent}%` }}
@@ -544,7 +545,7 @@ export default function ReviewsPage() {
           <div>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                <Clock className="h-4 w-4 text-amber-500" />
+                <Clock className="h-4 w-4 text-warning-foreground" />
                 Pending Feedback Requests for You to Submit
               </h3>
             </div>
@@ -554,7 +555,7 @@ export default function ReviewsPage() {
                 <div key={req.id} className="rounded-xl border border-border bg-card p-4 shadow-sm flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between">
-                      <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 capitalize">
+                      <span className="rounded-full bg-primary/10 border border-primary/20 px-2 py-0.5 text-[11px] font-semibold text-primary capitalize">
                         {req.reviewer_type} Evaluation
                       </span>
                       <span className="text-[11px] text-muted-foreground">Due: {req.cycle_due_date}</span>
@@ -610,7 +611,7 @@ export default function ReviewsPage() {
                       <h4 className="text-base font-semibold text-foreground">{ev.cycle_title}</h4>
                       <p className="text-xs text-muted-foreground">Manager: {ev.manager_first_name || 'Assigned'} {ev.manager_last_name || 'Lead'}</p>
                     </div>
-                    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${STATUS_BADGES[ev.status] || 'bg-slate-100'}`}>
+                    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${STATUS_BADGES[ev.status] || 'bg-muted'}`}>
                       {ev.status?.replace('_', ' ')}
                     </span>
                   </div>
@@ -636,7 +637,7 @@ export default function ReviewsPage() {
                   </div>
 
                   {ev.manager_summary && (
-                    <div className="mt-3 text-xs bg-slate-50 p-2.5 rounded-lg border">
+                    <div className="mt-3 text-xs bg-muted p-2.5 rounded-lg border">
                       <p className="font-semibold text-foreground mb-0.5">Manager Feedback Summary:</p>
                       <p className="text-muted-foreground italic">"{ev.manager_summary}"</p>
                     </div>
@@ -692,48 +693,48 @@ export default function ReviewsPage() {
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-muted/40 font-semibold text-muted-foreground">
-                <tr>
-                  <th className="p-3">Employee</th>
-                  <th className="p-3">Department</th>
-                  <th className="p-3">Review Cycle</th>
-                  <th className="p-3 text-center">Self</th>
-                  <th className="p-3 text-center">Peers Avg</th>
-                  <th className="p-3 text-center">Manager</th>
-                  <th className="p-3 text-center font-bold text-primary">Final Rating</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead>Employee</TableHead>
+                  <TableHead>Department</TableHead>
+                  <TableHead>Review Cycle</TableHead>
+                  <TableHead className="text-center">Self</TableHead>
+                  <TableHead className="text-center">Peers Avg</TableHead>
+                  <TableHead className="text-center">Manager</TableHead>
+                  <TableHead className="text-center font-bold text-primary">Final Rating</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {reviews
                   .filter((r) =>
                     `${r.first_name} ${r.last_name}`.toLowerCase().includes(searchQuery.toLowerCase()) ||
                     (r.department && r.department.toLowerCase().includes(searchQuery.toLowerCase()))
                   )
                   .map((r) => (
-                    <tr key={r.id} className="hover:bg-muted/20 transition-colors">
-                      <td className="p-3">
+                    <TableRow key={r.id} className="erp-table-row">
+                      <TableCell>
                         <div className="font-semibold text-foreground">{r.first_name} {r.last_name}</div>
                         <div className="text-[11px] text-muted-foreground">{r.job_title || r.email}</div>
-                      </td>
-                      <td className="p-3 text-muted-foreground">{r.department || 'General'}</td>
-                      <td className="p-3 font-medium text-foreground">{r.cycle_title}</td>
-                      <td className="p-3 text-center font-medium">{r.self_rating || '—'}</td>
-                      <td className="p-3 text-center font-medium">{r.peer_rating_avg || '—'}</td>
-                      <td className="p-3 text-center font-medium">{r.manager_rating || '—'}</td>
-                      <td className="p-3 text-center">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{r.department || 'General'}</TableCell>
+                      <TableCell className="font-medium text-foreground">{r.cycle_title}</TableCell>
+                      <TableCell className="text-center font-medium">{r.self_rating || '—'}</TableCell>
+                      <TableCell className="text-center font-medium">{r.peer_rating_avg || '—'}</TableCell>
+                      <TableCell className="text-center font-medium">{r.manager_rating || '—'}</TableCell>
+                      <TableCell className="text-center">
                         <span className="font-extrabold text-primary text-sm">
                           {r.calibrated_rating || r.final_rating || '—'}
                         </span>
-                      </td>
-                      <td className="p-3">
-                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${STATUS_BADGES[r.status] || 'bg-slate-100'}`}>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${STATUS_BADGES[r.status] || 'bg-muted'}`}>
                           {r.status.replace('_', ' ')}
                         </span>
-                      </td>
-                      <td className="p-3 text-right">
+                      </TableCell>
+                      <TableCell className="text-right">
                         <Button
                           variant="outline"
                           size="sm"
@@ -743,11 +744,11 @@ export default function ReviewsPage() {
                           <SlidersHorizontal className="h-3 w-3" />
                           Calibrate
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}
@@ -762,8 +763,8 @@ export default function ReviewsPage() {
                   <div className="flex items-start justify-between">
                     <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${
                       pip.status === 'completed_successfully' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                      pip.status === 'active' ? 'bg-amber-50 text-amber-700 border-amber-200' :
-                      pip.status === 'terminated' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-slate-100'
+                      pip.status === 'active' ? 'bg-warning-surface text-warning-foreground border-warning/30' :
+                      pip.status === 'terminated' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-muted'
                     }`}>
                       {pip.status.replace('_', ' ')}
                     </span>
@@ -844,7 +845,7 @@ export default function ReviewsPage() {
                         {count} employees ({percentage}%)
                       </span>
                     </div>
-                    <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div className="h-3 w-full rounded-full bg-muted overflow-hidden">
                       <div
                         className="h-full bg-primary rounded-full transition-all"
                         style={{ width: `${percentage}%` }}
@@ -875,7 +876,7 @@ export default function ReviewsPage() {
                   <p className="text-[11px] text-muted-foreground mb-2">
                     {ds.completed} of {ds.total} reviews complete
                   </p>
-                  <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
                     <div
                       className="h-full bg-emerald-500 rounded-full"
                       style={{ width: `${ds.completion_rate}%` }}

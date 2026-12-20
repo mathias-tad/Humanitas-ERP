@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../models/attendance_record_model.dart';
 import '../providers/attendance_provider.dart';
 import 'qr_scanner_screen.dart';
@@ -39,8 +39,8 @@ class AttendanceScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Work Date: ${item.date}', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13)),
-                      const SizedBox(height: 4),
-                      Text('Recorded: In ${item.clockInTime ?? '--:--'} • Out ${item.clockOutTime ?? '--:--'}', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[700])),
+                      SizedBox(height: 4),
+                      Text('Recorded: In ${item.clockInTime ?? '--:--'} • Out ${item.clockOutTime ?? '--:--'}', style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       if (item.missedPunchType != null) ...[
                         const SizedBox(height: 4),
                         Text(
@@ -97,7 +97,7 @@ class AttendanceScreen extends ConsumerWidget {
                       final reason = reasonController.text.trim();
                       if (reason.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Please enter a reason for regularization.'), backgroundColor: AppColors.error),
+                          SnackBar(content: Text('Please enter a reason for regularization.'), backgroundColor: Theme.of(context).colorScheme.error),
                         );
                         return;
                       }
@@ -125,7 +125,7 @@ class AttendanceScreen extends ConsumerWidget {
                       } catch (e) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.error),
+                            SnackBar(content: Text('Failed: $e'), backgroundColor: Theme.of(context).colorScheme.error),
                           );
                         }
                       } finally {
@@ -147,8 +147,6 @@ class AttendanceScreen extends ConsumerWidget {
     final now = DateTime.now();
     final recordsAsync = ref.watch(myRecordsProvider((month: now.month, year: now.year)));
     final scheduleAsync = ref.watch(myScheduleProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Attendance'),
@@ -167,7 +165,7 @@ class AttendanceScreen extends ConsumerWidget {
               // Schedule Card
               scheduleAsync.when(
                 loading: () => const Card(child: SizedBox(height: 100, child: Center(child: CircularProgressIndicator()))),
-                error: (e, _) => const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Default Shift: 09:00 - 17:00'))),
+                error: (e, _) => Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Default Shift: 09:00 - 17:00'))),
                 data: (schedule) => Card(
                   child: Padding(
                     padding: const EdgeInsets.all(20.0),
@@ -184,12 +182,12 @@ class AttendanceScreen extends ConsumerWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        SizedBox(height: 12),
                         Text(
                           'Hours: ${schedule.startTime} - ${schedule.endTime}',
                           style: GoogleFonts.inter(
                             fontSize: 14,
-                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -207,11 +205,11 @@ class AttendanceScreen extends ConsumerWidget {
                   child: Column(
                     children: [
                       ElevatedButton.icon(
-                        icon: const Icon(Icons.qr_code_scanner),
-                        label: const Text('Scan QR Code to Clock In'),
+                        icon: Icon(Icons.qr_code_scanner),
+                        label: Text('Scan QR Code to Clock In'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Theme.of(context).colorScheme.primary,
-                          foregroundColor: const Color(0xFF1A1200),
+                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
                         ),
                         onPressed: () async {
                           final result = await Navigator.of(context).push(
@@ -224,11 +222,11 @@ class AttendanceScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.logout_rounded),
-                        label: const Text('Clock Out'),
+                        icon: Icon(Icons.logout_rounded),
+                        label: Text('Clock Out'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.error,
-                          side: const BorderSide(color: AppColors.error),
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                          side: BorderSide(color: Theme.of(context).colorScheme.error),
                         ),
                         onPressed: () async {
                           final repo = ref.read(attendanceRepositoryProvider);
@@ -243,7 +241,7 @@ class AttendanceScreen extends ConsumerWidget {
                           } catch (e) {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.error),
+                                SnackBar(content: Text('Failed: $e'), backgroundColor: Theme.of(context).colorScheme.error),
                               );
                             }
                           }
@@ -281,18 +279,18 @@ class AttendanceScreen extends ConsumerWidget {
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: records.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final item = records[index];
                       return Card(
                         child: ListTile(
                           leading: CircleAvatar(
                             backgroundColor: item.status == 'present'
-                                ? AppColors.success.withValues(alpha: 0.15)
-                                : AppColors.error.withValues(alpha: 0.15),
+                                ? Colors.green.withValues(alpha: 0.15)
+                                : Theme.of(context).colorScheme.error.withValues(alpha: 0.15),
                             child: Icon(
                               item.status == 'present' ? Icons.check_circle_outline : Icons.cancel_outlined,
-                              color: item.status == 'present' ? AppColors.success : AppColors.error,
+                              color: item.status == 'present' ? AppColors.success : Theme.of(context).colorScheme.error,
                             ),
                           ),
                           title: Text(item.date, style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
@@ -359,7 +357,7 @@ class AttendanceScreen extends ConsumerWidget {
                                       ),
                                       child: Text(
                                         'Manual',
-                                        style: GoogleFonts.inter(fontSize: 10, color: Colors.grey[700], fontWeight: FontWeight.w500),
+                                        style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500),
                                       ),
                                     ),
                                   if (item.missedPunchType == 'missed_in')
@@ -411,7 +409,7 @@ class AttendanceScreen extends ConsumerWidget {
                                       ),
                                       child: Text(
                                         'Auto-Closed (0 OT)',
-                                        style: GoogleFonts.inter(fontSize: 10, color: Colors.grey[800], fontWeight: FontWeight.bold),
+                                        style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold),
                                       ),
                                     ),
                                 ],

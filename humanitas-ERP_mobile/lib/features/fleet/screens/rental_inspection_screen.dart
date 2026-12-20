@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../providers/fleet_providers.dart';
 
 /// Rental check-out / check-in inspection form.
@@ -51,6 +51,7 @@ class _RentalInspectionScreenState extends ConsumerState<RentalInspectionScreen>
   Future<void> _submit() async {
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     final nav = Navigator.of(context);
     try {
       await ref.read(fleetRepositoryProvider).createInspection({
@@ -70,7 +71,7 @@ class _RentalInspectionScreenState extends ConsumerState<RentalInspectionScreen>
       );
       nav.pop();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: errorColor));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -148,15 +149,15 @@ class _RentalInspectionScreenState extends ConsumerState<RentalInspectionScreen>
 
             // ── Photo capture ────────────────────────────────────────
             Text('Photo', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             if (_photoPath != null)
               Container(
                 height: 120,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: Colors.grey[100],
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey[300]!),
+                  border: Border.all(color: Theme.of(context).dividerColor),
                 ),
                 child: Center(
                   child: Row(
@@ -180,30 +181,30 @@ class _RentalInspectionScreenState extends ConsumerState<RentalInspectionScreen>
 
             // ── Signatures (placeholder) ─────────────────────────────
             Text('Customer Signature', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Container(
               height: 80,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: Colors.grey[50],
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey[300]!),
+                border: Border.all(color: Theme.of(context).dividerColor),
               ),
-              child: const Center(child: Text('Signature capture coming soon', style: TextStyle(color: Colors.grey))),
+              child: Center(child: Text('Signature capture coming soon', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
             ),
 
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Text('Staff Signature', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Container(
               height: 80,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: Colors.grey[50],
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey[300]!),
+                border: Border.all(color: Theme.of(context).dividerColor),
               ),
-              child: const Center(child: Text('Signature capture coming soon', style: TextStyle(color: Colors.grey))),
+              child: Center(child: Text('Signature capture coming soon', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
             ),
 
             const SizedBox(height: 20),

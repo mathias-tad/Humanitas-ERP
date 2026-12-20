@@ -243,8 +243,8 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
       {message.text && (
         <div
           className={`px-4 py-2 rounded text-sm ${message.type === "success"
-            ? "bg-green-50 text-green-600"
-            : "bg-red-50 text-red-600"
+            ? "bg-success-surface text-success-foreground"
+            : "bg-destructive-surface text-destructive"
             }`}
         >
           {message.text}
@@ -260,10 +260,10 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Absence Marking Settings */}
-          <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 space-y-4">
+          <div className="rounded-lg bg-warning-surface border border-warning/30 p-4 space-y-4">
             <div>
-              <h4 className="font-medium text-amber-900 mb-1">Absence Marking Configuration</h4>
-              <p className="text-sm text-amber-700">
+              <h4 className="font-medium text-warning-foreground mb-1">Absence Marking Configuration</h4>
+              <p className="text-sm text-warning-foreground">
                 Configure when employees are automatically marked absent
               </p>
             </div>
@@ -283,7 +283,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                     })
                   }
                 />
-                <p className="text-sm text-amber-700">
+                <p className="text-sm text-warning-foreground">
                   {settings.wait_for_absent_minutes === 0 || !settings.wait_for_absent_minutes
                     ? "Mark absent after shift end + grace period (default)"
                     : `Mark absent ${settings.wait_for_absent_minutes} minutes after shift start`}
@@ -308,7 +308,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                     Allow converting Absent to Late if employee clocks in
                   </Label>
                 </div>
-                <p className="text-sm text-amber-700">
+                <p className="text-sm text-warning-foreground">
                   {settings.mark_late_instead_of_absent
                     ? "Employees can clock in after being marked absent (converted to Late)"
                     : "Employees cannot clock in after being marked absent"}
@@ -318,10 +318,10 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
           </div>
 
           {/* Notification Settings */}
-          <div className="rounded-lg bg-blue-50 border border-blue-200 p-4 space-y-4">
+          <div className="rounded-lg bg-primary/10 border border-primary/20 p-4 space-y-4">
             <div>
-              <h4 className="font-medium text-blue-900 mb-1">Notification Configurations</h4>
-              <p className="text-sm text-blue-700">
+              <h4 className="font-medium text-primary mb-1">Notification Configurations</h4>
+              <p className="text-sm text-primary">
                 Configure notifications for absence penalties
               </p>
             </div>
@@ -344,7 +344,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                   Enable Absent Notifications
                 </Label>
               </div>
-              <p className="text-sm text-blue-700 ml-6">
+              <p className="text-sm text-primary ml-6">
                 Send notifications when an absence penalty is generated
               </p>
             </div>
@@ -352,7 +352,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
             {settings.absent_notification_enabled && (
               <div className="grid gap-2 mt-4">
                 <Label>Notify Roles (in addition to the employee)</Label>
-                <div className="flex flex-wrap gap-4 p-3 bg-white border rounded-md">
+                <div className="flex flex-wrap gap-4 p-3 bg-card border rounded-md">
                   {allRoleOptions.map((role) => (
                     <div key={role.id} className="flex items-center gap-2">
                       <input
@@ -491,16 +491,16 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                   })
                 }
               />
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 How many minutes before shift start can employees clock in
               </p>
             </div>
 
             {/* Attendance Check-in Methods & Biometric Policy */}
-            <div className="rounded-lg bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 p-4 space-y-4">
+            <div className="rounded-lg bg-primary/6 border border-primary/20 p-4 space-y-4">
               <div>
-                <h4 className="font-medium text-blue-900 dark:text-blue-200 mb-1">Accepted Attendance Verification Methods</h4>
-                <p className="text-sm text-blue-700 dark:text-blue-300">
+                <h4 className="font-medium text-primary dark:text-primary/60 mb-1">Accepted Attendance Verification Methods</h4>
+                <p className="text-sm text-primary dark:text-primary/70">
                   Choose which check-in methods your organization accepts (Biometric Terminals, Mobile QR Code Scan, or both).
                 </p>
               </div>
@@ -510,7 +510,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                   <input
                     type="checkbox"
                     id="methodBiometric"
-                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 h-4 w-4"
+                    className="rounded border-input text-primary focus:ring-primary h-4 w-4"
                     checked={(settings.allowed_attendance_methods || ['biometric', 'qr']).includes('biometric')}
                     onChange={(e) => {
                       const current = settings.allowed_attendance_methods || ['biometric', 'qr'];
@@ -529,7 +529,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                   <input
                     type="checkbox"
                     id="methodQR"
-                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 h-4 w-4"
+                    className="rounded border-input text-primary focus:ring-primary h-4 w-4"
                     checked={
                       (settings.allowed_attendance_methods || ['biometric', 'qr']).includes('qr') ||
                       (settings.allowed_attendance_methods || []).includes('qr_code')
@@ -548,7 +548,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                 </div>
               </div>
 
-              <div className="grid gap-2 pt-2 border-t border-blue-200/60 dark:border-blue-800/60">
+              <div className="grid gap-2 pt-2 border-t border-primary/7">
                 <Label htmlFor="biometricMode">Biometric Terminal Verification Mode</Label>
                 <select
                   id="biometricMode"
@@ -590,7 +590,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
               >
                 <div>
                   <span className="font-medium">{leave.name}</span>
-                  <span className="text-sm text-gray-500 ml-2">
+                  <span className="text-sm text-muted-foreground ml-2">
                     ({leave.days_per_year} days/year, {leave.is_paid ? "Paid" : "Unpaid"})
                   </span>
                 </div>
@@ -613,7 +613,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
               </div>
             ))}
             {settings.leave_types.length === 0 && (
-              <p className="text-sm text-gray-500 text-center py-4">
+              <p className="text-sm text-muted-foreground text-center py-4">
                 No leave types configured
               </p>
             )}
@@ -672,7 +672,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                   })
                 }
               />
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Amount deducted from salary for each minute late
               </p>
             </div>
@@ -693,7 +693,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                   })
                 }
               />
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Day of month when automatic payroll runs (1-28 to avoid month-end issues)
               </p>
             </div>
@@ -732,7 +732,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                   })
                 }
               />
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Pension deducted from employee salary (default: 7%)
               </p>
             </div>
@@ -752,7 +752,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                   })
                 }
               />
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Employer pension contribution (default: 11%)
               </p>
             </div>
@@ -794,7 +794,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                   })
                 }
               />
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 New employees cannot request leave during this period
               </p>
             </div>
@@ -813,7 +813,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                   })
                 }
               />
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Day of month when leave accrues (1-28)
               </p>
             </div>
@@ -833,14 +833,14 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                   })
                 }
               />
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Additional leave days per year of service
               </p>
             </div>
           </div>
-          <div className="rounded-lg bg-blue-50 p-4">
-            <h4 className="font-medium text-blue-900 mb-2">How Leave Accrual Works</h4>
-            <ul className="text-sm text-blue-800 space-y-1">
+          <div className="rounded-lg bg-primary/10 p-4">
+            <h4 className="font-medium text-primary mb-2">How Leave Accrual Works</h4>
+            <ul className="text-sm text-primary space-y-1">
               <li>• During probation ({settings.probation_period_days} days): No leave requests allowed</li>
               <li>• After probation: Leave accrues daily (annual leave / 365 × days worked)</li>
               <li>• Monthly accrual: On day {settings.leave_calculation_day}, users get (annual leave / 12) days</li>

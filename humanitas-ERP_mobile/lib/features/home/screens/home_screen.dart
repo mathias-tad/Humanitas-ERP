@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
+import 'package:humanitas_erp_mobile/core/widgets/module_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../attendance/screens/qr_scanner_screen.dart';
@@ -61,7 +62,6 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
     final user = authState.user;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasHR = authState.isModuleSubscribed('hrms') || authState.isModuleSubscribed('hr');
     final hasPMS = authState.isModuleSubscribed('pms');
     final hasProducts = authState.isModuleSubscribed('products') && authState.hasPermission('view_products');
@@ -91,9 +91,9 @@ class HomeScreen extends ConsumerWidget {
     final hasAccounting = authState.isModuleSubscribed('accounting') && authState.hasPermission('view_accounting');
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
         elevation: 0,
         titleSpacing: 20,
         title: Row(
@@ -103,7 +103,7 @@ class HomeScreen extends ConsumerWidget {
               height: 28,
               child: Image.asset(AppAssets.logo, fit: BoxFit.contain),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Text(
               'Humanitas',
               style: GoogleFonts.inter(
@@ -124,7 +124,7 @@ class HomeScreen extends ConsumerWidget {
             tooltip: 'Notifications',
             icon: Icon(
               Icons.notifications_outlined,
-              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const NotificationsScreen()),
@@ -133,7 +133,7 @@ class HomeScreen extends ConsumerWidget {
           IconButton(
             icon: Icon(
               Icons.settings_outlined,
-              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
             tooltip: 'System Settings',
             onPressed: () => Navigator.of(context).push(
@@ -143,7 +143,7 @@ class HomeScreen extends ConsumerWidget {
           IconButton(
             icon: Icon(
               Icons.logout_rounded,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             tooltip: 'Logout',
             onPressed: () => ref.read(authProvider.notifier).logout(),
@@ -256,21 +256,52 @@ class HomeScreen extends ConsumerWidget {
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(child: _StatusCard(label: 'Clock In', value: '--:--', color: AppColors.success, icon: Icons.login_rounded)),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(child: _StatusCard(label: 'Clock Out', value: '--:--', color: Theme.of(context).colorScheme.primary, icon: Icons.logout_rounded)),
-                const SizedBox(width: 10),
-                Expanded(child: _StatusCard(label: 'Status', value: 'Absent', color: AppColors.error, icon: Icons.circle_outlined)),
+                SizedBox(width: 10),
+                Expanded(child: _StatusCard(label: 'Status', value: 'Absent', color: Theme.of(context).colorScheme.error, icon: Icons.circle_outlined)),
               ],
             ),
 
             const SizedBox(height: 24),
+
+            // ── Modules (one picture each, same as the web module menu) ──
+            Builder(builder: (context) {
+              void open(Widget screen) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+              final tiles = <Widget>[
+                if (hasPMS) _ModuleTile(moduleKey: 'pms', label: 'Projects', onTap: () => open(const MyTasksScreen())),
+                if (hasProducts) _ModuleTile(moduleKey: 'products', label: 'Products', onTap: () => open(const ProductsScreen())),
+                if (hasStock) _ModuleTile(moduleKey: 'inventory', label: 'Inventory', onTap: () => open(const InventoryOverviewScreen())),
+                if (hasSales) _ModuleTile(moduleKey: 'sales', label: 'Sales', onTap: () => open(const SalesOrdersScreen())),
+                if (hasPurchasing) _ModuleTile(moduleKey: 'purchasing', label: 'Purchasing', onTap: () => open(const PurchaseOrdersScreen())),
+                if (hasCrm) _ModuleTile(moduleKey: 'crm', label: 'CRM', onTap: () => open(const CrmScreen())),
+                if (hasAccounting) _ModuleTile(moduleKey: 'accounting', label: 'Accounting', onTap: () => open(const AccountingScreen())),
+                if (hasFleet) _ModuleTile(moduleKey: 'fleet', label: 'Fleet', onTap: () => open(const FleetDashboardScreen())),
+                _ModuleTile(moduleKey: 'ai', label: 'AI', onTap: () => open(const AiChatScreen())),
+              ];
+              if (tiles.length < 2) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Modules', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
+                    const SizedBox(height: 12),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: tiles),
+                    ),
+                  ],
+                ),
+              );
+            }),
 
             // ── Quick Actions ─────────────────────────────────────────
             Text(
@@ -278,7 +309,7 @@ class HomeScreen extends ConsumerWidget {
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 12),
@@ -377,7 +408,7 @@ class HomeScreen extends ConsumerWidget {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PurchaseOrdersScreen()));
                   }),
                 if (hasReturns)
-                  _QuickActionItem(icon: Icons.assignment_return_outlined, color: AppColors.error, label: 'Returns', onTap: () {
+                  _QuickActionItem(icon: Icons.assignment_return_outlined, color: Theme.of(context).colorScheme.error, label: 'Returns', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReturnsScreen()));
                   }),
                 if (hasInvoices)
@@ -409,11 +440,11 @@ class HomeScreen extends ConsumerWidget {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReplenishmentScreen()));
                   }),
                 if (hasScrap)
-                  _QuickActionItem(icon: Icons.delete_sweep_outlined, color: AppColors.error, label: 'Scrap', onTap: () {
+                  _QuickActionItem(icon: Icons.delete_sweep_outlined, color: Theme.of(context).colorScheme.error, label: 'Scrap', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScrapScreen()));
                   }),
                 if (hasFleet)
-                  _QuickActionItem(icon: Icons.local_shipping, color: Colors.lime, label: 'Fleet', onTap: () {
+                  _QuickActionItem(icon: Icons.local_shipping, color: Theme.of(context).colorScheme.tertiary, label: 'Fleet', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FleetDashboardScreen()));
                   }),
                 if (hasAccounting)
@@ -454,13 +485,13 @@ class HomeScreen extends ConsumerWidget {
             ),
 
             if (user?.role == 'admin' || user?.role == 'hr_manager' || user?.role == 'hr' || user?.role == 'super_admin') ...[
-              const SizedBox(height: 24),
+              SizedBox(height: 24),
               Text(
                 'Admin Management',
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 12),
@@ -505,7 +536,7 @@ class HomeScreen extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 TextButton(
@@ -538,7 +569,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                         child: Icon(Icons.campaign_outlined, color: Theme.of(context).colorScheme.primary),
                       ),
-                      const SizedBox(width: 14),
+                      SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -548,14 +579,14 @@ class HomeScreen extends ConsumerWidget {
                               style: GoogleFonts.inter(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 14,
-                                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             Text(
                               'Tap to read all company announcements',
                               style: GoogleFonts.inter(
                                 fontSize: 12,
-                                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -579,7 +610,7 @@ class HomeScreen extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 TextButton(
@@ -612,7 +643,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                         child: Icon(Icons.event_available_outlined, color: Theme.of(context).colorScheme.secondary),
                       ),
-                      const SizedBox(width: 14),
+                      SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -622,14 +653,14 @@ class HomeScreen extends ConsumerWidget {
                               style: GoogleFonts.inter(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 14,
-                                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             Text(
                               'Stay tuned with company schedules and holidays',
                               style: GoogleFonts.inter(
                                 fontSize: 12,
-                                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -672,11 +703,53 @@ class _StatusCard extends StatelessWidget {
             Text(value,
                 style: GoogleFonts.inter(
                     fontSize: 14, fontWeight: FontWeight.w700, color: color)),
-            const SizedBox(height: 2),
+            SizedBox(height: 2),
             Text(label,
                 style: GoogleFonts.inter(
                     fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55))),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A module picture tile (assets/module_icons) with its name.
+class _ModuleTile extends StatelessWidget {
+  final String moduleKey;
+  final String label;
+  final VoidCallback onTap;
+
+  const _ModuleTile({required this.moduleKey, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          width: 76,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                ),
+                child: ModuleIcon(moduleKey: moduleKey, size: 64, semanticLabel: label),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -708,7 +781,7 @@ class _QuickActionItem extends StatelessWidget {
             ),
             child: Icon(icon, color: color, size: 22),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(label,
               style: GoogleFonts.inter(
                   fontSize: 11,

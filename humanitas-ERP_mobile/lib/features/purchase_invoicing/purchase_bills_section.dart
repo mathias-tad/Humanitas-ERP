@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/constants/app_colors.dart';
 import '../../core/printing/print_format.dart' show money;
 import '../../core/providers/auth_provider.dart';
 import '../invoicing/models/vendor_bill_models.dart';
@@ -29,13 +28,14 @@ class _PurchaseBillsSectionState extends ConsumerState<PurchaseBillsSection> {
   Future<void> _create() async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       final id = await ref.read(vendorBillsRepositoryProvider).createOrderBill(widget.orderId);
-      messenger.showSnackBar(const SnackBar(content: Text('Draft bill created')));
+      messenger.showSnackBar(SnackBar(content: Text('Draft bill created')));
       ref.invalidate(orderBillsProvider(widget.orderId));
       if (mounted) await _openBill(id);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(SnackBar(content: Text('$e'), backgroundColor: errorColor));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -53,8 +53,8 @@ class _PurchaseBillsSectionState extends ConsumerState<PurchaseBillsSection> {
         if (data.hasValue) Chip(label: Text(data.value!.billingLabel)),
       ]),
       data.when(
-        loading: () => const LinearProgressIndicator(),
-        error: (e, _) => Text('$e', style: const TextStyle(color: AppColors.error)),
+        loading: () => LinearProgressIndicator(),
+        error: (e, _) => Text('$e', style: TextStyle(color: Theme.of(context).colorScheme.error)),
         data: (d) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Billed ${money(d.amountBilled)} · still to pay ${money(d.amountToPay)}'),
           for (final b in d.bills)

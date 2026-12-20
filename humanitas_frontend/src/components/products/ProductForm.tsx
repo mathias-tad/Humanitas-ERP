@@ -360,7 +360,7 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
           </div>
         </div>
         {selectedUnit && !selectedUnit.mor_code && (
-          <p className="text-xs text-amber-700">“{selectedUnit.name}” has no MoR unit code yet, so e-invoices can't use it. Set one under Units of Measure.</p>
+          <p className="text-xs text-warning-foreground">“{selectedUnit.name}” has no MoR unit code yet, so e-invoices can't use it. Set one under Units of Measure.</p>
         )}
         <div className="grid grid-cols-3 gap-3">
           {([['sales_price', 'Sales price'], ['cost_price', 'Cost']] as const).map(([k, label]) => (
@@ -375,7 +375,7 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
               )}
               {k === 'sales_price' && isParent && <p className="text-xs text-muted-foreground">Each variant adds its own extra</p>}
               {k === 'sales_price' && warnBelowCost && Number(f.sales_price) > 0 && Number(f.cost_price) > Number(f.sales_price) && (
-                <p className="text-xs text-amber-700" role="status">Below cost: each sale loses {(Number(f.cost_price) - Number(f.sales_price)).toFixed(2)}</p>
+                <p className="text-xs text-warning-foreground" role="status">Below cost: each sale loses {(Number(f.cost_price) - Number(f.sales_price)).toFixed(2)}</p>
               )}
             </div>
           ))}
@@ -424,7 +424,7 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
               onChange={(e) => set('invoice_description', e.target.value)} placeholder="Defaults to the product name" />
             {fieldError('invoice_description')}
             {!f.invoice_description.trim() && f.name.trim().length > MOR_DESCRIPTION_MAX && (
-              <p className="text-xs text-amber-700">The name is over {MOR_DESCRIPTION_MAX} characters, which MoR won't accept. Add a shorter invoice description.</p>
+              <p className="text-xs text-warning-foreground">The name is over {MOR_DESCRIPTION_MAX} characters, which MoR won't accept. Add a shorter invoice description.</p>
             )}
           </div>
         </section>
@@ -529,7 +529,7 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
         )}
         {product.data && <EimsStatus product={product.data} />}
         {product.data && !product.data.is_active && (
-          <p className="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">This product is archived — hidden from lists and scanners.</p>
+          <p className="mb-3 rounded-md border border-warning/40 bg-warning-surface px-3 py-2 text-xs text-warning-foreground">This product is archived — hidden from lists and scanners.</p>
         )}
         {details}
       </TabsContent>
@@ -578,7 +578,7 @@ export function EimsStatus({ product }: { product: Pick<Product, 'eims_ready' | 
     );
   }
   return (
-    <div className="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800" role="status">
+    <div className="mb-3 rounded-md border border-warning/40 bg-warning-surface px-3 py-2 text-xs text-warning-foreground" role="status">
       <p className="flex items-center gap-2 font-medium"><TriangleAlert className="h-4 w-4" /> Not ready for e-invoicing</p>
       <ul className="ml-6 list-disc">{(product.eims_issues ?? []).map((i) => <li key={i}>{EIMS_ISSUE_TEXT[i] ?? i}</li>)}</ul>
     </div>

@@ -118,17 +118,17 @@ export function ProjectMembersModal({
 
                 <div className="flex-1 overflow-y-auto pr-2">
                     {/* Add Member Section */}
-                    <div className="space-y-4 mb-6 p-4 bg-slate-50 rounded-lg border">
-                        <h4 className="font-medium text-sm text-gray-700">Add New Member</h4>
+                    <div className="space-y-4 mb-6 p-4 bg-muted rounded-lg border">
+                        <h4 className="font-medium text-sm text-foreground">Add New Member</h4>
                         <div className="flex gap-2">
                             <Select value={selectedUserId} onValueChange={setSelectedUserId}>
                                 <SelectTrigger className="flex-1">
                                     <SelectValue placeholder="Select user..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <div className="p-2 sticky top-0 bg-white z-10 border-b mb-2">
+                                    <div className="p-2 sticky top-0 bg-card z-10 border-b mb-2">
                                         <div className="relative">
-                                            <Search className="absolute left-2 top-2 h-4 w-4 text-gray-400" />
+                                            <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
                                             <Input
                                                 className="pl-8 h-8 text-sm"
                                                 placeholder="Search users..."
@@ -142,12 +142,12 @@ export function ProjectMembersModal({
                                         <SelectItem key={user.id} value={user.id}>
                                             <div className="flex flex-col text-left">
                                                 <span>{user.full_name}</span>
-                                                <span className="text-xs text-gray-500">{user.email}</span>
+                                                <span className="text-xs text-muted-foreground">{user.email}</span>
                                             </div>
                                         </SelectItem>
                                     ))}
                                     {availableUsers.length === 0 && (
-                                        <div className="p-2 text-sm text-gray-500 text-center">No users found</div>
+                                        <div className="p-2 text-sm text-muted-foreground text-center">No users found</div>
                                     )}
                                 </SelectContent>
                             </Select>
@@ -157,7 +157,7 @@ export function ProjectMembersModal({
                             </Button>
                         </div>
                         {activeProject.team_id && (
-                            <p className="text-xs text-amber-600 mt-1">
+                            <p className="text-xs text-warning-foreground mt-1">
                                 Note: This project belongs to a Team. You can only add members who are part of the "{activeProject.team?.name || 'Owning'}" Team.
                             </p>
                         )}
@@ -165,24 +165,24 @@ export function ProjectMembersModal({
 
                     {/* Member List */}
                     <div className="space-y-4">
-                        <h4 className="font-medium text-sm text-gray-700">
+                        <h4 className="font-medium text-sm text-foreground">
                             Current Members ({activeProject.members?.length || 0})
                         </h4>
 
-                        {loadingProject && <div className="text-center py-4"><Loader2 className="h-6 w-6 animate-spin mx-auto text-blue-600" /></div>}
+                        {loadingProject && <div className="text-center py-4"><Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" /></div>}
 
                         <div className="space-y-2">
                             {activeProject.members?.map((member) => (
-                                <div key={member.user.id} className="flex items-center justify-between p-3 bg-white border rounded-lg hover:shadow-sm transition-shadow">
+                                <div key={member.user.id} className="flex items-center justify-between p-3 bg-card border rounded-lg hover:shadow-sm transition-shadow">
                                     <div className="flex items-center gap-3">
                                         <Avatar className="h-9 w-9 border">
-                                            <AvatarFallback className="text-xs bg-blue-50 text-blue-700">
+                                            <AvatarFallback className="text-xs bg-primary/10 text-primary">
                                                 {member.user.full_name?.substring(0, 2).toUpperCase()}
                                             </AvatarFallback>
                                         </Avatar>
                                         <div>
-                                            <p className="font-medium text-sm text-gray-900">{member.user.full_name}</p>
-                                            <p className="text-xs text-gray-500">{member.user.email}</p>
+                                            <p className="font-medium text-sm text-foreground">{member.user.full_name}</p>
+                                            <p className="text-xs text-muted-foreground">{member.user.email}</p>
                                         </div>
                                     </div>
 
@@ -190,7 +190,7 @@ export function ProjectMembersModal({
                                         {/* Permission Toggle - Only for Team Projects */}
                                         {activeProject.team_id && (
                                             <div className="flex items-center gap-2 mr-2" title="Allow this member to create tasks in this restricted project">
-                                                <Label htmlFor={`can-create-${member.user.id}`} className="text-xs text-gray-600 cursor-pointer">
+                                                <Label htmlFor={`can-create-${member.user.id}`} className="text-xs text-muted-foreground cursor-pointer">
                                                     Can Create Tasks
                                                 </Label>
                                                 <Switch
@@ -204,7 +204,7 @@ export function ProjectMembersModal({
                                         <Button
                                             variant="ghost"
                                             size="sm"
-                                            className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
+                                            className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive-surface"
                                             onClick={() => handleRemoveMember(member.user.id)}
                                         >
                                             <X className="h-4 w-4" />
@@ -214,7 +214,7 @@ export function ProjectMembersModal({
                             ))}
 
                             {(!activeProject.members || activeProject.members.length === 0) && (
-                                <div className="text-center py-6 text-gray-500 text-sm italic">
+                                <div className="text-center py-6 text-muted-foreground text-sm italic">
                                     No members assigned yet.
                                 </div>
                             )}

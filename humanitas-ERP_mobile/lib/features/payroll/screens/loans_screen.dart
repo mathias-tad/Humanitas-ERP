@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/models/loan_model.dart';
 import '../providers/finance_provider.dart';
 import 'request_loan_screen.dart';
@@ -14,7 +14,6 @@ class LoansScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loansAsync = ref.watch(loansProvider);
     final configAsync = ref.watch(loanConfigProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final currency = NumberFormat.currency(symbol: 'ETB ', decimalDigits: 2);
 
     final selfServiceEnabled = configAsync.asData?.value['allow_employee_loans'] == true ||
@@ -43,12 +42,12 @@ class LoansScreen extends ConsumerWidget {
             )
           : null,
       body: loansAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, color: AppColors.error, size: 48),
+              Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 48),
               const SizedBox(height: 12),
               Text(e.toString().replaceAll('Exception: ', ''),
                   textAlign: TextAlign.center, style: GoogleFonts.inter(fontSize: 14)),
@@ -68,7 +67,7 @@ class LoansScreen extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.account_balance_outlined, size: 72,
-                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
                   const SizedBox(height: 16),
                   Text('No loans found', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
@@ -78,7 +77,7 @@ class LoansScreen extends ConsumerWidget {
                       textAlign: TextAlign.center,
                       style: GoogleFonts.inter(
                           fontSize: 13,
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ],
               ),
             );
@@ -89,7 +88,7 @@ class LoansScreen extends ConsumerWidget {
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
               itemCount: loans.length,
-              itemBuilder: (context, i) => _LoanCard(loan: loans[i], isDark: isDark, currency: currency),
+              itemBuilder: (context, i) => _LoanCard(loan: loans[i], currency: currency),
             ),
           );
         },
@@ -100,15 +99,14 @@ class LoansScreen extends ConsumerWidget {
 
 class _LoanCard extends StatelessWidget {
   final LoanModel loan;
-  final bool isDark;
   final NumberFormat currency;
-  const _LoanCard({required this.loan, required this.isDark, required this.currency});
+  const _LoanCard({required this.loan, required this.currency});
 
   Color _statusColor(BuildContext context) {
     switch (loan.status) {
       case 'active': return AppColors.success;
       case 'completed': return Theme.of(context).colorScheme.secondary;
-      case 'rejected': return AppColors.error;
+      case 'rejected': return Theme.of(context).colorScheme.error;
       case 'frozen': return AppColors.warning;
       default: return Theme.of(context).colorScheme.primary;
     }
@@ -152,7 +150,7 @@ class _LoanCard extends StatelessWidget {
                         'Starts ${loan.startPeriodLabel} • ${loan.termMonths} months',
                         style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                            color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -190,17 +188,17 @@ class _LoanCard extends StatelessWidget {
                   Text('Repayment Progress',
                       style: GoogleFonts.inter(
                           fontSize: 12,
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   Text('${(progress * 100).toStringAsFixed(0)}%',
                       style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
                 ],
               ),
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
                   value: progress.clamp(0.0, 1.0),
-                  backgroundColor: isDark ? AppColors.borderDark : AppColors.borderLight,
+                  backgroundColor: Theme.of(context).colorScheme.outline,
                   valueColor: const AlwaysStoppedAnimation<Color>(AppColors.success),
                   minHeight: 8,
                 ),
@@ -209,12 +207,12 @@ class _LoanCard extends StatelessWidget {
 
             // ── Description ───────────────────────────────────────────
             if (loan.description != null && loan.description!.isNotEmpty) ...[
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               Text(
                 loan.description!,
                 style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ],
 
@@ -222,13 +220,13 @@ class _LoanCard extends StatelessWidget {
             if (loan.approvalHistory.isNotEmpty) ...[
               const SizedBox(height: 10),
               const Divider(height: 1),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text('Approval Trail',
                   style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
-              const SizedBox(height: 4),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              SizedBox(height: 4),
               ...loan.approvalHistory.take(3).map((h) => Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Row(
@@ -236,7 +234,7 @@ class _LoanCard extends StatelessWidget {
                         Icon(
                           h['status'] == 'approved' ? Icons.check_circle : Icons.cancel,
                           size: 14,
-                          color: h['status'] == 'approved' ? AppColors.success : AppColors.error,
+                          color: h['status'] == 'approved' ? AppColors.success : Theme.of(context).colorScheme.error,
                         ),
                         const SizedBox(width: 6),
                         Text(
@@ -265,8 +263,8 @@ class _AmountItem extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Text(label, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[500])),
-          const SizedBox(height: 2),
+          Text(label, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          SizedBox(height: 2),
           Text(
             value,
             style: GoogleFonts.inter(

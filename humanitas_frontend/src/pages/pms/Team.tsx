@@ -120,8 +120,8 @@ export default function PMSTeam() {
       <div className="p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Team</h1>
-            <p className="text-gray-500 mt-1">
+            <h1 className="text-2xl font-bold text-foreground">Team</h1>
+            <p className="text-muted-foreground mt-1">
               Manage your team members and resources
             </p>
           </div>
@@ -138,44 +138,44 @@ export default function PMSTeam() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <Card className="py-3">
             <CardContent className="flex items-center gap-4">
-              <div className="p-3 rounded-lg bg-blue-100">
-                <Users className="h-5 w-5 text-blue-600" />
+              <div className="p-3 rounded-lg bg-primary/20">
+                <Users className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-gray-500">Total Members</p>
+                <p className="text-sm text-muted-foreground">Total Members</p>
                 <p className="text-2xl font-bold">{teamStats.total}</p>
               </div>
             </CardContent>
           </Card>
           <Card className="py-3">
             <CardContent className="flex items-center gap-4">
-              <div className="p-3 rounded-lg bg-green-100">
-                <UserCheck className="h-5 w-5 text-green-600" />
+              <div className="p-3 rounded-lg bg-success/20">
+                <UserCheck className="h-5 w-5 text-success-foreground" />
               </div>
               <div>
-                <p className="text-sm text-gray-500">Active</p>
+                <p className="text-sm text-muted-foreground">Active</p>
                 <p className="text-2xl font-bold">{teamStats.active}</p>
               </div>
             </CardContent>
           </Card>
           <Card className="py-3">
             <CardContent className="flex items-center gap-4">
-              <div className="p-3 rounded-lg bg-yellow-100">
-                <Clock className="h-5 w-5 text-yellow-600" />
+              <div className="p-3 rounded-lg bg-warning/20">
+                <Clock className="h-5 w-5 text-warning-foreground" />
               </div>
               <div>
-                <p className="text-sm text-gray-500">Away</p>
+                <p className="text-sm text-muted-foreground">Away</p>
                 <p className="text-2xl font-bold">{teamStats.away}</p>
               </div>
             </CardContent>
           </Card>
           <Card className="py-3">
             <CardContent className="flex items-center gap-4">
-              <div className="p-3 rounded-lg bg-gray-100">
-                <Users className="h-5 w-5 text-gray-600" />
+              <div className="p-3 rounded-lg bg-muted">
+                <Users className="h-5 w-5 text-muted-foreground" />
               </div>
               <div>
-                <p className="text-sm text-gray-500">Offline</p>
+                <p className="text-sm text-muted-foreground">Offline</p>
                 <p className="text-2xl font-bold">{teamStats.offline}</p>
               </div>
             </CardContent>
@@ -187,11 +187,11 @@ export default function PMSTeam() {
           <CardContent className="py-4">
             <div className="flex items-center gap-4">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <input
                   type="text"
                   placeholder="Search members..."
-                  className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -208,21 +208,21 @@ export default function PMSTeam() {
                 <div className="flex flex-col items-center text-center">
                   <div className="relative">
                     <Avatar className="h-20 w-20">
-                      <AvatarFallback className="text-xl bg-blue-100 text-blue-700">
+                      <AvatarFallback className="text-xl bg-primary/20 text-primary">
                         {member.initials}
                       </AvatarFallback>
                     </Avatar>
-                    <div className={`absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-white bg-green-500`} />
+                    <div className={`absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-background bg-success`} />
                   </div>
-                  <h3 className="mt-4 font-semibold text-gray-900">
+                  <h3 className="mt-4 font-semibold text-foreground">
                     {member.name}
                   </h3>
-                  <p className="text-sm text-gray-500 capitalize">{member.role}</p>
+                  <p className="text-sm text-muted-foreground capitalize">{member.role}</p>
                 </div>
 
                 <div className="mt-4 pt-4 border-t space-y-2">
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Mail className="h-4 w-4 text-gray-400" />
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Mail className="h-4 w-4 text-muted-foreground" />
                     <span className="truncate" title={member.email}>{member.email}</span>
                   </div>
                 </div>
@@ -230,16 +230,16 @@ export default function PMSTeam() {
                 <div className="mt-4 pt-4 border-t">
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div>
-                      <p className="text-lg font-bold text-gray-900">{member.projects}</p>
-                      <p className="text-xs text-gray-500">Projects</p>
+                      <p className="text-lg font-bold text-foreground">{member.projects}</p>
+                      <p className="text-xs text-muted-foreground">Projects</p>
                     </div>
                     <div>
-                      <p className="text-lg font-bold text-green-600">{member.tasksCompleted}</p>
-                      <p className="text-xs text-gray-500">Done</p>
+                      <p className="text-lg font-bold text-success-foreground">{member.tasksCompleted}</p>
+                      <p className="text-xs text-muted-foreground">Done</p>
                     </div>
                     <div>
-                      <p className="text-lg font-bold text-blue-600">{member.tasksInProgress}</p>
-                      <p className="text-xs text-gray-500">WIP</p>
+                      <p className="text-lg font-bold text-primary">{member.tasksInProgress}</p>
+                      <p className="text-xs text-muted-foreground">WIP</p>
                     </div>
                   </div>
                 </div>
@@ -247,9 +247,9 @@ export default function PMSTeam() {
                 <div className="mt-4 flex justify-center">
                   <button
                     onClick={() => handleEditMember(member)}
-                    className="p-2 hover:bg-gray-100 rounded-full"
+                    className="p-2 hover:bg-muted rounded-full"
                   >
-                    <MoreVertical className="h-5 w-5 text-gray-400" />
+                    <MoreVertical className="h-5 w-5 text-muted-foreground" />
                   </button>
                 </div>
               </CardContent>
@@ -258,7 +258,7 @@ export default function PMSTeam() {
         </div>
 
         {filteredMembers.length === 0 && (
-          <div className="text-center py-12 text-gray-500">
+          <div className="text-center py-12 text-muted-foreground">
             No team members found matching your criteria.
           </div>
         )}

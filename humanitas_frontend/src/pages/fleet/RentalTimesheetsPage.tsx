@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LoadMore } from '@/components/platform/InfiniteList';
 import { toast } from 'sonner';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useRentalTimesheets, useApproveTimesheet } from '@/hooks/useFleet';
 import { Loader2, Clock, Check } from 'lucide-react';
 
@@ -64,54 +65,54 @@ export default function RentalTimesheetsPage() {
 
       {!isLoading && !isError && filteredRows.length > 0 && (
         <div className="border rounded-lg overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/50">
-                <th className="text-left p-2.5 font-medium">Date</th>
-                <th className="text-left p-2.5 font-medium">Booking</th>
-                <th className="text-left p-2.5 font-medium hidden md:table-cell">Vehicle</th>
-                <th className="text-left p-2.5 font-medium hidden md:table-cell">Operator</th>
-                <th className="text-right p-2.5 font-medium">Hours</th>
-                <th className="text-left p-2.5 font-medium hidden lg:table-cell">Notes</th>
-                <th className="text-left p-2.5 font-medium">Status</th>
-                <th className="text-right p-2.5 font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader className="erp-table-header">
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Booking</TableHead>
+                <TableHead className="hidden md:table-cell">Vehicle</TableHead>
+                <TableHead className="hidden md:table-cell">Operator</TableHead>
+                <TableHead className="text-right">Hours</TableHead>
+                <TableHead className="hidden lg:table-cell">Notes</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {filteredRows.map((ts) => (
-                  <tr key={ts.id} className="border-b hover:bg-muted/30 transition-colors">
-                    <td className="p-2.5 text-xs">{ts.date?.slice(0, 10)}</td>
-                    <td className="p-2.5 font-mono text-xs">{ts.booking_id.slice(0, 8)}...</td>
-                    <td className="p-2.5 font-mono text-xs hidden md:table-cell">
+                  <TableRow key={ts.id} className="erp-table-row">
+                    <TableCell className="text-xs">{ts.date?.slice(0, 10)}</TableCell>
+                    <TableCell className="font-mono text-xs">{ts.booking_id.slice(0, 8)}...</TableCell>
+                    <TableCell className="font-mono text-xs hidden md:table-cell">
                       {ts.vehicle_id ? `${ts.vehicle_id.slice(0, 8)}...` : '-'}
-                    </td>
-                    <td className="p-2.5 font-mono text-xs hidden md:table-cell">
+                    </TableCell>
+                    <TableCell className="font-mono text-xs hidden md:table-cell">
                       {ts.operator_id ? `${ts.operator_id.slice(0, 8)}...` : '-'}
-                    </td>
-                    <td className="p-2.5 text-right font-mono">{ts.hours.toFixed(1)}</td>
-                    <td className="p-2.5 text-xs text-muted-foreground hidden lg:table-cell max-w-[200px] truncate">
+                    </TableCell>
+                    <TableCell className="text-right font-mono">{ts.hours.toFixed(1)}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground hidden lg:table-cell max-w-[200px] truncate">
                       {ts.notes ?? '-'}
-                    </td>
-                    <td className="p-2.5">
+                    </TableCell>
+                    <TableCell>
                       <Badge
                         variant="outline"
                         className={`text-[10px] ${
                           ts.status === 'approved'
-                            ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
+                            ? 'bg-success-surface text-success-foreground dark:bg-success dark:text-success-foreground/70'
                             : ts.status === 'rejected'
-                              ? 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'
-                              : 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
+                              ? 'bg-destructive-surface text-destructive dark:bg-destructive dark:text-destructive/70'
+                              : 'bg-primary/10 text-primary dark:bg-primary dark:text-primary/70'
                         }`}
                       >
                         {ts.status === 'approved' ? 'Approved' : ts.status === 'rejected' ? 'Rejected' : 'Pending'}
                       </Badge>
-                    </td>
-                    <td className="p-2.5 text-right">
+                    </TableCell>
+                    <TableCell className="text-right">
                       {ts.status === 'pending' && hasPermission('approve_rental_timesheets') && (
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-7 w-7 p-0 text-green-600 hover:text-green-700 hover:bg-green-50"
+                          className="h-7 w-7 p-0 text-success-foreground hover:text-success-foreground hover:bg-success-surface"
                           onClick={() => handleApprove(ts.id)}
                           disabled={approveMut.isPending}
                           aria-label="Approve timesheet"
@@ -123,11 +124,11 @@ export default function RentalTimesheetsPage() {
                       {ts.status !== 'pending' && ts.approved_by && (
                         <span className="text-xs text-muted-foreground">by {ts.approved_by}</span>
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 

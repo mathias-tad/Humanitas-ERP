@@ -323,14 +323,7 @@ export default function JournalEntryPage() {
           </div>
         </div>
 
-        <Badge
-          variant="outline"
-          className={
-            state === 'posted'
-              ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20'
-              : 'bg-slate-500/10 text-slate-700 border-slate-500/20'
-          }
-        >
+        <Badge variant={state === 'posted' ? 'success-surface' : 'secondary'}>
           {state === 'posted' ? 'Posted' : 'Draft'}
         </Badge>
       </div>
@@ -376,7 +369,7 @@ export default function JournalEntryPage() {
             </Link>
           )}
           {e?.reversed_by_id && (
-            <Link to={`/accounting/entries/${e.reversed_by_id}`} className="font-medium text-amber-700 hover:underline">
+            <Link to={`/accounting/entries/${e.reversed_by_id}`} className="font-medium text-warning-foreground hover:underline">
               Reversed by another entry →
             </Link>
           )}
@@ -426,7 +419,7 @@ export default function JournalEntryPage() {
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead className="w-[28%]">Account</TableHead>
               <TableHead className="w-[22%]">Partner</TableHead>
@@ -438,7 +431,7 @@ export default function JournalEntryPage() {
           </TableHeader>
           <TableBody>
             {lines.map((l, idx) => (
-              <TableRow key={l.key}>
+              <TableRow key={l.key} className="erp-table-row">
                 <TableCell>
                   {editable ? (
                     <AccountPicker
@@ -538,7 +531,7 @@ export default function JournalEntryPage() {
           <div className="flex flex-wrap items-center gap-6 tabular-nums">
             <span>Debit: <b>{formatEtb(balance.totalDebit)}</b></span>
             <span>Credit: <b>{formatEtb(balance.totalCredit)}</b></span>
-            <span className={balance.balanced ? 'text-emerald-700 font-medium' : 'text-destructive font-medium'}>
+            <span className={balance.balanced ? 'text-success-foreground font-medium' : 'text-destructive font-medium'}>
               {balance.balanced ? 'Balanced' : (balance.problem ?? `Difference: ${formatEtb(balance.difference)}`)}
             </span>
           </div>

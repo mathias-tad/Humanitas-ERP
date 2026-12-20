@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../widgets/phone_tracker_card.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../providers/fleet_providers.dart';
 import 'vehicles_screen.dart';
@@ -62,7 +62,6 @@ class FleetDashboardScreen extends ConsumerWidget {
         body: const Center(child: Text('Fleet Management module is not subscribed.')),
       );
     }
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final dashboard = ref.watch(fleetDashboardProvider);
     final fmt = NumberFormat('#,##0.00', 'en');
 
@@ -78,14 +77,14 @@ class FleetDashboardScreen extends ConsumerWidget {
           const PhoneTrackerCard(),
           Expanded(
             child: dashboard.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
                 const SizedBox(height: 12),
                 Text('Could not load dashboard', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
@@ -113,10 +112,10 @@ class FleetDashboardScreen extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -125,8 +124,8 @@ class FleetDashboardScreen extends ConsumerWidget {
                     _KpiCard(label: 'Moving', value: '${stats.moving}', icon: Icons.directions_car, color: AppColors.success),
                     _KpiCard(label: 'Idle', value: '${stats.idle}', icon: Icons.hourglass_empty, color: AppColors.warning),
                     _KpiCard(label: 'Parked', value: '${stats.parked}', icon: Icons.local_parking, color: Theme.of(context).colorScheme.secondary),
-                    _KpiCard(label: 'Offline', value: '${stats.offline}', icon: Icons.wifi_off, color: Colors.grey),
-                    _KpiCard(label: 'Alerts', value: '${stats.activeAlerts}', icon: Icons.warning_amber, color: AppColors.error),
+                    _KpiCard(label: 'Offline', value: '${stats.offline}', icon: Icons.wifi_off, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    _KpiCard(label: 'Alerts', value: '${stats.activeAlerts}', icon: Icons.warning_amber, color: Theme.of(context).colorScheme.error),
                     _KpiCard(label: 'Maint. Due', value: '${stats.maintenanceDue}', icon: Icons.build, color: Theme.of(context).colorScheme.onPrimaryContainer),
                   ],
                 ),
@@ -141,12 +140,12 @@ class FleetDashboardScreen extends ConsumerWidget {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: AppColors.success.withValues(alpha: 0.1),
+                            color: Colors.green.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Icon(Icons.attach_money, color: AppColors.success),
                         ),
-                        const SizedBox(width: 14),
+                        SizedBox(width: 14),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,7 +154,7 @@ class FleetDashboardScreen extends ConsumerWidget {
                                 'Operating Cost This Month',
                                 style: GoogleFonts.inter(
                                   fontSize: 13,
-                                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -178,7 +177,7 @@ class FleetDashboardScreen extends ConsumerWidget {
                   style: GoogleFonts.inter(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -221,7 +220,7 @@ class FleetDashboardScreen extends ConsumerWidget {
                       _NavTile(
                         icon: Icons.warning_amber,
                         label: 'Alerts',
-                        color: AppColors.error,
+                        color: Theme.of(context).colorScheme.error,
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AlertsScreen())),
                       ),
                     if (auth.hasPermission(FleetPerm.viewRentalBookings))
@@ -280,7 +279,7 @@ class _KpiCard extends StatelessWidget {
               Icon(icon, color: color, size: 20),
               const SizedBox(height: 6),
               Text(value, style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: color)),
-              const SizedBox(height: 2),
+              SizedBox(height: 2),
               Text(
                 label,
                 style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)),
@@ -319,7 +318,7 @@ class _NavTile extends StatelessWidget {
             ),
             child: Icon(icon, color: color, size: 22),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(
             label,
             style: GoogleFonts.inter(

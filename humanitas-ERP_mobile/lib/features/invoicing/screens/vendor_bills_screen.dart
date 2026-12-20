@@ -1,10 +1,10 @@
 import 'dart:async';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/printing/print_format.dart' show money;
 import '../../../core/providers/auth_provider.dart';
 import '../models/vendor_bill_models.dart';
@@ -12,10 +12,10 @@ import '../providers/vendor_bills_providers.dart';
 
 final _day = DateFormat.yMMMd();
 
-Color billPaymentColor(String paymentState, int overdue) {
+Color billPaymentColor(BuildContext context, String paymentState, int overdue) {
   if (paymentState == 'paid') return AppColors.success;
-  if (overdue > 0) return AppColors.error;
-  return paymentState == 'partial' ? AppColors.warning : Colors.grey;
+  if (overdue > 0) return Theme.of(context).colorScheme.error;
+  return paymentState == 'partial' ? AppColors.warning : Theme.of(context).colorScheme.onSurfaceVariant;
 }
 
 /// Vendor bills (Home -> Vendor Bills): to pay, overdue, drafts and all, with what is owed.
@@ -72,8 +72,8 @@ class _VendorBillsScreenState extends ConsumerState<VendorBillsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Row(children: [
-              Expanded(child: Text('Payable ${money(counts['payable'])}', style: const TextStyle(fontWeight: FontWeight.w600))),
-              Text('Overdue ${money(counts['overdue_amount'])}', style: TextStyle(color: (num.tryParse('${counts['overdue_amount']}') ?? 0) > 0 ? AppColors.error : null)),
+              Expanded(child: Text('Payable ${money(counts['payable'])}', style: TextStyle(fontWeight: FontWeight.w600))),
+              Text('Overdue ${money(counts['overdue_amount'])}', style: TextStyle(color: (num.tryParse('${counts['overdue_amount']}') ?? 0) > 0 ? Theme.of(context).colorScheme.error : null)),
             ]),
           ),
         SingleChildScrollView(
@@ -89,8 +89,8 @@ class _VendorBillsScreenState extends ConsumerState<VendorBillsScreen> {
         ),
         Expanded(
           child: pages.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('$e', style: const TextStyle(color: AppColors.error))),
+            loading: () => Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(child: Text('$e', style: TextStyle(color: Theme.of(context).colorScheme.error))),
             data: (p) => p.rows.isEmpty
                 ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No bills here.', textAlign: TextAlign.center)))
                 : RefreshIndicator(
@@ -109,9 +109,9 @@ class _VendorBillsScreenState extends ConsumerState<VendorBillsScreen> {
                             if (b.matchState == 'exception') 'differences accepted',
                           ].join(' · ')),
                           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                            Text(money(b.state == 'posted' ? b.amountResidual : b.amountTotal), style: const TextStyle(fontWeight: FontWeight.w600)),
+                            Text(money(b.state == 'posted' ? b.amountResidual : b.amountTotal), style: TextStyle(fontWeight: FontWeight.w600)),
                             Text(b.state == 'posted' ? (billPaymentLabels[b.paymentState] ?? b.paymentState) : (billStateLabels[b.state] ?? b.state),
-                                style: TextStyle(fontSize: 12, color: b.state == 'posted' ? billPaymentColor(b.paymentState, b.daysOverdue) : Colors.grey)),
+                                style: TextStyle(fontSize: 12, color: b.state == 'posted' ? billPaymentColor(context, b.paymentState, b.daysOverdue) : Theme.of(context).colorScheme.onSurfaceVariant)),
                           ]),
                           onTap: () => _open(b.id),
                         );
@@ -141,6 +141,7 @@ class _VendorBillDetailScreenState extends ConsumerState<VendorBillDetailScreen>
   Future<void> _run(Future<void> Function() fn, String done) async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
     try {
       await fn();
       messenger.showSnackBar(SnackBar(content: Text(done)));
@@ -164,7 +165,7 @@ class _VendorBillDetailScreenState extends ConsumerState<VendorBillDetailScreen>
           return _run(() => ref.read(vendorBillsRepositoryProvider).act(widget.id, 'post', acceptDifferences: true), 'Posted with accepted differences');
         }
       } else {
-        messenger.showSnackBar(SnackBar(content: Text(msg), backgroundColor: AppColors.error));
+        messenger.showSnackBar(SnackBar(content: Text(msg), backgroundColor: errorColor));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -284,8 +285,8 @@ class _VendorBillDetailScreenState extends ConsumerState<VendorBillDetailScreen>
     return Scaffold(
       appBar: AppBar(title: Text(detail.asData?.value.row.title ?? 'Vendor bill')),
       body: detail.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e', style: const TextStyle(color: AppColors.error))),
+        loading: () => Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('$e', style: TextStyle(color: Theme.of(context).colorScheme.error))),
         data: (d) {
           final b = d.row;
           final actions = d.actions(auth.hasPermission);
@@ -310,8 +311,8 @@ class _VendorBillDetailScreenState extends ConsumerState<VendorBillDetailScreen>
                     if (b.dueDate != null) Text('Due ${_day.format(b.dueDate!)}${b.daysOverdue > 0 ? ' (${b.daysOverdue} days overdue)' : ''}'),
                     if (b.origin != null) Text('From ${b.origin}'),
                     if (b.matchState == 'exception') const Text('Posted with differences from the order', style: TextStyle(color: AppColors.warning)),
-                    if (d.matchNote != null) Text(d.matchNote!, style: const TextStyle(fontSize: 12)),
-                    if (b.state == 'cancel' && d.cancelReason != null) Text('Cancelled: ${d.cancelReason}', style: const TextStyle(color: AppColors.error)),
+                    if (d.matchNote != null) Text(d.matchNote!, style: TextStyle(fontSize: 12)),
+                    if (b.state == 'cancel' && d.cancelReason != null) Text('Cancelled: ${d.cancelReason}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   ]),
                 ),
               ),
@@ -326,7 +327,7 @@ class _VendorBillDetailScreenState extends ConsumerState<VendorBillDetailScreen>
                     OutlinedButton(onPressed: _busy ? null : () => _run(() => ref.read(vendorBillsRepositoryProvider).act(widget.id, 'set-draft'), 'Back to draft'), child: const Text('Back to draft')),
                   if (actions.contains('cancel')) OutlinedButton(onPressed: _busy ? null : _cancel, child: const Text('Cancel bill')),
                 ]),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               Text('Lines', style: Theme.of(context).textTheme.titleMedium),
               for (final l in d.lines)
                 if (l.displayType != null)
@@ -352,7 +353,7 @@ class _VendorBillDetailScreenState extends ConsumerState<VendorBillDetailScreen>
               _Total('To pay the vendor', money(d.amountDue)),
               if (b.state == 'posted') _Total('Still to pay', '${money(b.amountResidual)} ${b.currency}', bold: true),
               if (d.payments.isNotEmpty) ...[
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 Text('Payments', style: Theme.of(context).textTheme.titleMedium),
                 for (final p in d.payments)
                   ListTile(

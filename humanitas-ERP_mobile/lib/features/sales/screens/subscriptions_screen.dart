@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/printing/print_format.dart' show money;
 import '../../../core/providers/auth_provider.dart';
 import '../models/subscription_models.dart';
@@ -16,7 +15,7 @@ Color _stateColor(BuildContext context, String state) => switch (state) {
       'active' => Colors.green,
       'paused' => Colors.orange,
       'to_renew' => Colors.amber.shade700,
-      'closed' => Colors.grey,
+      'closed' => Theme.of(context).colorScheme.onSurfaceVariant,
       _ => Theme.of(context).colorScheme.primary,
     };
 
@@ -117,7 +116,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                         }
                         final sub = data.items[i];
                         return ListTile(
-                          leading: CircleAvatar(backgroundColor: _stateColor(context, sub.state), child: Text(sub.stateLabel[0], style: const TextStyle(color: Colors.white))),
+                          leading: CircleAvatar(backgroundColor: _stateColor(context, sub.state), child: Text(sub.stateLabel[0], style: TextStyle(color: Colors.white))),
                           title: Text(sub.name ?? sub.id.substring(0, 8)),
                           subtitle: Text(sub.subtitle),
                           trailing: Column(
@@ -125,7 +124,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(sub.stateLabel, style: TextStyle(color: _stateColor(context, sub.state), fontWeight: FontWeight.w600, fontSize: 12)),
-                              if (sub.nextInvoiceDate != null) Text(_dateFmt.format(sub.nextInvoiceDate!), style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                              if (sub.nextInvoiceDate != null) Text(_dateFmt.format(sub.nextInvoiceDate!), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                             ],
                           ),
                           onTap: () => _open(sub.id),
@@ -139,7 +138,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
           ),
           pages.whenOrNull(data: (d) => Padding(
                 padding: const EdgeInsets.all(8),
-                child: Text('Showing ${d.items.length} of ${d.total}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                child: Text('Showing ${d.items.length} of ${d.total}', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               )) ??
               const SizedBox.shrink(),
         ],
@@ -198,7 +197,7 @@ class SubscriptionDetailScreen extends ConsumerWidget {
                         )).toList(),
                   ),
                 ],
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 Text('Lines', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 4),
                 ...d.lines.map((l) => ListTile(
@@ -208,7 +207,7 @@ class SubscriptionDetailScreen extends ConsumerWidget {
                       trailing: Text('${money(l.quantity * l.unitPrice)} ${d.row.currency}'),
                     )),
                 if (d.invoices.isNotEmpty) ...[
-                  const SizedBox(height: 16),
+                  SizedBox(height: 16),
                   Text('Invoices', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 4),
                   ...d.invoices.map((inv) => ListTile(
@@ -322,7 +321,7 @@ class MrrDashboardScreen extends ConsumerWidget {
               const SizedBox(width: 8),
               _KpiCard(label: 'Paused', value: data.pausedCount.toString()),
             ]),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             Text('Monthly breakdown', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             ...data.months.map((m) => Card(
@@ -359,8 +358,8 @@ class _KpiCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
             child: Column(children: [
               Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 4),
-              Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              SizedBox(height: 4),
+              Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ]),
           ),
         ),

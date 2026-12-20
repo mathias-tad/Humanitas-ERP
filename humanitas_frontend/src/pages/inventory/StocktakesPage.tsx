@@ -97,7 +97,7 @@ function StocktakeList({ onOpen }: { onOpen: (id: string) => void }) {
       </div>
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Number</TableHead>
               <TableHead>Type</TableHead>
@@ -110,7 +110,7 @@ function StocktakeList({ onOpen }: { onOpen: (id: string) => void }) {
           </TableHeader>
           <TableBody>
             {counts.rows.map((c) => (
-              <TableRow key={c.id} className="cursor-pointer" tabIndex={0} onClick={() => onOpen(c.id)} onKeyDown={(e) => e.key === 'Enter' && onOpen(c.id)}>
+              <TableRow key={c.id} className="erp-table-row cursor-pointer" tabIndex={0} onClick={() => onOpen(c.id)} onKeyDown={(e) => e.key === 'Enter' && onOpen(c.id)}>
                 <TableCell className="font-medium">{c.name}</TableCell>
                 <TableCell>{COUNT_TYPE_LABELS[c.count_type]}{c.is_blind && c.count_type !== 'blind' ? ' (blind)' : ''}</TableCell>
                 <TableCell>{c.warehouse_name ?? '—'}{c.location_code ? ` · ${c.location_code}` : ''}</TableCell>
@@ -374,7 +374,7 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
         {count.category_name && <span className="text-sm text-muted-foreground">Category: {count.category_name}</span>}
       </div>
       {count.state === 'approval' && (
-        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
           First approval by <strong>{count.first_approved_by_name ?? 'an approver'}</strong>{count.first_approved_at ? ` on ${String(count.first_approved_at).slice(0, 10)}` : ''}.
           {' '}The differences reach the limit in Inventory settings, so a second, different approver must post them.
           {!finalApprover && ' You cannot give the second approval.'}
@@ -434,7 +434,7 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
           </div>
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   {reviewing && <TableHead className="w-10"><span className="sr-only">Count again</span></TableHead>}
                   <TableHead>Location</TableHead>
@@ -449,7 +449,7 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
               </TableHeader>
               <TableBody>
                 {lines.rows.map((l) => (
-                  <TableRow key={l.id}>
+                  <TableRow key={l.id} className="erp-table-row">
                     {reviewing && (
                       <TableCell>
                         <Checkbox checked={recount.has(l.id)} onCheckedChange={(v) => toggleRecount(l.id, v === true)}
@@ -460,7 +460,7 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
                     <TableCell>
                       <div className="font-medium">
                         {l.product_name}
-                        {l.recount_requested && <Badge variant="outline" className="ml-2 border-amber-500 text-amber-700">Count again</Badge>}
+                        {l.recount_requested && <Badge variant="outline" className="ml-2 border-warning text-warning-foreground">Count again</Badge>}
                       </div>
                       <div className="text-xs text-muted-foreground">{l.sku ?? ''}{l.is_unexpected ? ' · found here' : ''}</div>
                     </TableCell>
@@ -474,7 +474,7 @@ function StocktakeDetail({ id, onBack }: { id: string; onBack: () => void }) {
                       ) : <span className="tabular-nums">{l.counted_qty == null ? '—' : Number(l.counted_qty)}</span>}
                     </TableCell>
                     {!hidden && (
-                      <TableCell className={`text-right tabular-nums ${Number(l.variance ?? 0) < 0 ? 'text-destructive' : Number(l.variance ?? 0) > 0 ? 'text-emerald-600' : ''}`}>
+                      <TableCell className={`text-right tabular-nums ${Number(l.variance ?? 0) < 0 ? 'text-destructive' : Number(l.variance ?? 0) > 0 ? 'text-success-foreground' : ''}`}>
                         {varianceLabel(l)}
                       </TableCell>
                     )}

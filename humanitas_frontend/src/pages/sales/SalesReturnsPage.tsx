@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,13 +26,13 @@ import {
   type ReturnReason,
 } from '@/hooks/useSalesReturns';
 
-const STATE_TONES: Record<string, string> = {
-  draft: 'bg-slate-100 text-slate-700',
-  approved: 'bg-sky-100 text-sky-800',
-  received: 'bg-amber-100 text-amber-800',
-  inspected: 'bg-violet-100 text-violet-800',
-  done: 'bg-emerald-100 text-emerald-800',
-  cancelled: 'bg-rose-100 text-rose-700',
+const STATE_VARIANTS: Record<string, 'secondary' | 'info-surface' | 'warning-surface' | 'default' | 'success-surface' | 'destructive-surface'> = {
+  draft: 'secondary',
+  approved: 'info-surface',
+  received: 'warning-surface',
+  inspected: 'default',
+  done: 'success-surface',
+  cancelled: 'destructive-surface',
 };
 
 export default function SalesReturnsPage() {
@@ -132,36 +133,36 @@ export default function SalesReturnsPage() {
           ) : rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No customer returns found.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left text-muted-foreground">
-                  <th className="py-2 pr-3">RMA</th>
-                  <th className="py-2 pr-3">Customer</th>
-                  <th className="py-2 pr-3">Origin</th>
-                  <th className="py-2 pr-3">Reason</th>
-                  <th className="py-2 pr-3 text-right">Qty</th>
-                  <th className="py-2 pr-3">Resolution</th>
-                  <th className="py-2">State</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead>RMA</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Origin</TableHead>
+                  <TableHead>Reason</TableHead>
+                  <TableHead className="text-right">Qty</TableHead>
+                  <TableHead>Resolution</TableHead>
+                  <TableHead>State</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {rows.map((r) => (
-                  <tr
+                  <TableRow
                     key={r.id}
-                    className="border-b last:border-0 hover:bg-muted/40 cursor-pointer"
+                    className="erp-table-row cursor-pointer"
                     onClick={() => navigate(`/sales/returns/${r.id}`)}
                   >
-                    <td className="py-2 pr-3 font-medium text-primary">{r.name}</td>
-                    <td className="py-2 pr-3">{r.customer_name}</td>
-                    <td className="py-2 pr-3 text-muted-foreground">{r.order_name || r.invoice_name || '—'}</td>
-                    <td className="py-2 pr-3">{RETURN_REASON_LABELS[r.reason] ?? r.reason}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{Number(r.total_qty ?? 0)}</td>
-                    <td className="py-2 pr-3 capitalize">{r.resolution_type?.replace('_', ' ') ?? '—'}</td>
-                    <td className="py-2"><Badge className={STATE_TONES[r.state] ?? ''}>{RETURN_STATE_LABELS[r.state] ?? r.state}</Badge></td>
-                  </tr>
+                    <TableCell className="font-medium text-primary">{r.name}</TableCell>
+                    <TableCell>{r.customer_name}</TableCell>
+                    <TableCell className="text-muted-foreground">{r.order_name || r.invoice_name || '—'}</TableCell>
+                    <TableCell>{RETURN_REASON_LABELS[r.reason] ?? r.reason}</TableCell>
+                    <TableCell className="text-right tabular-nums">{Number(r.total_qty ?? 0)}</TableCell>
+                    <TableCell className="capitalize">{r.resolution_type?.replace('_', ' ') ?? '—'}</TableCell>
+                    <TableCell><Badge variant={STATE_VARIANTS[r.state] ?? 'secondary'}>{RETURN_STATE_LABELS[r.state] ?? r.state}</Badge></TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>

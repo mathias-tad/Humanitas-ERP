@@ -17,6 +17,7 @@ import {
   Send,
   Eye,
 } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   useExpenseCategories,
   useExpenseReports,
@@ -38,10 +39,10 @@ import { toast } from 'sonner';
 import { DateInput } from '@/components/ui/date-input';
 
 const STATUS_BADGES: Record<string, string> = {
-  draft: 'bg-slate-100 text-slate-700 border-slate-200',
-  submitted: 'bg-amber-50 text-amber-700 border-amber-200',
-  under_review: 'bg-purple-50 text-purple-700 border-purple-200',
-  approved: 'bg-blue-50 text-blue-700 border-blue-200',
+  draft: 'bg-muted text-foreground border-border',
+  submitted: 'bg-warning-surface text-warning-foreground border-warning/30',
+  under_review: 'bg-primary/10 text-primary border-primary/20',
+  approved: 'bg-primary/10 text-primary border-primary/20',
   rejected: 'bg-rose-50 text-rose-700 border-rose-200',
   reimbursed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 };
@@ -304,8 +305,8 @@ export default function ExpensesPage() {
           value={analytics?.pending_reports?.toString() || '0'}
           subtitle="Waiting for manager or finance sign-off"
           icon={Clock}
-          iconColor="text-amber-600"
-          iconBg="bg-amber-100"
+          iconColor="text-warning-foreground"
+          iconBg="bg-warning-surface"
         />
         <KPITile
           title="Policy Violations"
@@ -381,7 +382,7 @@ export default function ExpensesPage() {
                     <span className="text-xs font-bold text-primary">{report.report_number}</span>
                     <span
                       className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${
-                        STATUS_BADGES[report.status] || 'bg-slate-100'
+                        STATUS_BADGES[report.status] || 'bg-muted'
                       }`}
                     >
                       {report.status.replace('_', ' ')}
@@ -490,19 +491,19 @@ export default function ExpensesPage() {
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-muted/40 font-semibold text-muted-foreground">
-                <tr>
-                  <th className="p-3">Report #</th>
-                  <th className="p-3">Employee</th>
-                  <th className="p-3">Title & Purpose</th>
-                  <th className="p-3 text-right">Total Claimed</th>
-                  <th className="p-3 text-right">Approved Amount</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead>Report #</TableHead>
+                  <TableHead>Employee</TableHead>
+                  <TableHead>Title & Purpose</TableHead>
+                  <TableHead className="text-right">Total Claimed</TableHead>
+                  <TableHead className="text-right">Approved Amount</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {allReports
                   .filter((r) =>
                     r.report_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -510,28 +511,28 @@ export default function ExpensesPage() {
                     `${r.first_name} ${r.last_name}`.toLowerCase().includes(searchQuery.toLowerCase())
                   )
                   .map((r) => (
-                    <tr key={r.id} className="hover:bg-muted/20 transition-colors">
-                      <td className="p-3 font-bold text-primary">{r.report_number}</td>
-                      <td className="p-3">
+                    <TableRow key={r.id} className="erp-table-row">
+                      <TableCell className="font-bold text-primary">{r.report_number}</TableCell>
+                      <TableCell>
                         <div className="font-semibold text-foreground">{r.first_name} {r.last_name}</div>
                         <div className="text-[11px] text-muted-foreground">{r.department || 'General'}</div>
-                      </td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell>
                         <div className="font-medium text-foreground">{r.title}</div>
                         {r.purpose && <div className="text-[11px] text-muted-foreground line-clamp-1">{r.purpose}</div>}
-                      </td>
-                      <td className="p-3 text-right font-extrabold text-foreground">
+                      </TableCell>
+                      <TableCell className="text-right font-extrabold text-foreground">
                         ${r.total_amount?.toFixed(2)}
-                      </td>
-                      <td className="p-3 text-right font-bold text-emerald-600">
+                      </TableCell>
+                      <TableCell className="text-right font-bold text-emerald-600">
                         {r.status === 'approved' || r.status === 'reimbursed' ? `$${r.approved_amount?.toFixed(2)}` : '—'}
-                      </td>
-                      <td className="p-3">
-                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${STATUS_BADGES[r.status] || 'bg-slate-100'}`}>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${STATUS_BADGES[r.status] || 'bg-muted'}`}>
                           {r.status.replace('_', ' ')}
                         </span>
-                      </td>
-                      <td className="p-3 text-right">
+                      </TableCell>
+                      <TableCell className="text-right">
                         <div className="flex justify-end gap-1.5">
                           <Button
                             variant="outline"
@@ -574,11 +575,11 @@ export default function ExpensesPage() {
                             </Button>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}
@@ -649,7 +650,7 @@ export default function ExpensesPage() {
                           ${cs.spend.toFixed(2)} ({percentage}%)
                         </span>
                       </div>
-                      <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                      <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                         <div
                           className="h-full bg-primary rounded-full"
                           style={{ width: `${percentage}%` }}
@@ -856,7 +857,7 @@ export default function ExpensesPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-primary">{singleReport.report_number}</span>
-                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${STATUS_BADGES[singleReport.status] || 'bg-slate-100'}`}>
+                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${STATUS_BADGES[singleReport.status] || 'bg-muted'}`}>
                     {singleReport.status.replace('_', ' ')}
                   </span>
                 </div>
@@ -893,7 +894,7 @@ export default function ExpensesPage() {
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-semibold text-foreground">{item.description}</span>
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                               {item.category_name}
                             </span>
                           </div>

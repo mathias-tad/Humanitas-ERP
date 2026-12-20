@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/documents/models/document_model.dart';
 import 'package:humanitas_erp_mobile/features/documents/providers/documents_provider.dart';
@@ -53,21 +53,21 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.lock_outline, size: 54, color: AppColors.textSecondaryLight),
-                const SizedBox(height: 16),
+                Icon(Icons.lock_outline, size: 54, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                SizedBox(height: 16),
                 Text(
                   'Access Denied',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.bold,
                     fontSize: 18,
-                    color: AppColors.textPrimaryLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Text(
                   'You do not have permission to view employee documents.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(color: AppColors.textSecondaryLight, fontSize: 14),
+                  style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14),
                 ),
               ],
             ),
@@ -131,9 +131,9 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
                     // Tab Switcher
                     Container(
                       decoration: BoxDecoration(
-                        color: AppColors.cardLight,
+                        color: Theme.of(context).colorScheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.borderLight),
+                        border: Border.all(color: Theme.of(context).colorScheme.outline),
                       ),
                       child: Row(
                         children: [
@@ -208,29 +208,29 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.cardLight,
+        color: Theme.of(context).colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderLight),
+        border: Border.all(color: Theme.of(context).colorScheme.outline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 20, color: color),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Text(
             value,
             style: GoogleFonts.inter(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimaryLight,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
-          const SizedBox(height: 2),
+          SizedBox(height: 2),
           Text(
             title,
             style: GoogleFonts.inter(
               fontSize: 11,
-              color: AppColors.textSecondaryLight,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -255,7 +255,7 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
             style: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: isSelected ? Colors.white : AppColors.textSecondaryLight,
+              color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ),
@@ -270,17 +270,17 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
         alignment: Alignment.center,
         child: Column(
           children: [
-            const Icon(Icons.description_outlined, size: 48, color: AppColors.textSecondaryLight),
+            Icon(Icons.description_outlined, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
             const SizedBox(height: 12),
             Text(
               'No Documents Found',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               'No employee documents have been registered in the vault yet.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(color: AppColors.textSecondaryLight, fontSize: 12),
+              style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
             ),
           ],
         ),
@@ -299,9 +299,9 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.cardLight,
+            color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.borderLight),
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,7 +314,7 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
                 ),
                 child: Icon(Icons.insert_drive_file_outlined, color: Theme.of(context).colorScheme.primary, size: 24),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -324,15 +324,15 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
-                        color: AppColors.textPrimaryLight,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       '${doc.employeeFullName} • ${doc.category.toUpperCase()}',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -342,8 +342,8 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                             color: isVerified
-                                ? AppColors.success.withValues(alpha: 0.1)
-                                : AppColors.warning.withValues(alpha: 0.1),
+                                ? Colors.green.withValues(alpha: 0.1)
+                                : Colors.amber.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -360,7 +360,7 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: AppColors.warning.withValues(alpha: 0.15),
+                              color: Colors.amber.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -399,11 +399,11 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
               'All Credentials Compliant',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               'No employee credentials, visas, or certifications are expiring within the next 90 days.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(color: AppColors.textSecondaryLight, fontSize: 12),
+              style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
             ),
           ],
         ),
@@ -423,10 +423,10 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.cardLight,
+            color: Theme.of(context).colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isUrgent ? AppColors.error.withValues(alpha: 0.3) : AppColors.borderLight,
+              color: isUrgent ? Theme.of(context).colorScheme.error.withValues(alpha: 0.3) : Theme.of(context).colorScheme.outline,
             ),
           ),
           child: Row(
@@ -434,16 +434,16 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: isUrgent ? AppColors.error.withValues(alpha: 0.1) : AppColors.warning.withValues(alpha: 0.1),
+                  color: isUrgent ? Theme.of(context).colorScheme.error.withValues(alpha: 0.1) : Colors.amber.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
                   Icons.warning_amber_rounded,
-                  color: isUrgent ? AppColors.error : AppColors.warning,
+                  color: isUrgent ? Theme.of(context).colorScheme.error : AppColors.warning,
                   size: 24,
                 ),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -453,15 +453,15 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
-                        color: AppColors.textPrimaryLight,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       '${item.employeeFullName} (${item.department ?? "General"})',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -472,7 +472,7 @@ class _DocumentVaultScreenState extends ConsumerState<DocumentVaultScreen> {
                 style: GoogleFonts.inter(
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
-                  color: isUrgent ? AppColors.error : AppColors.warning,
+                  color: isUrgent ? Theme.of(context).colorScheme.error : AppColors.warning,
                 ),
               ),
             ],

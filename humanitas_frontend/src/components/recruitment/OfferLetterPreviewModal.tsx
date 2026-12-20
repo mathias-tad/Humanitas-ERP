@@ -75,7 +75,7 @@ export function OfferLetterPreviewModal({
       case "rejected":
         return <Badge variant="destructive">Declined / Rejected</Badge>;
       case "sent":
-        return <Badge className="bg-blue-600">Sent to Candidate</Badge>;
+        return <Badge className="bg-primary">Sent to Candidate</Badge>;
       default:
         return <Badge variant="secondary">Draft</Badge>;
     }
@@ -123,7 +123,7 @@ export function OfferLetterPreviewModal({
               {offer.sent_at && (
                 <p>Dispatched: {new Date(offer.sent_at).toLocaleDateString()}</p>
               )}
-              <p className="text-amber-600 font-semibold">
+              <p className="text-warning-foreground font-semibold">
                 Valid Until: {offer.expiration_date}
               </p>
             </div>
@@ -179,7 +179,7 @@ export function OfferLetterPreviewModal({
               </div>
               <div>
                 <span className="text-muted-foreground">Offer Expiry: </span>
-                <span className="font-semibold text-amber-600">{offer.expiration_date}</span>
+                <span className="font-semibold text-warning-foreground">{offer.expiration_date}</span>
               </div>
             </div>
           </div>

@@ -30,7 +30,7 @@ export const MOTION_STATUS_LABELS: Record<MotionStatus, string> = {
   moving: 'Moving', idle: 'Idle', parked: 'Parked', offline: 'Offline',
 };
 export const MOTION_STATUS_COLORS: Record<MotionStatus, string> = {
-  moving: 'bg-green-500', idle: 'bg-yellow-500', parked: 'bg-blue-500', offline: 'bg-gray-400',
+  moving: 'bg-success', idle: 'bg-warning', parked: 'bg-primary', offline: 'bg-muted-foreground',
 };
 
 // ── Vehicle Types (from vehicle-types table) ──────────────────────────────

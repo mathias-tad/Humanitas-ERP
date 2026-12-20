@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
-import '../constants/app_colors.dart';
 
 /// Interactive full-screen image viewer for user and group avatars.
 class FullScreenAvatarViewer extends StatelessWidget {
@@ -127,7 +127,7 @@ class FullScreenAvatarViewer extends StatelessWidget {
             ),
           if (onDeleteAvatar != null && avatarUrl != null && avatarUrl!.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF5252), size: 22),
+              icon: Icon(Icons.delete_outline_rounded, color: Theme.of(context).colorScheme.error, size: 22),
               tooltip: 'Delete Photo',
               onPressed: () {
                 Navigator.of(context).pop();
@@ -158,11 +158,10 @@ Future<void> showAvatarPickerSheet({
   required Future<void> Function(List<int> bytes, String filename, String mime) onImagePicked,
   Future<void> Function()? onDelete,
 }) async {
-  final isDark = Theme.of(context).brightness == Brightness.dark;
 
   showModalBottomSheet(
     context: context,
-    backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+    backgroundColor: Theme.of(context).colorScheme.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -171,25 +170,25 @@ Future<void> showAvatarPickerSheet({
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Container(
               width: 38,
               height: 4,
               decoration: BoxDecoration(
-                color: isDark ? Colors.white24 : Colors.black26,
+                color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             Text(
               'Profile Photo',
               style: GoogleFonts.inter(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : Colors.black87,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             if (currentAvatarUrl != null && currentAvatarUrl.isNotEmpty)
               ListTile(
                 leading: Container(
@@ -222,10 +221,10 @@ Future<void> showAvatarPickerSheet({
               leading: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF43A047).withValues(alpha: 0.15),
+                  color: Colors.green.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.photo_library_rounded, color: Color(0xFF43A047)),
+                child: Icon(Icons.photo_library_rounded, color: AppColors.success),
               ),
               title: Text('Choose from Gallery', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
               onTap: () async {
@@ -248,10 +247,10 @@ Future<void> showAvatarPickerSheet({
               leading: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00ACC1).withValues(alpha: 0.15),
+                  color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.camera_alt_rounded, color: Color(0xFF00ACC1)),
+                child: Icon(Icons.camera_alt_rounded, color: Theme.of(context).colorScheme.secondary),
               ),
               title: Text('Take Photo', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
               onTap: () async {
@@ -275,16 +274,16 @@ Future<void> showAvatarPickerSheet({
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFF5252).withValues(alpha: 0.15),
+                    color: Theme.of(context).colorScheme.error.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF5252)),
+                  child: Icon(Icons.delete_outline_rounded, color: Theme.of(context).colorScheme.error),
                 ),
                 title: Text(
                   'Remove Photo',
                   style: GoogleFonts.inter(
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFFFF5252),
+                    color: Theme.of(context).colorScheme.error,
                   ),
                 ),
                 onTap: () async {

@@ -52,11 +52,11 @@ interface CalculationLog {
 }
 
 const statusConfig = {
-    PENDING: { icon: Clock, color: "bg-gray-500", label: "Pending" },
-    QUEUED: { icon: Clock, color: "bg-blue-500", label: "Queued" },
-    PROCESSING: { icon: Loader2, color: "bg-yellow-500", label: "Processing" },
-    COMPLETED: { icon: CheckCircle2, color: "bg-green-500", label: "Completed" },
-    FAILED: { icon: XCircle, color: "bg-red-500", label: "Failed" },
+    PENDING: { icon: Clock, color: "bg-muted-foreground", label: "Pending" },
+    QUEUED: { icon: Clock, color: "bg-primary/100", label: "Queued" },
+    PROCESSING: { icon: Loader2, color: "bg-warning", label: "Processing" },
+    COMPLETED: { icon: CheckCircle2, color: "bg-success", label: "Completed" },
+    FAILED: { icon: XCircle, color: "bg-destructive", label: "Failed" },
 };
 
 const typeLabels = {
@@ -253,7 +253,7 @@ export function SystemLogs() {
                             </div>
                         ) : (
                             <Table>
-                                <TableHeader>
+                                <TableHeader className="erp-table-header">
                                     <TableRow>
                                         <TableHead className="w-8"></TableHead>
                                         <TableHead>Type</TableHead>
@@ -271,7 +271,7 @@ export function SystemLogs() {
 
                                         return (
                                             <React.Fragment key={log.id}>
-                                                <TableRow className="cursor-pointer hover:bg-muted/50" onClick={() => toggleRow(log.id)}>
+                                                <TableRow className="erp-table-row cursor-pointer hover:bg-muted/50" onClick={() => toggleRow(log.id)}>
                                                     <TableCell>
                                                         <Button variant="ghost" size="sm" className="p-0 h-6 w-6">
                                                             {isExpanded ? (
@@ -328,12 +328,12 @@ export function SystemLogs() {
                                                         <TableCell colSpan={7}>
                                                             <div className="p-4 space-y-4">
                                                                 {log.result && log.result.message && (
-                                                                    <div className="bg-blue-50 dark:bg-blue-950 p-3 rounded-md border border-blue-200 dark:border-blue-800">
-                                                                        <h4 className="font-medium text-blue-900 dark:text-blue-100 flex items-center gap-2 mb-1">
+                                                                    <div className="bg-primary/10 p-3 rounded-md border border-primary/20">
+                                                                        <h4 className="font-medium text-primary flex items-center gap-2 mb-1">
                                                                             <FileText className="h-4 w-4" />
                                                                             Status Message
                                                                         </h4>
-                                                                        <p className="text-sm text-blue-800 dark:text-blue-200">{log.result.message}</p>
+                                                                        <p className="text-sm text-primary dark:text-primary/60">{log.result.message}</p>
                                                                     </div>
                                                                 )}
 
@@ -349,7 +349,7 @@ export function SystemLogs() {
                                                                 {log.result && (
                                                                     <div>
                                                                         <h4 className="font-medium mb-2">Result Data</h4>
-                                                                        <pre className="bg-green-50 dark:bg-green-950 p-3 rounded-md text-xs overflow-auto max-h-40">
+                                                                        <pre className="bg-success-surface p-3 rounded-md text-xs overflow-auto max-h-40">
                                                                             {JSON.stringify(log.result, null, 2)}
                                                                         </pre>
                                                                     </div>
@@ -357,11 +357,11 @@ export function SystemLogs() {
 
                                                                 {log.error_message && (
                                                                     <div>
-                                                                        <h4 className="font-medium mb-2 text-red-600 flex items-center gap-2">
+                                                                        <h4 className="font-medium mb-2 text-destructive flex items-center gap-2">
                                                                             <AlertTriangle className="h-4 w-4" />
                                                                             Error Details
                                                                         </h4>
-                                                                        <pre className="bg-red-50 dark:bg-red-950 p-3 rounded-md text-xs text-red-600 overflow-auto">
+                                                                        <pre className="bg-destructive-surface p-3 rounded-md text-xs text-destructive overflow-auto">
                                                                             {log.error_message}
                                                                         </pre>
                                                                     </div>
@@ -400,7 +400,7 @@ export function SystemLogs() {
                                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                             </div>
                         ) : (
-                            <div className="bg-black text-green-400 p-4 rounded-md font-mono text-xs overflow-auto h-[600px] whitespace-pre-wrap">
+                            <div className="bg-black text-success-foreground p-4 rounded-md font-mono text-xs overflow-auto h-[600px] whitespace-pre-wrap">
                                 {serverLogs || "No logs available."}
                             </div>
                         )}

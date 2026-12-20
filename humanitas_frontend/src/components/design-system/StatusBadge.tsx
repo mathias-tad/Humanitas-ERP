@@ -33,27 +33,27 @@ const variantStyles: Record<string, { bg: string; text: string; dot: string }> =
   completed: { bg: "bg-emerald-500/10 dark:bg-emerald-500/20", text: "text-emerald-700 dark:text-emerald-400", dot: "bg-emerald-500" },
   paid: { bg: "bg-emerald-500/10 dark:bg-emerald-500/20", text: "text-emerald-700 dark:text-emerald-400", dot: "bg-emerald-500" },
 
-  pending: { bg: "bg-amber-500/10 dark:bg-amber-500/20", text: "text-amber-700 dark:text-amber-400", dot: "bg-amber-500" },
-  in_progress: { bg: "bg-blue-500/10 dark:bg-blue-500/20", text: "text-blue-700 dark:text-blue-400", dot: "bg-blue-500" },
-  partial: { bg: "bg-amber-500/10 dark:bg-amber-500/20", text: "text-amber-700 dark:text-amber-400", dot: "bg-amber-500" },
-  open: { bg: "bg-blue-500/10 dark:bg-blue-500/20", text: "text-blue-700 dark:text-blue-400", dot: "bg-blue-500" },
+  pending: { bg: "bg-warning/10 dark:bg-warning/20", text: "text-warning-foreground dark:text-warning-foreground", dot: "bg-warning" },
+  in_progress: { bg: "bg-primary/10 dark:bg-primary/20", text: "text-primary dark:text-primary/80", dot: "bg-primary/100" },
+  partial: { bg: "bg-warning/10 dark:bg-warning/20", text: "text-warning-foreground dark:text-warning-foreground", dot: "bg-warning" },
+  open: { bg: "bg-primary/10 dark:bg-primary/20", text: "text-primary dark:text-primary/80", dot: "bg-primary/100" },
 
-  draft: { bg: "bg-slate-500/10 dark:bg-slate-500/20", text: "text-slate-700 dark:text-slate-400", dot: "bg-slate-400" },
-  inactive: { bg: "bg-slate-500/10 dark:bg-slate-500/20", text: "text-slate-600 dark:text-slate-400", dot: "bg-slate-400" },
-  closed: { bg: "bg-slate-500/10 dark:bg-slate-500/20", text: "text-slate-600 dark:text-slate-400", dot: "bg-slate-400" },
+  draft: { bg: "bg-muted-foreground/10 dark:bg-muted-foreground/20", text: "text-foreground dark:text-muted-foreground", dot: "bg-muted-foreground" },
+  inactive: { bg: "bg-muted-foreground/10 dark:bg-muted-foreground/20", text: "text-muted-foreground dark:text-muted-foreground", dot: "bg-muted-foreground" },
+  closed: { bg: "bg-muted-foreground/10 dark:bg-muted-foreground/20", text: "text-muted-foreground dark:text-muted-foreground", dot: "bg-muted-foreground" },
 
   rejected: { bg: "bg-rose-500/10 dark:bg-rose-500/20", text: "text-rose-700 dark:text-rose-400", dot: "bg-rose-500" },
   cancelled: { bg: "bg-rose-500/10 dark:bg-rose-500/20", text: "text-rose-700 dark:text-rose-400", dot: "bg-rose-500" },
   overdue: { bg: "bg-rose-500/10 dark:bg-rose-500/20", text: "text-rose-700 dark:text-rose-400", dot: "bg-rose-500" },
   unpaid: { bg: "bg-rose-500/10 dark:bg-rose-500/20", text: "text-rose-700 dark:text-rose-400", dot: "bg-rose-500" },
   out_of_stock: { bg: "bg-rose-500/10 dark:bg-rose-500/20", text: "text-rose-700 dark:text-rose-400", dot: "bg-rose-500" },
-  low_stock: { bg: "bg-amber-500/10 dark:bg-amber-500/20", text: "text-amber-700 dark:text-amber-400", dot: "bg-amber-500" },
+  low_stock: { bg: "bg-warning/10 dark:bg-warning/20", text: "text-warning-foreground dark:text-warning-foreground", dot: "bg-warning" },
 };
 
 const defaultStyle = {
-  bg: "bg-slate-500/10 dark:bg-slate-500/20",
-  text: "text-slate-700 dark:text-slate-400",
-  dot: "bg-slate-400",
+  bg: "bg-muted-foreground/10 dark:bg-muted-foreground/20",
+  text: "text-foreground dark:text-muted-foreground",
+  dot: "bg-muted-foreground",
 };
 
 const sizeStyles = {

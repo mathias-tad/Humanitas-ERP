@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
 import '../providers/leave_provider.dart';
 import 'apply_leave_screen.dart';
 
 class LeaveScreen extends ConsumerWidget {
   const LeaveScreen({super.key});
 
-  Color _getStatusColor(String status) {
+  Color _getStatusColor(BuildContext context, String status) {
     switch (status.toLowerCase()) {
       case 'approved':
         return AppColors.success;
       case 'rejected':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       case 'pending':
       default:
         return AppColors.warning;
@@ -24,8 +24,6 @@ class LeaveScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final balancesAsync = ref.watch(myLeaveBalancesProvider);
     final requestsAsync = ref.watch(myLeaveRequestsProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Leave Management'),
@@ -54,11 +52,11 @@ class LeaveScreen extends ConsumerWidget {
             children: [
               // Apply Banner Button
               ElevatedButton.icon(
-                icon: const Icon(Icons.beach_access_rounded),
-                label: const Text('Apply For Leave'),
+                icon: Icon(Icons.beach_access_rounded),
+                label: Text('Apply For Leave'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: const Color(0xFF1A1200),
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 ),
                 onPressed: () {
                   Navigator.of(context).push(
@@ -107,19 +105,19 @@ class LeaveScreen extends ConsumerWidget {
                             children: [
                               Text(
                                 item.leaveTypeName,
-                                style: GoogleFonts.inter(fontSize: 12, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                                style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(height: 4),
+                              SizedBox(height: 4),
                               Text(
                                 '${item.remaining.toStringAsFixed(0)} days left',
                                 style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                               ),
-                              const SizedBox(height: 2),
+                              SizedBox(height: 2),
                               Text(
                                 '${item.used.toStringAsFixed(0)} used of ${item.allocated.toStringAsFixed(0)}',
-                                style: GoogleFonts.inter(fontSize: 10, color: Colors.grey),
+                                style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
                               ),
                             ],
                           ),
@@ -158,7 +156,7 @@ class LeaveScreen extends ConsumerWidget {
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final req = requests[index];
-                      final statusColor = _getStatusColor(req.status);
+                      final statusColor = _getStatusColor(context, req.status);
 
                       return Card(
                         child: Padding(
@@ -186,22 +184,22 @@ class LeaveScreen extends ConsumerWidget {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
+                              SizedBox(height: 8),
                               Text(
                                 '${req.startDate}  →  ${req.endDate} (${req.totalDays.toStringAsFixed(0)} days)',
-                                style: GoogleFonts.inter(fontSize: 13, color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                                style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                               ),
                               if (req.reason != null && req.reason!.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Text('Reason: ${req.reason}', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
+                                SizedBox(height: 4),
+                                Text('Reason: ${req.reason}', style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                               ],
                               if (req.status.toLowerCase() == 'pending') ...[
-                                const SizedBox(height: 8),
+                                SizedBox(height: 8),
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: TextButton.icon(
-                                    icon: const Icon(Icons.cancel_outlined, size: 16, color: AppColors.error),
-                                    label: const Text('Cancel Request', style: TextStyle(color: AppColors.error, fontSize: 12)),
+                                    icon: Icon(Icons.cancel_outlined, size: 16, color: Theme.of(context).colorScheme.error),
+                                    label: Text('Cancel Request', style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
                                     onPressed: () async {
                                       final repo = ref.read(leaveRepositoryProvider);
                                       try {

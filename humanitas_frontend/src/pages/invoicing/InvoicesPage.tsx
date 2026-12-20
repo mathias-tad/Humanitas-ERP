@@ -22,7 +22,7 @@ import {
 type Tab = NonNullable<InvoiceFilters['tab']>;
 
 const STATE_STYLE: Record<InvoiceState, string> = {
-  draft: 'bg-slate-500/10 text-slate-700 border-slate-500/20',
+  draft: 'bg-muted-foreground/10 text-foreground border-border/20',
   posted: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20',
   cancel: 'bg-rose-500/10 text-rose-700 border-rose-500/20',
 };
@@ -34,7 +34,7 @@ export function InvoiceStateBadge({ state }: { state: InvoiceState }) {
 /** The e-invoice status: registered (IRN), waiting, refused. Nothing when the company has no e-invoicing. */
 export function EimsBadge({ status, irn }: { status: EimsStatus; irn?: string | null }) {
   if (status === 'not_required') return null;
-  const tone = status === 'registered' ? 'text-emerald-700' : (status === 'failed' || status === 'refused') ? 'text-destructive' : status === 'cancelled' ? 'text-muted-foreground' : status === 'ready' ? 'text-blue-700 border-blue-500/30' : 'text-amber-700';
+  const tone = status === 'registered' ? 'text-emerald-700' : (status === 'failed' || status === 'refused') ? 'text-destructive' : status === 'cancelled' ? 'text-muted-foreground' : status === 'ready' ? 'text-primary border-primary/30' : 'text-warning-foreground';
   return (
     <Badge variant="outline" className={`gap-1 ${tone}`} title={irn ? `IRN ${irn}` : undefined}>
       {status === 'registered' && <BadgeCheck className="h-3 w-3" />} {EIMS_LABELS[status]}
@@ -141,7 +141,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
       )}
 
       {(counts.data?.waiting_mor ?? 0) > 0 && tab !== 'waiting_mor' && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-blue-500/30 bg-blue-500/5 px-4 py-2.5 text-sm">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
           <span>
             <b>{counts.data?.waiting_mor}</b> document{counts.data?.waiting_mor === 1 ? ' is' : 's are'} posted but not sent to MoR.
           </span>
@@ -169,7 +169,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               {canSend && (
                 <TableHead className="w-9">
@@ -204,7 +204,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
             {list.rows.map((r) => {
               const sendable = r.state === 'posted' && (r.eims_status === 'ready' || r.eims_status === 'refused');
               return (
-              <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(`/invoicing/invoices/${r.id}`)}>
+              <TableRow key={r.id} className="erp-table-row cursor-pointer" onClick={() => navigate(`/invoicing/invoices/${r.id}`)}>
                 {canSend && (
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     {sendable && (
@@ -225,7 +225,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
                   {isOpen(r) && <span className="block text-xs">{dueText(r.due_date, today, true)}</span>}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {r.totals_stale ? <span className="inline-flex items-center gap-1 text-amber-600" title="The tax calculator was not reachable; the totals update when it is back"><AlertTriangle className="h-3 w-3" /> Pending</span> : `${money(r.amount_total)} ${r.currency}`}
+                  {r.totals_stale ? <span className="inline-flex items-center gap-1 text-warning-foreground" title="The tax calculator was not reachable; the totals update when it is back"><AlertTriangle className="h-3 w-3" /> Pending</span> : `${money(r.amount_total)} ${r.currency}`}
                 </TableCell>
                 <TableCell className="text-right font-medium tabular-nums">{r.state === 'posted' ? money(r.amount_residual) : ''}</TableCell>
                 <TableCell>

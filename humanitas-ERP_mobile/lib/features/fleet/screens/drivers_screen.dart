@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/fleet_models.dart';
 import '../providers/fleet_providers.dart';
@@ -25,7 +25,6 @@ class _DriversScreenState extends ConsumerState<DriversScreen> {
     final auth = ref.watch(authProvider);
     final canCreate = auth.hasPermission(FleetPerm.createDrivers);
     final pager = ref.watch(driverPagesProvider(_search));
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -37,9 +36,9 @@ class _DriversScreenState extends ConsumerState<DriversScreen> {
             child: TextField(
               decoration: InputDecoration(
                 hintText: 'Search drivers...',
-                prefixIcon: const Icon(Icons.search, size: 20),
+                prefixIcon: Icon(Icons.search, size: 20),
                 filled: true,
-                fillColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                fillColor: Theme.of(context).colorScheme.surfaceContainer,
                 contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -63,14 +62,14 @@ class _DriversScreenState extends ConsumerState<DriversScreen> {
             )
           : null,
       body: pager.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
                 const SizedBox(height: 12),
                 Text(e.toString(), textAlign: TextAlign.center),
                 const SizedBox(height: 12),
@@ -87,12 +86,12 @@ class _DriversScreenState extends ConsumerState<DriversScreen> {
             return RefreshIndicator(
               onRefresh: () => ref.read(driverPagesProvider(_search).notifier).refresh(),
               child: ListView(
-                children: const [
+                children: [
                   SizedBox(height: 120),
                   Center(
                     child: Column(
                       children: [
-                        Icon(Icons.person_off_outlined, size: 64, color: AppColors.textSecondaryLight),
+                        Icon(Icons.person_off_outlined, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         SizedBox(height: 12),
                         Text('No drivers found'),
                       ],
@@ -116,7 +115,7 @@ class _DriversScreenState extends ConsumerState<DriversScreen> {
                       'Showing ${page.items.length} of ${page.total}',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   );
@@ -158,31 +157,30 @@ class _DriverCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final scoreColor = driver.safetyScore > 80
         ? AppColors.success
         : driver.safetyScore > 60
             ? AppColors.warning
-            : AppColors.error;
+            : Theme.of(context).colorScheme.error;
 
     Widget? expiryBadge;
     if (driver.isLicenceExpired) {
       expiryBadge = Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
-          color: AppColors.error.withValues(alpha: 0.1),
+          color: Theme.of(context).colorScheme.error.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(4),
         ),
         child: Text(
           'Licence expired',
-          style: GoogleFonts.inter(fontSize: 11, color: AppColors.error, fontWeight: FontWeight.w600),
+          style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600),
         ),
       );
     } else if (driver.isLicenceExpiringSoon) {
       expiryBadge = Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
-          color: AppColors.warning.withValues(alpha: 0.1),
+          color: Colors.amber.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(4),
         ),
         child: Text(
@@ -208,7 +206,7 @@ class _DriverCard extends StatelessWidget {
                     style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,7 +216,7 @@ class _DriverCard extends StatelessWidget {
                         style: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                       if (driver.licenceNumber != null)
@@ -226,7 +224,7 @@ class _DriverCard extends StatelessWidget {
                           'Licence: ${driver.licenceNumber}',
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                     ],
@@ -236,8 +234,8 @@ class _DriverCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: driver.status == 'active'
-                        ? AppColors.success.withValues(alpha: 0.1)
-                        : Colors.grey.withValues(alpha: 0.1),
+                        ? Colors.green.withValues(alpha: 0.1)
+                        : Theme.of(context).colorScheme.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -245,13 +243,13 @@ class _DriverCard extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      color: driver.status == 'active' ? AppColors.success : Colors.grey,
+                      color: driver.status == 'active' ? AppColors.success : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             // Licence classes
             if (driver.licenceClasses.isNotEmpty)
               Padding(
@@ -275,7 +273,7 @@ class _DriverCard extends StatelessWidget {
                 Text(
                   'Safety: ${driver.safetyScore.toStringAsFixed(0)}%',
                   style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -298,12 +296,12 @@ class _DriverCard extends StatelessWidget {
                 children: [
                   expiryBadge,
                   if (driver.licenceExpiry != null) ...[
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     Text(
                       DateFormat.yMMMd().format(driver.licenceExpiry!),
                       style: GoogleFonts.inter(
                         fontSize: 11,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],

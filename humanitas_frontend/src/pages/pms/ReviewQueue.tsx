@@ -130,12 +130,12 @@ export default function ReviewQueue() {
         <div className="space-y-6 max-w-7xl mx-auto p-6">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-gray-900">Review Queue</h1>
-                    <p className="text-gray-500">Tasks awaiting your review and approval</p>
+                    <h1 className="text-2xl font-bold tracking-tight text-foreground">Review Queue</h1>
+                    <p className="text-muted-foreground">Tasks awaiting your review and approval</p>
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <div className="bg-white p-1 rounded-lg border flex items-center">
+                    <div className="bg-card p-1 rounded-lg border flex items-center">
                         <Button
                             variant={filterBy === 'all' ? 'secondary' : 'ghost'}
                             size="sm"
@@ -173,10 +173,10 @@ export default function ReviewQueue() {
 
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {processedTasks.length === 0 ? (
-                    <div className="col-span-full text-center py-12 bg-gray-50 rounded-lg border border-dashed border-gray-200">
-                        <CheckCircle className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                        <h3 className="text-lg font-medium text-gray-900">All Caught Up!</h3>
-                        <p className="text-gray-500">
+                    <div className="col-span-full text-center py-12 bg-muted rounded-lg border border-dashed border-border">
+                        <CheckCircle className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+                        <h3 className="text-lg font-medium text-foreground">All Caught Up!</h3>
+                        <p className="text-muted-foreground">
                             {reviewTasksRaw.length === 0
                                 ? "There are no tasks pending review at the moment."
                                 : "No tasks match your current filters."}
@@ -188,19 +188,19 @@ export default function ReviewQueue() {
                             <CardHeader className="pb-2">
                                 <div className="flex justify-between items-start">
                                     <Badge variant="outline" className={`
-                                        ${task.priority === 'High' ? 'bg-red-50 text-red-700 border-red-100' :
-                                            task.priority === 'Critical' ? 'bg-red-100 text-red-800 border-red-200' :
+                                        ${task.priority === 'High' ? 'bg-destructive-surface text-destructive border-destructive/20' :
+                                            task.priority === 'Critical' ? 'bg-destructive-surface text-destructive border-destructive/20' :
                                                 'bg-primary/5 text-primary border-primary/20'
                                         }
                                     `}>
                                         {task.priority}
                                     </Badge>
                                     {!task.reviewer_id ? (
-                                        <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 border-yellow-200">
+                                        <Badge variant="secondary" className="bg-warning-surface text-warning-foreground border-warning/30">
                                             Unclaimed
                                         </Badge>
                                     ) : (
-                                        <Badge variant="secondary" className="bg-purple-100 text-purple-800 border-purple-200">
+                                        <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
                                             In Review
                                         </Badge>
                                     )}
@@ -212,11 +212,11 @@ export default function ReviewQueue() {
                             <CardContent>
                                 <div className="flex justify-between items-end mt-4">
                                     <div className="flex flex-col gap-1">
-                                        <div className="flex items-center gap-2 text-sm text-gray-500">
+                                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                             <Clock className="h-3 w-3" />
                                             <span>{task.due_date ? new Date(task.due_date).toLocaleDateString() : 'No Goal Date'}</span>
                                         </div>
-                                        <div className="text-xs text-gray-400">
+                                        <div className="text-xs text-muted-foreground">
                                             Reporter: {task.reporter?.full_name || 'Unknown'}
                                         </div>
                                     </div>

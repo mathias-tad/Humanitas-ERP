@@ -17,7 +17,7 @@ const qty = (v: unknown) => Number(v ?? 0).toLocaleString(undefined, { maximumFr
 const ICONS: Record<TransferType, typeof ArrowDownToLine> = {
   receipt: ArrowDownToLine, delivery: ArrowUpFromLine, internal: ArrowLeftRight, return_in: RotateCcw, return_out: RotateCcw,
 };
-const COLORS = { in: 'bg-emerald-500', out: 'bg-sky-500', internal: 'bg-amber-500' } as const;
+const COLORS = { in: 'bg-emerald-500', out: 'bg-sky-500', internal: 'bg-warning' } as const;
 
 /**
  * Inventory overview (featureslist §2; Odoo Inventory -> Overview, and more): what each operation

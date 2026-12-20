@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'dart:io';
-import '../../../core/constants/app_colors.dart';
 import '../providers/attendance_provider.dart';
 
 class QrScannerScreen extends ConsumerStatefulWidget {
@@ -73,7 +73,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Clock-in failed: ${e.toString().replaceAll('Exception: ', '')}'),
-            backgroundColor: AppColors.error,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
         setState(() => _isProcessing = false);

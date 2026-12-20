@@ -209,7 +209,7 @@ export default function NotificationPreferencesPage() {
               disabled={updateDigestMutation.isPending}
               className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
                 digestMode === mode
-                  ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
                   : 'border-border text-muted-foreground hover:bg-muted'
               }`}
             >
@@ -230,13 +230,13 @@ export default function NotificationPreferencesPage() {
       <div className="bg-card rounded-xl border border-border p-5 mb-6 shadow-sm space-y-4">
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-amber-500/10 rounded-lg text-amber-500">
+            <div className="p-2 bg-primary/10 rounded-lg text-primary">
               <Cake className="h-5 w-5" />
             </div>
             <div>
               <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
                 Automated Birthday Greetings
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-success-surface text-success-foreground">
                   Default Active
                 </span>
               </h3>
@@ -253,7 +253,7 @@ export default function NotificationPreferencesPage() {
               disabled={updateBirthdayMutation.isPending}
               className="sr-only peer"
             />
-            <div className="w-11 h-6 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+            <div className="w-11 h-6 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
           </label>
         </div>
 
@@ -272,7 +272,7 @@ export default function NotificationPreferencesPage() {
               disabled={!birthdayEnabled || updateBirthdayMutation.isPending}
               className="sr-only peer"
             />
-            <div className="w-11 h-6 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+            <div className="w-11 h-6 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
           </label>
         </div>
       </div>

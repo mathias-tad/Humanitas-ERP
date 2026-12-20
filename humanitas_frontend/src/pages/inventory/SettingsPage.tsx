@@ -157,7 +157,7 @@ export default function SettingsPage() {
           <p className="text-xs text-muted-foreground">The prefix and next number of each document this company makes.</p>
         </div>
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Document</TableHead>
               <TableHead>Prefix</TableHead>
@@ -169,7 +169,7 @@ export default function SettingsPage() {
           </TableHeader>
           <TableBody>
             {(numbering.data?.data ?? []).map((n) => (
-              <TableRow key={n.kind}>
+              <TableRow key={n.kind} className="erp-table-row">
                 <TableCell>{n.label}{n.own ? null : <Badge variant="outline" className="ml-2">shared</Badge>}</TableCell>
                 <TableCell className="font-mono text-xs">{n.prefix || '—'}</TableCell>
                 <TableCell className="text-right tabular-nums">{n.next_number}</TableCell>
@@ -189,7 +189,7 @@ export default function SettingsPage() {
           <p className="text-xs text-muted-foreground">Receipts and returns can land here without being picked or counted for replenishment. Rename per warehouse if needed.</p>
         </div>
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Warehouse</TableHead>
               <TableHead>Code</TableHead>
@@ -199,7 +199,7 @@ export default function SettingsPage() {
           </TableHeader>
           <TableBody>
             {(staging.data?.data ?? []).map((row) => (
-              <TableRow key={row.warehouse_id}>
+              <TableRow key={row.warehouse_id} className="erp-table-row">
                 <TableCell>{row.warehouse_name}</TableCell>
                 <TableCell className="font-mono text-xs">{row.code}</TableCell>
                 <TableCell>{row.name}</TableCell>

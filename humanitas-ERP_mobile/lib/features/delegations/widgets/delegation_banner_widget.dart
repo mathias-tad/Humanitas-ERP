@@ -12,6 +12,7 @@ class DelegationBannerWidget extends ConsumerWidget {
     final activeDelegationsAsync = ref.watch(activeDelegationsProvider);
     final authState = ref.watch(authProvider);
     final currentUserId = authState.user?.id;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return activeDelegationsAsync.when(
       data: (delegations) {
@@ -22,10 +23,10 @@ class DelegationBannerWidget extends ConsumerWidget {
         final delegatorName = primary.delegatorName ?? 'Colleague';
         final isActing = primary.isActingAssignment;
 
-        final bgColor = isActing ? Colors.indigo.shade50 : Colors.amber.shade50;
-        final borderColor = isActing ? Colors.indigo.shade300 : Colors.amber.shade300;
-        final iconColor = isActing ? Colors.indigo.shade800 : Colors.amber.shade800;
-        final textColor = isActing ? Colors.indigo.shade900 : Colors.amber.shade900;
+        final bgColor = isActing ? colorScheme.primaryContainer : colorScheme.tertiaryContainer;
+        final borderColor = isActing ? colorScheme.primary : colorScheme.tertiary;
+        final iconColor = isActing ? colorScheme.primary : colorScheme.tertiary;
+        final textColor = isActing ? colorScheme.onPrimaryContainer : colorScheme.onTertiaryContainer;
 
         return Container(
           width: double.infinity,

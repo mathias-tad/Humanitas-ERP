@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -180,7 +181,16 @@ export default function PurchaseOrderPage() {
     ...(o?.actions.includes('confirm') ? [{ keys: 'c', description: 'Confirm', group: 'Purchase order', run: () => { void run('confirm'); } }] : []),
   ]);
 
-  if (!isNew && order.isLoading) return <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  if (!isNew && order.isLoading) return (
+    <div className="space-y-4 p-6">
+      <div className="flex items-center gap-3"><Skeleton className="h-8 w-8 rounded-lg" /><div><Skeleton className="h-5 w-48" /><Skeleton className="mt-1 h-3 w-32" /></div></div>
+      <div className="flex gap-2"><Skeleton className="h-8 w-20" /><Skeleton className="h-8 w-28" /></div>
+      <div className="grid gap-4 rounded-lg border p-4 md:grid-cols-2">
+        {Array.from({ length: 4 }).map((_, i) => <div key={i} className="space-y-1.5"><Skeleton className="h-3 w-16" /><Skeleton className="h-8 w-full" /></div>)}
+      </div>
+      <div className="rounded-lg border"><Skeleton className="h-48 w-full" /></div>
+    </div>
+  );
   if (!isNew && order.isError) return <div className="p-6 text-sm text-destructive">{errorMessage(order.error)}</div>;
 
   const actions = o?.actions ?? [];
@@ -246,12 +256,12 @@ export default function PurchaseOrderPage() {
       </div>
 
       {o?.needs_approval && isRfq(state) && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800">
+        <div className="flex items-center gap-2 rounded-md border border-warning/30 bg-warning-surface px-3 py-2 text-sm text-warning-foreground">
           <AlertTriangle className="h-4 w-4" /> This amount is at or above the approval limit in Purchasing Settings: {hasPermission('approve_purchase_orders') ? 'confirming it approves it.' : 'a manager approves it before it becomes an order.'}
         </div>
       )}
       {state === 'to_approve' && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800">
+        <div className="flex items-center gap-2 rounded-md border border-warning/30 bg-warning-surface px-3 py-2 text-sm text-warning-foreground">
           <ShieldQuestion className="h-4 w-4" /> Waiting for approval{hasPermission('approve_purchase_orders') ? '. Check the vendor and prices, then approve.' : ' by a manager.'}
         </div>
       )}
@@ -304,7 +314,7 @@ export default function PurchaseOrderPage() {
 
           <div className="rounded-lg border">
             <Table>
-              <TableHeader>
+              <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead className="w-[26%]">Product</TableHead>
                   <TableHead>Description</TableHead>
@@ -322,7 +332,7 @@ export default function PurchaseOrderPage() {
                   <TableRow><TableCell colSpan={colCount} className="py-8 text-center text-sm text-muted-foreground">No lines yet. Add the products you want prices for.</TableCell></TableRow>
                 )}
                 {lines.map((l) => (l.display_type ? (
-                  <TableRow key={l.key} className={l.display_type === 'section' ? 'bg-muted/40' : ''}>
+                  <TableRow key={l.key} className={`erp-table-row ${l.display_type === 'section' ? 'bg-muted/40' : ''}`}>
                     <TableCell colSpan={8}>
                       {editable
                         ? <Input value={l.name ?? ''} onChange={(e) => patchLine(l.key, { name: e.target.value })} aria-label={l.display_type === 'section' ? 'Section title' : 'Note'}
@@ -332,7 +342,7 @@ export default function PurchaseOrderPage() {
                     {editable && <TableCell><Button variant="ghost" size="icon-sm" aria-label="Remove this line" title="Remove this line" onClick={() => removeLine(l.key)}><Trash2 className="h-4 w-4" /></Button></TableCell>}
                   </TableRow>
                 ) : (
-                  <TableRow key={l.key}>
+                  <TableRow key={l.key} className="erp-table-row">
                     <TableCell>
                       {editable
                         ? <EntityPicker type="product" value={l.product_id ?? null} valueLabel={l.product_name ?? null} placeholder="Product…"

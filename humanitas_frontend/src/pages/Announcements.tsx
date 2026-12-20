@@ -128,9 +128,9 @@ export default function Announcements() {
     const getPriorityBadge = (priority: string) => {
         switch (priority) {
             case 'urgent':
-                return <Badge className="bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">Urgent</Badge>;
+                return <Badge className="bg-destructive-surface text-destructive border border-destructive/20">Urgent</Badge>;
             case 'important':
-                return <Badge className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">Important</Badge>;
+                return <Badge className="bg-warning-surface text-warning-foreground border border-warning/20">Important</Badge>;
             default:
                 return <Badge className="bg-surface-2 text-muted-foreground border border-border">Normal</Badge>;
         }
@@ -158,7 +158,7 @@ export default function Announcements() {
                     canCreate ? (
                         <Button
                             onClick={openCreate}
-                            className="gap-2 h-9 px-3.5 text-xs font-bold gold-gradient gold-glow border-none text-slate-950 transition-transform hover:scale-105"
+                            className="gap-2 h-9 px-3.5 text-xs font-bold gold-gradient gold-glow border-none text-foreground transition-transform hover:scale-105"
                         >
                             <Plus className="h-4 w-4 stroke-[2.5]" />
                             New Announcement
@@ -175,7 +175,7 @@ export default function Announcements() {
                         </div>
                     ) : (
                         <Table>
-                            <TableHeader>
+                            <TableHeader className="erp-table-header">
                                 <TableRow>
                                     <TableHead>Title</TableHead>
                                     <TableHead>Priority</TableHead>
@@ -188,13 +188,13 @@ export default function Announcements() {
                             <TableBody>
                                 {announcements.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="text-center py-8 text-gray-500">
+                                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                                             No announcements yet
                                         </TableCell>
                                     </TableRow>
                                 ) : (
                                     announcements.map(item => (
-                                        <TableRow key={item.id}>
+                                        <TableRow key={item.id} className="erp-table-row">
                                             <TableCell className="font-medium">{item.title}</TableCell>
                                             <TableCell>{getPriorityBadge(item.priority)}</TableCell>
                                             <TableCell>
@@ -213,7 +213,7 @@ export default function Announcements() {
                                                 )}
                                                 {canDelete && (
                                                     <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)}>
-                                                        <Trash2 className="h-4 w-4 text-red-500" />
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
                                                     </Button>
                                                 )}
                                             </TableCell>
@@ -331,7 +331,7 @@ export default function Announcements() {
                             <div>
                                 <Label>Select Users</Label>
                                 <div className="relative mb-2">
-                                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                     <Input
                                         value={userSearch}
                                         onChange={e => setUserSearch(e.target.value)}
@@ -348,13 +348,13 @@ export default function Announcements() {
                                             />
                                             <div>
                                                 <span className="font-medium">{user.full_name}</span>
-                                                <span className="text-xs text-gray-500 ml-2">{user.email}</span>
+                                                <span className="text-xs text-muted-foreground ml-2">{user.email}</span>
                                             </div>
                                         </div>
                                     ))}
                                 </ScrollArea>
                                 {formData.target_ids.length > 0 && (
-                                    <p className="text-xs text-gray-500 mt-1">
+                                    <p className="text-xs text-muted-foreground mt-1">
                                         {formData.target_ids.length} user(s) selected
                                     </p>
                                 )}

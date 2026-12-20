@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/barcode_capture_screen.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
@@ -35,8 +35,8 @@ class _CountScreenState extends ConsumerState<CountScreen> {
     ref.invalidate(stocktakeProvider(widget.countId));
   }
 
-  void _snack(String message, {bool error = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), backgroundColor: error ? AppColors.error : null));
+  void _snack(BuildContext context, String message, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), backgroundColor: error ? Theme.of(context).colorScheme.error : null));
   }
 
   /// Opens the camera again after every scan, until the person goes back.
@@ -62,15 +62,15 @@ class _CountScreenState extends ConsumerState<CountScreen> {
           _locationId = r.locationId;
           _locationCode = r.locationCode;
         });
-        _snack('Counting in ${r.locationCode}');
+        _snack(context, 'Counting in ${r.locationCode}');
       } else if (r.line != null) {
         final l = r.line!;
-        _snack('${l.productName}${l.lotName != null ? ' · ${l.lotName}' : ''}: ${qtyText(l.counted)}');
+        _snack(context, '${l.productName}${l.lotName != null ? ' · ${l.lotName}' : ''}: ${qtyText(l.counted)}');
       }
       _refresh();
       return true;
     } catch (e) {
-      if (mounted) _snack(e.toString(), error: true);
+      if (mounted) _snack(context, e.toString(), error: true);
       return false;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -111,7 +111,7 @@ class _CountScreenState extends ConsumerState<CountScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text([line.locationCode, line.lotName].whereType<String>().join(' · ')),
-            if (line.expected != null) Text('Expected: ${qtyText(line.expected)}', style: const TextStyle(color: AppColors.textSecondaryLight)),
+            if (line.expected != null) Text('Expected: ${qtyText(line.expected)}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
@@ -132,14 +132,14 @@ class _CountScreenState extends ConsumerState<CountScreen> {
     final text = value.trim();
     final qty = text.isEmpty ? null : double.tryParse(text.replaceAll(',', ''));
     if (text.isNotEmpty && (qty == null || qty < 0)) {
-      _snack('A count is a number of 0 or more', error: true);
+      _snack(context, 'A count is a number of 0 or more', error: true);
       return;
     }
     try {
       await ref.read(stocktakeRepositoryProvider).setCounted(widget.countId, line.id, qty);
       _refresh();
     } catch (e) {
-      if (mounted) _snack(e.toString(), error: true);
+      if (mounted) _snack(context, e.toString(), error: true);
     }
   }
 
@@ -148,9 +148,9 @@ class _CountScreenState extends ConsumerState<CountScreen> {
       await ref.read(stocktakeRepositoryProvider).submit(widget.countId);
       _refresh();
       ref.invalidate(openStocktakesProvider);
-      if (mounted) _snack('Sent for review');
+      if (mounted) _snack(context, 'Sent for review');
     } catch (e) {
-      if (mounted) _snack(e.toString(), error: true);
+      if (mounted) _snack(context, e.toString(), error: true);
     }
   }
 
@@ -184,9 +184,9 @@ class _CountScreenState extends ConsumerState<CountScreen> {
       final after = await ref.read(stocktakeRepositoryProvider).approve(widget.countId);
       _refresh();
       ref.invalidate(openStocktakesProvider);
-      if (mounted) _snack(after.state == 'posted' ? 'Differences posted to stock' : 'First approval given; a second approver must post it');
+      if (mounted) _snack(context, after.state == 'posted' ? 'Differences posted to stock' : 'First approval given; a second approver must post it');
     } catch (e) {
-      if (mounted) _snack(e.toString(), error: true);
+      if (mounted) _snack(context, e.toString(), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -200,9 +200,9 @@ class _CountScreenState extends ConsumerState<CountScreen> {
       await ref.read(stocktakeRepositoryProvider).approveFinal(widget.countId);
       _refresh();
       ref.invalidate(openStocktakesProvider);
-      if (mounted) _snack('Second approval given; differences posted to stock');
+      if (mounted) _snack(context, 'Second approval given; differences posted to stock');
     } catch (e) {
-      if (mounted) _snack(e.toString(), error: true);
+      if (mounted) _snack(context, e.toString(), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -227,9 +227,9 @@ class _CountScreenState extends ConsumerState<CountScreen> {
       await ref.read(stocktakeRepositoryProvider).sendBack(widget.countId, result.$1, recountLineIds: result.$2);
       _refresh();
       ref.invalidate(openStocktakesProvider);
-      if (mounted) _snack(result.$2.isEmpty ? 'Sent back for counting' : 'Sent back: ${result.$2.length} line${result.$2.length == 1 ? '' : 's'} to count again');
+      if (mounted) _snack(context, result.$2.isEmpty ? 'Sent back for counting' : 'Sent back: ${result.$2.length} line${result.$2.length == 1 ? '' : 's'} to count again');
     } catch (e) {
-      if (mounted) _snack(e.toString(), error: true);
+      if (mounted) _snack(context, e.toString(), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -311,8 +311,8 @@ class _CountScreenState extends ConsumerState<CountScreen> {
                   Text([count.where, count.stateLabel, if (count.expectedHidden) 'blind'].where((s) => s.isNotEmpty).join(' · ')),
                   const SizedBox(height: 6),
                   LinearProgressIndicator(value: count.progress, minHeight: 6),
-                  const SizedBox(height: 4),
-                  Text(count.progressLabel, style: const TextStyle(color: AppColors.textSecondaryLight)),
+                  SizedBox(height: 4),
+                  Text(count.progressLabel, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   if (count.state == 'approval')
                     _Note(
                       color: AppColors.warning,
@@ -322,7 +322,7 @@ class _CountScreenState extends ConsumerState<CountScreen> {
                   if (count.inReview && count.approvalIsFirstOfTwo && canApprove)
                     const _Note(text: 'The differences reach the limit for a second approval: your approval sends it to a second approver.'),
                   if (count.state == 'counting' && count.rejectionReason != null)
-                    _Note(color: AppColors.error, text: 'Sent back${count.rejectedByName != null ? ' by ${count.rejectedByName}' : ''}: ${count.rejectionReason}'),
+                    _Note(color: Theme.of(context).colorScheme.error, text: 'Sent back${count.rejectedByName != null ? ' by ${count.rejectedByName}' : ''}: ${count.rejectionReason}'),
                 ],
               ),
             ),
@@ -382,7 +382,7 @@ class _CountScreenState extends ConsumerState<CountScreen> {
                       final l = page.items[i];
                       final diff = varianceText(l.variance);
                       return ListTile(
-                        leading: Icon(l.isCounted ? Icons.check_circle : Icons.radio_button_unchecked, color: l.isCounted ? AppColors.success : AppColors.textSecondaryLight),
+                        leading: Icon(l.isCounted ? Icons.check_circle : Icons.radio_button_unchecked, color: l.isCounted ? AppColors.success : Theme.of(context).colorScheme.onSurfaceVariant),
                         title: Text(l.productName, overflow: TextOverflow.ellipsis),
                         subtitle: Text([
                           if (l.locationCode != null) l.locationCode!,
@@ -396,9 +396,9 @@ class _CountScreenState extends ConsumerState<CountScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Text(qtyText(l.counted), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                            Text(qtyText(l.counted), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                             if (diff.isNotEmpty && diff != '0')
-                              Text(diff, style: TextStyle(color: (l.variance ?? 0) < 0 ? AppColors.error : AppColors.success, fontSize: 12)),
+                              Text(diff, style: TextStyle(color: (l.variance ?? 0) < 0 ? Theme.of(context).colorScheme.error : AppColors.success, fontSize: 12)),
                           ],
                         ),
                         onTap: canCount ? () => _edit(l) : null,
@@ -423,7 +423,7 @@ class _Note extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? AppColors.textSecondaryLight;
+    final c = color ?? Theme.of(context).colorScheme.onSurfaceVariant;
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(top: 8),

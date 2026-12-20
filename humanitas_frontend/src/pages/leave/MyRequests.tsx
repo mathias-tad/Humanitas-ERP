@@ -37,23 +37,23 @@ import { DateInput } from '@/components/ui/date-input';
 const getStatusColor = (status: string) => {
   switch (status) {
     case "Approved":
-      return "bg-green-100 text-green-800";
+      return "bg-success-surface text-success-foreground";
     case "Rejected":
-      return "bg-red-100 text-red-800";
+      return "bg-destructive-surface text-destructive";
     case "Pending":
-      return "bg-yellow-100 text-yellow-800";
+      return "bg-warning-surface text-warning-foreground";
     default:
-      return "bg-gray-100 text-gray-800";
+      return "bg-muted text-foreground";
   }
 };
 
 const getLeaveColor = (index: number) => {
   const colors = [
     { color: "text-primary", bg: "bg-primary/10", bar: "bg-primary" },
-    { color: "text-orange-600", bg: "bg-orange-100", bar: "bg-orange-500" },
-    { color: "text-purple-600", bg: "bg-purple-100", bar: "bg-purple-500" },
-    { color: "text-green-600", bg: "bg-green-100", bar: "bg-green-500" },
-    { color: "text-pink-600", bg: "bg-pink-100", bar: "bg-pink-500" },
+    { color: "text-warning-foreground", bg: "bg-warning-surface", bar: "bg-warning" },
+    { color: "text-primary", bg: "bg-primary/10", bar: "bg-primary/100" },
+    { color: "text-success-foreground", bg: "bg-success-surface", bar: "bg-success" },
+    { color: "text-destructive", bg: "bg-destructive-surface", bar: "bg-destructive" },
   ];
   return colors[index % colors.length];
 };
@@ -148,7 +148,7 @@ export default function MyLeaveRequests() {
   if (isLoading || authLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
@@ -157,8 +157,8 @@ export default function MyLeaveRequests() {
     <div className="p-6 space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">My Leave</h1>
-          <p className="text-gray-500 mt-1">
+          <h1 className="text-2xl font-bold text-foreground">My Leave</h1>
+          <p className="text-muted-foreground mt-1">
             View your leave balance and request history
           </p>
         </div>
@@ -190,19 +190,19 @@ export default function MyLeaveRequests() {
                     <div className={`p-3 rounded-lg ${colors.bg}`}>
                       <PieChart className={`h-6 w-6 ${colors.color}`} />
                     </div>
-                    <span className="text-2xl font-bold text-gray-900">
+                    <span className="text-2xl font-bold text-foreground">
                       {balance.available_days}
                     </span>
                   </div>
                   <div>
-                    <p className="font-medium text-gray-900">{balance.leave_type_name}</p>
-                    <div className="flex justify-between text-sm text-gray-500 mt-1">
+                    <p className="font-medium text-foreground">{balance.leave_type_name}</p>
+                    <div className="flex justify-between text-sm text-muted-foreground mt-1">
                       <span>Available</span>
                       <span>
                         {balance.used_days} used of {balance.total_days}
                       </span>
                     </div>
-                    <div className="w-full bg-gray-100 rounded-full h-2 mt-3">
+                    <div className="w-full bg-muted rounded-full h-2 mt-3">
                       <div
                         className={`h-2 rounded-full ${colors.bar}`}
                         style={{
@@ -218,7 +218,7 @@ export default function MyLeaveRequests() {
         </div>
       ) : (
         <Card>
-          <CardContent className="py-8 text-center text-gray-500">
+          <CardContent className="py-8 text-center text-muted-foreground">
             No leave types configured. Contact your administrator to set up leave policies.
           </CardContent>
         </Card>
@@ -231,7 +231,7 @@ export default function MyLeaveRequests() {
         </CardHeader>
         <CardContent className="p-0">
           <Table>
-            <TableHeader>
+            <TableHeader className="erp-table-header">
               <TableRow>
                 <TableHead>Leave Type</TableHead>
                 <TableHead>Duration</TableHead>
@@ -246,7 +246,7 @@ export default function MyLeaveRequests() {
             <TableBody>
               {requests.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                     No leave requests yet. Click "Apply for Leave" to submit your first request.
                   </TableCell>
                 </TableRow>
@@ -259,22 +259,22 @@ export default function MyLeaveRequests() {
                   const isWorkflowActive = workflow.length > 0 && request.status === 'Pending';
 
                   return (
-                    <TableRow key={request.id} className="hover:bg-gray-50">
-                      <TableCell className="font-medium text-gray-900">
+                    <TableRow key={request.id} className="erp-table-row hover:bg-muted">
+                      <TableCell className="font-medium text-foreground">
                         {request.leave_type_name}
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col text-sm">
-                          <span className="text-gray-900">
+                          <span className="text-foreground">
                             {new Date(request.start_date).toLocaleDateString()}
                           </span>
-                          <span className="text-gray-500 text-xs">
+                          <span className="text-muted-foreground text-xs">
                             to {new Date(request.end_date).toLocaleDateString()}
                           </span>
                         </div>
                       </TableCell>
                       <TableCell>{request.days} days</TableCell>
-                      <TableCell className="text-gray-600 max-w-[200px] truncate">
+                      <TableCell className="text-muted-foreground max-w-[200px] truncate">
                         {request.reason || "-"}
                       </TableCell>
                       <TableCell>
@@ -288,14 +288,14 @@ export default function MyLeaveRequests() {
                             </span>
                           )}
                           {request.status === "Rejected" && request.rejection_reason && (
-                            <p className="text-xs text-red-500 mt-1">{request.rejection_reason}</p>
+                            <p className="text-xs text-destructive mt-1">{request.rejection_reason}</p>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-gray-600">
+                      <TableCell className="text-muted-foreground">
                         {request.approver_name || "-"}
                       </TableCell>
-                      <TableCell className="text-gray-500 text-sm">
+                      <TableCell className="text-muted-foreground text-sm">
                         {new Date(request.created_at).toLocaleDateString()}
                       </TableCell>
                       <TableCell>
@@ -305,7 +305,7 @@ export default function MyLeaveRequests() {
                             size="sm"
                             onClick={() => handleCancelRequest(request.id)}
                           >
-                            <Trash2 className="h-4 w-4 text-red-500" />
+                            <Trash2 className="h-4 w-4 text-destructive" />
                           </Button>
                         )}
                       </TableCell>

@@ -542,7 +542,7 @@ export function MessageThread({
                                 <span>Also delete for {activeConversationName}</span>
                             </label>
                         ) : (
-                            <p className="text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 p-2 rounded border border-amber-500/20">
+                            <p className="text-[11px] text-warning-foreground dark:text-warning-foreground bg-warning/10 p-2 rounded border border-warning/20">
                                 This message will be deleted for everyone in {activeConversationName}.
                             </p>
                         )}
@@ -768,7 +768,7 @@ export function MessageThread({
                                             <span>{new Date(msg.sentAt ? (msg.sentAt.endsWith('Z') || msg.sentAt.includes('+') ? msg.sentAt : `${msg.sentAt}Z`) : Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                                             {isMe && (
                                                 msg.readReceipts && msg.readReceipts.length > 0 ? (
-                                                    <span title="Read"><CheckCheck className="w-3 h-3 text-blue-300" /></span>
+                                                    <span title="Read"><CheckCheck className="w-3 h-3 text-primary/70" /></span>
                                                 ) : (
                                                     <span title="Sent"><Check className="w-3 h-3" /></span>
                                                 )
@@ -833,7 +833,7 @@ export function MessageThread({
                                                         className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent cursor-pointer text-left"
                                                         onClick={() => handleStartEdit(msg)}
                                                     >
-                                                        <Edit2 className="w-3.5 h-3.5 text-amber-600" /> Edit Message
+                                                        <Edit2 className="w-3.5 h-3.5 text-warning-foreground" /> Edit Message
                                                     </button>
                                                 )}
                                                 {canDelete && (
@@ -920,7 +920,7 @@ export function MessageThread({
                             {pendingAttachment.type === 'image' && pendingAttachment.previewUrl ? (
                                 <img src={pendingAttachment.previewUrl} alt="Preview" className="w-9 h-9 rounded object-cover shrink-0" />
                             ) : pendingAttachment.type === 'video' ? (
-                                <div className="w-9 h-9 rounded bg-red-500/20 text-red-500 flex items-center justify-center shrink-0">
+                                <div className="w-9 h-9 rounded bg-destructive/20 text-destructive flex items-center justify-center shrink-0">
                                     <Film className="w-5 h-5" />
                                 </div>
                             ) : (
@@ -954,9 +954,9 @@ export function MessageThread({
 
                 {/* Edit Banner */}
                 {editingMessage && (
-                    <div className="flex items-center justify-between p-2 rounded-md bg-amber-500/10 border-l-3 border-l-amber-500 text-xs">
+                    <div className="flex items-center justify-between p-2 rounded-md bg-warning/10 border-l-3 border-l-amber-500 text-xs">
                         <div className="overflow-hidden">
-                            <div className="font-semibold text-amber-600">Editing message</div>
+                            <div className="font-semibold text-warning-foreground">Editing message</div>
                             <div className="truncate text-muted-foreground">{editingMessage.content}</div>
                         </div>
                         <Button aria-label="Close" variant="ghost" size="icon" className="h-6 w-6" onClick={handleCancelCompose}>
@@ -968,20 +968,20 @@ export function MessageThread({
                 {/* Channel restriction notice */}
                 {!canSendMessages ? (
                     <div className="p-3 text-center text-xs text-muted-foreground bg-muted/20 border rounded-md flex items-center justify-center gap-2">
-                        <ShieldAlert className="w-4 h-4 text-purple-600" />
+                        <ShieldAlert className="w-4 h-4 text-primary" />
                         <span>Only channel admins can post messages here.</span>
                     </div>
                 ) : isRecording ? (
                     /* Voice Recording Active UI */
                     <div className="flex items-center gap-2">
-                        <div className="flex-1 flex items-center gap-2 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2">
-                            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
-                            <span className="text-xs font-medium text-red-600 dark:text-red-400">Recording... {formatRecordingTime(recordingSeconds)}</span>
+                        <div className="flex-1 flex items-center gap-2 bg-destructive-surface/30 border border-destructive/20 dark:border-destructive rounded-lg px-3 py-2">
+                            <span className="w-2 h-2 rounded-full bg-destructive animate-pulse shrink-0" />
+                            <span className="text-xs font-medium text-destructive">Recording... {formatRecordingTime(recordingSeconds)}</span>
                             <div className="flex-1 flex gap-0.5 items-center overflow-hidden">
                                 {Array.from({ length: 20 }).map((_, i) => (
                                     <div
                                         key={i}
-                                        className="w-0.5 bg-red-400 rounded-full animate-pulse"
+                                        className="w-0.5 bg-destructive/80 rounded-full animate-pulse"
                                         style={{ height: `${Math.random() * 16 + 4}px`, animationDelay: `${i * 50}ms` }}
                                     />
                                 ))}
@@ -1000,7 +1000,7 @@ export function MessageThread({
                         <Button
                             type="button"
                             size="icon"
-                            className="h-10 w-10 shrink-0 bg-red-500 hover:bg-red-600 text-white rounded-md shadow-xs"
+                            className="h-10 w-10 shrink-0 bg-destructive hover:bg-destructive text-white rounded-md shadow-xs"
                             onClick={stopRecording}
                             title="Stop and send"
                         >
@@ -1036,7 +1036,7 @@ export function MessageThread({
                             type="button"
                             size="icon"
                             variant="ghost"
-                            className="h-10 w-10 shrink-0 text-muted-foreground hover:text-amber-500 transition-colors"
+                            className="h-10 w-10 shrink-0 text-muted-foreground hover:text-warning-foreground transition-colors"
                             onClick={() => setShowEmojiPicker(p => !p)}
                             title="Emoji"
                         >

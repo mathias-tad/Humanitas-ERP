@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/design-system/PageHeader';
 import { KPITile } from '@/components/design-system/KPITile';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -280,7 +281,7 @@ export default function SelfServicePage() {
                     <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 inline-block" /> Present
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-amber-500 inline-block" /> Late
+                    <span className="h-2.5 w-2.5 rounded-full bg-warning inline-block" /> Late
                   </span>
                   <span className="flex items-center gap-1">
                     <span className="h-2.5 w-2.5 rounded-full bg-rose-500 inline-block" /> Absent
@@ -302,7 +303,7 @@ export default function SelfServicePage() {
                         item.status === 'present'
                           ? 'bg-emerald-500 text-white'
                           : item.status === 'late'
-                          ? 'bg-amber-500 text-white'
+                          ? 'bg-warning text-white'
                           : item.status === 'absent'
                           ? 'bg-rose-500 text-white'
                           : 'bg-muted text-muted-foreground';
@@ -396,33 +397,32 @@ export default function SelfServicePage() {
                 No payslips on file yet. Once payroll runs, your monthly statements will appear here.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/40 border-b">
-                    <tr>
-                      <th className="py-3 px-4 text-left font-medium text-muted-foreground">Period</th>
-                      <th className="py-3 px-4 text-left font-medium text-muted-foreground">Gross Pay</th>
-                      <th className="py-3 px-4 text-left font-medium text-muted-foreground">Deductions</th>
-                      <th className="py-3 px-4 text-left font-medium text-muted-foreground">Net Pay</th>
-                      <th className="py-3 px-4 text-left font-medium text-muted-foreground">Status</th>
-                      <th className="py-3 px-4 text-right font-medium text-muted-foreground">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
+              <Table>
+                  <TableHeader className="erp-table-header">
+                    <TableRow>
+                      <TableHead>Period</TableHead>
+                      <TableHead>Gross Pay</TableHead>
+                      <TableHead>Deductions</TableHead>
+                      <TableHead>Net Pay</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {payslipsData.payslips.map((ps) => (
-                      <tr key={ps.id} className="hover:bg-muted/20 transition-colors">
-                        <td className="py-3.5 px-4 font-semibold">
+                      <TableRow key={ps.id} className="erp-table-row">
+                        <TableCell className="font-semibold">
                           {new Date(ps.year, ps.month - 1).toLocaleString('default', { month: 'long', year: 'numeric' })}
-                        </td>
-                        <td className="py-3.5 px-4">${parseFloat(ps.gross_pay as string || '0').toFixed(2)}</td>
-                        <td className="py-3.5 px-4 text-rose-600">-${parseFloat(ps.total_deductions as string || '0').toFixed(2)}</td>
-                        <td className="py-3.5 px-4 font-bold text-emerald-600">${parseFloat(ps.net_pay as string || '0').toFixed(2)}</td>
-                        <td className="py-3.5 px-4">
+                        </TableCell>
+                        <TableCell>${parseFloat(ps.gross_pay as string || '0').toFixed(2)}</TableCell>
+                        <TableCell className="text-rose-600">-${parseFloat(ps.total_deductions as string || '0').toFixed(2)}</TableCell>
+                        <TableCell className="font-bold text-emerald-600">${parseFloat(ps.net_pay as string || '0').toFixed(2)}</TableCell>
+                        <TableCell>
                           <Badge variant="outline" className="capitalize text-xs">
                             {ps.status}
                           </Badge>
-                        </td>
-                        <td className="py-3.5 px-4 text-right">
+                        </TableCell>
+                        <TableCell className="text-right">
                           <Button
                             size="sm"
                             variant="ghost"
@@ -432,12 +432,11 @@ export default function SelfServicePage() {
                             <FileText className="h-3.5 w-3.5" />
                             View Breakdown
                           </Button>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </TableBody>
+              </Table>
             )}
           </div>
         </div>
@@ -537,7 +536,7 @@ export default function SelfServicePage() {
                 <div className="flex justify-between items-start mb-2">
                   <div>
                     <h3 className="font-semibold text-base flex items-center gap-2">
-                      <Lock className="h-4 w-4 text-amber-500" />
+                      <Lock className="h-4 w-4 text-warning-foreground" />
                       Verified Banking & Tax Identification
                     </h3>
                     <p className="text-xs text-muted-foreground mt-1">
@@ -600,7 +599,7 @@ export default function SelfServicePage() {
                           <p className="text-muted-foreground mt-0.5">Proposed: {r.proposed_value}</p>
                           {r.reason && <p className="text-muted-foreground italic">Reason: "{r.reason}"</p>}
                         </div>
-                        <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                        <Badge variant="secondary" className="bg-warning-surface text-warning-foreground dark:text-warning-foreground/70">
                           Pending HR Review
                         </Badge>
                       </div>
@@ -637,30 +636,29 @@ export default function SelfServicePage() {
               All profile change requests have been reviewed and resolved!
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/40 border-b">
-                  <tr>
-                    <th className="py-3 px-4 text-left font-medium text-muted-foreground">Employee</th>
-                    <th className="py-3 px-4 text-left font-medium text-muted-foreground">Field</th>
-                    <th className="py-3 px-4 text-left font-medium text-muted-foreground">Current Value</th>
-                    <th className="py-3 px-4 text-left font-medium text-muted-foreground">Proposed Value</th>
-                    <th className="py-3 px-4 text-left font-medium text-muted-foreground">Reason</th>
-                    <th className="py-3 px-4 text-right font-medium text-muted-foreground">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+            <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Employee</TableHead>
+                    <TableHead>Field</TableHead>
+                    <TableHead>Current Value</TableHead>
+                    <TableHead>Proposed Value</TableHead>
+                    <TableHead>Reason</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {pendingOrgRequests.map((req) => (
-                    <tr key={req.id} className="hover:bg-muted/20 transition-colors">
-                      <td className="py-3.5 px-4">
+                    <TableRow key={req.id} className="erp-table-row">
+                      <TableCell>
                         <p className="font-semibold">{req.first_name} {req.last_name}</p>
                         <p className="text-xs text-muted-foreground">{req.email}</p>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono capitalize">{req.field_name.replace('_', ' ')}</td>
-                      <td className="py-3.5 px-4 text-muted-foreground">{req.current_value || 'None'}</td>
-                      <td className="py-3.5 px-4 font-semibold text-primary">{req.proposed_value}</td>
-                      <td className="py-3.5 px-4 text-muted-foreground max-w-xs truncate">{req.reason || 'None provided'}</td>
-                      <td className="py-3.5 px-4 text-right space-x-2">
+                      </TableCell>
+                      <TableCell className="font-mono capitalize">{req.field_name.replace('_', ' ')}</TableCell>
+                      <TableCell className="text-muted-foreground">{req.current_value || 'None'}</TableCell>
+                      <TableCell className="font-semibold text-primary">{req.proposed_value}</TableCell>
+                      <TableCell className="text-muted-foreground max-w-xs truncate">{req.reason || 'None provided'}</TableCell>
+                      <TableCell className="text-right space-x-2">
                         <Button
                           size="sm"
                           variant="outline"
@@ -671,12 +669,11 @@ export default function SelfServicePage() {
                         >
                           Review & Decide
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </TableBody>
+            </Table>
           )}
         </div>
       )}

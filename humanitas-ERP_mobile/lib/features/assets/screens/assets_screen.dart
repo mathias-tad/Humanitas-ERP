@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/assets/providers/asset_provider.dart';
 
@@ -34,7 +34,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> with SingleTickerPr
     return auth.hasAnyPermission(['view_assets', 'view_my_assets']);
   }
 
-  Color _statusColor(String status) {
+  Color _statusColor(BuildContext context, String status) {
     switch (status) {
       case 'available':
         return AppColors.success;
@@ -45,28 +45,28 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> with SingleTickerPr
         return Colors.orange;
       case 'retired':
       case 'lost':
-        return AppColors.error;
+        return Theme.of(context).colorScheme.error;
       default:
-        return Colors.grey;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
-  Widget _statusChip(String status) {
+  Widget _statusChip(BuildContext context, String status) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: _statusColor(status).withValues(alpha: 0.12),
+        color: _statusColor(context, status).withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _statusColor(status).withValues(alpha: 0.4)),
+        border: Border.all(color: _statusColor(context, status).withValues(alpha: 0.4)),
       ),
       child: Text(
         status.replaceAll('_', ' ').toUpperCase(),
-        style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: _statusColor(status)),
+        style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: _statusColor(context, status)),
       ),
     );
   }
 
-  Widget _statCard(String label, String value, Color color) {
+  Widget _statCard(BuildContext context, String label, String value, Color color) {
     return Expanded(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -79,8 +79,8 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> with SingleTickerPr
         child: Column(
           children: [
             Text(value, style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700, color: color)),
-            const SizedBox(height: 2),
-            Text(label, style: GoogleFonts.inter(fontSize: 9, color: Colors.grey[600]), textAlign: TextAlign.center),
+            SizedBox(height: 2),
+            Text(label, style: GoogleFonts.inter(fontSize: 9, color: Theme.of(context).colorScheme.onSurfaceVariant), textAlign: TextAlign.center),
           ],
         ),
       ),
@@ -96,11 +96,11 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> with SingleTickerPr
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.lock_outline, size: 64, color: Colors.grey),
-              const SizedBox(height: 16),
+              Icon(Icons.lock_outline, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              SizedBox(height: 16),
               Text(
                 'You do not have permission to view assets.',
-                style: GoogleFonts.inter(color: Colors.grey[600]),
+                style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -140,10 +140,10 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> with SingleTickerPr
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  _statCard('Total', analytics.totalAssets.toString(), Theme.of(context).colorScheme.primary),
-                  _statCard('Available', analytics.availableCount.toString(), AppColors.success),
-                  _statCard('In Custody', analytics.assignedCount.toString(), Colors.blue),
-                  _statCard('Service', analytics.maintenanceCount.toString(), Colors.orange),
+                  _statCard(context, 'Total', analytics.totalAssets.toString(), Theme.of(context).colorScheme.primary),
+                  _statCard(context, 'Available', analytics.availableCount.toString(), AppColors.success),
+                  _statCard(context, 'In Custody', analytics.assignedCount.toString(), Colors.blue),
+                  _statCard(context, 'Service', analytics.maintenanceCount.toString(), Colors.orange),
                 ],
               ),
             ),
@@ -154,8 +154,8 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> with SingleTickerPr
             child: TabBarView(
               controller: _tabController,
               children: [
-                _AllAssetsTab(statusChip: _statusChip),
-                _MyAssetsTab(statusChip: _statusChip),
+                _AllAssetsTab(statusChip: (status) => _statusChip(context, status)),
+                _MyAssetsTab(statusChip: (status) => _statusChip(context, status)),
               ],
             ),
           ),
@@ -175,7 +175,7 @@ class _AllAssetsTab extends ConsumerWidget {
 
     return assetsAsync.when(
       data: (assets) => assets.isEmpty
-          ? Center(child: Text('No company assets found.', style: GoogleFonts.inter(color: Colors.grey[500])))
+          ? Center(child: Text('No company assets found.', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant)))
           : RefreshIndicator(
               onRefresh: () async => ref.invalidate(allAssetsProvider),
               child: ListView.builder(
@@ -193,23 +193,23 @@ class _AllAssetsTab extends ConsumerWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(asset.assetTag, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[500], fontWeight: FontWeight.w600)),
+                              Text(asset.assetTag, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
                               statusChip(asset.status),
                             ],
                           ),
-                          const SizedBox(height: 4),
+                          SizedBox(height: 4),
                           Text(asset.name, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
                           if (asset.model != null)
-                            Text(asset.model!, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
-                          const SizedBox(height: 6),
+                            Text(asset.model!, style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                          SizedBox(height: 6),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
                                 asset.assignedUserName.isNotEmpty ? 'Assigned: ${asset.assignedUserName}' : 'Unassigned',
-                                style: GoogleFonts.inter(fontSize: 11, color: asset.assignedUserName.isNotEmpty ? Colors.blue[700] : Colors.grey[500]),
+                                style: GoogleFonts.inter(fontSize: 11, color: asset.assignedUserName.isNotEmpty ? Colors.blue[700] : Theme.of(context).colorScheme.onSurfaceVariant),
                               ),
-                              Text('Condition: ${asset.currentCondition}', style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[600])),
+                              Text('Condition: ${asset.currentCondition}', style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                             ],
                           ),
                         ],
@@ -235,7 +235,7 @@ class _MyAssetsTab extends ConsumerWidget {
 
     return assetsAsync.when(
       data: (assets) => assets.isEmpty
-          ? Center(child: Text('No assets assigned to you.', style: GoogleFonts.inter(color: Colors.grey[500])))
+          ? Center(child: Text('No assets assigned to you.', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant)))
           : RefreshIndicator(
               onRefresh: () async => ref.invalidate(myAssetsProvider),
               child: ListView.builder(
@@ -253,14 +253,14 @@ class _MyAssetsTab extends ConsumerWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(asset.assetTag, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey[500], fontWeight: FontWeight.w600)),
+                              Text(asset.assetTag, style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
                               statusChip(asset.status),
                             ],
                           ),
                           const SizedBox(height: 4),
                           Text(asset.name, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
-                          const SizedBox(height: 4),
-                          Text('Assigned Date: ${asset.assignedDate ?? 'N/A'}', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600])),
+                          SizedBox(height: 4),
+                          Text('Assigned Date: ${asset.assignedDate ?? 'N/A'}', style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                           const SizedBox(height: 8),
                           if (asset.acknowledgedAt == null && asset.assignmentId != null)
                             SizedBox(
@@ -284,7 +284,7 @@ class _MyAssetsTab extends ConsumerWidget {
                                   }
                                 },
                                 icon: const Icon(Icons.check, size: 16),
-                                label: const Text('Acknowledge Custody'),
+                                label: Text('Acknowledge Custody'),
                                 style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                               ),
                             ),

@@ -37,16 +37,16 @@ const myRequests: MyLeaveRequest[] = [
 
 const leaveBalances = [
     { type: "Annual Leave", available: 12, used: 8, total: 20, color: "text-primary", bg: "bg-primary/10" },
-    { type: "Sick Leave", available: 5, used: 5, total: 10, color: "text-orange-600", bg: "bg-orange-100" },
-    { type: "Personal Leave", available: 2, used: 1, total: 3, color: "text-purple-600", bg: "bg-purple-100" },
+    { type: "Sick Leave", available: 5, used: 5, total: 10, color: "text-warning-foreground", bg: "bg-warning-surface" },
+    { type: "Personal Leave", available: 2, used: 1, total: 3, color: "text-primary", bg: "bg-primary/10" },
 ];
 
 const getStatusColor = (status: MyLeaveRequest["status"]) => {
     switch (status) {
-        case "Approved": return "bg-green-100 text-green-800";
-        case "Rejected": return "bg-red-100 text-red-800";
-        case "Pending": return "bg-yellow-100 text-yellow-800";
-        default: return "bg-gray-100 text-gray-800";
+        case "Approved": return "bg-success-surface text-success-foreground";
+        case "Rejected": return "bg-destructive-surface text-destructive";
+        case "Pending": return "bg-warning-surface text-warning-foreground";
+        default: return "bg-muted text-foreground";
     }
 };
 
@@ -56,8 +56,8 @@ export default function MyLeaveRequests() {
             <div className="p-6 space-y-6">
                 <div className="flex items-center justify-between">
                     <div>
-                        <h1 className="text-2xl font-bold text-gray-900">My Leave</h1>
-                        <p className="text-gray-500 mt-1">View your leave balance and request history</p>
+                        <h1 className="text-2xl font-bold text-foreground">My Leave</h1>
+                        <p className="text-muted-foreground mt-1">View your leave balance and request history</p>
                     </div>
                     <Button className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
                         <Plus className="h-4 w-4" />
@@ -74,17 +74,17 @@ export default function MyLeaveRequests() {
                                     <div className={`p-3 rounded-lg ${balance.bg}`}>
                                         <PieChart className={`h-6 w-6 ${balance.color}`} />
                                     </div>
-                                    <span className="text-2xl font-bold text-gray-900">{balance.available}</span>
+                                    <span className="text-2xl font-bold text-foreground">{balance.available}</span>
                                 </div>
                                 <div>
-                                    <p className="font-medium text-gray-900">{balance.type}</p>
-                                    <div className="flex justify-between text-sm text-gray-500 mt-1">
+                                    <p className="font-medium text-foreground">{balance.type}</p>
+                                    <div className="flex justify-between text-sm text-muted-foreground mt-1">
                                         <span>Available</span>
                                         <span>{balance.used} used of {balance.total}</span>
                                     </div>
-                                    <div className="w-full bg-gray-100 rounded-full h-2 mt-3">
+                                    <div className="w-full bg-muted rounded-full h-2 mt-3">
                                         <div
-                                            className={`h-2 rounded-full ${balance.type === "Annual Leave" ? "bg-primary" : balance.type === "Sick Leave" ? "bg-orange-500" : "bg-purple-500"}`}
+                                            className={`h-2 rounded-full ${balance.type === "Annual Leave" ? "bg-primary" : balance.type === "Sick Leave" ? "bg-warning" : "bg-primary/100"}`}
                                             style={{ width: `${(balance.used / balance.total) * 100}%` }}
                                         ></div>
                                     </div>
@@ -105,7 +105,7 @@ export default function MyLeaveRequests() {
                     </CardHeader>
                     <CardContent className="p-0">
                         <Table>
-                            <TableHeader>
+                            <TableHeader className="erp-table-header">
                                 <TableRow>
                                     <TableHead>Leave Type</TableHead>
                                     <TableHead>Duration</TableHead>
@@ -119,28 +119,28 @@ export default function MyLeaveRequests() {
                             </TableHeader>
                             <TableBody>
                                 {myRequests.map((request) => (
-                                    <TableRow key={request.id} className="hover:bg-gray-50">
-                                        <TableCell className="font-medium text-gray-900">
+                                    <TableRow key={request.id} className="erp-table-row hover:bg-muted">
+                                        <TableCell className="font-medium text-foreground">
                                             {request.type}
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex flex-col text-sm">
-                                                <span className="text-gray-900">{request.startDate}</span>
-                                                <span className="text-gray-500 text-xs">to {request.endDate}</span>
+                                                <span className="text-foreground">{request.startDate}</span>
+                                                <span className="text-muted-foreground text-xs">to {request.endDate}</span>
                                             </div>
                                         </TableCell>
                                         <TableCell>{request.days} days</TableCell>
-                                        <TableCell className="text-gray-600 max-w-[200px] truncate">
+                                        <TableCell className="text-muted-foreground max-w-[200px] truncate">
                                             {request.reason}
                                         </TableCell>
                                         <TableCell>
                                             <Badge className={getStatusColor(request.status)}>{request.status}</Badge>
                                         </TableCell>
-                                        <TableCell className="text-gray-600">{request.approver}</TableCell>
-                                        <TableCell className="text-gray-500 text-sm">{request.appliedOn}</TableCell>
+                                        <TableCell className="text-muted-foreground">{request.approver}</TableCell>
+                                        <TableCell className="text-muted-foreground text-sm">{request.appliedOn}</TableCell>
                                         <TableCell>
-                                            <button className="p-1 hover:bg-gray-100 rounded">
-                                                <MoreVertical className="h-4 w-4 text-gray-400" />
+                                            <button className="p-1 hover:bg-muted rounded">
+                                                <MoreVertical className="h-4 w-4 text-muted-foreground" />
                                             </button>
                                         </TableCell>
                                     </TableRow>

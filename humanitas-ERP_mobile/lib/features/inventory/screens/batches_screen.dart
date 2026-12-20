@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/scanner/scanner_settings.dart';
 import '../../products/widgets/barcode_capture_screen.dart';
@@ -52,7 +52,7 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(batchListProvider(_state))),
               data: (rows) => rows.isEmpty
-                  ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No batches. Make them on the web with New batch or Make a wave.')))
+                  ? Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No batches. Make them on the web with New batch or Make a wave.')))
                   : RefreshIndicator(
                       onRefresh: () async => ref.invalidate(batchListProvider(_state)),
                       child: ListView(
@@ -108,7 +108,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
 
   void _snack(String message, {bool error = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: error ? AppColors.error : null),
+      SnackBar(content: Text(message), backgroundColor: error ? Theme.of(context).colorScheme.error : null),
     );
   }
 
@@ -173,7 +173,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
       ref.invalidate(batchDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -198,12 +198,12 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
         ],
       ),
       body: detail.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(child: CircularProgressIndicator()),
         error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(batchDetailProvider(widget.id))),
         data: (d) => ListView(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
           children: [
-            Text('${d.row.operation} · ${d.row.progress}', style: const TextStyle(color: AppColors.textSecondaryLight)),
+            Text('${d.row.operation} · ${d.row.progress}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             if (_activeLocationCode != null) ...[
               const SizedBox(height: 8),
               Align(
@@ -233,7 +233,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                 },
               ),
             ],
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Text('Pick list', style: Theme.of(context).textTheme.titleSmall),
             if (d.pickList.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('Nothing left to pick.')),
             for (var i = 0; i < d.pickList.length; i++)
@@ -252,7 +252,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                   ),
                 ),
               ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Text('Transfers', style: Theme.of(context).textTheme.titleSmall),
             for (final t in d.transfers)
               ListTile(

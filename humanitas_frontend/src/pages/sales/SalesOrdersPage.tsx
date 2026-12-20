@@ -19,16 +19,16 @@ import {
 
 type Kind = 'quotations' | 'orders' | 'to_invoice' | 'all';
 
-const STATE_STYLE: Record<OrderState, string> = {
-  draft: 'bg-slate-500/10 text-slate-700 border-slate-500/20',
-  sent: 'bg-sky-500/10 text-sky-700 border-sky-500/20',
-  sale: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20',
-  done: 'bg-violet-500/10 text-violet-700 border-violet-500/20',
-  cancel: 'bg-rose-500/10 text-rose-700 border-rose-500/20',
+const STATE_VARIANT: Record<OrderState, 'secondary' | 'info-surface' | 'success-surface' | 'outline' | 'destructive-surface'> = {
+  draft: 'secondary',
+  sent: 'info-surface',
+  sale: 'success-surface',
+  done: 'outline',
+  cancel: 'destructive-surface',
 };
 
 export function OrderStateBadge({ state }: { state: OrderState }) {
-  return <Badge variant="outline" className={STATE_STYLE[state]}>{ORDER_STATE_LABELS[state]}</Badge>;
+  return <Badge variant={STATE_VARIANT[state]}>{ORDER_STATE_LABELS[state]}</Badge>;
 }
 
 const day = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateString() : '');
@@ -106,7 +106,7 @@ export default function SalesOrdersPage({ kind: initialKind = 'quotations' }: { 
 
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Number</TableHead>
               <TableHead>{kind === 'orders' || kind === 'to_invoice' ? 'Order date' : 'Date'}</TableHead>
@@ -129,23 +129,23 @@ export default function SalesOrdersPage({ kind: initialKind = 'quotations' }: { 
               </TableRow>
             )}
             {list.rows.map((o) => (
-              <TableRow key={o.id} className="cursor-pointer" onClick={() => navigate(`/sales/orders/${o.id}`)}>
+              <TableRow key={o.id} className="erp-table-row cursor-pointer" onClick={() => navigate(`/sales/orders/${o.id}`)}>
                 <TableCell className="font-medium">{o.name}</TableCell>
                 <TableCell>{day(o.order_date)}{o.validity_date && (o.state === 'draft' || o.state === 'sent') && <span className="block text-xs text-muted-foreground">Expires {day(o.validity_date)}</span>}</TableCell>
                 <TableCell>{o.customer_name}{o.customer_reference && <span className="block text-xs text-muted-foreground">Ref. {o.customer_reference}</span>}</TableCell>
                 <TableCell>{o.salesperson_name ?? ''}</TableCell>
                 <TableCell className="text-right tabular-nums">{money(o.amount_untaxed)}</TableCell>
                 <TableCell className="text-right font-medium tabular-nums">
-                  {o.totals_stale ? <span className="inline-flex items-center gap-1 text-amber-600" title="The tax calculator was not reachable; the totals update when it is back"><AlertTriangle className="h-3 w-3" /> Pending</span> : `${money(o.amount_total)} ${o.currency}`}
+                  {o.totals_stale ? <span className="inline-flex items-center gap-1 text-warning-foreground" title="The tax calculator was not reachable; the totals update when it is back"><AlertTriangle className="h-3 w-3" /> Pending</span> : `${money(o.amount_total)} ${o.currency}`}
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-wrap items-center gap-1">
                     <OrderStateBadge state={o.state} />
                     {o.delivery_status && o.delivery_status !== 'none' && (o.state === 'sale' || o.state === 'done') && (
-                      <Badge variant="outline" className={o.delivery_status === 'full' ? 'text-emerald-700' : 'text-amber-700'}>{DELIVERY_LABELS[o.delivery_status]}</Badge>
+                      <Badge variant="outline" className={o.delivery_status === 'full' ? 'text-success-foreground' : 'text-warning-foreground'}>{DELIVERY_LABELS[o.delivery_status]}</Badge>
                     )}
                     {o.invoice_status && o.invoice_status !== 'no' && (
-                      <Badge variant="outline" className={o.invoice_status === 'invoiced' ? 'text-emerald-700' : 'text-sky-700'}>{INVOICE_STATUS_LABELS[o.invoice_status]}</Badge>
+                      <Badge variant="outline" className={o.invoice_status === 'invoiced' ? 'text-success-foreground' : 'text-info-foreground'}>{INVOICE_STATUS_LABELS[o.invoice_status]}</Badge>
                     )}
                   </div>
                 </TableCell>

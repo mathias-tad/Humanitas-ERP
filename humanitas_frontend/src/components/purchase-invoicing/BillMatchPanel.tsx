@@ -25,7 +25,7 @@ export function BillMatchPanel({ billId, state }: { billId: string; state: strin
           {d.differences.length === 0
             ? <p className="flex items-center gap-1 text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Matches the order and what was received</p>
             : (
-              <div className="space-y-1 text-amber-700">
+              <div className="space-y-1 text-warning-foreground">
                 <p className="flex items-center gap-1 font-medium"><AlertTriangle className="h-4 w-4" /> {state === 'draft' ? 'Posting will ask you to accept:' : 'Differences:'}</p>
                 <ul className="ml-5 list-disc text-xs">{d.differences.map((x) => <li key={x}>{x}</li>)}</ul>
               </div>
@@ -38,7 +38,7 @@ export function BillMatchPanel({ billId, state }: { billId: string; state: strin
                   <td className="truncate pr-2">{l.name}</td>
                   <td className="text-right tabular-nums">{l.billed}</td>
                   <td className="text-right tabular-nums">{l.ordered === null ? '—' : l.product_type === 'service' || d.control === 'ordered' ? `${l.ordered} ord.` : l.received}</td>
-                  <td className={`text-right tabular-nums ${l.order_price !== null && Math.abs(l.order_price - l.bill_price) > 0.005 ? 'text-amber-700' : ''}`}
+                  <td className={`text-right tabular-nums ${l.order_price !== null && Math.abs(l.order_price - l.bill_price) > 0.005 ? 'text-warning-foreground' : ''}`}
                     title={l.order_price !== null ? `Order price ${money(l.order_price)}` : undefined}>{money(l.bill_price)}</td>
                 </tr>
               ))}

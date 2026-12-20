@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../providers/stock_request_providers.dart';
@@ -48,7 +47,7 @@ class _StockRequestsScreenState extends ConsumerState<StockRequestsScreen> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(stockRequestListProvider(_state))),
               data: (rows) => rows.isEmpty
-                  ? const Center(child: Text('No stock requests here.'))
+                  ? Center(child: Text('No stock requests here.'))
                   : RefreshIndicator(
                       onRefresh: () async => ref.invalidate(stockRequestListProvider(_state)),
                       child: ListView(
@@ -68,9 +67,9 @@ class _StockRequestsScreenState extends ConsumerState<StockRequestsScreen> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
-                                    Text(r.stateLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                    Text(r.stateLabel, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                                     if (r.fulfilmentLabel != null)
-                                      Text(r.fulfilmentLabel!, style: const TextStyle(fontSize: 11, color: AppColors.textSecondaryLight)),
+                                      Text(r.fulfilmentLabel!, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                   ],
                                 ),
                                 onTap: () async {
@@ -117,7 +116,7 @@ class _StockRequestDetailScreenState extends ConsumerState<StockRequestDetailScr
       ref.invalidate(stockRequestDetailProvider(widget.id));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -154,9 +153,9 @@ class _StockRequestDetailScreenState extends ConsumerState<StockRequestDetailScr
         data: (d) => ListView(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
           children: [
-            Text(d.row.route, style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(d.row.route, style: TextStyle(fontWeight: FontWeight.w600)),
             Text([d.row.stateLabel, ?d.row.fulfilmentLabel, if (d.row.neededBy != null) 'needed by ${d.row.neededBy}'].join(' · '),
-                style: const TextStyle(color: AppColors.textSecondaryLight)),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             if (d.row.reason != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(d.row.reason!)),
             if (d.decisionNote != null)
               Card(child: ListTile(leading: const Icon(Icons.info_outline), title: Text(d.decisionNote!))),
@@ -176,9 +175,9 @@ class _StockRequestDetailScreenState extends ConsumerState<StockRequestDetailScr
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(l.quantityText, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      if (l.approvedQuantity != null) Text('sent ${l.approvedQuantity!.toStringAsFixed(0)}', style: const TextStyle(fontSize: 11)),
+                      if (l.approvedQuantity != null) Text('sent ${l.approvedQuantity!.toStringAsFixed(0)}', style: TextStyle(fontSize: 11)),
                       if (l.shortAtSupplier > 0 && d.row.state == 'submitted')
-                        Text('short ${l.shortAtSupplier.toStringAsFixed(0)}', style: const TextStyle(fontSize: 11, color: AppColors.error)),
+                        Text('short ${l.shortAtSupplier.toStringAsFixed(0)}', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.error)),
                     ],
                   ),
                 ),
@@ -206,10 +205,10 @@ class _StockRequestDetailScreenState extends ConsumerState<StockRequestDetailScr
                     ),
                   ],
                   if ((state == 'draft' || state == 'submitted') && auth.hasPermission('cancel_stock_requests')) ...[
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     IconButton(
                       tooltip: 'Cancel request',
-                      icon: const Icon(Icons.cancel_outlined, color: AppColors.error),
+                      icon: Icon(Icons.cancel_outlined, color: Theme.of(context).colorScheme.error),
                       onPressed: _busy ? null : () => _act('cancel'),
                     ),
                   ],

@@ -66,7 +66,7 @@ export default function StockRequestsPage() {
       </div>
       <div className="rounded-lg border">
         <Table>
-          <TableHeader>
+          <TableHeader className="erp-table-header">
             <TableRow>
               <TableHead>Request</TableHead>
               <TableHead>Needed at</TableHead>
@@ -79,7 +79,7 @@ export default function StockRequestsPage() {
           </TableHeader>
           <TableBody>
             {list.rows.map((r) => (
-              <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate(`/inventory/stock-requests/${r.id}`)}>
+              <TableRow key={r.id} className="erp-table-row cursor-pointer" onClick={() => navigate(`/inventory/stock-requests/${r.id}`)}>
                 <TableCell className="font-medium">{r.name}</TableCell>
                 <TableCell>{r.requesting_warehouse_name ?? '—'}</TableCell>
                 <TableCell>{r.supplying_warehouse_name ?? '—'}</TableCell>

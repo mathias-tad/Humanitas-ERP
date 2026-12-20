@@ -121,12 +121,12 @@ export function ImportOfflineLogsModal({
                     <p className="text-xs text-muted-foreground">Total Ingested</p>
                   </CardContent>
                 </Card>
-                <Card className="border shadow-none border-blue-200 bg-blue-50/30 dark:bg-blue-950/20">
+                <Card className="border shadow-none border-primary/20 bg-primary/3">
                   <CardContent className="p-3 text-center">
-                    <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                    <p className="text-2xl font-bold text-primary dark:text-primary/80">
                       {result.reconciled}
                     </p>
-                    <p className="text-xs text-blue-700 dark:text-blue-300">Shifts Reconciled</p>
+                    <p className="text-xs text-primary dark:text-primary/70">Shifts Reconciled</p>
                   </CardContent>
                 </Card>
                 <Card className="border shadow-none">
@@ -137,19 +137,19 @@ export function ImportOfflineLogsModal({
                 </Card>
                 <Card className="border shadow-none">
                   <CardContent className="p-3 text-center">
-                    <p className="text-2xl font-bold text-amber-600">{result.duplicatesSkipped}</p>
+                    <p className="text-2xl font-bold text-warning-foreground">{result.duplicatesSkipped}</p>
                     <p className="text-xs text-muted-foreground">Duplicates Skipped</p>
                   </CardContent>
                 </Card>
                 <Card className="border shadow-none">
                   <CardContent className="p-3 text-center">
-                    <p className="text-2xl font-bold text-slate-500">{result.debounced}</p>
+                    <p className="text-2xl font-bold text-muted-foreground">{result.debounced}</p>
                     <p className="text-xs text-muted-foreground">5-Min Debounced</p>
                   </CardContent>
                 </Card>
                 <Card className="border shadow-none">
                   <CardContent className="p-3 text-center">
-                    <p className="text-2xl font-bold text-red-500">{result.errors}</p>
+                    <p className="text-2xl font-bold text-destructive">{result.errors}</p>
                     <p className="text-xs text-muted-foreground">Parse Errors</p>
                   </CardContent>
                 </Card>
