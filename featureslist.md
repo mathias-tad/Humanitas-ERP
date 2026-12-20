@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 64 | 41 | 23 | 64% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 90 | 21 | 69 | 23% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 92 | 23 | 69 | 25% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 71 | 71 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1541** | **828** | **713** | **54%** |
+| **TOTAL** | **1543** | **830** | **713** | **54%** |
 
 ---
 
@@ -710,8 +710,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Invoice payment scheduling and partial payment allocation.
   - [ ] Aged Payables Analysis and cash outflow forecast.
 - [ ] **Bank & Cash Management**:
-  - [ ] Bank accounts, petty cash registers, and clearing accounts.
-  - [ ] Bank Statement import (CSV / OFX) with automated rule-based transaction reconciliation.
+  - [x] Bank, cash and mobile-money journals, each with its own account.
+  - [ ] Petty cash registers and clearing accounts.
+  - [x] Bank reconciliation: bank statement import (CSV of any bank; duplicates skipped), lines matched with the payments in the books (suggestions by amount, document number, partner and date; automatic matching only when sure), bank fees and interest posted from the line, confirm when matched and balanced, reconciliation report (books vs bank, outstanding payments); web + mobile.
+  - [ ] OFX / CAMT.053 import and saved reconciliation rules.
   - [ ] Bank transfer entries between internal accounts.
 - [ ] **Real-Time Financial Reports (Computed via Python Engine)**:
   - [x] **Balance Sheet**: Assets vs. Liabilities + Equity with comparative periods (current / non-current, retained earnings and profit for the current year, balance check, CSV; web + mobile).

@@ -542,6 +542,7 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "view_accounting_reports", label: "View Trial Balance, General Ledger and Partner Balances", group: "Accounting", module: "accounting" },
   { id: "export_accounting_reports", label: "Export Accounting Reports", group: "Accounting", module: "accounting" },
   { id: "manage_accounting_settings", label: "Accounting Settings: Start Date, Lock Date, Fiscal Year, Default Accounts", group: "Accounting", module: "accounting" },
+  { id: "reconcile_bank_statements", label: "Bank Reconciliation: Import Statements, Match, Post Bank Fees, Confirm", group: "Accounting", module: "accounting" },
   { id: "run_accounting_sync", label: "Post Documents from Other Modules Now", group: "Accounting", module: "accounting" },
   // Withholding Tax Certificates
   { id: "view_withholding_certificates", label: "View Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },

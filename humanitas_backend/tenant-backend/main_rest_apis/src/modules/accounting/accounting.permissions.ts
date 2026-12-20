@@ -18,6 +18,8 @@ export const ACCOUNTING_PERMISSIONS = {
   settings: 'manage_accounting_settings',
   /** Post documents from Invoicing (and later other modules) now. */
   sync: 'run_accounting_sync',
+  /** Bank and cash statements: import, match with the books, post fees, confirm. */
+  reconcile_bank: 'reconcile_bank_statements',
 } as const;
 
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];

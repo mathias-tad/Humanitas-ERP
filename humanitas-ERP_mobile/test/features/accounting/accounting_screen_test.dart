@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/accounting/models/accounting_models.dart';
+import 'package:humanitas_erp_mobile/features/accounting/models/bank_models.dart';
+import 'package:humanitas_erp_mobile/features/accounting/repositories/bank_repository.dart';
 import 'package:humanitas_erp_mobile/features/accounting/providers/accounting_providers.dart';
 import 'package:humanitas_erp_mobile/features/accounting/repositories/accounting_repository.dart';
 import 'package:humanitas_erp_mobile/features/accounting/screens/accounting_screen.dart';
@@ -111,6 +113,21 @@ class _FakeAccountingRepository implements AccountingRepository {
       PartnerBalancesReport(kind: kind, asOf: asOf, total: 1000, data: const [PartnerBalanceRow(partnerName: 'Abebe', balance: 1000)]);
 }
 
+class _FakeBankRepository implements BankRepository {
+  @override
+  Future<List<BankJournal>> journals() async => const [
+        BankJournal(id: 'j1', code: 'BNK', name: 'Bank', journalType: 'bank', bookBalance: 1687, linesToReconcile: 2),
+      ];
+
+  @override
+  Future<List<BankStatementSummary>> statements(String journalId) async => const [
+        BankStatementSummary(id: 's1', name: 'BNK 2026-12', date: '2026-12-10', balanceEnd: 62487, lineCount: 5, reconciledCount: 3),
+      ];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Widget _wrap(_FakeAccountingRepository repo, Widget child, {List<String> perms = const ['view_accounting', 'view_accounting_reports', 'run_accounting_sync', 'post_journal_entries']}) {
   final auth = AuthState(
     status: AuthStatus.authenticated,
@@ -121,6 +138,7 @@ Widget _wrap(_FakeAccountingRepository repo, Widget child, {List<String> perms =
     overrides: [
       authProvider.overrideWith((_) => _TestAuthNotifier(auth)),
       accountingRepositoryProvider.overrideWithValue(repo),
+      bankRepositoryProvider.overrideWithValue(_FakeBankRepository()),
     ],
     child: MaterialApp(home: child),
   );
@@ -159,6 +177,17 @@ void main() {
     await tester.tap(find.text('Post now'));
     await tester.pumpAndSettle();
     expect(repo.syncCalls, 1);
+  });
+
+  testWidgets('AccountingScreen Bank tab shows the journals and their statements', (tester) async {
+    final repo = _FakeAccountingRepository();
+    await tester.pumpWidget(_wrap(repo, const AccountingScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bank'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bank (BNK)'), findsOneWidget);
+    expect(find.text('2 line(s) to match'), findsOneWidget);
+    expect(find.text('BNK 2026-12'), findsOneWidget);
   });
 
   testWidgets('JournalEntryDetailScreen posts a draft entry', (tester) async {

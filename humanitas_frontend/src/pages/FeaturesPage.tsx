@@ -69,6 +69,7 @@ export default function FeaturesPage() {
                 "Manual journal entries with live debit/credit balance validation, posting, reversal, Trial Balance, General Ledger, Customer/Vendor balances, and Accounting screens on web & mobile",
                 "Profit and loss and balance sheet (IAS 1 layout) with comparison periods, balance check, drill-down to the general ledger and CSV export, on web & mobile",
                 "Perpetual inventory valuation: stock moves post to Inventory, Cost of goods sold and Goods received not yet billed at their FIFO, AVCO or standard cost, with an opening stock entry and a ledger-to-stock check",
+                "Bank reconciliation: import any bank's CSV statement, match its lines with payments (suggestions and sure automatic matches), post bank fees and interest, confirm balanced statements, and see books vs bank with the outstanding payments, on web & mobile",
                 "Ledger protected by the database: balanced entries only, posted entries corrected by reversal, locked periods",
                 "Withholding certificates: auto-created on first vendor bill payment when withholding applies (Proclamation 1395/2025, 3% domestic, goods >= ETB 20,000, services >= ETB 10,000); one certificate per bill, MoR sending manual"
             ]

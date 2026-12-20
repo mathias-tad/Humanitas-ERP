@@ -6,6 +6,8 @@ export const APP_ROUTES: string[] = [
   '/accounting',
   '/accounting/*',
   '/accounting/accounts',
+  '/accounting/bank',
+  '/accounting/bank/statements/:id',
   '/accounting/entries',
   '/accounting/entries/:id',
   '/accounting/entries/new',

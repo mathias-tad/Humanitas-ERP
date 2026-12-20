@@ -63,7 +63,7 @@ import {
   MapPin,
   Radio,
   BarChart,
-  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck,
+  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark,
 } from "lucide-react";
 
 export interface NavItem {
@@ -343,6 +343,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Journal Entries", url: "/accounting/entries", icon: FileSpreadsheet, permissions: ["view_accounting"] },
         { title: "Chart of Accounts", url: "/accounting/accounts", icon: BookOpen, permissions: ["view_accounting"] },
         { title: "Journals", url: "/accounting/journals", icon: Layers, permissions: ["view_accounting"] },
+        { title: "Bank Reconciliation", url: "/accounting/bank", icon: Landmark, permissions: ["view_accounting"] },
       ],
     },
     {

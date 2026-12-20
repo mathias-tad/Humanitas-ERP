@@ -301,3 +301,137 @@ export class BalanceSheetQueryDto {
   @IsOptional() @IsIn(['true', 'false'])
   hide_zero?: string;
 }
+
+// ── Bank reconciliation ─────────────────────────────────────────────────────────────
+
+export class BankStatementsQueryDto {
+  @IsOptional() @IsUUID()
+  journal_id?: string;
+
+  @IsOptional() @IsIn(['open', 'confirmed'])
+  state?: string;
+}
+
+export class CreateBankStatementDto {
+  @IsUUID()
+  journal_id!: string;
+
+  @IsOptional() @IsDateString()
+  date?: string;
+
+  @IsOptional() @IsString() @MaxLength(80)
+  name?: string;
+
+  /** Defaults to the end balance of the journal's previous statement. */
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(-999_999_999_999) @Max(999_999_999_999)
+  balance_start?: number;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(-999_999_999_999) @Max(999_999_999_999)
+  balance_end?: number;
+
+  @IsOptional() @IsString() @MaxLength(2000)
+  notes?: string;
+}
+
+export class UpdateBankStatementDto {
+  @IsOptional() @IsString() @MaxLength(80)
+  name?: string;
+
+  @IsOptional() @IsDateString()
+  date?: string;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(-999_999_999_999) @Max(999_999_999_999)
+  balance_start?: number;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(-999_999_999_999) @Max(999_999_999_999)
+  balance_end?: number;
+
+  @IsOptional() @IsString() @MaxLength(2000)
+  notes?: string | null;
+}
+
+export class BankStatementLineDto {
+  @IsDateString()
+  date!: string;
+
+  @IsString() @MaxLength(300)
+  label!: string;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  ref?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  partner_name?: string | null;
+
+  @IsOptional() @IsUUID()
+  partner_id?: string | null;
+
+  /** + money in, - money out. */
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(-999_999_999_999) @Max(999_999_999_999)
+  amount!: number;
+}
+
+export class UpdateBankStatementLineDto {
+  @IsOptional() @IsDateString()
+  date?: string;
+
+  @IsOptional() @IsString() @MaxLength(300)
+  label?: string;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  ref?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  partner_name?: string | null;
+
+  @IsOptional() @IsUUID()
+  partner_id?: string | null;
+
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(-999_999_999_999) @Max(999_999_999_999)
+  amount?: number;
+}
+
+export class CsvMappingDto {
+  @IsOptional() @IsString() @MaxLength(80) date?: string;
+  @IsOptional() @IsString() @MaxLength(80) label?: string;
+  @IsOptional() @IsString() @MaxLength(80) ref?: string;
+  @IsOptional() @IsString() @MaxLength(80) partner?: string;
+  @IsOptional() @IsString() @MaxLength(80) amount?: string;
+  @IsOptional() @IsString() @MaxLength(80) credit?: string;
+  @IsOptional() @IsString() @MaxLength(80) debit?: string;
+}
+
+export class ImportBankStatementDto {
+  /** The bank's CSV export as text (up to 2 MB). */
+  @IsString() @MaxLength(2_000_000)
+  csv!: string;
+
+  @IsOptional() @ValidateNested() @Type(() => CsvMappingDto)
+  mapping?: CsvMappingDto;
+
+  /** Set the end balance to start + lines after the import (default true). */
+  @IsOptional() @IsBoolean()
+  update_end_balance?: boolean;
+}
+
+export class ReconcileLineDto {
+  @IsOptional() @IsUUID('all', { each: true }) @ArrayMaxSize(200)
+  item_ids?: string[];
+
+  /** Account for what the items leave of the line (bank fee, interest); required when they do not add up. */
+  @IsOptional() @IsUUID()
+  write_off_account_id?: string | null;
+
+  @IsOptional() @IsString() @MaxLength(300)
+  write_off_label?: string | null;
+}
+
+export class BankCandidatesQueryDto {
+  @IsOptional() @IsString() @MaxLength(100)
+  q?: string;
+}
+
+export class BankReportQueryDto {
+  @IsOptional() @IsDateString()
+  as_of?: string;
+}

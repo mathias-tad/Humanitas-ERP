@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/providers.dart';
 import '../models/accounting_models.dart';
+import '../models/bank_models.dart';
 import '../repositories/accounting_repository.dart';
+import '../repositories/bank_repository.dart';
 
 final accountingRepositoryProvider = Provider<AccountingRepository>((ref) {
   return AccountingRepository(ref.watch(apiClientProvider));
@@ -51,3 +53,15 @@ final accountingBalanceSheetProvider = FutureProvider.autoDispose.family<Financi
 final accountingStockStatusProvider = FutureProvider.autoDispose<StockAccountingStatus>((ref) {
   return ref.watch(accountingRepositoryProvider).getStockStatus();
 });
+
+final bankRepositoryProvider = Provider<BankRepository>((ref) => BankRepository(ref.watch(apiClientProvider)));
+
+final bankJournalsProvider = FutureProvider.autoDispose<List<BankJournal>>((ref) => ref.watch(bankRepositoryProvider).journals());
+
+final bankStatementsProvider = FutureProvider.autoDispose.family<List<BankStatementSummary>, String>(
+  (ref, journalId) => ref.watch(bankRepositoryProvider).statements(journalId),
+);
+
+final bankStatementProvider = FutureProvider.autoDispose.family<BankStatement, String>(
+  (ref, id) => ref.watch(bankRepositoryProvider).statement(id),
+);

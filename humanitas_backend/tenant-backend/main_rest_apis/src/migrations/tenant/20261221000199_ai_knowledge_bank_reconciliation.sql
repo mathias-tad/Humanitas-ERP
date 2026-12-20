@@ -1,0 +1,18 @@
+-- ==============================================================================
+-- AI knowledge (rule 20): bank reconciliation, web and mobile. Idempotent (upsert).
+-- ==============================================================================
+INSERT INTO ai_knowledge_entries (
+  module_key, feature_name, route_path, mobile_screen_name, mobile_nav_path, platform, page_purpose, available_actions, button_locations, required_permissions, step_by_step_instructions
+) VALUES (
+  'accounting', 'Bank Reconciliation', '/accounting/bank', 'AccountingScreen', 'Home -> Accounting -> Bank', 'both',
+  'Compare what the bank shows with what the books say, for each bank, cash or mobile-money journal. A statement holds the bank''s lines (imported from the bank''s CSV export or typed); each line is matched with the payments already in the books on the journal''s account (customer and vendor payments, POS, manual entries). Suggestions come by amount, document number, customer or vendor and date; automatic matching only matches a line when exactly one payment of its amount is near its date. What payments do not cover (bank fees, interest) is posted from the line against an expense or income account. A statement is confirmed when every line is matched and start balance + lines = end balance; a confirmed statement cannot change until it is reopened. The reconciliation report shows the book balance, payments in the books not at the bank yet, bank lines not in the books yet, and any unexplained difference.',
+  $kb$["create_statement", "import_statement_csv", "add_statement_line", "match_line", "match_automatically", "post_bank_fee", "undo_match", "confirm_statement", "reopen_statement", "view_reconciliation_report"]$kb$::jsonb,
+  $kb$[{"label": "New statement", "location": "Accounting -> Bank Reconciliation"}, {"label": "Import CSV / Add line / Match automatically / Confirm", "location": "Accounting -> Bank Reconciliation -> a statement"}, {"label": "Match", "location": "Statement line -> Match (choose payments, or an account for what is left)"}, {"label": "Reconciliation report", "location": "Accounting -> Bank Reconciliation -> Reconciliation report tab"}]$kb$::jsonb,
+  $kb$["view_accounting", "reconcile_bank_statements", "view_accounting_reports"]$kb$::jsonb,
+  $kb${"web": ["Open Accounting -> Bank Reconciliation and pick the bank journal.", "Click New statement, enter the statement date (and the end balance if you know it).", "Click Import CSV and choose the file exported from the bank; lines already imported are skipped.", "Click Match automatically, then Match on each remaining line: tick the payments that make it up; for a bank fee or interest choose an account for what is left.", "When every line is matched and the balances agree, click Confirm.", "Open the Reconciliation report tab to compare the books with the bank on a date."], "mobile": ["Open Home -> Accounting -> Bank tab and pick the journal.", "Open a statement, tap a line to match it with payments, or tap the wand to match automatically; tap a matched line to undo its match.", "Tap the lock to confirm when every line is matched and the balances agree. Import statements and post bank fees on the web."]}$kb$::jsonb
+)
+ON CONFLICT (module_key, feature_name) DO UPDATE SET
+  route_path = EXCLUDED.route_path, mobile_screen_name = EXCLUDED.mobile_screen_name, mobile_nav_path = EXCLUDED.mobile_nav_path,
+  platform = EXCLUDED.platform, page_purpose = EXCLUDED.page_purpose, available_actions = EXCLUDED.available_actions,
+  button_locations = EXCLUDED.button_locations, required_permissions = EXCLUDED.required_permissions,
+  step_by_step_instructions = EXCLUDED.step_by_step_instructions, updated_at = CURRENT_TIMESTAMP;
