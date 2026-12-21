@@ -48,7 +48,9 @@ export function DateInput({ value, onChange, min, max, className, id, name, requ
           <button type="button" id={id} disabled={disabled} aria-label={rest['aria-label']} title={title ?? (shown ? `${shown.primary} · ${shown.secondary}` : undefined)}
             aria-haspopup="dialog" aria-expanded={open}
             className={cn('border-input flex h-8 w-full min-w-0 items-center gap-2 rounded-md border bg-transparent px-2.5 text-left text-sm shadow-xs outline-none',
-              'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30', cls.field)}>
+              'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30', cls.field,
+              // Room for the clear button so it never covers the date.
+              !required && iso && !disabled && 'pr-7')}>
             <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />
             {shown ? (
               <span className="min-w-0 truncate">

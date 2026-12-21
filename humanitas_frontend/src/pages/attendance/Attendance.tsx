@@ -85,7 +85,6 @@ import {
 
   Clock,
 
-  Calendar,
 
   Users,
 
@@ -1557,15 +1556,15 @@ export default function Attendance() {
 
       <div className="flex flex-col gap-3 lg:flex-row lg:justify-between lg:items-center">
 
-        <div>
+        <div className="min-w-0 lg:shrink-0">
 
           <h1 className="text-xl sm:text-2xl font-bold text-foreground">Attendance Management</h1>
 
-          <p className="text-muted-foreground mt-1">Track employee attendance and manage shifts</p>
+          <p className="text-sm text-muted-foreground mt-1">Track employee attendance and manage shifts</p>
 
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
 
           <Button
 
@@ -1618,6 +1617,7 @@ export default function Attendance() {
           {checkPermission('view_qr_display') && (
 
             <Button
+              size="sm"
 
               onClick={() => window.open('/attendance/qr-display', '_blank')}
 
@@ -1710,7 +1710,7 @@ export default function Attendance() {
 
       <Tabs defaultValue="attendance" className="space-y-4">
 
-        <TabsList className="w-full max-w-full justify-start overflow-x-auto overflow-y-hidden [&>button]:shrink-0">
+        <TabsList className="w-full max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:thin] [&>button]:shrink-0">
 
           <TabsTrigger value="attendance" className="flex items-center gap-2">
 
@@ -2067,7 +2067,7 @@ export default function Attendance() {
 
           {/* Filters Bar */}
 
-          <Card>
+          <Card className="py-0 gap-0">
 
             <CardContent className="py-4">
 
@@ -2133,8 +2133,6 @@ export default function Attendance() {
 
                   <div className="flex items-center gap-2">
 
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
-
                     <DateInput
 
                       value={selectedDate}
@@ -2147,7 +2145,7 @@ export default function Attendance() {
 
                       }}
 
-                      className="w-36 h-9 text-xs"
+                      className="w-auto min-w-[16.5rem] h-9 text-xs"
 
                     />
 
@@ -2156,8 +2154,6 @@ export default function Attendance() {
                 ) : (
 
                   <div className="flex items-center gap-2">
-
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
 
                     <DateInput
 
@@ -2171,7 +2167,7 @@ export default function Attendance() {
 
                       }}
 
-                      className="w-36 h-9 text-xs"
+                      className="w-auto min-w-[16.5rem] h-9 text-xs"
 
                     />
 
@@ -2189,7 +2185,7 @@ export default function Attendance() {
 
                       }}
 
-                      className="w-36 h-9 text-xs"
+                      className="w-auto min-w-[16.5rem] h-9 text-xs"
 
                     />
 

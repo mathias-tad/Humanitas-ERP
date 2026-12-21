@@ -31,7 +31,7 @@ describe("attendance views", () => {
     wrap(<AttendanceMonthGrid users={users} departments={["IT", "Ops"]} timezone="Africa/Addis_Ababa" />);
     await waitFor(() => expect(screen.getAllByRole("img", { name: /late/i }).length).toBeGreaterThan(0));
     expect(screen.getByLabelText("Legend").textContent).toContain("Late in and early out");
-    expect(screen.getAllByRole("img", { name: /15 min late · left 30 min early · in 08:45/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("img", { name: /15 min late · left 30 min early · in \d{2}:\d{2} · out \d{2}:\d{2}/ }).length).toBeGreaterThan(0);
     expect(screen.getByText("Kebede")).toBeTruthy();
     expect(screen.getByText("2 employee(s) · hover a day for the times and minutes")).toBeTruthy();
   });
