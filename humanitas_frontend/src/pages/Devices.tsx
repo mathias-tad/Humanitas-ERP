@@ -33,7 +33,8 @@ import {
 import { queueSummaryText, type SyncQueue } from "@/lib/deviceSyncQueue";
 import { DeviceSyncQueueDialog } from "@/components/devices/DeviceSyncQueueDialog";
 import { biometricProtocolLabel } from "@/lib/biometricProtocol";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { liveDeviceStatus } from "@/lib/deviceStatus";
 import { io, Socket } from "socket.io-client";
 import {
   AddDeviceModal,
@@ -121,7 +122,17 @@ const getStatusColor = (status: string, isAuthorized: boolean) => {
 
 export default function Devices() {
   const { user, hasPermission } = useAuth();
-  const [devices, setDevices] = useState<Device[]>([]);
+  const [loadedDevices, setDevices] = useState<Device[]>([]);
+  // A terminal that stops checking in turns Offline on screen within half a minute, without reloading.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const devices = useMemo(
+    () => loadedDevices.map((d) => ({ ...d, status: liveDeviceStatus(d, now) as Device["status"] })),
+    [loadedDevices, now],
+  );
   const [serverInfo, setServerInfo] = useState<ServerInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");

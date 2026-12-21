@@ -415,6 +415,24 @@ describe('AdmsService', () => {
       expect(devicesService.recordQueriedUsers).not.toHaveBeenCalled();
     });
 
+    it('saves a face enrolled on an access-control terminal (biodata upload) and acknowledges it', async () => {
+      const ack = await service.receiveData('PYA8251300181', 'tabledata',
+        'biodata pin=1\tno=0\tindex=0\tvalid=1\tduress=0\ttype=9\tmajorver=5\tminorver=8\tformat=0\ttmp=FACE==', '1.2.3.4', tenantInfo, 'biodata');
+      expect(ack).toBe('biodata=1');
+      expect(devicesService.saveBiometricTemplate).toHaveBeenCalledWith(tenantInfo.tenantId, 'PYA8251300181', '1', '0', 'face', 'FACE==');
+    });
+
+    it('saves the enrollments answering our read of the terminal (querydata, tablename=biodata)', async () => {
+      await service.receiveData('PYA8251300181', 'tabledata', 'biodata pin=4\tno=6\tindex=0\tvalid=1\ttype=1\ttmp=FP==', '1.2.3.4', tenantInfo, 'biodata', { cmdId: '777' });
+      expect(devicesService.saveBiometricTemplate).toHaveBeenCalledWith(tenantInfo.tenantId, 'PYA8251300181', '4', '6', 'fingerprint', 'FP==');
+      expect(devicesService.recordQueriedUsers).not.toHaveBeenCalled();
+    });
+
+    it('saves a fingerprint an attendance terminal reports in its operation log', async () => {
+      await service.receiveData('PYA8251300181', 'OPERLOG', 'OPLOG 6\t0\t2026-12-21 07:15:00\t7\t6\t0\t0\nFP PIN=7\tFID=6\tSize=4\tValid=1\tTMP=AAAA', '1.2.3.4', tenantInfo);
+      expect(devicesService.saveBiometricTemplate).toHaveBeenCalledWith(tenantInfo.tenantId, 'PYA8251300181', '7', '6', 'fingerprint', 'AAAA');
+    });
+
     it('sends again a user an attendance terminal logs as deleted', async () => {
       await service.receiveData('PYA8251300181', 'OPERLOG', 'OPLOG 9\t0\t2026-12-13 10:00:00\t205\t0\t0\t0', '1.2.3.4', tenantInfo);
       expect(devicesService.resyncDeletedPins).toHaveBeenCalledWith(tenantInfo.tenantId, 'dev-1', ['205']);

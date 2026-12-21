@@ -83,6 +83,35 @@ describe('BiometricDevicesService', () => {
     });
   });
 
+  describe('device status shown', () => {
+    it('lists a pushing terminal that stopped checking in as Offline, and a live one as Online', async () => {
+      const old = new Date(Date.now() - 3 * 24 * 3600_000).toISOString();
+      const fresh = new Date(Date.now() - 20_000).toISOString();
+      mockConnection.query.mockResolvedValue([
+        { id: 'd1', status: 'Online', protocol: 'adms', is_authorized: true, last_heartbeat_at: old },
+        { id: 'd2', status: 'Online', protocol: 'adms', is_authorized: true, last_heartbeat_at: fresh },
+      ]);
+      const list = await service.getAllDevices(tenantId);
+      expect(list.map((d: any) => [d.id, d.status])).toEqual([['d1', 'Offline'], ['d2', 'Online']]);
+    });
+
+    it('completes the read of the enrollments when the terminal reports how many it sent', async () => {
+      const calls: any[][] = [];
+      mockConnection.query.mockImplementation(async (sql: string, params?: unknown[]) => {
+        calls.push([sql, params]);
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('UPDATE device_commands') && sql.includes('RETURNING')) {
+          return [{ id: 'c1', device_id: 'd1', user_id: null, command_type: 'READ_ENROLLMENTS', reported_pins: null }];
+        }
+        return [];
+      });
+      await service.markCommandResult(tenantId, 'SN1', 'ID=4242&Return=3&CMD=DATA');
+      const [sql] = calls.find(([q]) => q.includes('RETURNING'))!;
+      expect(sql).toContain("command_type IN ('CHECK_USERS', 'READ_ENROLLMENTS') AND $2::int >= 0 THEN 'completed'");
+      expect(calls.some(([q]) => q.includes('INSERT INTO device_commands'))).toBe(false);
+    });
+  });
+
   describe('authorizeDevice', () => {
     it('should mark device authorized and emit socket event', async () => {
       const authorizedDevice = {
@@ -403,8 +432,10 @@ describe('BiometricDevicesService', () => {
 
     it('registers a new device as ADMS, not as the TCP protocol', async () => {
       const sqls: string[] = [];
-      mockConnection.query.mockImplementation((sql: string) => {
+      const queued: string[] = [];
+      mockConnection.query.mockImplementation((sql: string, params?: unknown[]) => {
         sqls.push(sql);
+        if (sql.includes('INSERT INTO device_commands')) queued.push(String((params ?? []).find((v) => v === 'CHECK_USERS' || v === 'READ_ENROLLMENTS')));
         if (sql.includes('device_protocols')) return [{ count: '2' }];
         if (sql.includes('INSERT INTO biometric_devices')) return [{ id: 'new', serial_number: 'SN9' }];
         return [];
@@ -473,8 +504,10 @@ describe('BiometricDevicesService', () => {
     it('checks an idle device every 6 hours, looking at most every 10 minutes', async () => {
       let lastCheck: string | null = new Date(Date.now() - 7 * 3600_000).toISOString();
       const sqls: string[] = [];
-      mockConnection.query.mockImplementation((sql: string) => {
+      const queued: string[] = [];
+      mockConnection.query.mockImplementation((sql: string, params?: unknown[]) => {
         sqls.push(sql);
+        if (sql.includes('INSERT INTO device_commands')) queued.push(String((params ?? []).find((v) => v === 'CHECK_USERS' || v === 'READ_ENROLLMENTS')));
         if (sql.includes('device_protocols')) return [{ count: '2' }];
         if (sql.includes('AS last_check')) return [{ ...acc, last_check: lastCheck, synced: 3 }];
         if (sql.includes('FROM biometric_devices')) return [acc];
@@ -482,12 +515,13 @@ describe('BiometricDevicesService', () => {
       });
       const now = Date.now();
       await service.scheduleUserCheckIfDue(tenantId, 'SN1', now);
-      expect(sqls.filter((q) => q.includes('INSERT INTO device_commands'))).toHaveLength(1);
+      // One check: the users, and with them the enrollments held on the terminal.
+      expect(queued).toEqual(['CHECK_USERS', 'READ_ENROLLMENTS']);
       await service.scheduleUserCheckIfDue(tenantId, 'SN1', now + 60_000); // within 10 minutes: not even looked at
       expect(sqls.filter((q) => q.includes('AS last_check'))).toHaveLength(1);
       lastCheck = new Date(now).toISOString();
       await service.scheduleUserCheckIfDue(tenantId, 'SN1', now + 11 * 60_000);
-      expect(sqls.filter((q) => q.includes('INSERT INTO device_commands'))).toHaveLength(1);
+      expect(queued).toEqual(['CHECK_USERS', 'READ_ENROLLMENTS']);
     });
   });
 });

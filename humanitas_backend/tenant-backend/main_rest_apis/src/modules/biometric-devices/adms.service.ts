@@ -5,6 +5,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { BiometricDevicesService } from './biometric-devices.service';
 import { deletedPinsFromOperlog, pinsFromUserTable } from './sync-queue';
+import { ENROLLMENT_TABLES, parseEnrollments } from './enrollments';
 import { DatabaseService } from '../database/database.service';
 import { AttendanceGateway } from '../attendance/attendance.gateway';
 import { AttendanceService } from '../attendance/attendance.service';
@@ -94,6 +95,16 @@ export interface DeviceRequestLike {
 @Injectable()
 export class AdmsService {
   private readonly logger = new Logger(AdmsService.name);
+  /** Last warning per unknown terminal: a terminal polls every few seconds, the log gets one line per 10 minutes. */
+  private readonly unknownWarned = new Map<string, number>();
+
+  /** A terminal talks to us but matches no company (serial not registered, or another server's terminal). */
+  private warnUnknown(sn: string | undefined, what: string, now = Date.now()) {
+    const key = sn || '(no serial)';
+    if (now - (this.unknownWarned.get(key) ?? 0) < 10 * 60 * 1000) return;
+    this.unknownWarned.set(key, now);
+    this.logger.warn(`Terminal ${key} (${what}) matches no company: register its serial number under Devices, or point it to the right server`);
+  }
 
   constructor(
     private readonly devicesService: BiometricDevicesService,
@@ -390,7 +401,7 @@ Encrypt=0`;
     const records = body.split(/\r?\n/).filter((l) => l.trim()).length;
     const ack = table === 'tabledata' && tablename ? `${tablename}=${records}` : 'OK';
     if (!sn || !tenantInfo) {
-      this.logger.warn(`ADMS Data Push rejected: Unknown tenant or SN=${sn}`);
+      this.warnUnknown(sn, `upload ${table}${tablename ? `/${tablename}` : ''}`);
       return ack;
     }
 
@@ -435,8 +446,13 @@ Encrypt=0`;
       // Attendance firmware logs a user deleted on the terminal (OPLOG 9): send that employee again.
       const deleted = deletedPinsFromOperlog(body);
       if (deleted.length) await this.devicesService.resyncDeletedPins(tenantInfo.tenantId, device.id, deleted);
+      // It also carries fingerprints and faces enrolled on the terminal ("FP PIN=..", "FACE PIN=..", "BIODATA Pin=..").
+      await this.processBiometricTemplates(tenantInfo, sn, table, body);
     } else if (table === 'rtstate' || table === 'options') {
       // Door/device state and option reports: the heartbeat above is all they need.
+    } else if (table === 'tabledata' && ENROLLMENT_TABLES.includes(String(tablename ?? '').toLowerCase())) {
+      // Access-control terminals upload an enrollment made on the terminal (and answer our READ_ENROLLMENTS) here.
+      await this.processBiometricTemplates(tenantInfo, sn, String(tablename), body);
     } else if (table === 'tabledata' && String(tablename ?? '').toLowerCase() === 'user') {
       await this.processUserInfo(tenantInfo, body, connection);
       // The answer to our check of the terminal's users (POST /iclock/querydata).
@@ -608,47 +624,11 @@ Encrypt=0`;
     table: string,
     body: string,
   ) {
-    const lines = body.split('\n').filter((l) => l.trim().length > 0);
-    this.logger.log(`Processing ${lines.length} biometric template entries from device ${sn}`);
-
-    for (const line of lines) {
-      const parts = line.split('\t');
-      const kv: Record<string, string> = {};
-      for (const p of parts) {
-        const eqIdx = p.indexOf('=');
-        if (eqIdx !== -1) {
-          const k = p.slice(0, eqIdx).trim().toUpperCase();
-          const v = p.slice(eqIdx + 1).trim();
-          kv[k] = v;
-        }
-      }
-
-      const pin = kv['PIN'] || kv['USER_PIN'] || kv['ENROLLNUMBER'] || parts[0]?.trim();
-      if (!pin) continue;
-
-      let templateType: 'fingerprint' | 'face' | 'palm' = 'fingerprint';
-      const typeNum = kv['TYPE'];
-      if (typeNum === '2' || typeNum === '15' || table === 'FACETEMP') {
-        templateType = 'face';
-      } else if (typeNum === '9') {
-        templateType = 'palm';
-      } else {
-        templateType = 'fingerprint';
-      }
-
-      const fid = kv['NO'] || kv['INDEX'] || kv['FID'] || kv['FINGERID'] || '0';
-      const tmpData = kv['TMP'] || kv['DATA'] || kv['TEMPLATE'] || '';
-
-      if (tmpData) {
-        await this.devicesService.saveBiometricTemplate(
-          tenantInfo.tenantId,
-          sn,
-          pin,
-          fid,
-          templateType,
-          tmpData,
-        );
-      }
+    const enrollments = parseEnrollments(table, body);
+    if (!enrollments.length) return;
+    this.logger.log(`Processing ${enrollments.length} enrollment(s) from device ${sn}`);
+    for (const e of enrollments) {
+      await this.devicesService.saveBiometricTemplate(tenantInfo.tenantId, sn, e.pin, e.fid, e.kind, e.data);
     }
   }
 
@@ -696,7 +676,10 @@ Encrypt=0`;
   }
 
   async getCommands(sn: string, tenantInfo: ResolvedTenantInfo | null, clientIp = ''): Promise<string> {
-    if (!sn || !tenantInfo) return 'OK';
+    if (!sn || !tenantInfo) {
+      this.warnUnknown(sn, 'command poll');
+      return 'OK';
+    }
     // The device polls here every few seconds: that is its heartbeat (kept Online without a write per poll).
     await this.heartbeat(sn, clientIp, tenantInfo);
     return this.devicesService.getPendingCommands(tenantInfo.tenantId, sn);

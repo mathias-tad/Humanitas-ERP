@@ -8,6 +8,7 @@ import {
   ALL_DAY_TIMEZONE_COMMAND, CHECK_USERS_COMMAND, USER_CHECK_INTERVAL_MS, USER_CHECK_MIN_GAP_MS, checkAnswerComplete, missingFromDevice,
   summarizeSyncQueue, userCheckState,
 } from './sync-queue';
+import { READ_ENROLLMENTS_COMMAND, effectiveDeviceStatus } from './enrollments';
 
 /**
  * Rows of an UPDATE/DELETE ... RETURNING. TypeORM's Postgres driver answers those with
@@ -18,6 +19,11 @@ import {
 export function returnedRows(result: any): any[] {
   if (Array.isArray(result) && result.length === 2 && Array.isArray(result[0]) && typeof result[1] === 'number') return result[0];
   return Array.isArray(result) ? result : [];
+}
+
+/** Devices as shown: a pushing terminal silent for 5 minutes is Offline, whatever status was stored last. */
+function withLiveStatus<T extends Record<string, any>>(rows: T[], now = Date.now()): T[] {
+  return (rows ?? []).map((d) => ({ ...d, status: effectiveDeviceStatus(d, now) }));
 }
 
 @Injectable()
@@ -63,22 +69,24 @@ export class BiometricDevicesService {
     const connection = await this.databaseService.getTenantConnectionById(tenantId);
     await this.ensureBiometricTables(connection);
 
-    return connection.query(`
+    const rows = await connection.query(`
       SELECT * FROM biometric_devices
       WHERE tenant_id = $1
       ORDER BY created_at DESC
     `, [tenantId]);
+    return withLiveStatus(rows);
   }
 
   async getPendingDevices(tenantId: string) {
     const connection = await this.databaseService.getTenantConnectionById(tenantId);
     await this.ensureBiometricTables(connection);
 
-    return connection.query(`
+    const rows = await connection.query(`
       SELECT * FROM biometric_devices
       WHERE tenant_id = $1 AND is_authorized = false
       ORDER BY created_at DESC
     `, [tenantId]);
+    return withLiveStatus(rows);
   }
 
   async getDeviceById(tenantId: string, deviceId: string) {
@@ -90,7 +98,7 @@ export class BiometricDevicesService {
       WHERE tenant_id = $1 AND id = $2
     `, [tenantId, deviceId]);
 
-    return result[0];
+    return result[0] ? withLiveStatus([result[0]])[0] : result[0];
   }
 
   async createDevice(tenantId: string, data: any) {
@@ -678,7 +686,7 @@ export class BiometricDevicesService {
       if (cmdId) {
         const updated = returnedRows(await connection.query(`
           UPDATE device_commands
-          SET status = CASE WHEN command_type = 'CHECK_USERS' AND $2::int >= 0 THEN 'completed' ELSE $1 END,
+          SET status = CASE WHEN command_type IN ('CHECK_USERS', 'READ_ENROLLMENTS') AND $2::int >= 0 THEN 'completed' ELSE $1 END,
               return_code = $2, response_text = $3, executed_at = CURRENT_TIMESTAMP
           WHERE tenant_id = $4 AND device_sn = $5 AND cmd_id = $6 AND status IN ('pending', 'sent')
           RETURNING id, device_id, user_id, command_type, reported_pins
@@ -691,6 +699,8 @@ export class BiometricDevicesService {
           parseInt(cmdId, 10),
         ]));
         for (const row of updated) {
+          // The enrollments came in on /iclock/querydata (saved there); the count needs nothing more.
+          if (row.command_type === 'READ_ENROLLMENTS') continue;
           if (row.command_type === 'CHECK_USERS') {
             // The terminal's user list is complete: send again the employees deleted on it.
             await this.reconcileDeviceUsers(connection, tenantId, row, returnCode);
@@ -877,8 +887,11 @@ export class BiometricDevicesService {
       }
     }
     await this.queueCommand(tenantId, deviceId, device.serial_number, 'CHECK_USERS', CHECK_USERS_COMMAND);
+    // With the users, the fingerprints, faces and palms enrolled on the terminal are read again, so an
+    // enrollment the server missed (or made while it was unreachable) shows on the employee.
+    await this.queueCommand(tenantId, deviceId, device.serial_number, 'READ_ENROLLMENTS', READ_ENROLLMENTS_COMMAND);
     this.devicesGateway.emitSyncQueueChanged(tenantId, { deviceId, userIds: [] });
-    return { success: true, queued: true, message: `Checking which employees are still on ${device.name}` };
+    return { success: true, queued: true, message: `Checking which employees and enrollments are on ${device.name}` };
   }
 
   /**
