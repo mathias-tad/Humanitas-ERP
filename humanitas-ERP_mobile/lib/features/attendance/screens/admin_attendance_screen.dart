@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/attendance_record_model.dart';
+import '../models/attendance_views.dart';
+import '../widgets/attendance_month_views.dart';
 import '../providers/admin_attendance_provider.dart';
 
 class AdminAttendanceScreen extends ConsumerStatefulWidget {
@@ -17,6 +20,35 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
   int _selectedYear = DateTime.now().year;
   String _searchQuery = '';
   final TextEditingController _searchCtrl = TextEditingController();
+  /// List / Month grid / Summary, kept on the device.
+  AttendanceView _view = AttendanceView.list;
+  static const _viewKey = 'attendance_view';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadView();
+  }
+
+  Future<void> _loadView() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final view = attendanceViewFromName(prefs.getString(_viewKey));
+      if (mounted) setState(() => _view = view);
+    } catch (_) {
+      // No storage (tests, a blocked platform): the list stays.
+    }
+  }
+
+  Future<void> _setView(AttendanceView view) async {
+    setState(() => _view = view);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_viewKey, view.name);
+    } catch (_) {
+      // Not kept: the choice lasts until the screen is left.
+    }
+  }
 
   @override
   void dispose() {
@@ -101,6 +133,16 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
         backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
         title: Text('Attendance Management', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         actions: [
+          PopupMenuButton<AttendanceView>(
+            tooltip: 'View',
+            icon: Icon(_view == AttendanceView.grid ? Icons.calendar_view_month_rounded : _view == AttendanceView.summary ? Icons.leaderboard_rounded : Icons.view_list_rounded),
+            initialValue: _view,
+            onSelected: _setView,
+            itemBuilder: (_) => [
+              for (final v in AttendanceView.values)
+                PopupMenuItem(value: v, child: Text(attendanceViewLabels[v]!)),
+            ],
+          ),
           IconButton(
             icon: const Icon(Icons.tune_rounded),
             tooltip: 'Filter',
@@ -176,6 +218,15 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => _buildError(e, key),
               data: (records) {
+                if (_view != AttendanceView.list) {
+                  final months = employeeMonths(records, search: _searchQuery);
+                  return RefreshIndicator(
+                    onRefresh: () async => ref.invalidate(allRecordsProvider(key)),
+                    child: _view == AttendanceView.grid
+                        ? AttendanceMonthGrid(employees: months, year: _selectedYear, month: _selectedMonth)
+                        : AttendanceSummaryList(employees: months),
+                  );
+                }
                 final filtered = _filtered(records);
                 return RefreshIndicator(
                   onRefresh: () async => ref.invalidate(allRecordsProvider(key)),

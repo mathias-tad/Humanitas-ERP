@@ -448,6 +448,7 @@ export default function FeaturesPage() {
             features: [
                 "5-minute automated cooldown debounce ignoring duplicate biometric terminal taps with zero duplicate clutter",
                 "Late arrival and early leave measured against each employee's real shift that day (override, holiday, rotation, Standard schedule)",
+                "Attendance views: list, month grid with an icon per day and a legend, and a sortable monthly summary per employee",
                 "Overnight cross-midnight shift continuity anchored to scheduled shift work dates without splitting into separate days",
                 "Shift midpoint algorithmic formula identifying missed clock-in vs. missed clock-out punches accurately",
                 "Midnight auto-day close for day shifts and 06:00 buffer for overnight shifts with zero overtime credited (0 OT)",
@@ -652,6 +653,7 @@ export default function FeaturesPage() {
                 "Ctrl+K searches every page, menu, sub-menu, button and record (products and more) you are allowed to use",
                 "Keyboard shortcuts in every module, shown on hover, with a ? help window",
                 "Long lists load 40 rows at a time and keep loading as you scroll",
+                "Every list table: drag column edges to resize, pick the columns to show (extra columns included), kept after a refresh",
                 "Shared links survive sign-in: opening a link while signed out returns to it after login",
                 "Create related records in place (a category from a product form) without leaving the page",
                 "Self-service free-trial sign-up with module selection from the website"

@@ -133,6 +133,10 @@ import { CorrectionLogDialog } from "./CorrectionLogDialog";
 import { OvertimeMonitor } from "./OvertimeMonitor";
 import { RegularizationModal } from "./RegularizationModal";
 import { ImportOfflineLogsModal } from "@/components/attendance/ImportOfflineLogsModal";
+import { AttendanceMonthGrid, AttendanceSummary, AttendanceViewSwitch } from "@/components/attendance/AttendanceViews";
+import { loadAttendanceView, saveAttendanceView, type AttendanceView } from "@/lib/attendanceViews";
+import { DropdownMenu as MoreMenu, DropdownMenuContent as MoreMenuContent, DropdownMenuItem as MoreMenuItem, DropdownMenuTrigger as MoreMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MoreHorizontal } from "lucide-react";
 import { HardDrive } from "lucide-react";
 import { RegularizationRequestsView } from "./RegularizationRequestsView";
 
@@ -409,6 +413,9 @@ export default function Attendance() {
   const [searchQuery, setSearchQuery] = useState("");
 
   const [isLiveMode, setIsLiveMode] = useState(false);
+  // List / Month grid / Summary, kept in the browser.
+  const [attendanceView, setAttendanceViewState] = useState<AttendanceView>(loadAttendanceView);
+  const setAttendanceView = (v: AttendanceView) => { setAttendanceViewState(v); saveAttendanceView(v); };
 
 
 
@@ -1546,19 +1553,19 @@ export default function Attendance() {
 
   return (
 
-    <div className="p-6 space-y-6">
+    <div className="p-3 sm:p-6 space-y-4 sm:space-y-6">
 
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 lg:flex-row lg:justify-between lg:items-center">
 
         <div>
 
-          <h1 className="text-2xl font-bold text-foreground">Attendance Management</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground">Attendance Management</h1>
 
           <p className="text-muted-foreground mt-1">Track employee attendance and manage shifts</p>
 
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
 
           <Button
 
@@ -1627,62 +1634,42 @@ export default function Attendance() {
           )}
 
           
-          {checkPermission("view_overtime_workers") && (
-            <Button
-              variant="outline"
-              onClick={() => navigate('/attendance/overtime-monitor')}
-              className="border-warning/40 dark:border-warning/50 hover:bg-warning-surface dark:hover:bg-warning/20 text-warning-foreground dark:text-warning-foreground"
-            >
-              <Zap className="h-4 w-4 mr-2 text-warning-foreground dark:text-warning-foreground" />
-              Live OT Monitor
-            </Button>
-          )}
-    
-          {checkPermission("correct_attendance") && (
-
-            <Button variant="outline" onClick={() => setIsLogsModalOpen(true)}>
-
-              <ScrollText className="h-4 w-4 mr-2" />
-
-              Correction Logs
-
-            </Button>
-
-          )}
-
-          {checkPermission("view_reports") && (
-
-            <Button variant="outline" onClick={() => setIsLatenessModalOpen(true)}>
-
-              <AlertCircle className="h-4 w-4 mr-2" />
-
-              Late Report
-
-            </Button>
-
-          )}
-
-          {checkPermission("manage_attendance") && (
-
-            <Button variant="outline" onClick={() => setIsAbsenceModalOpen(true)} className="border-rose-300 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/20">
-
-              <Sliders className="h-4 w-4 mr-2 text-rose-600 dark:text-rose-400" />
-
-              Absence Alert Rules
-
-            </Button>
-
-          )}
-
-          {checkPermission("manage_attendance_devices") && (
-            <Button
-              variant="outline"
-              onClick={() => setIsImportOfflineLogsOpen(true)}
-              className="border-primary/30 hover:bg-primary/10 text-primary"
-            >
-              <HardDrive className="h-4 w-4 mr-2" />
-              Import Offline Logs
-            </Button>
+          {(checkPermission("view_overtime_workers") || checkPermission("correct_attendance") || checkPermission("view_reports") || checkPermission("manage_attendance") || checkPermission("manage_attendance_devices")) && (
+            <MoreMenu>
+              <MoreMenuTrigger asChild>
+                <Button variant="outline" size="sm" title="More attendance actions" aria-label="More attendance actions">
+                  <MoreHorizontal className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">More</span>
+                </Button>
+              </MoreMenuTrigger>
+              <MoreMenuContent align="end" className="w-56">
+                {checkPermission("view_overtime_workers") && (
+                  <MoreMenuItem onClick={() => navigate('/attendance/overtime-monitor')}>
+                    <Zap className="h-4 w-4 mr-2 text-warning-foreground" /> Live OT Monitor
+                  </MoreMenuItem>
+                )}
+                {checkPermission("correct_attendance") && (
+                  <MoreMenuItem onClick={() => setIsLogsModalOpen(true)}>
+                    <ScrollText className="h-4 w-4 mr-2" /> Correction Logs
+                  </MoreMenuItem>
+                )}
+                {checkPermission("view_reports") && (
+                  <MoreMenuItem onClick={() => setIsLatenessModalOpen(true)}>
+                    <AlertCircle className="h-4 w-4 mr-2" /> Late Report
+                  </MoreMenuItem>
+                )}
+                {checkPermission("manage_attendance") && (
+                  <MoreMenuItem onClick={() => setIsAbsenceModalOpen(true)}>
+                    <Sliders className="h-4 w-4 mr-2 text-destructive" /> Absence Alert Rules
+                  </MoreMenuItem>
+                )}
+                {checkPermission("manage_attendance_devices") && (
+                  <MoreMenuItem onClick={() => setIsImportOfflineLogsOpen(true)}>
+                    <HardDrive className="h-4 w-4 mr-2 text-primary" /> Import Offline Logs
+                  </MoreMenuItem>
+                )}
+              </MoreMenuContent>
+            </MoreMenu>
           )}
 
         </div>
@@ -1723,7 +1710,7 @@ export default function Attendance() {
 
       <Tabs defaultValue="attendance" className="space-y-4">
 
-        <TabsList>
+        <TabsList className="w-full max-w-full justify-start overflow-x-auto overflow-y-hidden [&>button]:shrink-0">
 
           <TabsTrigger value="attendance" className="flex items-center gap-2">
 
@@ -1859,6 +1846,16 @@ export default function Attendance() {
         {/* Attendance Records Tab */}
 
         <TabsContent value="attendance" className="space-y-4">
+          {/* View: List (below), Month grid, Summary; the choice is kept in the browser. */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <AttendanceViewSwitch value={attendanceView} onChange={setAttendanceView} />
+          </div>
+          {attendanceView === 'grid' ? (
+            <AttendanceMonthGrid users={users} departments={assignmentDepartments} timezone={tenantTimezone} lockedDepartment={isDepartmentLocked ? userDept : null} />
+          ) : attendanceView === 'summary' ? (
+            <AttendanceSummary users={users} departments={assignmentDepartments} timezone={tenantTimezone} lockedDepartment={isDepartmentLocked ? userDept : null} />
+          ) : (
+          <>
 
           {/* Quick Presets & Floor Presence Chips */}
 
@@ -1994,7 +1991,7 @@ export default function Attendance() {
 
             {/* Quick Date Presets */}
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
 
               <span className="text-xs font-semibold text-muted-foreground mr-1 uppercase tracking-wider">Presets:</span>
 
@@ -2312,7 +2309,7 @@ export default function Attendance() {
 
           {selectedRecordIds.length > 0 && (
 
-            <div className="bg-primary text-primary-foreground p-3 rounded-xl flex items-center justify-between shadow-lg sticky top-2 z-20 backdrop-blur animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="bg-primary text-primary-foreground p-3 rounded-xl flex flex-wrap gap-2 items-center justify-between shadow-lg sticky top-2 z-20 backdrop-blur animate-in fade-in slide-in-from-top-2 duration-200">
 
               <div className="flex items-center gap-3">
 
@@ -2324,7 +2321,7 @@ export default function Attendance() {
 
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
 
                 <Button
 
@@ -2447,6 +2444,11 @@ export default function Attendance() {
                   <TableHead>Work Hours</TableHead>
 
                   <TableHead>Remarks</TableHead>
+                  {/* Extra columns: added from the column list at the end of the header. */}
+                  <TableHead defaultHidden>Department</TableHead>
+                  <TableHead defaultHidden className="text-right">Late min</TableHead>
+                  <TableHead defaultHidden className="text-right">Early out min</TableHead>
+                  <TableHead defaultHidden>Device</TableHead>
 
                   <TableHead>S. Actions</TableHead>
 
@@ -2462,7 +2464,7 @@ export default function Attendance() {
 
                   <TableRow>
 
-                    <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={16} className="text-center py-8 text-muted-foreground">
 
                       No attendance records found for this date
 
@@ -2646,6 +2648,10 @@ export default function Attendance() {
                       <TableCell>{formatWorkHours(record.work_hours)}</TableCell>
 
                       <TableCell className="text-sm text-muted-foreground">{record.remarks || "-"}</TableCell>
+                      <TableCell className="text-sm">{record.department || "-"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{Number(record.late_minutes || 0) > 0 ? Math.round(Number(record.late_minutes)) : "-"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{Number(record.early_leave_minutes || 0) > 0 ? Math.round(Number(record.early_leave_minutes)) : "-"}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{record.device_name || "-"}</TableCell>
 
                       <TableCell>
 
@@ -2780,6 +2786,9 @@ export default function Attendance() {
 
           </Card>
 
+        
+          </>
+          )}
         </TabsContent>
 
 

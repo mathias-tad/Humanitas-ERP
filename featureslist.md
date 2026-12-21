@@ -19,11 +19,11 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 104 | 42 | 62 | 40% |
-| 7. Decoupled Human Resource Management & Recruitment (HRMS) | 80 | 74 | 6 | 92% |
+| 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
 | 10. Webhooks & Developer API Portal | 16 | 16 | 0 | 100% |
-| 11. Modern Enterprise UI / UX Architecture | 35 | 33 | 2 | 94% |
+| 11. Modern Enterprise UI / UX Architecture | 36 | 34 | 2 | 94% |
 | 12. Self-Service Subscription, Billing & Landing Page | 23 | 2 | 21 | 9% |
 | 13. AI Intelligence Module | 51 | 51 | 0 | 100% |
 | 14. Employee Self-Service Portal | 21 | 21 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1570** | **860** | **710** | **55%** |
+| **TOTAL** | **1572** | **862** | **710** | **55%** |
 
 ---
 
@@ -808,6 +808,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
     - [ ] Door Access Log page with granted and denied attempts per door, employee and time.
   - [x] Shift pattern assignment, night shift allowances, and grace-period management.
   - [x] **Late and early leave measured against the employee's real shift that day**, the same way for terminal punches, QR / mobile / manual clock-in and out and offline punches synced later: the shift is decided like the schedule page shows it (an override for the date or a day off, a holiday, the rotation pattern's week for that date with its days off, else the Standard schedule of the HR settings: work days, standard start and end); minutes late counted from the start once past the shift's grace (the HR late tolerance for the Standard schedule), minutes left early counted to the end (HR "Early Leave Tolerance", default 0), in the company timezone, an overnight shift ending the next day. Both minutes are kept on the day (late wins the status, "Late 15 min; left 30 min early"), shown on Attendance (web, CSV) and mobile, and late minutes reach the payroll late-minute ledger and late penalty. Days off, holidays and HR-corrected days are not counted late.
+  - [x] **Attendance views** (`/attendance/view`, web and mobile, the choice kept in the browser / on the device): the List; a **Month grid** with employees as rows and the days of the month as columns, an icon per day (present, late in, early out, both, missed clock-in / clock-out, absent, excused, leave, day off) with a legend, the times and minutes on hover, weekends and today marked, totals per employee; and a **Summary** per employee for the month (days worked, on time, late count and minutes, early outs and minutes, absent, excused, missed punches, hours, attendance %) sortable by any column (sort kept), with search and department, for many employees. The page fits small screens: secondary actions in a More menu, scrolling tabs, wrapping filter and action rows.
   - [x] Cursor-based batch pagination for instant absent processing across 100,000+ employees.
   - [x] **5-Minute Automated Biometric Cooldown & Debounce**: Hardware and mobile double-punches within 5 minutes automatically ignored and deduplicated into `biometric_punch_logs`.
   - [x] **Overnight & Cross-Midnight Shift Continuity**: Spanning shifts (e.g. 21:00 Day D to 02:00 Day D+1) anchor seamlessly to shift work date (Day D) without splitting into 2 days.
@@ -929,6 +930,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Clean, high-performance, clutter-free design inspired by Microsoft Dynamics 365, SAP Fiori, and modern SaaS standards.
   - [x] Crisp typography, harmonious neutral palettes (Zinc/Slate), and strict accessibility contrast ratios.
   - [x] Elimination of dense nested menus in favor of flat contextual docks and instant command search.
+  - [x] **Every list table sizes and chooses its columns**: drag a header edge to resize a column (double-click to fit its content again; columns start at their content's width), and the icon at the end of the header lists the columns to tick on or off, including extra columns a list offers hidden by default (e.g. Attendance: Department, Late min, Early out min, Device). Widths and columns are saved in the browser per page and table, the same after a refresh, with "Reset columns and widths".
 - [x] **Header & Workspace Command Center**:
   - [x] **Global App Launcher (9-Dot)**: Instant modal switch between enabled modules (web + mobile: area filters, keyword search, recent modules, permission-filtered quick links, plus Credit Notes, Delivery Orders, Stock Movements, and Vendor Prices list/detail screens).
   - [x] **Universal Search & Command Palette (`Ctrl/Cmd + K`)**: Instant search for tasks, products, invoices, customers, and navigation shortcuts.
