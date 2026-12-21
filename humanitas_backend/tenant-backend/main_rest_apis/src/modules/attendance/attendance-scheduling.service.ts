@@ -1,3 +1,4 @@
+import { resolveShiftForDate } from './punctuality';
 import {
   Injectable,
   NotFoundException,
@@ -810,101 +811,30 @@ export class AttendanceSchedulingService {
 
 
   // Get user's schedule for today
+  /**
+   * Today's shift of an employee (clock-in screen, QR / mobile clock-in check), decided like the
+   * schedule page: override, holiday, rotation pattern (week of the rotation for today, days off),
+   * else the Standard schedule of the HR settings. Null when there is no schedule today.
+   */
   async getUserTodaySchedule(tenantId: string, userId: string) {
     const connection =
       await this.databaseService.getTenantConnectionById(tenantId);
-
-    // Get company timezone
     const timezone = await getCompanyTimezone(connection);
-    const { dayAbbrev: todayAbbrev } = this.getDayOfWeekInTimezone(timezone);
     const { today } = getCurrentTimeInTimezone(timezone);
-
-    console.log(
-      `[Attendance] Using timezone: ${timezone}, Day: ${todayAbbrev}, Date: ${today} `,
-    );
-
-    // 1. Check for Manual Override (schedules table)
-    const overrideResult = await connection.query(
-      `
-      SELECT s.*, sh.name as shift_name, sh.start_time, sh.end_time, sh.grace_minutes, sh.color
-      FROM schedules s
-      LEFT JOIN shifts sh ON s.shift_id = sh.id
-      WHERE s.user_id = $1 AND s.date = $2
-      `,
-      [userId, today],
-    );
-
-    if (overrideResult.length > 0) {
-      const override = overrideResult[0];
-      if (override.is_day_off) {
-        return { isOffDay: true };
-      }
-
-      // If override has a shift
-      if (override.shift_id && override.start_time) {
-        return {
-          shift: {
-            id: override.shift_id,
-            name: override.shift_name,
-            start_time: override.start_time,
-            end_time: override.end_time,
-            grace_minutes: override.grace_minutes,
-            color: override.color,
-          },
-          assignment: override, // Use override as source
-          isOffDay: false,
-        };
-      }
-      // If override exists but not day off and no shift? fallback to pattern? 
-      // Usually override implies explicit intent. If just "Work" but no shift, maybe error?
-      // For now, if override says not off, but no shift, effectively no schedule logic might apply
-    }
-
-    // 2. Fallback to Pattern Assignment
-
-
-    // Get user's shift assignment with rotation week and shift details
-    const assignment = await connection.query(
-      `
-      SELECT sa.*, sp.name as pattern_name, sp.rotation_type,
-      rw.shift_id, rw.days_off,
-      s.id as shift_id, s.name as shift_name, s.start_time, s.end_time, s.grace_minutes, s.color
-      FROM shift_assignments sa
-      JOIN schedule_patterns sp ON sa.pattern_id = sp.id
-      LEFT JOIN rotation_weeks rw ON rw.pattern_id = sp.id AND rw.week_number = sa.current_week_in_rotation
-      LEFT JOIN shifts s ON rw.shift_id = s.id
-      WHERE sa.user_id = $1
-      `,
-      [userId],
-    );
-
-    if (!assignment || assignment.length === 0) {
-      return null; // No schedule assigned
-    }
-
-    const userAssignment = assignment[0];
-
-    // Check if today is a day off
-    const daysOff = userAssignment.days_off || ['Sat', 'Sun'];
-    if (daysOff.includes(todayAbbrev)) {
-      return { isOffDay: true }; // Off day
-    }
-
-    // Check if shift exists
-    if (!userAssignment.shift_id || !userAssignment.start_time) {
-      return null; // No shift configured for this rotation week
-    }
-
+    const day = await resolveShiftForDate(connection, userId, today);
+    if (day.isDayOff) return { isOffDay: true, ...(day.holidayName ? { holidayName: day.holidayName } : {}) };
+    if (!day.start || !day.end) return null;
     return {
       shift: {
-        id: userAssignment.shift_id,
-        name: userAssignment.shift_name,
-        start_time: userAssignment.start_time,
-        end_time: userAssignment.end_time,
-        grace_minutes: userAssignment.grace_minutes,
-        color: userAssignment.color,
+        id: day.shiftId ?? 'STANDARD',
+        name: day.name,
+        start_time: day.start,
+        end_time: day.end,
+        grace_minutes: day.graceMinutes,
+        is_overnight: day.isOvernight,
+        color: day.color ?? null,
       },
-      assignment: userAssignment,
+      assignment: { source: day.source },
       isOffDay: false,
     };
   }

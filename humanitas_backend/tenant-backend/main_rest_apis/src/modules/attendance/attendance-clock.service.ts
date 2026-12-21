@@ -1,4 +1,5 @@
 import { punchGuardWait } from './punch-guard';
+import { measureRecord, resolveShiftForDate } from './punctuality';
 import {
   Injectable,
   NotFoundException,
@@ -413,7 +414,8 @@ export class AttendanceClockService {
       s.name as shift_name, s.color as shift_color,
       bd.name as device_name,
       corrector.full_name as corrected_by_name,
-      lms.late_minutes
+      COALESCE(ar.late_minutes, lms.late_minutes) AS late_minutes,
+      ar.early_leave_minutes
       FROM attendance_records ar
       JOIN users u ON ar.user_id = u.id
       LEFT JOIN shifts s ON ar.shift_id = s.id
@@ -583,108 +585,43 @@ export class AttendanceClockService {
       `[ClockIn] Using timezone: ${timezone}, today: ${today}, currentMinutes: ${currentMinutes} `,
     );
 
-    // Get late tolerance and absent settings from HR settings
+    // Absent settings from HR settings
     const hrSettings = await getHRSettings(connection);
-    const lateTolerance = hrSettings?.late_tolerance_minutes || 15;
     const markLateInsteadOfAbsent =
       hrSettings?.mark_late_instead_of_absent === true;
 
-    // Get user's assigned shift for today
-    const assignment = await connection.query(
-      `
-      SELECT sa.*, sp.rotation_type, rw.shift_id, rw.days_off,
-      s.start_time, s.end_time, s.grace_minutes
-      FROM shift_assignments sa
-      JOIN schedule_patterns sp ON sa.pattern_id = sp.id
-      JOIN rotation_weeks rw ON rw.pattern_id = sp.id AND rw.week_number = sa.current_week_in_rotation
-      LEFT JOIN shifts s ON rw.shift_id = s.id
-      WHERE sa.user_id = $1
-      `,
-      [userId],
+    // Today's shift, as the schedule shows it (override, holiday, rotation pattern, else Standard).
+    const day = await resolveShiftForDate(connection, userId, today, hrSettings);
+    const working = !day.isDayOff && !!day.start && !!day.end;
+    const shiftId = working ? day.shiftId : null;
+    const scheduledIn = working ? day.start : null;
+    const scheduledOut = working ? day.end : null;
+    const status = 'Present';
+    const remarks: string | null = null;
+
+    // CHECK IF USER IS ALREADY MARKED ABSENT
+    const existing = await connection.query(
+      `SELECT * FROM attendance_records WHERE user_id = $1 AND date = $2`,
+      [userId, today],
     );
-
-    let shiftId = null;
-    let scheduledIn = null;
-    let scheduledOut = null;
-    let status = 'Present';
-    let lateMinutes = 0;
-
-    if (assignment && assignment.length > 0) {
-      const shift = assignment[0];
-      shiftId = shift.shift_id;
-      scheduledIn = shift.start_time;
-      scheduledOut = shift.end_time;
-
-      // CHECK IF USER IS ALREADY MARKED ABSENT
-      const existing = await connection.query(
-        `
-    SELECT * FROM attendance_records WHERE user_id = $1 AND date = $2
-      `,
-        [userId, today],
-      );
-
-      if (existing && existing.length > 0) {
-        const record = existing[0];
-        if (record.status === 'Absent') {
-          if (markLateInsteadOfAbsent) {
-            console.log(
-              `[ClockIn] User ${userId} was Absent, converting to Late based on settings.`,
-            );
-            // Continue to mark as Late (logic below will handle late calculation)
-            // But we must ensure status becomes 'Late' or 'Present' depending on calculation,
-            // overriding the 'Absent' status.
-          } else {
-            console.log(
-              `[ClockIn] User ${userId} is marked Absent and conversion is disabled.`,
-            );
-            throw new BadRequestException(
-              'You have been marked Absent for today. Please contact your supervisor.',
-            );
-          }
-        } else if (
-          record.status !== 'Pending' &&
-          record.status !== 'Scheduled'
-        ) {
-          // Already clocked in or out
+    if (existing && existing.length > 0) {
+      const record = existing[0];
+      if (record.status === 'Absent') {
+        if (!markLateInsteadOfAbsent) {
           throw new BadRequestException(
-            'You are already clocked in or have a record for today.',
+            'You have been marked Absent for today. Please contact your supervisor.',
           );
         }
-      }
-
-      // Check if late using HR settings late_tolerance_minutes
-      if (shift.start_time) {
-        const [hours, mins] = shift.start_time.split(':').map(Number);
-        const shiftStartMinutes = hours * 60 + mins;
-
-        // Calculate minutes late using timezone-aware current time
-        const diffMins = currentMinutes - shiftStartMinutes;
-
-        if (diffMins > lateTolerance) {
-          status = 'Late';
-          lateMinutes = diffMins;
-
-          // [NEW] Record Late Minutes Penalty
-          try {
-            this.lateMinuteService.recordLateArrival(
-              tenantId,
-              userId,
-              new Date(today),
-              lateMinutes,
-              scheduledIn || '',
-              now.toTimeString().split(' ')[0]
-            ).catch(e => console.error(`Failed to record late penalty: ${e.message} `));
-          } catch (e) {
-            console.error(`Failed to record late penalty for ${userId}: `, e);
-          }
-        }
+        // Converted below: the status follows the clock-in time (Late or Present).
+      } else if (
+        record.status !== 'Pending' &&
+        record.status !== 'Scheduled'
+      ) {
+        throw new BadRequestException(
+          'You are already clocked in or have a record for today.',
+        );
       }
     }
-
-    const remarks =
-      status === 'Late'
-        ? `Late by ${lateMinutes} minutes(tolerance: ${lateTolerance} min)`
-        : null;
 
     const result = await connection.query(
       `
@@ -704,7 +641,8 @@ export class AttendanceClockService {
       [userId, today, shiftId, scheduledIn, scheduledOut, now, status, remarks, clockMethod, deviceId],
     );
 
-    const record = result[0];
+    // Late or on time against today's shift (and the late-minute ledger).
+    const record = await measureRecord(connection, result);
 
     // Get user details and emit WebSocket event
     try {
@@ -775,44 +713,8 @@ export class AttendanceClockService {
         `You clocked in less than 5 minutes ago. You can clock out in ${wait.minutes > 0 ? `${wait.minutes} min ` : ''}${wait.seconds} s.`,
       );
     }
-    let status = attendance.status;
-
-    // Check for early leave
-    // We must reconstruct the Shift End timestamp relative to the Attendance Date
-    if (attendance.scheduled_out && attendance.scheduled_in) {
-      const recordDate = new Date(attendance.date); // Base date of the record
-
-      const [inH, inM] = attendance.scheduled_in.split(':').map(Number);
-      const [outH, outM] = attendance.scheduled_out.split(':').map(Number);
-
-      const shiftStart = new Date(recordDate);
-      shiftStart.setHours(inH, inM, 0, 0);
-
-      const shiftEnd = new Date(recordDate);
-      shiftEnd.setHours(outH, outM, 0, 0);
-
-      // Handle overnight shift: If End Time < Start Time (e.g. 02:00 < 22:00), it implies next day
-      if (shiftEnd < shiftStart) {
-        shiftEnd.setDate(shiftEnd.getDate() + 1);
-      }
-
-      // If Now is before Shift End (with tolerance usually, but strict here), mark Early Leave
-      if (now < shiftEnd) {
-        // Only change status if it wasn't already Late?
-        // User might be both Late AND Early Leave. 
-        // System usually prioritizes one or appends. 
-        // Current logic: status = 'Early Leave' overrides unless 'Late'?
-        // The original code: status = 'Early Leave'.
-        // Let's Append or Set.
-        // Original code line 1710: status = 'Early Leave';
-        // Original code line 1726: status = CASE WHEN status = 'Late' THEN 'Late' ELSE $3 ...
-        // This implies Late > Early Leave in priority in SQL? 
-        // Or SQL line 1726 preserves 'Late' and ignores new status ($3).
-        // So if I pass 'Early Leave' as $3, and DB has 'Late', it stays 'Late'.
-        // If DB has 'Present', it becomes 'Early Leave'. This seems fine.
-        status = 'Early Leave';
-      }
-    }
+    // Early leave is measured after the update, against the day's shift (applyPunctuality).
+    const status = attendance.status;
 
     // Calculate work hours
     const actualIn = new Date(attendance.actual_in);
@@ -836,7 +738,8 @@ export class AttendanceClockService {
       [now, workInterval, status, attendance.id, clockMethod || null, deviceId || null],
     );
 
-    const updatedRecord = result[0];
+    // Left early or not, against the day's shift (an overnight shift ends the next day).
+    const updatedRecord = await measureRecord(connection, result);
 
     // Get user details and emit WebSocket event
     try {
@@ -944,11 +847,11 @@ export class AttendanceClockService {
 
     // Get current time in company timezone
     const timezone = await getCompanyTimezone(connection);
-    const { currentMinutes: currentTime, today } =
+    const { currentMinutes: clockMinutes, today } =
       getCurrentTimeInTimezone(timezone);
 
     console.log(
-      `[Attendance] Validating clock -in: timezone = ${timezone}, currentMinutes = ${currentTime}, today = ${today} `,
+      `[Attendance] Validating clock -in: timezone = ${timezone}, currentMinutes = ${clockMinutes}, today = ${today} `,
     );
 
     // Parse shift times
@@ -960,8 +863,12 @@ export class AttendanceClockService {
     // Get HR settings
     const hrSettings = await this.getHRAttendanceSettings(tenantId);
     const earlyMinutes = hrSettings.early_punch_in_minutes;
-    const lateTolerance = hrSettings.late_tolerance_minutes;
+    // The shift's own grace (the HR late tolerance for the Standard schedule), as the record is measured.
+    const lateTolerance = shift.grace_minutes ?? hrSettings.late_tolerance_minutes;
+    const overnight = !!shift.is_overnight || shiftEndMinutes <= shiftStartMinutes;
     const earliestClockIn = shiftStartMinutes - earlyMinutes;
+    // After midnight in an overnight shift the clock is past 24:00 of the shift's day.
+    const currentTime = overnight && clockMinutes <= shiftEndMinutes + (shift.grace_minutes || 0) ? clockMinutes + 24 * 60 : clockMinutes;
 
     // Check if too early
     if (currentTime < earliestClockIn) {
@@ -974,8 +881,9 @@ export class AttendanceClockService {
     }
 
     // Check if shift has passed (allow clock in up to shift end time + grace period)
+    // An overnight shift (22:00-06:00) ends tomorrow: today it has not ended.
     const graceMinutes = shift.grace_minutes || 0;
-    const latestClockIn = shiftEndMinutes + graceMinutes;
+    const latestClockIn = shiftEndMinutes + graceMinutes + (overnight ? 24 * 60 : 0);
 
     if (currentTime > latestClockIn) {
       return {

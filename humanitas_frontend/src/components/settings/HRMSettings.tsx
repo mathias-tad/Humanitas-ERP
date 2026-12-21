@@ -31,6 +31,7 @@ interface HRSettingsData {
   standard_start_time: string;
   standard_end_time: string;
   late_tolerance_minutes: number;
+  early_leave_tolerance_minutes: number;
   overtime_threshold_hours: number;
   early_punch_in_minutes: number;
   wait_for_absent_minutes?: number; // Optional
@@ -67,6 +68,7 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
     standard_start_time: "09:00",
     standard_end_time: "17:00",
     late_tolerance_minutes: 15,
+    early_leave_tolerance_minutes: 0,
     overtime_threshold_hours: 2,
     early_punch_in_minutes: 30,
     wait_for_absent_minutes: 0,
@@ -139,7 +141,8 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
           setSettings({
             standard_start_time: data.standard_start_time || "09:00",
             standard_end_time: data.standard_end_time || "17:00",
-            late_tolerance_minutes: data.late_tolerance_minutes || 15,
+            late_tolerance_minutes: data.late_tolerance_minutes ?? 15,
+            early_leave_tolerance_minutes: data.early_leave_tolerance_minutes ?? 0,
             overtime_threshold_hours: data.overtime_threshold_hours || 2,
             early_punch_in_minutes: data.early_punch_in_minutes || 30,
             wait_for_absent_minutes: data.wait_for_absent_minutes || 0,
@@ -458,6 +461,25 @@ export function HRMSettings({ disabled: _disabled = false }: HRMSettingsProps) {
                   })
                 }
               />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="earlyLeaveTolerance">Early Leave Tolerance (minutes)</Label>
+              <Input
+                id="earlyLeaveTolerance"
+                type="number"
+                min="0"
+                value={settings.early_leave_tolerance_minutes}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    early_leave_tolerance_minutes: parseInt(e.target.value) || 0,
+                  })
+                }
+              />
+              <p className="text-sm text-muted-foreground">
+                Leaving this many minutes before the shift ends is not counted as early leave.
+                Late arrival uses each shift's own grace; the Standard schedule uses the tolerance above.
+              </p>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="overtimeThreshold">Overtime Threshold (hours/day)</Label>

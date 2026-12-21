@@ -19,6 +19,9 @@ class AttendanceRecordModel {
   final String? autoClosedAt;
   final String? autoCloseReason;
   final String? correctionStatus;
+  /// Minutes late and minutes left early against the day's shift (0 when on time).
+  final int lateMinutes;
+  final int earlyLeaveMinutes;
 
   AttendanceRecordModel({
     required this.id,
@@ -39,7 +42,20 @@ class AttendanceRecordModel {
     this.autoClosedAt,
     this.autoCloseReason,
     this.correctionStatus,
+    this.lateMinutes = 0,
+    this.earlyLeaveMinutes = 0,
   });
+
+  /// "Late 15m · left 30m early"; null when on time.
+  String? get punctualityText {
+    final parts = [
+      if (lateMinutes > 0) 'Late ${lateMinutes}m',
+      if (earlyLeaveMinutes > 0) 'left ${earlyLeaveMinutes}m early',
+    ];
+    if (parts.isEmpty) return null;
+    final text = parts.join(' · ');
+    return '${text[0].toUpperCase()}${text.substring(1)}';
+  }
 
   factory AttendanceRecordModel.fromJson(Map<String, dynamic> json) {
     return AttendanceRecordModel(
@@ -65,6 +81,8 @@ class AttendanceRecordModel {
       autoClosedAt: json['auto_closed_at']?.toString(),
       autoCloseReason: json['auto_close_reason']?.toString(),
       correctionStatus: json['correction_status']?.toString(),
+      lateMinutes: (num.tryParse('${json['late_minutes'] ?? 0}') ?? 0).round(),
+      earlyLeaveMinutes: (num.tryParse('${json['early_leave_minutes'] ?? 0}') ?? 0).round(),
     );
   }
 }

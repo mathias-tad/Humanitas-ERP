@@ -203,7 +203,7 @@ class _AdminAttendanceScreenState extends ConsumerState<AdminAttendanceScreen> {
                               (ctx, i) => _RecordCard(
                                 record: filtered[i],
                                 statusColor: _statusColor(context, filtered[i].status),
-                                statusLabel: _statusLabel(filtered[i].status),
+                                statusLabel: filtered[i].punctualityText ?? _statusLabel(filtered[i].status),
                                 methodColor: _methodColor(context, filtered[i].clockMethod),
                                 methodIcon: _methodIcon(filtered[i].clockMethod),
                                 methodLabel: _methodLabel(filtered[i].clockMethod),

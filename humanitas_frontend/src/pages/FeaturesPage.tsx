@@ -447,6 +447,7 @@ export default function FeaturesPage() {
             description: "5-minute automated biometric punch debouncing, overnight cross-midnight shift continuity, shift midpoint missed punch detection, and attendance regularization with immutable audit logs.",
             features: [
                 "5-minute automated cooldown debounce ignoring duplicate biometric terminal taps with zero duplicate clutter",
+                "Late arrival and early leave measured against each employee's real shift that day (override, holiday, rotation, Standard schedule)",
                 "Overnight cross-midnight shift continuity anchored to scheduled shift work dates without splitting into separate days",
                 "Shift midpoint algorithmic formula identifying missed clock-in vs. missed clock-out punches accurately",
                 "Midnight auto-day close for day shifts and 06:00 buffer for overnight shifts with zero overtime credited (0 OT)",

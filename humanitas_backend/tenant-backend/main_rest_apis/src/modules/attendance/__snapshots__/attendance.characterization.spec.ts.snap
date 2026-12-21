@@ -354,16 +354,36 @@ exports[`AttendanceService characterization empty database clockIn 1`] = `
     {
       "params": [
         "user-1",
+        "2026-11-10",
       ],
-      "sql": "SELECT sa.*, sp.rotation_type, rw.shift_id, rw.days_off, s.start_time, s.end_time, s.grace_minutes FROM shift_assignments sa JOIN schedule_patterns sp ON sa.pattern_id = sp.id JOIN rotation_weeks rw ON rw.pattern_id = sp.id AND rw.week_number = sa.current_week_in_rotation LEFT JOIN shifts s ON rw.shift_id = s.id WHERE sa.user_id = $1",
+      "sql": "SELECT sc.shift_id, sc.is_day_off, s.name AS shift_name, s.start_time::text AS start_time, s.end_time::text AS end_time, s.is_overnight, s.grace_minutes, s.color FROM schedules sc LEFT JOIN shifts s ON s.id = sc.shift_id WHERE sc.user_id = $1 AND sc.date = $2::date LIMIT 1",
+    },
+    {
+      "params": [
+        "2026-11-10",
+      ],
+      "sql": "SELECT name FROM holidays WHERE COALESCE(is_active, true) = true AND (date = $1::date OR (COALESCE(is_recurring, false) AND to_char(date, 'MM-DD') = to_char($1::date, 'MM-DD'))) LIMIT 1",
+    },
+    {
+      "params": [
+        "user-1",
+      ],
+      "sql": "SELECT sa.pattern_id, to_char(sa.effective_date, 'YYYY-MM-DD') AS effective_date, sa.current_week_in_rotation, sp.rotation_type FROM shift_assignments sa LEFT JOIN schedule_patterns sp ON sp.id = sa.pattern_id WHERE sa.user_id = $1 LIMIT 1",
+    },
+    {
+      "params": [
+        "user-1",
+        "2026-11-10",
+      ],
+      "sql": "SELECT * FROM attendance_records WHERE user_id = $1 AND date = $2",
     },
     {
       "params": [
         "user-1",
         "2026-11-10",
         null,
-        null,
-        null,
+        "09:00",
+        "17:00",
         "2026-11-10T04:30:00.000Z",
         "Present",
         null,
@@ -381,7 +401,7 @@ exports[`AttendanceService characterization empty database clockIn 1`] = `
     },
   ],
   "outcome": {
-    "result": "__undefined__",
+    "result": null,
   },
 }
 `;
@@ -851,7 +871,7 @@ exports[`AttendanceService characterization empty database getAttendanceRecords 
         "branch-1",
         "company-1",
       ],
-      "sql": "SELECT ar.*, u.full_name, u.email, u.department, u.avatar_url, s.name as shift_name, s.color as shift_color, bd.name as device_name, corrector.full_name as corrected_by_name, lms.late_minutes FROM attendance_records ar JOIN users u ON ar.user_id = u.id LEFT JOIN shifts s ON ar.shift_id = s.id LEFT JOIN biometric_devices bd ON ar.device_id = bd.id LEFT JOIN users corrector ON ar.corrected_by = corrector.id LEFT JOIN late_minutes_summary lms ON ar.user_id = lms.user_id AND ar.date = lms.date WHERE 1 = 1 AND ar.date >= $1 AND ar.date <= $2 AND ar.user_id = $3 AND ar.status = $4 AND u.department = $5 AND (ar.branch_id = $6 OR u.branch_id = $6) AND (ar.company_id = $7 OR u.company_id = $7) ORDER BY ar.date DESC, u.full_name",
+      "sql": "SELECT ar.*, u.full_name, u.email, u.department, u.avatar_url, s.name as shift_name, s.color as shift_color, bd.name as device_name, corrector.full_name as corrected_by_name, COALESCE(ar.late_minutes, lms.late_minutes) AS late_minutes, ar.early_leave_minutes FROM attendance_records ar JOIN users u ON ar.user_id = u.id LEFT JOIN shifts s ON ar.shift_id = s.id LEFT JOIN biometric_devices bd ON ar.device_id = bd.id LEFT JOIN users corrector ON ar.corrected_by = corrector.id LEFT JOIN late_minutes_summary lms ON ar.user_id = lms.user_id AND ar.date = lms.date WHERE 1 = 1 AND ar.date >= $1 AND ar.date <= $2 AND ar.user_id = $3 AND ar.status = $4 AND u.department = $5 AND (ar.branch_id = $6 OR u.branch_id = $6) AND (ar.company_id = $7 OR u.company_id = $7) ORDER BY ar.date DESC, u.full_name",
     },
   ],
   "outcome": {
@@ -1699,21 +1719,45 @@ exports[`AttendanceService characterization empty database getUserTodaySchedule 
       "sql": "SELECT data FROM settings WHERE category = 'general'",
     },
     {
+      "params": null,
+      "sql": "SELECT data FROM settings WHERE category = 'hr'",
+    },
+    {
       "params": [
         "user-1",
         "2026-11-10",
       ],
-      "sql": "SELECT s.*, sh.name as shift_name, sh.start_time, sh.end_time, sh.grace_minutes, sh.color FROM schedules s LEFT JOIN shifts sh ON s.shift_id = sh.id WHERE s.user_id = $1 AND s.date = $2",
+      "sql": "SELECT sc.shift_id, sc.is_day_off, s.name AS shift_name, s.start_time::text AS start_time, s.end_time::text AS end_time, s.is_overnight, s.grace_minutes, s.color FROM schedules sc LEFT JOIN shifts s ON s.id = sc.shift_id WHERE sc.user_id = $1 AND sc.date = $2::date LIMIT 1",
+    },
+    {
+      "params": [
+        "2026-11-10",
+      ],
+      "sql": "SELECT name FROM holidays WHERE COALESCE(is_active, true) = true AND (date = $1::date OR (COALESCE(is_recurring, false) AND to_char(date, 'MM-DD') = to_char($1::date, 'MM-DD'))) LIMIT 1",
     },
     {
       "params": [
         "user-1",
       ],
-      "sql": "SELECT sa.*, sp.name as pattern_name, sp.rotation_type, rw.shift_id, rw.days_off, s.id as shift_id, s.name as shift_name, s.start_time, s.end_time, s.grace_minutes, s.color FROM shift_assignments sa JOIN schedule_patterns sp ON sa.pattern_id = sp.id LEFT JOIN rotation_weeks rw ON rw.pattern_id = sp.id AND rw.week_number = sa.current_week_in_rotation LEFT JOIN shifts s ON rw.shift_id = s.id WHERE sa.user_id = $1",
+      "sql": "SELECT sa.pattern_id, to_char(sa.effective_date, 'YYYY-MM-DD') AS effective_date, sa.current_week_in_rotation, sp.rotation_type FROM shift_assignments sa LEFT JOIN schedule_patterns sp ON sp.id = sa.pattern_id WHERE sa.user_id = $1 LIMIT 1",
     },
   ],
   "outcome": {
-    "result": null,
+    "result": {
+      "assignment": {
+        "source": "standard",
+      },
+      "isOffDay": false,
+      "shift": {
+        "color": "#3b82f6",
+        "end_time": "17:00",
+        "grace_minutes": 15,
+        "id": "STANDARD",
+        "is_overnight": false,
+        "name": "Standard",
+        "start_time": "09:00",
+      },
+    },
   },
 }
 `;
@@ -2330,22 +2374,46 @@ exports[`AttendanceService characterization empty database secureClockIn 1`] = `
       "sql": "SELECT data FROM settings WHERE category = 'general'",
     },
     {
+      "params": null,
+      "sql": "SELECT data FROM settings WHERE category = 'hr'",
+    },
+    {
       "params": [
         "user-1",
         "2026-11-10",
       ],
-      "sql": "SELECT s.*, sh.name as shift_name, sh.start_time, sh.end_time, sh.grace_minutes, sh.color FROM schedules s LEFT JOIN shifts sh ON s.shift_id = sh.id WHERE s.user_id = $1 AND s.date = $2",
+      "sql": "SELECT sc.shift_id, sc.is_day_off, s.name AS shift_name, s.start_time::text AS start_time, s.end_time::text AS end_time, s.is_overnight, s.grace_minutes, s.color FROM schedules sc LEFT JOIN shifts s ON s.id = sc.shift_id WHERE sc.user_id = $1 AND sc.date = $2::date LIMIT 1",
+    },
+    {
+      "params": [
+        "2026-11-10",
+      ],
+      "sql": "SELECT name FROM holidays WHERE COALESCE(is_active, true) = true AND (date = $1::date OR (COALESCE(is_recurring, false) AND to_char(date, 'MM-DD') = to_char($1::date, 'MM-DD'))) LIMIT 1",
     },
     {
       "params": [
         "user-1",
       ],
-      "sql": "SELECT sa.*, sp.name as pattern_name, sp.rotation_type, rw.shift_id, rw.days_off, s.id as shift_id, s.name as shift_name, s.start_time, s.end_time, s.grace_minutes, s.color FROM shift_assignments sa JOIN schedule_patterns sp ON sa.pattern_id = sp.id LEFT JOIN rotation_weeks rw ON rw.pattern_id = sp.id AND rw.week_number = sa.current_week_in_rotation LEFT JOIN shifts s ON rw.shift_id = s.id WHERE sa.user_id = $1",
+      "sql": "SELECT sa.pattern_id, to_char(sa.effective_date, 'YYYY-MM-DD') AS effective_date, sa.current_week_in_rotation, sp.rotation_type FROM shift_assignments sa LEFT JOIN schedule_patterns sp ON sp.id = sa.pattern_id WHERE sa.user_id = $1 LIMIT 1",
+    },
+    {
+      "params": null,
+      "sql": "SELECT data FROM settings WHERE category = 'general'",
+    },
+    {
+      "args": [
+        "tenant-1",
+      ],
+      "call": "db.getTenantConnectionById",
+    },
+    {
+      "params": null,
+      "sql": "SELECT data FROM settings WHERE category = 'hr'",
     },
   ],
   "outcome": {
     "error": "BadRequestException",
-    "message": "You do not have a schedule assigned. Please contact your administrator.",
+    "message": "It's too early to clock in. Your shift starts at 09:00. You can clock in 30 minutes before your shift (at 08:30). Please wait 60 more minutes.",
   },
 }
 `;
@@ -2551,24 +2619,48 @@ exports[`AttendanceService characterization empty database validateClockInTiming
       "sql": "SELECT data FROM settings WHERE category = 'general'",
     },
     {
+      "params": null,
+      "sql": "SELECT data FROM settings WHERE category = 'hr'",
+    },
+    {
       "params": [
         "user-1",
         "2026-11-10",
       ],
-      "sql": "SELECT s.*, sh.name as shift_name, sh.start_time, sh.end_time, sh.grace_minutes, sh.color FROM schedules s LEFT JOIN shifts sh ON s.shift_id = sh.id WHERE s.user_id = $1 AND s.date = $2",
+      "sql": "SELECT sc.shift_id, sc.is_day_off, s.name AS shift_name, s.start_time::text AS start_time, s.end_time::text AS end_time, s.is_overnight, s.grace_minutes, s.color FROM schedules sc LEFT JOIN shifts s ON s.id = sc.shift_id WHERE sc.user_id = $1 AND sc.date = $2::date LIMIT 1",
+    },
+    {
+      "params": [
+        "2026-11-10",
+      ],
+      "sql": "SELECT name FROM holidays WHERE COALESCE(is_active, true) = true AND (date = $1::date OR (COALESCE(is_recurring, false) AND to_char(date, 'MM-DD') = to_char($1::date, 'MM-DD'))) LIMIT 1",
     },
     {
       "params": [
         "user-1",
       ],
-      "sql": "SELECT sa.*, sp.name as pattern_name, sp.rotation_type, rw.shift_id, rw.days_off, s.id as shift_id, s.name as shift_name, s.start_time, s.end_time, s.grace_minutes, s.color FROM shift_assignments sa JOIN schedule_patterns sp ON sa.pattern_id = sp.id LEFT JOIN rotation_weeks rw ON rw.pattern_id = sp.id AND rw.week_number = sa.current_week_in_rotation LEFT JOIN shifts s ON rw.shift_id = s.id WHERE sa.user_id = $1",
+      "sql": "SELECT sa.pattern_id, to_char(sa.effective_date, 'YYYY-MM-DD') AS effective_date, sa.current_week_in_rotation, sp.rotation_type FROM shift_assignments sa LEFT JOIN schedule_patterns sp ON sp.id = sa.pattern_id WHERE sa.user_id = $1 LIMIT 1",
+    },
+    {
+      "params": null,
+      "sql": "SELECT data FROM settings WHERE category = 'general'",
+    },
+    {
+      "args": [
+        "tenant-1",
+      ],
+      "call": "db.getTenantConnectionById",
+    },
+    {
+      "params": null,
+      "sql": "SELECT data FROM settings WHERE category = 'hr'",
     },
   ],
   "outcome": {
     "result": {
       "canClockIn": false,
       "isLate": false,
-      "message": "You do not have a schedule assigned. Please contact your administrator.",
+      "message": "It's too early to clock in. Your shift starts at 09:00. You can clock in 30 minutes before your shift (at 08:30). Please wait 60 more minutes.",
     },
   },
 }
@@ -3659,6 +3751,12 @@ exports[`AttendanceService characterization populated database clockOut 1`] = `
         "device-1",
       ],
       "sql": "UPDATE attendance_records SET actual_out = $1, work_hours = $2::interval, status = CASE WHEN status = 'Late' THEN 'Late' ELSE $3 END, clock_method = COALESCE($5, clock_method), device_id = COALESCE($6, device_id), updated_at = NOW() WHERE id = $4 RETURNING *",
+    },
+    {
+      "params": [
+        "row-1",
+      ],
+      "sql": "SELECT id, user_id, to_char(date, 'YYYY-MM-DD') AS day, actual_in, actual_out, status, remarks, is_corrected, late_minutes, early_leave_minutes FROM attendance_records WHERE id = $1",
     },
     {
       "params": [
@@ -5672,7 +5770,7 @@ exports[`AttendanceService characterization populated database getAttendanceReco
         "branch-1",
         "company-1",
       ],
-      "sql": "SELECT ar.*, u.full_name, u.email, u.department, u.avatar_url, s.name as shift_name, s.color as shift_color, bd.name as device_name, corrector.full_name as corrected_by_name, lms.late_minutes FROM attendance_records ar JOIN users u ON ar.user_id = u.id LEFT JOIN shifts s ON ar.shift_id = s.id LEFT JOIN biometric_devices bd ON ar.device_id = bd.id LEFT JOIN users corrector ON ar.corrected_by = corrector.id LEFT JOIN late_minutes_summary lms ON ar.user_id = lms.user_id AND ar.date = lms.date WHERE 1 = 1 AND ar.date >= $1 AND ar.date <= $2 AND ar.user_id = $3 AND ar.status = $4 AND u.department = $5 AND (ar.branch_id = $6 OR u.branch_id = $6) AND (ar.company_id = $7 OR u.company_id = $7) ORDER BY ar.date DESC, u.full_name",
+      "sql": "SELECT ar.*, u.full_name, u.email, u.department, u.avatar_url, s.name as shift_name, s.color as shift_color, bd.name as device_name, corrector.full_name as corrected_by_name, COALESCE(ar.late_minutes, lms.late_minutes) AS late_minutes, ar.early_leave_minutes FROM attendance_records ar JOIN users u ON ar.user_id = u.id LEFT JOIN shifts s ON ar.shift_id = s.id LEFT JOIN biometric_devices bd ON ar.device_id = bd.id LEFT JOIN users corrector ON ar.corrected_by = corrector.id LEFT JOIN late_minutes_summary lms ON ar.user_id = lms.user_id AND ar.date = lms.date WHERE 1 = 1 AND ar.date >= $1 AND ar.date <= $2 AND ar.user_id = $3 AND ar.status = $4 AND u.department = $5 AND (ar.branch_id = $6 OR u.branch_id = $6) AND (ar.company_id = $7 OR u.company_id = $7) ORDER BY ar.date DESC, u.full_name",
     },
   ],
   "outcome": {
@@ -7855,120 +7953,39 @@ exports[`AttendanceService characterization populated database getUserTodaySched
       "sql": "SELECT data FROM settings WHERE category = 'general'",
     },
     {
+      "params": null,
+      "sql": "SELECT data FROM settings WHERE category = 'hr'",
+    },
+    {
       "params": [
         "user-1",
         "2026-11-10",
       ],
-      "sql": "SELECT s.*, sh.name as shift_name, sh.start_time, sh.end_time, sh.grace_minutes, sh.color FROM schedules s LEFT JOIN shifts sh ON s.shift_id = sh.id WHERE s.user_id = $1 AND s.date = $2",
+      "sql": "SELECT sc.shift_id, sc.is_day_off, s.name AS shift_name, s.start_time::text AS start_time, s.end_time::text AS end_time, s.is_overnight, s.grace_minutes, s.color FROM schedules sc LEFT JOIN shifts s ON s.id = sc.shift_id WHERE sc.user_id = $1 AND sc.date = $2::date LIMIT 1",
+    },
+    {
+      "params": [
+        "2026-11-10",
+      ],
+      "sql": "SELECT name FROM holidays WHERE COALESCE(is_active, true) = true AND (date = $1::date OR (COALESCE(is_recurring, false) AND to_char(date, 'MM-DD') = to_char($1::date, 'MM-DD'))) LIMIT 1",
+    },
+    {
+      "params": [
+        "user-1",
+      ],
+      "sql": "SELECT sa.pattern_id, to_char(sa.effective_date, 'YYYY-MM-DD') AS effective_date, sa.current_week_in_rotation, sp.rotation_type FROM shift_assignments sa LEFT JOIN schedule_patterns sp ON sp.id = sa.pattern_id WHERE sa.user_id = $1 LIMIT 1",
+    },
+    {
+      "params": [
+        "pattern-1",
+      ],
+      "sql": "SELECT rw.week_number, rw.shift_id, rw.days_off, s.name AS shift_name, s.start_time::text AS start_time, s.end_time::text AS end_time, s.is_overnight, s.grace_minutes, s.color FROM rotation_weeks rw LEFT JOIN shifts s ON s.id = rw.shift_id WHERE rw.pattern_id = $1 ORDER BY rw.week_number",
     },
   ],
   "outcome": {
     "result": {
       "assignment": {
-        "actual_in": "2026-11-10T06:05:00.000Z",
-        "actual_out": null,
-        "allowed_attendance_methods": [
-          "manual",
-          "qr",
-          "biometric",
-        ],
-        "attendance_record_id": "rec-1",
-        "auto_rotate_dayoff": false,
-        "avatar_url": null,
-        "branch_id": "branch-1",
-        "clock_in": "2026-11-10T06:05:00.000Z",
-        "clock_method": "manual",
-        "clock_out": null,
-        "code": "qr-code-1",
-        "color": "#123456",
-        "company_id": "company-1",
-        "consecutive_threshold": 2,
-        "corrected_by_name": "Admin User",
-        "count": "1",
-        "created_at": "2026-11-01T00:00:00.000Z",
-        "cycle_length_days": 7,
-        "data": {
-          "allowed_attendance_methods": [
-            "manual",
-            "qr",
-            "biometric",
-          ],
-          "early_punch_in_minutes": 30,
-          "late_tolerance_minutes": 15,
-          "timezone": "Africa/Addis_Ababa",
-          "wait_for_absent_minutes": 60,
-        },
-        "date": "2026-11-10",
-        "day_off_days": [
-          0,
-          6,
-        ],
-        "days_off": [
-          0,
-          6,
-        ],
-        "department": "Ops",
-        "device_id": "device-1",
-        "device_name": "Phone",
-        "device_type": "mobile",
-        "early_punch_in_minutes": 30,
-        "email": "user@example.test",
-        "end_date": null,
-        "end_time": "17:00",
-        "expires_at": "2026-11-10T08:30:00.000Z",
-        "full_name": "Test User",
-        "grace_minutes": 10,
-        "id": "row-1",
-        "ip_address": "10.0.0.0",
-        "is_active": true,
-        "is_corrected": false,
-        "is_day_off": false,
-        "is_overnight": false,
-        "is_override": false,
-        "late_minutes": 5,
-        "late_tolerance_minutes": 15,
-        "missed_punch_type": null,
-        "monthly_threshold": 3,
-        "name": "Day Shift",
-        "new_state": {},
-        "notify_employee": true,
-        "notify_hr": true,
-        "notify_supervisor": true,
-        "pattern_id": "pattern-1",
-        "pattern_shifts": [],
-        "pending_overtime_approval": true,
-        "permissions": [],
-        "previous_state": {},
-        "reason": "test",
-        "record_id": "rec-1",
-        "remarks": null,
-        "scheduled_in": "2026-11-10T06:00:00.000Z",
-        "scheduled_out": "2026-11-10T14:00:00.000Z",
-        "shift_id": "shift-1",
-        "shift_name": "Day Shift",
-        "shifts": [],
-        "standard_end_time": "17:00",
-        "standard_start_time": "09:00",
-        "start_date": "2026-11-01",
-        "start_time": "09:00",
-        "status": "Present",
-        "subnet_mask": "255.255.255.0",
-        "supervisor_id": "sup-1",
-        "target_user_id": "user-1",
-        "target_user_name": "Test User",
-        "total": "1",
-        "type": "clock_in",
-        "updated_at": "2026-11-01T00:00:00.000Z",
-        "user_id": "user-1",
-        "wait_for_absent_minutes": 60,
-        "work_days": [
-          1,
-          2,
-          3,
-          4,
-          5,
-        ],
-        "work_hours": 8,
+        "source": "override",
       },
       "isOffDay": false,
       "shift": {
@@ -7976,6 +7993,7 @@ exports[`AttendanceService characterization populated database getUserTodaySched
         "end_time": "17:00",
         "grace_minutes": 10,
         "id": "shift-1",
+        "is_overnight": false,
         "name": "Day Shift",
         "start_time": "09:00",
       },
@@ -9267,11 +9285,33 @@ exports[`AttendanceService characterization populated database secureClockIn 1`]
       "sql": "SELECT data FROM settings WHERE category = 'general'",
     },
     {
+      "params": null,
+      "sql": "SELECT data FROM settings WHERE category = 'hr'",
+    },
+    {
       "params": [
         "user-1",
         "2026-11-10",
       ],
-      "sql": "SELECT s.*, sh.name as shift_name, sh.start_time, sh.end_time, sh.grace_minutes, sh.color FROM schedules s LEFT JOIN shifts sh ON s.shift_id = sh.id WHERE s.user_id = $1 AND s.date = $2",
+      "sql": "SELECT sc.shift_id, sc.is_day_off, s.name AS shift_name, s.start_time::text AS start_time, s.end_time::text AS end_time, s.is_overnight, s.grace_minutes, s.color FROM schedules sc LEFT JOIN shifts s ON s.id = sc.shift_id WHERE sc.user_id = $1 AND sc.date = $2::date LIMIT 1",
+    },
+    {
+      "params": [
+        "2026-11-10",
+      ],
+      "sql": "SELECT name FROM holidays WHERE COALESCE(is_active, true) = true AND (date = $1::date OR (COALESCE(is_recurring, false) AND to_char(date, 'MM-DD') = to_char($1::date, 'MM-DD'))) LIMIT 1",
+    },
+    {
+      "params": [
+        "user-1",
+      ],
+      "sql": "SELECT sa.pattern_id, to_char(sa.effective_date, 'YYYY-MM-DD') AS effective_date, sa.current_week_in_rotation, sp.rotation_type FROM shift_assignments sa LEFT JOIN schedule_patterns sp ON sp.id = sa.pattern_id WHERE sa.user_id = $1 LIMIT 1",
+    },
+    {
+      "params": [
+        "pattern-1",
+      ],
+      "sql": "SELECT rw.week_number, rw.shift_id, rw.days_off, s.name AS shift_name, s.start_time::text AS start_time, s.end_time::text AS end_time, s.is_overnight, s.grace_minutes, s.color FROM rotation_weeks rw LEFT JOIN shifts s ON s.id = rw.shift_id WHERE rw.pattern_id = $1 ORDER BY rw.week_number",
     },
     {
       "params": null,
@@ -9422,6 +9462,12 @@ exports[`AttendanceService characterization populated database secureClockOut 1`
         null,
       ],
       "sql": "UPDATE attendance_records SET actual_out = $1, work_hours = $2::interval, status = CASE WHEN status = 'Late' THEN 'Late' ELSE $3 END, clock_method = COALESCE($5, clock_method), device_id = COALESCE($6, device_id), updated_at = NOW() WHERE id = $4 RETURNING *",
+    },
+    {
+      "params": [
+        "row-1",
+      ],
+      "sql": "SELECT id, user_id, to_char(date, 'YYYY-MM-DD') AS day, actual_in, actual_out, status, remarks, is_corrected, late_minutes, early_leave_minutes FROM attendance_records WHERE id = $1",
     },
     {
       "params": [
@@ -10194,11 +10240,33 @@ exports[`AttendanceService characterization populated database validateClockInTi
       "sql": "SELECT data FROM settings WHERE category = 'general'",
     },
     {
+      "params": null,
+      "sql": "SELECT data FROM settings WHERE category = 'hr'",
+    },
+    {
       "params": [
         "user-1",
         "2026-11-10",
       ],
-      "sql": "SELECT s.*, sh.name as shift_name, sh.start_time, sh.end_time, sh.grace_minutes, sh.color FROM schedules s LEFT JOIN shifts sh ON s.shift_id = sh.id WHERE s.user_id = $1 AND s.date = $2",
+      "sql": "SELECT sc.shift_id, sc.is_day_off, s.name AS shift_name, s.start_time::text AS start_time, s.end_time::text AS end_time, s.is_overnight, s.grace_minutes, s.color FROM schedules sc LEFT JOIN shifts s ON s.id = sc.shift_id WHERE sc.user_id = $1 AND sc.date = $2::date LIMIT 1",
+    },
+    {
+      "params": [
+        "2026-11-10",
+      ],
+      "sql": "SELECT name FROM holidays WHERE COALESCE(is_active, true) = true AND (date = $1::date OR (COALESCE(is_recurring, false) AND to_char(date, 'MM-DD') = to_char($1::date, 'MM-DD'))) LIMIT 1",
+    },
+    {
+      "params": [
+        "user-1",
+      ],
+      "sql": "SELECT sa.pattern_id, to_char(sa.effective_date, 'YYYY-MM-DD') AS effective_date, sa.current_week_in_rotation, sp.rotation_type FROM shift_assignments sa LEFT JOIN schedule_patterns sp ON sp.id = sa.pattern_id WHERE sa.user_id = $1 LIMIT 1",
+    },
+    {
+      "params": [
+        "pattern-1",
+      ],
+      "sql": "SELECT rw.week_number, rw.shift_id, rw.days_off, s.name AS shift_name, s.start_time::text AS start_time, s.end_time::text AS end_time, s.is_overnight, s.grace_minutes, s.color FROM rotation_weeks rw LEFT JOIN shifts s ON s.id = rw.shift_id WHERE rw.pattern_id = $1 ORDER BY rw.week_number",
     },
     {
       "params": null,
@@ -10219,14 +10287,15 @@ exports[`AttendanceService characterization populated database validateClockInTi
     "result": {
       "canClockIn": true,
       "isLate": true,
-      "lateTolerance": 15,
-      "message": "Warning: You are 90 minutes late. You will be marked as "Late" (tolerance: 15 min).",
+      "lateTolerance": 10,
+      "message": "Warning: You are 90 minutes late. You will be marked as "Late" (tolerance: 10 min).",
       "minutesLate": 90,
       "shift": {
         "color": "#123456",
         "end_time": "17:00",
         "grace_minutes": 10,
         "id": "shift-1",
+        "is_overnight": false,
         "name": "Day Shift",
         "start_time": "09:00",
       },

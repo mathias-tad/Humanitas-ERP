@@ -117,6 +117,12 @@ export class HRSettingsDto {
   @IsNumber()
   late_tolerance_minutes?: number;
 
+  /** Minutes before the end of the shift a clock-out still is not an early leave (default 0). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  early_leave_tolerance_minutes?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()

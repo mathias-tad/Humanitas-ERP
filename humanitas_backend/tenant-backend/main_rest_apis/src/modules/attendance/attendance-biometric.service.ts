@@ -1,5 +1,6 @@
 import { errorMessage } from '../../common/errors';
 import { PUNCH_GUARD_MS } from './punch-guard';
+import { measureRecord, resolveShiftForDate } from './punctuality';
 import type { DataSource } from 'typeorm';
 import {
   Injectable,
@@ -215,6 +216,8 @@ export class AttendanceBiometricService {
               WHERE id = $5
               RETURNING *
             `, [punchTime, logId, pendingOt, pendingOtHours, rec.id]);
+            // Late / early leave against the day's shift (also the late-minute ledger).
+            result[0] = await measureRecord(connection, result);
 
             await connection.query(`
               UPDATE biometric_punch_logs 
@@ -252,6 +255,8 @@ export class AttendanceBiometricService {
               WHERE id = $3
               RETURNING *
             `, [punchTime, logId, rec.id]);
+            // Late / early leave against the day's shift (also the late-minute ledger).
+            result[0] = await measureRecord(connection, result);
 
             await connection.query(`
               UPDATE biometric_punch_logs 
@@ -281,6 +286,8 @@ export class AttendanceBiometricService {
             WHERE id = $3
             RETURNING *
           `, [punchTime, logId, rec.id]);
+          // Late / early leave against the day's shift (also the late-minute ledger).
+          result[0] = await measureRecord(connection, result);
 
           await connection.query(`
             UPDATE biometric_punch_logs 
@@ -320,6 +327,8 @@ export class AttendanceBiometricService {
           histShift?.is_overnight || false,
           logId,
         ]);
+        // Late / early leave against the day's shift (also the late-minute ledger).
+        result[0] = await measureRecord(connection, result);
 
         await connection.query(`
           UPDATE biometric_punch_logs 
@@ -374,6 +383,8 @@ export class AttendanceBiometricService {
             WHERE id = $3
             RETURNING *
           `, [punchTime, logId, rec.id]);
+          // Late / early leave against the day's shift (also the late-minute ledger).
+          result[0] = await measureRecord(connection, result);
 
           await connection.query(`UPDATE biometric_punch_logs SET status = 'processed' WHERE id = $1`, [logId]);
           if (this.attendanceGateway) {
@@ -415,6 +426,8 @@ export class AttendanceBiometricService {
         WHERE id = $3
         RETURNING *
       `, [punchTime, logId, rec.id]);
+      // Late / early leave against the day's shift (also the late-minute ledger).
+      result[0] = await measureRecord(connection, result);
 
       await connection.query(`UPDATE biometric_punch_logs SET status = 'processed' WHERE id = $1`, [logId]);
       if (this.attendanceGateway) {
@@ -478,6 +491,8 @@ export class AttendanceBiometricService {
         todayShift?.is_overnight || false,
         logId,
       ]);
+      // Late / early leave against the day's shift (also the late-minute ledger).
+      result[0] = await measureRecord(connection, result);
 
       await connection.query(`UPDATE biometric_punch_logs SET status = 'processed' WHERE id = $1`, [logId]);
       if (this.attendanceGateway) {
@@ -511,6 +526,8 @@ export class AttendanceBiometricService {
         todayShift?.is_overnight || false,
         logId,
       ]);
+      // Late / early leave against the day's shift (also the late-minute ledger).
+      result[0] = await measureRecord(connection, result);
 
       await connection.query(`UPDATE biometric_punch_logs SET status = 'processed' WHERE id = $1`, [logId]);
       if (this.attendanceGateway) {
@@ -748,36 +765,20 @@ export class AttendanceBiometricService {
   }
 
 
+  /**
+   * The employee's shift on a date, as the schedule shows it (override, holiday, rotation pattern,
+   * else the Standard schedule of the HR settings); null on a day off or without a schedule.
+   */
   private async getAssignedShiftForDate(connection: DataSource, userId: string, dateStr: string): Promise<any> {
-    // 1. Check direct schedule override
-    const override = await connection.query(`
-      SELECT s.*, sh.name as shift_name, sh.start_time, sh.end_time, sh.grace_minutes, sh.is_overnight
-      FROM schedules s
-      LEFT JOIN shifts sh ON s.shift_id = sh.id
-      WHERE s.user_id = $1 AND s.date = $2
-    `, [userId, dateStr]);
-
-    if (override && override.length > 0 && override[0].shift_id) {
-      return override[0];
-    }
-
-    // 2. Fallback to rotation assignment
-    const assignment = await connection.query(`
-      SELECT sa.*, sh.id, sh.name as shift_name, sh.start_time, sh.end_time, sh.grace_minutes, sh.is_overnight
-      FROM shift_assignments sa
-      JOIN rotation_weeks rw ON sa.pattern_id = rw.pattern_id AND rw.week_number = sa.current_week_in_rotation
-      JOIN shifts sh ON rw.shift_id = sh.id
-      WHERE sa.user_id = $1
-    `, [userId]);
-
-    if (assignment && assignment.length > 0) {
-      return assignment[0];
-    }
-
-    // 3. Fallback to default active shift
-    const defaultShift = await connection.query(`
-      SELECT * FROM shifts WHERE is_active = true ORDER BY created_at ASC LIMIT 1
-    `);
-    return defaultShift && defaultShift.length > 0 ? defaultShift[0] : null;
+    const day = await resolveShiftForDate(connection, userId, dateStr);
+    if (day.isDayOff || !day.start || !day.end) return null;
+    return {
+      id: day.shiftId,
+      shift_name: day.name,
+      start_time: day.start,
+      end_time: day.end,
+      grace_minutes: day.graceMinutes,
+      is_overnight: day.isOvernight,
+    };
   }
 }

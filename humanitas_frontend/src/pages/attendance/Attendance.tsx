@@ -1472,7 +1472,7 @@ export default function Attendance() {
 
     }
 
-    const headers = ['Date', 'Employee Name', 'Department', 'Shift', 'Scheduled In', 'Scheduled Out', 'Actual In', 'Actual Out', 'Status', 'Work Hours', 'Late Minutes', 'Remarks'];
+    const headers = ['Date', 'Employee Name', 'Department', 'Shift', 'Scheduled In', 'Scheduled Out', 'Actual In', 'Actual Out', 'Status', 'Work Hours', 'Late Minutes', 'Early Leave Minutes', 'Remarks'];
 
     const rows = filteredRecords.map(r => [
 
@@ -1497,6 +1497,8 @@ export default function Attendance() {
       `"${typeof r.work_hours === 'string' ? r.work_hours : ''}"`,
 
       `"${r.late_minutes || 0}"`,
+
+      `"${r.early_leave_minutes || 0}"`,
 
       `"${(r.remarks || '').replace(/"/g, '""')}"`,
 
@@ -2577,7 +2579,11 @@ export default function Attendance() {
                           <Badge className={getStatusColor(record.status)}>
                             {record.status}
                             {record.status === 'Late' && record.late_minutes ? ` (${Math.round(record.late_minutes)}m)` : ''}
+                            {record.status === 'Early Leave' && record.early_leave_minutes ? ` (${Math.round(record.early_leave_minutes)}m)` : ''}
                           </Badge>
+                          {record.status === 'Late' && Number(record.early_leave_minutes || 0) > 0 && (
+                            <span className="text-xs text-muted-foreground">Left {Math.round(Number(record.early_leave_minutes))}m early</span>
+                          )}
                           {record.missed_punch_type === 'missed_in' && (
                             <Badge variant="outline" className="text-[10px] bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300">
                               Missed Clock-In

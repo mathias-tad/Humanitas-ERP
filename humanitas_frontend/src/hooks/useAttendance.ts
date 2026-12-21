@@ -23,6 +23,8 @@ export interface AttendanceRecord {
     is_corrected?: boolean;
     corrected_by_name?: string;
     late_minutes?: number;
+    // Minutes left before the end of the shift (0 when not early).
+    early_leave_minutes?: number;
     clock_method?: string;
     device_id?: string;
     device_name?: string;

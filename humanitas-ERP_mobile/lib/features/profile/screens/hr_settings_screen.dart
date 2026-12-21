@@ -102,6 +102,7 @@ class _HRTabState extends State<_HRTab> {
   final _startCtrl = TextEditingController(text: '09:00'), _endCtrl = TextEditingController(text: '17:00');
   final _lateToleranceCtrl = TextEditingController(text: '15'), _otThresholdCtrl = TextEditingController(text: '2');
   final _earlyPunchInCtrl = TextEditingController(text: '30'), _waitForAbsentCtrl = TextEditingController(text: '0');
+  final _earlyLeaveToleranceCtrl = TextEditingController(text: '0');
   final _probationDaysCtrl = TextEditingController(text: '90'), _leaveCalcDayCtrl = TextEditingController(text: '1'), _leaveIncreaseCtrl = TextEditingController(text: '1');
   bool _markLateInsteadOfAbsent = false;
   int _workHours = 192;
@@ -113,7 +114,7 @@ class _HRTabState extends State<_HRTab> {
   String _biometricVerificationMode = 'optional';
 
   @override void initState() { super.initState(); _load(); }
-  @override void dispose() { for (final c in [_startCtrl, _endCtrl, _lateToleranceCtrl, _otThresholdCtrl, _earlyPunchInCtrl, _waitForAbsentCtrl, _probationDaysCtrl, _leaveCalcDayCtrl, _leaveIncreaseCtrl]) { c.dispose(); } super.dispose(); }
+  @override void dispose() { for (final c in [_startCtrl, _endCtrl, _lateToleranceCtrl, _earlyLeaveToleranceCtrl, _otThresholdCtrl, _earlyPunchInCtrl, _waitForAbsentCtrl, _probationDaysCtrl, _leaveCalcDayCtrl, _leaveIncreaseCtrl]) { c.dispose(); } super.dispose(); }
 
   Future<void> _load() async {
     try {
@@ -123,6 +124,7 @@ class _HRTabState extends State<_HRTab> {
         _startCtrl.text = d['standard_start_time']?.toString() ?? '09:00';
         _endCtrl.text = d['standard_end_time']?.toString() ?? '17:00';
         _lateToleranceCtrl.text = (d['late_tolerance_minutes'] ?? 15).toString();
+        _earlyLeaveToleranceCtrl.text = (d['early_leave_tolerance_minutes'] ?? 0).toString();
         _otThresholdCtrl.text = (d['overtime_threshold_hours'] ?? 2).toString();
         _earlyPunchInCtrl.text = (d['early_punch_in_minutes'] ?? 30).toString();
         _waitForAbsentCtrl.text = (d['wait_for_absent_minutes'] ?? 0).toString();
@@ -149,6 +151,7 @@ class _HRTabState extends State<_HRTab> {
       await widget.ref.read(apiClientProvider).dio.patch('/settings/hr', data: {
         'standard_start_time': _startCtrl.text, 'standard_end_time': _endCtrl.text,
         'late_tolerance_minutes': int.tryParse(_lateToleranceCtrl.text) ?? 15,
+        'early_leave_tolerance_minutes': int.tryParse(_earlyLeaveToleranceCtrl.text) ?? 0,
         'overtime_threshold_hours': int.tryParse(_otThresholdCtrl.text) ?? 2,
         'early_punch_in_minutes': int.tryParse(_earlyPunchInCtrl.text) ?? 30,
         'wait_for_absent_minutes': int.tryParse(_waitForAbsentCtrl.text) ?? 0,
@@ -220,6 +223,8 @@ class _HRTabState extends State<_HRTab> {
         const SizedBox(width: 10),
         Expanded(child: TextField(controller: _otThresholdCtrl, decoration: _inputDec('OT Threshold (hrs)'), keyboardType: TextInputType.number)),
       ]), const SizedBox(height: 10),
+      TextField(controller: _earlyLeaveToleranceCtrl, decoration: _inputDec('Early Leave Tolerance (min)'), keyboardType: TextInputType.number),
+      const SizedBox(height: 10),
       Row(children: [
         Expanded(child: TextField(controller: _earlyPunchInCtrl, decoration: _inputDec('Early Punch-in (min)'), keyboardType: TextInputType.number)),
         const SizedBox(width: 10),

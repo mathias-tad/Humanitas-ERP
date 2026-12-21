@@ -19,7 +19,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 104 | 42 | 62 | 40% |
-| 7. Decoupled Human Resource Management & Recruitment (HRMS) | 79 | 73 | 6 | 92% |
+| 7. Decoupled Human Resource Management & Recruitment (HRMS) | 80 | 74 | 6 | 92% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
 | 10. Webhooks & Developer API Portal | 16 | 16 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1569** | **859** | **710** | **55%** |
+| **TOTAL** | **1570** | **860** | **710** | **55%** |
 
 ---
 
@@ -807,6 +807,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
     - [ ] Check-In / Check-Out keys on attendance terminals mapped to the punch type.
     - [ ] Door Access Log page with granted and denied attempts per door, employee and time.
   - [x] Shift pattern assignment, night shift allowances, and grace-period management.
+  - [x] **Late and early leave measured against the employee's real shift that day**, the same way for terminal punches, QR / mobile / manual clock-in and out and offline punches synced later: the shift is decided like the schedule page shows it (an override for the date or a day off, a holiday, the rotation pattern's week for that date with its days off, else the Standard schedule of the HR settings: work days, standard start and end); minutes late counted from the start once past the shift's grace (the HR late tolerance for the Standard schedule), minutes left early counted to the end (HR "Early Leave Tolerance", default 0), in the company timezone, an overnight shift ending the next day. Both minutes are kept on the day (late wins the status, "Late 15 min; left 30 min early"), shown on Attendance (web, CSV) and mobile, and late minutes reach the payroll late-minute ledger and late penalty. Days off, holidays and HR-corrected days are not counted late.
   - [x] Cursor-based batch pagination for instant absent processing across 100,000+ employees.
   - [x] **5-Minute Automated Biometric Cooldown & Debounce**: Hardware and mobile double-punches within 5 minutes automatically ignored and deduplicated into `biometric_punch_logs`.
   - [x] **Overnight & Cross-Midnight Shift Continuity**: Spanning shifts (e.g. 21:00 Day D to 02:00 Day D+1) anchor seamlessly to shift work date (Day D) without splitting into 2 days.
