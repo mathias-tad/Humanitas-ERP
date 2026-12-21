@@ -112,6 +112,63 @@ describe('BiometricDevicesService', () => {
     });
   });
 
+  describe('commands the terminal took but never answered', () => {
+    it('sends them again after the wait, and fails them after three tries (the employee shows why)', async () => {
+      const calls: any[][] = [];
+      mockConnection.query.mockImplementation(async (sql: string, params?: unknown[]) => {
+        calls.push([sql, params]);
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes("SET status = 'pending'") && sql.includes("status = 'sent'")) return [{ id: 'c1' }, { id: 'c2' }];
+        if (sql.includes("'No answer from the terminal'")) return [{ device_id: 'd1', user_id: 'u-9' }];
+        return [];
+      });
+      await service.getPendingCommands(tenantId, 'SN1');
+      const resend = calls.find(([q]) => q.includes("SET status = 'pending'") && q.includes("status = 'sent'"))!;
+      expect(resend[1]).toEqual([tenantId, 'SN1', 3, 600]);
+      expect(resend[0]).toContain('send_attempts < $3');
+      const failed = calls.find(([q]) => q.includes("'No answer from the terminal'"))!;
+      expect(failed[0]).toContain('send_attempts >= $3');
+      // The employee whose command failed gets its sync state worked out again.
+      expect(calls.some(([q, p]) => q.includes('UPDATE device_users SET sync_status') && Array.isArray(p) && p[3] === 'u-9')).toBe(true);
+    });
+
+    it('counts every send of a command', async () => {
+      const calls: any[][] = [];
+      mockConnection.query.mockImplementation(async (sql: string, params?: unknown[]) => {
+        calls.push([sql, params]);
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes("status = 'pending'") && sql.includes('SELECT id, cmd_id')) return [{ id: 'k1', cmd_id: 11, command_content: 'DATA UPDATE user CardNo=\tPin=1' }];
+        return [];
+      });
+      const out = await service.getPendingCommands(tenantId, 'SN1');
+      expect(out).toBe('C:11:DATA UPDATE user CardNo=\tPin=1');
+      expect(calls.some(([q]) => q.includes("SET status = 'sent', sent_at = CURRENT_TIMESTAMP, send_attempts = send_attempts + 1"))).toBe(true);
+    });
+  });
+
+  describe('answers of the terminal', () => {
+    it('records every answer in a post even when one of them cannot be read or saved', async () => {
+      const updated: unknown[] = [];
+      mockConnection.query.mockImplementation(async (sql: string, params?: unknown[]) => {
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('UPDATE device_commands') && sql.includes('RETURNING')) {
+          const id = (params ?? [])[5];
+          if (id === 517576) throw new Error('connection reset');
+          updated.push(id);
+          return [];
+        }
+        return [];
+      });
+      await expect(service.markCommandResult(tenantId, 'SN1', [
+        'ID=434275&Return=0&CMD=DATA UPDATE',
+        'ID=517576&Return=0&CMD=DATA UPDATE',
+        'garbage line',
+        'ID=277061&Return=0&CMD=DATA UPDATE\r',
+      ].join('\n'))).resolves.toBe('OK');
+      expect(updated).toEqual([434275, 277061]);
+    });
+  });
+
   describe('authorizeDevice', () => {
     it('should mark device authorized and emit socket event', async () => {
       const authorizedDevice = {

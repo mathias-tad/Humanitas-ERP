@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Inject, forwardRef, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
@@ -8,7 +8,7 @@ import {
   ALL_DAY_TIMEZONE_COMMAND, CHECK_USERS_COMMAND, USER_CHECK_INTERVAL_MS, USER_CHECK_MIN_GAP_MS, checkAnswerComplete, missingFromDevice,
   summarizeSyncQueue, userCheckState,
 } from './sync-queue';
-import { READ_ENROLLMENTS_COMMAND, effectiveDeviceStatus } from './enrollments';
+import { COMMAND_ANSWER_WAIT_MS, COMMAND_MAX_SENDS, READ_ENROLLMENTS_COMMAND, effectiveDeviceStatus } from './enrollments';
 
 /**
  * Rows of an UPDATE/DELETE ... RETURNING. TypeORM's Postgres driver answers those with
@@ -28,6 +28,8 @@ function withLiveStatus<T extends Record<string, any>>(rows: T[], now = Date.now
 
 @Injectable()
 export class BiometricDevicesService {
+  private readonly logger = new Logger(BiometricDevicesService.name);
+
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly configService: ConfigService,
@@ -616,11 +618,39 @@ export class BiometricDevicesService {
   }
 
   /**
+   * Commands the terminal took but never answered (its answer lost on the network, or refused by an
+   * error on our side) go back to pending after COMMAND_ANSWER_WAIT_MS, so the terminal gets them
+   * again; after COMMAND_MAX_SENDS unanswered tries they fail, and the employee shows why.
+   */
+  private async resendUnanswered(connection: DataSource, tenantId: string, deviceSn: string): Promise<void> {
+    const waitSeconds = Math.round(COMMAND_ANSWER_WAIT_MS / 1000);
+    const resent = returnedRows(await connection.query(
+      `UPDATE device_commands SET status = 'pending'
+        WHERE tenant_id = $1 AND device_sn = $2 AND status = 'sent' AND send_attempts < $3
+          AND COALESCE(sent_at, created_at) < CURRENT_TIMESTAMP - make_interval(secs => $4)
+        RETURNING id`,
+      [tenantId, deviceSn, COMMAND_MAX_SENDS, waitSeconds],
+    ));
+    const failed = returnedRows(await connection.query(
+      `UPDATE device_commands SET status = 'failed', response_text = 'No answer from the terminal', executed_at = CURRENT_TIMESTAMP
+        WHERE tenant_id = $1 AND device_sn = $2 AND status = 'sent' AND send_attempts >= $3
+          AND COALESCE(sent_at, created_at) < CURRENT_TIMESTAMP - make_interval(secs => $4)
+        RETURNING device_id, user_id`,
+      [tenantId, deviceSn, COMMAND_MAX_SENDS, waitSeconds],
+    ));
+    if (resent.length) this.logger.warn(`Terminal ${deviceSn} did not answer ${resent.length} command(s): sending them again`);
+    for (const row of failed) {
+      if (row.user_id) await this.refreshEmployeeSyncStatus(connection, row.device_id, row.user_id);
+    }
+  }
+
+  /**
    * Gets pending commands for device polling /iclock/getrequest
    */
   async getPendingCommands(tenantId: string, deviceSn: string): Promise<string> {
     const connection = await this.databaseService.getTenantConnectionById(tenantId);
     await this.ensureBiometricTables(connection);
+    await this.resendUnanswered(connection, tenantId, deviceSn);
 
     const commands = await connection.query(`
       SELECT id, cmd_id, command_content FROM device_commands
@@ -645,7 +675,7 @@ export class BiometricDevicesService {
 
     // Mark commands as sent
     await connection.query(
-      `UPDATE device_commands SET status = 'sent' WHERE id = ANY($1::uuid[])`,
+      `UPDATE device_commands SET status = 'sent', sent_at = CURRENT_TIMESTAMP, send_attempts = send_attempts + 1 WHERE id = ANY($1::uuid[])`,
       [commandIds],
     );
     // Live sync queue: these employees are now on their way to the terminal.
@@ -673,17 +703,24 @@ export class BiometricDevicesService {
     const lines = rawBody.split('\n').filter((l) => l.trim().length > 0);
     const answered: Array<{ device_id: string; user_id: string | null }> = [];
 
-    for (const line of lines) {
+    for (const raw of lines) {
+      const line = raw.trim();
       const params: Record<string, string> = {};
       line.split('&').forEach((part) => {
-        const [k, v] = part.split('=');
-        if (k && v !== undefined) params[k.toUpperCase()] = v;
+        const eq = part.indexOf('=');
+        if (eq > 0) params[part.slice(0, eq).trim().toUpperCase()] = part.slice(eq + 1).trim();
       });
 
       const cmdId = params['ID'];
-      const returnCode = parseInt(params['RETURN'] || '-1', 10);
+      const parsedReturn = parseInt(params['RETURN'] || '-1', 10);
+      const returnCode = Number.isFinite(parsedReturn) ? parsedReturn : -1;
 
-      if (cmdId) {
+      // One answer that cannot be read (or fails to save) must not lose the others in the same post.
+      if (!cmdId || !/^\d+$/.test(cmdId)) {
+        if (line) this.logger.warn(`Terminal ${deviceSn}: unreadable command answer "${line.slice(0, 120)}"`);
+        continue;
+      }
+      try {
         const updated = returnedRows(await connection.query(`
           UPDATE device_commands
           SET status = CASE WHEN command_type IN ('CHECK_USERS', 'READ_ENROLLMENTS') AND $2::int >= 0 THEN 'completed' ELSE $1 END,
@@ -709,6 +746,8 @@ export class BiometricDevicesService {
           if (row.user_id) await this.refreshEmployeeSyncStatus(connection, row.device_id, row.user_id);
           answered.push(row);
         }
+      } catch (e) {
+        this.logger.error(`Terminal ${deviceSn}: could not record the answer "${line.slice(0, 120)}": ${(e as Error)?.message ?? e}`);
       }
     }
 

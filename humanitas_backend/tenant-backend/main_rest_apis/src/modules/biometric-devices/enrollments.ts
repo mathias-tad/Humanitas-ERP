@@ -119,3 +119,8 @@ export function effectiveDeviceStatus(
   const seen = d.last_heartbeat_at ? new Date(d.last_heartbeat_at).getTime() : 0;
   return seen && now - seen <= DEVICE_OFFLINE_AFTER_MS ? status : 'Offline';
 }
+
+/** A command the terminal took is sent again when no answer came in this long... */
+export const COMMAND_ANSWER_WAIT_MS = 10 * 60 * 1000;
+/** ...up to this many times in all; then it fails with "No answer from the terminal". */
+export const COMMAND_MAX_SENDS = 3;
