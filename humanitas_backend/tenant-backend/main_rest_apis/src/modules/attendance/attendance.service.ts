@@ -220,6 +220,9 @@ export class AttendanceService {
   processBiometricPunchesBatch(...args: Parameters<AttendanceBiometricService['processBiometricPunchesBatch']>) {
     return this.biometric.processBiometricPunchesBatch(...args);
   }
+  retryPendingPunches(...args: Parameters<AttendanceBiometricService['retryPendingPunches']>) {
+    return this.biometric.retryPendingPunches(...args);
+  }
   importOfflinePunchLogs(...args: Parameters<AttendanceBiometricService['importOfflinePunchLogs']>) {
     return this.biometric.importOfflinePunchLogs(...args);
   }

@@ -330,14 +330,22 @@ exports[`AttendanceService characterization empty database clockIn 1`] = `
       "call": "db.getTenantConnectionById",
     },
     {
+      "params": null,
+      "sql": "SELECT data FROM settings WHERE category = 'general'",
+    },
+    {
+      "params": [
+        "user-1",
+        "2026-11-10",
+        "2026-11-09",
+      ],
+      "sql": "UPDATE attendance_records SET status = 'Incomplete', missed_punch_type = 'missed_out', auto_closed_at = NOW(), auto_close_reason = 'Stale open session auto-closed on next day clock-in', overtime_hours = 0, updated_at = NOW() WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL AND date < $2::date AND NOT (date = $3::date AND is_overnight IS TRUE) RETURNING date",
+    },
+    {
       "params": [
         "user-1",
       ],
-      "sql": "SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL",
-    },
-    {
-      "params": null,
-      "sql": "SELECT data FROM settings WHERE category = 'general'",
+      "sql": "SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL",
     },
     {
       "params": null,
@@ -394,8 +402,16 @@ exports[`AttendanceService characterization empty database clockOut 1`] = `
     {
       "params": [
         "user-1",
+        "2026-11-10",
+        "2026-11-09",
       ],
-      "sql": "SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL ORDER BY actual_in DESC LIMIT 1",
+      "sql": "UPDATE attendance_records SET status = 'Incomplete', missed_punch_type = 'missed_out', auto_closed_at = NOW(), auto_close_reason = 'Stale open session auto-closed on next day clock-in', overtime_hours = 0, updated_at = NOW() WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL AND date < $2::date AND NOT (date = $3::date AND is_overnight IS TRUE) RETURNING date",
+    },
+    {
+      "params": [
+        "user-1",
+      ],
+      "sql": "SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL ORDER BY actual_in DESC LIMIT 1",
     },
   ],
   "outcome": {
@@ -3581,10 +3597,22 @@ exports[`AttendanceService characterization populated database clockIn 1`] = `
       "call": "db.getTenantConnectionById",
     },
     {
+      "params": null,
+      "sql": "SELECT data FROM settings WHERE category = 'general'",
+    },
+    {
+      "params": [
+        "user-1",
+        "2026-11-10",
+        "2026-11-09",
+      ],
+      "sql": "UPDATE attendance_records SET status = 'Incomplete', missed_punch_type = 'missed_out', auto_closed_at = NOW(), auto_close_reason = 'Stale open session auto-closed on next day clock-in', overtime_hours = 0, updated_at = NOW() WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL AND date < $2::date AND NOT (date = $3::date AND is_overnight IS TRUE) RETURNING date",
+    },
+    {
       "params": [
         "user-1",
       ],
-      "sql": "SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL",
+      "sql": "SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL",
     },
   ],
   "outcome": {
@@ -3610,8 +3638,16 @@ exports[`AttendanceService characterization populated database clockOut 1`] = `
     {
       "params": [
         "user-1",
+        "2026-11-10",
+        "2026-11-09",
       ],
-      "sql": "SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL ORDER BY actual_in DESC LIMIT 1",
+      "sql": "UPDATE attendance_records SET status = 'Incomplete', missed_punch_type = 'missed_out', auto_closed_at = NOW(), auto_close_reason = 'Stale open session auto-closed on next day clock-in', overtime_hours = 0, updated_at = NOW() WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL AND date < $2::date AND NOT (date = $3::date AND is_overnight IS TRUE) RETURNING date",
+    },
+    {
+      "params": [
+        "user-1",
+      ],
+      "sql": "SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL ORDER BY actual_in DESC LIMIT 1",
     },
     {
       "params": [
@@ -9365,8 +9401,16 @@ exports[`AttendanceService characterization populated database secureClockOut 1`
     {
       "params": [
         "user-1",
+        "2026-11-10",
+        "2026-11-09",
       ],
-      "sql": "SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL ORDER BY actual_in DESC LIMIT 1",
+      "sql": "UPDATE attendance_records SET status = 'Incomplete', missed_punch_type = 'missed_out', auto_closed_at = NOW(), auto_close_reason = 'Stale open session auto-closed on next day clock-in', overtime_hours = 0, updated_at = NOW() WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL AND date < $2::date AND NOT (date = $3::date AND is_overnight IS TRUE) RETURNING date",
+    },
+    {
+      "params": [
+        "user-1",
+      ],
+      "sql": "SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL ORDER BY actual_in DESC LIMIT 1",
     },
     {
       "params": [

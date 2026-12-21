@@ -34,6 +34,26 @@ export class AttendanceScheduler {
         }
     }
 
+    // Terminal punches whose processing failed (left pending) are processed again.
+    // Runs every 5 minutes
+    @Cron(CronExpression.EVERY_5_MINUTES)
+    async retryPendingPunches() {
+        if (process.env.ENABLE_CRON !== 'true') return;
+        try {
+            const tenants = await this.databaseService.getAllTenants();
+            for (const tenant of tenants ?? []) {
+                try {
+                    const r = await this.attendanceService.retryPendingPunches(tenant.id);
+                    if (r.retried) this.logger.log(`[Cron] ${tenant.slug}: ${r.done} of ${r.retried} pending terminal punch(es) processed`);
+                } catch (e: unknown) {
+                    this.logger.error(`[Cron] Pending punch retry failed for ${tenant.slug}: ${errorMessage(e)}`);
+                }
+            }
+        } catch (error: unknown) {
+            this.logger.error(`[Cron] Error in pending punch retry: ${errorMessage(error)}`);
+        }
+    }
+
     // Cron job to trigger urgent missed clock-in ringing alarm during grace period
     // Runs every minute
     @Cron(CronExpression.EVERY_MINUTE)

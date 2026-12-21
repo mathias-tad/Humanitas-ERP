@@ -1,3 +1,4 @@
+import { punchGuardWait } from './punch-guard';
 import {
   Injectable,
   NotFoundException,
@@ -528,6 +529,25 @@ export class AttendanceClockService {
   }
 
 
+  /**
+   * Sessions of earlier days with a clock-in and no clock-out are closed as missed clock-outs
+   * (status Incomplete, no overtime), the employee asks for a correction for that day. An overnight
+   * session of yesterday stays open (it ends this morning). Returns the dates closed.
+   */
+  private async closeStaleSessions(connection: { query: (sql: string, params?: unknown[]) => Promise<any> }, userId: string, today: string): Promise<string[]> {
+    const yesterday = new Date(new Date(`${today}T00:00:00Z`).getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const rows = await connection.query(
+      `UPDATE attendance_records
+          SET status = 'Incomplete', missed_punch_type = 'missed_out', auto_closed_at = NOW(),
+              auto_close_reason = 'Stale open session auto-closed on next day clock-in', overtime_hours = 0, updated_at = NOW()
+        WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL
+          AND date < $2::date AND NOT (date = $3::date AND is_overnight IS TRUE)
+        RETURNING date`,
+      [userId, today, yesterday],
+    );
+    return (Array.isArray(rows) ? rows : []).map((r: any) => String(r.date instanceof Date ? r.date.toISOString().slice(0, 10) : r.date).slice(0, 10));
+  }
+
   async clockIn(
     tenantId: string,
     userId: string,
@@ -537,10 +557,19 @@ export class AttendanceClockService {
     const connection =
       await this.databaseService.getTenantConnectionById(tenantId);
 
+    // Get company timezone and current time
+    const timezone = await getCompanyTimezone(connection);
+    const { now, today, currentMinutes } =
+      getCurrentTimeInTimezone(timezone);
+
+    // A session left open on an earlier day (forgot to clock out) is closed as a missed clock-out,
+    // as the terminal does on the next day's punch, so it never blocks clocking in today.
+    await this.closeStaleSessions(connection, userId, today);
+
     // Check for any open session (Clock-In without Clock-Out)
     // This prevents consecutive Clock-Ins even across different days
     const openSessions = await connection.query(
-      `SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL`,
+      `SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL`,
       [userId],
     );
 
@@ -549,11 +578,6 @@ export class AttendanceClockService {
         'You are already clocked in. Please clock out first.',
       );
     }
-
-    // Get company timezone and current time
-    const timezone = await getCompanyTimezone(connection);
-    const { now, today, currentMinutes } =
-      getCurrentTimeInTimezone(timezone);
 
     console.log(
       `[ClockIn] Using timezone: ${timezone}, today: ${today}, currentMinutes: ${currentMinutes} `,
@@ -724,17 +748,33 @@ export class AttendanceClockService {
     const timezone = await getCompanyTimezone(connection);
     const { now, today } = getCurrentTimeInTimezone(timezone);
 
+    // A session left open on an earlier day is closed as a missed clock-out first: clocking out
+    // today must never close yesterday's session with a day of extra hours.
+    const closed = await this.closeStaleSessions(connection, userId, today);
+
     // Find the LAST open session (latest actual_in with null actual_out)
     const openSessions = await connection.query(
-      `SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL ORDER BY actual_in DESC LIMIT 1`,
+      `SELECT * FROM attendance_records WHERE user_id = $1 AND actual_in IS NOT NULL AND actual_out IS NULL AND auto_closed_at IS NULL ORDER BY actual_in DESC LIMIT 1`,
       [userId],
     );
 
     if (!openSessions || openSessions.length === 0) {
-      throw new BadRequestException('You are not clocked in.');
+      throw new BadRequestException(
+        closed.length
+          ? `You are not clocked in today. Your session of ${closed[0]} had no clock-out and was closed; ask for a correction for that day.`
+          : 'You are not clocked in.',
+      );
     }
 
     const attendance = openSessions[0];
+    // Double-punch guard: a scan right after clocking in (QR scanned twice, button tapped twice)
+    // must not clock the person out in the same minute.
+    const wait = punchGuardWait(attendance.actual_in, now);
+    if (wait) {
+      throw new BadRequestException(
+        `You clocked in less than 5 minutes ago. You can clock out in ${wait.minutes > 0 ? `${wait.minutes} min ` : ''}${wait.seconds} s.`,
+      );
+    }
     let status = attendance.status;
 
     // Check for early leave

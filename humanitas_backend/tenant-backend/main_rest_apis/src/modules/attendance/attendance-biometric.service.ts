@@ -1,4 +1,5 @@
 import { errorMessage } from '../../common/errors';
+import { PUNCH_GUARD_MS } from './punch-guard';
 import type { DataSource } from 'typeorm';
 import {
   Injectable,
@@ -15,6 +16,14 @@ import {
 } from './attendance.helpers';
 
 /** Biometric punches (live, batch and offline import) and reconciliation overtime. */
+/** A terminal punch that failed before it reached biometric_punch_logs: nothing keeps it but the terminal. */
+export class PunchNotLoggedError extends Error {
+  constructor(cause: unknown) {
+    super(`Punch not logged: ${errorMessage(cause)}`);
+    this.name = 'PunchNotLoggedError';
+  }
+}
+
 @Injectable()
 export class AttendanceBiometricService {
   constructor(
@@ -57,16 +66,27 @@ export class AttendanceBiometricService {
       isOfflineSync = false,
     } = punchData;
 
-    // 1. Natural Key Idempotency: skip if exact punch already recorded
-    const existingPunch = await connection.query(`
+    // 1. Natural Key Idempotency: skip if exact punch already recorded.
+    //    Until the punch is in biometric_punch_logs a failure must reach the terminal (it then keeps the
+    //    punch and sends it again when we answer, e.g. after the database or server is back); after
+    //    that, retryPendingPunches finishes it. See PunchNotLoggedError.
+    let existingPunch: any[];
+    try {
+      existingPunch = await connection.query(`
       SELECT id, status FROM biometric_punch_logs
       WHERE COALESCE(device_serial_number, 'MANUAL') = COALESCE($1, 'MANUAL')
         AND pin = $2
         AND punch_time = $3
       LIMIT 1
     `, [deviceSerialNumber, pin, punchTime]);
+    } catch (err) {
+      throw new PunchNotLoggedError(err);
+    }
 
-    if (existingPunch && existingPunch.length > 0) {
+    // A punch still 'pending' was logged but its processing failed (retryPendingPunches sends it
+    // here again): finish it on the same log row. Any other status means it is done.
+    const retrying = existingPunch && existingPunch.length > 0 && existingPunch[0].status === 'pending';
+    if (existingPunch && existingPunch.length > 0 && !retrying) {
       return {
         status: 'duplicate_skipped',
         logId: existingPunch[0].id,
@@ -75,35 +95,50 @@ export class AttendanceBiometricService {
     }
 
     // 2. Insert into biometric_punch_logs (Tier 1 Raw Ledger)
-    const logInsert = await connection.query(`
-      INSERT INTO biometric_punch_logs (
-        tenant_id, company_id, branch_id, device_id, device_serial_number,
-        pin, user_id, punch_time, punch_type, verify_method, status, raw_payload, is_offline_sync
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'auto', $9, 'pending', $10, $11)
-      RETURNING id
-    `, [tenantId, companyId, branchId, deviceId, deviceSerialNumber, pin, userId, punchTime, verifyMethod, rawPayload, isOfflineSync]);
-    const logId = logInsert[0].id;
+    let logId: string;
+    if (retrying) {
+      logId = existingPunch[0].id;
+    } else {
+      let logInsert: any[];
+      try {
+        logInsert = await connection.query(`
+        INSERT INTO biometric_punch_logs (
+          tenant_id, company_id, branch_id, device_id, device_serial_number,
+          pin, user_id, punch_time, punch_type, verify_method, status, raw_payload, is_offline_sync
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'auto', $9, 'pending', $10, $11)
+        RETURNING id
+      `, [tenantId, companyId, branchId, deviceId, deviceSerialNumber, pin, userId, punchTime, verifyMethod, rawPayload, isOfflineSync]);
+      } catch (err) {
+        throw new PunchNotLoggedError(err);
+      }
+      logId = logInsert[0].id;
+    }
 
-    // 3. 5-Minute Auto-Debounce Check (based on hardware punch_time)
+    // 3. Double-punch guard (PUNCH_GUARD_MS, on the terminal's punch_time): a punch within 5 minutes of
+    //    one already counted, before or after it (punches synced late can arrive out of order), is a
+    //    duplicate. Only the punch that counted stays: a double scan never clocks in and out at once.
+    const guardSeconds = Math.round(PUNCH_GUARD_MS / 1000);
     const previousPunches = await connection.query(`
       SELECT id, punch_time FROM biometric_punch_logs
       WHERE user_id = $1 AND id != $2 AND status = 'processed'
+        AND punch_time > $3::timestamptz - make_interval(secs => $4)
+        AND punch_time < $3::timestamptz + make_interval(secs => $4)
       ORDER BY punch_time DESC LIMIT 1
-    `, [userId, logId]);
+    `, [userId, logId, punchTime, guardSeconds]);
 
     if (previousPunches && previousPunches.length > 0) {
       const prevPunchTime = new Date(previousPunches[0].punch_time).getTime();
       const currentPunchTime = new Date(punchTime).getTime();
-      const diffMs = currentPunchTime - prevPunchTime;
+      const diffMs = Math.abs(currentPunchTime - prevPunchTime);
 
-      if (diffMs >= 0 && diffMs < 5 * 60 * 1000) { // < 5 minutes
+      if (diffMs < PUNCH_GUARD_MS) {
         await connection.query(`
           UPDATE biometric_punch_logs SET status = 'debounced_duplicate' WHERE id = $1
         `, [logId]);
         return {
           status: 'debounced',
           logId,
-          message: 'Ignored duplicate punch within 5-minute cooldown window.',
+          message: 'Ignored: another punch was counted less than 5 minutes before or after it.',
         };
       }
     }
@@ -494,6 +529,37 @@ export class AttendanceBiometricService {
 
 
   // ============ CHRONOLOGICAL BATCH PUNCH PROCESSING ============
+  /**
+   * Punches logged from a terminal whose processing failed (left 'pending' in biometric_punch_logs,
+   * e.g. by a database error) are processed again, oldest first. Returns how many were finished.
+   */
+  async retryPendingPunches(tenantId: string, olderThanMinutes = 2, limit = 200): Promise<{ retried: number; done: number }> {
+    const connection = await this.databaseService.getTenantConnectionById(tenantId);
+    const rows = await connection.query(`
+      SELECT id, user_id, pin, device_id, device_serial_number, punch_time, verify_method, raw_payload,
+             company_id, branch_id, is_offline_sync
+        FROM biometric_punch_logs
+       WHERE status = 'pending' AND user_id IS NOT NULL
+         AND created_at < NOW() - make_interval(mins => $1)
+       ORDER BY punch_time ASC
+       LIMIT $2
+    `, [olderThanMinutes, limit]);
+    let done = 0;
+    for (const r of rows ?? []) {
+      try {
+        await this.processBiometricPunch(tenantId, {
+          userId: r.user_id, pin: r.pin, deviceId: r.device_id ?? undefined, deviceSerialNumber: r.device_serial_number ?? undefined,
+          punchTime: new Date(r.punch_time), verifyMethod: r.verify_method ?? undefined, rawPayload: r.raw_payload ?? undefined,
+          companyId: r.company_id ?? undefined, branchId: r.branch_id ?? undefined, isOfflineSync: true,
+        });
+        done++;
+      } catch (err: unknown) {
+        console.error(`Retry of punch ${r.id} failed: ${errorMessage(err)}`);
+      }
+    }
+    return { retried: (rows ?? []).length, done };
+  }
+
   async processBiometricPunchesBatch(
     tenantId: string,
     punches: Array<{
@@ -517,6 +583,8 @@ export class AttendanceBiometricService {
       duplicatesSkipped: 0,
       errors: 0,
     };
+
+    let notLogged = 0;
 
     // 1. Group punches per user
     const userGroups = new Map<string, typeof punches>();
@@ -546,10 +614,16 @@ export class AttendanceBiometricService {
         } catch (err: unknown) {
           console.error(`Batch punch processing error for user ${userId}: ${errorMessage(err)}`);
           summary.errors++;
+          if (err instanceof PunchNotLoggedError) notLogged++;
         }
       }
     }
 
+    // A punch we could not even log would be lost if the terminal got "OK": fail the upload so the
+    // terminal keeps its punches and sends them again (the ones already logged are skipped then).
+    if (notLogged > 0) {
+      throw new Error(`${notLogged} punch(es) could not be logged; the terminal will send them again`);
+    }
     return summary;
   }
 
