@@ -56,7 +56,7 @@ function PrintShell({ back, loading, error, children }: { back: string; loading:
       </div>
       {loading && <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}
       {error && <div className="p-6 text-sm text-destructive">{error}</div>}
-      <div className="mx-auto max-w-[210mm] bg-white p-[10mm] shadow print:p-0 print:shadow-none">{children}</div>
+      <div className="print-document mx-auto max-w-[210mm] bg-white p-[10mm] shadow print:p-0 print:shadow-none">{children}</div>
     </div>
   );
 }

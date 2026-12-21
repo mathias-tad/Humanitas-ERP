@@ -388,7 +388,18 @@ export default function AccountingReportsPage() {
                           className="erp-table-row cursor-pointer"
                           onClick={() => openPartnerGl(r.partner_id)}
                         >
-                          <TableCell className="font-medium">{r.partner_name}</TableCell>
+                          <TableCell className="font-medium">
+                            {r.partner_name}
+                            {r.partner_id && (
+                              <Link
+                                to={`/accounting/statements/${r.partner_id}?kind=${partnerKind}&to=${asOf}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="ml-2 text-xs font-normal text-primary hover:underline"
+                              >
+                                Statement
+                              </Link>
+                            )}
+                          </TableCell>
                           <TableCell className="text-right font-medium tabular-nums">{formatEtb(r.balance)}</TableCell>
                         </TableRow>
                       ))}

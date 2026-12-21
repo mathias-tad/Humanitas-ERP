@@ -1,0 +1,32 @@
+<h2>Payment reminder</h2>
+<p>Dear {{customerName}},</p>
+<p>{{message}}</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px">
+  <thead>
+    <tr>
+      <th style="text-align:left;border-bottom:1px solid #ddd;padding:6px">Invoice</th>
+      <th style="text-align:left;border-bottom:1px solid #ddd;padding:6px">Date</th>
+      <th style="text-align:left;border-bottom:1px solid #ddd;padding:6px">Due</th>
+      <th style="text-align:right;border-bottom:1px solid #ddd;padding:6px">Days overdue</th>
+      <th style="text-align:right;border-bottom:1px solid #ddd;padding:6px">Amount due</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{#each invoices}}
+    <tr>
+      <td style="padding:6px;border-bottom:1px solid #eee">{{name}}</td>
+      <td style="padding:6px;border-bottom:1px solid #eee">{{date}}</td>
+      <td style="padding:6px;border-bottom:1px solid #eee">{{dueDate}}</td>
+      <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">{{daysOverdue}}</td>
+      <td style="padding:6px;border-bottom:1px solid #eee;text-align:right">{{open}}</td>
+    </tr>
+    {{/each}}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="4" style="padding:6px;text-align:right;font-weight:bold">Total overdue</td>
+      <td style="padding:6px;text-align:right;font-weight:bold">{{total}}</td>
+    </tr>
+  </tfoot>
+</table>
+<p>Kind regards,<br>{{companyName}}</p>

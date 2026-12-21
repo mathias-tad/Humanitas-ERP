@@ -66,6 +66,8 @@ export class NotificationEmailService {
     fromName: string; fromEmail: string;
     logoUrl?: string; companyName: string;
     appUrl: string;
+    /** A mail server was set for the tenant or the platform (not only the built-in default). */
+    configured: boolean;
   }> {
     try {
       const tenant = await this.tenantRepository.findOne({ where: { slug: tenantSlug } });
@@ -89,6 +91,7 @@ export class NotificationEmailService {
             logoUrl: settingsMap['company_logo_url'],
             companyName: settingsMap['company_name'] || 'Humanitas',
             appUrl: settingsMap['app_url'] || process.env.APP_URL || 'https://app.humanitas.io',
+            configured: true,
           };
         }
       }
@@ -106,15 +109,28 @@ export class NotificationEmailService {
       logoUrl: process.env.COMPANY_LOGO_URL,
       companyName: process.env.COMPANY_NAME || 'Humanitas',
       appUrl: process.env.APP_URL || 'https://app.humanitas.io',
+      configured: !!(process.env.SMTP_HOST || process.env.SMTP_USER),
     };
   }
 
   async sendEmail(options: SendEmailOptions): Promise<void> {
+    await this.sendEmailChecked(options);
+  }
+
+  /**
+   * Sends an email and says whether it went out (and why not), for sends a person asked for and
+   * must see the result of (a payment reminder). Never throws.
+   */
+  async sendEmailChecked(options: SendEmailOptions): Promise<{ sent: boolean; reason?: string }> {
     const settings = await this.getTenantEmailSettings(options.tenantSlug);
 
     if (!settings.user && !settings.host) {
       this.logger.warn(`Email not configured for tenant ${options.tenantSlug} — skipping email send`);
-      return;
+      return { sent: false, reason: 'Email is not set up: add the mail server in Settings' };
+    }
+    if (!settings.configured) {
+      this.logger.warn(`Email not configured for tenant ${options.tenantSlug} — skipping email send`);
+      return { sent: false, reason: 'Email is not set up: add the mail server in Settings' };
     }
 
     try {
@@ -171,9 +187,11 @@ export class NotificationEmailService {
       });
 
       this.logger.log(`Email sent to ${options.to} (template: ${options.templateName})`);
+      return { sent: true };
     } catch (err: unknown) {
       this.logger.error(`Failed to send email to ${options.to}: ${errorMessage(err)}`);
       // Don't throw — email failure should never break main flow
+      return { sent: false, reason: `The mail server refused it: ${errorMessage(err)}`.slice(0, 300) };
     }
   }
 

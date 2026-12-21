@@ -30,6 +30,8 @@ export const ACCOUNTING_PERMISSIONS = {
   manage_tax: 'manage_tax_declarations',
   /** File a declaration (freeze it, post the VAT settlement) and set a filed one back to draft. */
   file_tax: 'file_tax_declarations',
+  /** Payment follow-up of overdue customers: send reminders, log letters and calls, set the levels. */
+  manage_followups: 'manage_payment_followups',
 } as const;
 
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];

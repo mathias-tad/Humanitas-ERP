@@ -22,6 +22,7 @@ export const PAGE_KEYWORDS: Record<string, string> = {
   '/accounting/entries': 'journal voucher',
   '/accounting/assets': 'depreciation asset register',
   '/accounting/tax-declarations': 'vat return withholding mor declaration tax payable',
+  '/accounting/receivables': 'aged receivables payables overdue customers vendors statement follow-up dunning reminder',
   '/accounting/bank': 'bank statement reconcile',
   '/payroll/dashboard': 'payslip salary payroll run pension tax',
   '/leave': 'annual leave vacation time off',

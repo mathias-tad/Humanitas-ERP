@@ -210,6 +210,8 @@ const BankReconciliationPage = lazy(() => import("./pages/accounting/BankReconci
 const BankStatementPage = lazy(() => import("./pages/accounting/BankStatementPage"));
 const FixedAssetsPage = lazy(() => import("./pages/accounting/FixedAssetsPage"));
 const TaxDeclarationsPage = lazy(() => import("./pages/accounting/TaxDeclarationsPage"));
+const ReceivablesPage = lazy(() => import("./pages/accounting/ReceivablesPage"));
+const PartnerStatementPage = lazy(() => import("./pages/accounting/PartnerStatementPage"));
 const FixedAssetPage = lazy(() => import("./pages/accounting/FixedAssetPage"));
 const VendorBillsPage = lazy(() => import("./pages/invoicing/VendorBillsPage"));
 const VendorBillPage = lazy(() => import("./pages/invoicing/VendorBillPage"));
@@ -860,6 +862,8 @@ function AppRoutes() {
         <Route path="/accounting/bank" element={<PermissionRoute module="accounting" permission="view_accounting"><BankReconciliationPage /></PermissionRoute>} />
         <Route path="/accounting/bank/statements/:id" element={<PermissionRoute module="accounting" permission="view_accounting"><BankStatementPage /></PermissionRoute>} />
         <Route path="/accounting/tax-declarations" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><TaxDeclarationsPage /></PermissionRoute>} />
+        <Route path="/accounting/receivables" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><ReceivablesPage /></PermissionRoute>} />
+        <Route path="/accounting/statements/:partnerId" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><PartnerStatementPage /></PermissionRoute>} />
         <Route path="/accounting/assets" element={<PermissionRoute module="accounting" permission="view_accounting"><FixedAssetsPage /></PermissionRoute>} />
         <Route path="/accounting/assets/:id" element={<PermissionRoute module="accounting" permission="view_accounting"><FixedAssetPage /></PermissionRoute>} />
         <Route path="/accounting/*" element={<ComingSoonModulePage moduleKey="accounting" />} />

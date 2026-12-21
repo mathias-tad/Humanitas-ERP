@@ -54,7 +54,7 @@ export default function TransferPrintPage() {
       </div>
       {q.isLoading && <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}
       {q.isError && <div className="p-6 text-sm text-destructive">{errorMessage(q.error)}</div>}
-      <div className="mx-auto max-w-[210mm] bg-white p-[10mm] shadow print:p-0 print:shadow-none">
+      <div className="print-document mx-auto max-w-[210mm] bg-white p-[10mm] shadow print:p-0 print:shadow-none">
         {q.data && doc === 'delivery' && <DeliverySlip data={q.data} />}
         {q.data && doc === 'picking' && <PickingList data={q.data} />}
         {q.data && doc === 'packing' && <PackingSlip data={q.data} />}

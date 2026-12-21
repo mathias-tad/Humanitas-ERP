@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 104 | 42 | 62 | 40% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 105 | 46 | 59 | 44% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1572** | **862** | **710** | **55%** |
+| **TOTAL** | **1573** | **866** | **707** | **55%** |
 
 ---
 
@@ -719,13 +719,14 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Consolidated Balance Sheet, P&L, and Trial Balance across subsidiaries or branch entities.
 - [ ] **Accounts Receivable (AR) & Credit Management**:
   - [x] Customer balances report as of date with drilldown to General Ledger (web + mobile).
-  - [ ] Customer statement generation and payment matching.
-  - [ ] Aged Receivables Analysis (Current, 1-30, 31-60, 61-90, 90+ days).
-  - [ ] Automated dunning letters and overdue payment reminders.
+  - [x] Customer and vendor statements for any period: opening balance, invoices, credit notes, payments and refunds with the running balance, closing balance, ageing and overdue documents; printable as a statement or a reminder letter; opened from the aged report, partner balances or follow-up (web + mobile).
+  - [x] Aged Receivables Analysis as of any date (Not due, 1-30, 31-60, 61-90, 90+ days), credits shown apart, oldest overdue days, checked against the receivable account per customer with the difference flagged; CSV (web + mobile).
+  - [x] Dunning: follow-up levels (days overdue, action, message; Friendly reminder, Second reminder, Call, Final notice by default), the customers due for a follow-up, email reminders with the open documents, reminder letters, calls and notes logged with who did it and when; a reminder that could not be sent is logged with the reason. Reminders go out only when a person sends them (web + mobile).
 - [ ] **Accounts Payable (AP) & Disbursement**:
   - [x] Vendor balances report as of date with drilldown to General Ledger (web + mobile).
   - [ ] Invoice payment scheduling and partial payment allocation.
-  - [ ] Aged Payables Analysis and cash outflow forecast.
+  - [x] Aged Payables Analysis as of any date, checked against the payable account per vendor; vendor statements (web + mobile).
+  - [ ] Cash outflow forecast from bill due dates.
 - [ ] **Bank & Cash Management**:
   - [x] Bank, cash and mobile-money journals, each with its own account.
   - [ ] Petty cash registers and clearing accounts.

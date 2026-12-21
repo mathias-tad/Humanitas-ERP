@@ -61,6 +61,25 @@ describe('NotificationEmailService', () => {
     ).resolves.not.toThrow();
   });
 
+  it('says when an email a person asked for was not sent, and why', async () => {
+    mockTenantRepo.findOne.mockResolvedValue(null);
+    const saved = { host: process.env.SMTP_HOST, user: process.env.SMTP_USER };
+    delete process.env.SMTP_HOST;
+    delete process.env.SMTP_USER;
+    try {
+      await expect(service.sendEmailChecked({ tenantSlug: 'test-tenant', to: 'a@example.com', subject: 'S', templateName: 'payment-reminder', context: {} }))
+        .resolves.toEqual({ sent: false, reason: 'Email is not set up: add the mail server in Settings' });
+      process.env.SMTP_HOST = 'smtp.example.com';
+      await expect(service.sendEmailChecked({
+        tenantSlug: 'test-tenant', to: 'a@example.com', subject: 'Payment reminder', templateName: 'payment-reminder',
+        context: { customerName: 'Abebe', companyName: 'Acme', message: 'Please pay.', invoices: [{ name: 'INV/1', open: '10.00' }], total: '10.00' },
+      })).resolves.toEqual({ sent: true });
+    } finally {
+      if (saved.host === undefined) delete process.env.SMTP_HOST; else process.env.SMTP_HOST = saved.host;
+      if (saved.user === undefined) delete process.env.SMTP_USER; else process.env.SMTP_USER = saved.user;
+    }
+  });
+
   it('getTenantEmailSettings falls back to env when tenant not found', async () => {
     mockTenantRepo.findOne.mockResolvedValue(null);
     const settings = await (service as any).getTenantEmailSettings('test');

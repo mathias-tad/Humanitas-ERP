@@ -4,10 +4,12 @@ import '../../../core/providers/providers.dart';
 import '../models/accounting_models.dart';
 import '../models/bank_models.dart';
 import '../models/fixed_asset_models.dart';
+import '../models/receivables_models.dart';
 import '../models/tax_declaration_models.dart';
 import '../repositories/accounting_repository.dart';
 import '../repositories/bank_repository.dart';
 import '../repositories/fixed_assets_repository.dart';
+import '../repositories/receivables_repository.dart';
 import '../repositories/tax_declarations_repository.dart';
 
 final accountingRepositoryProvider = Provider<AccountingRepository>((ref) {
@@ -92,4 +94,18 @@ final withholdingReturnProvider = FutureProvider.autoDispose.family<WithholdingV
 
 final taxDocumentsProvider = FutureProvider.autoDispose.family<List<TaxDocument>, ({String key, String from, String to})>(
   (ref, p) => ref.watch(taxDeclarationsRepositoryProvider).documents(p.key, p.from, p.to),
+);
+
+final receivablesRepositoryProvider = Provider<ReceivablesRepository>((ref) => ReceivablesRepository(ref.watch(apiClientProvider)));
+
+final agedBalancesProvider = FutureProvider.autoDispose.family<AgedReport, ({String kind, String asOf})>(
+  (ref, p) => ref.watch(receivablesRepositoryProvider).aged(p.kind, p.asOf),
+);
+
+final partnerStatementProvider = FutureProvider.autoDispose.family<PartnerStatement, ({String partnerId, String kind, String from, String to})>(
+  (ref, p) => ref.watch(receivablesRepositoryProvider).statement(p.partnerId, p.kind, p.from, p.to),
+);
+
+final followupsProvider = FutureProvider.autoDispose.family<FollowupList, bool>(
+  (ref, onlyDue) => ref.watch(receivablesRepositoryProvider).followups(onlyDue: onlyDue),
 );

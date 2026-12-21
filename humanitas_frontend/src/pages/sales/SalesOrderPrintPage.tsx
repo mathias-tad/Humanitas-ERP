@@ -35,7 +35,7 @@ export default function SalesOrderPrintPage() {
       </div>
       {q.isLoading && <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}
       {q.isError && <div className="p-6 text-sm text-destructive">{errorMessage(q.error)}</div>}
-      <div className="mx-auto max-w-[210mm] bg-white p-[10mm] shadow print:p-0 print:shadow-none">
+      <div className="print-document mx-auto max-w-[210mm] bg-white p-[10mm] shadow print:p-0 print:shadow-none">
         {q.data && <SalesDocument data={q.data} />}
       </div>
     </div>

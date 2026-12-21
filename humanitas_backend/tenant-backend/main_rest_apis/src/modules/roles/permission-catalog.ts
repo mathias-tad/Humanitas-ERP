@@ -548,6 +548,7 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "dispose_fixed_assets", label: "Fixed Assets: Sell or Scrap (Disposal)", group: "Accounting", module: "accounting" },
   { id: "manage_tax_declarations", label: "Tax Declarations: Prepare VAT and Withholding Returns", group: "Accounting", module: "accounting" },
   { id: "file_tax_declarations", label: "Tax Declarations: File, Settle VAT, Set Back to Draft", group: "Accounting", module: "accounting" },
+  { id: "manage_payment_followups", label: "Payment Follow-up: Send Reminders, Log Letters and Calls, Set Levels", group: "Accounting", module: "accounting" },
   { id: "run_accounting_sync", label: "Post Documents from Other Modules Now", group: "Accounting", module: "accounting" },
   // Withholding Tax Certificates
   { id: "view_withholding_certificates", label: "View Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },
