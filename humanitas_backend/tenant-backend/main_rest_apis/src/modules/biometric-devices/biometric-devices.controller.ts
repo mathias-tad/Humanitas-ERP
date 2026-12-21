@@ -9,6 +9,7 @@ import {
     Req,
     UseGuards,
     BadRequestException,
+    ParseUUIDPipe,
 } from '@nestjs/common';
 import { BiometricDevicesService } from './biometric-devices.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -17,7 +18,7 @@ import { ModuleSubscriptionGuard, RequireModule } from '../auth/guards/module-su
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 
 import { DeviceConnectorService } from './device-connector.service';
-import { CreateDeviceDto, UpdateDeviceDto } from './dto/device.dto';
+import { CreateDeviceDto, ShareTemplatesDto, UpdateDeviceDto } from './dto/device.dto';
 import type { AuthenticatedRequest } from '../../common/types/authenticated-request';
 
 @Controller('biometric-devices')
@@ -48,6 +49,13 @@ export class BiometricDevicesController {
     async getPendingDevices(@Req() req: AuthenticatedRequest) {
         const tenantId = req.user.tenantId;
         return this.biometricDevicesService.getPendingDevices(tenantId);
+    }
+
+    /** Send an employee's fingerprints, faces and palms to terminals: their branch's by default, or the ones chosen. */
+    @Post('users/:userId/templates/share')
+    @RequirePermissions('sync_devices', 'manage_devices')
+    async shareUserTemplates(@Req() req: AuthenticatedRequest, @Param('userId', ParseUUIDPipe) userId: string, @Body() dto: ShareTemplatesDto) {
+        return this.biometricDevicesService.shareUserTemplates(req.user.tenantId, userId, dto?.deviceIds ?? null);
     }
 
     @Get('users/:userId/biometric-status')

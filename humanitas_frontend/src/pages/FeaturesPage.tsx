@@ -342,6 +342,8 @@ export default function FeaturesPage() {
                 "Live sync queue per device (websocket): Waiting, Sent, On device or Failed with the device's reason, and Retry failed",
                 "Employees deleted on a device are found (on reconnect, every 6 hours or Check device) and sent again automatically",
                 "Employee page Biometrics section: Biometric ID and fingerprint, palm, face and card registration",
+                "Enroll once, punch on every terminal: fingerprints, face and palm shared to the branch's terminals, or sent to other branches by an administrator",
+                "Each terminal gets only what it can store (fingerprint, face, palm and their versions), as it reports or as an administrator sets",
                 "ZKTeco access-control terminals (Security PUSH 3.x): registry, configuration download and real-time access events as punches",
                 "Port 80 ADMS support with tenant-specific domain routing",
                 "Live device heartbeat telemetry & online/offline status monitoring",

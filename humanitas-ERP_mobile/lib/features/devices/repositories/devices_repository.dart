@@ -64,6 +64,11 @@ class DevicesRepository {
     return (res.data as Map<String, dynamic>?) ?? {};
   }
 
+  /// What the terminal takes (fingerprint / face / palm); null = as the terminal reports it.
+  Future<void> setBioKinds(String id, List<String>? kinds) async {
+    await _apiClient.dio.patch('/biometric-devices/$id', data: {'bio_kinds': kinds});
+  }
+
   /// Permanently deletes a device record.
   Future<void> deleteDevice(String id) async {
     await _apiClient.dio.delete(ApiConstants.biometricDeviceDelete(id));

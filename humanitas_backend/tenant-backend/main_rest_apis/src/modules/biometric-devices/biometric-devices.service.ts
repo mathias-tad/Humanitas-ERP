@@ -6,9 +6,9 @@ import { DatabaseService } from '../database/database.service';
 import { BiometricDevicesGateway } from './biometric-devices.gateway';
 import {
   ALL_DAY_TIMEZONE_COMMAND, CHECK_USERS_COMMAND, USER_CHECK_INTERVAL_MS, USER_CHECK_MIN_GAP_MS, checkAnswerComplete, missingFromDevice,
-  summarizeSyncQueue, userCheckState,
+  deviceReturnReason, summarizeSyncQueue, userCheckState,
 } from './sync-queue';
-import { COMMAND_ANSWER_WAIT_MS, COMMAND_MAX_SENDS, READ_ENROLLMENTS_COMMAND, effectiveDeviceStatus } from './enrollments';
+import { BioSupport, COMMAND_ANSWER_WAIT_MS, COMMAND_MAX_SENDS, READ_ENROLLMENTS_COMMAND, READ_INFO_COMMAND, effectiveDeviceStatus, parseBioSupport, templateCommand, terminalKinds, terminalTakes } from './enrollments';
 
 /**
  * Rows of an UPDATE/DELETE ... RETURNING. TypeORM's Postgres driver answers those with
@@ -216,6 +216,15 @@ export class BiometricDevicesService {
       'location', 'timezone', 'auth_method', 'auth_credentials',
       'is_active', 'sync_enabled', 'sync_interval_minutes',
     ];
+    // What the terminal takes, chosen by an administrator (null = as the terminal reports it).
+    let kindsChanged = false;
+    if (Object.prototype.hasOwnProperty.call(data, 'bio_kinds')) {
+      const kinds = data.bio_kinds === null ? null : (['fingerprint', 'face', 'palm'] as const).filter((k) => (data.bio_kinds as string[]).includes(k));
+      updates.push(`bio_kinds = $${idx}::text[]`);
+      values.push(kinds);
+      idx++;
+      kindsChanged = true;
+    }
 
     for (const key of Object.keys(data)) {
       if (allowedFields.includes(key)) {
@@ -240,6 +249,7 @@ export class BiometricDevicesService {
     const updated = result[0];
     if (updated) {
       this.devicesGateway.emitDeviceStatusChanged(tenantId, updated);
+      if (kindsChanged && updated.is_authorized) await this.resyncDeviceTemplates(connection, tenantId, updated);
     }
     return updated;
   }
@@ -494,6 +504,7 @@ export class BiometricDevicesService {
   /** Queues each employee (user + door permission) on the terminal; returns how many. */
   private async queueEmployees(
     connection: DataSource, tenantId: string, device: any, users: any[], userCommandType: 'SYNC_USER' | 'RESYNC_USER' = 'SYNC_USER',
+    withTemplates = true,
   ): Promise<number> {
     let queuedCount = 0;
     const deviceId = device.id;
@@ -535,6 +546,12 @@ export class BiometricDevicesService {
       const authCmdContent = `DATA UPDATE userauthorize Pin=${pin}\tAuthorizeTimezoneId=1\tAuthorizeDoorId=1`;
       await this.queueCommand(tenantId, deviceId, device.serial_number, 'AUTHORIZE_USER', authCmdContent, authCmdId, user.id);
 
+      // The employee's fingerprints, faces and palms follow them onto the terminal.
+      if (withTemplates) {
+        await this.shareTemplates(connection, tenantId, { userId: user.id, deviceIds: [deviceId], force: true })
+          .catch((e) => this.logger.error(`Could not queue the templates of ${user.id} for ${device.serial_number}: ${(e as Error)?.message ?? e}`));
+      }
+
       queuedCount++;
     }
 
@@ -561,7 +578,8 @@ export class BiometricDevicesService {
     const user = userRows[0];
 
     const deviceRegistrations = await connection.query(`
-      SELECT du.*, bd.name as device_name, bd.brand as device_brand, bd.model as device_model, bd.serial_number
+      SELECT du.*, bd.name as device_name, bd.brand as device_brand, bd.model as device_model, bd.serial_number,
+             bd.bio_support, bd.bio_kinds
       FROM device_users du
       JOIN biometric_devices bd ON du.device_id = bd.id
       WHERE du.tenant_id = $1 AND du.user_id = $2
@@ -574,6 +592,24 @@ export class BiometricDevicesService {
       ORDER BY updated_at DESC
     `, [tenantId, userId]);
 
+    // Per terminal: the fingerprints, faces and palms sent to it, and what it answered.
+    const deliveries = await connection.query(`
+      SELECT d.device_id, d.status, d.reason, t.template_type
+        FROM biometric_template_deliveries d JOIN biometric_templates t ON t.id = d.template_id
+       WHERE t.tenant_id = $1 AND t.user_id = $2
+    `, [tenantId, userId]).catch(() => []);
+    const templatesOn = (deviceId: string) => {
+      const mine = (deliveries ?? []).filter((d: any) => d.device_id === deviceId);
+      const count = (st: string) => mine.filter((d: any) => d.status === st).length;
+      return {
+        loaded: count('done'),
+        waiting: count('queued'),
+        failed: count('failed'),
+        skipped: count('skipped'),
+        reasons: [...new Set(mine.filter((d: any) => d.status === 'failed' || d.status === 'skipped').map((d: any) => String(d.reason ?? '')))].filter(Boolean),
+      };
+    };
+
     return {
       userId: user.id,
       fullName: user.full_name,
@@ -584,7 +620,12 @@ export class BiometricDevicesService {
       hasPalm: user.has_palm || templates.some((t: any) => t.template_type === 'palm'),
       hasCard: Boolean(user.card_number),
       cardNumber: user.card_number || null,
-      deviceRegistrations: deviceRegistrations || [],
+      deviceRegistrations: (deviceRegistrations || []).map(({ bio_support, bio_kinds, ...r }: any) => ({
+        ...r,
+        templates: templatesOn(r.device_id),
+        // What the terminal can store (fingerprint / face / palm); null until it says.
+        takes: terminalKinds({ bio_support, bio_kinds }),
+      })),
       templatesCount: templates.length,
       templatesSummary: {
         fingerprints: templates.filter((t: any) => t.template_type === 'fingerprint').length,
@@ -617,6 +658,17 @@ export class BiometricDevicesService {
     return id;
   }
 
+  /** The terminal's answer to a template it was sent: loaded (Return=0) or refused (the reason shows on the employee). */
+  private async recordDeliveryAnswer(connection: DataSource, deviceId: string, cmdId: number, returnCode: number | null): Promise<void> {
+    const ok = returnCode === 0;
+    await connection.query(
+      `UPDATE biometric_template_deliveries
+          SET status = $3, return_code = $4, reason = $5, updated_at = now()
+        WHERE device_id = $1 AND cmd_id = $2`,
+      [deviceId, cmdId, ok ? 'done' : 'failed', returnCode, ok ? null : returnCode === null ? 'No answer from the terminal' : `The terminal refused it: ${deviceReturnReason(returnCode)}`],
+    );
+  }
+
   /**
    * Commands the terminal took but never answered (its answer lost on the network, or refused by an
    * error on our side) go back to pending after COMMAND_ANSWER_WAIT_MS, so the terminal gets them
@@ -635,12 +687,13 @@ export class BiometricDevicesService {
       `UPDATE device_commands SET status = 'failed', response_text = 'No answer from the terminal', executed_at = CURRENT_TIMESTAMP
         WHERE tenant_id = $1 AND device_sn = $2 AND status = 'sent' AND send_attempts >= $3
           AND COALESCE(sent_at, created_at) < CURRENT_TIMESTAMP - make_interval(secs => $4)
-        RETURNING device_id, user_id`,
+        RETURNING device_id, user_id, command_type, cmd_id`,
       [tenantId, deviceSn, COMMAND_MAX_SENDS, waitSeconds],
     ));
     if (resent.length) this.logger.warn(`Terminal ${deviceSn} did not answer ${resent.length} command(s): sending them again`);
     for (const row of failed) {
-      if (row.user_id) await this.refreshEmployeeSyncStatus(connection, row.device_id, row.user_id);
+      if (row.command_type === 'SYNC_TEMPLATE') await this.recordDeliveryAnswer(connection, row.device_id, row.cmd_id, null);
+      else if (row.user_id) await this.refreshEmployeeSyncStatus(connection, row.device_id, row.user_id);
     }
   }
 
@@ -700,7 +753,10 @@ export class BiometricDevicesService {
     const connection = await this.databaseService.getTenantConnectionById(tenantId);
     await this.ensureBiometricTables(connection);
 
-    const lines = rawBody.split('\n').filter((l) => l.trim().length > 0);
+    // An answer to INFO carries the terminal's parameters on the lines after "ID=..&Return=0&CMD=INFO".
+    const infoAnswer = /(^|&)\s*CMD=INFO\b/im.test(rawBody);
+    if (infoAnswer) await this.recordBioSupport(tenantId, deviceSn, parseBioSupport(rawBody));
+    const lines = rawBody.split('\n').filter((l) => l.trim().length > 0 && (!infoAnswer || /^\s*ID=/i.test(l)));
     const answered: Array<{ device_id: string; user_id: string | null }> = [];
 
     for (const raw of lines) {
@@ -723,10 +779,10 @@ export class BiometricDevicesService {
       try {
         const updated = returnedRows(await connection.query(`
           UPDATE device_commands
-          SET status = CASE WHEN command_type IN ('CHECK_USERS', 'READ_ENROLLMENTS') AND $2::int >= 0 THEN 'completed' ELSE $1 END,
+          SET status = CASE WHEN command_type IN ('CHECK_USERS', 'READ_ENROLLMENTS', 'READ_INFO') AND $2::int >= 0 THEN 'completed' ELSE $1 END,
               return_code = $2, response_text = $3, executed_at = CURRENT_TIMESTAMP
           WHERE tenant_id = $4 AND device_sn = $5 AND cmd_id = $6 AND status IN ('pending', 'sent')
-          RETURNING id, device_id, user_id, command_type, reported_pins
+          RETURNING id, device_id, user_id, command_type, reported_pins, cmd_id
         `, [
           returnCode === 0 ? 'completed' : 'failed',
           returnCode,
@@ -737,7 +793,12 @@ export class BiometricDevicesService {
         ]));
         for (const row of updated) {
           // The enrollments came in on /iclock/querydata (saved there); the count needs nothing more.
-          if (row.command_type === 'READ_ENROLLMENTS') continue;
+          if (row.command_type === 'READ_ENROLLMENTS' || row.command_type === 'READ_INFO') continue;
+          if (row.command_type === 'SYNC_TEMPLATE') {
+            await this.recordDeliveryAnswer(connection, row.device_id, row.cmd_id, returnCode);
+            answered.push(row);
+            continue;
+          }
           if (row.command_type === 'CHECK_USERS') {
             // The terminal's user list is complete: send again the employees deleted on it.
             await this.reconcileDeviceUsers(connection, tenantId, row, returnCode);
@@ -839,6 +900,21 @@ export class BiometricDevicesService {
               OR push_device_type IS DISTINCT FROM COALESCE($3, push_device_type))`,
       [deviceId, pushVersion, deviceType],
     );
+  }
+
+  /**
+   * Asks an attendance terminal for its parameters (fingerprint / face support and versions) while
+   * it has not said what it can store; access-control terminals say it on every registry.
+   */
+  async askBioSupport(tenantId: string, device: any): Promise<void> {
+    if (!device?.id || device.bio_support) return;
+    const connection = await this.databaseService.getTenantConnectionById(tenantId);
+    const [waiting] = await connection.query(
+      `SELECT 1 FROM device_commands WHERE device_id = $1 AND command_type = 'READ_INFO' AND status IN ('pending', 'sent') LIMIT 1`,
+      [device.id],
+    );
+    if (waiting) return;
+    await this.queueCommand(tenantId, device.id, device.serial_number, 'READ_INFO', READ_INFO_COMMAND);
   }
 
   /** Sync summary of every terminal (Devices list column): counts and the access schedule. */
@@ -1038,7 +1114,7 @@ export class BiometricDevicesService {
     fid: string,
     templateType: 'fingerprint' | 'face' | 'palm',
     templateData: string,
-    metadata?: any,
+    metadata?: TemplateMeta,
   ) {
     const connection = await this.databaseService.getTenantConnectionById(tenantId);
     await this.ensureBiometricTables(connection);
@@ -1061,28 +1137,75 @@ export class BiometricDevicesService {
     }
 
     const userId = userRow && userRow.length > 0 ? userRow[0].id : null;
+    const fingerId = parseInt(fid || '0', 10) || 0;
+    const meta: TemplateMeta = { ...(metadata ?? {}) };
+    const [source] = await connection.query(
+      `SELECT id, push_device_type, bio_support FROM biometric_devices WHERE tenant_id = $1 AND serial_number = $2 LIMIT 1`,
+      [tenantId, deviceSn],
+    );
+    // Attendance terminals send fingerprints and faces without their algorithm version: it is the
+    // version the terminal reported for that kind (FPVersion, FaceVersion), needed to load it elsewhere.
+    if (!meta.majorVer && source?.bio_support?.versions) {
+      const type = meta.type ?? (templateType === 'fingerprint' ? 1 : templateType === 'face' ? 2 : 8);
+      const v = source.bio_support.versions[String(type)];
+      if (v) meta.majorVer = String(v).split('.')[0];
+    }
+    const [existing] = await connection.query(
+      `SELECT id, template_data FROM biometric_templates WHERE tenant_id = $1 AND pin = $2 AND finger_id = $3 AND template_type = $4`,
+      [tenantId, pin, fingerId, templateType],
+    );
+    const changed = !existing || existing.template_data !== templateData;
+    // A terminal we sent this template to may report it back in its own encoding: that is not a new
+    // enrollment, and sending it on again would bounce it between terminals.
+    let echo = false;
+    if (existing && changed && source?.id) {
+      const [sent] = await connection.query(
+        `SELECT 1 FROM biometric_template_deliveries WHERE template_id = $1 AND device_id = $2 AND status IN ('queued', 'done') LIMIT 1`,
+        [existing.id, source.id],
+      );
+      echo = !!sent;
+    }
 
     // Save in biometric_templates
-    await connection.query(`
-      INSERT INTO biometric_templates (
-        tenant_id, user_id, pin, finger_id, template_type, template_data, template_size, source_device_sn
-      )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-      ON CONFLICT (tenant_id, pin, finger_id, template_type) DO UPDATE SET
-        template_data = $6,
-        template_size = $7,
-        source_device_sn = $8,
-        updated_at = CURRENT_TIMESTAMP
-    `, [
-      tenantId,
-      userId,
-      pin,
-      parseInt(fid || '0', 10),
-      templateType,
-      templateData,
-      templateData.length,
-      deviceSn,
-    ]);
+    let templateId: string | null = existing?.id ?? null;
+    if (!echo) {
+      const saved = await connection.query(`
+        INSERT INTO biometric_templates (
+          tenant_id, user_id, pin, finger_id, template_type, template_data, template_size, source_device_sn,
+          biodata_type, major_ver, minor_ver, template_format, template_index, source_device_type
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        ON CONFLICT (tenant_id, pin, finger_id, template_type) DO UPDATE SET
+          user_id = COALESCE(EXCLUDED.user_id, biometric_templates.user_id),
+          template_data = $6,
+          template_size = $7,
+          source_device_sn = $8,
+          biodata_type = COALESCE($9, biometric_templates.biodata_type),
+          major_ver = COALESCE($10, biometric_templates.major_ver),
+          minor_ver = COALESCE($11, biometric_templates.minor_ver),
+          template_format = COALESCE($12, biometric_templates.template_format),
+          template_index = COALESCE($13, biometric_templates.template_index),
+          source_device_type = COALESCE($14, biometric_templates.source_device_type),
+          updated_at = CASE WHEN biometric_templates.template_data IS DISTINCT FROM $6 THEN CURRENT_TIMESTAMP ELSE biometric_templates.updated_at END
+        RETURNING id
+      `, [
+        tenantId,
+        userId,
+        pin,
+        fingerId,
+        templateType,
+        templateData,
+        templateData.length,
+        deviceSn,
+        meta.type ?? null,
+        meta.majorVer ?? null,
+        meta.minorVer ?? null,
+        meta.format ?? null,
+        meta.index != null && /^\d+$/.test(String(meta.index)) ? Number(meta.index) : null,
+        source?.push_device_type ? String(source.push_device_type).toLowerCase() : null,
+      ]);
+      templateId = returnedRows(saved)[0]?.id ?? templateId;
+    }
 
     if (userId) {
       // Update flags on users table
@@ -1094,14 +1217,15 @@ export class BiometricDevicesService {
 
       await connection.query(`UPDATE users SET ${flagCol} = true WHERE id = $1`, [userId]);
 
-      // Update flags on device_users
+      // Update flags on device_users: the terminal that reported the enrollment has the employee.
+      // Only that one: the others get the template (and are marked synced) when they accept it.
       await connection.query(`
         UPDATE device_users
         SET ${flagCol} = true,
             sync_status = 'synced',
             last_synced_at = CURRENT_TIMESTAMP
-        WHERE tenant_id = $1 AND user_id = $2
-      `, [tenantId, userId]);
+        WHERE tenant_id = $1 AND user_id = $2 AND ($3::uuid IS NULL OR device_id = $3::uuid)
+      `, [tenantId, userId, source?.id ?? null]);
 
       // Emit live WebSocket notification for employee detail view & /devices
       this.devicesGateway.emitBiometricEnrolled(tenantId, {
@@ -1112,8 +1236,187 @@ export class BiometricDevicesService {
         deviceSn,
         timestamp: new Date(),
       });
+
+      // Enroll once, punch everywhere: a new enrollment goes to the other terminals of the
+      // employee's company and branch. Never fails the enrollment itself.
+      if (changed && !echo && templateId) {
+        await this.shareTemplates(connection, tenantId, { templateIds: [templateId], excludeDeviceId: source?.id ?? null })
+          .catch((e) => this.logger.error(`Could not send the new enrollment of PIN ${pin} to other terminals: ${(e as Error)?.message ?? e}`));
+      }
     }
 
     return true;
   }
+
+  /**
+   * Sends stored templates (fingerprints, faces, palms) to terminals, so an employee enrolled on one
+   * terminal can punch on the others. Without deviceIds the terminals are the employee's company and
+   * branch (a terminal with no company or branch counts as shared); with deviceIds, exactly those
+   * (an administrator's choice, any branch). The employee is put on a terminal first when missing.
+   * A template already sent to a terminal is sent again only when it changed; one that cannot work
+   * there is recorded as skipped with the reason. Returns what was done per terminal.
+   */
+  async shareTemplates(
+    connection: DataSource,
+    tenantId: string,
+    opts: { templateIds?: string[]; userId?: string; deviceIds?: string[] | null; excludeDeviceId?: string | null; force?: boolean },
+  ): Promise<Array<{ deviceId: string; deviceName: string; queued: number; skipped: Array<{ templateType: string; reason: string }> }>> {
+    const where = opts.templateIds?.length ? 't.id = ANY($2::uuid[])' : 't.user_id = $2';
+    const templates = await connection.query(
+      `SELECT t.*, u.id AS employee_id, u.full_name, u.biometric_pin, u.company_id AS user_company_id, u.branch_id AS user_branch_id
+         FROM biometric_templates t JOIN users u ON u.id = t.user_id
+        WHERE t.tenant_id = $1 AND ${where} AND u.is_active = true
+        ORDER BY t.template_type, t.finger_id`,
+      [tenantId, opts.templateIds?.length ? opts.templateIds : opts.userId],
+    );
+    const results: Array<{ deviceId: string; deviceName: string; queued: number; skipped: Array<{ templateType: string; reason: string }> }> = [];
+    if (!templates?.length) return results;
+
+    const byUser = new Map<string, any[]>();
+    for (const t of templates) byUser.set(t.employee_id, [...(byUser.get(t.employee_id) ?? []), t]);
+
+    for (const [userId, list] of byUser) {
+      const first = list[0];
+      const devices = opts.deviceIds?.length
+        ? await connection.query(
+          `SELECT * FROM biometric_devices WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND is_authorized = true AND COALESCE(is_active, true) = true`,
+          [tenantId, opts.deviceIds],
+        )
+        : await connection.query(
+          `SELECT * FROM biometric_devices
+            WHERE tenant_id = $1 AND is_authorized = true AND COALESCE(is_active, true) = true
+              AND ($2::uuid IS NULL OR company_id IS NULL OR company_id = $2::uuid)
+              AND ($3::uuid IS NULL OR branch_id IS NULL OR branch_id = $3::uuid)
+              AND ($4::uuid IS NULL OR id <> $4::uuid)`,
+          [tenantId, first.user_company_id ?? null, first.user_branch_id ?? null, opts.excludeDeviceId ?? null],
+        );
+      for (const device of devices ?? []) {
+        if (opts.excludeDeviceId && device.id === opts.excludeDeviceId) continue;
+        const r = { deviceId: device.id as string, deviceName: device.name as string, queued: 0, skipped: [] as Array<{ templateType: string; reason: string }> };
+        // Only what this terminal can store: a fingerprint-only terminal gets no face, a terminal
+        // without a palm reader no palm.
+        const plan: Array<{ t: any; cmd: { content: string } | { skip: string } }> = [];
+        for (const t of list) {
+          const takes = terminalTakes(t, device);
+          if (takes === 'not_taken') {
+            await connection.query(
+              `DELETE FROM biometric_template_deliveries WHERE template_id = $1 AND device_id = $2 AND status <> 'done'`,
+              [t.id, device.id],
+            );
+            continue;
+          }
+          const [done] = await connection.query(
+            `SELECT status, template_updated_at FROM biometric_template_deliveries WHERE template_id = $1 AND device_id = $2`,
+            [t.id, device.id],
+          );
+          const current = done && (done.status === 'queued' || done.status === 'done') && done.template_updated_at
+            && new Date(done.template_updated_at).getTime() === new Date(t.updated_at).getTime();
+          if (current && !opts.force) continue;
+          plan.push({ t, cmd: takes ?? templateCommand(t, device) });
+        }
+        if (!plan.length) continue;
+        // The employee must be on the terminal before a template can be attached to them.
+        if (plan.some((p) => 'content' in p.cmd)) {
+          const [onDevice] = await connection.query(
+            `SELECT 1 FROM device_users WHERE device_id = $1 AND user_id = $2 AND is_active = true LIMIT 1`,
+            [device.id, userId],
+          );
+          if (!onDevice) {
+            await this.queueEmployees(connection, tenantId, device, [{ id: userId, full_name: first.full_name, biometric_pin: first.biometric_pin }], 'SYNC_USER', false);
+          }
+        }
+        for (const { t, cmd } of plan) {
+          if ('skip' in cmd) {
+            r.skipped.push({ templateType: t.template_type, reason: cmd.skip });
+            await this.recordDelivery(connection, t, device.id, userId, { status: 'skipped', reason: cmd.skip, cmdId: null });
+            continue;
+          }
+          const cmdId = await this.queueCommand(tenantId, device.id, device.serial_number, 'SYNC_TEMPLATE', cmd.content, undefined, userId);
+          await this.recordDelivery(connection, t, device.id, userId, { status: 'queued', reason: null, cmdId });
+          r.queued++;
+        }
+        results.push(r);
+        this.devicesGateway.emitSyncQueueChanged(tenantId, { deviceId: device.id, userIds: [userId] });
+      }
+    }
+    return results;
+  }
+
+  private async recordDelivery(
+    connection: DataSource, t: any, deviceId: string, userId: string,
+    d: { status: 'queued' | 'skipped'; reason: string | null; cmdId: number | null },
+  ) {
+    await connection.query(
+      `INSERT INTO biometric_template_deliveries (template_id, device_id, user_id, status, cmd_id, reason, template_updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (template_id, device_id) DO UPDATE SET
+         status = EXCLUDED.status, cmd_id = EXCLUDED.cmd_id, reason = EXCLUDED.reason, return_code = NULL,
+         template_updated_at = EXCLUDED.template_updated_at, updated_at = now()`,
+      [t.id, deviceId, userId, d.status, d.cmdId, d.reason, t.updated_at],
+    );
+  }
+
+  /**
+   * What a terminal says it can store (Security PUSH registry and options, an attendance terminal's
+   * INFO): saved when it changes, and then the templates it can now take are sent to it.
+   */
+  async recordBioSupport(tenantId: string, deviceSn: string, support: BioSupport | null): Promise<void> {
+    if (!support) return;
+    const connection = await this.databaseService.getTenantConnectionById(tenantId);
+    const [device] = await connection.query(
+      `SELECT * FROM biometric_devices WHERE tenant_id = $1 AND serial_number = $2 LIMIT 1`,
+      [tenantId, deviceSn],
+    );
+    if (!device) return;
+    const before = device.bio_support ? JSON.stringify({ types: device.bio_support.types, versions: device.bio_support.versions }) : null;
+    const next = JSON.stringify({ types: support.types, versions: support.versions });
+    if (before === next) return;
+    await connection.query(`UPDATE biometric_devices SET bio_support = $2::jsonb WHERE id = $1`, [device.id, next]);
+    this.logger.log(`Terminal ${deviceSn} reads biodata types ${support.types.join(', ') || 'none'}`);
+    if (device.is_authorized) await this.resyncDeviceTemplates(connection, tenantId, { ...device, bio_support: support });
+  }
+
+  /**
+   * After a terminal's capabilities change: the templates of its company and branch (and those an
+   * administrator sent it) are checked again against what it can store; what it can take is sent.
+   */
+  async resyncDeviceTemplates(connection: DataSource, tenantId: string, device: any): Promise<void> {
+    const rows = await connection.query(
+      `SELECT t.id FROM biometric_templates t JOIN users u ON u.id = t.user_id
+        WHERE t.tenant_id = $1 AND u.is_active = true
+          AND (t.source_device_sn IS NULL OR t.source_device_sn <> $2)
+          AND ((($3::uuid IS NULL OR u.company_id IS NULL OR u.company_id = $3::uuid)
+                AND ($4::uuid IS NULL OR u.branch_id IS NULL OR u.branch_id = $4::uuid))
+               OR EXISTS (SELECT 1 FROM biometric_template_deliveries d WHERE d.template_id = t.id AND d.device_id = $5))`,
+      [tenantId, device.serial_number, device.company_id ?? null, device.branch_id ?? null, device.id],
+    );
+    if (!rows?.length) return;
+    await this.shareTemplates(connection, tenantId, { templateIds: rows.map((r: any) => r.id), deviceIds: [device.id] });
+  }
+
+  /** An administrator sends an employee's templates: to their branch's terminals, or to the ones chosen. */
+  async shareUserTemplates(tenantId: string, userId: string, deviceIds?: string[] | null) {
+    const connection = await this.databaseService.getTenantConnectionById(tenantId);
+    await this.ensureBiometricTables(connection);
+    const [user] = await connection.query(`SELECT id FROM users WHERE id = $1`, [userId]);
+    if (!user) throw new NotFoundException('Employee not found');
+    const results = await this.shareTemplates(connection, tenantId, { userId, deviceIds: deviceIds?.length ? deviceIds : null, force: !!deviceIds?.length });
+    const queued = results.reduce((n, r) => n + r.queued, 0);
+    const skipped = results.reduce((n, r) => n + r.skipped.length, 0);
+    return {
+      results,
+      message: results.length === 0
+        ? 'No fingerprint, face or palm to send yet, or no terminal to send it to'
+        : `${queued} template(s) queued to ${results.length} terminal(s)${skipped ? `, ${skipped} need enrolling on the terminal` : ''}`,
+    };
+  }
+}
+
+/** What a terminal reports with a template (see enrollments.ts). */
+export interface TemplateMeta {
+  type?: number | null;
+  majorVer?: string | null;
+  minorVer?: string | null;
+  format?: string | null;
+  index?: string | null;
 }

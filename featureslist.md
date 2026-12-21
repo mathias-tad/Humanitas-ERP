@@ -19,7 +19,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 104 | 42 | 62 | 40% |
-| 7. Decoupled Human Resource Management & Recruitment (HRMS) | 71 | 71 | 0 | 100% |
+| 7. Decoupled Human Resource Management & Recruitment (HRMS) | 79 | 73 | 6 | 92% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
 | 10. Webhooks & Developer API Portal | 16 | 16 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1561** | **857** | **704** | **55%** |
+| **TOTAL** | **1569** | **859** | **710** | **55%** |
 
 ---
 
@@ -798,6 +798,14 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] **Sync queue** per device (web Devices -> Queue, mobile device menu -> Sync Queue): every employee sent to the device as Waiting, Sent, On device or Failed with the device's reason, live over the devices websocket (the employee page too), with Retry failed. A new sync replaces what was still waiting and first sends the all-day access schedule access-control terminals need; the employee page shows each device as On device / Failed (reason) / Waiting from the device's real answer.
   - [x] ZKTeco access-control firmware (Security PUSH 3.x, e.g. SpeedFace / ProFace, DeviceType=acc): option block with PushProtVer/TableNameList and registration through /iclock/registry (RegistryCode=200) once an administrator authorizes the device, configuration on /iclock/push, polling kept as the heartbeat, granted access events (rtlog) taken as attendance punches, user table uploads acknowledged.
   - [x] Mobile Geofenced & QR Code Clock-In / Clock-Out with anti-spoofing checks.
+  - [x] **Enroll once, punch on every terminal**: a fingerprint, face or palm enrolled on one terminal is sent automatically to the other authorized terminals of the employee's company and branch (terminals with no branch count as shared), adding the employee there first if needed; an administrator can also send them to terminals of other branches with "Send fingerprints & face" on the employee page (web). Each terminal's answer is recorded per template: the employee page (web and mobile) shows per terminal "X loaded, Y on the way, Z to enroll on this terminal" with the reason (a face from a different kind of terminal, a template received before its version was known, or the terminal's refusal). Unchanged templates are not sent twice, the copy a terminal sends back is not re-shared, a new enrollment replaces the old one everywhere, and Sync Users brings the templates along.
+  - [x] **Each terminal gets only what it can store**: terminals report their readers and algorithm versions (access-control terminals in their registry and options, MultiBioDataSupport / MultiBioVersion; attendance terminals in their INFO on the command poll or the answer to an INFO command we send while unknown); a fingerprint-only terminal gets no face or palm, a face-only terminal no fingerprint, and a template of another reader or version (visible-light face on a near-infrared camera, fingerprint version 12 on a version 10 terminal) shows "enroll it on this terminal" with the reason. An administrator can set what a terminal takes (web Edit Terminal, mobile device menu "Biometrics it takes"); the Devices list and the employee's terminals show "Takes fingerprint and face". When a terminal reports a new reader or the choice changes, what it can now take is sent. Attendance-terminal fingerprints and faces keep the version the terminal reported.
+  - [ ] **Door access vs attendance (later)**:
+    - [ ] Per-terminal "Used for": attendance, door access or both; door-only terminals open doors without recording attendance.
+    - [ ] Choose which doors count for attendance (e.g. main entrance only, not internal doors).
+    - [ ] Entry/exit readers: an "in" reader clocks in and an "out" reader clocks out.
+    - [ ] Check-In / Check-Out keys on attendance terminals mapped to the punch type.
+    - [ ] Door Access Log page with granted and denied attempts per door, employee and time.
   - [x] Shift pattern assignment, night shift allowances, and grace-period management.
   - [x] Cursor-based batch pagination for instant absent processing across 100,000+ employees.
   - [x] **5-Minute Automated Biometric Cooldown & Debounce**: Hardware and mobile double-punches within 5 minutes automatically ignored and deduplicated into `biometric_punch_logs`.

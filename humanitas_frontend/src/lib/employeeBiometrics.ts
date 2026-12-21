@@ -66,3 +66,26 @@ export function cleanBiometricId(value: string): string | null {
   const n = String(Number(raw));
   return n === "0" ? null : n;
 }
+
+/** Fingerprints, faces and palms sent to one terminal (biometric-status deviceRegistrations[].templates). */
+export interface TerminalTemplates {
+  loaded?: number;
+  waiting?: number;
+  failed?: number;
+  skipped?: number;
+  reasons?: string[];
+}
+
+/** One line for a terminal: what of the employee's fingerprints/face/palm it holds; null when nothing was sent. */
+export function terminalTemplatesLine(t: TerminalTemplates | null | undefined): { text: string; tone: "ok" | "wait" | "bad" } | null {
+  if (!t) return null;
+  const loaded = Number(t.loaded ?? 0);
+  const waiting = Number(t.waiting ?? 0);
+  const failed = Number(t.failed ?? 0) + Number(t.skipped ?? 0);
+  if (loaded + waiting + failed === 0) return null;
+  const parts: string[] = [];
+  if (loaded) parts.push(`${loaded} loaded`);
+  if (waiting) parts.push(`${waiting} on the way`);
+  if (failed) parts.push(`${failed} to enroll on this terminal`);
+  return { text: `Fingerprint / face / palm: ${parts.join(", ")}`, tone: failed ? "bad" : waiting ? "wait" : "ok" };
+}

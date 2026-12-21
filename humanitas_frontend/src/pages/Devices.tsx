@@ -33,6 +33,7 @@ import {
 import { queueSummaryText, type SyncQueue } from "@/lib/deviceSyncQueue";
 import { DeviceSyncQueueDialog } from "@/components/devices/DeviceSyncQueueDialog";
 import { biometricProtocolLabel } from "@/lib/biometricProtocol";
+import { reportedKinds, terminalTakesText, type BiometricKind } from "@/lib/terminalBiometrics";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { liveDeviceStatus } from "@/lib/deviceStatus";
 import { io, Socket } from "socket.io-client";
@@ -70,6 +71,8 @@ interface Device {
   max_users: number;
   serial_number: string;
   port: number;
+  bio_support?: { types?: number[]; versions?: Record<string, string> } | null;
+  bio_kinds?: string[] | null;
 }
 
 interface ServerInfo {
@@ -368,6 +371,8 @@ export default function Devices() {
         ip_address: data.ipAddress,
         port: parseInt(data.port),
         serial_number: data.serialNumber,
+        // Fingerprint / face / palm it takes (editing only): null = as the terminal reports.
+        ...(editingDevice ? { bio_kinds: data.bioKinds ?? null } : {}),
       };
 
       const response = await fetch(url, {
@@ -424,6 +429,8 @@ export default function Devices() {
       ipAddress: device.ip_address,
       port: device.port?.toString() || "4370",
       serialNumber: device.serial_number,
+      bioKinds: Array.isArray(device.bio_kinds) ? (device.bio_kinds as BiometricKind[]) : null,
+      reportedKinds: reportedKinds(device),
     });
     setIsAddModalOpen(true);
   };
@@ -767,6 +774,9 @@ export default function Devices() {
                         <div className="flex flex-col">
                           <span className="font-medium text-foreground">{device.brand}</span>
                           <span className="text-xs text-muted-foreground">{device.model}</span>
+                          <span className="text-xs text-muted-foreground" title="Only these are sent to it from other terminals">
+                            {terminalTakesText(device)}
+                          </span>
                         </div>
                       </TableCell>
                       <TableCell>

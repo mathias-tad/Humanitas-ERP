@@ -1,3 +1,5 @@
+import 'terminal_biometrics.dart';
+
 class DeviceModel {
   final String id;
   final String? serialNumber;
@@ -10,6 +12,10 @@ class DeviceModel {
   final String? firmwareVersion;
   final String? location;
   final int? userCount;
+  /// Biodata types the terminal reports it can store (null until it says).
+  final List<int>? bioTypes;
+  /// Fingerprint / face / palm chosen by an administrator (null = as the terminal reports).
+  final List<String>? bioKinds;
 
   const DeviceModel({
     required this.id,
@@ -23,7 +29,12 @@ class DeviceModel {
     this.firmwareVersion,
     this.location,
     this.userCount,
+    this.bioTypes,
+    this.bioKinds,
   });
+
+  List<String>? get reportedKinds => reportedBioKinds(bioTypes);
+  String get takesText => terminalTakesText(bioTypes, bioKinds);
 
   factory DeviceModel.fromJson(Map<String, dynamic> json) {
     return DeviceModel(
@@ -38,6 +49,10 @@ class DeviceModel {
       firmwareVersion: json['firmware_version']?.toString(),
       location: json['location']?.toString(),
       userCount: (json['user_count'] as num?)?.toInt(),
+      bioTypes: (json['bio_support'] is Map && (json['bio_support'] as Map)['types'] is List)
+          ? ((json['bio_support'] as Map)['types'] as List).whereType<num>().map((n) => n.toInt()).toList()
+          : null,
+      bioKinds: json['bio_kinds'] is List ? (json['bio_kinds'] as List).map((e) => e.toString()).toList() : null,
     );
   }
 }

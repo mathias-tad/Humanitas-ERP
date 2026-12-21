@@ -52,3 +52,20 @@ List<EnrollmentMethod> enrollmentMethods(Map<String, dynamic>? status) {
     ),
   ];
 }
+
+/// What of the employee's fingerprints, face and palm one terminal holds
+/// (biometric-status deviceRegistrations[].templates); null when nothing was sent to it.
+String? terminalTemplatesLine(dynamic templates) {
+  if (templates is! Map) return null;
+  int n(String k) => (templates[k] is num) ? (templates[k] as num).toInt() : int.tryParse('${templates[k] ?? 0}') ?? 0;
+  final loaded = n('loaded');
+  final waiting = n('waiting');
+  final failed = n('failed') + n('skipped');
+  if (loaded + waiting + failed == 0) return null;
+  final parts = <String>[
+    if (loaded > 0) '$loaded loaded',
+    if (waiting > 0) '$waiting on the way',
+    if (failed > 0) '$failed to enroll on this terminal',
+  ];
+  return 'Fingerprint / face / palm: ${parts.join(', ')}';
+}

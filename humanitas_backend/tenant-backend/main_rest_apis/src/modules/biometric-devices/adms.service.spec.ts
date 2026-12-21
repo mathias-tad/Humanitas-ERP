@@ -32,6 +32,8 @@ describe('AdmsService', () => {
       updateDeviceStatus: jest.fn(),
       getPendingCommands: jest.fn().mockResolvedValue('OK'),
       recordPushProtocol: jest.fn().mockResolvedValue(undefined),
+      recordBioSupport: jest.fn().mockResolvedValue(undefined),
+      askBioSupport: jest.fn().mockResolvedValue(undefined),
       checkUsersOnReconnect: jest.fn().mockResolvedValue(undefined),
       recordQueriedUsers: jest.fn().mockResolvedValue(undefined),
       resyncDeletedPins: jest.fn().mockResolvedValue(0),
@@ -154,6 +156,8 @@ describe('AdmsService', () => {
       expect(response).toContain('GET OPTION FROM: SN123');
       expect(response).toContain('TransInterval=1');
       expect(response).toContain('Realtime=1');
+      // An attendance terminal is asked what it can store (INFO) while it has not said.
+      expect(devicesService.askBioSupport).toHaveBeenCalledWith(tenantInfo.tenantId, { id: 'dev-1', is_authorized: true });
     });
   });
 
@@ -237,6 +241,7 @@ describe('AdmsService', () => {
         '0',
         'fingerprint',
         'mocktemplate123',
+        { type: 1, majorVer: null, minorVer: null, format: null, index: '0' },
       );
     });
   });
@@ -314,6 +319,18 @@ describe('AdmsService', () => {
         .toBe('RegistryCode=200\r\nC:1:DATA UPDATE USERINFO PIN=7\r\nC:2:DATA UPDATE USERINFO PIN=8\r\n');
 
       expect(await service.registry('PYA8251300181', '1.1.1.1', null, '')).toBe('406');
+    });
+
+    it('keeps what the terminal can store from its registry parameters', async () => {
+      devicesService.registerOrUpdateFromAdms.mockResolvedValueOnce({ device: { id: 'dev-1', is_authorized: true }, isNew: false });
+      await service.registry('PYA8251300181', '102.213.71.242', tenantInfo, '~DeviceName=SpeedFace-V5L,MultiBioDataSupport=0:1:0:0:0:0:0:0:1:1,MultiBioVersion=0:12.0:0:0:0:0:0:0:1.0:5.8');
+      expect(devicesService.recordBioSupport).toHaveBeenCalledWith(tenantInfo.tenantId, 'PYA8251300181', { types: [1, 8, 9], versions: { '1': '12.0', '8': '1.0', '9': '5.8' } });
+    });
+
+    it("keeps what an attendance terminal can store from the INFO on its poll", async () => {
+      mockConnection.query.mockResolvedValueOnce([{ id: 'dev-1', is_authorized: true, status: 'Online', last_heartbeat_at: new Date() }]);
+      await service.getCommands('K40SN', tenantInfo, '10.0.0.5', 'Ver 6.60,15,1,262,10.0.0.5,10,0,0,0,100');
+      expect(devicesService.recordBioSupport).toHaveBeenCalledWith(tenantInfo.tenantId, 'K40SN', { types: [1], versions: { '1': '10' } });
     });
 
     it('gives an authorized device its configuration on /iclock/push and marks it Online', async () => {
@@ -422,18 +439,21 @@ describe('AdmsService', () => {
       const ack = await service.receiveData('PYA8251300181', 'tabledata',
         'biodata pin=1\tno=0\tindex=0\tvalid=1\tduress=0\ttype=9\tmajorver=5\tminorver=8\tformat=0\ttmp=FACE==', '1.2.3.4', tenantInfo, 'biodata');
       expect(ack).toBe('biodata=1');
-      expect(devicesService.saveBiometricTemplate).toHaveBeenCalledWith(tenantInfo.tenantId, 'PYA8251300181', '1', '0', 'face', 'FACE==');
+      expect(devicesService.saveBiometricTemplate).toHaveBeenCalledWith(tenantInfo.tenantId, 'PYA8251300181', '1', '0', 'face', 'FACE==',
+        { type: 9, majorVer: '5', minorVer: '8', format: '0', index: '0' });
     });
 
     it('saves the enrollments answering our read of the terminal (querydata, tablename=biodata)', async () => {
       await service.receiveData('PYA8251300181', 'tabledata', 'biodata pin=4\tno=6\tindex=0\tvalid=1\ttype=1\ttmp=FP==', '1.2.3.4', tenantInfo, 'biodata', { cmdId: '777' });
-      expect(devicesService.saveBiometricTemplate).toHaveBeenCalledWith(tenantInfo.tenantId, 'PYA8251300181', '4', '6', 'fingerprint', 'FP==');
+      expect(devicesService.saveBiometricTemplate).toHaveBeenCalledWith(tenantInfo.tenantId, 'PYA8251300181', '4', '6', 'fingerprint', 'FP==',
+        { type: 1, majorVer: null, minorVer: null, format: null, index: '0' });
       expect(devicesService.recordQueriedUsers).not.toHaveBeenCalled();
     });
 
     it('saves a fingerprint an attendance terminal reports in its operation log', async () => {
       await service.receiveData('PYA8251300181', 'OPERLOG', 'OPLOG 6\t0\t2026-12-21 07:15:00\t7\t6\t0\t0\nFP PIN=7\tFID=6\tSize=4\tValid=1\tTMP=AAAA', '1.2.3.4', tenantInfo);
-      expect(devicesService.saveBiometricTemplate).toHaveBeenCalledWith(tenantInfo.tenantId, 'PYA8251300181', '7', '6', 'fingerprint', 'AAAA');
+      expect(devicesService.saveBiometricTemplate).toHaveBeenCalledWith(tenantInfo.tenantId, 'PYA8251300181', '7', '6', 'fingerprint', 'AAAA',
+        { type: 1, majorVer: null, minorVer: null, format: null, index: null });
     });
 
     it('sends again a user an attendance terminal logs as deleted', async () => {

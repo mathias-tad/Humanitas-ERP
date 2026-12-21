@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanBiometricId, enrollmentMethods } from "./employeeBiometrics";
+import { terminalTemplatesLine } from "./employeeBiometrics";
 
 describe("employee biometrics", () => {
   it("lists fingerprint, palm, face and card with what is registered", () => {
@@ -30,5 +31,15 @@ describe("employee biometrics", () => {
     expect(cleanBiometricId(" 007 ")).toBe("7");
     expect(cleanBiometricId("123456789")).toBe("123456789");
     for (const bad of ["", "0", "A1", "1234567890", "1.5"]) expect(cleanBiometricId(bad)).toBeNull();
+  });
+});
+
+describe("terminalTemplatesLine", () => {
+  it("says what of the fingerprints, face and palm a terminal holds", () => {
+    expect(terminalTemplatesLine(undefined)).toBeNull();
+    expect(terminalTemplatesLine({ loaded: 0, waiting: 0, failed: 0, skipped: 0 })).toBeNull();
+    expect(terminalTemplatesLine({ loaded: 2 })).toEqual({ text: "Fingerprint / face / palm: 2 loaded", tone: "ok" });
+    expect(terminalTemplatesLine({ loaded: 1, waiting: 1 })).toEqual({ text: "Fingerprint / face / palm: 1 loaded, 1 on the way", tone: "wait" });
+    expect(terminalTemplatesLine({ loaded: 1, failed: 1, skipped: 1 })).toEqual({ text: "Fingerprint / face / palm: 1 loaded, 2 to enroll on this terminal", tone: "bad" });
   });
 });

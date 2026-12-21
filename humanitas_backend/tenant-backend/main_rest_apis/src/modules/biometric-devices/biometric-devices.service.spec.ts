@@ -107,7 +107,7 @@ describe('BiometricDevicesService', () => {
       });
       await service.markCommandResult(tenantId, 'SN1', 'ID=4242&Return=3&CMD=DATA');
       const [sql] = calls.find(([q]) => q.includes('RETURNING'))!;
-      expect(sql).toContain("command_type IN ('CHECK_USERS', 'READ_ENROLLMENTS') AND $2::int >= 0 THEN 'completed'");
+      expect(sql).toContain("command_type IN ('CHECK_USERS', 'READ_ENROLLMENTS', 'READ_INFO') AND $2::int >= 0 THEN 'completed'");
       expect(calls.some(([q]) => q.includes('INSERT INTO device_commands'))).toBe(false);
     });
   });
@@ -305,6 +305,112 @@ describe('BiometricDevicesService', () => {
 
       const output = await service.getPendingCommands(tenantId, 'SN123');
       expect(output).toBe('OK');
+    });
+  });
+
+  describe('enroll once, punch on every terminal', () => {
+    const answer = (over: Record<string, unknown[]>) => (sql: string) => {
+      if (sql.includes('device_protocols')) return [{ count: '2' }];
+      for (const [k, v] of Object.entries(over)) if (sql.includes(k)) return v;
+      return [];
+    };
+
+    it('sends a new enrollment on to the other terminals, not back to the one it came from', async () => {
+      mockConnection.query.mockImplementation(answer({
+        'SELECT id, full_name FROM users': [{ id: 'u-1', full_name: 'Abebe' }],
+        'SELECT id, push_device_type, bio_support FROM biometric_devices': [{ id: 'dev-A', push_device_type: 'acc' }],
+        'INSERT INTO biometric_templates': [{ id: 'tpl-1' }],
+      }));
+      const share = jest.spyOn(service, 'shareTemplates').mockResolvedValue([]);
+      await service.saveBiometricTemplate(tenantId, 'SNA', '204', '0', 'face', 'FACE==', { type: 9, majorVer: '5', minorVer: '8', format: '0', index: '0' });
+      expect(share).toHaveBeenCalledWith(mockConnection, tenantId, { templateIds: ['tpl-1'], excludeDeviceId: 'dev-A' });
+      const insert = mockConnection.query.mock.calls.find(([q]: [string]) => q.includes('INSERT INTO biometric_templates'));
+      expect(insert[1].slice(8)).toEqual([9, '5', '8', '0', 0, 'acc']);
+    });
+
+    it('does not take a template a terminal reports back after we sent it (it would bounce between terminals)', async () => {
+      mockConnection.query.mockImplementation(answer({
+        'SELECT id, full_name FROM users': [{ id: 'u-1', full_name: 'Abebe' }],
+        'SELECT id, push_device_type, bio_support FROM biometric_devices': [{ id: 'dev-B', push_device_type: 'acc' }],
+        'SELECT id, template_data FROM biometric_templates': [{ id: 'tpl-1', template_data: 'ORIGINAL' }],
+        'FROM biometric_template_deliveries WHERE template_id': [{ '?column?': 1 }],
+      }));
+      const share = jest.spyOn(service, 'shareTemplates').mockResolvedValue([]);
+      await service.saveBiometricTemplate(tenantId, 'SNB', '204', '0', 'face', 'REENCODED');
+      expect(share).not.toHaveBeenCalled();
+      expect(mockConnection.query.mock.calls.some(([q]: [string]) => q.includes('INSERT INTO biometric_templates'))).toBe(false);
+    });
+
+    it('sends nothing when the same enrollment is reported again', async () => {
+      mockConnection.query.mockImplementation(answer({
+        'SELECT id, full_name FROM users': [{ id: 'u-1', full_name: 'Abebe' }],
+        'SELECT id, push_device_type, bio_support FROM biometric_devices': [{ id: 'dev-A', push_device_type: 'acc' }],
+        'SELECT id, template_data FROM biometric_templates': [{ id: 'tpl-1', template_data: 'SAME' }],
+        'INSERT INTO biometric_templates': [{ id: 'tpl-1' }],
+      }));
+      const share = jest.spyOn(service, 'shareTemplates').mockResolvedValue([]);
+      await service.saveBiometricTemplate(tenantId, 'SNA', '204', '0', 'face', 'SAME');
+      expect(share).not.toHaveBeenCalled();
+    });
+
+    it('keeps the version an attendance terminal reported for a fingerprint it sends without one', async () => {
+      mockConnection.query.mockImplementation(answer({
+        'SELECT id, full_name FROM users': [{ id: 'u-1', full_name: 'Abebe' }],
+        'SELECT id, push_device_type, bio_support FROM biometric_devices': [{ id: 'dev-K', push_device_type: null, bio_support: { types: [1, 2], versions: { '1': '10', '2': '7' } } }],
+        'INSERT INTO biometric_templates': [{ id: 'tpl-2' }],
+      }));
+      jest.spyOn(service, 'shareTemplates').mockResolvedValue([]);
+      await service.saveBiometricTemplate(tenantId, 'SNK', '204', '6', 'fingerprint', 'FP==');
+      const insert = mockConnection.query.mock.calls.find(([q]: [string]) => q.includes('INSERT INTO biometric_templates'));
+      expect(insert[1][9]).toBe('10');
+    });
+
+    it("saves what an attendance terminal can store from its answer to INFO, without warning about its lines", async () => {
+      const record = jest.spyOn(service, 'recordBioSupport').mockResolvedValue(undefined);
+      const warn = jest.spyOn((service as any).logger, 'warn');
+      mockConnection.query.mockImplementation(answer({}));
+      await service.markCommandResult(tenantId, 'SNK', 'ID=77&Return=0&CMD=INFO\n~DeviceName=K40\nFPVersion=10\nFingerFunOn=1\nFaceFunOn=0\n');
+      expect(record).toHaveBeenCalledWith(tenantId, 'SNK', { types: [1], versions: { '1': '10' } });
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('a terminal that says what it takes for the first time gets the templates it can take', async () => {
+      const resync = jest.spyOn(service, 'resyncDeviceTemplates').mockResolvedValue(undefined);
+      mockConnection.query.mockImplementation(answer({
+        'SELECT * FROM biometric_devices WHERE tenant_id = $1 AND serial_number': [{ id: 'dev-K', serial_number: 'SNK', is_authorized: true, bio_support: null }],
+      }));
+      await service.recordBioSupport(tenantId, 'SNK', { types: [1], versions: { '1': '10' } });
+      expect(mockConnection.query.mock.calls.some(([q]: [string]) => q.includes('SET bio_support'))).toBe(true);
+      expect(resync).toHaveBeenCalledTimes(1);
+
+      // The same report again (every registry): nothing written, nothing sent.
+      resync.mockClear(); mockConnection.query.mockClear();
+      mockConnection.query.mockImplementation(answer({
+        'SELECT * FROM biometric_devices WHERE tenant_id = $1 AND serial_number': [{ id: 'dev-K', serial_number: 'SNK', is_authorized: true, bio_support: { types: [1], versions: { '1': '10' } } }],
+      }));
+      await service.recordBioSupport(tenantId, 'SNK', { types: [1], versions: { '1': '10' } });
+      expect(mockConnection.query.mock.calls.some(([q]: [string]) => q.includes('SET bio_support'))).toBe(false);
+      expect(resync).not.toHaveBeenCalled();
+    });
+
+    it('a fingerprint-only terminal gets the fingerprint and not the face', async () => {
+      const queued: string[] = [];
+      mockConnection.query.mockImplementation((sql: string, params?: unknown[]) => {
+        if (sql.includes('device_protocols')) return [{ count: '2' }];
+        if (sql.includes('FROM biometric_templates t JOIN users u')) return [
+          { id: 'tpl-f', employee_id: 'u-1', full_name: 'Abebe', biometric_pin: '204', pin: '204', finger_id: 6, template_type: 'fingerprint', template_data: 'FP==', biodata_type: 1, major_ver: '10', updated_at: new Date() },
+          { id: 'tpl-v', employee_id: 'u-1', full_name: 'Abebe', biometric_pin: '204', pin: '204', finger_id: 0, template_type: 'face', template_data: 'FACE==', biodata_type: 9, major_ver: '5', updated_at: new Date() },
+        ];
+        if (sql.includes('FROM biometric_devices WHERE tenant_id = $1 AND id = ANY')) return [{ id: 'dev-K', name: 'K40', serial_number: 'SNK', push_device_type: null, bio_support: { types: [1], versions: { '1': '10' } } }];
+        if (sql.includes('SELECT 1 FROM device_users')) return [{ '?column?': 1 }];
+        if (sql.includes('INSERT INTO device_commands')) { queued.push(String(params?.[5])); return []; }
+        return [];
+      });
+      const [r] = await service.shareTemplates(mockConnection as any, tenantId, { userId: 'u-1', deviceIds: ['dev-K'] });
+      expect(r.queued).toBe(1);
+      expect(r.skipped).toEqual([]);
+      expect(queued).toEqual([expect.stringMatching(/^DATA UPDATE FINGERTMP PIN=204\tFID=6/)]);
+      expect(mockConnection.query.mock.calls.some(([q, p]: [string, unknown[]]) => q.includes('DELETE FROM biometric_template_deliveries') && p[0] === 'tpl-v')).toBe(true);
     });
   });
 

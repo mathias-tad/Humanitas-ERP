@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../attendance/providers/admin_attendance_provider.dart';
 import '../models/biometric_enrollment.dart';
+import '../../devices/models/terminal_biometrics.dart';
 import '../models/user_model.dart';
 import '../providers/users_provider.dart';
 
@@ -322,7 +323,13 @@ class _BiometricsTab extends ConsumerWidget {
                   leading: Icon(Icons.devices_rounded, color: Theme.of(context).colorScheme.primary),
                   title: Text(d['device_name']?.toString() ?? 'Terminal',
                       style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
-                  subtitle: Text('SN ${_text(d['serial_number'])} · ID ${_text(d['enrollment_number'] ?? d['device_user_id'])}',
+                  subtitle: Text(
+                      [
+                        'SN ${_text(d['serial_number'])} · ID ${_text(d['enrollment_number'] ?? d['device_user_id'])}',
+                        if (d['takes'] is List)
+                          'Takes ${bioKindsLabel((d['takes'] as List).map((e) => e.toString()).toList())!.toLowerCase()}',
+                        if (terminalTemplatesLine(d['templates']) != null) terminalTemplatesLine(d['templates'])!,
+                      ].join('\n'),
                       style: GoogleFonts.inter(fontSize: 12)),
                   trailing: Text(_words(d['sync_status']), style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600)),
                 ),

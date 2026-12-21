@@ -156,7 +156,9 @@ export function employeeQueueState(commands: QueueCommand[]): { state: QueueStat
 export function summarizeSyncQueue(employees: QueueEmployee[], commands: QueueCommand[]) {
   const byUser = new Map<string, QueueCommand[]>();
   for (const c of commands) {
-    if (!c.user_id) continue;
+    // Templates have their own state (biometric_template_deliveries): an employee is on the
+    // terminal once the user and the door permission are.
+    if (!c.user_id || c.command_type === 'SYNC_TEMPLATE') continue;
     const list = byUser.get(c.user_id) ?? [];
     list.push(c);
     byUser.set(c.user_id, list);

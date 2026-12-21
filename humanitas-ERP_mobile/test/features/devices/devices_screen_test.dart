@@ -61,6 +61,22 @@ void main() {
       expect(find.text('Main Gate'), findsOneWidget);
     });
 
+    testWidgets('says what each terminal takes', (tester) async {
+      const device = DeviceModel(
+        id: '1',
+        serialNumber: 'SN001',
+        alias: 'Main Gate',
+        isAuthorized: true,
+        isOnline: true,
+        bioTypes: [1, 9],
+      );
+      await tester.pumpWidget(
+        buildSubject(devicesValue: const AsyncData([device])),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Takes fingerprint and face'), findsOneWidget);
+    });
+
     testWidgets('shows pending authorization section when devices pending',
         (tester) async {
       final device = DeviceModel(

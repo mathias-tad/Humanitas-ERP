@@ -121,9 +121,9 @@ export class AdmsController {
      * Endpoint: /iclock/getrequest?SN={sn}
      */
     @Get('getrequest')
-    async getRequest(@Query('SN') sn: string, @Req() req: Request, @Res() res: Response) {
+    async getRequest(@Query('SN') sn: string, @Query('INFO') info: string, @Req() req: Request, @Res() res: Response) {
         const tenantInfo = await this.admsService.resolveTenant(req, sn);
-        const result = await this.admsService.getCommands(sn, tenantInfo, this.ip(req));
+        const result = await this.admsService.getCommands(sn, tenantInfo, this.ip(req), info);
         return this.text(res, result);
     }
 

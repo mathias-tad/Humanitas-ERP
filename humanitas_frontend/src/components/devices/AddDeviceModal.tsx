@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState, useEffect } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BIOMETRIC_KINDS, kindsLabel, type BiometricKind } from "@/lib/terminalBiometrics";
 import {
   Select,
   SelectContent,
@@ -30,6 +32,10 @@ export interface DeviceData {
   serialNumber: string;
   auth_method?: string;
   auth_credentials?: any;
+  /** Fingerprint / face / palm the terminal takes, chosen by an administrator; null = as it reports. */
+  bioKinds?: BiometricKind[] | null;
+  /** What the terminal reports it can store (read only); null while it has not said. */
+  reportedKinds?: BiometricKind[] | null;
 }
 
 interface AddDeviceModalProps {
@@ -209,6 +215,47 @@ export function AddDeviceModal({
                 required
               />
             </div>
+
+            {device && (
+              <div className="grid gap-2 col-span-2 rounded-md border border-border p-3">
+                <Label>Fingerprint, face and palm it takes</Label>
+                <p className="text-xs text-muted-foreground">
+                  Employees' fingerprints, faces and palms enrolled on other terminals are sent here only if this terminal can store them.
+                </p>
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={!Array.isArray(formData.bioKinds)}
+                    onCheckedChange={(v) =>
+                      setFormData((prev) => ({ ...prev, bioKinds: v === true ? null : [...(prev.reportedKinds ?? ["fingerprint", "face", "palm"])] }))
+                    }
+                    aria-label="As the terminal reports"
+                  />
+                  As the terminal reports:{" "}
+                  <span className="text-muted-foreground">
+                    {kindsLabel(formData.reportedKinds) ?? "not reported yet (everything is sent and the terminal's answer shows)"}
+                  </span>
+                </label>
+                {Array.isArray(formData.bioKinds) && (
+                  <div className="flex flex-wrap gap-4 pl-6">
+                    {BIOMETRIC_KINDS.map(({ kind, label }) => (
+                      <label key={kind} className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={formData.bioKinds!.includes(kind)}
+                          onCheckedChange={(v) =>
+                            setFormData((prev) => {
+                              const now = (prev.bioKinds ?? []).filter((k) => k !== kind);
+                              return { ...prev, bioKinds: v === true ? [...now, kind] : now };
+                            })
+                          }
+                          aria-label={label}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>

@@ -5,7 +5,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { BiometricDevicesService } from './biometric-devices.service';
 import { deletedPinsFromOperlog, pinsFromUserTable } from './sync-queue';
-import { ENROLLMENT_TABLES, parseEnrollments } from './enrollments';
+import { ENROLLMENT_TABLES, bioSupportFromInfo, parseBioSupport, parseEnrollments } from './enrollments';
 import { DatabaseService } from '../database/database.service';
 import { AttendanceGateway } from '../attendance/attendance.gateway';
 import { AttendanceService } from '../attendance/attendance.service';
@@ -256,6 +256,8 @@ export class AdmsService {
       await this.devicesService.checkUsersOnReconnect(tenantInfo.tenantId, device.id);
       return this.accHandshake(sn, device);
     }
+    // Attendance terminals say what they can store when asked (INFO).
+    await this.devicesService.askBioSupport(tenantInfo.tenantId, device);
 
     // Device is authorized — return full ADMS push parameters
     const serverTime = Math.floor(Date.now() / 1000);
@@ -341,6 +343,8 @@ Encrypt=0`;
     }
     const { device, isNew } = await this.devicesService.registerOrUpdateFromAdms(tenantInfo.tenantId, sn, clientIp);
     const name = /~?DeviceName=([^,\r\n]+)/i.exec(body)?.[1]?.trim();
+    // Its parameters say which fingerprints, faces and palms it can store (MultiBioDataSupport...).
+    await this.devicesService.recordBioSupport(tenantInfo.tenantId, sn, parseBioSupport(body));
     if (isNew) this.logger.log(`Device ${sn}${name ? ` (${name})` : ''} registered for tenant ${tenantInfo.tenantSlug} (pending authorization)`);
     if (!device?.is_authorized) {
       this.logger.warn(`Device ${sn} asked to register but is pending authorization by an administrator`);
@@ -449,8 +453,11 @@ Encrypt=0`;
       if (deleted.length) await this.devicesService.resyncDeletedPins(tenantInfo.tenantId, device.id, deleted);
       // It also carries fingerprints and faces enrolled on the terminal ("FP PIN=..", "FACE PIN=..", "BIODATA Pin=..").
       await this.processBiometricTemplates(tenantInfo, sn, table, body);
-    } else if (table === 'rtstate' || table === 'options') {
-      // Door/device state and option reports: the heartbeat above is all they need.
+    } else if (table === 'options') {
+      // Option reports carry what the terminal can store (MultiBioDataSupport, FingerFunOn, FaceFunOn...).
+      await this.devicesService.recordBioSupport(tenantInfo.tenantId, sn, parseBioSupport(body));
+    } else if (table === 'rtstate') {
+      // Door/device state: the heartbeat above is all it needs.
     } else if (table === 'tabledata' && ENROLLMENT_TABLES.includes(String(tablename ?? '').toLowerCase())) {
       // Access-control terminals upload an enrollment made on the terminal (and answer our READ_ENROLLMENTS) here.
       await this.processBiometricTemplates(tenantInfo, sn, String(tablename), body);
@@ -631,7 +638,9 @@ Encrypt=0`;
     if (!enrollments.length) return;
     this.logger.log(`Processing ${enrollments.length} enrollment(s) from device ${sn}`);
     for (const e of enrollments) {
-      await this.devicesService.saveBiometricTemplate(tenantInfo.tenantId, sn, e.pin, e.fid, e.kind, e.data);
+      await this.devicesService.saveBiometricTemplate(tenantInfo.tenantId, sn, e.pin, e.fid, e.kind, e.data, {
+        type: e.type, majorVer: e.majorVer, minorVer: e.minorVer, format: e.format, index: e.index,
+      });
     }
   }
 
@@ -678,11 +687,13 @@ Encrypt=0`;
     }
   }
 
-  async getCommands(sn: string, tenantInfo: ResolvedTenantInfo | null, clientIp = ''): Promise<string> {
+  async getCommands(sn: string, tenantInfo: ResolvedTenantInfo | null, clientIp = '', info?: string): Promise<string> {
     if (!sn || !tenantInfo) {
       this.warnUnknown(sn, 'command poll');
       return 'OK';
     }
+    // Attendance firmware may add its INFO (fingerprint and face versions, functions) to the poll.
+    if (info) await this.devicesService.recordBioSupport(tenantInfo.tenantId, sn, bioSupportFromInfo(info));
     // The device polls here every few seconds: that is its heartbeat (kept Online without a write per poll).
     await this.heartbeat(sn, clientIp, tenantInfo);
     return this.devicesService.getPendingCommands(tenantInfo.tenantId, sn);

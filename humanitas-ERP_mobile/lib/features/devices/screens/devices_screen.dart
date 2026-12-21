@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../providers/devices_provider.dart';
 import '../models/device_model.dart';
+import '../models/terminal_biometrics.dart';
 
 import '../services/devices_socket_service.dart';
 import 'device_sync_queue_screen.dart';
@@ -654,6 +655,7 @@ class _DeviceCard extends ConsumerWidget {
       if (device.firmwareVersion != null) 'FW: ${device.firmwareVersion}',
       if (device.lastSeen != null) 'Last seen: ${device.lastSeen}',
       ?syncText,
+      device.takesText,
     ];
 
     return Card(
@@ -712,6 +714,29 @@ class _DeviceCard extends ConsumerWidget {
                         content: Text('Sync failed: $e'),
                         backgroundColor: Theme.of(context).colorScheme.error,
                       ),
+                    );
+                  }
+                }
+                break;
+
+              case 'takes':
+                final kinds = await showDialog<_TakesChoice>(
+                  context: context,
+                  builder: (_) => _TakesDialog(device: device),
+                );
+                if (kinds == null) break;
+                try {
+                  await repo.setBioKinds(device.id, kinds.kinds);
+                  ref.invalidate(devicesProvider);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Saved: only what it takes is sent to this terminal')),
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Could not save: $e'), backgroundColor: Theme.of(context).colorScheme.error),
                     );
                   }
                 }
@@ -808,6 +833,16 @@ class _DeviceCard extends ConsumerWidget {
               ),
             ),
             PopupMenuItem(
+              value: 'takes',
+              child: Row(
+                children: [
+                  Icon(Icons.fingerprint, size: 18),
+                  SizedBox(width: 8),
+                  Text('Biometrics it takes'),
+                ],
+              ),
+            ),
+            PopupMenuItem(
               value: 'revoke',
               child: Row(
                 children: [
@@ -833,6 +868,64 @@ class _DeviceCard extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The administrator's choice: null kinds = as the terminal reports it.
+class _TakesChoice {
+  final List<String>? kinds;
+  const _TakesChoice(this.kinds);
+}
+
+/// Fingerprint / face / palm the terminal takes: as it reports, or chosen here.
+class _TakesDialog extends StatefulWidget {
+  final DeviceModel device;
+  const _TakesDialog({required this.device});
+
+  @override
+  State<_TakesDialog> createState() => _TakesDialogState();
+}
+
+class _TakesDialogState extends State<_TakesDialog> {
+  late List<String>? _kinds = widget.device.bioKinds == null ? null : [...widget.device.bioKinds!];
+
+  @override
+  Widget build(BuildContext context) {
+    final reported = bioKindsLabel(widget.device.reportedKinds);
+    return AlertDialog(
+      title: Text('Biometrics it takes', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Fingerprints, faces and palms enrolled on other terminals are sent here only if this terminal can store them.',
+            style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('As the terminal reports', style: GoogleFonts.inter(fontSize: 14)),
+            subtitle: Text(reported ?? 'Not reported yet: everything is sent and the terminal\'s answer shows',
+                style: GoogleFonts.inter(fontSize: 12)),
+            value: _kinds == null,
+            onChanged: (v) => setState(() => _kinds = v ? null : [...(widget.device.reportedKinds ?? biometricKinds)]),
+          ),
+          if (_kinds != null)
+            for (final k in biometricKinds)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text('${k[0].toUpperCase()}${k.substring(1)}', style: GoogleFonts.inter(fontSize: 14)),
+                value: _kinds!.contains(k),
+                onChanged: (v) => setState(() => _kinds = v == true ? [..._kinds!, k] : _kinds!.where((x) => x != k).toList()),
+              ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context, _TakesChoice(_kinds)), child: const Text('Save')),
+      ],
     );
   }
 }

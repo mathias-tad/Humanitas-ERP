@@ -16,6 +16,7 @@ import {
   Pencil,
   Phone,
   ScanFace,
+  Send,
   ShieldCheck,
   User as UserIcon,
 } from "lucide-react";
@@ -31,7 +32,9 @@ import { useAuth, getAuthHeaders } from "@/context/AuthContext";
 import { useRoles } from "@/hooks/useUsers";
 import { formatBoth } from "@/lib/dualCalendar";
 import { useCalendarPreference } from "@/lib/calendarPreference";
-import { cleanBiometricId, enrollmentMethods, type BiometricStatus, type EnrollmentKey } from "@/lib/employeeBiometrics";
+import { cleanBiometricId, enrollmentMethods, terminalTemplatesLine, type BiometricStatus, type EnrollmentKey, type TerminalTemplates } from "@/lib/employeeBiometrics";
+import { kindsLabel, type BiometricKind } from "@/lib/terminalBiometrics";
+import { ShareTemplatesDialog } from "@/components/devices/ShareTemplatesDialog";
 import { deviceSyncLabel } from "@/lib/deviceSyncQueue";
 import { useDeviceSyncEvents } from "@/hooks/useDeviceSyncEvents";
 
@@ -114,6 +117,8 @@ export default function EmployeeDetailPage() {
 
   const [editing, setEditing] = useState(false);
   const [pinDraft, setPinDraft] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const canSendTemplates = hasPermission("sync_devices") || hasPermission("manage_devices");
 
   const employeeQuery = useQuery<Employee>({
     queryKey: ["employee", id],
@@ -384,10 +389,21 @@ export default function EmployeeDetailPage() {
 
           <Card>
             <CardHeader className="py-3 border-b">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-primary" />
-                Terminals
-              </CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-primary" />
+                  Terminals
+                </CardTitle>
+                {canSendTemplates && methods.some((m) => m.enrolled && m.key !== "card") && (
+                  <Button variant="outline" size="sm" onClick={() => setShareOpen(true)}>
+                    <Send className="h-4 w-4" />
+                    Send fingerprints & face
+                  </Button>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Enrolled once, the fingerprints, face and palm go to every terminal of the employee's branch by themselves.
+              </p>
             </CardHeader>
             <CardContent className="py-3">
               {biometricQuery.isLoading ? (
@@ -403,6 +419,9 @@ export default function EmployeeDetailPage() {
                       <div>
                         <p className="font-medium">{label(d.device_name)}</p>
                         <p className="text-xs text-muted-foreground font-mono">SN {label(d.serial_number)} · ID {label(d.enrollment_number ?? d.device_user_id)}</p>
+                        {Array.isArray(d.takes) && (
+                          <p className="text-xs text-muted-foreground">Takes {String(kindsLabel(d.takes as BiometricKind[])).toLowerCase()}</p>
+                        )}
                       </div>
                       <div className="text-right">
                         {(() => {
@@ -411,6 +430,18 @@ export default function EmployeeDetailPage() {
                           return <Badge variant="outline" className={tone}>{st.label}</Badge>;
                         })()}
                         {d.sync_error && <p className="text-xs text-destructive mt-0.5">{String(d.sync_error)}</p>}
+                        {(() => {
+                          const tpl = d.templates as TerminalTemplates | undefined;
+                          const line = terminalTemplatesLine(tpl);
+                          if (!line) return null;
+                          const cls = line.tone === "ok" ? "text-success-foreground" : line.tone === "bad" ? "text-destructive" : "text-muted-foreground";
+                          return (
+                            <>
+                              <p className={`text-xs mt-0.5 ${cls}`}>{line.text}</p>
+                              {(tpl?.reasons ?? []).map((r) => <p key={r} className="text-xs text-muted-foreground">{r}</p>)}
+                            </>
+                          );
+                        })()}
                         {d.sync_status === "synced" && d.last_synced_at && (
                           <p className="text-xs text-muted-foreground mt-0.5">{new Date(d.last_synced_at).toLocaleString()}</p>
                         )}
@@ -421,6 +452,16 @@ export default function EmployeeDetailPage() {
               )}
             </CardContent>
           </Card>
+          {shareOpen && (
+            <ShareTemplatesDialog
+              open={shareOpen}
+              onClose={() => setShareOpen(false)}
+              userId={id}
+              employeeName={e.full_name}
+              employeeBranchId={e.branch_id ?? null}
+              onDone={() => queryClient.invalidateQueries({ queryKey: ["employee-biometrics", id] })}
+            />
+          )}
         </TabsContent>
 
         {canSeeDocuments && (
