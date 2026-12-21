@@ -1,5 +1,6 @@
 import { AttendanceBiometricService, PunchNotLoggedError } from './attendance-biometric.service';
 import { PUNCH_GUARD_MS, punchGuardWait } from './punch-guard';
+import { deviceTimeInLine, deviceTimeToDate } from './attendance.helpers';
 
 /** Terminal punches whose processing failed stay 'pending' in biometric_punch_logs and are processed again. */
 describe('pending terminal punches', () => {
@@ -135,5 +136,22 @@ describe('forgot to clock out yesterday (QR or app)', () => {
     const check = sqls.findIndex((q: string) => q.includes('actual_out IS NULL AND auto_closed_at IS NULL') && !q.includes('UPDATE'));
     expect(close).toBeGreaterThanOrEqual(0);
     expect(check).toBeGreaterThan(close);
+  });
+});
+
+describe('terminal clock times', () => {
+  it('reads the terminal time as the company wall clock', () => {
+    expect(deviceTimeToDate('2026-12-21 13:42:19', 'Africa/Addis_Ababa').toISOString()).toBe('2026-12-21T10:42:19.000Z');
+    expect(deviceTimeToDate('2026-12-21 13:42:19', 'UTC').toISOString()).toBe('2026-12-21T13:42:19.000Z');
+    expect(deviceTimeToDate('2026-12-21 13:42:19', '').toISOString()).toBe('2026-12-21T13:42:19.000Z');
+    expect(deviceTimeToDate('2026-07-01 08:00:00', 'Europe/Berlin').toISOString()).toBe('2026-07-01T06:00:00.000Z');
+    expect(deviceTimeToDate('2026-12-21 13:42:19', 'Not/AZone').toISOString()).toBe('2026-12-21T13:42:19.000Z');
+    expect(Number.isNaN(deviceTimeToDate('yesterday', 'UTC').getTime())).toBe(true);
+  });
+
+  it('finds the time in a raw terminal line', () => {
+    expect(deviceTimeInLine('time=2026-12-21 13:42:19\tpin=203\tevent=0')).toBe('2026-12-21 13:42:19');
+    expect(deviceTimeInLine('203\t2026-12-21 08:01:00\t0\t1')).toBe('2026-12-21 08:01:00');
+    expect(deviceTimeInLine(null)).toBeNull();
   });
 });

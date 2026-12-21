@@ -11,11 +11,12 @@ import { DatabaseService } from '../database/database.service';
 import { AttendanceGateway } from './attendance.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
+  deviceTimeInLine,
+  deviceTimeToDate,
   getCompanyTimezone,
   getCurrentTimeInTimezone,
 } from './attendance.helpers';
 
-/** Biometric punches (live, batch and offline import) and reconciliation overtime. */
 /** A terminal punch that failed before it reached biometric_punch_logs: nothing keeps it but the terminal. */
 export class PunchNotLoggedError extends Error {
   constructor(cause: unknown) {
@@ -24,6 +25,7 @@ export class PunchNotLoggedError extends Error {
   }
 }
 
+/** Biometric punches (live, batch and offline import) and reconciliation overtime. */
 @Injectable()
 export class AttendanceBiometricService {
   constructor(
@@ -545,8 +547,17 @@ export class AttendanceBiometricService {
        LIMIT $2
     `, [olderThanMinutes, limit]);
     let done = 0;
+    const timezone = await getCompanyTimezone(connection);
     for (const r of rows ?? []) {
       try {
+        // Read the time again from the terminal's own line: punches logged before the company
+        // timezone was applied to terminal clocks were stored as if the terminal ran on UTC.
+        const raw = deviceTimeInLine(r.raw_payload);
+        const fromLine = raw ? deviceTimeToDate(raw, timezone) : null;
+        if (fromLine && !Number.isNaN(fromLine.getTime()) && fromLine.getTime() !== new Date(r.punch_time).getTime()) {
+          await connection.query(`UPDATE biometric_punch_logs SET punch_time = $1 WHERE id = $2 AND status = 'pending'`, [fromLine, r.id]);
+          r.punch_time = fromLine;
+        }
         await this.processBiometricPunch(tenantId, {
           userId: r.user_id, pin: r.pin, deviceId: r.device_id ?? undefined, deviceSerialNumber: r.device_serial_number ?? undefined,
           punchTime: new Date(r.punch_time), verifyMethod: r.verify_method ?? undefined, rawPayload: r.raw_payload ?? undefined,

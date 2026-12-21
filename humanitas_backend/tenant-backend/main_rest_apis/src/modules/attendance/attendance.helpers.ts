@@ -110,3 +110,35 @@ export async function logToTenantAudit(
     console.error('Failed to log audit:', error);
   }
 }
+
+/**
+ * A terminal's clock time ("2026-12-21 13:42:19", the company's wall clock, no zone) as the instant
+ * it names in the company timezone. With no timezone set (UTC) the result is unchanged from reading
+ * it as UTC. Returns an invalid Date when the text is not a date and time.
+ */
+export function deviceTimeToDate(text: string, timezone: string): Date {
+  const m = /^\s*(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(text ?? ''));
+  if (!m) return new Date(NaN);
+  const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0));
+  const tz = timezone || 'UTC';
+  let offset: (at: number) => number;
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    offset = (at: number) => {
+      const p = Object.fromEntries(fmt.formatToParts(new Date(at)).map((x) => [x.type, x.value]));
+      return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - at;
+    };
+  } catch {
+    return new Date(wall); // unknown timezone name: read as UTC, as before
+  }
+  // The offset at the guessed instant, then once more at the corrected one (daylight-saving edges).
+  const first = wall - offset(wall);
+  return new Date(wall - offset(first));
+}
+
+/** The first "yyyy-mm-dd hh:mm:ss" in a terminal's raw punch line, or null. */
+export function deviceTimeInLine(line: string | null | undefined): string | null {
+  return /\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?/.exec(String(line ?? ''))?.[0] ?? null;
+}

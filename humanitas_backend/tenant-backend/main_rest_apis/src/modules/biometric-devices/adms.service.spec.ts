@@ -179,6 +179,7 @@ describe('AdmsService', () => {
       mockConnection.query
         .mockResolvedValueOnce([{ id: 'dev-1', serial_number: 'SN123', is_authorized: true }]) // SELECT device
         .mockResolvedValueOnce([{ data: { allowed_attendance_methods: ['biometric', 'qr'] } }]) // HR settings
+        .mockResolvedValueOnce([{ data: { timezone: 'Africa/Addis_Ababa' } }]) // company timezone (general settings)
         .mockResolvedValueOnce([{ user_id: 'user-1' }]); // device_users mapping
 
       const res = await service.receiveData(
@@ -197,6 +198,8 @@ describe('AdmsService', () => {
             userId: 'user-1',
             pin: '101',
             deviceSerialNumber: 'SN123',
+            // The terminal's 09:00 is Addis Ababa time (UTC+3).
+            punchTime: new Date('2026-10-18T06:00:00.000Z'),
           }),
         ]),
       );

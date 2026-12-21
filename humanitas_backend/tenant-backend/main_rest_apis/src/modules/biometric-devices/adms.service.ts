@@ -9,6 +9,7 @@ import { ENROLLMENT_TABLES, parseEnrollments } from './enrollments';
 import { DatabaseService } from '../database/database.service';
 import { AttendanceGateway } from '../attendance/attendance.gateway';
 import { AttendanceService } from '../attendance/attendance.service';
+import { deviceTimeToDate, getCompanyTimezone } from '../attendance/attendance.helpers';
 
 export interface ResolvedTenantInfo {
   tenantId: string;
@@ -503,6 +504,8 @@ Encrypt=0`;
     }
 
     const verificationMode = parsedSettings.biometric_verification_mode || 'optional';
+    // Terminals send their clock time without a zone: it is the company's wall clock.
+    const timezone = await getCompanyTimezone(connection);
     this.logger.log(`Received ${punches.length} punches from device ${device.serial_number}`);
 
     const validPunches: any[] = [];
@@ -510,7 +513,7 @@ Encrypt=0`;
     for (const punch of punches) {
       const pin = punch.pin;
       const line = punch.raw;
-      const punchDateTime = new Date(punch.time);
+      const punchDateTime = deviceTimeToDate(punch.time, timezone);
       if (isNaN(punchDateTime.getTime())) continue;
 
       // Find user matching PIN

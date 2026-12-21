@@ -7,6 +7,7 @@ import { DatabaseService } from '../database/database.service';
 @Injectable()
 export class AttendanceScheduler {
     private readonly logger = new Logger(AttendanceScheduler.name);
+    private static retrying = false;
 
     constructor(
         private readonly attendanceService: AttendanceService,
@@ -39,6 +40,9 @@ export class AttendanceScheduler {
     @Cron(CronExpression.EVERY_5_MINUTES)
     async retryPendingPunches() {
         if (process.env.ENABLE_CRON !== 'true') return;
+        // One retry at a time in this process (the same punch must not be processed twice at once).
+        if (AttendanceScheduler.retrying) return;
+        AttendanceScheduler.retrying = true;
         try {
             const tenants = await this.databaseService.getAllTenants();
             for (const tenant of tenants ?? []) {
@@ -51,6 +55,8 @@ export class AttendanceScheduler {
             }
         } catch (error: unknown) {
             this.logger.error(`[Cron] Error in pending punch retry: ${errorMessage(error)}`);
+        } finally {
+            AttendanceScheduler.retrying = false;
         }
     }
 
