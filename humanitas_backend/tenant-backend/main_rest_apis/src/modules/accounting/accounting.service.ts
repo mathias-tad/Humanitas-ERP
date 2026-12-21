@@ -439,6 +439,7 @@ export class AccountingService {
     const e = await this.findEntry(conn, scope, id);
     // Asset entries are undone from the asset (back to draft, undo disposal), so the register keeps matching the books.
     if (String(e?.source_model ?? '').startsWith('asset_')) throw new BadRequestException('This entry belongs to a fixed asset; undo it from the asset');
+    if (e?.source_model === 'tax_vat_settlement') throw new BadRequestException('This entry settles a filed VAT return; set the return back to draft instead');
     const reversalId = await conn.transaction((m) =>
       this.ledger.reverse(m, id, (dto.date ?? today()).slice(0, 10), dto.reason ?? null, ctx.user?.sub ?? null));
     return this.getEntry(ctx, reversalId);

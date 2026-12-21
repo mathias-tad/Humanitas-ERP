@@ -4,9 +4,11 @@ import '../../../core/providers/providers.dart';
 import '../models/accounting_models.dart';
 import '../models/bank_models.dart';
 import '../models/fixed_asset_models.dart';
+import '../models/tax_declaration_models.dart';
 import '../repositories/accounting_repository.dart';
 import '../repositories/bank_repository.dart';
 import '../repositories/fixed_assets_repository.dart';
+import '../repositories/tax_declarations_repository.dart';
 
 final accountingRepositoryProvider = Provider<AccountingRepository>((ref) {
   return AccountingRepository(ref.watch(apiClientProvider));
@@ -76,4 +78,18 @@ final fixedAssetsProvider = FutureProvider.autoDispose.family<FixedAssetList, St
 
 final fixedAssetProvider = FutureProvider.autoDispose.family<FixedAssetDetail, String>(
   (ref, id) => ref.watch(fixedAssetsRepositoryProvider).get(id),
+);
+
+final taxDeclarationsRepositoryProvider = Provider<TaxDeclarationsRepository>((ref) => TaxDeclarationsRepository(ref.watch(apiClientProvider)));
+
+final vatReturnProvider = FutureProvider.autoDispose.family<VatReturnView, ({String from, String to})>(
+  (ref, p) => ref.watch(taxDeclarationsRepositoryProvider).vat(p.from, p.to),
+);
+
+final withholdingReturnProvider = FutureProvider.autoDispose.family<WithholdingView, ({String from, String to})>(
+  (ref, p) => ref.watch(taxDeclarationsRepositoryProvider).withholding(p.from, p.to),
+);
+
+final taxDocumentsProvider = FutureProvider.autoDispose.family<List<TaxDocument>, ({String key, String from, String to})>(
+  (ref, p) => ref.watch(taxDeclarationsRepositoryProvider).documents(p.key, p.from, p.to),
 );

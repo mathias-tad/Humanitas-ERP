@@ -56,3 +56,7 @@ final purchaseAlternativesProvider = FutureProvider.autoDispose.family<List<Purc
 final purchaseComparisonProvider = FutureProvider.autoDispose.family<PurchaseComparison, String>(
   (ref, id) => ref.watch(purchasingRepositoryProvider).compare(id),
 );
+
+final vendorPricesProvider = FutureProvider.autoDispose.family<List<Map<String, dynamic>>, String>(
+  (ref, search) => ref.watch(purchasingRepositoryProvider).vendorPrices(search: search),
+);

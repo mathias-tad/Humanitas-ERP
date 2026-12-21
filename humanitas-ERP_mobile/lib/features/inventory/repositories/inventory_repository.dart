@@ -64,4 +64,14 @@ class InventoryRepository {
         );
         return ProductForecast.fromJson(res.data is Map<String, dynamic> ? res.data as Map<String, dynamic> : {});
       }, 'Could not load the forecast');
+
+  Future<List<Map<String, dynamic>>> movements({int page = 1, int limit = 50}) => _call(() async {
+        final res = await _dio.get('/inventory/stock/movements', queryParameters: {
+          'page': page,
+          'limit': limit,
+        });
+        final data = res.data;
+        final rows = data is Map ? (data['data'] as List? ?? const []) : const [];
+        return rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }, 'Could not load stock movements');
 }

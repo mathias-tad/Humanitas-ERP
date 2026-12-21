@@ -583,3 +583,53 @@ export class AssetLookupQueryDto {
 export class AssetBillLinesQueryDto {
   @IsOptional() @IsString() @MaxLength(100) q?: string;
 }
+
+// ── Tax declarations ─────────────────────────────────────────────────────────────
+
+const MONEY = { maxDecimalPlaces: 2 } as const;
+
+export class TaxPeriodQueryDto {
+  @IsDateString() from!: string;
+  @IsDateString() to!: string;
+}
+
+export class TaxDocumentsQueryDto extends TaxPeriodQueryDto {
+  @IsString() @MaxLength(40) key!: string;
+}
+
+export class TaxExportQueryDto extends TaxPeriodQueryDto {
+  @IsIn(['vat', 'withholding']) kind!: 'vat' | 'withholding';
+  @IsOptional() @IsIn(['return', 'purchases']) annex?: 'return' | 'purchases';
+}
+
+export class TaxDeclarationsQueryDto {
+  @IsOptional() @IsIn(['vat', 'withholding']) kind?: 'vat' | 'withholding';
+  @IsOptional() @Type(() => Number) @IsInt() @Min(2000) @Max(2200) year?: number;
+}
+
+/** Typed-in lines of a VAT return (imports come from customs declarations, not from bills). */
+export class VatAdjustmentsDto {
+  @IsOptional() @Type(() => Number) @IsNumber(MONEY) @Min(0) @Max(999_999_999_999) import_base?: number | null;
+  @IsOptional() @Type(() => Number) @IsNumber(MONEY) @Min(0) @Max(999_999_999_999) import_vat?: number | null;
+  @IsOptional() @Type(() => Number) @IsNumber(MONEY) @Min(-999_999_999_999) @Max(999_999_999_999) other_output_vat?: number | null;
+  @IsOptional() @Type(() => Number) @IsNumber(MONEY) @Min(-999_999_999_999) @Max(999_999_999_999) other_input_vat?: number | null;
+}
+
+export class TaxDeclarationDto {
+  @IsIn(['vat', 'withholding']) kind!: 'vat' | 'withholding';
+  @IsDateString() period_from!: string;
+  @IsDateString() period_to!: string;
+  @IsOptional() @IsString() @MaxLength(60) period_label?: string | null;
+  @IsOptional() @ValidateNested() @Type(() => VatAdjustmentsDto) adjustments?: VatAdjustmentsDto | null;
+  /** Only used for the first VAT return made here (no filed return before it). */
+  @IsOptional() @Type(() => Number) @IsNumber(MONEY) @Min(0) @Max(999_999_999_999) credit_brought_forward?: number | null;
+  @IsOptional() @IsString() @MaxLength(120) reference?: string | null;
+  @IsOptional() @IsString() @MaxLength(4000) notes?: string | null;
+}
+
+export class FileTaxDeclarationDto {
+  /** The MoR acknowledgement or receipt number. */
+  @IsOptional() @IsString() @MaxLength(120) reference?: string | null;
+  /** VAT: post the entry clearing input VAT and VAT withheld by customers against VAT payable. */
+  @IsOptional() @IsBoolean() settle?: boolean;
+}

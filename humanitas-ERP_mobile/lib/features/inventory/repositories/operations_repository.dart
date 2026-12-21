@@ -31,6 +31,23 @@ class OperationsRepository {
     }
   }
 
+  Future<List<Map<String, dynamic>>> listDeliveries({String state = '', String search = '', int page = 1}) async {
+    try {
+      final res = await _apiClient.dio.get('/inventory/transfers', queryParameters: {
+        'transfer_type': 'delivery',
+        if (state.isNotEmpty) 'state': state,
+        if (search.isNotEmpty) 'search': search,
+        'page': page,
+        'limit': 50,
+      });
+      final data = res.data;
+      final rows = data is Map ? (data['data'] as List? ?? const []) : const [];
+      return rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load delivery orders');
+    }
+  }
+
   Future<OperationDetail> get(String id) async {
     try {
       final res = await _apiClient.dio.get('/inventory/transfers/$id');

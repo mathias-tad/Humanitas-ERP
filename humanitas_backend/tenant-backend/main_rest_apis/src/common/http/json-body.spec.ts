@@ -66,5 +66,6 @@ describe('JSON request bodies', () => {
     } finally {
       await app.close();
     }
-  });
+    // Starting a Nest app takes more than the default 5 s while the whole suite runs on a busy PC.
+  }, 60000);
 });

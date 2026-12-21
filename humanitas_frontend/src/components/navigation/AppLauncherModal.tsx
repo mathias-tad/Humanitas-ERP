@@ -180,7 +180,7 @@ export const AppLauncherModal: React.FC = () => {
                         className={`group flex gap-3.5 rounded-2xl border bg-card p-3.5 outline-none transition-shadow ${current ? "border-primary ring-1 ring-primary" : "border-border hover:border-primary/60 hover:shadow-md"} ${i === focus && query.trim() ? "ring-2 ring-ring/50" : ""} focus-visible:ring-2 focus-visible:ring-ring ${c.locked ? "opacity-60" : ""}`}
                       >
                         <button type="button" disabled={c.locked} onClick={() => openModule(c.key)} className="shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Open ${mod.label}`}>
-                          <ModuleIcon moduleKey={c.key} size={72} fallbackIcon={mod.icon} className={c.locked ? "grayscale" : ""} />
+                          <ModuleIcon moduleKey={c.key} size={96} fallbackIcon={mod.icon} className={c.locked ? "grayscale" : ""} />
                         </button>
                         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                           <div className="flex items-center gap-2">

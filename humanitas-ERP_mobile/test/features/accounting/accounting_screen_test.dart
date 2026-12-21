@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:humanitas_erp_mobile/core/utils/dual_calendar.dart';
 
 import 'package:humanitas_erp_mobile/core/providers/auth_provider.dart';
 import 'package:humanitas_erp_mobile/features/accounting/models/accounting_models.dart';
@@ -8,6 +9,8 @@ import 'package:humanitas_erp_mobile/features/accounting/models/bank_models.dart
 import 'package:humanitas_erp_mobile/features/accounting/repositories/bank_repository.dart';
 import 'package:humanitas_erp_mobile/features/accounting/models/fixed_asset_models.dart';
 import 'package:humanitas_erp_mobile/features/accounting/repositories/fixed_assets_repository.dart';
+import 'package:humanitas_erp_mobile/features/accounting/models/tax_declaration_models.dart';
+import 'package:humanitas_erp_mobile/features/accounting/repositories/tax_declarations_repository.dart';
 import 'package:humanitas_erp_mobile/features/accounting/providers/accounting_providers.dart';
 import 'package:humanitas_erp_mobile/features/accounting/repositories/accounting_repository.dart';
 import 'package:humanitas_erp_mobile/features/accounting/screens/accounting_screen.dart';
@@ -146,7 +149,43 @@ class _FakeFixedAssetsRepository implements FixedAssetsRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Widget _wrap(_FakeAccountingRepository repo, Widget child, {List<String> perms = const ['view_accounting', 'view_accounting_reports', 'run_accounting_sync', 'post_journal_entries']}) {
+class _FakeTaxRepository implements TaxDeclarationsRepository {
+  final docs = <String>[];
+
+  @override
+  Future<VatReturnView> vat(String from, String to) async => VatReturnView.fromJson({
+        'company_name': 'Abebe Trading PLC',
+        'filed': false,
+        'declaration': null,
+        'output': [
+          {'key': 'taxable_sales', 'label': 'Taxable sales at 15%', 'base': 10000, 'tax': 1500, 'documents': 3},
+        ],
+        'input': [
+          {'key': 'local_purchases', 'label': 'Local purchases with VAT (claimable)', 'base': 2000, 'tax': 300, 'documents': 1},
+          {'key': 'imported_inputs', 'label': 'Imported inputs (customs declarations)', 'base': 0, 'tax': 0, 'manual': true},
+        ],
+        'turnover': [],
+        'credits': [
+          {'key': 'credit_brought_forward', 'label': 'Credit brought forward from the last return', 'base': null, 'tax': 0},
+        ],
+        'totals': {'output_vat': 1500, 'input_vat': 300, 'credits': 0, 'net': 1200, 'payable': 1200, 'credit_carried_forward': 0},
+        'ledger_check': [
+          {'key': 'output_vat', 'documents': 1500, 'ledger': 1500, 'difference': 0},
+        ],
+        'warnings': ['15.00 of VAT is on bills without the vendor\'s VAT number: it is not claimed.'],
+      });
+
+  @override
+  Future<List<TaxDocument>> documents(String key, String from, String to) async {
+    docs.add(key);
+    return const [TaxDocument(id: 'i1', model: 'invoice', name: 'INV/2026/00007', date: '2026-11-05', partnerName: 'Kebede', tax: 1500)];
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Widget _wrap(_FakeAccountingRepository repo, Widget child, {List<String> perms = const ['view_accounting', 'view_accounting_reports', 'run_accounting_sync', 'post_journal_entries'], _FakeTaxRepository? tax}) {
   final auth = AuthState(
     status: AuthStatus.authenticated,
     enabledFeatures: const ['accounting'],
@@ -158,6 +197,7 @@ Widget _wrap(_FakeAccountingRepository repo, Widget child, {List<String> perms =
       accountingRepositoryProvider.overrideWithValue(repo),
       bankRepositoryProvider.overrideWithValue(_FakeBankRepository()),
       fixedAssetsRepositoryProvider.overrideWithValue(_FakeFixedAssetsRepository()),
+      taxDeclarationsRepositoryProvider.overrideWithValue(tax ?? _FakeTaxRepository()),
     ],
     child: MaterialApp(home: child),
   );
@@ -190,6 +230,9 @@ void main() {
     expect(find.text('1101 · Cash on Hand'), findsOneWidget);
     expect(find.text('3,800.00 ETB'), findsOneWidget);
 
+    // The tab bar scrolls: bring the tab into view before tapping it.
+    await tester.ensureVisible(find.text('Settings'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Post now'), findsOneWidget);
@@ -218,6 +261,42 @@ void main() {
     expect(find.text('Toyota Hilux'), findsOneWidget);
     expect(find.text('2 month(s) of depreciation to post'), findsOneWidget);
     expect(find.byTooltip('Scan an asset tag'), findsOneWidget);
+  });
+
+  testWidgets('AccountingScreen Tax tab shows the VAT return and opens the documents of a line', (tester) async {
+    final repo = _FakeAccountingRepository();
+    final tax = _FakeTaxRepository();
+    await tester.pumpWidget(_wrap(repo, const AccountingScreen(), tax: tax));
+    await tester.pumpAndSettle();
+    // The tab bar scrolls: bring the tab into view before tapping it.
+    await tester.ensureVisible(find.text('Tax'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tax'));
+    await tester.pumpAndSettle();
+    expect(find.text('Abebe Trading PLC'), findsOneWidget);
+    expect(find.text('VAT payable'), findsOneWidget);
+    expect(find.text('1,200.00 ETB'), findsOneWidget);
+    expect(find.text('The ledger agrees with the documents'), findsOneWidget);
+    expect(find.textContaining('not claimed'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Taxable sales at 15%'), 200, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('Taxable sales at 15%'));
+    await tester.pumpAndSettle();
+    expect(tax.docs, ['taxable_sales']);
+    expect(find.text('INV/2026/00007'), findsOneWidget);
+  });
+
+  test('tax periods: calendar months, Pagume declared with Nehase', () {
+    final g = taxPeriod(CalendarKind.gregorian, 2026, 2);
+    expect(g.from, '2026-02-01');
+    expect(g.to, '2026-02-28');
+    final n = taxPeriod(CalendarKind.ethiopian, 2018, 12);
+    expect(n.from, '2026-08-07');
+    expect(n.to, '2026-09-10');
+    expect(n.label, contains('Pagume'));
+    expect(shiftTaxMonth(2018, 12, 1), (year: 2019, month: 1));
+    expect(lastTaxMonth(CalendarKind.gregorian, DateTime(2027, 1, 15)), (year: 2026, month: 12));
+    final line = ReturnLine.fromJson({'key': 'imported_inputs', 'label': 'x', 'tax': 10, 'manual': true});
+    expect(line.openable, isFalse);
   });
 
   testWidgets('JournalEntryDetailScreen posts a draft entry', (tester) async {

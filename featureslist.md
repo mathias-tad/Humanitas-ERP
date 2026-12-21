@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 95 | 35 | 60 | 37% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 104 | 42 | 62 | 40% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 71 | 71 | 0 | 100% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1552** | **850** | **702** | **55%** |
+| **TOTAL** | **1561** | **857** | **704** | **55%** |
 
 ---
 
@@ -704,6 +704,15 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
     - [x] Fixed asset register and movement for a period by category: cost, additions, disposals, accumulated depreciation, net book value; checked against the ledger.
     - [x] Depreciation forecast (next 12 months by category).
     - [x] Disposal and write-off log with gain or loss.
+- [ ] **Tax Declarations for MoR (`/accounting/tax-declarations`)**:
+  - [x] Monthly VAT return from posted documents, grouped as on the MoR form: taxable sales at 15% (excise in the base), zero-rated sales (exports and zero-rated transaction types), exempt sales, credit notes; input VAT on local purchases (claimable only with the vendor's VAT number), imported inputs typed in from customs declarations, purchases without VAT; VAT withheld by customers; payable or credit carried forward.
+  - [x] Credit brought forward from the last filed return (typed in once for the first return); periods by Gregorian or Ethiopian month (Pagume declared with Nehase).
+  - [x] Every line opens its invoices or bills; the return is checked against the VAT accounts of the ledger, with warnings for VAT not claimed, documents not posted and missing certificates.
+  - [x] Drafts with adjustments, filing with the MoR reference (filed returns frozen by the database), VAT settlement entry clearing input VAT and customer withholding against VAT payable; back to draft reverses it, newest month first.
+  - [x] Withholding declaration: certificates of the month (3% on goods from ETB 20,000 and services from ETB 10,000), bills withheld without a certificate, bills over the thresholds with nothing withheld.
+  - [x] CSV exports: the return, the purchase list with supplier TINs, the certificates; web + mobile (read on the phone, filed on the web).
+  - [ ] Turnover tax (TOT) return, excise return and the annual income tax return (profit tax) with the tax-to-book reconciliation.
+  - [ ] Filing straight to the MoR e-tax portal and paying from the bank.
 - [ ] **Multi-Company & Branch Financial Consolidation**:
   - [x] Multi-entity and branch transaction tagging.
   - [ ] Inter-company transfer journals and elimination entries.
@@ -730,7 +739,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] **Cash Flow Statement**: Operating, Investing, and Financing cash flows.
   - [x] **Trial Balance**: Debit/Credit validation across all ledger accounts with date range, hide-zero toggle, and CSV export (web + mobile).
   - [x] **General Ledger & Journal Reports**: Transaction-level drilldowns with running balance and CSV export.
-  - [ ] **Tax Summary Reports**: Output VAT, Input VAT, Net VAT liability computation.
+  - [x] **Tax Summary Reports**: Output VAT, Input VAT, Net VAT liability computation (the VAT return below, by month).
   - [ ] **Fixed Asset Register & Depreciation Report**: Acquisition cost, accumulated depreciation, net book value.
 - [ ] **Fiscal Year & Multi-Currency Controls**:
   - [ ] Fiscal year definition, accounting period locks (closing past months to prevent unauthorized edits).
@@ -912,7 +921,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Crisp typography, harmonious neutral palettes (Zinc/Slate), and strict accessibility contrast ratios.
   - [x] Elimination of dense nested menus in favor of flat contextual docks and instant command search.
 - [x] **Header & Workspace Command Center**:
-  - [x] **Global App Launcher (9-Dot)**: Instant modal switch between enabled modules.
+  - [x] **Global App Launcher (9-Dot)**: Instant modal switch between enabled modules (web + mobile: area filters, keyword search, recent modules, permission-filtered quick links, plus Credit Notes, Delivery Orders, Stock Movements, and Vendor Prices list/detail screens).
   - [x] **Universal Search & Command Palette (`Ctrl/Cmd + K`)**: Instant search for tasks, products, invoices, customers, and navigation shortcuts.
   - [x] **Keyboard shortcuts framework**: press ? for every shortcut on the screen; buttons show their shortcut on hover; Ctrl/⌘+S saves forms; G then H/P to jump; single keys never fire while typing or during a barcode scan; the screen opened last wins.
   - [x] **Products shortcuts**: N new product, / search, S scan with camera, E export, Ctrl/⌘+S save.

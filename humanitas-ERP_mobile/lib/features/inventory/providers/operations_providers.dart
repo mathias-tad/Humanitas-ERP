@@ -12,3 +12,8 @@ final operationsProvider = FutureProvider.autoDispose
 
 final operationDetailProvider =
     FutureProvider.autoDispose.family<OperationDetail, String>((ref, id) => ref.watch(operationsRepositoryProvider).get(id));
+
+final deliveryOrdersProvider = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, ({String state, String search})>(
+  (ref, q) => ref.watch(operationsRepositoryProvider).listDeliveries(state: q.state, search: q.search),
+);

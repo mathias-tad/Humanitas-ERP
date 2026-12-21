@@ -63,7 +63,7 @@ import {
   MapPin,
   Radio,
   BarChart,
-  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark,
+  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent,
 } from "lucide-react";
 
 export interface NavItem {
@@ -351,6 +351,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       title: "Reports & Settings",
       items: [
         { title: "Reports", url: "/accounting/reports", icon: FileText, permissions: ["view_accounting_reports"] },
+        { title: "Tax Declarations", url: "/accounting/tax-declarations", icon: Percent, permissions: ["view_accounting_reports"] },
         { title: "Accounting Settings", url: "/accounting/settings", icon: Settings, permissions: ["view_accounting"] },
       ],
     },
@@ -459,8 +460,8 @@ export const ContextualModuleDock: React.FC = () => {
             className="flex items-center gap-2.5 cursor-pointer group flex-1 min-w-0"
             title="Open App Launcher (9-Dots)"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
-              <ModuleIcon className="h-4 w-4" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
+              <ModuleIcon className="h-6 w-6" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
@@ -476,10 +477,10 @@ export const ContextualModuleDock: React.FC = () => {
         {isCollapsed && !isMobileSidebarOpen && (
           <button
             onClick={() => setIsAppLauncherOpen(true)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-surface-2 text-primary transition-colors mx-auto"
+            className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-surface-2 text-primary transition-colors mx-auto"
             title="Open App Launcher (9-Dots)"
           >
-            <ModuleIcon className="h-5 w-5" />
+            <ModuleIcon className="h-7 w-7" />
           </button>
         )}
 

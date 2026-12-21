@@ -176,4 +176,19 @@ class PurchasingRepository {
       _fail(e, 'Could not search products');
     }
   }
+
+  Future<List<Map<String, dynamic>>> vendorPrices({String search = ''}) async {
+    try {
+      final res = await _apiClient.dio.get('/purchasing/vendor-prices', queryParameters: {
+        if (search.isNotEmpty) 'search': search,
+      });
+      final data = res.data;
+      if (data is List) {
+        return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+      return const [];
+    } on DioException catch (e) {
+      _fail(e, 'Could not load vendor prices');
+    }
+  }
 }

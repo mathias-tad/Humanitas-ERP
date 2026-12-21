@@ -686,7 +686,7 @@ export function useRunAccountingSync() {
   });
 }
 
-async function downloadCsv(path: string, filename: string): Promise<void> {
+export async function downloadCsv(path: string, filename: string): Promise<void> {
   const res = await fetch(`${API_BASE_URL}${path}`, { headers: getAuthHeaders(), credentials: 'include' });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Export failed (${res.status})`);
   const url = URL.createObjectURL(await res.blob());

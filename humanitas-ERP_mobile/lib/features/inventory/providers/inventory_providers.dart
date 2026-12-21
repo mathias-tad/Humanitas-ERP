@@ -9,3 +9,7 @@ final inventoryRepositoryProvider = Provider<InventoryRepository>((ref) => Inven
 final productForecastProvider = FutureProvider.autoDispose.family<ProductForecast, ({String productId, String? warehouseId})>(
   (ref, arg) => ref.watch(inventoryRepositoryProvider).forecast(arg.productId, warehouseId: arg.warehouseId),
 );
+
+final stockMovementsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>(
+  (ref) => ref.watch(inventoryRepositoryProvider).movements(),
+);

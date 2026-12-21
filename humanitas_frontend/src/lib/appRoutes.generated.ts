@@ -16,6 +16,7 @@ export const APP_ROUTES: string[] = [
   '/accounting/journals',
   '/accounting/reports',
   '/accounting/settings',
+  '/accounting/tax-declarations',
   '/accounts',
   '/admin/per-diem-claims',
   '/ai',

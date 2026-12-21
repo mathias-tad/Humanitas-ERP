@@ -54,6 +54,7 @@ import '../../purchasing/screens/purchase_orders_screen.dart';
 import '../../sales/screens/returns_screen.dart';
 import '../../fleet/screens/fleet_dashboard_screen.dart';
 import '../../accounting/screens/accounting_screen.dart';
+import '../widgets/module_launcher_sheet.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -116,6 +117,14 @@ class HomeScreen extends ConsumerWidget {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'All modules',
+            icon: Icon(
+              Icons.apps_rounded,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+            onPressed: () => showModuleLauncherSheet(context),
+          ),
           const Padding(
             padding: EdgeInsets.only(right: 4),
             child: Center(child: CompanyBranchSwitcher()),
@@ -292,8 +301,17 @@ class HomeScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Modules', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
-                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Modules', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
+                        TextButton(
+                          onPressed: () => showModuleLauncherSheet(context),
+                          child: const Text('All modules'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: tiles),
@@ -730,16 +748,16 @@ class _ModuleTile extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: SizedBox(
-          width: 76,
+          width: 86,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                 ),
-                child: ModuleIcon(moduleKey: moduleKey, size: 64, semanticLabel: label),
+                child: ModuleIcon(moduleKey: moduleKey, size: 74, semanticLabel: label),
               ),
               const SizedBox(height: 6),
               Text(

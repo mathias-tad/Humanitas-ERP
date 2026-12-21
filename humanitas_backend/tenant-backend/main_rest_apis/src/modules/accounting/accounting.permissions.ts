@@ -26,6 +26,10 @@ export const ACCOUNTING_PERMISSIONS = {
   post_depreciation: 'post_asset_depreciation',
   /** Sell or scrap an asset (posts the disposal), and undo it. */
   dispose_assets: 'dispose_fixed_assets',
+  /** VAT and withholding declarations: prepare, save drafts with adjustments, delete drafts. */
+  manage_tax: 'manage_tax_declarations',
+  /** File a declaration (freeze it, post the VAT settlement) and set a filed one back to draft. */
+  file_tax: 'file_tax_declarations',
 } as const;
 
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];

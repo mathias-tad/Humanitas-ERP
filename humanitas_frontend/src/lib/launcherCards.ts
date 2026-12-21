@@ -21,6 +21,7 @@ export const PAGE_KEYWORDS: Record<string, string> = {
   '/accounting/reports': 'trial balance general ledger profit and loss balance sheet income statement',
   '/accounting/entries': 'journal voucher',
   '/accounting/assets': 'depreciation asset register',
+  '/accounting/tax-declarations': 'vat return withholding mor declaration tax payable',
   '/accounting/bank': 'bank statement reconcile',
   '/payroll/dashboard': 'payslip salary payroll run pension tax',
   '/leave': 'annual leave vacation time off',

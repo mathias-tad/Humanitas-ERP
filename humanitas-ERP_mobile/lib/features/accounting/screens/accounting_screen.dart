@@ -11,11 +11,12 @@ import '../models/accounting_models.dart';
 import '../providers/accounting_providers.dart';
 import 'bank_reconciliation_screen.dart';
 import 'fixed_assets_screen.dart';
+import 'tax_declarations_screen.dart';
 
 String _todayIso() => DateTime.now().toIso8601String().split('T').first;
 String _yearStartIso() => '${DateTime.now().year}-01-01';
 
-/// Accounting (Home -> Accounting): Journal entries, Chart of accounts, Trial balance & Partner balances, and Settings/Sync.
+/// Accounting (Home -> Accounting): Journal entries, Chart of accounts, Bank, Assets, Reports, Tax declarations and Settings/Sync.
 class AccountingScreen extends ConsumerStatefulWidget {
   const AccountingScreen({super.key});
 
@@ -38,7 +39,7 @@ class _AccountingScreenState extends ConsumerState<AccountingScreen> {
     final canReports = auth.hasPermission('view_accounting_reports');
 
     return DefaultTabController(
-      length: canReports ? 6 : 5,
+      length: canReports ? 7 : 5,
       initialIndex: _tab,
       child: Scaffold(
         appBar: AppBar(
@@ -52,6 +53,7 @@ class _AccountingScreenState extends ConsumerState<AccountingScreen> {
               const Tab(text: 'Bank'),
               const Tab(text: 'Assets'),
               if (canReports) const Tab(text: 'Reports'),
+              if (canReports) const Tab(text: 'Tax'),
               const Tab(text: 'Settings'),
             ],
           ),
@@ -63,6 +65,7 @@ class _AccountingScreenState extends ConsumerState<AccountingScreen> {
             const BankTab(),
             const AssetsTab(),
             if (canReports) const _ReportsTab(),
+            if (canReports) const TaxTab(),
             const _SettingsTab(),
           ],
         ),
