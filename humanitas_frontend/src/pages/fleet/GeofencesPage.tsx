@@ -13,6 +13,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/design-system/PageHeader";
+import { LoadMore } from "@/components/platform/InfiniteList";
 import { useGeofences, useCreateGeofence, type Geofence } from "@/hooks/useFleet";
 import { toast } from "sonner";
 import {
@@ -71,7 +72,8 @@ export default function GeofencesPage() {
     is_active: true,
   });
 
-  const { data: geofences, isLoading, isError } = useGeofences();
+  // A paged list: the fences are the loaded rows, not the query's page data.
+  const { rows: geofences, total, isLoading, isError, hasNextPage, isFetchingNextPage, fetchNextPage, dataUpdatedAt } = useGeofences();
   const createMut = useCreateGeofence();
 
   // Dynamic import of leaflet
@@ -109,7 +111,7 @@ export default function GeofencesPage() {
 
   // Render geofences on map
   useEffect(() => {
-    if (!mapInstance.current || !LRef.current || !geofences) return;
+    if (!mapInstance.current || !LRef.current) return;
     const L = LRef.current;
     const map = mapInstance.current;
 
@@ -119,10 +121,11 @@ export default function GeofencesPage() {
     }
     layersRef.current = [];
 
-    const fences = (geofences ?? []) as unknown as Geofence[];
+    const fences: Geofence[] = geofences;
     for (const gf of fences) {
       const gfType = (gf as any).type ?? (gf as any).shape;
-      const radiusMeters = (gf as any).radius_meters ?? (gf as any).radius_m;
+      // NUMERIC columns arrive as text.
+      const radiusMeters = Number((gf as any).radius_meters ?? (gf as any).radius_m) || 0;
 
       if (gfType === "circle") {
         const center = getCircleCenter(gf);
@@ -151,7 +154,9 @@ export default function GeofencesPage() {
         }
       }
     }
-  }, [geofences, leafletReady]);
+    // Redraw when new pages arrive, not on every render (the rows array is rebuilt each render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataUpdatedAt, geofences.length, leafletReady]);
 
   const handleCreate = () => {
     if (!form.name.trim()) {
@@ -200,7 +205,7 @@ export default function GeofencesPage() {
     });
   };
 
-  const fenceList = (geofences as unknown as Geofence[] | undefined) ?? [];
+  const fenceList: Geofence[] = geofences;
 
   return (
     <div className="flex h-[calc(100vh-4rem)]">
@@ -268,6 +273,16 @@ export default function GeofencesPage() {
                 </button>
               );
             })
+          )}
+          {!isLoading && !isError && (
+            <LoadMore
+              hasNextPage={hasNextPage}
+              isFetchingNextPage={isFetchingNextPage}
+              fetchNextPage={fetchNextPage}
+              loaded={fenceList.length}
+              total={total}
+              noun="geofences"
+            />
           )}
         </div>
       </div>

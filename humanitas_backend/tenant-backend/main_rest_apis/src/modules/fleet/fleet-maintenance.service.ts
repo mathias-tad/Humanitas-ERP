@@ -59,7 +59,7 @@ export class FleetMaintenanceService {
     const page = q.page ?? 1;
     const [{ total }] = await conn.query(`SELECT count(*)::int AS total FROM fleet_maintenance_plans p ${w}`, params);
     const data = await conn.query(
-      `SELECT p.* FROM fleet_maintenance_plans p ${w} ORDER BY p.status, p.name
+      `SELECT p.*, v.plate AS vehicle_plate FROM fleet_maintenance_plans p LEFT JOIN fleet_vehicles v ON v.id = p.vehicle_id ${w} ORDER BY p.status, p.name
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, limit, (page - 1) * limit],
     );

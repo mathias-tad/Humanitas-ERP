@@ -107,8 +107,16 @@ export default function MaintenancePage() {
 
   // Helper to read fields from plan rows (handles old/new type shape)
   const field = (row: unknown, key: string): unknown => (row as Record<string, unknown>)[key];
+  // NUMERIC columns arrive as text: read them as numbers (null stays null).
+  const num = (row: unknown, ...keys: string[]): number | null => {
+    for (const k of keys) {
+      const v = field(row, k);
+      if (v != null && v !== '' && Number.isFinite(Number(v))) return Number(v);
+    }
+    return null;
+  };
 
-  const plans = Array.isArray(plansQuery.data) ? plansQuery.data : [];
+  const plans = plansQuery.rows;
 
   return (
     <div className="p-4 md:p-6 space-y-4 max-w-[1400px] mx-auto">
@@ -162,6 +170,7 @@ export default function MaintenancePage() {
               <p>No maintenance plans found.</p>
             </div>
           ) : (
+            <>
             <div className="rounded-lg border overflow-hidden">
               <Table>
                 <TableHeader className="erp-table-header">
@@ -178,14 +187,14 @@ export default function MaintenancePage() {
                 <TableBody>
                   {plans.map((p) => {
                     const name = (field(p, "name") as string) ?? (field(p, "title") as string) ?? "";
-                    const plate = field(p, "vehicle_plate") as string;
+                    const plate = (field(p, "vehicle_plate") as string | null) ?? (field(p, "plate") as string | null) ?? "-";
                     const status = (field(p, "status") as MaintenancePlanStatus) ?? "on_track";
                     const lastServiceDate = field(p, "last_service_date") as string | null;
-                    const lastServiceKm = field(p, "last_service_km") as number | null;
-                    const lastServiceHours = field(p, "last_service_hours") as number | null;
-                    const triggerDays = field(p, "trigger_days") as number | null ?? field(p, "interval_days") as number | null;
-                    const triggerKm = field(p, "trigger_km") as number | null ?? field(p, "interval_km") as number | null;
-                    const triggerHours = field(p, "trigger_hours") as number | null ?? field(p, "interval_hours") as number | null;
+                    const lastServiceKm = num(p, "last_service_km");
+                    const lastServiceHours = num(p, "last_service_hours");
+                    const triggerDays = num(p, "trigger_days", "interval_days");
+                    const triggerKm = num(p, "trigger_km", "interval_km");
+                    const triggerHours = num(p, "trigger_hours", "interval_hours");
 
                     return (
                       <TableRow
@@ -222,6 +231,15 @@ export default function MaintenancePage() {
                 </TableBody>
               </Table>
             </div>
+            <LoadMore
+              hasNextPage={plansQuery.hasNextPage}
+              isFetchingNextPage={plansQuery.isFetchingNextPage}
+              fetchNextPage={plansQuery.fetchNextPage}
+              loaded={plans.length}
+              total={plansQuery.total}
+              noun="plans"
+            />
+            </>
           )}
         </TabsContent>
 
