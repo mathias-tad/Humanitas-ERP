@@ -565,3 +565,9 @@ body {
   .z-report-print-container { display: block !important; }
   .z-report-no-print { display: none !important; }
 }
+/* Leaflet maps give their panes and controls z-index 400-1000, above dialogs (z-50).
+   Keep every map in its own stacking context so dialogs, menus and toasts open on top of it. */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+}

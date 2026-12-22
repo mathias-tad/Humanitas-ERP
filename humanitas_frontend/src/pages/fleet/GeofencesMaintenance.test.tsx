@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -52,5 +54,12 @@ describe('fleet paged lists', () => {
     expect(screen.getByText('350.5 hrs')).toBeTruthy();
     expect(screen.getByText(/Every 90d/).textContent).toContain('5,000 km');
     expect(screen.queryByText('No maintenance plans found.')).toBeNull();
+  });
+
+  it('maps stay below dialogs: the add-geofence dialog opens on top of the map', () => {
+    const css = readFileSync(resolve(__dirname, '../../index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = css.match(/\.leaflet-container\s*\{([^}]*)\}/);
+    expect(rule?.[1]).toMatch(/isolation:\s*isolate/);
+    expect(rule?.[1]).toMatch(/z-index:\s*0/);
   });
 });
