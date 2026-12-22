@@ -571,3 +571,68 @@ body {
   isolation: isolate;
   z-index: 0;
 }
+
+/* Geofences on the map (GeofencesPage, lib/geofenceEditor). Leaflet sets the stroke and fill as SVG
+   attributes; these rules give them the theme colours instead. */
+.leaflet-container path.gf-fence {
+  stroke: var(--chart-2);
+  fill: var(--chart-2);
+  fill-opacity: 0.14;
+  stroke-width: 2;
+}
+.leaflet-container path.gf-fence-inactive {
+  stroke: var(--muted-foreground);
+  fill: var(--muted-foreground);
+  stroke-dasharray: 4 4;
+}
+.leaflet-container path.gf-fence-selected {
+  stroke-width: 3.5;
+  fill-opacity: 0.24;
+}
+.leaflet-container path.gf-shape {
+  stroke: var(--primary);
+  fill: var(--primary);
+  fill-opacity: 0.18;
+  stroke-width: 2.5;
+}
+.leaflet-container path.gf-shape-draft {
+  fill-opacity: 0.08;
+  stroke-dasharray: 6 5;
+}
+.leaflet-container path.gf-shape-closing {
+  fill: none;
+  stroke-opacity: 0.5;
+  stroke-dasharray: 2 6;
+}
+.leaflet-container.gf-drawing,
+.leaflet-container.gf-drawing .leaflet-interactive {
+  cursor: crosshair;
+}
+.gf-handle {
+  border-radius: 9999px;
+  background: var(--background);
+  border: 2px solid var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+.gf-handle-center,
+.gf-handle-first {
+  background: var(--primary);
+}
+.gf-handle-radius {
+  cursor: ew-resize;
+}
+.gf-handle-vertex,
+.gf-handle-center {
+  cursor: move;
+}
+.gf-handle-mid {
+  opacity: 0.65;
+  border-width: 1.5px;
+  cursor: copy;
+}
+.gf-handle-mid:hover {
+  opacity: 1;
+}
+.gf-drawing .gf-handle-first {
+  cursor: pointer;
+}

@@ -302,6 +302,7 @@ export default function FeaturesPage() {
                 "GPS devices added by hand (IMEI typed or scanned, model with its port, SIM) or claimed from Unclaimed",
                 "Live map with clustering, colours for moving, idle, parked and offline; trips, speeding, harsh driving, low fuel/battery and geofence enter/exit/speeding alerts",
                 "Vehicle history: route replay with speed-colored polyline, playback controls, stops and parking markers, timeline, trips, fuel, charging, alerts, geofence events and daily totals for any date range",
+                "Draw geofences on the map: circles by centre and radius, polygons by their corners; drag to move or resize, add and remove corners, reshape saved geofences",
                 "Vehicle report for any range up to 92 days: distance, trips, driving, idling, parking, fuel, charging, alerts and costs per vehicle with totals and CSV export",
                 "Fuel logs, EV charging sessions, maintenance plans with due status and service logs, costs, documents and incidents",
                 "Rentals: classes and price lists, bookings without overlaps, contracts, check-out/check-in, timesheets, return charges and rental reports",

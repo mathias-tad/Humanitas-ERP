@@ -6,7 +6,7 @@ import type { DatabaseService } from '../database/database.service';
 import { FleetVehiclesService } from './fleet-vehicles.service';
 import { FleetAlertsService } from './fleet-alerts.service';
 import { FleetDashboardService } from './fleet-dashboard.service';
-import { FleetService } from './fleet.service';
+import { FleetService, geofenceShapeProblem } from './fleet.service';
 import { validateLicenceClasses, calculateSafetyScore } from './fleet-drivers.service';
 import { calculatePlanStatus } from './fleet-maintenance.service';
 import {
@@ -301,9 +301,37 @@ describe('FleetService geofences', () => {
       [/FROM fleet_geofences gf/, () => [{ id: 'gf1', name: 'Warehouse', company_id: 'c1' }]],
     ]);
     const svc = new FleetService(build(conn));
-    await svc.createGeofence(admin, { name: 'Warehouse', geometry: { type: 'Polygon', coordinates: [] } });
+    await svc.createGeofence(admin, { name: 'Warehouse', type: 'polygon', geometry: { type: 'Polygon', coordinates: [[[38.75, 9.0], [38.76, 9.0], [38.76, 9.01], [38.75, 9.0]]] } });
     const result = await svc.listGeofences(admin, {});
     expect(result.meta.total).toBe(1);
+  });
+
+  it('refuses a geofence the tracker could not use, before touching the database', async () => {
+    const conn = fakeConn([...scope]);
+    const svc = new FleetService(build(conn));
+    // An empty polygon (what the old Add dialog could send) and a circle without a centre or radius.
+    await expect(svc.createGeofence(admin, { name: 'W', type: 'polygon', geometry: { type: 'Polygon', coordinates: [] } })).rejects.toThrow('at least 3 corners');
+    await expect(svc.createGeofence(admin, { name: 'W', type: 'circle' })).rejects.toThrow('no shape');
+    await expect(svc.createGeofence(admin, { name: 'W', type: 'circle', geometry: { type: 'Point', coordinates: [38.7, 9] } })).rejects.toThrow('at least 10 m');
+    await expect(svc.createGeofence(admin, { name: 'W', type: 'circle', geometry: { type: 'Point', coordinates: [38.7, 95] }, radius_meters: 50 })).rejects.toThrow('centre');
+    expect(geofenceShapeProblem('circle', { center: { lat: 9, lon: 38.7 } }, '250.00')).toBeNull();
+    expect(geofenceShapeProblem('polygon', [{ lat: 9, lon: 38.7 }, { lat: 9, lon: 38.71 }, { lat: 9.01, lon: 38.71 }], null)).toBeNull();
+  });
+
+  it('checks a changed shape against the saved one', async () => {
+    const saved = { id: 'gf1', type: 'circle', geometry: { type: 'Point', coordinates: [38.7, 9] }, radius_meters: '500.00', company_id: 'c1', branch_id: null };
+    const updates: unknown[][] = [];
+    const conn = fakeConn([
+      ...scope,
+      [/SELECT \* FROM fleet_geofences WHERE id/, () => [saved]],
+      [/UPDATE fleet_geofences SET/, (params: unknown[]) => { updates.push(params); return [{ ...saved }]; }],
+    ]);
+    const svc = new FleetService(build(conn));
+    await expect(svc.updateGeofence(admin, 'gf1', { radius_meters: 5 })).rejects.toThrow('at least 10 m');
+    await expect(svc.updateGeofence(admin, 'gf1', { type: 'polygon' })).rejects.toThrow('at least 3 corners');
+    await svc.updateGeofence(admin, 'gf1', { radius_meters: 750 });
+    await svc.updateGeofence(admin, 'gf1', { name: 'Renamed' });
+    expect(updates).toHaveLength(2);
   });
 });
 

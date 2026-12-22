@@ -47,7 +47,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 33. MCP & Open AI Connectivity | 10 | 0 | 10 | 0% |
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
-| 36. Fleet Management, GPS Telematics & Vehicle Rental | 80 | 30 | 50 | 38% |
+| 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 62 | 29 | 33 | 47% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1573** | **866** | **707** | **55%** |
+| **TOTAL** | **1574** | **867** | **707** | **55%** |
 
 ---
 
@@ -1690,7 +1690,8 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Vehicle history for today, yesterday, this week, this month, the last 30 days or picked dates: route on the map with playback, trips, stops and parking (count, duration, place), fuel or charging, alerts, geofence events, services and costs, totals per day (web and app)
   - [ ] Route deviation against a planned route, trip comparison and CSV/PDF export.
 - [ ] **Geofences & rules**:
-  - [ ] Draw circle and polygon geofences on the map (sites, depots, customers, no-go zones), assign to vehicles or groups.
+  - [x] Draw circle and polygon geofences on the map (sites, depots, customers, no-go zones): click the centre and the radius, or click the corners; drag to move and resize, add or remove corners, type the centre and radius; reshape a saved geofence; crossing edges and shapes the tracker cannot use are refused (web).
+  - [ ] Assign geofences to vehicles or groups from the geofence page.
   - [x] Enter/exit, dwell-time and time-window rules (e.g. outside working hours, weekend use), per-geofence speed limits.
 - [ ] **Electric vehicles**:
   - [ ] State of charge, state of health, range estimate, battery capacity, voltage, current and temperature, charging status.

@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
+import { circleCenter, polygonPoints } from './telematics/fleet-geofence.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import {
   assertBranchAssignable, assertCompanyAssignable, companyFilter, defaultRecordBranch, defaultRecordCompany,
@@ -15,6 +16,31 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function returnedRows(result: unknown): Row[] {
   if (Array.isArray(result)) return result as Row[];
   return [];
+}
+
+/**
+ * Why a geofence shape cannot be saved, or null. The tracker can only test a vehicle against a circle with a
+ * valid centre and radius, or a polygon of at least 3 valid corners.
+ */
+export function geofenceShapeProblem(type: unknown, geometry: unknown, radius: unknown): string | null {
+  const ok = (p: { lat: number; lon: number }) =>
+    Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+  if (geometry == null) return 'Draw the geofence on the map: it has no shape';
+  if (type === 'polygon') {
+    let pts: { lat: number; lon: number }[];
+    try { pts = polygonPoints(geometry); } catch { return 'The polygon is not readable'; }
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    if (pts.length > 1 && first.lat === last.lat && first.lon === last.lon) pts = pts.slice(0, -1);
+    if (pts.length < 3) return 'A polygon needs at least 3 corners';
+    if (!pts.every(ok)) return 'A polygon corner is not a valid place';
+    return null;
+  }
+  if (!ok(circleCenter(geometry))) return 'The circle centre is not a valid place';
+  const r = Number(radius);
+  if (!(r >= 10)) return 'The radius must be at least 10 m';
+  if (r > 100_000) return 'The radius can be at most 100 km';
+  return null;
 }
 
 /**
@@ -647,6 +673,8 @@ export class FleetService {
   }
 
   async createGeofence(ctx: CatalogContext, dto: Row) {
+    const problem = geofenceShapeProblem(dto.type ?? 'circle', dto.geometry, dto.radius_meters);
+    if (problem) throw new BadRequestException(problem);
     const { conn, scope } = await this.open(ctx);
     const company = (dto.company_id as string) ?? defaultRecordCompany(scope) ?? null;
     const branch = (dto.branch_id as string) ?? defaultRecordBranch(scope);
@@ -666,6 +694,10 @@ export class FleetService {
     const { conn, scope } = await this.open(ctx);
     const [gf] = await conn.query(`SELECT * FROM fleet_geofences WHERE id = $1`, [id]);
     if (!gf || !isVisible(scope, gf.company_id as string, gf.branch_id as string)) throw new NotFoundException('Geofence not found');
+    if (dto.type !== undefined || dto.geometry !== undefined || dto.radius_meters !== undefined) {
+      const problem = geofenceShapeProblem(dto.type ?? gf.type, dto.geometry !== undefined ? dto.geometry : gf.geometry, dto.radius_meters !== undefined ? dto.radius_meters : gf.radius_meters);
+      if (problem) throw new BadRequestException(problem);
+    }
     const sets: string[] = [];
     const params: unknown[] = [id];
     const casts: Record<string, string> = { type: '::fleet_geofence_type', geometry: '::jsonb', time_window: '::jsonb', assigned_vehicles: '::uuid[]', assigned_groups: '::uuid[]' };
