@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 105 | 46 | 59 | 44% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 52 | 54 | 49% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1574** | **867** | **707** | **55%** |
+| **TOTAL** | **1575** | **873** | **702** | **55%** |
 
 ---
 
@@ -722,17 +722,17 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Customer and vendor statements for any period: opening balance, invoices, credit notes, payments and refunds with the running balance, closing balance, ageing and overdue documents; printable as a statement or a reminder letter; opened from the aged report, partner balances or follow-up (web + mobile).
   - [x] Aged Receivables Analysis as of any date (Not due, 1-30, 31-60, 61-90, 90+ days), credits shown apart, oldest overdue days, checked against the receivable account per customer with the difference flagged; CSV (web + mobile).
   - [x] Dunning: follow-up levels (days overdue, action, message; Friendly reminder, Second reminder, Call, Final notice by default), the customers due for a follow-up, email reminders with the open documents, reminder letters, calls and notes logged with who did it and when; a reminder that could not be sent is logged with the reason. Reminders go out only when a person sends them (web + mobile).
-- [ ] **Accounts Payable (AP) & Disbursement**:
+- [x] **Accounts Payable (AP) & Disbursement**:
   - [x] Vendor balances report as of date with drilldown to General Ledger (web + mobile).
-  - [ ] Invoice payment scheduling and partial payment allocation.
+  - [x] Invoice payment scheduling and partial payment allocation: Bills to pay lists every posted bill still owing money by due date (overdue, this week, next week, later, no due date) with each vendor's bank from the last payment; tick bills and pay them in one batch (BBAT) on one date and in one way, each in full or in part, or spread an amount oldest due first; every bill or none is paid; each bill gets its own payment (BPAY) so the ledger, withholding certificates and statements see it; batch page with the bank file (CSV), print and cancel (reopens the bills) (web; bills to pay on mobile).
   - [x] Aged Payables Analysis as of any date, checked against the payable account per vendor; vendor statements (web + mobile).
-  - [ ] Cash outflow forecast from bill due dates.
+  - [x] Cash outflow forecast from bill due dates: what is overdue, each of the next 8 weeks (Monday to Sunday), and later or without a due date (web + mobile).
 - [ ] **Bank & Cash Management**:
   - [x] Bank, cash and mobile-money journals, each with its own account.
-  - [ ] Petty cash registers and clearing accounts.
+  - [x] Petty cash: balances of every bank, cash and mobile money account; petty cash expenses paid from a cash account to an expense account with the receipt number, who was paid and the input VAT (15% worked out from the receipt), posted to the cash journal; a warning when an account would go below zero; cancelling reverses the entry (web).
   - [x] Bank reconciliation: bank statement import (CSV of any bank; duplicates skipped), lines matched with the payments in the books (suggestions by amount, document number, partner and date; automatic matching only when sure), bank fees and interest posted from the line, confirm when matched and balanced, reconciliation report (books vs bank, outstanding payments); web + mobile.
   - [ ] OFX / CAMT.053 import and saved reconciliation rules.
-  - [ ] Bank transfer entries between internal accounts.
+  - [x] Bank transfer entries between internal accounts: cash deposits, withdrawals and petty cash top-ups between bank, cash and mobile money accounts, posted to the MISC journal with the slip or cheque number; a locked period moves the entry to the first open day; cancelling reverses it (web).
 - [ ] **Real-Time Financial Reports (Computed via Python Engine)**:
   - [x] **Balance Sheet**: Assets vs. Liabilities + Equity with comparative periods (current / non-current, retained earnings and profit for the current year, balance check, CSV; web + mobile).
   - [x] **Profit & Loss (Income Statement)**: revenue, cost of sales, gross profit, other income, operating expenses, depreciation and profit for the period, with the previous period or the same period last year (CSV; web + mobile).
@@ -749,7 +749,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Bank feeds/statement sync with reconciliation models and AI-suggested matches.
   - [ ] AI OCR for vendor bills and receipts into draft entries.
   - [ ] Analytic accounting (multiple plans: project, department, vehicle, branch) and budgets vs. actuals.
-  - [ ] Payment terms with early-payment discounts; batch payments; cash-basis taxes.
+  - [x] Batch payments of vendor bills (Bills to pay, Payment batches).
+  - [ ] Payment terms with early-payment discounts; cash-basis taxes.
   - [ ] Follow-up levels for overdue customers combining email, SMS and a VoIP call step (§32).
   - [ ] Lock dates and audit reports; Ethiopian VAT, withholding and TOT reporting; IFRS-ready statements.
 - [ ] **IFRS Financial Reporting** (full IFRS, IFRS for SMEs and IPSAS, as the Accounting and Auditing Board of Ethiopia requires by entity type):

@@ -79,6 +79,21 @@ class _FakeReceivables implements ReceivablesRepository {
       });
 
   @override
+  Future<BillsToPay> billsToPay() async => BillsToPay.fromJson({
+        'total': 1900,
+        'totals': {'overdue': {'amount': 1000, 'bills': 1}},
+        'data': [
+          {'id': 'b1', 'name': 'BILL/2026/00001', 'vendor_name': 'Addis Paper', 'due_date': '2026-12-10', 'amount_residual': '1000.00', 'group': 'overdue', 'days_to_due': -13},
+          {'id': 'b3', 'name': 'BILL/2026/00003', 'vendor_name': 'Nile Fuel', 'due_date': null, 'amount_residual': '900.00', 'group': 'no_due_date', 'days_to_due': null},
+        ],
+        'forecast': [
+          {'label': 'Overdue', 'amount': 1000, 'bills': 1},
+          {'label': 'This week', 'amount': 0, 'bills': 0},
+          {'label': 'Later or no due date', 'amount': 900, 'bills': 1},
+        ],
+      });
+
+  @override
   Future<FollowupResult> act(String partnerId, {required String action, String? levelId, String? note, String? sendTo, String? message}) async {
     actions.add({'partner': partnerId, 'action': action, 'level': levelId, 'note': note, 'to': sendTo, 'message': message});
     return FollowupResult(status: action == 'email' ? 'sent' : 'done', sentTo: sendTo);
@@ -187,5 +202,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Send reminder'), findsNothing);
     expect(find.text('Save'), findsNothing);
+  });
+
+  testWidgets('bills to pay: what is owed by due date and the cash going out', (tester) async {
+    final repo = _FakeReceivables();
+    await tester.pumpWidget(_wrap(repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('To pay'));
+    await tester.pumpAndSettle();
+    expect(find.text('1,900.00 ETB'), findsOneWidget);
+    expect(find.text('Overdue 1,000.00 ETB'), findsOneWidget);
+    expect(find.text('BILL/2026/00001 · 13 days late'), findsOneWidget);
+    expect(find.text('BILL/2026/00003 · No due date'), findsOneWidget);
+    // weeks with nothing to pay are left out
+    expect(find.text('This week'), findsNothing);
+    expect(find.text('Later or no due date'), findsOneWidget);
+  });
+
+  test('due text of a bill to pay', () {
+    BillToPay b(int? d) => BillToPay(id: 'x', name: 'B', vendorName: 'V', residual: 1, group: 'later', daysToDue: d);
+    expect(b(-1).dueText, '1 day late');
+    expect(b(0).dueText, 'Due today');
+    expect(b(1).dueText, 'In 1 day');
+    expect(b(5).dueText, 'In 5 days');
+    expect(b(null).dueText, 'No due date');
   });
 }

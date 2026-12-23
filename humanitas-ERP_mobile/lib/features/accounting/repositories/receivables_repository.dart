@@ -40,6 +40,11 @@ class ReceivablesRepository {
         return FollowupList.fromJson(Map<String, dynamic>.from(res.data as Map));
       }, 'Could not load the follow-ups');
 
+  Future<BillsToPay> billsToPay() => _call(() async {
+        final res = await _apiClient.dio.get('/invoicing/bills-to-pay');
+        return BillsToPay.fromJson(Map<String, dynamic>.from(res.data as Map));
+      }, 'Could not load the bills to pay');
+
   Future<FollowupResult> act(String partnerId, {required String action, String? levelId, String? note, String? sendTo, String? message}) =>
       _call(() async {
         final res = await _apiClient.dio.post('/accounting/follow-ups/$partnerId/actions', data: {

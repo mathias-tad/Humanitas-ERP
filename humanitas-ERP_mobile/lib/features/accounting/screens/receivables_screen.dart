@@ -38,13 +38,14 @@ class _ReceivablesTabState extends ConsumerState<ReceivablesTab> {
                 ButtonSegment(value: 'receivable', label: Text('Receivables')),
                 ButtonSegment(value: 'payable', label: Text('Payables')),
                 ButtonSegment(value: 'followup', label: Text('Follow-up')),
+                ButtonSegment(value: 'topay', label: Text('To pay')),
               ],
               selected: {_view},
               onSelectionChanged: (s) => setState(() => _view = s.first),
             ),
           ),
         ),
-        Expanded(child: followup ? const _FollowupList() : _AgedList(kind: _view, asOf: asOf)),
+        Expanded(child: _view == 'topay' ? const _BillsToPayList() : followup ? const _FollowupList() : _AgedList(kind: _view, asOf: asOf)),
       ],
     );
   }
@@ -122,6 +123,60 @@ class _AgedList extends ConsumerWidget {
                           )),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bills to pay: what is owed to vendors by when it falls due, and the cash going out week by week (paying is done on the web).
+class _BillsToPayList extends ConsumerWidget {
+  const _BillsToPayList();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(billsToPayProvider);
+    return async.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(billsToPayProvider)),
+      data: (r) => RefreshIndicator(
+        onRefresh: () async => ref.invalidate(billsToPayProvider),
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('To pay vendors', style: Theme.of(context).textTheme.bodySmall),
+                    Text(formatEtb(r.total), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    Text('Overdue ${formatEtb(r.overdue)}', style: TextStyle(color: r.overdue > 0 ? AppColors.error : AppColors.success)),
+                    const SizedBox(height: 8),
+                    Text('Cash going out', style: Theme.of(context).textTheme.titleSmall),
+                    for (final w in r.forecast.where((w) => w.amount > 0))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Row(children: [Expanded(child: Text(w.label)), Text(formatEtb(w.amount))]),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (r.bills.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No bills to pay.'))),
+            for (final b in r.bills)
+              Card(
+                child: ListTile(
+                  title: Text(b.vendorName),
+                  subtitle: Text('${b.name} · ${b.dueText}'),
+                  trailing: Text(formatEtb(b.residual),
+                      style: TextStyle(fontWeight: FontWeight.w600, color: b.group == 'overdue' ? AppColors.error : null)),
+                ),
+              ),
+            const SizedBox(height: 8),
+            Text('Pay bills, alone or in a batch, from Bills to pay on the web.', style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
       ),

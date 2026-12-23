@@ -109,3 +109,5 @@ final partnerStatementProvider = FutureProvider.autoDispose.family<PartnerStatem
 final followupsProvider = FutureProvider.autoDispose.family<FollowupList, bool>(
   (ref, onlyDue) => ref.watch(receivablesRepositoryProvider).followups(onlyDue: onlyDue),
 );
+
+final billsToPayProvider = FutureProvider.autoDispose<BillsToPay>((ref) => ref.watch(receivablesRepositoryProvider).billsToPay());

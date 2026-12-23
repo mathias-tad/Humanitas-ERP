@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Download, Loader2, Plus, Search } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AlertTriangle, Download, Loader2, Plus, Search, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -71,6 +71,7 @@ export default function VendorBillsPage() {
         description="What suppliers charge. Posting numbers a bill; a bill made from a purchase order is checked against the order and its receipts."
         actions={(
           <div className="flex gap-2">
+            <Button variant="outline" asChild><Link to="/invoicing/bills-to-pay"><Wallet className="mr-2 h-4 w-4" /> Bills to pay</Link></Button>
             {hasPermission('export_vendor_bills') && (
               <Button variant="outline" onClick={exportCsv} title={shortcutHint('Export to CSV', 'e')}><Download className="mr-2 h-4 w-4" /> Export</Button>
             )}

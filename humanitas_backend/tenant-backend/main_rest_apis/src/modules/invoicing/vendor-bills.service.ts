@@ -103,11 +103,11 @@ export class VendorBillsService {
   }
 
   /** The company's next number (BILL/2026/00001, BPAY/2026/00001). */
-  private async nextNumber(conn: Queryable, companyId: string | null, kind: 'BILL' | 'BPAY', date: string): Promise<string> {
+  async nextNumber(conn: Queryable, companyId: string | null, kind: 'BILL' | 'BPAY' | 'BBAT', date: string): Promise<string> {
     const year = Number(date.slice(0, 4));
     const [row] = await conn.query(
       `INSERT INTO invoice_sequences (kind, prefix, year, next_number, company_id)
-       VALUES ($1, COALESCE((SELECT s.prefix FROM invoice_sequences s WHERE s.kind = $1 AND s.company_id IS NULL AND s.year = 0 LIMIT 1), $1), $2, 2, $3)
+       VALUES ($1::varchar, COALESCE((SELECT s.prefix FROM invoice_sequences s WHERE s.kind = $1::varchar AND s.company_id IS NULL AND s.year = 0 LIMIT 1), $1::varchar), $2, 2, $3::uuid)
        ON CONFLICT (kind, year, COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid))
        DO UPDATE SET next_number = invoice_sequences.next_number + 1, updated_at = now()
        RETURNING prefix, next_number - 1 AS n`,
@@ -545,57 +545,76 @@ export class VendorBillsService {
     const b = await this.findBill(conn, scope, id);
     const problem = billPaymentProblem(dto.amount, b.amount_residual, b.state);
     if (problem) throw new BadRequestException(problem);
-    const date = dto.payment_date ?? today();
-    let name = '';
-    let paymentId: string | null = null;
+    let paid: { id: string; name: string } | null = null;
     try {
       await conn.transaction(async (m) => {
-        const [locked] = await m.query(`SELECT amount_residual FROM vendor_bills WHERE id = $1 FOR UPDATE`, [id]);
-        const again = billPaymentProblem(dto.amount, locked?.amount_residual ?? 0, b.state);
-        if (again) throw new BadRequestException(again);
-        name = await this.nextNumber(m, b.company_id ?? null, 'BPAY', date);
-        const [pay] = await m.query(
-          `INSERT INTO vendor_bill_payments (bill_id, name, payment_date, amount, payment_mode, reference, bank_name, account_number, memo,
-                  company_id, branch_id, created_by)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
-          [id, name, date, dto.amount, dto.payment_mode ?? 'Local Bank Transfer', blank(dto.reference), blank(dto.bank_name), blank(dto.account_number),
-            blank(dto.memo), b.company_id ?? null, b.branch_id ?? null, ctx.user?.sub ?? null],
-        );
-        paymentId = pay?.id ?? null;
-        await this.refreshPaid(m, id);
+        paid = await this.insertPayment(m, ctx, b, dto, null);
       });
     } catch (e) {
       this.rethrow(e);
     }
+    const certWarning = await this.afterPayment(ctx, conn, b, paid!, dto.amount);
+    const detail = await this.detail(conn, await this.findBill(conn, scope, id));
+    return certWarning ? { ...detail, warning: certWarning } : detail;
+  }
 
+  /** The bills a batch pays, checked as the person may see them (Payment batches). */
+  async billsForPayment(ctx: CatalogContext, ids: string[]): Promise<{ conn: HookConnection; bills: Row[] }> {
+    const { conn, scope } = await this.open(ctx);
+    const bills: Row[] = [];
+    for (const id of ids) bills.push(await this.findBill(conn, scope, id));
+    return { conn, bills };
+  }
+
+  /**
+   * Inside the caller's transaction: locks the bill, checks the amount against what is still due,
+   * numbers the payment (BPAY) and stores it. A batch pays all its bills in one transaction.
+   */
+  async insertPayment(m: Queryable, ctx: CatalogContext, b: Row, dto: RegisterBillPaymentDto, batchId: string | null): Promise<{ id: string; name: string }> {
+    const [locked] = await m.query(`SELECT amount_residual, state FROM vendor_bills WHERE id = $1 FOR UPDATE`, [b.id]);
+    const again = billPaymentProblem(dto.amount, locked?.amount_residual ?? 0, locked?.state ?? b.state);
+    if (again) throw new BadRequestException(b.name ? `${b.name}: ${again}` : again);
+    const date = dto.payment_date ?? today();
+    const name = await this.nextNumber(m, b.company_id ?? null, 'BPAY', date);
+    const [pay] = await m.query(
+      `INSERT INTO vendor_bill_payments (bill_id, name, payment_date, amount, payment_mode, reference, bank_name, account_number, memo,
+              company_id, branch_id, created_by, batch_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+      [b.id, name, date, dto.amount, dto.payment_mode ?? 'Local Bank Transfer', blank(dto.reference), blank(dto.bank_name), blank(dto.account_number),
+        blank(dto.memo), b.company_id ?? null, b.branch_id ?? null, ctx.user?.sub ?? null, batchId],
+    );
+    await this.refreshPaid(m, b.id);
+    return { id: pay?.id, name };
+  }
+
+  /** After the payment is saved: the withholding certificate (when tax was withheld), the timeline and the hook. Returns a warning, or null. */
+  async afterPayment(ctx: CatalogContext, conn: HookConnection, b: Row, paid: { id: string; name: string }, amount: number | string): Promise<string | null> {
     let certWarning: string | null = null;
     const whtAmount = Number(b.amount_withholding ?? 0);
-    const needsCert = whtAmount > 0 && !b.withholding_certificate_id && paymentId;
+    const needsCert = whtAmount > 0 && !b.withholding_certificate_id && paid.id;
     if (needsCert) {
       try {
         const rate = await this.lookupWithholdingRate(conn as unknown as Queryable, b.withholding_rate_id, b.company_id);
         const cert = await this.certs.create(ctx, {
-          vendor_bill_id: id,
-          bill_payment_id: paymentId!,
+          vendor_bill_id: b.id,
+          bill_payment_id: paid.id,
           invoice_irn: b.vendor_invoice_irn ?? '',
           withhold_type: rate.mor_type ?? 'TWHT',
           withhold_rate: rate.rate,
           pre_tax_amount: Number(b.amount_untaxed ?? b.amount_total ?? 0),
           withholding_amount: whtAmount,
         });
-        await conn.query(`UPDATE vendor_bills SET withholding_certificate_id = $1 WHERE id = $2`, [cert.id, id]);
+        await conn.query(`UPDATE vendor_bills SET withholding_certificate_id = $1 WHERE id = $2`, [cert.id, b.id]);
         this.logger.log(`Auto-created withholding certificate ${cert.certificate_number} for bill ${this.label(b)}`);
       } catch (e) {
         certWarning = `Withholding certificate could not be created: ${(e as Error).message}`;
-        this.logger.warn(`${certWarning} (bill ${id}, payment ${name})`);
+        this.logger.warn(`${certWarning} (bill ${b.id}, payment ${paid.name})`);
       }
     }
-
-    const after = await this.findBill(conn, scope, id);
-    await this.record(ctx, id, 'note', `Payment ${name} of ${Number(dto.amount).toFixed(2)} ${b.currency} registered${whtAmount > 0 ? ` (withholding: ${whtAmount.toFixed(2)})` : ''}`);
-    await this.changed(ctx, conn, after, 'paid');
-    const detail = await this.detail(conn, after);
-    return certWarning ? { ...detail, warning: certWarning } : detail;
+    const [after] = await conn.query(`SELECT * FROM vendor_bills WHERE id = $1`, [b.id]);
+    await this.record(ctx, b.id, 'note', `Payment ${paid.name} of ${Number(amount).toFixed(2)} ${b.currency} registered${whtAmount > 0 ? ` (withholding: ${whtAmount.toFixed(2)})` : ''}`);
+    await this.changed(ctx, conn, after ?? b, 'paid');
+    return certWarning;
   }
 
   // ── Withholding helpers ───────────────────────────────────────────────────────
@@ -634,6 +653,20 @@ export class VendorBillsService {
       [billId],
     );
     return rows.map((r) => ({ display_type: r.display_type, pre_tax_value: Number(r.pre_tax_value), product_type: r.product_type ?? null }));
+  }
+
+  /** Inside the caller's transaction: cancels one posted payment and recomputes its bill (a batch cancels all of its payments at once). */
+  async voidPayment(m: Queryable, paymentId: string, billId: string, reason: string | null) {
+    await m.query(`UPDATE vendor_bill_payments SET state = 'cancel', cancelled_at = now(), cancel_reason = $2, updated_at = now() WHERE id = $1 AND state = 'posted'`,
+      [paymentId, blank(reason)]);
+    await this.refreshPaid(m, billId);
+  }
+
+  /** After payments were cancelled: the bill's timeline and the hook. */
+  async afterPaymentCancelled(ctx: CatalogContext, conn: HookConnection, billId: string, paymentName: string, reason: string | null) {
+    const [after] = await conn.query(`SELECT * FROM vendor_bills WHERE id = $1`, [billId]);
+    await this.record(ctx, billId, 'note', `Payment ${paymentName} cancelled${reason ? `: ${reason}` : ''}`);
+    if (after) await this.changed(ctx, conn, after, 'payment_cancelled');
   }
 
   async cancelPayment(ctx: CatalogContext, paymentId: string, dto: CancelBillPaymentDto = {}) {

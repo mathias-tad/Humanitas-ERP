@@ -61,6 +61,9 @@ const LISTS = [
   '20261223000101_tax_declarations_scope.sql',
   // Humanitas-ERP only (Accounting: payment follow-up).
   '20261226000101_payment_followups_scope.sql',
+  // Humanitas-ERP only (Invoicing: vendor payment batches; Accounting: transfers and petty cash).
+  '20261227000101_vendor_payment_batches_scope.sql',
+  '20261227000201_cash_transfers_scope.sql',
   '20261225000101_biometric_template_sync_scope.sql',
   // Humanitas-ERP only (Withholding tax rate settings).
   '20261219000201_withholding_rates_scope.sql',

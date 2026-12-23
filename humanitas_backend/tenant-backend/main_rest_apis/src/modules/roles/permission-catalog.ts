@@ -549,6 +549,8 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "manage_tax_declarations", label: "Tax Declarations: Prepare VAT and Withholding Returns", group: "Accounting", module: "accounting" },
   { id: "file_tax_declarations", label: "Tax Declarations: File, Settle VAT, Set Back to Draft", group: "Accounting", module: "accounting" },
   { id: "manage_payment_followups", label: "Payment Follow-up: Send Reminders, Log Letters and Calls, Set Levels", group: "Accounting", module: "accounting" },
+  { id: "manage_cash_transfers", label: "Cash & Transfers: Move Money Between Bank and Cash Accounts, Record Petty Cash Expenses", group: "Accounting", module: "accounting" },
+  { id: "cancel_cash_transfers", label: "Cash & Transfers: Cancel a Transfer or Petty Cash Expense", group: "Accounting", module: "accounting" },
   { id: "run_accounting_sync", label: "Post Documents from Other Modules Now", group: "Accounting", module: "accounting" },
   // Withholding Tax Certificates
   { id: "view_withholding_certificates", label: "View Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },

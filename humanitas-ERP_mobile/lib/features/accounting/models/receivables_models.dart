@@ -248,3 +248,60 @@ class FollowupResult {
   const FollowupResult({required this.status, this.error, this.sentTo});
   factory FollowupResult.fromJson(Map<String, dynamic> j) => FollowupResult(status: '${j['status'] ?? 'done'}', error: _s(j['error']), sentTo: _s(j['sent_to']));
 }
+
+/// Bills to pay (/invoicing/bills-to-pay): posted vendor bills still owing money, by due date.
+class BillToPay {
+  final String id;
+  final String name;
+  final String vendorName;
+  final String? dueDate;
+  final double residual;
+  final String group;
+  final int? daysToDue;
+  const BillToPay({required this.id, required this.name, required this.vendorName, this.dueDate, required this.residual, required this.group, this.daysToDue});
+
+  factory BillToPay.fromJson(Map<String, dynamic> j) => BillToPay(
+        id: '${j['id']}',
+        name: '${j['name'] ?? ''}',
+        vendorName: '${j['vendor_name'] ?? ''}',
+        dueDate: _s(j['due_date']),
+        residual: _d(j['amount_residual']),
+        group: '${j['group'] ?? 'no_due_date'}',
+        daysToDue: j['days_to_due'] == null ? null : _i(j['days_to_due']),
+      );
+
+  /// "13 days late", "Due today", "In 3 days", "No due date"
+  String get dueText {
+    final d = daysToDue;
+    if (d == null) return 'No due date';
+    if (d < 0) return '${-d} day${d == -1 ? '' : 's'} late';
+    if (d == 0) return 'Due today';
+    return 'In $d day${d == 1 ? '' : 's'}';
+  }
+}
+
+class ForecastWeek {
+  final String label;
+  final double amount;
+  final int bills;
+  const ForecastWeek({required this.label, required this.amount, required this.bills});
+  factory ForecastWeek.fromJson(Map<String, dynamic> j) => ForecastWeek(label: '${j['label'] ?? ''}', amount: _d(j['amount']), bills: _i(j['bills']));
+}
+
+class BillsToPay {
+  final double total;
+  final double overdue;
+  final List<BillToPay> bills;
+  final List<ForecastWeek> forecast;
+  const BillsToPay({required this.total, required this.overdue, required this.bills, required this.forecast});
+
+  factory BillsToPay.fromJson(Map<String, dynamic> j) {
+    final totals = Map<String, dynamic>.from(j['totals'] as Map? ?? const {});
+    return BillsToPay(
+      total: _d(j['total']),
+      overdue: _d((totals['overdue'] as Map?)?['amount']),
+      bills: (j['data'] as List? ?? const []).whereType<Map>().map((m) => BillToPay.fromJson(Map<String, dynamic>.from(m))).toList(),
+      forecast: (j['forecast'] as List? ?? const []).whereType<Map>().map((m) => ForecastWeek.fromJson(Map<String, dynamic>.from(m))).toList(),
+    );
+  }
+}

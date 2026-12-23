@@ -63,7 +63,7 @@ import {
   MapPin,
   Radio,
   BarChart,
-  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent, HandCoins,
+  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent, HandCoins, Wallet, ArrowLeftRight,
 } from "lucide-react";
 
 export interface NavItem {
@@ -246,6 +246,8 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "To Approve", url: "/purchasing/to-approve", icon: Shield, permissions: ["approve_purchase_orders"] },
         { title: "To Receive", url: "/purchasing/to-receive", icon: Boxes },
         { title: "Vendor Bills", url: "/invoicing/bills", icon: Receipt, permissions: ["view_vendor_bills"] },
+        { title: "Bills to Pay", url: "/invoicing/bills-to-pay", icon: Wallet, permissions: ["view_vendor_bills"] },
+        { title: "Payment Batches", url: "/invoicing/payment-batches", icon: Layers, permissions: ["view_vendor_bills"] },
         { title: "Withholding Certificates", url: "/invoicing/withholding-certificates", icon: FileCheck, permissions: ["view_withholding_certificates"] },
       ],
     },
@@ -344,6 +346,8 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Chart of Accounts", url: "/accounting/accounts", icon: BookOpen, permissions: ["view_accounting"] },
         { title: "Journals", url: "/accounting/journals", icon: Layers, permissions: ["view_accounting"] },
         { title: "Bank Reconciliation", url: "/accounting/bank", icon: Landmark, permissions: ["view_accounting"] },
+        { title: "Cash & Transfers", url: "/accounting/cash", icon: ArrowLeftRight, permissions: ["view_accounting"] },
+        { title: "Bills to Pay", url: "/invoicing/bills-to-pay", icon: Wallet, permissions: ["view_vendor_bills"] },
         { title: "Fixed Assets", url: "/accounting/assets", icon: Building2, permissions: ["view_accounting"] },
       ],
     },
