@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ALL_OPTION, fromAllOption, toAllOption } from '@/lib/selectAll';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { LoadMore } from '@/components/platform/InfiniteList';
@@ -137,12 +138,12 @@ export default function POSTransactionsPage() {
           <Label htmlFor="date-to" className="text-xs text-muted-foreground">To</Label>
           <DateInput id="date-to" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
         </div>
-        <Select value={state} onValueChange={(v) => setState(v as OrderState | '')}>
+        <Select value={toAllOption(state)} onValueChange={(v) => setState(fromAllOption(v) as OrderState | '')}>
           <SelectTrigger>
             <SelectValue placeholder="All statuses" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All statuses</SelectItem>
+            <SelectItem value={ALL_OPTION}>All statuses</SelectItem>
             <SelectItem value="draft">Draft</SelectItem>
             <SelectItem value="paid">Paid</SelectItem>
             <SelectItem value="invoiced">Invoiced</SelectItem>
@@ -150,12 +151,12 @@ export default function POSTransactionsPage() {
             <SelectItem value="refunded">Refunded</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={orderType} onValueChange={(v) => setOrderType(v as OrderType | '')}>
+        <Select value={toAllOption(orderType)} onValueChange={(v) => setOrderType(fromAllOption(v) as OrderType | '')}>
           <SelectTrigger>
             <SelectValue placeholder="All types" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All types</SelectItem>
+            <SelectItem value={ALL_OPTION}>All types</SelectItem>
             <SelectItem value="dine_in">Dine-in</SelectItem>
             <SelectItem value="takeaway">Takeaway</SelectItem>
             <SelectItem value="delivery">Delivery</SelectItem>

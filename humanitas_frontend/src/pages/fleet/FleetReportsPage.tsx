@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ALL_OPTION, fromAllOption, toAllOption } from '@/lib/selectAll';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   useFleetDashboard, useFleetReport, useFleetReportCsvUrl, useGroups,
@@ -139,12 +140,12 @@ export default function FleetReportsPage() {
           <HistoryRangeBar onRange={handleRange} error={rangeError} />
 
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={groupId} onValueChange={(v) => setGroupId(v)}>
+            <Select value={toAllOption(groupId)} onValueChange={(v) => setGroupId(fromAllOption(v))}>
               <SelectTrigger className="w-[200px] h-8 text-xs">
                 <SelectValue placeholder="All groups" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All groups</SelectItem>
+                <SelectItem value={ALL_OPTION}>All groups</SelectItem>
                 {(groups ?? []).map((g) => (
                   <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>
                 ))}

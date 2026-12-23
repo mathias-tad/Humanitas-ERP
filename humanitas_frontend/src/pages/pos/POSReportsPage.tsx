@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ALL_OPTION, fromAllOption, toAllOption } from '@/lib/selectAll';
 import { DateInput } from '@/components/ui/date-input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -86,12 +87,12 @@ export default function POSReportsPage() {
         </div>
         <div className="space-y-1">
           <Label htmlFor="register" className="text-xs text-muted-foreground">Register</Label>
-          <Select value={configId} onValueChange={setConfigId}>
+          <Select value={toAllOption(configId)} onValueChange={(v) => setConfigId(fromAllOption(v))}>
             <SelectTrigger id="register">
               <SelectValue placeholder="All registers" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">All registers</SelectItem>
+              <SelectItem value={ALL_OPTION}>All registers</SelectItem>
               {configs?.map((c) => (
                 <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
               ))}

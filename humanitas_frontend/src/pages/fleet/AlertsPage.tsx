@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ALL_OPTION, fromAllOption, toAllOption } from "@/lib/selectAll";
 import { LoadMore } from "@/components/platform/InfiniteList";
 import { toast } from "sonner";
 import {
@@ -144,12 +145,12 @@ export default function AlertsPage() {
           onChange={(e) => setVehicleId(e.target.value)}
           className="h-8 text-sm max-w-[220px]"
         />
-        <Select value={severity} onValueChange={(v) => setSeverity(v as AlertSeverity | "")}>
+        <Select value={toAllOption(severity)} onValueChange={(v) => setSeverity(fromAllOption(v) as AlertSeverity | "")}>
           <SelectTrigger className="w-[140px] h-8 text-sm">
             <SelectValue placeholder="Severity" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All Severities</SelectItem>
+            <SelectItem value={ALL_OPTION}>All Severities</SelectItem>
             <SelectItem value="critical">Critical</SelectItem>
             <SelectItem value="high">High</SelectItem>
             <SelectItem value="medium">Medium</SelectItem>
