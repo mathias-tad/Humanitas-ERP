@@ -24,7 +24,7 @@ sales receipts (CRV), cancellation and the exchange log. POS, the online store, 
 - `PaymentDetails.Mode` takes `CASH`, `BANK`, `CREDIT`, `MOBILE`, `CHEQUE`: CHEQUE / CPO → CHEQUE, bank transfers, SWIFT, wire,
   letters of credit and cards → BANK, Telebirr and M-Pesa → MOBILE, an invoice on credit → CREDIT. `Store Credit` is never sent to MoR (`not_required`, no CRV).
 - Login fields: `clientId`, `clientSecret`, lowercase `apikey`, `tin` (+ `systemNumber`, `systemType`, `taxCenter`). Over https the body is
-  `{request, signature, certificate}`: RSA-SHA256 (PKCS#1 v1.5) over the sorted compact JSON of `request`, the PEM certificate base64-encoded.
+  `{request, signature, certificate}`: RSA-SHA512 (PKCS#1 v1.5, as the MoR BSP spec requires; SHA-256 is refused) over the sorted compact JSON of `request`, the PEM certificate base64-encoded. Every money value in a body is written with exactly 2 decimals (`115.00`); integers such as counters stay integers.
 - Receipts: `POST /v1/receipt/sales` `{InvoiceIRN, CollectedAmount, RemainingAmount, PaymentCoverage, ModeOfPayment, TransactionNumber}` → `rrn`.
   Cancel: `POST /v1/cancel` `{Irn, ReasonCode, ReasonNote}`; blocked once a receipt exists.
 - Transaction types EXP, G2B and G2C are zero-rated (taxed lines go to VAT0); B2B, B2G, G2B and EXP need the buyer's TIN.
@@ -55,6 +55,24 @@ sales receipts (CRV), cancellation and the exchange log. POS, the online store, 
 
 Requests are signed with the taxpayer's certificate issued through INSA's PKI (CSR with CN = TIN, RSA 2048, SHA-256;
 see the certificate guideline). The enveloped request carries request + signature + certificate.
+
+### 1.1 INSA certificate (implemented: `eims/csr.ts`, `certificates.ts`, `eims-certificates.service.ts`)
+
+- **Request (CSR):** RSA 2048, signed SHA-256, subject `C=ET, [ST], [L], O=<organization>, OU=<department>, serialNumber=<system number>, CN=<TIN>`
+  (serialNumber as PrintableString), the contact email as a subjectAltName rfc822 name. Generated in the app; the key is
+  stored encrypted (AES-256-GCM) and never shown, downloaded or mailed. Checked before anything leaves: signature, key match,
+  TIN (10 digits), system number, email, 2048 bits, no `PRIVATE KEY` block in any outgoing file.
+- **INSA ICA rules (December 2026):** mail is processed only from the email in the CSR; the CSR (`<TIN>_<SYS>.csr`) is attached
+  on its own, never zipped; the request form is a PDF only; the subject or body names the request type: New Certificate /
+  Certificate Renewal / Certificate Revocation; one email per request (no repeats). The app sends only when its mail server
+  sends from that email; otherwise it hands over both files and the email text.
+- **Installing:** every certificate in the file is read; the leaf must match the key, carry CN = TIN and serialNumber = system
+  number, be within its dates, 2048 bits or more, and be issued by INSA (O = Information Network Security Administration; the
+  issuing CA's signature is verified when the chain is in the file). In the sandbox any issuer is accepted.
+- **Rotation:** the new certificate becomes `active`, the previous one `backup` (usable again while valid), older ones `retired`.
+  Warnings at 30, 14, 7 and 1 day before expiry and daily after; an expired certificate stops signing (no MoR call is made).
+- **Log:** `csr_generated`, `insa_request`, `certificate_installed`, `certificate_switched` go to `eims_audit_log` with the MoR
+  exchanges; Accounting -> E-invoicing log shows them all with the buyer and payloads (secrets removed).
 
 ## 2. Master data codes
 

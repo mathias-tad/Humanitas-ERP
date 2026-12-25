@@ -63,7 +63,7 @@ import {
   MapPin,
   Radio,
   BarChart,
-  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent, HandCoins, Wallet, ArrowLeftRight,
+  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent, HandCoins, Wallet, ArrowLeftRight, ScrollText,
 } from "lucide-react";
 
 export interface NavItem {
@@ -357,6 +357,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Reports", url: "/accounting/reports", icon: FileText, permissions: ["view_accounting_reports"] },
         { title: "Receivables & Payables", url: "/accounting/receivables", icon: HandCoins, permissions: ["view_accounting_reports"] },
         { title: "Tax Declarations", url: "/accounting/tax-declarations", icon: Percent, permissions: ["view_accounting_reports"] },
+        { title: "E-invoicing Log", url: "/accounting/e-invoicing-log", icon: ScrollText, permissions: ["view_einvoicing_audit"] },
         { title: "Accounting Settings", url: "/accounting/settings", icon: Settings, permissions: ["view_accounting"] },
       ],
     },

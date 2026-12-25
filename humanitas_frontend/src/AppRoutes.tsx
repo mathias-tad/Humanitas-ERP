@@ -218,6 +218,7 @@ const BillsToPayPage = lazy(() => import("./pages/invoicing/BillsToPayPage"));
 const PaymentBatchesPage = lazy(() => import("./pages/invoicing/PaymentBatchesPage"));
 const PaymentBatchPage = lazy(() => import("./pages/invoicing/PaymentBatchPage"));
 const CashTransfersPage = lazy(() => import("./pages/accounting/CashTransfersPage"));
+const EInvoicingLogPage = lazy(() => import("./pages/accounting/EInvoicingLogPage"));
 const VendorBillPage = lazy(() => import("./pages/invoicing/VendorBillPage"));
 const InvoicingSettingsPage = lazy(() => import("./pages/invoicing/InvoicingSettingsPage"));
 const InvoicePrintPage = lazy(() => import("./pages/invoicing/InvoicePrintPage"));
@@ -871,6 +872,7 @@ function AppRoutes() {
         <Route path="/accounting/tax-declarations" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><TaxDeclarationsPage /></PermissionRoute>} />
         <Route path="/accounting/receivables" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><ReceivablesPage /></PermissionRoute>} />
         <Route path="/accounting/cash" element={<PermissionRoute module="accounting" permission="view_accounting"><CashTransfersPage /></PermissionRoute>} />
+        <Route path="/accounting/e-invoicing-log" element={<PermissionRoute module="invoicing" permission="view_einvoicing_audit"><EInvoicingLogPage /></PermissionRoute>} />
         <Route path="/accounting/statements/:partnerId" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><PartnerStatementPage /></PermissionRoute>} />
         <Route path="/accounting/assets" element={<PermissionRoute module="accounting" permission="view_accounting"><FixedAssetsPage /></PermissionRoute>} />
         <Route path="/accounting/assets/:id" element={<PermissionRoute module="accounting" permission="view_accounting"><FixedAssetPage /></PermissionRoute>} />

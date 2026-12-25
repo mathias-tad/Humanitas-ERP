@@ -7,7 +7,7 @@ import type { AuthenticatedRequest } from '../../common/types/authenticated-requ
 import { catalogContext } from '../../common/records/record-context';
 import { EIMS_PERMISSIONS as E, INVOICE_PERMISSIONS as K, INVOICING_SETTINGS_PERMISSIONS as S, PAYMENT_PERMISSIONS as P } from './invoicing.permissions';
 import { EimsService } from './eims/eims.service';
-import { AuditQueryDto, CancelAtMorDto, ReopenOnboardingDto, UpdateEimsSettingsDto } from './eims/eims.dto';
+import { AuditQueryDto, CancelAtMorDto, ReopenOnboardingDto, UpdateEimsSettingsDto, EimsLogQueryDto } from './eims/eims.dto';
 import { InvoicesService } from './invoices.service';
 import {
   BulkSendEinvoiceDto, CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, RegisterPaymentDto,
@@ -233,5 +233,18 @@ export class EimsController {
   @RequirePermissions(E.audit)
   audit(@Request() req: AuthenticatedRequest, @Query() q: AuditQueryDto) {
     return this.eims.auditLog(catalogContext(req), q);
+  }
+
+  /** Accounting -> E-invoicing log: every exchange with MoR and INSA. */
+  @Get('log')
+  @RequirePermissions(E.audit)
+  log(@Request() req: AuthenticatedRequest, @Query() q: EimsLogQueryDto) {
+    return this.eims.log(catalogContext(req), q);
+  }
+
+  @Get('log/:id')
+  @RequirePermissions(E.audit)
+  logEntry(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.eims.logEntry(catalogContext(req), id);
   }
 }

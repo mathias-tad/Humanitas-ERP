@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 62 | 29 | 33 | 47% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 66 | 34 | 32 | 52% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1575** | **873** | **702** | **55%** |
+| **TOTAL** | **1579** | **878** | **701** | **56%** |
 
 ---
 
@@ -1850,7 +1850,10 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Encrypted MoR credentials (client id/secret, API key; AES-256-GCM with versioned keys, never shown again) editable only with manage_einvoicing; token login, refresh 60 s early, sign in again on 401/4408; Test connection.
   - [ ] MFA required to change MoR credentials.
   - [x] INSA certificate and private key upload (PEM; the key is checked to belong to the certificate; passphrase supported), stored encrypted, expiry shown with an alert 30 days ahead.
-  - [ ] CSR generation (CN = TIN, RSA 2048, SHA-256), chain check and key rotation.
+  - [x] CSR generation in Certificates: RSA 2048 key (encrypted, never shown or sent), request signed SHA-256 with CN = TIN, serialNumber = system number, O, OU, C = ET and the contact email; checked before it leaves (signature, key match, TIN, system number, email, no private key in any file).
+  - [x] Request to INSA: the CSR file and the request form as a PDF attached separately, the request type (New Certificate / Certificate Renewal / Certificate Revocation) in the subject; sent only from the email in the request, otherwise the files and the email text are given to send by hand; every request kept.
+  - [x] Installing INSA's certificate: every certificate in the file read, the company's must be issued by INSA (chain checked), belong to the request's key, carry the TIN and system number and be valid; the one before is kept as a backup and can be switched back to while valid.
+  - [x] Expiry: warnings in the app and by email 30, 14, 7 and 1 day before and daily once expired; an expired certificate stops sending to MoR with a clear message.
 - [ ] **Invoice Registration**:
   - [x] Register B2C, B2B, B2G, G2C, G2B, G2G and EXP documents in Sales and Invoicing (POS and the online store use the same types): EXP, G2B and G2C zero-rated, buyer TIN required for B2B, B2G, G2B and EXP, G2x only for government sellers; mixed tax codes on one invoice.
   - [x] INV and CRE (credit memo with RelatedDocument = the invoice's IRN and the Reason).
@@ -1858,7 +1861,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Invoice counter and previous-IRN chain per source system, allocated with a row lock; documents sent one at a time in posting order; a refused document gives its counter back.
   - [x] Local pre-validation before posting (onboarding, item codes 7014, MoR units 7023, buyer TIN 7008, related IRN 7021, exchange rate 7030); the live gateway's format rules (numeric DocumentNumber, DD-MM-YYYYTHH:MM:SS Ethiopian time, 0-based lines, lowercase nature of supply, IMMIDIATE, empty optional fields left out).
   - [ ] Bulk registration with status polling; verification of any IRN.
-  - [x] Signed sign-in envelope over https (request + RSA-SHA256 signature over sorted compact JSON + base64 certificate); plain JSON on the http sandbox.
+  - [x] Signed sign-in envelope over https (request + RSA-SHA512 signature over sorted compact JSON + base64 certificate, as MoR's BSP spec requires); plain JSON on the http sandbox; money always sent with 2 decimals.
   - [ ] Verification of MoR's signature on responses.
 - [ ] **Tax Calculation Engine**:
   - [x] Shared calculator following the MoR order: line total → excise (pre-discount) → per-line discount → taxable and non-taxable totals → VAT 15% → turnover tax (TOT2/TOT10) → grand total, with the cross-check formula.
@@ -1888,6 +1891,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] MoR error codes (44xx, 670xx, 70xx) and statuses shown as plain messages with the fix, on the document and in the queue.
 - [ ] **Audit, Reporting & Data Access**:
   - [x] Append-only log of every exchange with MoR (user, time, endpoint, request, response with secrets removed, MoR code, duration), shown on the E-invoicing page.
+  - [x] Accounting -> E-invoicing log: every MoR and INSA exchange (invoices, credit and debit notes, receipts, cancellations, certificate steps) with the customer and TIN, search in payloads, filters by request, result and date, and the exact request and response.
   - [ ] Export for MoR auditors and the legal retention period.
   - [ ] E-invoice register (IRN, status, QR), daily summary, and X/Z-style reports per source system.
   - [ ] Full taxpayer data export and migration (SaaS requirement 5.2.3).

@@ -41,10 +41,41 @@ export function canonicalCredentials(creds: Record<string, string>): string {
   return JSON.stringify(Object.fromEntries(Object.keys(creds).sort().map((k) => [k, creds[k]])));
 }
 
-/** RSA-SHA256 (PKCS#1 v1.5) signature, base64, over the canonical credentials. */
+/**
+ * SHA512withRSA (PKCS#1 v1.5) signature, base64, over the canonical credentials: the MoR certificate
+ * guideline §3.7 ("Use SHA512 with RSA algorithm to sign every request payload"), as the
+ * MoR-tested tewosERP integration does since its "use SHA-512 per MoR BSP spec" fix.
+ */
 export function signCredentials(creds: Record<string, string>, privateKeyPem: string, passphrase?: string | null): string {
   const key = crypto.createPrivateKey(passphrase ? { key: privateKeyPem, passphrase } : { key: privateKeyPem });
-  return crypto.sign('sha256', Buffer.from(canonicalCredentials(creds), 'utf8'), { key, padding: crypto.constants.RSA_PKCS1_PADDING }).toString('base64');
+  return crypto.sign('sha512', Buffer.from(canonicalCredentials(creds), 'utf8'), { key, padding: crypto.constants.RSA_PKCS1_PADDING }).toString('base64');
+}
+
+/** Keys whose numbers keep their own precision (an exchange rate is not money). */
+const OWN_PRECISION = new Set(['ExchangeRate', 'exchangeRate']);
+
+/**
+ * JSON as MoR's BigDecimal checks expect it: money with at most two decimals is written with
+ * exactly two (2.3 -> 2.30, so MoR compares 2.30 with 2.30); whole numbers and values with more
+ * decimals are written as they are. Strings are never touched.
+ */
+export function morJson(value: unknown): string {
+  const write = (v: unknown, key: string | null): string => {
+    if (v === null || v === undefined) return 'null';
+    if (typeof v === 'number') {
+      if (!Number.isFinite(v)) return 'null';
+      if (Number.isInteger(v) || (key !== null && OWN_PRECISION.has(key))) return JSON.stringify(v);
+      const cents = Math.round(v * 100);
+      return Math.abs(cents - v * 100) < 1e-6 ? (cents / 100).toFixed(2) : JSON.stringify(v);
+    }
+    if (Array.isArray(v)) return `[${v.map((x) => write(x, key)).join(',')}]`;
+    if (typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      return `{${Object.keys(o).filter((k) => o[k] !== undefined).map((k) => `${JSON.stringify(k)}:${write(o[k], k)}`).join(',')}}`;
+    }
+    return JSON.stringify(v);
+  };
+  return write(value, null);
 }
 
 /** The login body: plain over http (sandbox), the signed envelope over https when a key is set. */
@@ -85,7 +116,7 @@ export class MorClient {
   private async send(c: MorConnection, path: string, body: unknown, token?: string): Promise<MorResponse> {
     const started = Date.now();
     try {
-      const res = await this.http.post(`${c.baseUrl.replace(/\/+$/, '')}${path}`, body, {
+      const res = await this.http.post(`${c.baseUrl.replace(/\/+$/, '')}${path}`, morJson(body), {
         timeout: c.timeoutMs,
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });

@@ -113,6 +113,53 @@ export class NotificationEmailService {
     };
   }
 
+  /** The address the tenant's mail goes out from, and whether a mail server is set. */
+  async senderAddress(tenantSlug: string): Promise<{ address: string; configured: boolean }> {
+    const s = await this.getTenantEmailSettings(tenantSlug);
+    return { address: s.fromEmail, configured: s.configured && !!(s.user || s.host) };
+  }
+
+  /**
+   * A plain-text email with attachments, sent as written (no company template), for a recipient
+   * with strict rules (INSA). With `requireFrom`, it is sent only when the tenant's mail goes out
+   * from exactly that address. Never throws.
+   */
+  async sendPlainChecked(options: {
+    tenantSlug: string; to: string; subject: string; text: string;
+    attachments?: { filename: string; content: Buffer | string; contentType?: string }[];
+    requireFrom?: string; replyTo?: string;
+  }): Promise<{ sent: boolean; from: string; reason?: string }> {
+    const settings = await this.getTenantEmailSettings(options.tenantSlug);
+    if (!settings.configured || (!settings.user && !settings.host)) {
+      return { sent: false, from: settings.fromEmail, reason: 'Email is not set up: add the mail server in Settings' };
+    }
+    if (options.requireFrom && settings.fromEmail.trim().toLowerCase() !== options.requireFrom.trim().toLowerCase()) {
+      return {
+        sent: false, from: settings.fromEmail,
+        reason: `Mail goes out from ${settings.fromEmail}, but it must come from ${options.requireFrom}`,
+      };
+    }
+    try {
+      const transporter = nodemailer.createTransport({
+        host: settings.host, port: settings.port, secure: settings.port === 465,
+        auth: settings.user ? { user: settings.user, pass: settings.pass } : undefined,
+      });
+      await transporter.sendMail({
+        from: `"${settings.fromName}" <${settings.fromEmail}>`,
+        to: options.to,
+        replyTo: options.replyTo,
+        subject: options.subject,
+        text: options.text,
+        attachments: options.attachments,
+      });
+      this.logger.log(`Email sent to ${options.to}: ${options.subject}`);
+      return { sent: true, from: settings.fromEmail };
+    } catch (err: unknown) {
+      this.logger.error(`Failed to send email to ${options.to}: ${errorMessage(err)}`);
+      return { sent: false, from: settings.fromEmail, reason: `The mail server refused it: ${errorMessage(err)}`.slice(0, 300) };
+    }
+  }
+
   async sendEmail(options: SendEmailOptions): Promise<void> {
     await this.sendEmailChecked(options);
   }

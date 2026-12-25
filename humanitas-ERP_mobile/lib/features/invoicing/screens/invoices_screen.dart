@@ -14,6 +14,7 @@ import '../models/invoicing_models.dart';
 import '../providers/invoicing_providers.dart';
 import '../services/invoicing_pdf_builder.dart';
 import '../widgets/customer_requirements_card.dart';
+import '../widgets/einvoicing_certificate_banner.dart';
 
 /// Invoices (Home -> Quick Actions -> Invoices): to-pay, drafts, all, receivable/overdue summary,
 /// detail view with posting, e-invoice IRN status, payments, and credit notes.
@@ -62,6 +63,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       appBar: AppBar(title: const Text('Invoices')),
       body: Column(
         children: [
+          if (auth.hasPermission('view_einvoicing')) const EinvoicingCertificateBanner(),
           if (counts != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),

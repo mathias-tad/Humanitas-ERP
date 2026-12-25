@@ -56,6 +56,17 @@ export class UpdateEimsSettingsDto {
   /** PEM certificate issued by INSA for the seller TIN. */
   @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @IsString() @MaxLength(20000) @Matches(/-----BEGIN CERTIFICATE-----/, { message: 'The certificate must be in PEM format' })
   certificate_pem?: string | null;
+
+  /** Certificate request form details (INSA). */
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @Matches(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, { message: 'Enter a valid INSA email' }) @MaxLength(150)
+  insa_email?: string | null;
+  @IsOptional() @IsString() @MaxLength(150) csr_contact_name?: string;
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @Matches(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, { message: 'Enter a valid contact email' }) @MaxLength(150)
+  csr_contact_email?: string | null;
+  @IsOptional() @IsString() @MaxLength(30) csr_contact_phone?: string;
+  @IsOptional() @IsString() @MaxLength(200) csr_contact_address?: string;
+  @IsOptional() @IsString() @MaxLength(100) csr_department?: string;
+  @IsOptional() @IsString() @MaxLength(150) software_supplier?: string;
 }
 
 export class ReopenOnboardingDto {
@@ -81,4 +92,79 @@ export class AuditQueryDto {
 
   @IsOptional() @IsDateString()
   before?: string;
+}
+
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** A new key and certificate request for INSA. */
+export class GenerateCertificateRequestDto {
+  @IsOptional() @IsIn(['new', 'renewal'])
+  request_type?: 'new' | 'renewal';
+
+  /** O: the organisation (default: the seller's legal name). */
+  @IsOptional() @IsString() @MaxLength(64)
+  organization?: string;
+
+  /** OU: the department or establishment (default: the organisation). */
+  @IsOptional() @IsString() @MaxLength(64)
+  department?: string;
+
+  /** The email in the request: INSA only answers mail from it. */
+  @IsString() @Matches(EMAIL, { message: 'Enter a valid contact email' }) @MaxLength(150)
+  contact_email!: string;
+
+  @IsString() @MaxLength(150)
+  contact_name!: string;
+
+  @IsString() @MaxLength(30)
+  contact_phone!: string;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  contact_address?: string;
+
+  @IsOptional() @IsString() @MaxLength(150)
+  software_supplier?: string;
+
+  @IsOptional() @Matches(EMAIL, { message: 'Enter a valid INSA email' }) @MaxLength(150)
+  insa_email?: string;
+}
+
+export class SendInsaRequestDto {
+  @IsOptional() @IsIn(['new', 'renewal', 'revocation'])
+  request_type?: 'new' | 'renewal' | 'revocation';
+}
+
+export class RequestFormQueryDto {
+  @IsOptional() @IsIn(['new', 'renewal', 'revocation'])
+  request_type?: 'new' | 'renewal' | 'revocation';
+}
+
+/** The file INSA sent back: the company certificate, usually followed by the INSA CA certificates. */
+export class InstallCertificateDto {
+  @IsString() @MaxLength(50000) @Matches(/-----BEGIN CERTIFICATE-----/, { message: 'The certificate must be in PEM format (-----BEGIN CERTIFICATE-----)' })
+  certificate_pem!: string;
+}
+
+export class EimsLogQueryDto {
+  @IsOptional() @IsString() @MaxLength(40)
+  action?: string;
+
+  @IsOptional() @IsIn(['ok', 'failed'])
+  result?: 'ok' | 'failed';
+
+  @IsOptional() @IsDateString()
+  from?: string;
+
+  @IsOptional() @IsDateString()
+  to?: string;
+
+  /** Document number, IRN, RRN, buyer name or TIN. */
+  @IsOptional() @IsString() @MaxLength(100)
+  search?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1)
+  page?: number;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200)
+  limit?: number;
 }

@@ -1,3 +1,6 @@
+import { NotificationsModule } from '../notifications/notifications.module';
+import { EimsCertificatesController } from './eims/eims-certificates.controller';
+import { EimsCertificatesService } from './eims/eims-certificates.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DatabaseModule } from '../database/database.module';
@@ -24,10 +27,10 @@ import { EimsCron } from './eims/eims.cron';
  * ActivityTimelineService and ModuleHooksService come from global modules.
  */
 @Module({
-  imports: [DatabaseModule, TypeOrmModule.forFeature([Tenant])],
-  controllers: [InvoicesController, InvoicePaymentsController, InvoicingSettingsController, CustomerStoreCreditController, EimsController, VendorBillsController, BillPaymentsController, VendorPaymentsController, WithholdingCertificatesController],
+  imports: [DatabaseModule, NotificationsModule, TypeOrmModule.forFeature([Tenant])],
+  controllers: [InvoicesController, InvoicePaymentsController, InvoicingSettingsController, CustomerStoreCreditController, EimsController, EimsCertificatesController, VendorBillsController, BillPaymentsController, VendorPaymentsController, WithholdingCertificatesController],
   providers: [
-    InvoicesService, VendorBillsService, VendorPaymentsService, WithholdingCertificatesService, TaxClient, EimsService, EimsCron,
+    InvoicesService, VendorBillsService, VendorPaymentsService, WithholdingCertificatesService, TaxClient, EimsService, EimsCertificatesService, EimsCron,
     { provide: EimsSecrets, useFactory: () => new EimsSecrets(process.env) },
     { provide: MorClient, useFactory: () => new MorClient() },
   ],

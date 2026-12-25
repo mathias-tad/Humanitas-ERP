@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import * as crypto from 'crypto';
 import type { DatabaseService } from '../../database/database.service';
 import { EimsSecrets, canonicalJson } from './eims.secrets';
-import { MorClient, MorRefusedError, MorUnreachableError, canonicalCredentials, loginBody, signCredentials, type MorConnection } from './mor.client';
+import { MorClient, MorRefusedError, MorUnreachableError, canonicalCredentials, loginBody, morJson, signCredentials, type MorConnection } from './mor.client';
 import { morMessage } from './mor.errors';
 import {
   buyerDetails, cancelPayload, documentNumber, hsCode, morDate, morPaymentMode, readAnswer, receiptPayload, registerPayload, registerProblems,
@@ -155,13 +155,15 @@ describe('Secrets, signing and the outbox HMAC', () => {
     expect(canonicalJson({ b: 2, a: null })).toBe('{"a":null,"b":2}');
   });
 
-  it('signs the MoR sign-in with the INSA key over https (sorted compact JSON, RSA-SHA256)', () => {
+  it('signs the MoR sign-in with the INSA key over https (sorted compact JSON, SHA512withRSA as the MoR guideline says)', () => {
     const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
     const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
     const creds = { tin: '0108697172', clientId: 'c', apikey: 'k', clientSecret: 's' };
     expect(canonicalCredentials(creds)).toBe('{"apikey":"k","clientId":"c","clientSecret":"s","tin":"0108697172"}');
     const sig = signCredentials(creds, pem);
-    expect(crypto.verify('sha256', Buffer.from(canonicalCredentials(creds)), publicKey, Buffer.from(sig, 'base64'))).toBe(true);
+    expect(crypto.verify('sha512', Buffer.from(canonicalCredentials(creds)), publicKey, Buffer.from(sig, 'base64'))).toBe(true);
+    // Not SHA-256 any more: MoR's certificate guideline §3.7 asks for SHA512withRSA on every request payload.
+    expect(crypto.verify('sha256', Buffer.from(canonicalCredentials(creds)), publicKey, Buffer.from(sig, 'base64'))).toBe(false);
     const c: MorConnection = { key: 'k', baseUrl: 'https://core.mor.gov.et', timeoutMs: 1000, clientId: 'c', clientSecret: 's', apiKey: 'k', tin: '0108697172',
       systemNumber: 'SYS', privateKeyPem: pem, certificatePem: '-----BEGIN CERTIFICATE-----\nX\n-----END CERTIFICATE-----' };
     const body = loginBody(c) as { request: Record<string, string>; signature: string; certificate: string };
@@ -170,6 +172,15 @@ describe('Secrets, signing and the outbox HMAC', () => {
     // http (sandbox) sends the plain credentials.
     expect(loginBody({ ...c, baseUrl: 'http://sandbox' })).toEqual({ clientId: 'c', clientSecret: 's', apikey: 'k', tin: '0108697172', systemNumber: 'SYS' });
     expect(redact({ clientSecret: 's', nested: { accessToken: 't', irn: 'i' } })).toEqual({ clientSecret: '***', nested: { accessToken: '***', irn: 'i' } });
+  });
+});
+
+describe('MoR JSON', () => {
+  it('writes money with two decimals for MoR\'s BigDecimal checks, and leaves everything else as it is', () => {
+    expect(morJson({ TotalValue: 2.3, TaxValue: 1650, Quantity: 1.5, UnitPrice: 0.125, ExchangeRate: 56.7, Code: '2.3', Items: [{ a: 10.1 }], n: null }))
+      .toBe('{"TotalValue":2.30,"TaxValue":1650,"Quantity":1.50,"UnitPrice":0.125,"ExchangeRate":56.7,"Code":"2.3","Items":[{"a":10.10}],"n":null}');
+    expect(morJson({ a: undefined, b: 0.1 + 0.2 })).toBe('{"b":0.30}');
+    expect(JSON.parse(morJson({ x: 12650.5 }))).toEqual({ x: 12650.5 });
   });
 });
 
@@ -189,6 +200,8 @@ describe('MoR client', () => {
     };
     const client = new MorClient(http as never);
     const res = await client.post(conn, '/v1/register', { a: 1 });
+    // The body goes as MoR JSON text (money with two decimals), not re-serialised by axios.
+    expect(http.post.mock.calls[1][1]).toBe('{"a":1}');
     expect(res.body.body.irn).toBe('irn-1');
     expect(calls).toEqual(['http://sandbox/auth/login ', 'http://sandbox/v1/register Bearer tok1', 'http://sandbox/auth/login ', 'http://sandbox/v1/register Bearer tok3']);
     await client.post(conn, '/v1/register', { a: 2 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, BadgeCheck, KeyRound, Loader2, Lock, LockOpen, PlugZap, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/context/AuthContext';
+import { EimsCertificatesPanel } from '@/components/invoicing/EimsCertificatesPanel';
 import { errorMessage } from '@/lib/errors';
 import { money } from '@/lib/printFormat';
 import {
@@ -47,6 +48,7 @@ export default function EInvoicingSettingsPage() {
   const [secrets, setSecrets] = useState<Form>({});
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [params, setParams] = useSearchParams();
 
   useEffect(() => {
     if (!settings.data) return;
@@ -90,7 +92,8 @@ export default function EInvoicingSettingsPage() {
         <Badge variant="outline" className={locked ? 'text-emerald-700' : 'text-warning-foreground'}>{locked ? <><Lock className="mr-1 h-3 w-3" /> Onboarding locked</> : 'Onboarding open'}</Badge>
         <Badge variant="outline" className={s.enabled ? 'text-emerald-700' : 'text-muted-foreground'}>{s.enabled ? <><BadgeCheck className="mr-1 h-3 w-3" /> E-invoicing on</> : 'E-invoicing off'}</Badge>
         <Badge variant="outline">{s.environment === 'production' ? 'Production' : 'Sandbox'}</Badge>
-        {s.certificate_expiring && <Badge variant="outline" className="text-destructive"><AlertTriangle className="mr-1 h-3 w-3" /> Certificate expires in {s.certificate_days_left} days</Badge>}
+        {s.certificate_expired && <Badge variant="outline" className="text-destructive"><AlertTriangle className="mr-1 h-3 w-3" /> Certificate expired: sending to MoR is stopped</Badge>}
+        {s.certificate_expiring && !s.certificate_expired && <Badge variant="outline" className="text-destructive"><AlertTriangle className="mr-1 h-3 w-3" /> Certificate expires in {s.certificate_days_left} days</Badge>}
         {s.last_test_at && <Badge variant="outline" className={s.last_test_ok ? 'text-emerald-700' : 'text-destructive'} title={s.last_test_message ?? ''}>Last test: {s.last_test_ok ? 'signed in' : 'failed'}</Badge>}
         {canManage && locked && (
           <div className="ml-auto flex items-center gap-2">
@@ -101,10 +104,11 @@ export default function EInvoicingSettingsPage() {
         )}
       </div>
 
-      <Tabs defaultValue={locked ? 'queue' : 'seller'}>
+      <Tabs value={params.get('tab') ?? (locked ? 'queue' : 'seller')} onValueChange={(v) => setParams((p) => { p.set('tab', v); return p; }, { replace: true })}>
         <TabsList>
           <TabsTrigger value="seller">Seller identity</TabsTrigger>
           <TabsTrigger value="connection">Connection</TabsTrigger>
+          <TabsTrigger value="certificates">Certificates{s.certificate_expired ? ' (expired)' : s.certificate_expiring ? ' (expiring)' : ''}</TabsTrigger>
           <TabsTrigger value="queue">Queue{queue.data ? ` (${queue.data.counts.queued + queue.data.counts.failed})` : ''}</TabsTrigger>
           {hasPermission('view_einvoicing_audit') && <TabsTrigger value="log">Exchange log</TabsTrigger>}
         </TabsList>
@@ -206,6 +210,7 @@ export default function EInvoicingSettingsPage() {
               <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4" /> INSA certificate and private key</h3>
               <p className="mb-2 text-xs text-muted-foreground">
                 Needed for production (https): the sign-in is signed with this key. The key is checked to belong to the certificate and stored encrypted.
+                Easier: generate the key and request in the Certificates tab. A certificate entered here is checked the same way and the one before is kept as a backup.
                 {s.has_certificate && s.certificate_expires_at && ` Current certificate: ${s.certificate_subject ?? ''}, valid until ${new Date(s.certificate_expires_at).toLocaleDateString()}.`}
               </p>
               <div className="grid gap-3 md:grid-cols-2">
@@ -233,6 +238,10 @@ export default function EInvoicingSettingsPage() {
               </Button>
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="certificates" className="pt-3">
+          <EimsCertificatesPanel canManage={canManage} />
         </TabsContent>
 
         <TabsContent value="queue" className="space-y-3 pt-3">
@@ -269,7 +278,8 @@ export default function EInvoicingSettingsPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="log" className="pt-3">
+        <TabsContent value="log" className="space-y-2 pt-3">
+          <p className="text-xs text-muted-foreground">The latest exchanges. <Link className="text-primary hover:underline" to="/accounting/e-invoicing-log">Open the e-invoicing log</Link> to search them and see the exact payloads sent and received.</p>
           <div className="rounded-lg border">
             <Table>
               <TableHeader className="erp-table-header"><TableRow><TableHead>When</TableHead><TableHead>What</TableHead><TableHead>Result</TableHead><TableHead>Message</TableHead><TableHead className="text-right">Time</TableHead></TableRow></TableHeader>

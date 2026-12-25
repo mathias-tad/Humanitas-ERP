@@ -11,6 +11,7 @@ export const APP_ROUTES: string[] = [
   '/accounting/bank',
   '/accounting/bank/statements/:id',
   '/accounting/cash',
+  '/accounting/e-invoicing-log',
   '/accounting/entries',
   '/accounting/entries/:id',
   '/accounting/entries/new',

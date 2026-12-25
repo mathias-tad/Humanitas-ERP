@@ -367,7 +367,7 @@ export interface EimsSettings {
   system_number: string | null; tax_center: string | null; certificate_subject: string | null; certificate_expires_at: string | null;
   onboarding_state: 'draft' | 'locked'; locked_at: string | null; last_test_at: string | null; last_test_ok: boolean | null; last_test_message: string | null;
   has_client_id: boolean; has_client_secret: boolean; has_api_key: boolean; has_private_key: boolean; has_certificate: boolean;
-  certificate_days_left: number | null; certificate_expiring: boolean; missing_to_lock: string[]; active_url: string | null;
+  certificate_days_left: number | null; certificate_expiring: boolean; certificate_expired?: boolean; missing_to_lock: string[]; active_url: string | null;
   auto_send_pos?: boolean;
 }
 export interface EimsQueue {

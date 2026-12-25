@@ -2,13 +2,15 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import * as crypto from 'crypto';
 import { DatabaseService } from '../../database/database.service';
 import type { CatalogContext } from '../../../common/records/record-context';
-import { defaultRecordCompany, isVisible, resolveCompanyScope, type Queryable } from '../../../common/records/record-scope';
+import { companyFilter, defaultRecordCompany, isVisible, resolveCompanyScope, type Queryable } from '../../../common/records/record-scope';
 import { paymentTerm } from '../invoicing.rules';
 import { EimsSecrets } from './eims.secrets';
 import { MorClient, MorRefusedError, MorUnreachableError, type MorConnection } from './mor.client';
 import { morMessage } from './mor.errors';
 import { cancelPayload, readAnswer, receiptPayload, registerPayload, registerProblems } from './mor.payload';
-import type { UpdateEimsSettingsDto } from './eims.dto';
+import type { EimsLogQueryDto, UpdateEimsSettingsDto } from './eims.dto';
+import { activateCertificate, installedFields } from './certificate-store';
+import { checkChain } from './certificates';
 
 /**
  * MoR refused the document or the sign-in, or our side could not build or send it. Nothing is
@@ -33,7 +35,8 @@ type Conn = Queryable & { transaction: <T>(fn: (m: Queryable) => Promise<T>) => 
 export const SELLER_FIELDS = ['seller_tin', 'seller_legal_name', 'seller_trade_name', 'seller_sub_tin', 'seller_vat_number', 'seller_vat_registered_on',
   'seller_region', 'seller_city', 'seller_zone', 'seller_subcity', 'seller_wereda', 'seller_kebele', 'seller_house_number', 'seller_locality',
   'seller_phone', 'seller_email', 'business_size', 'tax_account', 'seller_is_government', 'system_type', 'system_number', 'tax_center'] as const;
-const CONNECTION_FIELDS = ['enabled', 'auto_send_pos', 'environment', 'base_url', 'sandbox_url', 'api_timeout_seconds'] as const;
+const CONNECTION_FIELDS = ['enabled', 'auto_send_pos', 'environment', 'base_url', 'sandbox_url', 'api_timeout_seconds',
+  'insa_email', 'csr_contact_name', 'csr_contact_email', 'csr_contact_phone', 'csr_contact_address', 'csr_department', 'software_supplier'] as const;
 
 /** Only Point of Sale documents (when enabled in settings) are sent to MoR automatically. */
 export const shouldAutoSend = (settings: { auto_send_pos?: boolean } | null | undefined, sourceModel: string | null | undefined): boolean =>
@@ -106,7 +109,7 @@ export class EimsService {
       ...out,
       has_client_id: !!s?.client_id_enc, has_client_secret: !!s?.client_secret_enc, has_api_key: !!s?.api_key_enc,
       has_private_key: !!s?.private_key_enc, has_certificate: !!s?.certificate_pem,
-      certificate_days_left: days, certificate_expiring: days !== null && days <= 30,
+      certificate_days_left: days, certificate_expiring: days !== null && days <= 30, certificate_expired: days !== null && days < 0,
       missing_to_lock: REQUIRED_TO_LOCK.filter(([k]) => !s?.[k]).map(([, label]) => label)
         .concat(s?.client_id_enc && s?.client_secret_enc && s?.api_key_enc ? [] : ['MoR credentials']),
       active_url: s?.environment === 'production' ? s?.base_url : s?.sandbox_url || s?.base_url,
@@ -143,6 +146,7 @@ export class EimsService {
     const before = await this.settingsRow(conn, company);
     const own = before && (before.company_id ?? null) === company ? before : null;
     const row: Row = {};
+    let enteredCert: { fields: Row; key: string | null; pass: string | null } | null = null;
     for (const c of [...CONNECTION_FIELDS, ...SELLER_FIELDS]) if ((dto as Row)[c] !== undefined) row[c] = blank((dto as Row)[c]);
     const lockedChange = SELLER_FIELDS.filter((c) => row[c] !== undefined && String(row[c] ?? '') !== String(own?.[c] ?? ''));
     if (own?.onboarding_state === 'locked' && lockedChange.length) {
@@ -159,8 +163,13 @@ export class EimsService {
       } else {
         const key = dto.private_key_pem ?? this.secrets.decrypt(own?.private_key_enc);
         const pass = dto.key_passphrase ?? this.secrets.decrypt(own?.key_passphrase_enc);
-        const cert = this.certificate(dto.certificate_pem, key, pass);
-        Object.assign(row, { certificate_pem: dto.certificate_pem.trim(), certificate_subject: cert.subject, certificate_expires_at: cert.expiresAt });
+        this.certificate(dto.certificate_pem, key, pass);
+        // Every certificate in the file is read; the company's must belong to the key, be valid and (in production) be INSA's.
+        const check = checkChain(dto.certificate_pem, { keyPem: key, passphrase: pass, tin: (own ?? before)?.seller_tin ?? null,
+          systemNumber: (own ?? before)?.system_number ?? null, requireInsa: (dto.environment ?? (own ?? before)?.environment) === 'production' });
+        if (check.problems.length || !check.leaf) throw new BadRequestException(`The certificate cannot be used: ${check.problems.join('; ')}`);
+        enteredCert = { fields: installedFields(check.leaf, check.cas), key, pass };
+        Object.assign(row, { certificate_pem: check.leaf.pem, certificate_subject: check.leaf.subjectText.slice(0, 255), certificate_expires_at: check.leaf.validTo });
       }
     }
     if (row.enabled === true && (own ?? before)?.onboarding_state !== 'locked') {
@@ -182,6 +191,20 @@ export class EimsService {
          VALUES ($1, ${cols.map((_, i) => `$${i + 2}`).join(', ')}, $${cols.length + 2}, $${cols.length + 2}) RETURNING *`,
         [company, ...cols.map((c) => row[c]), actor],
       ).catch((e: unknown) => this.rethrow(e));
+    }
+    if (enteredCert && enteredCert.key) {
+      // A key and certificate entered by hand become the certificate in use; the one before is kept as the backup.
+      const f = enteredCert.fields;
+      const cols2 = Object.keys(f);
+      const [cert] = await conn.query(
+        `INSERT INTO eims_certificates (status, origin, private_key_enc, key_passphrase_enc, subject_tin, subject_system, subject_org, company_id, created_by,
+                installed_at, installed_by, ${cols2.join(', ')})
+         VALUES ('pending', 'entered', $1, $2, $3, $4, $5, $6, $7, now(), $7, ${cols2.map((_, i) => `$${i + 8}`).join(', ')}) RETURNING id`,
+        [this.secrets.encrypt(enteredCert.key), enteredCert.pass ? this.secrets.encrypt(enteredCert.pass) : null, saved.seller_tin ?? null,
+          saved.system_number ?? null, saved.seller_legal_name ?? null, saved.company_id ?? null, actor, ...cols2.map((k) => f[k])],
+      );
+      await conn.transaction((m) => activateCertificate(m, saved, cert.id, actor));
+      [saved] = await conn.query(`SELECT * FROM eims_settings WHERE id = $1`, [saved.id]);
     }
     this.mor.forget(this.key(ctx.tenantId, company));
     await this.audit(conn, { action: 'settings_changed', success: true, user_id: actor, company_id: company,
@@ -243,6 +266,11 @@ export class EimsService {
     return { ok, message };
   }
 
+  /** Drop the MoR token so the next call signs in again (a new certificate or credentials). */
+  forgetToken(tenantId: string, companyId: string | null) {
+    this.mor.forget(this.key(tenantId, companyId));
+  }
+
   private key(tenantId: string, companyId: string | null) {
     return `${tenantId}:${companyId ?? 'default'}`;
   }
@@ -251,6 +279,12 @@ export class EimsService {
   connection(tenantId: string, s: Row): MorConnection {
     const missing = ['client_id_enc', 'client_secret_enc', 'api_key_enc'].filter((k) => !s[k]);
     if (missing.length || !s.seller_tin) throw new BadRequestException('Enter the MoR client id, client secret, API key and seller TIN first');
+    const signing = s.environment === 'production' || String((s.environment === 'production' ? s.base_url : s.sandbox_url || s.base_url) ?? '').startsWith('https://');
+    if (signing && s.certificate_pem && s.certificate_expires_at && Date.parse(s.certificate_expires_at) <= Date.now()) {
+      // MoR refuses an expired certificate (67003); nothing is sent until the renewed one is installed.
+      throw new BadRequestException(`The INSA certificate expired on ${new Date(s.certificate_expires_at).toISOString().slice(0, 10)}: `
+        + 'install the renewed certificate in E-invoicing settings, Certificates. Documents wait and are sent once it is');
+    }
     return {
       key: this.key(tenantId, s.company_id ?? null),
       baseUrl: (s.environment === 'production' ? s.base_url : s.sandbox_url || s.base_url) || 'https://core.mor.gov.et',
@@ -273,7 +307,7 @@ export class EimsService {
                                    response, duration_ms, user_id, company_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
       [a.action, a.endpoint ?? null, a.invoice_id ?? null, a.payment_id ?? null, a.outbox_id ?? null, a.http_status ?? null, a.mor_status ?? null,
-        a.mor_code ?? null, !!a.success, a.message ? String(a.message).slice(0, 1000) : null, a.request ? JSON.stringify(a.request) : null,
+        a.mor_code ?? null, !!a.success, a.message ? String(a.message).slice(0, 1000) : null, a.request ? JSON.stringify(redact(a.request)) : null,
         a.response ? JSON.stringify(redact(a.response)) : null, a.duration_ms ?? null, a.user_id ?? null, a.company_id ?? null],
     ).catch((e: unknown) => this.logger.error(`E-invoicing audit log write failed: ${(e as Error).message}`));
   }
@@ -287,6 +321,58 @@ export class EimsService {
         ORDER BY created_at DESC LIMIT $4`,
       [company, q.invoice_id ?? null, q.before ?? null, Math.min(q.limit ?? 50, 200)],
     );
+  }
+
+  /**
+   * The e-invoicing log (Accounting -> E-invoicing log): every exchange with MoR and INSA, newest
+   * first, with the document, the buyer and what was sent and received (secrets removed when stored).
+   */
+  async log(ctx: CatalogContext, q: EimsLogQueryDto) {
+    const { conn, scope } = await this.open(ctx);
+    const f = companyFilter(scope, 'a', 1);
+    const params: unknown[] = [f?.param ?? null, q.action ?? null, q.result ?? null, q.from ?? null, q.to ?? null, q.search ? `%${q.search.trim()}%` : null];
+    const where = `WHERE ${f ? f.sql : '$1::uuid[] IS NULL'}
+        AND ($2::text IS NULL OR a.action = $2)
+        AND ($3::text IS NULL OR a.success = ($3 = 'ok'))
+        AND ($4::date IS NULL OR a.created_at >= $4::date)
+        AND ($5::date IS NULL OR a.created_at < $5::date + 1)
+        AND ($6::text IS NULL OR i.name ILIKE $6 OR i.irn ILIKE $6 OR i.customer_name ILIKE $6 OR i.customer_tin ILIKE $6 OR p.name ILIKE $6 OR p.rrn ILIKE $6
+             OR a.message ILIKE $6 OR a.request::text ILIKE $6)`;
+    const from = `FROM eims_audit_log a LEFT JOIN invoices i ON i.id = a.invoice_id LEFT JOIN invoice_payments p ON p.id = a.payment_id`;
+    const limit = Math.min(q.limit ?? 50, 200);
+    const page = q.page ?? 1;
+    const [{ total }] = await conn.query(`SELECT count(*)::int AS total ${from} ${where}`, params);
+    const data: Row[] = await conn.query(
+      `SELECT a.id, a.action, a.endpoint, a.invoice_id, a.payment_id, a.http_status, a.mor_status, a.mor_code, a.success, a.message, a.duration_ms,
+              a.user_id, a.created_at, i.name AS invoice_name, i.document_type AS invoice_type, i.irn, i.customer_name, p.name AS payment_name, p.rrn,
+              COALESCE(a.request #>> '{BuyerDetails,LegalName}', i.customer_name) AS buyer_name,
+              COALESCE(a.request #>> '{BuyerDetails,Tin}', i.customer_tin) AS buyer_tin,
+              COALESCE(a.request #>> '{DocumentDetails,Type}', CASE WHEN a.endpoint LIKE '%receipt%' THEN 'RCT' END) AS document_type,
+              COALESCE(NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''), u.email) AS user_name,
+              (a.request IS NOT NULL) AS has_request, (a.response IS NOT NULL) AS has_response
+         ${from} LEFT JOIN users u ON u.id = a.user_id
+         ${where}
+        ORDER BY a.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limit, (page - 1) * limit],
+    );
+    const actions: Row[] = await conn.query(
+      `SELECT a.action, count(*)::int AS n FROM eims_audit_log a WHERE ${f ? f.sql : '$1::uuid[] IS NULL'} GROUP BY a.action ORDER BY a.action`, [f?.param ?? null]);
+    return { data, meta: { page, limit, total }, actions };
+  }
+
+  /** One exchange with the exact request and response (as stored: signatures, tokens and keys removed). */
+  async logEntry(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const f = companyFilter(scope, 'a', 2);
+    const [a] = await conn.query(
+      `SELECT a.*, i.name AS invoice_name, i.irn, i.customer_name, p.name AS payment_name, p.rrn, COALESCE(NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''), u.email) AS user_name
+         FROM eims_audit_log a LEFT JOIN invoices i ON i.id = a.invoice_id LEFT JOIN invoice_payments p ON p.id = a.payment_id
+         LEFT JOIN users u ON u.id = a.user_id
+        WHERE a.id = $1 AND ${f ? f.sql : '$2::uuid[] IS NULL'}`,
+      [id, f?.param ?? null],
+    );
+    if (!a) throw new NotFoundException('That log entry was not found');
+    return { ...a, request: a.request ? redact(a.request) : null, response: a.response ? redact(a.response) : null };
   }
 
   /** The queue: what is waiting for MoR, what failed, and the counter chain. */
