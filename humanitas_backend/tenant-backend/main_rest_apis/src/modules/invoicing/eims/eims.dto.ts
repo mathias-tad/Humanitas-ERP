@@ -152,6 +152,10 @@ export class EimsLogQueryDto {
   @IsOptional() @IsIn(['ok', 'failed'])
   result?: 'ok' | 'failed';
 
+  /** INV, CRE, DEB, RCT (sales receipt), WHT (withholding receipt), CERT (INSA certificate), OTHER. */
+  @IsOptional() @IsIn(['INV', 'CRE', 'DEB', 'RCT', 'WHT', 'CERT', 'OTHER'])
+  document_type?: string;
+
   @IsOptional() @IsDateString()
   from?: string;
 

@@ -1,3 +1,6 @@
+import { CustomerMessagesController } from './customer-messages/customer-messages.controller';
+import { CustomerMessagesService } from './customer-messages/customer-messages.service';
+import { PublicDocumentsController } from './customer-messages/public-documents.controller';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { EimsCertificatesController } from './eims/eims-certificates.controller';
 import { EimsCertificatesService } from './eims/eims-certificates.service';
@@ -28,12 +31,12 @@ import { EimsCron } from './eims/eims.cron';
  */
 @Module({
   imports: [DatabaseModule, NotificationsModule, TypeOrmModule.forFeature([Tenant])],
-  controllers: [InvoicesController, InvoicePaymentsController, InvoicingSettingsController, CustomerStoreCreditController, EimsController, EimsCertificatesController, VendorBillsController, BillPaymentsController, VendorPaymentsController, WithholdingCertificatesController],
+  controllers: [InvoicesController, InvoicePaymentsController, InvoicingSettingsController, CustomerStoreCreditController, EimsController, EimsCertificatesController, CustomerMessagesController, PublicDocumentsController, VendorBillsController, BillPaymentsController, VendorPaymentsController, WithholdingCertificatesController],
   providers: [
-    InvoicesService, VendorBillsService, VendorPaymentsService, WithholdingCertificatesService, TaxClient, EimsService, EimsCertificatesService, EimsCron,
+    InvoicesService, VendorBillsService, VendorPaymentsService, WithholdingCertificatesService, TaxClient, EimsService, EimsCertificatesService, CustomerMessagesService, EimsCron,
     { provide: EimsSecrets, useFactory: () => new EimsSecrets(process.env) },
     { provide: MorClient, useFactory: () => new MorClient() },
   ],
-  exports: [InvoicesService, VendorBillsService, WithholdingCertificatesService, TaxClient, EimsService],
+  exports: [InvoicesService, VendorBillsService, WithholdingCertificatesService, TaxClient, EimsService, CustomerMessagesService],
 })
 export class InvoicingModule {}

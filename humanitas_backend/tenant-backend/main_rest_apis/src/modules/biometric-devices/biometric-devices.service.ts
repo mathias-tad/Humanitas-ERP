@@ -837,8 +837,8 @@ export class BiometricDevicesService {
     const [item] = summarizeSyncQueue([{ user_id: userId, full_name: '', biometric_pin: null }], commands).items;
     const status = item.state === 'done' ? 'synced' : item.state === 'failed' ? 'failed' : 'pending';
     await connection.query(
-      `UPDATE device_users SET sync_status = $1, sync_error = $2,
-         last_synced_at = CASE WHEN $1 = 'synced' THEN CURRENT_TIMESTAMP ELSE last_synced_at END,
+      `UPDATE device_users SET sync_status = $1::varchar, sync_error = $2,
+         last_synced_at = CASE WHEN $1::varchar = 'synced' THEN CURRENT_TIMESTAMP ELSE last_synced_at END,
          updated_at = CURRENT_TIMESTAMP
        WHERE device_id = $3 AND user_id = $4`,
       [status, item.reason, deviceId, userId],

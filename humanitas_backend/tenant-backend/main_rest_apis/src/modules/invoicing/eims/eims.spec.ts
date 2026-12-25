@@ -113,9 +113,13 @@ describe('MoR payload', () => {
   });
 
   it('writes receipts and cancellations', () => {
-    expect(receiptPayload('irn-136', { amount: '55000', remaining_amount: '55646', coverage: 'PARTIAL', payment_mode: 'CASH', transaction_number: null }))
-      .toEqual({ InvoiceIRN: 'irn-136', CollectedAmount: 55000, RemainingAmount: 55646, PaymentCoverage: 'PARTIAL', ModeOfPayment: 'CASH', TransactionNumber: '' });
-    expect(cancelPayload('irn-136', 2, ' typo ')).toEqual({ Irn: 'irn-136', ReasonCode: '2', ReasonNote: 'typo' });
+    const r = receiptPayload({ payment: { name: 'PAY/2026/00136', amount: '55000', remaining_amount: '55646', coverage: 'PARTIAL', payment_mode: 'CASH', transaction_number: null },
+      invoiceIrn: 'irn-136', invoiceTotal: '110646', counter: 7, settings: { system_type: 'ERP', system_number: 'SYS1', seller_tin: '0012345678' }, date: new Date('2026-12-25T09:30:00Z') });
+    expect(r).toMatchObject({ ReceiptNumber: 'PAY202600136', ReceiptType: 'Sales Receipts', ReceiptDate: '2026-12-25T12:30:00.000+03:00', ReceiptCounter: '7',
+      SourceSystemType: 'SYS', SourceSystemNumber: 'SYS1', ReceiptCurrency: 'ETB', ExchangeRate: null, CollectedAmount: 55000, SellerTIN: '0012345678' });
+    expect(r.Invoices).toEqual([{ InvoiceIRN: 'irn-136', PaymentCoverage: 'PARTIAL', InvoicePaidAmount: 55000, DiscountAmount: null, RemainingAmount: 55646, TotalAmount: 110646 }]);
+    expect(r.TransactionDetails.ModeOfPayment).toBe('CASH');
+    expect(cancelPayload('irn-136', 2, ' typo ')).toEqual({ Irn: 'irn-136', ReasonCode: '2', Remark: 'typo' });
   });
 
   it('reads MoR answers, wrapped or not, and explains its codes', () => {

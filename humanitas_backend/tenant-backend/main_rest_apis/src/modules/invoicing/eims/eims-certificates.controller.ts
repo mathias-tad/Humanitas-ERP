@@ -9,7 +9,8 @@ import { EIMS_PERMISSIONS as E } from '../invoicing.permissions';
 import { EimsCertificatesService } from './eims-certificates.service';
 import { GenerateCertificateRequestDto, InstallCertificateDto, RequestFormQueryDto, SendInsaRequestDto } from './eims.dto';
 
-type Reply = { setHeader(name: string, value: string): void };
+/** Fastify's reply (the API runs on Fastify: header(), not setHeader()). */
+type Reply = { header(name: string, value: string): unknown };
 
 /**
  * INSA certificates (E-invoicing settings -> Certificates). Generating keys, sending to INSA,
@@ -39,7 +40,7 @@ export class EimsCertificatesController {
   @Header('Content-Type', 'application/pkcs10')
   async csr(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Reply) {
     const f = await this.certs.csrFile(catalogContext(req), id);
-    res.setHeader('Content-Disposition', `attachment; filename="${f.name}"`);
+    res.header('Content-Disposition', `attachment; filename="${f.name}"`);
     return f.content;
   }
 
@@ -48,7 +49,7 @@ export class EimsCertificatesController {
   @Header('Content-Type', 'application/pdf')
   async form(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Query() q: RequestFormQueryDto, @Res({ passthrough: true }) res: Reply) {
     const f = await this.certs.requestForm(catalogContext(req), id, q.request_type);
-    res.setHeader('Content-Disposition', `attachment; filename="${f.name}"`);
+    res.header('Content-Disposition', `attachment; filename="${f.name}"`);
     return f.pdf;
   }
 

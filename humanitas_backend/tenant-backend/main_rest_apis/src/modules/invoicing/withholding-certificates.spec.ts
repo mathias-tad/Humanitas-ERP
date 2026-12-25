@@ -21,20 +21,21 @@ describe('withholdingReceiptPayload', () => {
 
     const payload = withholdingReceiptPayload(cert, settings);
 
-    expect(payload.ReceiptNumber).toBe('WHC/2026/00001');
+    // MoR collection: InvoiceDetail { InvoiceIRN, Currency, ExchangeRate }, SourceSystemType/Number, counter as text.
+    expect(payload.ReceiptNumber).toBe('WHC202600001');
     expect(payload.Reason).toBe('Income tax withholding on vendor payment');
-    expect(payload.ReceiptCounter).toBe(1);
-    expect(payload.InvoiceIRN).toBe('IRN-TEST-123');
-    expect(payload.Currency).toBe('ETB');
-    expect(payload.SourceSystem.SystemNumber).toBe('SYS001');
-    expect(payload.SourceSystem.SystemType).toBe('ERP');
+    expect(payload.ReceiptCounter).toBe('1');
+    expect(payload.InvoiceDetail).toEqual({ InvoiceIRN: 'IRN-TEST-123', Currency: 'ETB', ExchangeRate: null });
+    expect(payload.SourceSystemNumber).toBe('SYS001');
+    // ERP is not one of the receipt system types MoR accepts (POS, MAN, CRM, EFD, SYS).
+    expect(payload.SourceSystemType).toBe('SYS');
     expect(payload.WithholdDetail.Type).toBe('TWHT');
     expect(payload.WithholdDetail.Rate).toBe(3);
     expect(payload.WithholdDetail.PreTaxAmount).toBe(100000);
     expect(payload.WithholdDetail.WithholdingAmount).toBe(3000);
   });
 
-  it('omits ManualReceiptNumber and ExchangeRate when not needed', () => {
+  it('uses the receipt number as the manual number and sends no exchange rate in ETB', () => {
     const cert = {
       certificate_number: 'WHC/2026/00002',
       receipt_counter: 2,
@@ -46,8 +47,8 @@ describe('withholdingReceiptPayload', () => {
       currency: 'ETB',
     };
     const payload = withholdingReceiptPayload(cert, settings);
-    expect(payload.ManualReceiptNumber).toBeUndefined();
-    expect(payload.ExchangeRate).toBeUndefined();
+    expect(payload.ManualReceiptNumber).toBe('WHC202600002');
+    expect(payload.InvoiceDetail.ExchangeRate).toBeNull();
   });
 
   it('includes ExchangeRate for non-ETB currency', () => {
@@ -63,8 +64,8 @@ describe('withholdingReceiptPayload', () => {
       exchange_rate: 56.5,
     };
     const payload = withholdingReceiptPayload(cert, settings);
-    expect(payload.Currency).toBe('USD');
-    expect(payload.ExchangeRate).toBe(56.5);
+    expect(payload.InvoiceDetail.Currency).toBe('USD');
+    expect(payload.InvoiceDetail.ExchangeRate).toBe(56.5);
   });
 });
 

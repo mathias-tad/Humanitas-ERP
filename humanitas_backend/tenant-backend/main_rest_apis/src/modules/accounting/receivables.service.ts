@@ -1,8 +1,11 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import type { CatalogContext } from '../../common/records/record-context';
 import { csvCell } from '../../common/records/csv';
 import { companyFilter, defaultRecordBranch, defaultRecordCompany, isVisible, type CompanyScope, type Queryable } from '../../common/records/record-scope';
 import { NotificationEmailService } from '../notifications/notification-email.service';
+import { SmsService } from '../notifications/sms/sms.service';
+import { normalizePhone } from '../notifications/sms/sms.providers';
+import { eventSettings, money, render } from '../invoicing/customer-messages/customer-messages.rules';
 import { cents } from './accounting.rules';
 import { AccountingService } from './accounting.service';
 import {
@@ -37,6 +40,7 @@ export class ReceivablesService {
   constructor(
     private readonly accounting: AccountingService,
     private readonly email: NotificationEmailService,
+    @Optional() private readonly sms?: SmsService,
   ) {}
 
   private filter(scope: CompanyScope, alias: string, first: number): { sql: string; params: unknown[] } {
@@ -373,7 +377,7 @@ export class ReceivablesService {
     if (!FOLLOWUP_ACTIONS.includes(action)) throw new BadRequestException('The action is email, letter, call or note');
     const asOf = today();
     const { conn, scope } = await this.accounting.open(ctx);
-    const [partner] = await conn.query(`SELECT id, name, email, company_id FROM contacts WHERE id = $1`, [partnerId]);
+    const [partner] = await conn.query(`SELECT id, name, email, mobile, phone, company_id FROM contacts WHERE id = $1`, [partnerId]);
     if (!partner || !isVisible(scope, partner.company_id)) throw new NotFoundException('Customer not found');
     const docs = (await this.openReceivables(conn, scope, asOf, partnerId))
       .filter((d) => !d.credit && cents(d.open) > 0 && daysPastDue(d.due_date, d.doc_date, asOf) > 0);
@@ -388,6 +392,7 @@ export class ReceivablesService {
     let sentTo: string | null = null;
     let subject: string | null = null;
     let error: string | null = null;
+    let smsResult: { status: string; recipient: string | null; error: string | null } | null = null;
     if (action === 'email') {
       if (!docs.length) throw new BadRequestException('This customer has no overdue invoice');
       sentTo = String(dto.send_to ?? partner.email ?? '').trim() || null;
@@ -410,6 +415,7 @@ export class ReceivablesService {
       });
       status = result.sent ? 'sent' : 'failed';
       error = result.sent ? null : result.reason ?? 'The email could not be sent';
+      smsResult = await this.reminderSms(ctx, conn, partner, overdue, company?.name ?? '');
     }
     const [saved] = await conn.query(
       `INSERT INTO account_followup_actions
@@ -421,6 +427,32 @@ export class ReceivablesService {
         JSON.stringify(docs.map((d) => ({ id: d.id, name: d.name, open: d.open }))), error, partner.company_id ?? (await this.companyOf(conn, scope)), defaultRecordBranch(scope), ctx.user?.sub ?? null],
     );
     if (status === 'failed') this.logger.warn(`Payment reminder to ${partner.name} not sent: ${error}`);
-    return saved;
+    return smsResult ? { ...saved, sms: smsResult } : saved;
+  }
+
+  /**
+   * The SMS half of a payment reminder (Settings -> Customer messages -> Payment reminder): sent with
+   * the email when the customer has a mobile number and SMS is on. Never fails the reminder.
+   */
+  private async reminderSms(ctx: CatalogContext, conn: Queryable, partner: Row, overdue: number, companyName: string) {
+    if (!this.sms) return null;
+    const [st] = await conn.query(
+      `SELECT events FROM customer_message_settings WHERE company_id IS NOT DISTINCT FROM $1 OR company_id IS NULL ORDER BY (company_id IS NULL) LIMIT 1`,
+      [partner.company_id ?? null],
+    ).catch(() => [null]);
+    const ev = eventSettings(st?.events).payment_reminder;
+    if (!ev.sms) return null;
+    const phone = normalizePhone(partner.mobile) ?? normalizePhone(partner.phone);
+    const text = render(ev.sms_text, { company: companyName, customer: partner.name, amount: money(overdue), currency: 'ETB', link: '' });
+    const r = phone
+      ? await this.sms.send({ tenantId: ctx.tenantId, to: phone, text, purpose: 'customer_message', referenceType: 'contact', referenceId: partner.id,
+          userId: ctx.user?.sub ?? null, companyId: partner.company_id ?? null })
+      : { status: 'skipped' as const, error: 'The customer has no mobile number' };
+    await conn.query(
+      `INSERT INTO customer_messages (event, channel, trigger, recipient, customer_id, customer_name, body, status, error, user_id, company_id)
+       VALUES ('payment_reminder', 'sms', 'manual', $1, $2, $3, $4, $5, $6, $7, $8)`,
+      [phone ?? '(none)', partner.id, partner.name, text, r.status, r.error, ctx.user?.sub ?? null, partner.company_id ?? null],
+    ).catch(() => undefined);
+    return { status: r.status, recipient: phone, error: r.error };
   }
 }

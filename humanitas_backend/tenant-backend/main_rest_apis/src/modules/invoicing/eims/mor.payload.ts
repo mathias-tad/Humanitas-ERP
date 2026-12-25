@@ -176,45 +176,135 @@ export function registerPayload(x: RegisterInput): Row {
   };
 }
 
-/** POST /v1/cancel. */
+/** POST /v1/cancel (MoR collection: `{ Irn, ReasonCode, Remark }`, ReasonCode as a string). */
 export function cancelPayload(irn: string, reasonCode: number, remark: string | null | undefined): Row {
-  return { Irn: irn, ReasonCode: String(reasonCode), ReasonNote: text(remark, 200) };
+  return { Irn: irn, ReasonCode: String(reasonCode), Remark: text(remark, 200) };
 }
 
-/** POST /v1/receipt/sales (CRV) for one payment against a registered invoice. */
-export function receiptPayload(irn: string, p: Row): Row {
+/** Source system types MoR's receipt endpoints accept (rule error: "POS, MAN, CRM, EFD, SYS"). */
+export const RECEIPT_SYSTEM_TYPES = ['POS', 'MAN', 'CRM', 'EFD', 'SYS'] as const;
+export function receiptSystemType(t: unknown): string {
+  const v = String(t ?? '').toUpperCase();
+  return (RECEIPT_SYSTEM_TYPES as readonly string[]).includes(v) ? v : 'SYS';
+}
+
+/** Receipt currencies MoR accepts (rule error: "ETB, USD, CAD"). */
+const RECEIPT_CURRENCIES = ['ETB', 'USD', 'CAD'];
+
+/**
+ * TransactionDetails.ModeOfPayment: MoR's enumeration is CASH, CHEQUE, CPO, Local Bank Transfer,
+ * SWIFT, Wire Transfer, Letter of Credit, Card. Mobile money goes as a bank transfer with its
+ * provider named (PaymentServiceProvider Telebirr / CBEBirr / Other).
+ */
+export function receiptPaymentMode(mode: string | null | undefined): { mode: string; provider: string | null; other: string | null } {
+  switch (mode) {
+    case 'CHEQUE': case 'CPO': case 'Local Bank Transfer': case 'SWIFT': case 'Wire Transfer': case 'Letter of Credit': case 'Card':
+      return { mode, provider: mode === 'Local Bank Transfer' || mode === 'SWIFT' || mode === 'Wire Transfer' ? 'Bank' : null, other: null };
+    case 'Telebirr': return { mode: 'Local Bank Transfer', provider: 'Telebirr', other: null };
+    case 'CBE Birr': case 'CBEBirr': return { mode: 'Local Bank Transfer', provider: 'CBEBirr', other: null };
+    case 'M-Pesa': case 'Mobile Money': return { mode: 'Local Bank Transfer', provider: 'Other', other: mode === 'M-Pesa' ? 'M-Pesa' : 'Mobile money' };
+    default: return { mode: 'CASH', provider: null, other: null };
+  }
+}
+
+/** MoR's receipt date: ISO 8601 in Ethiopian time, e.g. 2025-01-10T14:30:00.000+03:00. */
+export function morReceiptDate(d: Date): string {
+  const e = new Date(d.getTime() + 3 * 3_600_000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${e.getUTCFullYear()}-${p(e.getUTCMonth() + 1)}-${p(e.getUTCDate())}T${p(e.getUTCHours())}:${p(e.getUTCMinutes())}:${p(e.getUTCSeconds())}.000+03:00`;
+}
+
+/** ReceiptNumber: letters and digits only, at most 20 (PAY/2026/00041 -> PAY202600041). */
+export function receiptNumber(name: string | null | undefined, counter: number): string {
+  const s = String(name ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(-20);
+  return s || `REC${String(counter).padStart(6, '0')}`;
+}
+
+export interface ReceiptInput {
+  payment: Row;
+  invoiceIrn: string;
+  /** The invoice total as registered with MoR. */
+  invoiceTotal: unknown;
+  currency?: string | null;
+  exchangeRate?: unknown;
+  counter: number;
+  settings: Row;
+  date: Date;
+}
+
+/**
+ * POST /v1/receipt/sales (CRV) for one payment against a registered invoice, in the shape of MoR's
+ * collection: receipt header, the invoice it pays (Invoices[]) and how it was paid
+ * (TransactionDetails). FULL with no RemainingAmount when it settles the invoice in one go.
+ */
+export function receiptPayload(x: ReceiptInput): Row {
+  const p = x.payment;
+  const currency = String(x.currency || p.currency || 'ETB').toUpperCase();
+  const amount = num(p.amount);
+  const full = p.coverage === 'FULL';
+  const how = receiptPaymentMode(p.payment_mode);
   return {
-    InvoiceIRN: irn,
-    CollectedAmount: num(p.amount),
-    RemainingAmount: num(p.remaining_amount),
-    PaymentCoverage: p.coverage === 'FULL' ? 'FULL' : 'PARTIAL',
-    ModeOfPayment: morPaymentMode(p.payment_mode),
-    TransactionNumber: text(p.transaction_number || p.cheque_number, 100),
+    ReceiptNumber: receiptNumber(p.name, x.counter),
+    ReceiptType: 'Sales Receipts',
+    Reason: text(p.memo, 200) || 'Payment for goods and services',
+    ReceiptDate: morReceiptDate(x.date),
+    ReceiptCounter: String(x.counter),
+    ManualReceiptNumber: receiptNumber(p.name, x.counter),
+    SourceSystemType: receiptSystemType(x.settings.system_type),
+    SourceSystemNumber: x.settings.system_number,
+    ReceiptCurrency: RECEIPT_CURRENCIES.includes(currency) ? currency : 'ETB',
+    ExchangeRate: currency !== 'ETB' ? Math.max(1, Number(x.exchangeRate ?? 1)) : null,
+    CollectedAmount: amount,
+    SellerTIN: x.settings.seller_tin,
+    Invoices: [{
+      InvoiceIRN: x.invoiceIrn,
+      PaymentCoverage: full ? 'FULL' : 'PARTIAL',
+      InvoicePaidAmount: amount,
+      DiscountAmount: null,
+      RemainingAmount: full ? null : num(p.remaining_amount),
+      TotalAmount: num(x.invoiceTotal),
+    }],
+    TransactionDetails: {
+      ModeOfPayment: how.mode,
+      ChequeNumber: how.mode === 'CHEQUE' ? text(p.cheque_number, 50) || null : null,
+      CPONumber: how.mode === 'CPO' ? text(p.cheque_number, 50) || null : null,
+      DocumentNumber: null,
+      CollectorName: text(p.collector_name, 100) || 'Cashier',
+      PaymentServiceProvider: how.provider ?? (text(p.bank_name, 50) ? 'Bank' : null),
+      OtherPaymentServiceProviderName: how.other,
+      AccountNumber: text(p.account_number, 50) || null,
+      TransactionNumber: text(p.transaction_number, 100) || null,
+    },
   };
 }
 
-/** POST /v1/receipt/withholding for a withholding certificate against a registered invoice IRN. */
+/**
+ * POST /v1/receipt/withholding for a withholding certificate against a registered invoice IRN,
+ * in the shape of MoR's collection: InvoiceDetail { InvoiceIRN, Currency, ExchangeRate } and
+ * WithholdDetail { Type, Rate, PreTaxAmount, WithholdingAmount }; ReceiptCounter as a string.
+ */
 export function withholdingReceiptPayload(cert: Row, settings: Row): Row {
-  const payload: Row = {
-    ReceiptNumber: cert.certificate_number || String(cert.receipt_counter ?? 1),
+  const currency = String(cert.currency || 'ETB').toUpperCase();
+  const counter = Number(cert.receipt_counter ?? 1);
+  return {
+    ReceiptNumber: receiptNumber(cert.certificate_number, counter),
     Reason: text(cert.reason, 200) || 'Income tax withholding on vendor payment',
-    ReceiptCounter: Number(cert.receipt_counter ?? 1),
-    SourceSystem: {
-      SystemNumber: settings.system_number,
-      SystemType: settings.system_type || 'ERP',
+    ReceiptCounter: String(counter),
+    ManualReceiptNumber: text(cert.manual_receipt_number, 50) || receiptNumber(cert.certificate_number, counter),
+    SourceSystemType: receiptSystemType(settings.system_type),
+    SourceSystemNumber: settings.system_number,
+    InvoiceDetail: {
+      InvoiceIRN: cert.invoice_irn,
+      Currency: RECEIPT_CURRENCIES.includes(currency) ? currency : 'ETB',
+      ExchangeRate: currency !== 'ETB' ? Math.max(1, Number(cert.exchange_rate ?? 1)) : null,
     },
-    InvoiceIRN: cert.invoice_irn,
-    Currency: cert.currency || 'ETB',
     WithholdDetail: {
       Type: cert.withhold_type || 'TWHT',
-      Rate: num(cert.withhold_rate ?? 3),
+      Rate: cert.withhold_rate != null && cert.withhold_rate !== '' ? num(cert.withhold_rate) : null,
       PreTaxAmount: num(cert.pre_tax_amount),
       WithholdingAmount: num(cert.withholding_amount),
     },
   };
-  put(payload, 'ManualReceiptNumber', text(cert.manual_receipt_number, 50));
-  if ((cert.currency || 'ETB') !== 'ETB') payload.ExchangeRate = Math.max(1, Number(cert.exchange_rate ?? 1));
-  return payload;
 }
 
 /** Checks before a withholding receipt is sent to MoR. Empty when fine. */
@@ -257,27 +347,73 @@ export function registerProblems(inv: Row, lines: Row[], settings: Row): string[
   return out;
 }
 
+/**
+ * Every error MoR lists, as text. MoR answers in several shapes (its collection):
+ *   - `details: [{ errorMessage, field }]` (gateway);
+ *   - `body: [{ portion, errorMessage: [..] }]` (406 rule validation);
+ *   - `body: [{ message, property }]` (400 schema errors) or `body: ["text"]`;
+ *   - `body: { unknownIrn: [..], dataMissMuch: [{ tag, errorMessage }], ruleErrorDto: [{ portion, errorMessage }] }` (receipts);
+ *   - `body: { message }` (verification).
+ */
+export function morErrors(r: Row): string[] {
+  const out: string[] = [];
+  const add = (where: unknown, msg: unknown) => {
+    const list = Array.isArray(msg) ? msg : [msg];
+    for (const m of list) {
+      if (m === null || m === undefined || m === '') continue;
+      const t = String(m);
+      out.push(where && !t.includes(String(where)) ? `${where}: ${t}` : t);
+    }
+  };
+  const items = (v: unknown) => {
+    if (!Array.isArray(v)) return;
+    for (const d of v) {
+      if (typeof d === 'string') add(null, d);
+      else if (d && typeof d === 'object') add(d.fieldName ?? d.field ?? d.portion ?? d.tag ?? d.property ?? null, d.errorMessage ?? d.message ?? d.msg ?? d.error ?? null);
+    }
+  };
+  items(r.details);
+  const body = r.body;
+  if (Array.isArray(body)) {
+    for (const b of body) {
+      // Bulk schema errors nest a body per IRN.
+      if (b && typeof b === 'object' && Array.isArray(b.body)) b.body.forEach((x: Row) => add(b.Irn ? `${String(b.Irn).slice(0, 12)}…` : null, x?.message ?? x?.errorMessage));
+      else items([b]);
+    }
+  } else if (body && typeof body === 'object') {
+    items(body.details);
+    if (Array.isArray(body.unknownIrn) && body.unknownIrn.length) add('Unknown IRN', body.unknownIrn.join(', '));
+    items(body.dataMissMuch);
+    items(body.ruleErrorDto);
+    if (typeof body.message === 'string' && !out.length && !/^success/i.test(body.message)) add(null, body.message);
+  }
+  return [...new Set(out)];
+}
+
+const OK_STATUS = ['SUCCESS', 'success', 'Success', '200', '202', 'OK', 'ACCEPTED', 'Received', 'A', 'C'];
+
 /** The parts of a MoR answer the system reads (tolerant of body / data wrappers). */
 export function readAnswer(res: Row | null | undefined): { ok: boolean; status: string | null; code: string | null; message: string | null; irn: string | null; rrn: string | null; qr: string | null; ackDate: string | null } {
   const r = res ?? {};
-  const body: Row = (r.body && typeof r.body === 'object' ? r.body : r.data && typeof r.data === 'object' ? r.data : r) ?? {};
+  const body: Row = (r.body && typeof r.body === 'object' && !Array.isArray(r.body) ? r.body : r.data && typeof r.data === 'object' ? r.data : r) ?? {};
   const status = r.status != null ? String(r.status) : null;
-  // Every field error MoR lists, with the field when it names one.
-  const details: Row[] = Array.isArray(r.details) ? r.details : Array.isArray(body.details) ? body.details : [];
-  const detail = details.map((d) => {
-    const text = d?.errorMessage ?? d?.message ?? d?.error ?? null;
-    const field = d?.fieldName ?? d?.field ?? d?.path ?? null;
-    return text ? (field && !String(text).includes(String(field)) ? `${field}: ${text}` : String(text)) : null;
-  }).filter(Boolean).join('; ') || null;
+  const errors = morErrors(r);
+  const details: Row[] = Array.isArray(r.details) ? r.details : [];
   const code = r.code != null ? String(r.code) : body.code != null ? String(body.code)
     : details[0]?.errorCode != null ? String(details[0].errorCode) : null;
   const irn = body.irn ?? body.Irn ?? body.IRN ?? null;
   const rrn = body.rrn ?? body.Rrn ?? body.RRN ?? r.rrn ?? null;
-  const failed = status !== null && !['SUCCESS', 'success', '200', 'OK', 'ACCEPTED'].includes(status);
+  // MoR puts the outcome in statusCode (number) and message, or in status; receipts add body.status A / F.
+  const statusCode = Number(r.statusCode ?? NaN);
+  const failed = (status !== null && !OK_STATUS.includes(status))
+    || (Number.isFinite(statusCode) && statusCode >= 400)
+    || body.status === 'F' || body.status === 'ERROR'
+    || (Array.isArray(r.body) && errors.length > 0 && !(Number.isFinite(statusCode) && statusCode < 300));
+  const headline = r.message != null ? String(r.message) : null;
   return {
     ok: !failed,
-    status, code,
-    message: detail ?? (r.message != null ? String(r.message) : null),
+    status: status ?? (Number.isFinite(statusCode) ? String(statusCode) : null), code,
+    message: errors.length ? errors.join('; ') : headline,
     irn: irn ? String(irn) : null,
     rrn: rrn ? String(rrn) : null,
     qr: body.signedQR ?? body.signedQr ?? body.qr ?? body.QR ?? null,

@@ -37,9 +37,9 @@ export class VendorPaymentsController {
   @Get('payment-batches/:id/bank-file.csv')
   @RequirePermissions(B.export)
   @Header('Content-Type', 'text/csv; charset=utf-8')
-  async bankFile(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: { setHeader(name: string, value: string): void }) {
+  async bankFile(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: { header(name: string, value: string): unknown }) {
     const { name, csv } = await this.payments.batchCsv(catalogContext(req), id);
-    res.setHeader('Content-Disposition', `attachment; filename="${name}.csv"`);
+    res.header('Content-Disposition', `attachment; filename="${name}.csv"`);
     return csv;
   }
 

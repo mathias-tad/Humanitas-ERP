@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Copy, Eye, Loader2, RefreshCw, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, Eye, FileSpreadsheet, Loader2, RefreshCw, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -15,9 +15,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { errorMessage } from '@/lib/errors';
 import { ALL_OPTION, fromAllOption, toAllOption } from '@/lib/selectAll';
-import { eimsActionLabel, useEimsLog, useEimsLogEntry, type EimsLogFilters, type EimsLogRow } from '@/hooks/useEimsCertificates';
+import { EIMS_DOCUMENT_LABELS as DOC_LABELS, downloadEimsLog, eimsActionLabel, useEimsLog, useEimsLogEntry, type EimsLogFilters, type EimsLogRow } from '@/hooks/useEimsCertificates';
 
-const DOC_LABELS: Record<string, string> = { INV: 'Invoice', CRE: 'Credit note', DEB: 'Debit note', RCT: 'Receipt' };
 
 function resultBadge(a: Pick<EimsLogRow, 'success' | 'mor_code' | 'http_status'>) {
   return (
@@ -36,7 +35,12 @@ export default function EInvoicingLogPage() {
   const [f, setF] = useState<EimsLogFilters>({ page: 1, limit: 50 });
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<'csv' | 'xlsx' | null>(null);
   const log = useEimsLog(f);
+  const exportAs = (format: 'csv' | 'xlsx') => {
+    setExporting(format);
+    downloadEimsLog(format, f).catch((e) => toast.error(errorMessage(e))).finally(() => setExporting(null));
+  };
   const set = (patch: Partial<EimsLogFilters>) => setF((x) => ({ ...x, ...patch, page: patch.page ?? 1 }));
   const total = log.data?.meta.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / (f.limit ?? 50)));
@@ -67,6 +71,18 @@ export default function EInvoicingLogPage() {
           </Select>
         </div>
         <div className="space-y-1">
+          <Label>Document</Label>
+          <Select value={toAllOption(f.document_type)} onValueChange={(v) => set({ document_type: fromAllOption(v) || undefined })}>
+            <SelectTrigger className="w-48" aria-label="Document type"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_OPTION}>All documents</SelectItem>
+              {(log.data?.document_types ?? Object.keys(DOC_LABELS).map((d) => ({ document_type: d, n: null as number | null }))).map((d) => (
+                <SelectItem key={d.document_type} value={d.document_type}>{DOC_LABELS[d.document_type] ?? d.document_type}{d.n !== null && d.n !== undefined ? ` (${d.n})` : ''}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
           <Label>Result</Label>
           <Select value={toAllOption(f.result)} onValueChange={(v) => set({ result: (fromAllOption(v) || undefined) as EimsLogFilters['result'] })}>
             <SelectTrigger className="w-36" aria-label="Result"><SelectValue /></SelectTrigger>
@@ -84,6 +100,14 @@ export default function EInvoicingLogPage() {
         <div className="space-y-1">
           <Label htmlFor="log-to">To</Label>
           <DateInput id="log-to" value={f.to ?? ''} onChange={(e) => set({ to: e.target.value || undefined })} />
+        </div>
+        <div className="ml-auto flex gap-2">
+          <Button variant="outline" size="sm" disabled={exporting !== null || !total} onClick={() => exportAs('csv')}>
+            {exporting === 'csv' ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Download className="mr-1 h-4 w-4" />} CSV
+          </Button>
+          <Button variant="outline" size="sm" disabled={exporting !== null || !total} onClick={() => exportAs('xlsx')}>
+            {exporting === 'xlsx' ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileSpreadsheet className="mr-1 h-4 w-4" />} Excel
+          </Button>
         </div>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -110,10 +134,13 @@ export default function EInvoicingLogPage() {
                 <TableCell className="whitespace-nowrap text-xs">{new Date(a.created_at).toLocaleString()}</TableCell>
                 <TableCell className="text-xs">{eimsActionLabel(a.action)}{a.endpoint && <span className="block text-muted-foreground">{a.endpoint}</span>}</TableCell>
                 <TableCell className="text-xs">
-                  {a.invoice_id
-                    ? <Link className="text-primary hover:underline" to={`/invoicing/invoices/${a.invoice_id}`} onClick={(e) => e.stopPropagation()}>{a.invoice_name ?? 'Draft'}</Link>
-                    : a.payment_name ?? '—'}
-                  {a.document_type && <span className="block text-muted-foreground">{DOC_LABELS[a.document_type] ?? a.document_type}</span>}
+                  {a.document_type && <Badge variant="outline" className="mb-0.5 font-normal">{DOC_LABELS[a.document_type] ?? a.document_type}</Badge>}
+                  <span className="block">
+                    {a.invoice_id && a.document_type !== 'RCT'
+                      ? <Link className="text-primary hover:underline" to={`/invoicing/invoices/${a.invoice_id}`} onClick={(e) => e.stopPropagation()}>{a.invoice_name ?? 'Draft'}</Link>
+                      : a.payment_name ?? a.document_name ?? '—'}
+                  </span>
+                  {a.document_type === 'RCT' && a.invoice_name && <span className="block text-muted-foreground">for {a.invoice_name}</span>}
                 </TableCell>
                 <TableCell className="text-xs">{a.buyer_name ?? '—'}{a.buyer_tin && <span className="block text-muted-foreground">TIN {a.buyer_tin}</span>}</TableCell>
                 <TableCell>{resultBadge(a)}</TableCell>
@@ -184,7 +211,7 @@ function LogEntryDialog({ id, onClose }: { id: string | null; onClose: () => voi
           <div className="space-y-3">
             <div className="grid gap-2 text-sm sm:grid-cols-3">
               <div><p className="text-xs text-muted-foreground">Result</p>{resultBadge(a)} {a.mor_status && <span className="text-xs">MoR status {a.mor_status}</span>}</div>
-              <div><p className="text-xs text-muted-foreground">Document</p>{a.invoice_name ?? a.payment_name ?? '—'}{a.irn && <span className="block break-all text-xs text-muted-foreground">IRN {a.irn}</span>}{a.rrn && <span className="block text-xs text-muted-foreground">RRN {a.rrn}</span>}</div>
+              <div><p className="text-xs text-muted-foreground">{a.document_type ? DOC_LABELS[a.document_type] ?? a.document_type : 'Document'}</p>{(a.document_type === 'RCT' ? a.payment_name : a.invoice_name) ?? a.payment_name ?? a.document_name ?? '—'}{a.irn && <span className="block break-all text-xs text-muted-foreground">IRN {a.irn}</span>}{a.rrn && <span className="block text-xs text-muted-foreground">RRN {a.rrn}</span>}</div>
               <div><p className="text-xs text-muted-foreground">Customer</p>{a.customer_name ?? '—'}</div>
               {a.message && <div className="sm:col-span-3"><p className="text-xs text-muted-foreground">Message</p><p className="text-sm">{a.message}</p></div>}
             </div>

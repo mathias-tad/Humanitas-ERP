@@ -25,8 +25,18 @@ sales receipts (CRV), cancellation and the exchange log. POS, the online store, 
   letters of credit and cards → BANK, Telebirr and M-Pesa → MOBILE, an invoice on credit → CREDIT. `Store Credit` is never sent to MoR (`not_required`, no CRV).
 - Login fields: `clientId`, `clientSecret`, lowercase `apikey`, `tin` (+ `systemNumber`, `systemType`, `taxCenter`). Over https the body is
   `{request, signature, certificate}`: RSA-SHA512 (PKCS#1 v1.5, as the MoR BSP spec requires; SHA-256 is refused) over the sorted compact JSON of `request`, the PEM certificate base64-encoded. Every money value in a body is written with exactly 2 decimals (`115.00`); integers such as counters stay integers.
-- Receipts: `POST /v1/receipt/sales` `{InvoiceIRN, CollectedAmount, RemainingAmount, PaymentCoverage, ModeOfPayment, TransactionNumber}` → `rrn`.
-  Cancel: `POST /v1/cancel` `{Irn, ReasonCode, ReasonNote}`; blocked once a receipt exists.
+- Receipts: `POST /v1/receipt/sales` (MoR collection) `{ReceiptNumber (letters/digits, ≤20), ReceiptType: "Sales Receipts", Reason, ReceiptDate (2025-01-10T14:30:00.000+03:00),
+  ReceiptCounter (text), ManualReceiptNumber, SourceSystemType (POS/MAN/CRM/EFD/SYS; ERP goes as SYS), SourceSystemNumber, ReceiptCurrency (ETB/USD/CAD), ExchangeRate,
+  CollectedAmount, SellerTIN, Invoices: [{InvoiceIRN, PaymentCoverage FULL/PARTIAL, InvoicePaidAmount, DiscountAmount, RemainingAmount (null when FULL), TotalAmount}],
+  TransactionDetails: {ModeOfPayment (CASH, CHEQUE, CPO, Local Bank Transfer, SWIFT, Wire Transfer, Letter of Credit, Card; Telebirr/CBE Birr go as Local Bank Transfer
+  with PaymentServiceProvider), ChequeNumber, CPONumber, DocumentNumber, CollectorName, PaymentServiceProvider, OtherPaymentServiceProviderName, AccountNumber, TransactionNumber}}`
+  → `{status: "A", rrn, qr}`; refused `{status: "F", unknownIrn[], dataMissMuch[], ruleErrorDto[]}`.
+- Withholding: `POST /v1/receipt/withholding` `{ReceiptNumber, Reason, ReceiptCounter, ManualReceiptNumber, SourceSystemType, SourceSystemNumber,
+  InvoiceDetail: {InvoiceIRN, Currency, ExchangeRate}, WithholdDetail: {Type, Rate, PreTaxAmount, WithholdingAmount}}`.
+- Cancel: `POST /v1/cancel` `{Irn, ReasonCode (text), Remark}`; blocked once a receipt exists. Verify: `POST /v1/verify {irn}`.
+- Every /v1 call carries `Authorization: Bearer`, `TIN` and `SYSTEM_NUMBER` (as in MoR's collection).
+- Answers: `{statusCode, message, body}`; 400 SCHEMA ERROR `body: [{message, property}]`; 406 RULE VALIDATION ERROR `body: [{portion, errorMessage: []}]` or `body: ["text"]`;
+  gateway errors `{code, details: [{errorMessage, field}]}`. All are shown in full.
 - Transaction types EXP, G2B and G2C are zero-rated (taxed lines go to VAT0); B2B, B2G, G2B and EXP need the buyer's TIN.
 
 ### When a document is sent and when it enters the WORM queue

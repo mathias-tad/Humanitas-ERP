@@ -66,6 +66,9 @@ const LISTS = [
   '20261227000201_cash_transfers_scope.sql',
   // Humanitas-ERP only (E-invoicing: INSA certificates).
   '20261228000101_eims_certificates_scope.sql',
+  // Humanitas-ERP only (SMS gateway and customer messages).
+  '20261229000101_sms_scope.sql',
+  '20261229000201_customer_messages_scope.sql',
   '20261225000101_biometric_template_sync_scope.sql',
   // Humanitas-ERP only (Withholding tax rate settings).
   '20261219000201_withholding_rates_scope.sql',

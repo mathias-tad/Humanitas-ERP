@@ -374,6 +374,8 @@ export interface CreateOrderInput {
 
 export interface PayOrderInput {
   payments: { payment_method_id: string; amount: number }[];
+  /** Optional: the customer's mobile, to text them the invoice and receipt once MoR registers them. */
+  customer_phone?: string;
 }
 
 export interface RefundOrderInput {
@@ -811,7 +813,10 @@ export function usePayPosOrder() {
         credentials: 'include',
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error('Failed to pay order');
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(typeof body?.message === 'string' ? body.message : 'Failed to pay order');
+      }
       return res.json() as Promise<PosOrder>;
     },
     onSuccess: (_, variables) => {

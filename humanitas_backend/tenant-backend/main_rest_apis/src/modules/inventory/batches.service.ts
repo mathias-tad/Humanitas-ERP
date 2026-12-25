@@ -235,7 +235,7 @@ export class BatchesService extends InventoryBase {
     ))[0];
     const finished = Number(left?.n ?? 0) === 0;
     await conn.query(
-      `UPDATE inventory_batches SET state = $1, done_at = CASE WHEN $1 = 'done' THEN now() ELSE done_at END, updated_by = $2, updated_at = now() WHERE id = $3`,
+      `UPDATE inventory_batches SET state = $1::varchar, done_at = CASE WHEN $1::varchar = 'done' THEN now() ELSE done_at END, updated_by = $2, updated_at = now() WHERE id = $3`,
       [finished ? 'done' : 'in_progress', ctx.user?.sub ?? null, b.id],
     );
     await this.record(ctx, ENTITY_BATCH, String(b.id), 'updated',

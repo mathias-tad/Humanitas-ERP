@@ -697,10 +697,10 @@ export class FleetPositionsService implements OnModuleInit {
     const ts = position.timestamp ?? position.fix_time ?? new Date();
     await conn.query(
       `INSERT INTO fleet_alerts (vehicle_id, alert_type, severity, message, data, company_id, branch_id, created_at)
-       SELECT $1, $2, $3::fleet_alert_severity, $4, $5::jsonb, v.company_id, v.branch_id, $6 FROM fleet_vehicles v
-        WHERE v.id = $1
+       SELECT $1::uuid, $2::varchar, $3::fleet_alert_severity, $4, $5::jsonb, v.company_id, v.branch_id, $6::timestamptz FROM fleet_vehicles v
+        WHERE v.id = $1::uuid
           -- one open alert of a kind per vehicle per 10 minutes, so a long speeding stretch is one alert
-          AND NOT EXISTS (SELECT 1 FROM fleet_alerts a WHERE a.vehicle_id = $1 AND a.alert_type = $2
+          AND NOT EXISTS (SELECT 1 FROM fleet_alerts a WHERE a.vehicle_id = $1::uuid AND a.alert_type = $2::varchar
                             AND a.acknowledged_at IS NULL AND a.created_at > $6::timestamptz - INTERVAL '10 minutes')`,
       [
         vehicleId,

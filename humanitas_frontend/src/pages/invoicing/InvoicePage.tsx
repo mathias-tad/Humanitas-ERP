@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, Heading, Loader2, Plus, Printer, ReceiptText, RefreshCw, RotateCcw, Save, Send, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, Heading, Loader2, Plus, Printer, ReceiptText, RefreshCw, RotateCcw, Save, Send, Share2, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,7 @@ import { useSlot } from '@/lib/moduleSlots';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import { TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS } from '@/hooks/useInvoicing';
 import { money } from '@/lib/printFormat';
+import { SendToCustomerDialog } from '@/components/invoicing/SendToCustomerDialog';
 import {
   CANCEL_REASONS, PAYMENT_MODES, PAYMENT_MODE_LABELS, PAYMENT_STATE_LABELS, dueText, invoiceActions, invoiceTitle, paymentTone, toInvoiceLineInputs,
   useCancelPayment, useCreditNote, useCustomerStoreCredit, useDeleteInvoice, useInvoice, useInvoiceAction, useRegisterPayment, useSaveInvoice, useSendPaymentEinvoice,
@@ -92,6 +93,9 @@ export default function InvoicePage() {
   const [payOpen, setPayOpen] = useState(false);
   const [creditOpen, setCreditOpen] = useState(false);
   const [paymentToCancel, setPaymentToCancel] = useState<InvoicePayment | null>(null);
+  // Send to customer (email / SMS / link): the invoice itself or one of its receipts.
+  const [sharing, setSharing] = useState<{ kind: 'invoice' | 'payment'; id: string; label: string } | null>(null);
+  const canSendCustomer = hasPermission('send_invoices_to_customers');
   const [morCancelOpen, setMorCancelOpen] = useState(false);
   const [morReason, setMorReason] = useState('2');
   const [morRemark, setMorRemark] = useState('');
@@ -223,6 +227,11 @@ export default function InvoicePage() {
         {actions.includes('draft') && <Button variant="outline" onClick={() => run('draft')} disabled={busy}><Undo2 className="mr-1 h-4 w-4" /> Reset to draft</Button>}
         {actions.includes('cancel') && <Button variant="outline" onClick={() => setCancelOpen(true)} disabled={busy}><X className="mr-1 h-4 w-4" /> Cancel</Button>}
         {actions.includes('print') && inv && <Button variant="outline" onClick={() => openPrint(`/invoicing/invoices/${inv.id}/print`)}><Printer className="mr-1 h-4 w-4" /> Print</Button>}
+        {inv && inv.state !== 'draft' && canSendCustomer && (
+          <Button variant="outline" onClick={() => setSharing({ kind: 'invoice', id: inv.id, label: `${(inv.document_label ?? 'invoice').toLowerCase()} ${inv.name ?? ''}`.trim() })}>
+            <Share2 className="mr-1 h-4 w-4" /> Send to customer
+          </Button>
+        )}
         {actions.includes('send') && <Button onClick={() => run('einvoice/send')} disabled={busy}><Send className="mr-1 h-4 w-4" /> Send to MoR</Button>}
         {actions.includes('retry') && <Button variant="outline" onClick={() => run('einvoice/retry')} disabled={busy}><RefreshCw className="mr-1 h-4 w-4" /> Send to MoR again</Button>}
         {actions.includes('cancel_mor') && <Button variant="outline" onClick={() => setMorCancelOpen(true)} disabled={busy}><Ban className="mr-1 h-4 w-4" /> Cancel at MoR</Button>}
@@ -461,6 +470,10 @@ export default function InvoicePage() {
                         </Button>
                       )}
                       <Button variant="ghost" size="icon-sm" aria-label={`Print receipt ${p.name}`} title={`Print receipt ${p.name}`} onClick={() => openPrint(`/invoicing/payments/${p.id}/print`)}><Printer className="h-3 w-3" /></Button>
+                      {p.state === 'posted' && canSendCustomer && (
+                        <Button variant="ghost" size="icon-sm" aria-label={`Send receipt ${p.name} to the customer`} title={`Send receipt ${p.name} to the customer`}
+                          onClick={() => setSharing({ kind: 'payment', id: p.id, label: `receipt ${p.name}` })}><Share2 className="h-3 w-3" /></Button>
+                      )}
                       {p.state === 'posted' && !p.rrn && hasPermission('cancel_invoice_payments') && (
                         <Button variant="ghost" size="icon-sm" aria-label={`Cancel payment ${p.name}`} title={`Cancel payment ${p.name}`} onClick={() => setPaymentToCancel(p)}><Ban className="h-3 w-3" /></Button>
                       )}
@@ -502,6 +515,10 @@ export default function InvoicePage() {
         </div>
       </div>
 
+      {sharing && (
+        <SendToCustomerDialog kind={sharing.kind} id={sharing.id} label={sharing.label} open={!!sharing} canSend={canSendCustomer}
+          onOpenChange={(o) => { if (!o) setSharing(null); }} />
+      )}
       {inv && (
         <PaymentDialog open={payOpen} onOpenChange={setPayOpen} invoice={inv} pending={pay.isPending}
           onSubmit={(input) => pay.mutateAsync({ id: inv.id, input }).then(() => { toast.success('Payment registered'); setPayOpen(false); }).catch((e) => toast.error(errorMessage(e)))} />

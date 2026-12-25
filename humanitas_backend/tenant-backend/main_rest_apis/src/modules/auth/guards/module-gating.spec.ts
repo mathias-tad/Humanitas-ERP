@@ -27,6 +27,7 @@ const ALLOWED: Record<string, string> = {
   'delegations/delegations.controller.ts': 'core platform module (COMMON_PLATFORM_MODULES)',
   'ai/ai-settings.controller.ts': 'tenant admins must reach AI settings to enable AI',
   'company-scope/company-scope.controller.ts': 'every signed-in user needs their own companies and branches (switcher, forms), whatever is subscribed',
+  'invoicing/customer-messages/public-documents.controller.ts': 'customers open their document from a link without signing in; the service checks the tenant is active and has Invoicing (or a module built on it)',
   'search-index/search-index.controller.ts': 'Ctrl+K search for every signed-in user; entries are filtered by subscription and permission',
 };
 

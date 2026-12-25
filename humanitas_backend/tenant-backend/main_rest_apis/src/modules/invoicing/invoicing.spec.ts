@@ -260,7 +260,9 @@ describe('Invoicing rules', () => {
     const eims = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261129000015_ai_knowledge_einvoicing.sql'), 'utf8');
     const eimsManual = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261211000204_ai_knowledge_eims_manual_sending.sql'), 'utf8');
     const withholding = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261218000001_ai_knowledge_withholding_certificates.sql'), 'utf8');
-    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims + eimsManual + withholding).includes(`"${p}"`))).toEqual([]);
+    const messages = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261229000202_ai_knowledge_customer_messages.sql'), 'utf8');
+    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims + eimsManual + withholding + messages).includes(`"${p}"`))).toEqual([]);
+    expect(messages).toContain('"mobile": [');
     expect(sql.split('"mobile": [').length - 1).toBe(3);
     expect(eims.split('"mobile": [').length - 1).toBe(2);
     expect(eimsManual).toContain('"mobile": [');

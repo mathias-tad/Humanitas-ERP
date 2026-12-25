@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/context/AuthContext';
 import { EimsCertificatesPanel } from '@/components/invoicing/EimsCertificatesPanel';
+import { PemFileInput } from '@/components/invoicing/PemFileInput';
 import { errorMessage } from '@/lib/errors';
 import { money } from '@/lib/printFormat';
 import {
@@ -218,11 +219,13 @@ export default function EInvoicingSettingsPage() {
                   <Label htmlFor="eims-cert">Certificate (PEM) {s.has_certificate && <Badge variant="outline" className="ml-1 text-emerald-700">set</Badge>}</Label>
                   <Textarea id="eims-cert" rows={5} className="font-mono text-xs" disabled={!canManage} placeholder="-----BEGIN CERTIFICATE-----" value={String(secrets.certificate_pem ?? '')}
                     onChange={(e) => setSecrets((x) => ({ ...x, certificate_pem: e.target.value }))} />
+                  <PemFileInput kind="certificate" disabled={!canManage} onText={(t) => setSecrets((x) => ({ ...x, certificate_pem: t }))} />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="eims-key">Private key (PEM) {s.has_private_key && <Badge variant="outline" className="ml-1 text-emerald-700">set</Badge>}</Label>
                   <Textarea id="eims-key" rows={5} className="font-mono text-xs" disabled={!canManage} placeholder="-----BEGIN PRIVATE KEY-----" value={String(secrets.private_key_pem ?? '')}
                     onChange={(e) => setSecrets((x) => ({ ...x, private_key_pem: e.target.value }))} />
+                  <PemFileInput kind="private-key" disabled={!canManage} onText={(t) => setSecrets((x) => ({ ...x, private_key_pem: t }))} />
                   <Input type="password" autoComplete="new-password" placeholder="Key passphrase (if any)" aria-label="Key passphrase" disabled={!canManage} value={String(secrets.key_passphrase ?? '')}
                     onChange={(e) => setSecrets((x) => ({ ...x, key_passphrase: e.target.value }))} />
                 </div>

@@ -113,10 +113,10 @@ export class InventoryReportsController {
     @Request() req: AuthenticatedRequest,
     @Param('kind') kind: string,
     @Query() q: Record<string, string | undefined>,
-    @Res({ passthrough: true }) res: { setHeader(name: string, value: string): void },
+    @Res({ passthrough: true }) res: { header(name: string, value: string): unknown },
   ) {
     if (!(REPORT_KINDS as readonly string[]).includes(kind)) throw new BadRequestException(`Unknown report: choose ${REPORT_KINDS.join(', ')}`);
-    res.setHeader('Content-Disposition', `attachment; filename="inventory-${kind}.csv"`);
+    res.header('Content-Disposition', `attachment; filename="inventory-${kind}.csv"`);
     return this.reports.exportCsv(catalogContext(req), kind, parse(q, req), canSeeMoney(req));
   }
 }

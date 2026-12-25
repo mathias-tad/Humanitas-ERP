@@ -219,6 +219,9 @@ const PaymentBatchesPage = lazy(() => import("./pages/invoicing/PaymentBatchesPa
 const PaymentBatchPage = lazy(() => import("./pages/invoicing/PaymentBatchPage"));
 const CashTransfersPage = lazy(() => import("./pages/accounting/CashTransfersPage"));
 const EInvoicingLogPage = lazy(() => import("./pages/accounting/EInvoicingLogPage"));
+const PublicDocumentPage = lazy(() => import("./pages/public/PublicDocumentPage"));
+const SmsSettingsPage = lazy(() => import("./pages/settings/SmsSettingsPage"));
+const CustomerMessagesPage = lazy(() => import("./pages/settings/CustomerMessagesPage"));
 const VendorBillPage = lazy(() => import("./pages/invoicing/VendorBillPage"));
 const InvoicingSettingsPage = lazy(() => import("./pages/invoicing/InvoicingSettingsPage"));
 const InvoicePrintPage = lazy(() => import("./pages/invoicing/InvoicePrintPage"));
@@ -286,6 +289,8 @@ function AppRoutes() {
       <Route path="/features" element={<FeaturesPage />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/apply/:token" element={<Apply />} />
+      {/* A customer's document from an email or SMS link: no sign-in, no layout. */}
+      <Route path="/d/:tenant/:token" element={<PublicDocumentPage />} />
 
       {/* POS terminal: full screen, outside the ERP layout (no top bar, menus or dock). */}
       <Route path="/pos" element={<ProtectedRoute><ModuleProvider><PermissionRoute module="pos" permission="create_pos_orders"><POSTerminal /></PermissionRoute></ModuleProvider></ProtectedRoute>} />
@@ -829,6 +834,8 @@ function AppRoutes() {
         <Route path="/invoicing/withholding-certificates/new" element={<PermissionRoute module="invoicing" permission="create_withholding_certificates"><WithholdingCertificatePage /></PermissionRoute>} />
         <Route path="/invoicing/withholding-certificates/:id" element={<PermissionRoute module="invoicing" permission="view_withholding_certificates"><WithholdingCertificatePage /></PermissionRoute>} />
         <Route path="/settings/e-invoicing" element={<PermissionRoute module="invoicing" permission="view_einvoicing"><EInvoicingSettingsPage /></PermissionRoute>} />
+        <Route path="/settings/sms" element={<PermissionRoute permission="view_general_settings"><SmsSettingsPage /></PermissionRoute>} />
+        <Route path="/settings/customer-messages" element={<PermissionRoute module="invoicing" permission="view_invoicing_settings"><CustomerMessagesPage /></PermissionRoute>} />
 
         {/* Fleet Management (featureslist section 36): vehicles, drivers, GPS, trips, fuel, maintenance, rentals. */}
         <Route path="/fleet" element={<PermissionRoute module="fleet" permission="view_fleet_dashboard"><FleetDashboardPage /></PermissionRoute>} />

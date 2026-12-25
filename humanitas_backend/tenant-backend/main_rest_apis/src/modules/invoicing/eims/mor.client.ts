@@ -19,6 +19,17 @@ export interface MorConnection {
   certificatePem?: string | null;
 }
 
+/**
+ * Headers MoR's API collection sends with every /v1 call besides the token: the seller's TIN and
+ * the system number (SYSTEM_NUMBER), so the gateway routes the call to the right taxpayer system.
+ */
+export function morHeaders(c: Pick<MorConnection, 'tin' | 'systemNumber'>): Record<string, string> {
+  const h: Record<string, string> = { Accept: 'application/json' };
+  if (c.tin) h.TIN = String(c.tin);
+  if (c.systemNumber) h.SYSTEM_NUMBER = String(c.systemNumber);
+  return h;
+}
+
 /** MoR could not be reached or did not answer in time: the document is queued and retried. */
 export class MorUnreachableError extends Error {}
 /** MoR answered and refused (sign-in or the document). */
@@ -118,7 +129,7 @@ export class MorClient {
     try {
       const res = await this.http.post(`${c.baseUrl.replace(/\/+$/, '')}${path}`, morJson(body), {
         timeout: c.timeoutMs,
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: token ? { Authorization: `Bearer ${token}`, ...morHeaders(c) } : {},
       });
       const data = res.data && typeof res.data === 'object' ? res.data : { raw: String(res.data ?? '').slice(0, 2000) };
       return { httpStatus: res.status, body: data, durationMs: Date.now() - started };

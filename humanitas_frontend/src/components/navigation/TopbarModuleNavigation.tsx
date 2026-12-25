@@ -21,12 +21,15 @@ import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Search, X } from "l
 import { isNavItemActive, navUrlsOf } from "@/lib/navActive";
 
 export const TopbarModuleNavigation: React.FC = () => {
-  const { activeModule, setIsAppLauncherOpen } = useERPModules();
+  const { activeModule, setIsAppLauncherOpen, isModuleSubscribed } = useERPModules();
   const { hasPermission } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
   const [isAllMenusOpen, setIsAllMenusOpen] = useState(false);
+  // Menu-bar behaviour (as in Odoo): the first menu opens on click; while one is open, moving the
+  // pointer onto another section opens that one, no second click needed.
+  const [openSection, setOpenSection] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
@@ -69,6 +72,7 @@ export const TopbarModuleNavigation: React.FC = () => {
     .map((section) => ({
       title: section.title,
       items: section.items.filter((item: NavItem) => {
+        if (item.module && !isModuleSubscribed(item.module)) return false;
         if (!item.permissions || item.permissions.length === 0) return true;
         return item.permissions.some((p: string) => hasPermission(p));
       }),
@@ -142,6 +146,7 @@ export const TopbarModuleNavigation: React.FC = () => {
                   <NavLink
                     key={sIdx}
                     to={singleItem.url}
+                    onPointerEnter={(e) => { if (e.pointerType === "mouse" && openSection !== null) setOpenSection(null); }}
                     className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
                       isItemActive
                         ? "gold-gradient font-bold shadow-xs text-foreground"
@@ -155,9 +160,18 @@ export const TopbarModuleNavigation: React.FC = () => {
               }
 
               return (
-                <DropdownMenu key={sIdx}>
+                <DropdownMenu
+                  key={sIdx}
+                  modal={false}
+                  open={openSection === sIdx}
+                  onOpenChange={(o) => setOpenSection((cur) => (o ? sIdx : cur === sIdx ? null : cur))}
+                >
                   <DropdownMenuTrigger asChild>
                     <button
+                      data-menu-section={sIdx}
+                      onPointerEnter={(e) => {
+                        if (e.pointerType === "mouse" && openSection !== null && openSection !== sIdx) setOpenSection(sIdx);
+                      }}
                       className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all outline-none ${
                         active
                           ? "bg-primary/10 text-primary font-bold border-b-2 border-primary"

@@ -551,9 +551,9 @@ export class FleetGeofenceService {
     try {
       await conn.query(
         `INSERT INTO fleet_alerts (vehicle_id, alert_type, severity, message, data, company_id, branch_id)
-         SELECT $1, $2, 'medium', $3, $4::jsonb, COALESCE($5::uuid, v.company_id), COALESCE($6::uuid, v.branch_id)
-           FROM fleet_vehicles v WHERE v.id = $1
-            AND NOT EXISTS (SELECT 1 FROM fleet_alerts a WHERE a.vehicle_id = $1 AND a.alert_type = $2
+         SELECT $1::uuid, $2::varchar, 'medium', $3, $4::jsonb, COALESCE($5::uuid, v.company_id), COALESCE($6::uuid, v.branch_id)
+           FROM fleet_vehicles v WHERE v.id = $1::uuid
+            AND NOT EXISTS (SELECT 1 FROM fleet_alerts a WHERE a.vehicle_id = $1::uuid AND a.alert_type = $2::varchar
                               AND a.acknowledged_at IS NULL AND a.created_at > now() - INTERVAL '10 minutes'
                               AND a.data->>'geofence_id' IS NOT DISTINCT FROM ($4::jsonb)->>'geofence_id')`,
         [

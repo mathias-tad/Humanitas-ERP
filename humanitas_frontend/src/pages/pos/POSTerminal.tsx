@@ -160,6 +160,12 @@ const QUICK_CASH = [10, 20, 50, 100, 200, 500, 1000];
 
 // ── Main component ──────────────────────────────────────────────────────────
 
+/** A mobile number the server will take: 09/07…, 2519…, +2519… or another +country number. */
+export function phoneLooksValid(raw: string): boolean {
+  const s = raw.trim().replace(/[\s\-().]/g, '').replace(/^00/, '+');
+  return /^0[79]\d{8}$/.test(s) || /^[79]\d{8}$/.test(s) || /^(\+)?251[79]\d{8}$/.test(s) || (/^\+\d{8,15}$/.test(s) && !s.startsWith('+251'));
+}
+
 export default function POSTerminal() {
   const navigate = useNavigate();
   const { hasPermission, user } = useAuth();
@@ -191,6 +197,8 @@ export default function POSTerminal() {
   const [orderType, setOrderType] = useState<OrderType>(isRestaurant ? 'dine_in' : 'takeaway');
   const [transactionType, setTransactionType] = useState<TransactionType>('B2C');
   const [orderNotes, setOrderNotes] = useState('');
+  // Optional: texts the customer the invoice and receipt once MoR registers them (Settings -> SMS).
+  const [customerPhone, setCustomerPhone] = useState('');
   const [numpadMode, setNumpadMode] = useState<NumpadMode>('qty');
   const [numpadBuffer, setNumpadBuffer] = useState('');
   // The keypad folds away so the order lines stay visible; open by default only on tall screens, and the
@@ -323,7 +331,7 @@ export default function POSTerminal() {
     setCart([]); setSelectedLineIdx(-1);
     setCustomerId(null); setCustomerLabel(null);
     setTransactionType('B2C');
-    setOrderNotes(''); setNumpadBuffer('');
+    setOrderNotes(''); setNumpadBuffer(''); setCustomerPhone('');
     setSelectedTable(null);
     if (isRestaurant) setFloorView(true);
   }
@@ -473,7 +481,7 @@ export default function POSTerminal() {
       const payments = Object.entries(paymentAmounts)
         .filter(([, amt]) => amt > 0)
         .map(([method_id, amount]) => ({ payment_method_id: method_id, amount }));
-      await payOrder.mutateAsync({ orderId: order.id, data: { payments } });
+      await payOrder.mutateAsync({ orderId: order.id, data: { payments, ...(customerPhone.trim() ? { customer_phone: customerPhone.trim() } : {}) } });
       const receiptLines = cart.map(l => ({
         product_name: l.product_name, quantity: l.quantity,
         unit_price: l.unit_price, subtotal: l.quantity * l.unit_price * (1 - l.discount_percent / 100),
@@ -1198,6 +1206,14 @@ export default function POSTerminal() {
               )}
             </div>
 
+            {/* Optional phone: the customer is texted the invoice and receipt (one SMS) once MoR registers them. */}
+            <div className="space-y-1">
+              <label htmlFor="pos-customer-phone" className="text-sm font-medium">Customer phone for SMS receipt (optional)</label>
+              <Input id="pos-customer-phone" inputMode="tel" autoComplete="off" placeholder="0911 234 567" value={customerPhone}
+                onChange={(e) => setCustomerPhone(e.target.value)} onKeyDown={(e) => { if (!e.ctrlKey && !e.metaKey && e.key !== 'Escape') e.stopPropagation(); }} />
+              {customerPhone.trim() && !phoneLooksValid(customerPhone) && <p className="text-xs text-destructive">Type a mobile number like 0911 234 567 or +251911234567</p>}
+            </div>
+
             {/* Summary bar */}
             <div className="flex items-center justify-between rounded-xl bg-muted p-4">
               <div>
@@ -1222,7 +1238,7 @@ export default function POSTerminal() {
             <Button variant="outline" onClick={() => setPaymentOpen(false)}>Cancel (Esc)</Button>
             <Button
               onClick={validatePayment}
-              disabled={!isFullyPaid || createOrder.isPending || payOrder.isPending}
+              disabled={!isFullyPaid || createOrder.isPending || payOrder.isPending || (!!customerPhone.trim() && !phoneLooksValid(customerPhone))}
               className={`min-w-[200px] text-lg font-bold py-5 ${theme.payBtn}`}
             >
               {createOrder.isPending || payOrder.isPending ? 'Processing…' : `Validate Payment (Ctrl+S)`}

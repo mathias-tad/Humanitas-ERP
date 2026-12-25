@@ -392,6 +392,10 @@ export class PaymentDto {
 export class PayOrderDto {
   @ValidateNested({ each: true }) @Type(() => PaymentDto) @ArrayMaxSize(10)
   payments!: PaymentDto[];
+
+  /** Optional: the customer's mobile, to text them the invoice and receipt (0911 234 567 or +251911234567). */
+  @IsOptional() @IsString() @MaxLength(25)
+  customer_phone?: string;
 }
 
 export class RefundLineDto {

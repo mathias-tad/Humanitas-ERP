@@ -102,6 +102,12 @@ async function download(path: string, fallbackName: string): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
+/** The e-invoicing log as CSV or Excel, with the same filters (at most 5000 rows). */
+export const downloadEimsLog = (format: 'csv' | 'xlsx', f: EimsLogFilters) => {
+  const { page: _p, limit: _l, ...rest } = f;
+  return download(`/invoicing/e-invoicing/log/export.${format}${toQueryString({ ...rest })}`, `e-invoicing-log.${format}`);
+};
+
 export const downloadCsr = (id: string) => download(`${BASE}/${id}/request.csr`, 'request.csr');
 export const downloadRequestForm = (id: string, type?: InsaRequestType) =>
   download(`${BASE}/${id}/request-form.pdf${toQueryString({ request_type: type })}`, 'Request_Form.pdf');
@@ -111,11 +117,16 @@ export interface EimsLogRow {
   id: string; action: string; endpoint: string | null; invoice_id: string | null; payment_id: string | null; http_status: number | null;
   mor_status: string | null; mor_code: string | null; success: boolean; message: string | null; duration_ms: number | null; user_id: string | null;
   created_at: string; invoice_name: string | null; invoice_type: string | null; irn: string | null; customer_name: string | null;
-  payment_name: string | null; rrn: string | null; buyer_name: string | null; buyer_tin: string | null; document_type: string | null;
+  payment_name: string | null; rrn: string | null; buyer_name: string | null; buyer_tin: string | null; document_type: string | null; document_name: string | null;
   user_name: string | null; has_request: boolean; has_response: boolean;
 }
 export interface EimsLogEntry extends EimsLogRow { request: unknown; response: unknown }
-export interface EimsLogFilters { action?: string; result?: 'ok' | 'failed'; from?: string; to?: string; search?: string; page?: number; limit?: number }
+export interface EimsLogFilters { action?: string; result?: 'ok' | 'failed'; document_type?: string; from?: string; to?: string; search?: string; page?: number; limit?: number }
+
+/** Document types in the log. */
+export const EIMS_DOCUMENT_LABELS: Record<string, string> = {
+  INV: 'Invoice', CRE: 'Credit note', DEB: 'Debit note', RCT: 'Sales receipt', WHT: 'Withholding receipt', CERT: 'INSA certificate', OTHER: 'Other (sign-in, settings)',
+};
 
 /** What each logged exchange is, in words. */
 export const EIMS_ACTION_LABELS: Record<string, string> = {
@@ -130,7 +141,7 @@ export const eimsActionLabel = (a: string) => EIMS_ACTION_LABELS[a] ?? a.replace
 export function useEimsLog(f: EimsLogFilters, enabled = true) {
   return useQuery({
     queryKey: ['invoicing', 'eims-log', ...scopeKey(), f],
-    queryFn: () => api.get<{ data: EimsLogRow[]; meta: { page: number; limit: number; total: number }; actions: { action: string; n: number }[] }>(
+    queryFn: () => api.get<{ data: EimsLogRow[]; meta: { page: number; limit: number; total: number }; actions: { action: string; n: number }[]; document_types?: { document_type: string; n: number }[] }>(
       `/invoicing/e-invoicing/log${toQueryString({ ...f })}`),
     enabled,
   });

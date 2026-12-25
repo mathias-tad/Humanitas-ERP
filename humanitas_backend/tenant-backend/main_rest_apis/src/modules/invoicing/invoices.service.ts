@@ -127,7 +127,8 @@ export class InvoicesService {
     const fallback = { INV: 'INV', CRE: 'RINV', DEB: 'DINV', PAY: 'PAY' }[kind];
     const [row] = await conn.query(
       `INSERT INTO invoice_sequences (kind, prefix, year, next_number, company_id)
-       VALUES ($1, COALESCE((SELECT s.prefix FROM invoice_sequences s WHERE s.kind = $1 AND s.company_id IS NULL AND s.year = 0 LIMIT 1), $4), $2, 2, $3)
+       -- Explicit casts: $1 is both a value and a comparison, which PostgreSQL 16 refuses untyped.
+       VALUES ($1::varchar, COALESCE((SELECT s.prefix FROM invoice_sequences s WHERE s.kind = $1::varchar AND s.company_id IS NULL AND s.year = 0 LIMIT 1), $4::varchar), $2::int, 2, $3::uuid)
        ON CONFLICT (kind, year, COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid))
        DO UPDATE SET next_number = invoice_sequences.next_number + 1, updated_at = now()
        RETURNING prefix, next_number - 1 AS n`,
@@ -985,6 +986,26 @@ export class InvoicesService {
     const [p] = await conn.query(`SELECT * FROM invoice_payments WHERE id = $1`, [paymentId]);
     if (!p || !isVisible(scope, p.company_id, p.branch_id)) throw new NotFoundException('That payment was not found');
     const inv = await this.findInvoice(conn, scope, p.invoice_id);
+    const [{ paid }] = await conn.query(
+      `SELECT COALESCE(sum(amount), 0) AS paid FROM invoice_payments WHERE invoice_id = $1 AND state = 'posted' AND created_at < $2`, [inv.id, p.created_at],
+    );
+    return { payment: { ...p, previously_paid: paid }, invoice: await this.detail(conn, inv), seller: await this.seller(conn, inv.company_id ?? null) };
+  }
+
+  /**
+   * Print data for a public document link (no signed-in user: the link itself is the permission).
+   * Null when the record no longer exists or was never posted.
+   */
+  async printForLink(conn: Queryable, kind: 'invoice' | 'payment', id: string): Promise<Row | null> {
+    if (kind === 'invoice') {
+      const [inv] = await conn.query(`SELECT * FROM invoices WHERE id = $1 AND state <> 'draft'`, [id]);
+      if (!inv) return null;
+      return { ...(await this.detail(conn, inv)), seller: await this.seller(conn, inv.company_id ?? null), settings: { payment_instructions: (await this.settingsFor(conn, inv.company_id ?? null)).payment_instructions ?? null } };
+    }
+    const [p] = await conn.query(`SELECT * FROM invoice_payments WHERE id = $1`, [id]);
+    if (!p) return null;
+    const [inv] = await conn.query(`SELECT * FROM invoices WHERE id = $1`, [p.invoice_id]);
+    if (!inv) return null;
     const [{ paid }] = await conn.query(
       `SELECT COALESCE(sum(amount), 0) AS paid FROM invoice_payments WHERE invoice_id = $1 AND state = 'posted' AND created_at < $2`, [inv.id, p.created_at],
     );

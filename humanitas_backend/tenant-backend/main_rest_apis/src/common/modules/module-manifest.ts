@@ -32,7 +32,7 @@ export const MODULE_MANIFEST: ModuleManifestEntry[] = [
   { key: 'sales', label: 'Sales', depends: ['products', 'contacts', 'invoicing'] },
   { key: 'purchasing', label: 'Purchasing', depends: ['products', 'contacts'] },
   { key: 'pos', label: 'Point of Sale', depends: ['products', 'contacts'] },
-  { key: 'accounting', label: 'Accounting', depends: ['contacts'] },
+  { key: 'accounting', label: 'Accounting', depends: ['contacts', 'invoicing'] },
   { key: 'ecommerce', label: 'Online Store', depends: ['products', 'contacts'] },
   { key: 'delivery', label: 'Delivery', depends: ['contacts'] },
   { key: 'fleet', label: 'Fleet Management', depends: ['contacts'] },

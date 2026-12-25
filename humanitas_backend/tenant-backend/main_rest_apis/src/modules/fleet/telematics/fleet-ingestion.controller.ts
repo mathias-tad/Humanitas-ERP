@@ -338,10 +338,10 @@ export class FleetIngestionController {
   ): Promise<void> {
     await conn.query(
       `INSERT INTO fleet_alerts (vehicle_id, alert_type, severity, message, data, company_id, branch_id)
-       SELECT $1, $2, $3::fleet_alert_severity, $4, $5::jsonb, v.company_id, v.branch_id
+       SELECT $1::uuid, $2::varchar, $3::fleet_alert_severity, $4, $5::jsonb, v.company_id, v.branch_id
          FROM fleet_vehicles v
-        WHERE v.id = $1
-          AND NOT EXISTS (SELECT 1 FROM fleet_alerts a WHERE a.vehicle_id = $1 AND a.alert_type = $2
+        WHERE v.id = $1::uuid
+          AND NOT EXISTS (SELECT 1 FROM fleet_alerts a WHERE a.vehicle_id = $1::uuid AND a.alert_type = $2::varchar
                             AND a.acknowledged_at IS NULL AND a.created_at > now() - INTERVAL '10 minutes')`,
       [vehicleId, alert.type, alert.severity, alert.message, JSON.stringify(data)],
     );

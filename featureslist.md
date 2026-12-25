@@ -37,7 +37,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 22. Employee Asset & Equipment Tracking | 19 | 19 | 0 | 100% |
 | 23. Employee Pulse Surveys & Engagement | 19 | 19 | 0 | 100% |
 | 24. Bulk Import/Export Engine | 13 | 13 | 0 | 100% |
-| 25. Notification Engine — Email, In-App & Push | 49 | 47 | 2 | 96% |
+| 25. Notification Engine — Email, In-App & Push | 61 | 59 | 2 | 97% |
 | 26. Multi-Language (i18n) & Localization Support | 19 | 3 | 16 | 16% |
 | 28. Modular Packaging, Licensing & Deployment | 23 | 1 | 22 | 4% |
 | 29. In-Context Action Framework | 16 | 4 | 12 | 25% |
@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 66 | 34 | 32 | 52% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 70 | 37 | 33 | 53% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1579** | **878** | **701** | **56%** |
+| **TOTAL** | **1595** | **893** | **702** | **56%** |
 
 ---
 
@@ -534,7 +534,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] **Built-in VoIP WebRTC Softphone**: Click-to-call directly from customer profile, call recording, automated call duration logging, and 1-click voicemail drop.
   - [ ] **Full Two-Way Email Synchronization**: Native IMAP/SMTP and OAuth2 sync for Gmail and Microsoft Outlook 365 with background inbox monitoring.
   - [ ] **Email Open & Link Click Tracking**: Real-time push notifications when a prospect opens an email or clicks proposal links.
-  - [ ] **SMS Gateway Integration**: Two-way SMS messaging (Twilio, Infobip) for instant follow-up alerts, meeting reminders, and delivery notices.
+  - [ ] **SMS Gateway Integration**: Two-way SMS messaging for instant follow-up alerts, meeting reminders, and delivery notices (outgoing SMS through Settings -> SMS is done, §25; replies not yet).
   - [ ] **Live Website Chat & AI Lead Bot**: Embeddable website widget that answers FAQs and automatically captures visitor email/phone into CRM leads.
 - [ ] **Visual Multi-Pipeline & Deal Opportunity Management**:
   - [ ] Unlimited custom sales pipelines (e.g., Inbound SMB, Outbound Enterprise, Renewal / Up-sell, Channel Partners).
@@ -1351,6 +1351,18 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Firebase Cloud Messaging (FCM) integration for Android push notifications.
   - [x] Apple Push Notification Service (APNs) integration for iOS.
   - [x] Push notification payload with action buttons (Approve/Reject for leave, View for payslips).
+- [x] **SMS for the whole system** (Settings -> SMS, `/settings/sms`):
+  - [x] One gateway per tenant: AfroMessage, GeezSMS, Twilio or any HTTPS gateway (URL, method, token header, JSON body with {to} {message} {sender}).
+  - [x] API token encrypted (AES-256-GCM) and write-only; changing provider drops the old token and switches SMS off until the new one is entered.
+  - [x] Ethiopian numbers normalised (09…/07… to +2519…/+2517…), landlines refused; GSM-7 and Amharic (UCS-2) length and SMS count.
+  - [x] Send test SMS before switching on; daily limit; every message logged (sent, failed with the provider's reason, skipped and why).
+- [x] **Customer messages** (Settings -> Customer messages, `/settings/customer-messages`):
+  - [x] Per event (invoice, credit note, debit note, payment receipt, cancellation, payment reminder, POS sale): email and/or SMS, editable SMS wording with placeholders and a live preview; a customer with both an email and a mobile gets both.
+  - [x] Send automatically (each event once per channel; documents once MoR registered them; cancellations only of documents the customer got) or from the document with Send to customer.
+  - [x] Public links: invoice, credit/debit note and receipt pages (MoR layout with IRN, RRN and QR) the customer opens without signing in, prints or saves as PDF; token of 256 bits, only its hash stored, revocable, expiry, views counted, never indexed; fits a phone screen.
+  - [x] POS: optional customer phone on the payment screen; one SMS with the invoice and receipt once MoR registered both (the invoice alone after 5 minutes if the receipt is held up, then the receipt); walk-in sales without a phone are not texted.
+  - [x] Payment reminders from Receivables follow-up go by SMS too.
+  - [x] Every message logged with the document, customer, channel, status and who sent it.
 - [x] **User Notification Preferences**:
   - [x] Per-user configurable preferences: per notification category, per channel (email, push, both, none).
   - [x] `user_notification_preferences` PostgreSQL table with unique `(user_id, category)` constraint.
@@ -1891,7 +1903,11 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] MoR error codes (44xx, 670xx, 70xx) and statuses shown as plain messages with the fix, on the document and in the queue.
 - [ ] **Audit, Reporting & Data Access**:
   - [x] Append-only log of every exchange with MoR (user, time, endpoint, request, response with secrets removed, MoR code, duration), shown on the E-invoicing page.
-  - [x] Accounting -> E-invoicing log: every MoR and INSA exchange (invoices, credit and debit notes, receipts, cancellations, certificate steps) with the customer and TIN, search in payloads, filters by request, result and date, and the exact request and response.
+  - [x] Accounting -> E-invoicing log: every MoR and INSA exchange (invoices, credit and debit notes, receipts, cancellations, certificate steps) with the customer and TIN, search in payloads, filters by request, document type, result and date, and the exact request and response; export to CSV and Excel (formulas neutralised).
+  - [x] Payloads match MoR's EIMS Core API collection: sales receipt with ReceiptType, Invoices[] and TransactionDetails, receipt payment modes and source system types within MoR's lists, withholding receipt with InvoiceDetail, cancel with Remark, TIN and SYSTEM_NUMBER headers; MoR's error lists (rule, schema and receipt errors) shown in full.
+  - [x] Certificate and key files uploaded (.pem/.crt/.key) instead of pasted; the wrong file (a key for a certificate, a CSR for a key) is refused.
+  - [x] E-invoicing settings and log in the Accounting menu; Accounting includes Invoicing (customer invoices, credit notes, vendor bills, payment batches and withholding in the Accounting menu).
+  - [ ] Customer Payments list in Accounting (every payment across invoices; register a payment without opening the invoice first).
   - [ ] Export for MoR auditors and the legal retention period.
   - [ ] E-invoice register (IRN, status, QR), daily summary, and X/Z-style reports per source system.
   - [ ] Full taxpayer data export and migration (SaaS requirement 5.2.3).

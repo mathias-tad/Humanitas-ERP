@@ -25,6 +25,8 @@ export const PAGE_KEYWORDS: Record<string, string> = {
   '/accounting/receivables': 'aged receivables payables overdue customers vendors statement follow-up dunning reminder',
   '/accounting/bank': 'bank statement reconcile',
   '/accounting/cash': 'petty cash transfer deposit withdrawal cash box top-up expense receipt',
+  '/settings/sms': 'sms text message gateway afromessage geezsms twilio sender token test phone',
+  '/settings/customer-messages': 'customer email sms notify invoice receipt link share public print send automatically template',
   '/accounting/e-invoicing-log': 'mor eims audit log payload request response irn rrn registration cancellation credit debit note receipt insa',
   '/invoicing/bills-to-pay': 'pay vendors payables due cash outflow forecast payment run',
   '/invoicing/payment-batches': 'batch payment bank file vendor payments',

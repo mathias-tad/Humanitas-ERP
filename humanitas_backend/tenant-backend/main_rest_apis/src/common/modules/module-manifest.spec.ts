@@ -21,7 +21,10 @@ describe('module map (rule 30)', () => {
     // Sales builds on Invoicing (Odoo's sale depends on account), which builds on Products and Contacts.
     expect([...withDependencies(['sales'])].sort()).toEqual(['contacts', 'invoicing', 'products', 'sales']);
     expect([...withDependencies(['invoicing'])].sort()).toEqual(['contacts', 'invoicing', 'products']);
-    expect(dependentsOf('invoicing')).toEqual(['sales']);
+    // Accounting is Invoicing plus the books (as in Odoo): it brings Invoicing and its menus.
+    expect([...withDependencies(['accounting'])].sort()).toEqual(['accounting', 'contacts', 'invoicing', 'products']);
+    expect(MODULE_FAMILIES.invoicing).toEqual(expect.arrayContaining(['sales', 'accounting']));
+    expect(dependentsOf('invoicing')).toEqual(['sales', 'accounting']);
     expect(dependentsOf('products')).toEqual(expect.arrayContaining(['inventory', 'sales', 'purchasing', 'pos']));
     expect(MODULE_FAMILIES.contacts).toEqual(expect.arrayContaining(['crm', 'sales', 'pos', 'accounting', 'purchasing', 'ecommerce', 'delivery']));
     expect(MODULE_FAMILIES.products).toContain('inventory');

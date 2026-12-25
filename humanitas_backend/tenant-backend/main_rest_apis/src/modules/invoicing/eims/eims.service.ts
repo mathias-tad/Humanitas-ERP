@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import * as ExcelJS from 'exceljs';
+import { csvCell } from '../../../common/records/csv';
 import * as crypto from 'crypto';
 import { DatabaseService } from '../../database/database.service';
 import type { CatalogContext } from '../../../common/records/record-context';
@@ -11,6 +13,17 @@ import { cancelPayload, readAnswer, receiptPayload, registerPayload, registerPro
 import type { EimsLogQueryDto, UpdateEimsSettingsDto } from './eims.dto';
 import { activateCertificate, installedFields } from './certificate-store';
 import { checkChain } from './certificates';
+
+/**
+ * What kind of document a logged exchange is about: INV, CRE, DEB (from the request or the
+ * invoice), RCT (sales receipt), WHT (withholding receipt), CERT (INSA certificate) or OTHER
+ * (sign-in, settings, tests).
+ */
+const DOCUMENT_KIND_SQL = `CASE WHEN a.action = 'withholding' OR a.endpoint LIKE '%receipt/withholding%' THEN 'WHT'
+                WHEN a.action = 'receipt' OR a.endpoint LIKE '%receipt/sales%' OR (a.payment_id IS NOT NULL AND a.action <> 'cancel') THEN 'RCT'
+                WHEN COALESCE(a.request #>> '{DocumentDetails,Type}', i.document_type) IS NOT NULL THEN COALESCE(a.request #>> '{DocumentDetails,Type}', i.document_type)
+                WHEN a.action IN ('csr_generated', 'insa_request', 'certificate_installed', 'certificate_switched') THEN 'CERT'
+                ELSE 'OTHER' END`;
 
 /**
  * MoR refused the document or the sign-in, or our side could not build or send it. Nothing is
@@ -330,8 +343,10 @@ export class EimsService {
   async log(ctx: CatalogContext, q: EimsLogQueryDto) {
     const { conn, scope } = await this.open(ctx);
     const f = companyFilter(scope, 'a', 1);
-    const params: unknown[] = [f?.param ?? null, q.action ?? null, q.result ?? null, q.from ?? null, q.to ?? null, q.search ? `%${q.search.trim()}%` : null];
+    const params: unknown[] = [f?.param ?? null, q.action ?? null, q.result ?? null, q.from ?? null, q.to ?? null, q.search ? `%${q.search.trim()}%` : null,
+      q.document_type ?? null];
     const where = `WHERE ${f ? f.sql : '$1::uuid[] IS NULL'}
+        AND ($7::text IS NULL OR (${DOCUMENT_KIND_SQL}) = $7)
         AND ($2::text IS NULL OR a.action = $2)
         AND ($3::text IS NULL OR a.success = ($3 = 'ok'))
         AND ($4::date IS NULL OR a.created_at >= $4::date)
@@ -347,7 +362,8 @@ export class EimsService {
               a.user_id, a.created_at, i.name AS invoice_name, i.document_type AS invoice_type, i.irn, i.customer_name, p.name AS payment_name, p.rrn,
               COALESCE(a.request #>> '{BuyerDetails,LegalName}', i.customer_name) AS buyer_name,
               COALESCE(a.request #>> '{BuyerDetails,Tin}', i.customer_tin) AS buyer_tin,
-              COALESCE(a.request #>> '{DocumentDetails,Type}', CASE WHEN a.endpoint LIKE '%receipt%' THEN 'RCT' END) AS document_type,
+              (${DOCUMENT_KIND_SQL}) AS document_type,
+              COALESCE(i.name, p.name, a.request ->> 'ReceiptNumber', a.request #>> '{0,DocumentDetails,DocumentNumber}') AS document_name,
               COALESCE(NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''), u.email) AS user_name,
               (a.request IS NOT NULL) AS has_request, (a.response IS NOT NULL) AS has_response
          ${from} LEFT JOIN users u ON u.id = a.user_id
@@ -357,7 +373,57 @@ export class EimsService {
     );
     const actions: Row[] = await conn.query(
       `SELECT a.action, count(*)::int AS n FROM eims_audit_log a WHERE ${f ? f.sql : '$1::uuid[] IS NULL'} GROUP BY a.action ORDER BY a.action`, [f?.param ?? null]);
-    return { data, meta: { page, limit, total }, actions };
+    const documentTypes: Row[] = await conn.query(
+      `SELECT (${DOCUMENT_KIND_SQL}) AS document_type, count(*)::int AS n ${from} WHERE ${f ? f.sql : '$1::uuid[] IS NULL'} GROUP BY 1 ORDER BY 1`, [f?.param ?? null]);
+    return { data, meta: { page, limit, total }, actions, document_types: documentTypes };
+  }
+
+  /**
+   * The log as a file (Accounting -> E-invoicing log -> Export): the same filters, at most 5000
+   * rows, with the request sent and the answer received (secrets removed). CSV cells are protected
+   * against formulas; Excel cells keep at most 32,000 characters.
+   */
+  async logExport(ctx: CatalogContext, q: EimsLogQueryDto, format: 'csv' | 'xlsx'): Promise<{ body: Buffer | string; name: string; type: string }> {
+    const rows: Row[] = [];
+    for (let page = 1; page <= 25; page++) {
+      const r = await this.log(ctx, { ...q, page, limit: 200 });
+      rows.push(...r.data);
+      if (r.data.length < 200) break;
+    }
+    const { conn } = await this.open(ctx);
+    const payloads: Row[] = rows.length
+      ? await conn.query(`SELECT id, request, response FROM eims_audit_log WHERE id = ANY($1::uuid[])`, [rows.map((r) => r.id)])
+      : [];
+    const byId = new Map(payloads.map((p) => [p.id, p]));
+    const json = (v: unknown) => (v ? JSON.stringify(redact(v as Row)) : '');
+    const DOC: Record<string, string> = { INV: 'Invoice', CRE: 'Credit note', DEB: 'Debit note', RCT: 'Sales receipt', WHT: 'Withholding receipt', CERT: 'INSA certificate', OTHER: 'Other' };
+    const head = ['Date and time', 'Request', 'Document type', 'Document', 'Invoice', 'IRN', 'RRN', 'Customer', 'Customer TIN', 'Result', 'HTTP status', 'MoR status',
+      'MoR code', 'Message', 'Endpoint', 'Duration (ms)', 'By', 'Request sent', 'Response received'];
+    const lines = rows.map((r) => {
+      const p = byId.get(r.id) ?? {};
+      return [new Date(r.created_at).toISOString().replace('T', ' ').slice(0, 19), r.action, DOC[r.document_type] ?? r.document_type ?? '',
+        r.document_type === 'RCT' ? r.payment_name ?? r.document_name : r.invoice_name ?? r.document_name, r.invoice_name, r.irn, r.rrn, r.buyer_name, r.buyer_tin,
+        r.success ? 'OK' : 'Failed', r.http_status, r.mor_status, r.mor_code, r.message, r.endpoint, r.duration_ms, r.user_name ?? 'System', json(p.request), json(p.response)];
+    });
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (format === 'csv') {
+      const csv = [head, ...lines].map((l) => l.map(csvCell).join(',')).join('\r\n');
+      return { body: `\uFEFF${csv}\r\n`, name: `e-invoicing-log-${stamp}.csv`, type: 'text/csv; charset=utf-8' };
+    }
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('E-invoicing log');
+    ws.addRow(head).font = { bold: true };
+    const cell = (v: unknown) => {
+      if (v === null || v === undefined) return '';
+      if (typeof v === 'number') return v;
+      const t = String(v);
+      return (/^[=+\-@]/.test(t) ? `'${t}` : t).slice(0, 32000);
+    };
+    for (const l of lines) ws.addRow(l.map(cell));
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: head.length } };
+    [19, 24, 18, 18, 18, 30, 30, 28, 14, 8, 8, 12, 10, 50, 26, 10, 18, 60, 60].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+    return { body: Buffer.from(await wb.xlsx.writeBuffer()), name: `e-invoicing-log-${stamp}.xlsx`, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
   }
 
   /** One exchange with the exact request and response (as stored: signatures, tokens and keys removed). */
@@ -365,7 +431,8 @@ export class EimsService {
     const { conn, scope } = await this.open(ctx);
     const f = companyFilter(scope, 'a', 2);
     const [a] = await conn.query(
-      `SELECT a.*, i.name AS invoice_name, i.irn, i.customer_name, p.name AS payment_name, p.rrn, COALESCE(NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''), u.email) AS user_name
+      `SELECT a.*, i.name AS invoice_name, i.irn, i.customer_name, p.name AS payment_name, p.rrn, COALESCE(NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''), u.email) AS user_name,
+              (${DOCUMENT_KIND_SQL}) AS document_type, COALESCE(i.name, p.name, a.request ->> 'ReceiptNumber') AS document_name
          FROM eims_audit_log a LEFT JOIN invoices i ON i.id = a.invoice_id LEFT JOIN invoice_payments p ON p.id = a.payment_id
          LEFT JOIN users u ON u.id = a.user_id
         WHERE a.id = $1 AND ${f ? f.sql : '$2::uuid[] IS NULL'}`,
@@ -504,7 +571,8 @@ export class EimsService {
   async receiptNow(audit: Queryable, m: Queryable, ready: Ready, paymentId: string): Promise<RegisterOutcome | null> {
     const { s, c } = ready;
     const [p] = await m.query(
-      `SELECT p.*, i.irn FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.id = $1 FOR UPDATE OF p`, [paymentId],
+      `SELECT p.*, i.irn, i.amount_total AS invoice_total, i.currency AS invoice_currency, i.exchange_rate AS invoice_exchange_rate
+         FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.id = $1 FOR UPDATE OF p`, [paymentId],
     );
     if (!p || !p.irn || p.state !== 'posted' || p.rrn) return null;
     await this.lockChain(m, s);
@@ -516,7 +584,8 @@ export class EimsService {
     const counter = Number(chain?.receipt_counter ?? 1);
     let payload: Row;
     try {
-      payload = receiptPayload(p.irn, p);
+      payload = receiptPayload({ payment: p, invoiceIrn: p.irn, invoiceTotal: p.invoice_total, currency: p.invoice_currency, exchangeRate: p.invoice_exchange_rate,
+        counter, settings: s, date: new Date() });
     } catch (e) {
       throw new EimsRefusal('LOCAL', `The MoR receipt could not be built: ${(e as Error).message}. Nothing was sent or queued.`);
     }

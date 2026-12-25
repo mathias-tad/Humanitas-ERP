@@ -511,6 +511,7 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "cancel_invoices", label: "Cancel Invoices (before MoR registration)", group: "Invoices", module: "invoicing" },
   { id: "create_credit_notes", label: "Issue Credit Notes", group: "Invoices", module: "invoicing" },
   { id: "export_invoices", label: "Export Invoices", group: "Invoices", module: "invoicing" },
+  { id: "send_invoices_to_customers", label: "Send Invoices and Receipts to Customers (Email, SMS, Public Link)", group: "Invoices", module: "invoicing" },
   { id: "register_invoice_payments", label: "Register Customer Payments", group: "Invoice Payments", module: "invoicing" },
   { id: "cancel_invoice_payments", label: "Cancel Customer Payments", group: "Invoice Payments", module: "invoicing" },
   { id: "view_vendor_bills", label: "View Vendor Bills", group: "Vendor Bills", module: "invoicing" },

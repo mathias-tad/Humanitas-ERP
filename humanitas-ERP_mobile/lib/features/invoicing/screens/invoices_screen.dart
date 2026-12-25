@@ -15,6 +15,7 @@ import '../providers/invoicing_providers.dart';
 import '../services/invoicing_pdf_builder.dart';
 import '../widgets/customer_requirements_card.dart';
 import '../widgets/einvoicing_certificate_banner.dart';
+import '../widgets/send_to_customer_sheet.dart';
 
 /// Invoices (Home -> Quick Actions -> Invoices): to-pay, drafts, all, receivable/overdue summary,
 /// detail view with posting, e-invoice IRN status, payments, and credit notes.
@@ -535,6 +536,14 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
               icon: const Icon(Icons.print_outlined),
               onPressed: _busy ? null : _printInvoice,
             ),
+          if (detail.asData?.value != null && detail.asData!.value.row.state != 'draft' && ref.watch(authProvider).hasPermission('send_invoices_to_customers'))
+            IconButton(
+              key: const Key('invoice-send-to-customer'),
+              tooltip: 'Send to customer',
+              icon: const Icon(Icons.share_outlined),
+              onPressed: () => SendToCustomerSheet.open(context, kind: 'invoice', id: widget.id,
+                  label: '${detail.asData!.value.documentLabel.toLowerCase()} ${detail.asData!.value.row.displayName}'),
+            ),
         ],
       ),
       body: detail.when(
@@ -623,6 +632,12 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(money(p.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+                            if (p.state == 'posted' && auth.hasPermission('send_invoices_to_customers'))
+                              IconButton(
+                                tooltip: 'Send receipt to the customer',
+                                icon: const Icon(Icons.share_outlined),
+                                onPressed: () => SendToCustomerSheet.open(context, kind: 'payment', id: p.id, label: 'receipt ${p.name}'),
+                              ),
                             if (p.canSendEinvoice && d.hasIrn && auth.hasPermission('send_einvoices'))
                               IconButton(
                                 tooltip: 'Send receipt to MoR',

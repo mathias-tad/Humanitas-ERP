@@ -185,7 +185,8 @@ export abstract class InventoryBase {
     const [row] = await conn.query(
       `INSERT INTO inventory_sequences (kind, prefix, next_number, company_id)
        -- A company's first counter takes the shared prefix (WH/IN/…), never an empty one.
-       VALUES ($1, COALESCE((SELECT s.prefix FROM inventory_sequences s WHERE s.kind = $1 AND s.company_id IS NULL LIMIT 1), ''), 2, $2)
+       -- Explicit casts: $1 is both a value and a comparison, which PostgreSQL 16 refuses untyped.
+       VALUES ($1::varchar, COALESCE((SELECT s.prefix FROM inventory_sequences s WHERE s.kind = $1::varchar AND s.company_id IS NULL LIMIT 1), ''), 2, $2::uuid)
        ON CONFLICT (kind, COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid))
        DO UPDATE SET next_number = inventory_sequences.next_number + 1, updated_at = now()
        RETURNING prefix, next_number - 1 AS n`,

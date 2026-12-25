@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { DatabaseService } from '../database/database.service';
 import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import { TaxClient, type TaxLineInput } from '../invoicing/tax.client';
+import { normalizePhone } from '../notifications/sms/sms.providers';
 import { effectiveTaxCode, invoiceAmounts, type TransactionType, type TaxResult } from '../invoicing/invoicing.rules';
 import type { CatalogContext } from '../../common/records/record-context';
 import { companyFilter, isVisible, resolveCompanyScope, type Queryable } from '../../common/records/record-scope';
@@ -337,6 +338,10 @@ export class PosOrderService {
       throw new BadRequestException('Insufficient payment amount');
     }
 
+    const phoneTyped = String(dto.customer_phone ?? '').trim();
+    const customerPhone = phoneTyped ? normalizePhone(phoneTyped) : null;
+    if (phoneTyped && !customerPhone) throw new BadRequestException('That is not a mobile number: type it like 0911 234 567 or +251911234567');
+
     const [config] = await conn.query(`SELECT warehouse_id FROM pos_config WHERE id = $1`, [order.config_id]);
     const hasWarehouse = !!config?.warehouse_id;
 
@@ -360,8 +365,8 @@ export class PosOrderService {
 
       await m.query(
         `UPDATE pos_order SET state = 'paid', amount_paid = $1, amount_return = $2,
-                invoice_status = 'pending', stock_status = $3, updated_at = now() WHERE id = $4`,
-        [amountPaid, amountReturn, hasWarehouse ? 'pending' : 'na', id],
+                invoice_status = 'pending', stock_status = $3, customer_phone = COALESCE($5, customer_phone), updated_at = now() WHERE id = $4`,
+        [amountPaid, amountReturn, hasWarehouse ? 'pending' : 'na', id, customerPhone],
       );
 
       await m.query(

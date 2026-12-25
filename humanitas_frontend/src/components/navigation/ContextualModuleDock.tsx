@@ -63,7 +63,7 @@ import {
   MapPin,
   Radio,
   BarChart,
-  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent, HandCoins, Wallet, ArrowLeftRight, ScrollText,
+  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent, HandCoins, Wallet, ArrowLeftRight, ScrollText, MessageSquare,
 } from "lucide-react";
 
 export interface NavItem {
@@ -72,6 +72,8 @@ export interface NavItem {
   icon: LucideIcon;
   permissions?: string[];
   badge?: string;
+  /** Shown only when this module is subscribed too (e.g. Invoicing menus inside Accounting). */
+  module?: string;
 }
 
 export interface ModuleNavConfig {
@@ -138,6 +140,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "HR Reports", url: "/hrms/reports", icon: PieChart, permissions: ["view_hrms_reports"] },
         { title: "Document Vault", url: "/hrms/documents", icon: FileText, permissions: ["view_employee_documents", "view_my_documents"] },
         { title: "E-Signature Settings", url: "/settings/esign", icon: PenLine, permissions: ["manage_documents", "manage_employee_documents"] },
+        { title: "SMS Gateway", url: "/settings/sms", icon: MessageSquare, permissions: ["view_general_settings"] },
         { title: "Asset Tracking", url: "/hrms/assets", icon: Laptop, permissions: ["view_assets", "view_my_assets"] },
         { title: "Access Control", url: "/accesscontrol", icon: Key, permissions: ["view_roles"] },
         { title: "Import / Export", url: "/settings/import-export", icon: FileSpreadsheet, permissions: ["view_import_export", "manage_import", "manage_export"] },
@@ -246,7 +249,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "To Approve", url: "/purchasing/to-approve", icon: Shield, permissions: ["approve_purchase_orders"] },
         { title: "To Receive", url: "/purchasing/to-receive", icon: Boxes },
         { title: "Vendor Bills", url: "/invoicing/bills", icon: Receipt, permissions: ["view_vendor_bills"] },
-        { title: "Bills to Pay", url: "/invoicing/bills-to-pay", icon: Wallet, permissions: ["view_vendor_bills"] },
+        { title: "Bills to Pay", url: "/invoicing/bills-to-pay", icon: Wallet, permissions: ["view_vendor_bills"], module: "invoicing" },
         { title: "Payment Batches", url: "/invoicing/payment-batches", icon: Layers, permissions: ["view_vendor_bills"] },
         { title: "Withholding Certificates", url: "/invoicing/withholding-certificates", icon: FileCheck, permissions: ["view_withholding_certificates"] },
       ],
@@ -314,6 +317,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Sales Settings", url: "/sales/settings", icon: Settings, permissions: ["view_sales_settings"] },
         { title: "Invoicing Settings", url: "/invoicing/settings", icon: Settings, permissions: ["view_invoicing_settings"] },
         { title: "E-invoicing (MoR)", url: "/settings/e-invoicing", icon: Shield, permissions: ["view_einvoicing"] },
+        { title: "Customer Messages", url: "/settings/customer-messages", icon: MessageSquare, permissions: ["view_invoicing_settings"] },
       ],
     },
   ],
@@ -340,6 +344,22 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
 
   accounting: [
     {
+      title: "Customers",
+      items: [
+        { title: "Invoices", url: "/invoicing/invoices", icon: Receipt, permissions: ["view_invoices"], module: "invoicing" },
+        { title: "Credit Notes", url: "/invoicing/credit-notes", icon: RotateCcw, permissions: ["view_invoices"], module: "invoicing" },
+        { title: "Customer Messages", url: "/settings/customer-messages", icon: MessageSquare, permissions: ["view_invoicing_settings"], module: "invoicing" },
+      ],
+    },
+    {
+      title: "Vendors",
+      items: [
+        { title: "Vendor Bills", url: "/invoicing/bills", icon: Receipt, permissions: ["view_vendor_bills"], module: "invoicing" },
+        { title: "Payment Batches", url: "/invoicing/payment-batches", icon: Wallet, permissions: ["view_vendor_bills"], module: "invoicing" },
+        { title: "Withholding Certificates", url: "/invoicing/withholding-certificates", icon: FileCheck, permissions: ["view_withholding_certificates"], module: "invoicing" },
+      ],
+    },
+    {
       title: "Accounting",
       items: [
         { title: "Journal Entries", url: "/accounting/entries", icon: FileSpreadsheet, permissions: ["view_accounting"] },
@@ -347,7 +367,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Journals", url: "/accounting/journals", icon: Layers, permissions: ["view_accounting"] },
         { title: "Bank Reconciliation", url: "/accounting/bank", icon: Landmark, permissions: ["view_accounting"] },
         { title: "Cash & Transfers", url: "/accounting/cash", icon: ArrowLeftRight, permissions: ["view_accounting"] },
-        { title: "Bills to Pay", url: "/invoicing/bills-to-pay", icon: Wallet, permissions: ["view_vendor_bills"] },
+        { title: "Bills to Pay", url: "/invoicing/bills-to-pay", icon: Wallet, permissions: ["view_vendor_bills"], module: "invoicing" },
         { title: "Fixed Assets", url: "/accounting/assets", icon: Building2, permissions: ["view_accounting"] },
       ],
     },
@@ -357,7 +377,8 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Reports", url: "/accounting/reports", icon: FileText, permissions: ["view_accounting_reports"] },
         { title: "Receivables & Payables", url: "/accounting/receivables", icon: HandCoins, permissions: ["view_accounting_reports"] },
         { title: "Tax Declarations", url: "/accounting/tax-declarations", icon: Percent, permissions: ["view_accounting_reports"] },
-        { title: "E-invoicing Log", url: "/accounting/e-invoicing-log", icon: ScrollText, permissions: ["view_einvoicing_audit"] },
+        { title: "E-invoicing Log", url: "/accounting/e-invoicing-log", icon: ScrollText, permissions: ["view_einvoicing_audit"], module: "invoicing" },
+        { title: "E-invoicing Settings (MoR)", url: "/settings/e-invoicing", icon: Shield, permissions: ["view_einvoicing"], module: "invoicing" },
         { title: "Accounting Settings", url: "/accounting/settings", icon: Settings, permissions: ["view_accounting"] },
       ],
     },
@@ -430,6 +451,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Approval Rules", url: "/settings/approvals", icon: GitPullRequest, permissions: ["manage_approval_rules"] },
         { title: "Developer API & Webhooks", url: "/settings/developer-api", icon: Code2, permissions: ["view_developer_api", "manage_developer_api"] },
         { title: "E-Signature Settings", url: "/settings/esign", icon: PenLine, permissions: ["manage_documents", "manage_employee_documents"] },
+        { title: "SMS Gateway", url: "/settings/sms", icon: MessageSquare, permissions: ["view_general_settings"] },
         { title: "Appearance Settings", url: "/settings/appearance", icon: Settings },
         { title: "Common Platform Settings", url: "/settings", icon: Settings },
       ],
@@ -444,6 +466,7 @@ export const ContextualModuleDock: React.FC = () => {
     setIsAppLauncherOpen,
     isMobileSidebarOpen,
     setIsMobileSidebarOpen,
+    isModuleSubscribed,
   } = useERPModules();
   const { hasPermission } = useAuth();
   const location = useLocation();
@@ -515,6 +538,7 @@ export const ContextualModuleDock: React.FC = () => {
       <div className="flex-1 overflow-y-auto px-2 py-3 space-y-4">
         {navSections.map((section, sIdx) => {
           const visibleItems = section.items.filter((item) => {
+            if (item.module && !isModuleSubscribed(item.module)) return false;
             if (!item.permissions || item.permissions.length === 0) return true;
             return item.permissions.some((p) => hasPermission(p));
           });

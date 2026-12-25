@@ -17,6 +17,8 @@ export const INVOICE_PERMISSIONS = {
   /** Issue a credit note against a posted invoice. */
   credit: 'create_credit_notes',
   export: 'export_invoices',
+  /** Share a public link or send the document to the customer by email/SMS (reveals it outside the company). */
+  send: 'send_invoices_to_customers',
 } as const;
 
 /** Payments show on their invoice (view_invoices). */

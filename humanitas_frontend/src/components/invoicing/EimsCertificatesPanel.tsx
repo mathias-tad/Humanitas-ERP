@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { errorMessage } from '@/lib/errors';
+import { PemFileInput } from './PemFileInput';
 import {
   CERTIFICATE_STATUS_LABELS, INSA_REQUEST_LABELS, downloadCsr, downloadRequestForm, useActivateCertificate, useEimsCertificates,
   useGenerateCertificateRequest, useInstallCertificate, useSendToInsa,
@@ -282,8 +283,7 @@ export function EimsCertificatesPanel({ canManage }: { canManage: boolean }) {
               carry TIN {installFor?.subject_tin} and system {installFor?.subject_system}, and be valid. The current certificate is kept as a backup.
             </DialogDescription>
           </DialogHeader>
-          <Input type="file" accept=".pem,.crt,.cer,.txt" aria-label="Certificate file"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then(setPem); }} />
+          <PemFileInput kind="certificate" onText={setPem} />
           <Textarea rows={8} className="font-mono text-xs" placeholder="-----BEGIN CERTIFICATE-----" aria-label="Certificate (PEM)" value={pem} onChange={(e) => setPem(e.target.value)} />
           {/PRIVATE KEY/.test(pem) && <p className="text-xs text-destructive">This file contains a private key: never share it. Only the certificate is needed.</p>}
           <DialogFooter>

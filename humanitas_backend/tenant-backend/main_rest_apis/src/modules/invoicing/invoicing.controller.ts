@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Query, Request, Res, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ModuleSubscriptionGuard, RequireModule } from '../auth/guards/module-subscription.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
@@ -240,6 +240,24 @@ export class EimsController {
   @RequirePermissions(E.audit)
   log(@Request() req: AuthenticatedRequest, @Query() q: EimsLogQueryDto) {
     return this.eims.log(catalogContext(req), q);
+  }
+
+  @Get('log/export.csv')
+  @RequirePermissions(E.audit)
+  async logCsv(@Request() req: AuthenticatedRequest, @Query() q: EimsLogQueryDto, @Res({ passthrough: true }) res: { header(k: string, v: string): unknown }) {
+    const f = await this.eims.logExport(catalogContext(req), q, 'csv');
+    res.header('Content-Type', f.type);
+    res.header('Content-Disposition', `attachment; filename="${f.name}"`);
+    return f.body;
+  }
+
+  @Get('log/export.xlsx')
+  @RequirePermissions(E.audit)
+  async logXlsx(@Request() req: AuthenticatedRequest, @Query() q: EimsLogQueryDto, @Res({ passthrough: true }) res: { header(k: string, v: string): unknown }) {
+    const f = await this.eims.logExport(catalogContext(req), q, 'xlsx');
+    res.header('Content-Type', f.type);
+    res.header('Content-Disposition', `attachment; filename="${f.name}"`);
+    return f.body;
   }
 
   @Get('log/:id')

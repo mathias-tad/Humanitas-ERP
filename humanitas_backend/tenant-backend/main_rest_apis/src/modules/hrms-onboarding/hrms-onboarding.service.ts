@@ -370,10 +370,10 @@ export class HrmsOnboardingService {
 
     const updatedRows = await connection.query(
       `UPDATE onboarding_tasks
-       SET status = $1,
+       SET status = $1::varchar,
            notes = COALESCE($2, notes),
-           completed_at = CASE WHEN $1 = 'completed' THEN NOW() ELSE NULL END,
-           completed_by = CASE WHEN $1 = 'completed' THEN $3 ELSE NULL END,
+           completed_at = CASE WHEN $1::varchar = 'completed' THEN NOW() ELSE NULL END,
+           completed_by = CASE WHEN $1::varchar = 'completed' THEN $3::uuid ELSE NULL END,
            updated_at = NOW()
        WHERE id = $4
        RETURNING *`,
@@ -603,9 +603,9 @@ export class HrmsOnboardingService {
 
     const updatedRows = await connection.query(
       `UPDATE offboarding_tasks
-       SET status = $1,
+       SET status = $1::varchar,
            notes = COALESCE($2, notes),
-           completed_at = CASE WHEN $1 = 'completed' THEN NOW() ELSE NULL END,
+           completed_at = CASE WHEN $1::varchar = 'completed' THEN NOW() ELSE NULL END,
            updated_at = NOW()
        WHERE id = $3
        RETURNING *`,

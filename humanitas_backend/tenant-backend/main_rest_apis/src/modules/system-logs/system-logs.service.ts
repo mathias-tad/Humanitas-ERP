@@ -88,7 +88,7 @@ export class SystemLogsService {
                 const runParams: unknown[] = [safeLimit];
                 const runWhere = scopeWhere(scope, 'pr', runParams);
                 const payrollRuns = await connection.query(
-                    `SELECT * FROM payroll_runs pr WHERE true${runWhere} ORDER BY created_at DESC LIMIT $1`,
+                    `SELECT * FROM payroll_runs pr WHERE true${runWhere} ORDER BY COALESCE(pr.run_at, pr.completed_at) DESC NULLS LAST LIMIT $1`,
                     runParams,
                 );
                 console.log(`[SystemLogs] Found ${payrollRuns.length} payroll runs`);
@@ -117,8 +117,9 @@ export class SystemLogsService {
                             message: run.status_message // Message often contains skipped info
                         },
                         triggered_by: trigger,
-                        started_at: run.created_at,
-                        completed_at: run.completed_at || (status === CalculationStatus.COMPLETED ? run.updated_at : null),
+                        // payroll_runs has run_at (no created_at).
+                        started_at: run.run_at ?? run.completed_at ?? null,
+                        completed_at: run.completed_at ?? null,
                         error_message: status === CalculationStatus.FAILED ? run.status_message : null
                     };
                 });
@@ -173,8 +174,9 @@ export class SystemLogsService {
                             message: run.status_message
                         },
                         triggered_by: isAuto ? 'Automatic' : 'Manual',
-                        started_at: run.created_at,
-                        completed_at: run.completed_at || (status === CalculationStatus.COMPLETED ? run.updated_at : null),
+                        // payroll_runs has run_at (no created_at).
+                        started_at: run.run_at ?? run.completed_at ?? null,
+                        completed_at: run.completed_at ?? null,
                         error_message: status === CalculationStatus.FAILED ? run.status_message : null
                     };
                 }

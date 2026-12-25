@@ -15,6 +15,9 @@ import { RolesModule } from '../roles/roles.module';
 import { PushNotificationService } from './push-notification.service';
 import { BirthdayGreetingsCron } from './birthday-greetings.cron';
 import { Tenant } from '../auth/entities/tenant.entity';
+import { SmsController } from './sms/sms.controller';
+import { SmsSecrets } from './sms/sms.secrets';
+import { SmsService } from './sms/sms.service';
 
 @Module({
     imports: [
@@ -29,7 +32,7 @@ import { Tenant } from '../auth/entities/tenant.entity';
             inject: [ConfigService],
         }),
     ],
-    controllers: [NotificationsController, EmailTemplatesController, EmailTrackingController],
+    controllers: [NotificationsController, EmailTemplatesController, EmailTrackingController, SmsController],
     providers: [
         NotificationsService,
         NotificationsGateway,
@@ -38,6 +41,8 @@ import { Tenant } from '../auth/entities/tenant.entity';
         EmailTemplatesService,
         PushNotificationService,
         BirthdayGreetingsCron,
+        { provide: SmsSecrets, useFactory: () => new SmsSecrets() },
+        SmsService,
     ],
     exports: [
         NotificationsService,
@@ -47,6 +52,7 @@ import { Tenant } from '../auth/entities/tenant.entity';
         EmailTemplatesService,
         PushNotificationService,
         BirthdayGreetingsCron,
+        SmsService,
     ],
 })
 export class NotificationsModule { }

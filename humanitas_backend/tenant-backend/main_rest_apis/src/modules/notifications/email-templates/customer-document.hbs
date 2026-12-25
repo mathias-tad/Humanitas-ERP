@@ -1,0 +1,15 @@
+<h2>{{documentLabel}} {{number}}</h2>
+<p>Dear {{customerName}},</p>
+<p>{{intro}}</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px">
+  <tr><td style="padding:6px;border-bottom:1px solid #eee;color:#666">Number</td><td style="padding:6px;border-bottom:1px solid #eee;text-align:right">{{number}}</td></tr>
+  <tr><td style="padding:6px;border-bottom:1px solid #eee;color:#666">Date</td><td style="padding:6px;border-bottom:1px solid #eee;text-align:right">{{date}}</td></tr>
+  {{#if due}}<tr><td style="padding:6px;border-bottom:1px solid #eee;color:#666">Due</td><td style="padding:6px;border-bottom:1px solid #eee;text-align:right">{{due}}</td></tr>{{/if}}
+  <tr><td style="padding:6px;border-bottom:1px solid #eee;color:#666">Amount</td><td style="padding:6px;border-bottom:1px solid #eee;text-align:right;font-weight:bold">{{amount}} {{currency}}</td></tr>
+  {{#if irn}}<tr><td style="padding:6px;border-bottom:1px solid #eee;color:#666">IRN (Ministry of Revenue)</td><td style="padding:6px;border-bottom:1px solid #eee;text-align:right;font-size:11px;word-break:break-all">{{irn}}</td></tr>{{/if}}
+</table>
+<p style="text-align:center;margin:24px 0">
+  <a href="{{link}}" style="background:#1f2937;color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold">View and print</a>
+</p>
+<p style="font-size:12px;color:#666">The link opens your document without signing in. Keep it private.</p>
+<p>Kind regards,<br>{{companyName}}</p>
