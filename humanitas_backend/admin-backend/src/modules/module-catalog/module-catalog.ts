@@ -52,7 +52,7 @@ export const MODULES: ModuleDefinition[] = [
     depends: ['products', 'inventory'],
     description: 'Bills of materials, production planning, shop floor, quality control and plant maintenance.' },
   { key: 'sales', name: 'Sales & Invoicing', category: 'commercial', status: 'available', depends: ['products'],
-    description: 'Quotations, sales orders, deliveries, invoices and e-invoicing. Includes Contacts (customers, vendors and their people).' },
+    description: 'Quotations, sales orders, deliveries and invoices (MoR e-invoicing is its own module). Includes Contacts (customers, vendors and their people).' },
   { key: 'crm', name: 'CRM', category: 'commercial', status: 'available', depends: [],
     description: 'Leads, opportunities on pipeline boards, activities and follow-ups, and the weighted forecast. Includes Contacts (customers, vendors and their people).' },
   { key: 'pos', name: 'Point of Sale (POS)', category: 'commercial', status: 'available', depends: ['products'],
@@ -61,6 +61,9 @@ export const MODULES: ModuleDefinition[] = [
     description: 'Storefront, online payments and one order queue for every channel. Includes Contacts (customers, vendors and their people).' },
   { key: 'accounting', name: 'Accounting & Financials', category: 'finance', status: 'available', depends: [],
     description: 'Double-entry ledger, chart of accounts and journals, profit and loss, balance sheet and trial balance; invoices, bills, payments and stock post automatically. Includes Contacts (customers, vendors and their people).' },
+  // Its own module: Sales, POS and Accounting work without it; switched on, they all register with MoR.
+  { key: 'einvoicing', name: 'E-invoicing (MoR EIMS)', category: 'finance', status: 'available', depends: [],
+    description: 'Registers invoices, credit and debit notes, receipts and withholding certificates with the Ministry of Revenue (EIMS): IRN and MoR QR on every print, the WORM queue when MoR does not answer, INSA certificates and the exchange log. Works with Sales, POS and Accounting.' },
   { key: 'voip', name: 'VoIP & Contact Center', category: 'communications', status: 'coming_soon', depends: [],
     description: 'SIP trunks (Ethio Telecom, Safaricom, Twilio…), softphone, IVR, queues and AI voice agent.' },
   { key: 'delivery', name: 'Delivery & Last Mile', category: 'logistics', status: 'coming_soon', depends: [],

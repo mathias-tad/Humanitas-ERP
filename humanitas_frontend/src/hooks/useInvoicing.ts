@@ -164,6 +164,10 @@ export interface InvoicePayment {
 }
 
 export interface InvoiceDetail extends InvoiceRow {
+  /** The tenant has the E-invoicing (MoR EIMS) module. */
+  einvoicing_subscribed?: boolean;
+  /** E-invoicing is on for this company now (switched on, onboarding locked). */
+  einvoicing_active?: boolean;
   transaction_type: TransactionType;
   customer_tin: string | null;
   customer_vat_number: string | null;
@@ -257,7 +261,7 @@ export interface InvoiceFilters {
   customer_id?: string;
 }
 
-export interface InvoiceCounts { drafts: number; to_pay: number; overdue: number; waiting_mor?: number; receivable: string; overdue_amount: string }
+export interface InvoiceCounts { drafts: number; to_pay: number; overdue: number; waiting_mor?: number; receivable: string; overdue_amount: string; einvoicing_subscribed?: boolean }
 
 export interface InvoicingSettings { default_payment_mode: string; default_terms: string | null; payment_instructions: string | null }
 
@@ -292,7 +296,7 @@ export function invoiceTitle(i: Pick<InvoiceRow, 'name' | 'document_type'>): str
 }
 
 /** Which header buttons a document offers, given its state and the person's permissions. */
-export function invoiceActions(i: Pick<InvoiceDetail, 'state' | 'document_type' | 'name' | 'irn' | 'eims_status' | 'amount_paid' | 'amount_credited' | 'amount_residual'>, can: (p: string) => boolean): string[] {
+export function invoiceActions(i: Pick<InvoiceDetail, 'state' | 'document_type' | 'name' | 'irn' | 'eims_status' | 'amount_paid' | 'amount_credited' | 'amount_residual'> & Partial<Pick<InvoiceDetail, 'einvoicing_active'>>, can: (p: string) => boolean): string[] {
   const a: string[] = [];
   const registered = !!i.irn || i.eims_status === 'registered' || i.eims_status === 'queued' || i.eims_status === 'pending';
   if (i.state === 'draft' && can('post_invoices')) a.push('post');
@@ -301,7 +305,9 @@ export function invoiceActions(i: Pick<InvoiceDetail, 'state' | 'document_type' 
   if (i.state === 'posted' && !registered && Number(i.amount_paid) === 0 && Number(i.amount_credited) === 0 && can('reset_invoices')) a.push('draft');
   if ((i.state === 'draft' || (i.state === 'posted' && !registered && Number(i.amount_paid) === 0 && Number(i.amount_credited) === 0)) && can('cancel_invoices')) a.push('cancel');
   if (i.state === 'draft' && !i.name && can('delete_invoices')) a.push('delete');
-  if (i.state === 'posted' && (i.eims_status === 'ready' || i.eims_status === 'refused') && can('send_einvoices')) a.push('send');
+  // A document posted before e-invoicing was switched on (not_required) can be sent once it is on.
+  const sendable = i.eims_status === 'ready' || i.eims_status === 'refused' || (i.eims_status === 'not_required' && !!i.einvoicing_active && !i.irn);
+  if (i.state === 'posted' && sendable && can('send_einvoices')) a.push('send');
   if (i.state === 'posted' && (i.eims_status === 'failed' || i.eims_status === 'queued') && can('retry_einvoices')) a.push('retry');
   if (i.state === 'posted' && i.eims_status === 'registered' && !!i.irn && Number(i.amount_paid) === 0 && Number(i.amount_credited) === 0 && can('cancel_einvoices')) a.push('cancel_mor');
   if (i.state !== 'draft') a.push('print');
@@ -432,7 +438,8 @@ export function useInfiniteInvoices(filters: InvoiceFilters) {
 export function useInvoiceCounts() {
   return useQuery({
     queryKey: ['invoicing', 'counts', ...scopeKey()],
-    queryFn: () => api.get<{ counts: InvoiceCounts }>(`/invoicing/invoices${toQueryString({ page: 1, limit: 1 })}`).then((r) => r.counts),
+    queryFn: () => api.get<{ counts: InvoiceCounts; einvoicing_subscribed?: boolean }>(`/invoicing/invoices${toQueryString({ page: 1, limit: 1 })}`)
+      .then((r) => ({ ...r.counts, einvoicing_subscribed: r.einvoicing_subscribed === true })),
   });
 }
 

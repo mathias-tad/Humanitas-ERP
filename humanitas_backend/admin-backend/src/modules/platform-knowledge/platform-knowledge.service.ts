@@ -109,7 +109,7 @@ export class PlatformKnowledgeService {
         content: `Humanitas offers flexible subscription packages tailored for SMEs up to multinational conglomerates:
 - **14-Day Free Enterprise Trial**: Instant automated provisioning with no credit card required. Includes pre-seeded chart of accounts, master roles, and company structure.
 - **Human Capital Suite (HRMS Only)**: Complete workforce directory, attendance & biometrics, shifts, leave accruals, recruitment ATS, and automated payroll.
-- **Enterprise ERP Complete Suite**: Includes HRMS plus Multi-Warehouse Inventory (FIFO/AVCO), Products/Catalog with QR labels, Purchasing (3-way match), Sales & CRM (ZATCA e-invoicing), Offline POS checkout, and Double-Entry Financial Accounting.
+- **Enterprise ERP Complete Suite**: Includes HRMS plus Multi-Warehouse Inventory (FIFO/AVCO), Products/Catalog with QR labels, Purchasing (3-way match), Sales & CRM, MoR (EIMS) e-invoicing as an add-on, Offline POS checkout, and Double-Entry Financial Accounting.
 - **AI Intelligence Add-On**: Tiered AI capabilities: \`ai.help\` (contextual assistant), \`ai.documents\` (PDF/DOCX studio), \`ai.actions\` (autonomous execution), and \`ai.full\`.`,
         tags: ['pricing', 'trial', 'packages', 'billing'],
         is_published: true,

@@ -64,7 +64,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       appBar: AppBar(title: const Text('Invoices')),
       body: Column(
         children: [
-          if (auth.hasPermission('view_einvoicing')) const EinvoicingCertificateBanner(),
+          if (auth.isModuleSubscribed('einvoicing') && auth.hasPermission('view_einvoicing')) const EinvoicingCertificateBanner(),
           if (counts != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),

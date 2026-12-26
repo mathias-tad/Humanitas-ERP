@@ -340,11 +340,22 @@ describe('Invoices service', () => {
     expect(seen).toEqual(['posted']);
   });
 
+  it('tells the invoice page whether the tenant has E-invoicing and whether it is on now', async () => {
+    const detail = async (eims?: Record<string, unknown>) => {
+      const { service } = build(fakeConn(common(invoiceRow(), [LINE])), eims ? { eims } : {});
+      return service.get(admin, 'i1') as Promise<Record<string, unknown>>;
+    };
+    expect(await detail()).toMatchObject({ einvoicing_subscribed: false, einvoicing_active: false });
+    expect(await detail({ subscribed: jest.fn(async () => false), active: jest.fn(async () => ({})) })).toMatchObject({ einvoicing_subscribed: false, einvoicing_active: false });
+    expect(await detail({ subscribed: jest.fn(async () => true), active: jest.fn(async () => null) })).toMatchObject({ einvoicing_subscribed: true, einvoicing_active: false });
+    expect(await detail({ subscribed: jest.fn(async () => true), active: jest.fn(async () => ({ enabled: true })) })).toMatchObject({ einvoicing_subscribed: true, einvoicing_active: true });
+  });
+
   it('with e-invoicing, normal invoices post as ready without calling MoR; POS orders auto-send when enabled and roll back on refusal', async () => {
     // 1. Normal invoice posts as 'ready' and does not call registerNow
     const connNormal = fakeConn(common(invoiceRow({ source_model: 'sale_order' }), [LINE]));
     const readyNormal = { s: { company_id: 'c1', auto_send_pos: true }, c: {} };
-    const eimsNormal = { beforePost: jest.fn(async () => []), ready: jest.fn(async () => readyNormal), registerNow: jest.fn() };
+    const eimsNormal = { beforePost: jest.fn(async () => []), ready: jest.fn(async () => readyNormal), subscribed: jest.fn(async () => true), active: jest.fn(async () => readyNormal.s), registerNow: jest.fn() };
     const { service: svcNormal } = build(connNormal, { eims: eimsNormal });
     await svcNormal.post(admin, 'i1');
     expect(eimsNormal.beforePost).toHaveBeenCalled();
@@ -358,6 +369,8 @@ describe('Invoices service', () => {
     const eims = {
       beforePost: jest.fn(async () => []),
       ready: jest.fn(async () => ready),
+      subscribed: jest.fn(async () => true),
+      active: jest.fn(async () => ready.s),
       registerNow: jest.fn(async () => { throw new EimsRefusal('7014', 'MoR error 7014: Item code is invalid — A product has no MoR item code.'); }),
     };
     const { service, hooks, timeline } = build(conn, { eims });

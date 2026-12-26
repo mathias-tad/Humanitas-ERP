@@ -11,6 +11,7 @@ export const MODULE_ICON_FILES: Record<string, string> = {
   pos: 'pos',
   ecommerce: 'online_store',
   accounting: 'accounting',
+  einvoicing: 'eims',
   voip: 'voip_contact_center',
   delivery: 'delivery_logistics',
   fleet: 'fleet',

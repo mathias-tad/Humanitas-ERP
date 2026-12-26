@@ -35,6 +35,13 @@ describe('invoicing helpers', () => {
     expect(invoiceActions({ ...posted, amount_residual: '0', amount_paid: '1150' }, all)).toEqual(['credit', 'print']);
     expect(invoiceActions({ ...posted, document_type: 'CRE' }, all)).toEqual(['pay', 'draft', 'cancel', 'print']);
     expect(invoiceActions(posted, (p) => p === 'register_invoice_payments')).toEqual(['pay', 'print']);
+
+    // Posted before e-invoicing was switched on: it can be sent once e-invoicing is on, not before.
+    expect(invoiceActions({ ...posted, eims_status: 'not_required' }, all)).not.toContain('send');
+    expect(invoiceActions({ ...posted, eims_status: 'not_required', einvoicing_active: false }, all)).not.toContain('send');
+    expect(invoiceActions({ ...posted, eims_status: 'not_required', einvoicing_active: true }, all)).toContain('send');
+    expect(invoiceActions({ ...posted, eims_status: 'not_required', einvoicing_active: true }, (p) => p !== 'send_einvoices')).not.toContain('send');
+    expect(invoiceActions({ ...posted, state: 'draft', eims_status: 'not_required', einvoicing_active: true }, all)).not.toContain('send');
   });
 
   it('says when an invoice is due', () => {

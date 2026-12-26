@@ -10,6 +10,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { TenantMigrationService, TenantMigrationStatus } from './tenant-migration.service';
 import { installReturningRows } from '../../common/database/returning-rows';
+import { MODULE_FAMILIES } from '../../common/modules/module-manifest';
 
 // TypeORM entities (used by the tenant connection pool for type-safe queries in
 // modules that opt in to repository injection via getTenantConnection())
@@ -188,6 +189,51 @@ export class DatabaseService implements OnModuleDestroy, OnApplicationBootstrap 
 
     this.initializingConnections.set(databaseName, initPromise);
     return initPromise;
+  }
+
+  /**
+   * Whether a tenant (by its database) has a module, by the same rules as ModuleSubscriptionGuard:
+   * the master tenant's enabled_features when set ('*' = everything; a base module is on when a
+   * module built on it is), else the tenant's tenant_modules. No configuration means no add-on
+   * module (only the default core ones, see tenantHasHrms).
+   */
+  async tenantHasModule(databaseName: string, key: string, connection?: { query(sql: string, params?: unknown[]): Promise<any> }): Promise<boolean> {
+    const k = key.toLowerCase();
+    const family = [k, ...(MODULE_FAMILIES[k] ?? [])];
+    const rows = await this.masterDataSource.query(`SELECT enabled_features FROM tenants WHERE database_name = $1 LIMIT 1`, [databaseName]);
+    const raw = rows?.[0]?.enabled_features;
+    const feats: string[] = (Array.isArray(raw) ? raw : String(raw ?? '').split(','))
+      .map((f: unknown) => String(f).toLowerCase().trim())
+      .filter(Boolean);
+    if (feats.length > 0) return feats.includes('*') || family.some((f) => feats.includes(f));
+    const conn = connection ?? (await this.getTenantConnection(databaseName));
+    const mods: Array<{ module_key: string; is_active: boolean }> = await conn.query(`SELECT module_key, is_active FROM tenant_modules`).catch(() => []);
+    return (mods ?? []).some((m) => m.is_active && family.includes(String(m.module_key).toLowerCase()));
+  }
+
+  /**
+   * Adds a module to a tenant's subscription (master enabled_features when the tenant uses it; the
+   * tenant's tenant_modules otherwise). Used once, to keep e-invoicing on for tenants that set it up
+   * before it became its own module. Idempotent.
+   */
+  async grantTenantModule(databaseName: string, key: string, connection: { query(sql: string, params?: unknown[]): Promise<any> }): Promise<'master' | 'tenant' | 'already' | 'skipped'> {
+    if (await this.tenantHasModule(databaseName, key, connection)) return 'already';
+    const rows = await this.masterDataSource.query(`SELECT id, enabled_features FROM tenants WHERE database_name = $1 LIMIT 1`, [databaseName]);
+    const raw = rows?.[0]?.enabled_features;
+    const feats: string[] = (Array.isArray(raw) ? raw : String(raw ?? '').split(',')).map((f: unknown) => String(f).trim()).filter(Boolean);
+    if (rows?.[0] && feats.length > 0) {
+      await this.masterDataSource.query(`UPDATE tenants SET enabled_features = $1 WHERE id = $2`, [[...feats, key].join(','), rows[0].id]);
+      return 'master';
+    }
+    // An empty tenant_modules means "the default core modules": one row would switch every other
+    // module off, so nothing is added there (such a tenant has no Invoicing to begin with).
+    const [{ n }] = await connection.query(`SELECT count(*)::int AS n FROM tenant_modules`).catch(() => [{ n: 0 }]);
+    if (!n) return 'skipped';
+    await connection.query(
+      `INSERT INTO tenant_modules (module_key, is_active) SELECT $1::varchar, true WHERE NOT EXISTS (SELECT 1 FROM tenant_modules WHERE module_key = $1::varchar)`, [key],
+    );
+    await connection.query(`UPDATE tenant_modules SET is_active = true WHERE module_key = $1`, [key]);
+    return 'tenant';
   }
 
   /**

@@ -33,7 +33,15 @@ function buyerRows(i: InvoiceDetail): [string, string | null | undefined][] {
   ];
 }
 
-function Irn({ label, irn, system, internal, qr }: { label: string; irn: string | null; system: string | null; internal: string; qr: string | null }) {
+/**
+ * The MoR block: IRN / RRN, system number and QR. Without e-invoicing (the tenant has no EIMS
+ * module) a document with no IRN shows only its own number: it is not called "not valid".
+ * A registered document keeps its IRN and QR whatever is subscribed now.
+ */
+function Irn({ label, irn, system, internal, qr, einvoicing = true }: { label: string; irn: string | null; system: string | null; internal: string; qr: string | null; einvoicing?: boolean }) {
+  if (!irn && !einvoicing) {
+    return <div style={{ margin: '4px 0 8px' }}><b>Internal Ref.:</b> {internal}</div>;
+  }
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 30mm', alignItems: 'center', gap: 8, margin: '4px 0 8px' }}>
       <div>
@@ -73,7 +81,7 @@ export function MorInvoice({ data, printedAt = new Date() }: { data: InvoicePrin
           ['ቀን / Date (ኢት)', `${ethiopianNumeric(localIso(posted))} ዓ/ም`],
           ['ሰዓት / Time', time(posted)],
         ]} />
-      <Irn label="IRN" irn={i.irn} system={i.eims_system_number ?? i.seller.system_number} internal={i.name ?? 'Draft'} qr={i.irn ? (i.eims_signed_qr || i.irn) : null} />
+      <Irn label="IRN" irn={i.irn} system={i.eims_system_number ?? i.seller.system_number} internal={i.name ?? 'Draft'} qr={i.irn ? (i.eims_signed_qr || i.irn) : null} einvoicing={i.seller.einvoicing !== false} />
       {i.related_irn && <div style={{ marginTop: -4, marginBottom: 6 }}><b>Related IRN:</b> <span style={{ fontFamily: 'monospace' }}>{i.related_irn}</span></div>}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
         <Party role="from" name={na(i.seller.legal_name)} rows={sellerRows(i.seller)} />
@@ -147,7 +155,7 @@ export function MorReceipt({ data, printedAt = new Date() }: { data: PaymentPrin
           ['ቀን / Date (ኢት)', `${ethiopianNumeric(localIso(at))} ዓ/ም`],
           ['ሰዓት / Time', time(at)],
         ]} />
-      <Irn label="Receipt RRN" irn={p.rrn} system={i.eims_system_number ?? seller.system_number} internal={p.name} qr={p.rrn} />
+      <Irn label="Receipt RRN" irn={p.rrn} system={i.eims_system_number ?? seller.system_number} internal={p.name} qr={p.rrn} einvoicing={seller.einvoicing !== false} />
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
         <Party role="from" name={na(seller.legal_name)} rows={sellerRows(seller)} />
         <Party role="to" name={na(i.customer_name)} rows={buyerRows(i)} />
@@ -160,7 +168,7 @@ export function MorReceipt({ data, printedAt = new Date() }: { data: PaymentPrin
         <tbody>
           <tr>
             <td>1</td>
-            <td style={{ fontFamily: 'monospace', fontSize: 8.5 }}>{i.irn ?? <span style={{ color: '#c00', fontFamily: 'inherit', fontWeight: 700 }}>NOT REGISTERED WITH MoR</span>}</td>
+            <td style={{ fontFamily: 'monospace', fontSize: 8.5 }}>{i.irn ?? (seller.einvoicing === false ? <span style={{ fontFamily: 'inherit' }}>{i.name}</span> : <span style={{ color: '#c00', fontFamily: 'inherit', fontWeight: 700 }}>NOT REGISTERED WITH MoR</span>)}</td>
             <td className="num">{money(total)} Br</td>
             <td className="num">{money(p.previously_paid)} Br</td>
             <td className="num">{money(p.remaining_amount)} Br</td>

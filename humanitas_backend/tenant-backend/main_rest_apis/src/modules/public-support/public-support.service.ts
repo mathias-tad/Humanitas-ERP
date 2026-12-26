@@ -68,12 +68,12 @@ const BUILTIN_PLATFORM_KNOWLEDGE = [
   },
   {
     category: 'erp_core',
-    title: 'Sales, CRM & ZATCA Phase 2 E-Invoicing (ERP Only)',
+    title: 'Sales, CRM & MoR E-Invoicing (ERP Only)',
     content: `Enterprise Sales & E-Invoicing:
 - **Sales Lifecycle**: Lead tracking, quotations, sales orders, delivery notes, and customer invoices.
-- **ZATCA Compliance**: Phase 2 e-invoicing with cryptographic signatures, QR code generation, and UBL 2.1 XML compliance.
+- **MoR E-Invoicing (EIMS)**: an add-on module that registers invoices, credit/debit notes, receipts and withholding certificates with Ethiopia's Ministry of Revenue: signed requests, the IRN and MoR's QR on every print, a WORM queue when MoR does not answer, and INSA certificates.
 - **Point of Sale (POS)**: Fast retail checkout with offline caching, cash drawer management, and thermal printing.`,
-    tags: ['sales', 'crm', 'invoicing', 'zatca', 'pos', 'erp'],
+    tags: ['sales', 'crm', 'invoicing', 'eims', 'mor', 'e-invoicing', 'pos', 'erp'],
   },
   {
     category: 'erp_core',
@@ -190,7 +190,7 @@ You can ask me about:
 - 👥 **HRMS & Payroll**: Biometrics, shifts, leave, candidate ATS, Python payroll
 - 📦 **Inventory & Warehouse**: Multi-warehouse quant, FIFO/AVCO costing, stock alerts
 - 🛒 **Purchasing & Vendors**: RFQs, purchase orders, 3-way matching
-- 💼 **Sales & CRM**: Leads, quotations, delivery notes, ZATCA e-invoicing
+- 💼 **Sales & CRM**: Leads, quotations, delivery notes, invoices; MoR (EIMS) e-invoicing as an add-on
 - 💳 **Point of Sale (POS)**: Offline POS checkout, barcode scanning, thermal receipts
 - 📊 **Financial Accounting**: General ledger, balance sheet, trial balance, P&L
 - ⚡ **AI Copilots & Actions**: Autonomous actions, document generation
@@ -227,7 +227,7 @@ I am the enterprise AI copilot for **Humanitas Cloud ERP**.
 1. **HRMS & Payroll**: Biometric punching, overnight shifts, leave, candidate recruitment, Python payroll calculations.
 2. **Multi-Warehouse Inventory**: Stock quants, batch & serial tracking, FIFO/AVCO valuation, barcode lookup.
 3. **Purchasing & Vendor Management**: RFQs, purchase orders, goods receipts, 3-way matching.
-4. **Sales, CRM & E-Invoicing**: Leads, quotes, invoices, ZATCA phase 2 compliance.
+4. **Sales, CRM & E-Invoicing**: Leads, quotes, invoices; MoR (EIMS) e-invoicing as an add-on module.
 5. **Point of Sale (POS)**: Offline-capable retail POS, session cash drawer, barcode scanning, thermal printing.
 6. **Double-Entry Financial Accounting**: Chart of accounts, journal entries, trial balance, balance sheet, P&L.
 7. **AI Platform Copilots**: Autonomous actions, document studio, knowledge RAG.
@@ -243,7 +243,7 @@ Ask me any question or ask for help with any specific module!`,
       const erpKeywords = [
         'erp', 'inventory', 'warehouse', 'products', 'product catalog',
         'purchasing', 'vendor', 'vendors', 'sales', 'quotation', 'pos',
-        'point of sale', 'accounting', 'general ledger', 'fifo', 'avco', 'zatca'
+        'point of sale', 'accounting', 'general ledger', 'fifo', 'avco', 'eims', 'e-invoicing'
       ];
       const mentionsErp = erpKeywords.some(kw => lowerMessage.includes(kw));
 
@@ -251,7 +251,7 @@ Ask me any question or ask for help with any specific module!`,
         return {
           reply: `**Humanitas** is exclusively dedicated to **Human Capital Management (HRMS)** and **Project Management (PMS)**.
 
-For full enterprise ERP business capabilities — including **Products & QR Catalog**, **Multi-Warehouse Inventory (FIFO/AVCO)**, **Purchasing & 3-Way Match**, **Sales & CRM Invoicing (ZATCA compliant)**, **Offline Point of Sale (POS)**, and **Double-Entry Financial Accounting** — please visit **Humanitas ERP**:
+For full enterprise ERP business capabilities — including **Products & QR Catalog**, **Multi-Warehouse Inventory (FIFO/AVCO)**, **Purchasing & 3-Way Match**, **Sales & CRM Invoicing (MoR EIMS e-invoicing add-on)**, **Offline Point of Sale (POS)**, and **Double-Entry Financial Accounting** — please visit **Humanitas ERP**:
 
 🌐 **Platform URL**: [humanitas-erp.ziontech.tech](https://humanitas-erp.ziontech.tech)
 🔗 **Direct Link**: https://humanitas-erp.ziontech.tech

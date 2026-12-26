@@ -108,4 +108,17 @@ void main() {
     expect(morQrImageBytes('data:text/html;base64,PGI+'), isNull);
     expect(morQrImageBytes(null), isNull);
   });
+
+  test('an invoice posted before e-invoicing was on can be sent to MoR once it is on', () {
+    Map<String, dynamic> j(String status, {bool? active}) => {
+          'id': 'i1', 'name': 'INV/2026/00001', 'state': 'posted', 'eims_status': status,
+          if (active != null) 'einvoicing_active': active,
+        };
+    expect(InvoiceDetail.fromJson(j('not_required')).canSendEinvoice, isFalse);
+    expect(InvoiceDetail.fromJson(j('not_required', active: false)).canSendEinvoice, isFalse);
+    expect(InvoiceDetail.fromJson(j('not_required', active: true)).canSendEinvoice, isTrue);
+    expect(InvoiceDetail.fromJson({...j('not_required', active: true), 'irn': 'abc'}).canSendEinvoice, isFalse);
+    expect(InvoiceDetail.fromJson(j('ready')).canSendEinvoice, isTrue);
+    expect(InvoiceDetail.fromJson({...j('not_required', active: true), 'state': 'draft'}).canSendEinvoice, isFalse);
+  });
 }

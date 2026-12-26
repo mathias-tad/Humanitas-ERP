@@ -188,7 +188,7 @@ export class CustomerStoreCreditController {
 
 /** E-invoicing with MoR: onboarding, credentials, the queue and the audit log (featureslist §39). */
 @Controller('invoicing/e-invoicing')
-@RequireModule('invoicing')
+@RequireModule('einvoicing')
 @UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
 export class EimsController {
   constructor(private readonly eims: EimsService) {}

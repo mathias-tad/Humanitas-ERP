@@ -33,6 +33,8 @@ export const MODULE_MANIFEST: ModuleManifestEntry[] = [
   { key: 'purchasing', label: 'Purchasing', depends: ['products', 'contacts'] },
   { key: 'pos', label: 'Point of Sale', depends: ['products', 'contacts'] },
   { key: 'accounting', label: 'Accounting', depends: ['contacts', 'invoicing'] },
+  // E-invoicing with MoR (EIMS): an add-on to Invoicing, so it reaches Sales, POS and Accounting at once.
+  { key: 'einvoicing', label: 'E-invoicing (MoR EIMS)', depends: ['invoicing'] },
   { key: 'ecommerce', label: 'Online Store', depends: ['products', 'contacts'] },
   { key: 'delivery', label: 'Delivery', depends: ['contacts'] },
   { key: 'fleet', label: 'Fleet Management', depends: ['contacts'] },

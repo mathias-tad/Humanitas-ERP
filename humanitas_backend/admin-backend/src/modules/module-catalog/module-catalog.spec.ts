@@ -105,3 +105,15 @@ describe('resolveTenantFeatures', () => {
     expect(() => resolveTenantFeatures(['inventory'], ['products', 'inventory'])).toThrow(/required by Inventory/);
   });
 });
+
+describe('E-invoicing (MoR EIMS) module', () => {
+  const m = MODULES.find((x) => x.key === 'einvoicing');
+  it('is its own available finance module that needs nothing else', () => {
+    expect(m).toMatchObject({ category: 'finance', status: 'available', depends: [] });
+    expect(resolveModules(['einvoicing']).features).toEqual(['einvoicing']);
+  });
+  it('is not part of Sales, POS or Accounting', () => {
+    for (const k of ['sales', 'pos', 'accounting']) expect(resolveModules([k]).features).not.toContain('einvoicing');
+    expect(MODULES.find((x) => x.key === 'sales')!.description).not.toMatch(/and e-invoicing\./);
+  });
+});

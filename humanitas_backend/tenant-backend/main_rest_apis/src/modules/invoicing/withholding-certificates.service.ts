@@ -122,7 +122,8 @@ export class WithholdingCertificatesService {
     const [bill] = cert.vendor_bill_id
       ? await conn.query(`SELECT id, name, vendor_reference, amount_total, amount_withholding FROM vendor_bills WHERE id = $1`, [cert.vendor_bill_id])
       : [];
-    return { ...cert, bill: bill ?? null };
+    // Sending to MoR needs the E-invoicing module; without it the certificate is kept here only.
+    return { ...cert, bill: bill ?? null, einvoicing_subscribed: await this.eims.subscribed(conn) };
   }
 
   // ── Create ────────────────────────────────────────────────────────────────────

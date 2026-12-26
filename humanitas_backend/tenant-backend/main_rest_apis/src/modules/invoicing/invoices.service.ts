@@ -373,6 +373,8 @@ export class InvoicesService {
     return {
       data: (data as Row[]).map((r) => ({ ...r, days_overdue: r.state === 'posted' && ['not_paid', 'partial'].includes(r.payment_state) ? daysOverdue(r.due_date, day) : 0 })),
       meta: { page, limit, total }, counts,
+      // The list offers the MoR tab and bulk sending only with the E-invoicing module.
+      einvoicing_subscribed: this.eims ? await this.eims.subscribed(conn) : false,
     };
   }
 
@@ -416,8 +418,13 @@ export class InvoicesService {
     );
     const day = today();
     const open = inv.state === 'posted' && ['not_paid', 'partial'].includes(inv.payment_state);
+    // Whether the tenant has the E-invoicing module, and whether it is on for this company now
+    // (switched on, onboarding locked): the page offers "Send to MoR" or says why it cannot.
+    const einvoicingSubscribed = this.eims ? await this.eims.subscribed(conn) : false;
+    const einvoicingActive = einvoicingSubscribed && this.eims ? !!(await this.eims.active(conn, inv.company_id ?? null)) : false;
     return {
       ...inv, ...(extra ?? {}), lines, payments, credit_notes: notes,
+      einvoicing_subscribed: einvoicingSubscribed, einvoicing_active: einvoicingActive,
       state_label: STATE_LABELS[inv.state as InvoiceState], document_label: DOCUMENT_LABELS[inv.document_type as DocumentType],
       payment_state_label: PAYMENT_STATE_LABELS[inv.payment_state as PaymentState],
       payment_term: paymentTerm(dayText(inv.invoice_date ?? day), inv.due_date ? dayText(inv.due_date) : null),
@@ -1039,7 +1046,7 @@ export class InvoicesService {
       phone: s?.seller_phone ?? c?.phone ?? null,
       email: s?.seller_email ?? c?.email ?? null,
       system_number: s?.system_number ?? null,
-      einvoicing: !!(s?.enabled && s?.onboarding_state === 'locked'),
+      einvoicing: !!(s?.enabled && s?.onboarding_state === 'locked') && (this.eims ? await this.eims.subscribed(conn) : false),
       logo_url: c?.logo_url ?? null,
     };
   }

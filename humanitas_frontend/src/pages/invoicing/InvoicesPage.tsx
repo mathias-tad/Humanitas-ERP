@@ -71,7 +71,9 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
   const counts = useInvoiceCounts();
   const bulkSend = useSendEinvoiceBulk();
   const today = todayIso();
-  const canSend = hasPermission('send_einvoices');
+  // MoR sending (the tab, the banner, bulk send) only with the E-invoicing module.
+  const morOn = counts.data?.einvoicing_subscribed === true;
+  const canSend = morOn && hasPermission('send_einvoices');
   const sendableRows = list.rows.filter((r) => r.state === 'posted' && (r.eims_status === 'ready' || r.eims_status === 'refused'));
   const toggleRow = (id: string) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const toggleAll = () => {
@@ -102,7 +104,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
     <div className="space-y-4 p-6">
       <PageHeader
         title={tab === 'credit_notes' ? 'Credit Notes' : 'Invoices'}
-        description="Customer invoices and credit notes. Posting numbers them; with e-invoicing they are registered with MoR and cannot change afterwards."
+        description={morOn ? 'Customer invoices and credit notes. Posting numbers them; with e-invoicing they are registered with MoR and cannot change afterwards.' : 'Customer invoices and credit notes. Posting numbers them; a posted invoice is corrected with a credit note.'}
         actions={(
           <div className="flex gap-2">
             {canSend && selected.length > 0 && (
@@ -140,7 +142,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
         </div>
       )}
 
-      {(counts.data?.waiting_mor ?? 0) > 0 && tab !== 'waiting_mor' && (
+      {morOn && (counts.data?.waiting_mor ?? 0) > 0 && tab !== 'waiting_mor' && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
           <span>
             <b>{counts.data?.waiting_mor}</b> document{counts.data?.waiting_mor === 1 ? ' is' : 's are'} posted but not sent to MoR.
@@ -160,7 +162,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
             <TabsTrigger value="to_pay">To pay{counts.data ? ` (${counts.data.to_pay})` : ''}</TabsTrigger>
             <TabsTrigger value="overdue">Overdue{counts.data ? ` (${counts.data.overdue})` : ''}</TabsTrigger>
             <TabsTrigger value="drafts">Drafts{counts.data ? ` (${counts.data.drafts})` : ''}</TabsTrigger>
-            <TabsTrigger value="waiting_mor">Waiting for MoR{counts.data?.waiting_mor ? ` (${counts.data.waiting_mor})` : ''}</TabsTrigger>
+            {morOn && <TabsTrigger value="waiting_mor">Waiting for MoR{counts.data?.waiting_mor ? ` (${counts.data.waiting_mor})` : ''}</TabsTrigger>}
             <TabsTrigger value="credit_notes">Credit notes</TabsTrigger>
             <TabsTrigger value="all">All</TabsTrigger>
           </TabsList>

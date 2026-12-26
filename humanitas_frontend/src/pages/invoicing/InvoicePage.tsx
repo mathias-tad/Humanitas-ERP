@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, Heading, Loader2, Plus, Printer, ReceiptText, RefreshCw, RotateCcw, Save, Send, Share2, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, Heading, Info, Loader2, Plus, Printer, ReceiptText, RefreshCw, RotateCcw, Save, Send, Share2, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
 import { MorQr } from '@/components/invoicing/MorQr';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -251,6 +251,15 @@ export default function InvoicePage() {
           <span><b>Not posted.</b> {morError} Nothing was sent to the WORM queue; fix it and post again.</span>
         </div>
       )}
+      {inv && inv.state === 'posted' && inv.eims_status === 'not_required' && !inv.irn && inv.einvoicing_subscribed && !inv.einvoicing_active && (
+        <div className="flex items-start gap-2 rounded-md border px-3 py-2 text-sm text-muted-foreground">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            <b>Not sent to MoR:</b> e-invoicing is not switched on for this company.
+            {hasPermission('view_einvoicing') && <> <Link className="text-primary hover:underline" to="/settings/e-invoicing">Open E-invoicing settings</Link> (lock onboarding, then switch it on).</>}
+          </span>
+        </div>
+      )}
       {inv?.eims_error_message && inv.eims_status === 'queued' && (
         <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-foreground">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span><b>In the WORM queue</b> (MoR did not answer). {inv.eims_error_message}</span>
@@ -460,8 +469,8 @@ export default function InvoicePage() {
                       <span className="tabular-nums">{money(p.amount)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span>{new Date(`${dateOnly(p.payment_date)}T00:00:00`).toLocaleDateString()} · {PAYMENT_MODE_LABELS[p.payment_mode] ?? p.payment_mode}{p.transaction_number ? ` · ${p.transaction_number}` : ''}{p.rrn ? ` · RRN ${p.rrn}` : ''}</span>
-                      <span className="flex items-center">
+                      <span className="min-w-0 break-words">{new Date(`${dateOnly(p.payment_date)}T00:00:00`).toLocaleDateString()} · {PAYMENT_MODE_LABELS[p.payment_mode] ?? p.payment_mode}{p.transaction_number ? ` · ${p.transaction_number}` : ''}</span>
+                      <span className="flex shrink-0 items-center">
                       {p.state === 'posted' && !!inv.irn && (p.eims_status === 'ready' || p.eims_status === 'refused' || p.eims_status === 'failed') && p.payment_mode !== 'Store Credit' && hasPermission('send_einvoices') && (
                         <Button variant="ghost" size="icon-sm" disabled={sendPay.isPending}
                           aria-label={`Send receipt ${p.name} to MoR`} title={`Send receipt ${p.name} to MoR`}
@@ -479,6 +488,8 @@ export default function InvoicePage() {
                       )}
                       </span>
                     </div>
+                    {/* MoR's RRN is 64 characters: on its own line, wrapped, so the buttons stay in the card. */}
+                    {p.rrn && <p className="text-xs text-muted-foreground"><span className="font-medium">RRN</span> <span className="break-all font-mono">{p.rrn}</span></p>}
                     {p.state === 'cancelled' && p.cancel_reason && <p className="text-xs">Cancelled: {p.cancel_reason}</p>}
                     {p.eims_status === 'ready' && <p className="text-xs text-primary">Receipt ready to send to MoR</p>}
                     {p.eims_status === 'pending' && <p className="text-xs text-warning-foreground">Receipt waiting for MoR</p>}

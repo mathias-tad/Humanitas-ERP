@@ -833,7 +833,7 @@ function AppRoutes() {
         <Route path="/invoicing/withholding-certificates" element={<PermissionRoute module="invoicing" permission="view_withholding_certificates"><WithholdingCertificatesPage /></PermissionRoute>} />
         <Route path="/invoicing/withholding-certificates/new" element={<PermissionRoute module="invoicing" permission="create_withholding_certificates"><WithholdingCertificatePage /></PermissionRoute>} />
         <Route path="/invoicing/withholding-certificates/:id" element={<PermissionRoute module="invoicing" permission="view_withholding_certificates"><WithholdingCertificatePage /></PermissionRoute>} />
-        <Route path="/settings/e-invoicing" element={<PermissionRoute module="invoicing" permission="view_einvoicing"><EInvoicingSettingsPage /></PermissionRoute>} />
+        <Route path="/settings/e-invoicing" element={<PermissionRoute module="einvoicing" permission="view_einvoicing"><EInvoicingSettingsPage /></PermissionRoute>} />
         <Route path="/settings/sms" element={<PermissionRoute permission="view_general_settings"><SmsSettingsPage /></PermissionRoute>} />
         <Route path="/settings/customer-messages" element={<PermissionRoute module="invoicing" permission="view_invoicing_settings"><CustomerMessagesPage /></PermissionRoute>} />
 
@@ -879,7 +879,7 @@ function AppRoutes() {
         <Route path="/accounting/tax-declarations" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><TaxDeclarationsPage /></PermissionRoute>} />
         <Route path="/accounting/receivables" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><ReceivablesPage /></PermissionRoute>} />
         <Route path="/accounting/cash" element={<PermissionRoute module="accounting" permission="view_accounting"><CashTransfersPage /></PermissionRoute>} />
-        <Route path="/accounting/e-invoicing-log" element={<PermissionRoute module="invoicing" permission="view_einvoicing_audit"><EInvoicingLogPage /></PermissionRoute>} />
+        <Route path="/accounting/e-invoicing-log" element={<PermissionRoute module="einvoicing" permission="view_einvoicing_audit"><EInvoicingLogPage /></PermissionRoute>} />
         <Route path="/accounting/statements/:partnerId" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><PartnerStatementPage /></PermissionRoute>} />
         <Route path="/accounting/assets" element={<PermissionRoute module="accounting" permission="view_accounting"><FixedAssetsPage /></PermissionRoute>} />
         <Route path="/accounting/assets/:id" element={<PermissionRoute module="accounting" permission="view_accounting"><FixedAssetPage /></PermissionRoute>} />

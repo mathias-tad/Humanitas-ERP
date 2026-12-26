@@ -44,6 +44,8 @@ export interface CertRow {
 }
 
 export interface CertDetail extends CertRow {
+  /** The tenant has the E-invoicing (MoR EIMS) module (sending to MoR needs it). */
+  einvoicing_subscribed?: boolean;
   bill_payment_id: string | null;
   vendor_vat_number: string | null;
   vendor_region: string | null;
@@ -202,19 +204,20 @@ export function useCancelCert() {
 }
 
 /** Actions available for a certificate given its state and the user's permissions. */
-export function certActions(cert: Pick<CertDetail, 'state' | 'eims_status' | 'rrn'>, can: (p: string) => boolean): string[] {
+export function certActions(cert: Pick<CertDetail, 'state' | 'eims_status' | 'rrn'> & Partial<Pick<CertDetail, 'einvoicing_subscribed'>>, can: (p: string) => boolean): string[] {
   const out: string[] = [];
+  const mor = cert.einvoicing_subscribed !== false;
   if (cert.state === 'draft') {
     if (can('edit_withholding_certificates')) out.push('edit');
     if (can('confirm_withholding_certificates')) out.push('confirm');
     if (can('delete_withholding_certificates')) out.push('delete');
   }
   if (cert.state === 'confirmed' && !cert.rrn) {
-    if (can('send_withholding_certificates')) out.push('send');
+    if (mor && can('send_withholding_certificates')) out.push('send');
     if (can('cancel_withholding_certificates')) out.push('cancel');
   }
   if (cert.state === 'sent' && !cert.rrn) {
-    if (['refused', 'failed', 'queued'].includes(cert.eims_status) && can('send_withholding_certificates')) out.push('retry');
+    if (mor && ['refused', 'failed', 'queued'].includes(cert.eims_status) && can('send_withholding_certificates')) out.push('retry');
     if (can('cancel_withholding_certificates')) out.push('cancel');
   }
   return out;

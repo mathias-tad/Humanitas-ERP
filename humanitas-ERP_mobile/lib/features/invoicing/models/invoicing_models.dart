@@ -375,6 +375,8 @@ class InvoiceDetail {
   final String? irn;
   final String? eimsStatus;
   final String? eimsSignedQr;
+  /// E-invoicing is on for this company now (the module, switched on, onboarding locked).
+  final bool einvoicingActive;
   final String? eimsErrorMessage;
   final int? invoiceCounter;
   final DateTime? postedAt;
@@ -414,6 +416,7 @@ class InvoiceDetail {
     this.irn,
     this.eimsStatus,
     this.eimsSignedQr,
+    this.einvoicingActive = false,
     this.eimsErrorMessage,
     this.invoiceCounter,
     this.postedAt,
@@ -456,6 +459,7 @@ class InvoiceDetail {
       irn: _s(j['irn']) ?? row.irn,
       eimsStatus: _s(j['eims_status']) ?? row.eimsStatus,
       eimsSignedQr: _s(j['eims_signed_qr']),
+      einvoicingActive: j['einvoicing_active'] == true,
       eimsErrorMessage: _s(j['eims_error_message']),
       invoiceCounter: j['invoice_counter'] != null ? _i(j['invoice_counter']) : null,
       postedAt: DateTime.tryParse(j['posted_at']?.toString() ?? ''),
@@ -487,7 +491,10 @@ class InvoiceDetail {
     return hasIrn ? irn : null;
   }
   bool get canRetryEinvoice => eimsStatus == 'failed' || eimsStatus == 'queued';
-  bool get canSendEinvoice => row.state == 'posted' && (eimsStatus == 'ready' || eimsStatus == 'refused');
+  /// Ready or refused; or posted before e-invoicing was switched on, once it is on.
+  bool get canSendEinvoice =>
+      row.state == 'posted' &&
+      (eimsStatus == 'ready' || eimsStatus == 'refused' || (eimsStatus == 'not_required' && einvoicingActive && !hasIrn));
 }
 
 /// The seller block on printed documents now lives in the shared platform (core/printing), so

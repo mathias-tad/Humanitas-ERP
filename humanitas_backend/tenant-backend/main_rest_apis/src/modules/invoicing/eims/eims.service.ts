@@ -107,8 +107,59 @@ export class EimsService {
     return rows[0] ?? null;
   }
 
-  /** E-invoicing is on for a company once it is enabled and onboarding is locked. */
+  private readonly subscriptions = new Map<string, { at: number; on: boolean }>();
+
+  /**
+   * Whether the tenant has the E-invoicing module (an add-on to Invoicing). Read from the tenant of
+   * the connection, cached for a minute; when the subscription cannot be read, the last answer
+   * holds (or on), so a passing master-database hiccup never stops legal documents.
+   */
+  async subscribed(conn: Queryable): Promise<boolean> {
+    const c = conn as unknown as { options?: { database?: string }; connection?: { options?: { database?: string } } };
+    const db = c?.options?.database ?? c?.connection?.options?.database ?? null;
+    if (!db || !this.databaseService?.tenantHasModule) return true;
+    const hit = this.subscriptions.get(db);
+    if (hit && Date.now() - hit.at < 60_000) return hit.on;
+    try {
+      const on = await this.databaseService.tenantHasModule(db, 'einvoicing');
+      this.subscriptions.set(db, { at: Date.now(), on });
+      return on;
+    } catch (e) {
+      this.logger.warn(`E-invoicing subscription of ${db} not read: ${(e as Error).message}`);
+      return hit?.on ?? true;
+    }
+  }
+
+  /** Whether a tenant (by database) has the E-invoicing module; true when it cannot be read. */
+  async tenantSubscribed(databaseName: string): Promise<boolean> {
+    if (!this.databaseService?.tenantHasModule) return true;
+    return this.databaseService.tenantHasModule(databaseName, 'einvoicing').catch(() => true);
+  }
+
+  /**
+   * E-invoicing became its own module: a tenant that had already set it up (switched on, onboarding
+   * locked, or a seller TIN entered) gets the module once. Every settings row is then marked, so a
+   * later removal by the platform admin stays removed. Returns what happened ('done' when already handled).
+   */
+  async keepModuleForEarlyUsers(databaseName: string): Promise<'master' | 'tenant' | 'already' | 'skipped' | 'unused' | 'done'> {
+    const conn = await this.databaseService.getTenantConnection(databaseName);
+    const rows: { used: boolean }[] = await conn.query(
+      `SELECT bool_or(enabled OR onboarding_state = 'locked' OR seller_tin IS NOT NULL) AS used
+         FROM eims_settings WHERE module_granted_at IS NULL HAVING count(*) > 0`,
+    );
+    if (!rows.length) return 'done';
+    const out = rows[0].used ? await this.databaseService.grantTenantModule(databaseName, 'einvoicing', conn) : 'unused';
+    await conn.query(`UPDATE eims_settings SET module_granted_at = now() WHERE module_granted_at IS NULL`);
+    this.subscriptions.clear();
+    return out;
+  }
+
+  /**
+   * E-invoicing is on for a company once the tenant has the E-invoicing module, it is enabled and
+   * onboarding is locked. Without the module nothing goes to MoR: invoices post as plain invoices.
+   */
   async active(conn: Queryable, companyId: string | null): Promise<Row | null> {
+    if (!(await this.subscribed(conn))) return null;
     const s = await this.settingsRow(conn, companyId);
     return s && s.enabled && s.onboarding_state === 'locked' ? s : null;
   }

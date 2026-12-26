@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 70 | 37 | 33 | 53% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 73 | 40 | 33 | 55% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1595** | **893** | **702** | **56%** |
+| **TOTAL** | **1598** | **896** | **702** | **56%** |
 
 ---
 
@@ -1845,7 +1845,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 
 ## 39. 🧾 Ethiopian MoR E-Invoicing (EIMS) Compliance (`/settings/e-invoicing`)
 
-> Registration of every invoice, memo and receipt with the Ministry of Revenues (sent by a user with Send to MoR; only Point of Sale may send automatically, when switched on), built to pass MoR accreditation (Directive No. 1142) and the INSA cybersecurity audit. Shared by Sales, POS, Invoicing, Online Store and Accounting. Design reference: `docs/eims/EIMS_REFERENCE.md` (AGENTS.md rule 28).
+> Registration of every invoice, memo and receipt with the Ministry of Revenues (sent by a user with Send to MoR; only Point of Sale may send automatically, when switched on), built to pass MoR accreditation (Directive No. 1142) and the INSA cybersecurity audit. Its own module, E-invoicing (MoR EIMS), on top of Invoicing: Sales, POS, Online Store and Accounting work without it, and register with MoR as soon as it is added. Design reference: `docs/eims/EIMS_REFERENCE.md` (AGENTS.md rule 28).
 
 - [ ] **Master Data & Catalog Fields**:
   - [x] MoR master data code lists (units, tax codes, withholding codes, transaction and document types, cancellation reasons, currencies, regions, source types, payment modes, business sizes) stored as data so MoR additions need no code change.
@@ -1907,6 +1907,9 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Payloads match MoR's EIMS Core API collection: sales receipt with ReceiptType, Invoices[] and TransactionDetails, receipt payment modes and source system types within MoR's lists, withholding receipt with InvoiceDetail, cancel with Remark, TIN and SYSTEM_NUMBER headers; MoR's error lists (rule, schema and receipt errors) shown in full.
   - [x] Certificate and key files uploaded (.pem/.crt/.key) instead of pasted; the wrong file (a key for a certificate, a CSR for a key) is refused.
   - [x] E-invoicing settings and log in the Accounting menu; Accounting includes Invoicing (customer invoices, credit notes, vendor bills, payment batches and withholding in the Accounting menu).
+  - [x] E-invoicing is its own module (einvoicing, depends on Invoicing) in the platform catalog: without it nothing goes to MoR, the E-invoicing menus, the Waiting for MoR tab, bulk sending and the withholding Send to MoR are hidden, and prints show only the internal reference. Tenants that had already set e-invoicing up keep it (granted once; a later removal by the admin stays removed).
+  - [x] An invoice posted before e-invoicing was switched on can be sent to MoR once it is on (Send to MoR on the invoice, web and mobile); while it is off the invoice says why, with a link to the settings.
+  - [x] MoR's signed QR (a PNG) is shown and printed as MoR drew it (invoice page, print, public link, POS receipt, withholding certificate, mobile and its PDF); the IRN's QR only when MoR sent no image.
   - [ ] Customer Payments list in Accounting (every payment across invoices; register a payment without opening the invoice first).
   - [ ] Export for MoR auditors and the legal retention period.
   - [ ] E-invoice register (IRN, status, QR), daily summary, and X/Z-style reports per source system.

@@ -239,7 +239,7 @@ export default function WithholdingCertificatePage() {
           <CardContent className="grid gap-2 sm:grid-cols-2">
             <div>
               <Label className="text-xs text-success-foreground/80">Receipt Reference Number (RRN)</Label>
-              <p className="font-mono text-lg font-semibold text-foreground">{cert.rrn}</p>
+              <p className="break-all font-mono text-lg font-semibold text-foreground">{cert.rrn}</p>
             </div>
             {cert.qr_code && (
               <div>

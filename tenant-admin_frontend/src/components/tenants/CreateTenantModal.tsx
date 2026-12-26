@@ -80,7 +80,7 @@ const AVAILABLE_SERVICES: ServiceItem[] = [
   {
     id: 'sales',
     name: 'Sales, CRM & Invoicing',
-    description: 'CRM leads, sales quotations, orders, delivery notes & MoR (EIMS) e-invoicing',
+    description: 'CRM leads, sales quotations, orders, delivery notes & invoices (MoR e-invoicing is its own module)',
     icon: BarChart3,
   },
   {
@@ -94,6 +94,12 @@ const AVAILABLE_SERVICES: ServiceItem[] = [
     name: 'General Ledger & Financials',
     description: 'Double-entry journals, chart of accounts, trial balance, balance sheet & P&L',
     icon: FileText,
+  },
+  {
+    id: 'einvoicing',
+    name: 'E-invoicing (MoR EIMS)',
+    description: 'Registers invoices, credit/debit notes, receipts & withholding certificates with MoR: IRN, MoR QR, WORM queue, INSA certificates. Works with Sales, POS & Accounting',
+    icon: ScrollText,
   },
 ];
 

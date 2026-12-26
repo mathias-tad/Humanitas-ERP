@@ -24,7 +24,11 @@ describe('module map (rule 30)', () => {
     // Accounting is Invoicing plus the books (as in Odoo): it brings Invoicing and its menus.
     expect([...withDependencies(['accounting'])].sort()).toEqual(['accounting', 'contacts', 'invoicing', 'products']);
     expect(MODULE_FAMILIES.invoicing).toEqual(expect.arrayContaining(['sales', 'accounting']));
-    expect(dependentsOf('invoicing')).toEqual(['sales', 'accounting']);
+    expect(dependentsOf('invoicing')).toEqual(['sales', 'accounting', 'einvoicing']);
+    // E-invoicing is its own module on top of Invoicing: Sales, POS and Accounting get it through Invoicing.
+    expect([...withDependencies(['einvoicing'])].sort()).toEqual(['contacts', 'einvoicing', 'invoicing', 'products']);
+    expect(withDependencies(['sales']).has('einvoicing')).toBe(false);
+    expect(withDependencies(['accounting']).has('einvoicing')).toBe(false);
     expect(dependentsOf('products')).toEqual(expect.arrayContaining(['inventory', 'sales', 'purchasing', 'pos']));
     expect(MODULE_FAMILIES.contacts).toEqual(expect.arrayContaining(['crm', 'sales', 'pos', 'accounting', 'purchasing', 'ecommerce', 'delivery']));
     expect(MODULE_FAMILIES.products).toContain('inventory');

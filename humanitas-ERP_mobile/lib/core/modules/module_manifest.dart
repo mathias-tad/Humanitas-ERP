@@ -21,6 +21,7 @@ const moduleManifest = <ModuleManifestEntry>[
   ModuleManifestEntry('purchasing', 'Purchasing', ['products', 'contacts']),
   ModuleManifestEntry('pos', 'Point of Sale', ['products', 'contacts']),
   ModuleManifestEntry('accounting', 'Accounting', ['contacts', 'invoicing']),
+  ModuleManifestEntry('einvoicing', 'E-invoicing (MoR EIMS)', ['invoicing']),
   ModuleManifestEntry('ecommerce', 'Online Store', ['products', 'contacts']),
   ModuleManifestEntry('delivery', 'Delivery', ['contacts']),
   ModuleManifestEntry('fleet', 'Fleet Management', ['contacts']),

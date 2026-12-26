@@ -18,7 +18,7 @@ type Reply = { header(name: string, value: string): unknown };
  * the form hold no secret. One permission per endpoint (rule 27).
  */
 @Controller('invoicing/e-invoicing/certificates')
-@RequireModule('invoicing')
+@RequireModule('einvoicing')
 @UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
 export class EimsCertificatesController {
   constructor(private readonly certs: EimsCertificatesService) {}

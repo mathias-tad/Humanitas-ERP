@@ -15,6 +15,8 @@ import { EimsCertificatesService } from './eims-certificates.service';
 export class EimsCron {
   private readonly logger = new Logger('EimsCron');
   private busy = false;
+  /** Tenants whose early e-invoicing use was checked in this process (see keepModuleForEarlyUsers). */
+  private readonly granted = new Set<string>();
 
   constructor(
     private readonly eims: EimsService,
@@ -29,6 +31,12 @@ export class EimsCron {
     try {
       const tenants = await this.tenants.find({ where: { is_active: true } });
       for (const t of tenants) {
+        if (!this.granted.has(t.id) && t.database_name) {
+          // Once per process; the migration that adds the marker may still be running, so a failure retries next minute.
+          await this.eims.keepModuleForEarlyUsers(t.database_name)
+            .then((r) => { this.granted.add(t.id); if (r === 'master' || r === 'tenant') this.logger.log(`E-invoicing module kept for ${t.slug} (it was already set up)`); })
+            .catch((e: unknown) => this.logger.warn(`E-invoicing module check for ${t.slug}: ${(e as Error).message}`));
+        }
         await this.eims.processTenant(t.id).catch((e: unknown) => this.logger.error(`E-invoicing queue for ${t.slug}: ${(e as Error).message}`));
       }
     } catch (e) {
@@ -44,6 +52,8 @@ export class EimsCron {
     if (process.env.ENABLE_CRON !== 'true') return;
     const tenants = await this.tenants.find({ where: { is_active: true } }).catch(() => [] as Tenant[]);
     for (const t of tenants) {
+      // No warnings for a tenant without the E-invoicing module.
+      if (t.database_name && !(await this.eims.tenantSubscribed(t.database_name))) continue;
       await this.certificates.checkExpiry(t.id, t.slug).catch((e: unknown) => this.logger.error(`Certificate expiry check for ${t.slug}: ${(e as Error).message}`));
     }
   }
