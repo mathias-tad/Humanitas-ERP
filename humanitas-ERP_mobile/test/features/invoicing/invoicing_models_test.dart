@@ -85,4 +85,27 @@ void main() {
     expect(buyerRequirements.keys.toSet(), transactionTypes.keys.toSet());
     expect(InvoiceDetail.fromJson({'id': 'i1', 'customer_id': 'k1'}).customerId, 'k1');
   });
+
+  test("MoR's signedQR image is used as it is, never encoded into a new QR", () {
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    const irn = '4119bdb8bf049e38cdfb509e14d1a7458d87c5efea9976e56ac16d64346a3921';
+    final withImage = InvoiceDetail.fromJson({'id': 'i1', 'irn': irn, 'eims_signed_qr': png});
+    expect(withImage.morQrImage, isNotNull);
+    expect(withImage.morQrImage!.sublist(1, 4), [0x50, 0x4E, 0x47]); // "PNG"
+    expect(withImage.qrContent, irn); // a QR code, if one is drawn, carries the IRN
+    expect(InvoiceDetail.fromJson({'id': 'i1', 'irn': irn, 'eims_signed_qr': 'data:image/png;base64,$png'}).morQrImage, isNotNull);
+
+    final noImage = InvoiceDetail.fromJson({'id': 'i1', 'irn': irn});
+    expect(noImage.morQrImage, isNull);
+    expect(noImage.qrContent, irn);
+
+    final tooLong = InvoiceDetail.fromJson({'id': 'i1', 'irn': irn, 'eims_signed_qr': 'x' * 4000});
+    expect(tooLong.morQrImage, isNull);
+    expect(tooLong.qrContent, irn);
+    expect(InvoiceDetail.fromJson({'id': 'i1', 'irn': irn, 'eims_signed_qr': 'SHORT'}).qrContent, 'SHORT');
+
+    expect(morQrImageBytes('iVBORw0KGgo"><b>'), isNull);
+    expect(morQrImageBytes('data:text/html;base64,PGI+'), isNull);
+    expect(morQrImageBytes(null), isNull);
+  });
 }

@@ -227,7 +227,10 @@ Future<Uint8List> buildInvoicePdfBytes(
                 ],
               ),
             ),
-            if (inv.qrContent != null)
+            if (inv.morQrImage != null)
+              // MoR's own QR image (signedQR), printed as MoR drew it.
+              pw.Image(pw.MemoryImage(inv.morQrImage!), width: 82, height: 82)
+            else if (inv.qrContent != null)
               pw.BarcodeWidget(
                 barcode: pw.Barcode.qrCode(),
                 data: inv.qrContent!,

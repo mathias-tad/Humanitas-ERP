@@ -1,6 +1,10 @@
 /// Withholding tax certificates (/invoicing/withholding-certificates, EIMS_REFERENCE.md §3/§6).
 library;
 
+import 'dart:typed_data';
+
+import 'invoicing_models.dart' show morQrImageBytes, maxQrText;
+
 double _n(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 DateTime? _d(Object? v) => v == null ? null : DateTime.tryParse(v.toString());
 String? _s(Object? v) => v == null || v.toString().isEmpty ? null : v.toString();
@@ -68,6 +72,16 @@ class CertRow {
   });
 
   String get title => certificateNumber ?? 'Draft certificate';
+
+  /// MoR's QR image (its signed QR is a base64 PNG), shown as it is.
+  Uint8List? get morQrImage => morQrImageBytes(qrCode);
+
+  /// Text for a QR code when there is no MoR image: short text from MoR, else the RRN.
+  String? get qrContent {
+    final s = qrCode;
+    if (s != null && s.isNotEmpty && morQrImageBytes(s) == null && s.length <= maxQrText) return s;
+    return (rrn != null && rrn!.isNotEmpty) ? rrn : null;
+  }
 
   factory CertRow.fromJson(Map<String, dynamic> j) => CertRow(
         id: j['id'].toString(),

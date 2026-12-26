@@ -180,4 +180,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.sendPaymentCalls, 1);
   });
+
+  testWidgets("E-invoice card shows MoR's QR image as it is (no new QR code)", (tester) async {
+    final repo = _FakeInvoicingRepo(const InvoiceDetail(
+      row: InvoiceRow(id: 'inv-1', name: 'INV/2026/0004', state: 'posted', customerName: 'Abebe'),
+      stateLabel: 'Posted',
+      irn: 'ET-IRN-654321',
+      eimsStatus: 'registered',
+      eimsSignedQr: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    ));
+
+    await tester.pumpWidget(_buildApp(repo));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Registered with MoR'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is Image && w.semanticLabel == 'MoR QR code'), findsOneWidget);
+    expect(find.byType(QrImageView), findsNothing);
+  });
 }

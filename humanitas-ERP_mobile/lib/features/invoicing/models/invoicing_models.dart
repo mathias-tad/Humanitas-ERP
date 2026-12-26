@@ -1,6 +1,9 @@
 /// Customer invoices, credit notes, and payments (/invoicing/invoices).
 library;
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 import '../../../core/printing/print_seller.dart';
 import '../../../core/printing/print_format.dart' show money;
 
@@ -9,6 +12,31 @@ export '../../../core/printing/print_seller.dart';
 double _d(dynamic v) => v == null ? 0 : (v is num ? v.toDouble() : double.tryParse(v.toString()) ?? 0);
 int _i(dynamic v) => v == null ? 0 : (v is num ? v.toInt() : int.tryParse(v.toString()) ?? 0);
 String? _s(dynamic v) => v == null || v.toString().isEmpty ? null : v.toString();
+
+final _base64 = RegExp(r'^[A-Za-z0-9+/=\s]+$');
+final _imageDataUrl = RegExp(r'^data:image/(png|jpeg);base64,');
+
+/// MoR's `signedQR` is the QR already drawn, as a base64 PNG ("iVBORw0KGgo…"). Its bytes, or null
+/// when the value is not such an image. Encoding that image into a new QR code fails (too long).
+Uint8List? morQrImageBytes(String? value) {
+  if (value == null) return null;
+  var t = value.trim();
+  final url = _imageDataUrl.firstMatch(t);
+  if (url != null) {
+    t = t.substring(url.end);
+  } else if (!(t.startsWith('iVBORw0KGgo') || t.startsWith('/9j/'))) {
+    return null;
+  }
+  if (t.isEmpty || !_base64.hasMatch(t)) return null;
+  try {
+    return base64Decode(t.replaceAll(RegExp(r'\s+'), ''));
+  } on FormatException {
+    return null;
+  }
+}
+
+/// Longest text drawn as a QR code; anything longer falls back to the IRN.
+const int maxQrText = 1000;
 
 const invoiceStateLabels = {
   'draft': 'Draft',
@@ -449,7 +477,15 @@ class InvoiceDetail {
   bool get canPost => row.state == 'draft';
   bool get canRegisterPayment => row.state == 'posted' && row.amountResidual > 0;
   bool get hasIrn => irn != null && irn!.isNotEmpty;
-  String? get qrContent => (eimsSignedQr != null && eimsSignedQr!.isNotEmpty) ? eimsSignedQr : (hasIrn ? irn : null);
+  /// MoR's QR image (when MoR sent one), shown as it is.
+  Uint8List? get morQrImage => morQrImageBytes(eimsSignedQr);
+
+  /// Text for a QR code when there is no MoR image: MoR's value if it is short text, else the IRN.
+  String? get qrContent {
+    final s = eimsSignedQr;
+    if (s != null && s.isNotEmpty && morQrImageBytes(s) == null && s.length <= maxQrText) return s;
+    return hasIrn ? irn : null;
+  }
   bool get canRetryEinvoice => eimsStatus == 'failed' || eimsStatus == 'queued';
   bool get canSendEinvoice => row.state == 'posted' && (eimsStatus == 'ready' || eimsStatus == 'refused');
 }

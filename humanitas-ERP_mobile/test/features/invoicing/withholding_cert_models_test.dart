@@ -168,4 +168,16 @@ void main() {
       expect(ref.amountWithholding, 450.02);
     });
   });
+
+  test("a certificate shows MoR's QR image as it is, else a QR code of the RRN", () {
+    final img = CertRow.fromJson({'id': 'c1', 'rrn': 'RRN-1', 'qr_code': 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='});
+    expect(img.morQrImage, isNotNull);
+    expect(img.qrContent, 'RRN-1');
+    final long = CertRow.fromJson({'id': 'c1', 'rrn': 'RRN-1', 'qr_code': 'x' * 4000});
+    expect(long.morQrImage, isNull);
+    expect(long.qrContent, 'RRN-1');
+    final short = CertRow.fromJson({'id': 'c1', 'rrn': 'RRN-1', 'qr_code': 'SIGNED_QR_DATA'});
+    expect(short.qrContent, 'SIGNED_QR_DATA');
+    expect(CertRow.fromJson({'id': 'c1'}).qrContent, isNull);
+  });
 }

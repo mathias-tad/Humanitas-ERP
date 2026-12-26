@@ -763,7 +763,22 @@ class _EinvoiceCard extends StatelessWidget {
                 ],
               ),
             ],
-            if (detail.qrContent != null) ...[
+            if (detail.morQrImage != null) ...[
+              const SizedBox(height: 8),
+              // MoR's own QR image (signedQR), shown as MoR drew it.
+              Center(
+                child: Image.memory(
+                  detail.morQrImage!,
+                  width: 120,
+                  height: 120,
+                  filterQuality: FilterQuality.none,
+                  semanticLabel: 'MoR QR code',
+                  errorBuilder: (_, __, ___) => detail.qrContent == null
+                      ? const SizedBox.shrink()
+                      : QrImageView(data: detail.qrContent!, version: QrVersions.auto, size: 120, backgroundColor: Colors.white),
+                ),
+              ),
+            ] else if (detail.qrContent != null) ...[
               const SizedBox(height: 8),
               Center(
                 child: QrImageView(

@@ -289,11 +289,23 @@ class _WithholdingCertificateDetailScreenState extends ConsumerState<Withholding
                               ],
                             ),
                           ],
-                          if (c.qrCode != null) ...[
+                          if (c.morQrImage != null) ...[
+                            const SizedBox(height: 8),
+                            // MoR's own QR image (signedQR), shown as MoR drew it.
+                            Center(
+                              child: Image.memory(
+                                c.morQrImage!,
+                                width: 120,
+                                height: 120,
+                                filterQuality: FilterQuality.none,
+                                semanticLabel: 'MoR QR code',
+                              ),
+                            ),
+                          ] else if (c.qrContent != null) ...[
                             const SizedBox(height: 8),
                             Center(
                               child: QrImageView(
-                                data: c.qrCode!,
+                                data: c.qrContent!,
                                 version: QrVersions.auto,
                                 size: 120,
                                 backgroundColor: Colors.white,

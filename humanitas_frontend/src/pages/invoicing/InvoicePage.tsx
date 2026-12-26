@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, Heading, Loader2, Plus, Printer, ReceiptText, RefreshCw, RotateCcw, Save, Send, Share2, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
+import { MorQr } from '@/components/invoicing/MorQr';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -439,7 +439,7 @@ export default function InvoicePage() {
             <div className="space-y-1 rounded-lg border p-4 text-xs">
               <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold"><BadgeCheck className="h-4 w-4" /> E-invoice</h2>
               <EimsBadge status={inv.eims_status} irn={inv.irn} />
-              {inv.irn && <div className="flex justify-center py-2"><QRCodeSVG value={inv.eims_signed_qr || inv.irn} size={120} level="M" /></div>}
+              {inv.irn && <div className="flex justify-center py-2"><MorQr value={inv.eims_signed_qr} fallback={inv.irn} size={120} /></div>}
               {inv.irn && <p className="break-all">IRN <span className="font-mono text-foreground">{inv.irn}</span></p>}
               {inv.invoice_counter !== null && <p className="text-muted-foreground">Invoice counter {inv.invoice_counter}{inv.eims_document_number ? ` · MoR document no. ${inv.eims_document_number}` : ''}</p>}
               {inv.eims_status === 'queued' && <p className="text-warning-foreground">MoR did not answer: waiting in the WORM queue, sent again automatically. No IRN until MoR gives one.</p>}

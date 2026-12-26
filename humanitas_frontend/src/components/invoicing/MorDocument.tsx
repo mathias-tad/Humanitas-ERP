@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
+import { MorQr } from './MorQr';
 import { ethiopianNumeric } from '@/lib/ethiopianDate';
 import { amountInWords } from '@/lib/amountInWords';
 import { gcDate, time, localIso } from '@/lib/printFormat';
@@ -41,7 +41,7 @@ function Irn({ label, irn, system, internal, qr }: { label: string; irn: string 
         <div><b>System Number:</b> {na(system)}</div>
         <div><b>Internal Ref.:</b> {internal}</div>
       </div>
-      <div style={{ justifySelf: 'end' }}>{qr ? <QRCodeSVG value={qr} size={104} level="M" /> : null}</div>
+      <div style={{ justifySelf: 'end' }}>{qr ? <MorQr value={qr} fallback={irn} size={104} /> : null}</div>
     </div>
   );
 }

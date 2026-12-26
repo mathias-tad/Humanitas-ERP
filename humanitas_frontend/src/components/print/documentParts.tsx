@@ -1,4 +1,4 @@
-import { QRCodeSVG } from 'qrcode.react';
+import { MorQr } from '@/components/invoicing/MorQr';
 import { gcDate, na, time, type PrintSeller } from '@/lib/printFormat';
 
 /**
@@ -48,7 +48,7 @@ export function Header({
         </table>
         {qr ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6px', borderLeft: '1px solid #cfcfcf' }}>
-            <QRCodeSVG value={qr} size={58} level="M" />
+            <MorQr value={qr} size={58} />
           </div>
         ) : null}
       </div>

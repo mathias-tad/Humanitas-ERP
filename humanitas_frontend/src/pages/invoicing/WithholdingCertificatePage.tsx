@@ -22,6 +22,7 @@ import {
   type CertEimsStatus, type CertInput, type CertState, type CertUpdateInput,
 } from '@/hooks/useWithholdingCertificates';
 import { useBill } from '@/hooks/useVendorBills';
+import { MorQr } from '@/components/invoicing/MorQr';
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
 const r2 = (v: number) => Math.round((v + (v >= 0 ? 1e-9 : -1e-9)) * 100) / 100;
@@ -242,8 +243,8 @@ export default function WithholdingCertificatePage() {
             </div>
             {cert.qr_code && (
               <div>
-                <Label className="text-xs text-success-foreground/80">Signed QR</Label>
-                <p className="font-mono text-xs break-all">{cert.qr_code.slice(0, 80)}…</p>
+                <Label className="text-xs text-success-foreground/80">MoR QR</Label>
+                <MorQr value={cert.qr_code} fallback={cert.rrn} size={120} style={{ marginTop: 4 }} />
               </div>
             )}
           </CardContent>

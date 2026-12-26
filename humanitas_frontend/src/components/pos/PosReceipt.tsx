@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
+import { MorQr } from '@/components/invoicing/MorQr';
 import { money } from '@/lib/printFormat';
 
 export interface ReceiptData {
@@ -107,7 +107,7 @@ const PosReceipt = forwardRef<HTMLDivElement, { data: ReceiptData }>(function Po
           {data.irn && <div style={{ fontSize: '10px', textAlign: 'center' }}>IRN: {data.irn}</div>}
           {data.qrCode && (
             <div style={{ textAlign: 'center', margin: '8px 0' }}>
-              <QRCodeSVG value={data.qrCode} size={88} level="M" style={{ margin: '0 auto' }} />
+              <MorQr value={data.qrCode} fallback={data.irn} size={88} style={{ margin: '0 auto', display: 'block' }} />
             </div>
           )}
         </>
