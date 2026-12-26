@@ -189,6 +189,25 @@ export interface ModuleContextType {
 
 const ModuleContext = createContext<ModuleContextType | undefined>(undefined);
 
+/** Where the active module is kept for this browser tab, so a refresh stays in it. */
+const ACTIVE_MODULE_KEY = "erp.activeModule";
+
+/**
+ * Pages that belong to several modules: invoices and customers to Accounting, Sales and POS; vendors
+ * to Purchasing and Accounting. Such a page stays in the module the user came from, else opens in
+ * the first of them the company has. Null for any other page (the caller keeps or falls back).
+ */
+export function sharedPageModule(path: string, current: ERPModuleKey, has: (m: ERPModuleKey) => boolean): ERPModuleKey | null {
+  const p = path.toLowerCase();
+  const owners: ERPModuleKey[] | null =
+    p.startsWith("/invoicing") || p.startsWith("/customers") ? ["accounting", "sales", "pos"]
+      : p.startsWith("/vendors") ? ["purchasing", "accounting"]
+        : null;
+  if (!owners) return null;
+  if (owners.includes(current) && has(current)) return current;
+  return owners.find(has) ?? null;
+}
+
 export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -201,7 +220,16 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const tenant = authContext?.tenant;
 
   // Active module state
-  const [activeModule, setActiveModule] = useState<ERPModuleKey>("hrms");
+  const [activeModule, setActiveModule] = useState<ERPModuleKey>(() => {
+    try {
+      return (sessionStorage.getItem(ACTIVE_MODULE_KEY) as ERPModuleKey | null) || "hrms";
+    } catch {
+      return "hrms";
+    }
+  });
+  useEffect(() => {
+    try { sessionStorage.setItem(ACTIVE_MODULE_KEY, activeModule); } catch { /* private mode */ }
+  }, [activeModule]);
   const [isAppLauncherOpen, setIsAppLauncherOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -372,8 +400,11 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Synchronize active module based on current URL path
   useEffect(() => {
     const path = location.pathname.toLowerCase();
+    const shared = sharedPageModule(path, activeModule, isModuleSubscribed);
 
-    if (path.startsWith("/pms")) {
+    if (shared) {
+      if (shared !== activeModule) setActiveModule(shared);
+    } else if (path.startsWith("/pms")) {
       setActiveModule("pms");
     } else if (path.startsWith("/products")) {
       setActiveModule("products");
