@@ -240,6 +240,7 @@ export default function FeaturesPage() {
                 "Mobile sales: quotations and orders in the app, new quotation with customer and products, confirm, mark sent or cancel on the go",
                 "Invoicing: create invoice from an order (ordered or delivered quantities), invoice status and orders to invoice, customer invoices numbered per company with the buyer and products snapshotted for MoR, post, reset before MoR registration, CSV",
                 "Payments as MoR sales receipts (never more than due, transaction or cheque number, FULL or PARTIAL) and credit notes with the MoR reason; posted and registered documents cannot be changed or deleted",
+                "Debit notes that charge more on any posted invoice, paid or not: a new amount to collect, registered with MoR against the invoice's IRN",
                 "Taxes with banker's rounding as MoR requires (error 7012); receivable and overdue totals; invoices and payments on the phone too",
                 "Ethiopian MoR e-invoicing as an add-on module: onboarding with a locked seller identity, encrypted credentials and INSA certificate, every invoice, credit note and receipt registered (IRN, RRN, QR), a tamper-proof (WORM) queue that retries when MoR is down, cancellation with MoR reason codes and an exchange log",
                 "Customers get their invoices, credit and debit notes and receipts by email and SMS (both when they have both), with a private link to view and print the MoR document without signing in; POS cashiers can type a phone to text the invoice and receipt",

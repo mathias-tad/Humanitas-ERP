@@ -103,7 +103,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
   return (
     <div className="space-y-4 p-6">
       <PageHeader
-        title={tab === 'credit_notes' ? 'Credit Notes' : 'Invoices'}
+        title={tab === 'credit_notes' ? 'Credit Notes' : tab === 'debit_notes' ? 'Debit Notes' : 'Invoices'}
         description={morOn ? 'Customer invoices and credit notes. Posting numbers them; with e-invoicing they are registered with MoR and cannot change afterwards.' : 'Customer invoices and credit notes. Posting numbers them; a posted invoice is corrected with a credit note.'}
         actions={(
           <div className="flex gap-2">
@@ -164,6 +164,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
             <TabsTrigger value="drafts">Drafts{counts.data ? ` (${counts.data.drafts})` : ''}</TabsTrigger>
             {morOn && <TabsTrigger value="waiting_mor">Waiting for MoR{counts.data?.waiting_mor ? ` (${counts.data.waiting_mor})` : ''}</TabsTrigger>}
             <TabsTrigger value="credit_notes">Credit notes</TabsTrigger>
+            <TabsTrigger value="debit_notes">Debit notes</TabsTrigger>
             <TabsTrigger value="all">All</TabsTrigger>
           </TabsList>
         </Tabs>
@@ -246,7 +247,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
         </Table>
       </div>
       <LoadMore hasNextPage={!!list.hasNextPage} isFetchingNextPage={list.isFetchingNextPage} fetchNextPage={list.fetchNextPage}
-        loaded={list.rows.length} total={list.total} noun={tab === 'credit_notes' ? 'credit notes' : 'invoices'} />
+        loaded={list.rows.length} total={list.total} noun={tab === 'credit_notes' ? 'credit notes' : tab === 'debit_notes' ? 'debit notes' : 'invoices'} />
     </div>
   );
 }

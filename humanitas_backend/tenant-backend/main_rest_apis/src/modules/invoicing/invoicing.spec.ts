@@ -10,7 +10,7 @@ import { EimsRefusal } from './eims/eims.service';
 import { InvoicesService } from './invoices.service';
 import type { TaxClient } from './tax.client';
 import {
-  amountDue, buyerSnapshot, cancelProblem, coverage, creditNoteProblem, creditableQuantities, daysOverdue, dueDate, formatNumber, invoiceAmounts,
+  amountDue, buyerSnapshot, cancelProblem, coverage, creditNoteProblem, creditableQuantities, daysOverdue, debitNoteProblem, dueDate, formatNumber, invoiceAmounts,
   linesProblem, paymentProblem, paymentState, paymentTerm, postProblem, regionCode, resetProblem, residual,
   defaultTransactionType, effectiveTaxCode, transactionTypeProblem, BUYER_REQUIREMENTS, TRANSACTION_TYPES, buyerMissing, buyerProblem,
 } from './invoicing.rules';
@@ -191,6 +191,17 @@ describe('Invoicing rules', () => {
     expect(creditNoteProblem({ ...inv, state: 'draft' }, undefined, left, 'x')).toMatch(/posted invoice/);
     expect(creditNoteProblem({ ...inv, document_type: 'CRE' }, undefined, left, 'x')).toMatch(/Only an invoice/);
     expect(creditNoteProblem(inv, undefined, new Map([['a', 0]]), 'x')).toMatch(/already credited/);
+  });
+
+  it('issues a debit note on a posted invoice at any payment stage, with a reason', () => {
+    const inv = { state: 'posted', document_type: 'INV' };
+    expect(debitNoteProblem(inv, 'Price corrected')).toBeNull();
+    expect(debitNoteProblem(inv, '  ')).toMatch(/reason/);
+    expect(debitNoteProblem(inv, 'x'.repeat(201))).toMatch(/200/);
+    expect(debitNoteProblem({ ...inv, state: 'draft' }, 'x')).toMatch(/posted invoice/);
+    expect(debitNoteProblem({ ...inv, state: 'cancel' }, 'x')).toMatch(/posted invoice/);
+    expect(debitNoteProblem({ ...inv, document_type: 'CRE' }, 'x')).toMatch(/Only an invoice/);
+    expect(debitNoteProblem({ ...inv, document_type: 'DEB' }, 'x')).toMatch(/Only an invoice/);
   });
 
   it('snapshots the buyer as MoR wants it', () => {

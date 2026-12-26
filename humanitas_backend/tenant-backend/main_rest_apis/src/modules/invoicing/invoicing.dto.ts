@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsArray, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { DOCUMENT_TYPES, INVOICE_STATES, PAYMENT_MODES, PAYMENT_STATES, TRANSACTION_TYPES, type TransactionType } from './invoicing.rules';
 
@@ -144,6 +144,19 @@ export class CreateCreditNoteDto {
   /** Empty = credit everything still creditable. */
   @IsOptional() @ValidateNested({ each: true }) @Type(() => CreditLineDto) @ArrayMaxSize(999)
   lines?: CreditLineDto[];
+
+  @IsOptional() @IsDateString()
+  invoice_date?: string;
+}
+
+export class CreateDebitNoteDto {
+  /** Printed on the memo and sent to MoR (Reason 200). */
+  @IsString() @MaxLength(200)
+  reason!: string;
+
+  /** Start from the invoice's lines (edit quantities and prices on the draft); else an empty draft. */
+  @IsOptional() @IsBoolean()
+  copy_lines?: boolean;
 
   @IsOptional() @IsDateString()
   invoice_date?: string;

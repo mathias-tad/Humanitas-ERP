@@ -267,6 +267,9 @@ export class FleetInvoicingBridgeService {
       // Get the invoice details
       const [invoice] = await conn.query(`SELECT * FROM invoices WHERE id = $1`, [invoiceId]);
       if (!invoice) return;
+      // Only the rental invoice drives the booking's payment status: a credit or debit note on it
+      // (posted after the invoice was paid) must not set the booking back to "invoiced".
+      if (invoice.document_type && invoice.document_type !== 'INV') return;
 
       // Update booking payment status based on invoice state
       let paymentStatus: string;

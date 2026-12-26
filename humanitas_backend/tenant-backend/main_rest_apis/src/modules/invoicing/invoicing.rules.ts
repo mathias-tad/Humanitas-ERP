@@ -174,6 +174,19 @@ export function cancelProblem(inv: { state: string; irn?: string | null; amount_
   return resetProblem(inv);
 }
 
+/**
+ * Why a debit note cannot be issued on this document. A debit note charges more on a posted
+ * invoice (price too low, extra charges), at any payment stage: it is a new amount to collect,
+ * registered with MoR as DEB and linked to the invoice's IRN.
+ */
+export function debitNoteProblem(inv: { state: string; document_type: string }, reason: string | null | undefined): string | null {
+  if (inv.document_type !== 'INV') return 'Only an invoice can get a debit note';
+  if (inv.state !== 'posted') return 'Only a posted invoice can get a debit note';
+  if (!String(reason ?? '').trim()) return 'Give the reason for the debit note (MoR prints it on the memo)';
+  if (String(reason).trim().length > 200) return 'The reason has at most 200 characters';
+  return null;
+}
+
 export interface CreditLineInput { line_id: string; quantity: number | string }
 
 /**

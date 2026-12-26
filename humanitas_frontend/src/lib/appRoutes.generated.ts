@@ -135,6 +135,7 @@ export const APP_ROUTES: string[] = [
   '/invoicing/bills/:id',
   '/invoicing/bills/new',
   '/invoicing/credit-notes',
+  '/invoicing/debit-notes',
   '/invoicing/invoices',
   '/invoicing/invoices/:id',
   '/invoicing/invoices/:id/print',

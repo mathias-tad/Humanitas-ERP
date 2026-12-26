@@ -819,6 +819,7 @@ function AppRoutes() {
         <Route path="/invoicing" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicesPage tab="to_pay" /></PermissionRoute>} />
         <Route path="/invoicing/invoices" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicesPage tab="to_pay" /></PermissionRoute>} />
         <Route path="/invoicing/credit-notes" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicesPage tab="credit_notes" /></PermissionRoute>} />
+        <Route path="/invoicing/debit-notes" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicesPage tab="debit_notes" /></PermissionRoute>} />
         <Route path="/invoicing/invoices/new" element={<PermissionRoute module="invoicing" permission="create_invoices"><InvoicePage /></PermissionRoute>} />
         <Route path="/invoicing/invoices/:id" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicePage /></PermissionRoute>} />
         <Route path="/invoicing/bills" element={<PermissionRoute module="invoicing" permission="view_vendor_bills"><VendorBillsPage /></PermissionRoute>} />

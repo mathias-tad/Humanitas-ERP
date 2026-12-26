@@ -54,6 +54,7 @@ const invoicePaymentStateLabels = {
 const documentTypeLabels = {
   'INV': 'Invoice',
   'CRE': 'Credit note',
+  'DEB': 'Debit note',
 };
 
 const morPaymentModes = <String>[
@@ -331,6 +332,8 @@ class InvoiceCreditNote {
   final String state;
   final double amountTotal;
   final String? reason;
+  /// CRE (credit note) or DEB (debit note): both are listed on their invoice.
+  final String documentType;
 
   const InvoiceCreditNote({
     required this.id,
@@ -338,6 +341,7 @@ class InvoiceCreditNote {
     this.state = 'draft',
     this.amountTotal = 0,
     this.reason,
+    this.documentType = 'CRE',
   });
 
   factory InvoiceCreditNote.fromJson(Map<String, dynamic> j) => InvoiceCreditNote(
@@ -346,9 +350,11 @@ class InvoiceCreditNote {
         state: j['state']?.toString() ?? 'draft',
         amountTotal: _d(j['amount_total']),
         reason: _s(j['reason']),
+        documentType: j['document_type']?.toString() ?? 'CRE',
       );
 
-  String get displayName => name ?? 'Draft credit note';
+  bool get isDebit => documentType == 'DEB';
+  String get displayName => name ?? (isDebit ? 'Draft debit note' : 'Draft credit note');
 }
 
 class InvoiceDetail {

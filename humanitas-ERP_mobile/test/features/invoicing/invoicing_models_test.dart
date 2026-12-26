@@ -121,4 +121,18 @@ void main() {
     expect(InvoiceDetail.fromJson(j('ready')).canSendEinvoice, isTrue);
     expect(InvoiceDetail.fromJson({...j('not_required', active: true), 'state': 'draft'}).canSendEinvoice, isFalse);
   });
+
+  test('an invoice lists its credit and debit notes, each with its own name', () {
+    final d = InvoiceDetail.fromJson({
+      'id': 'i1', 'name': 'INV/2026/00002', 'state': 'posted',
+      'credit_notes': [
+        {'id': 'c1', 'name': null, 'document_type': 'CRE', 'state': 'draft', 'amount_total': '115'},
+        {'id': 'd1', 'name': null, 'document_type': 'DEB', 'state': 'draft', 'amount_total': '23'},
+        {'id': 'd2', 'name': 'DINV/2026/00001', 'document_type': 'DEB', 'state': 'posted', 'amount_total': '23'},
+      ],
+    });
+    expect(d.creditNotes.map((n) => n.displayName).toList(), ['Draft credit note', 'Draft debit note', 'DINV/2026/00001']);
+    expect(d.creditNotes.where((n) => n.isDebit).length, 2);
+    expect(documentTypeLabels['DEB'], 'Debit note');
+  });
 }

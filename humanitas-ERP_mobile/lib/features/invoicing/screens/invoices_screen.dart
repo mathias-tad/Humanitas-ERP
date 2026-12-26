@@ -656,7 +656,12 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                 ],
                 if (d.creditNotes.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const Text('Credit notes', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  Text(
+                    d.creditNotes.any((n) => n.isDebit)
+                        ? (d.creditNotes.any((n) => !n.isDebit) ? 'Credit and debit notes' : 'Debit notes')
+                        : 'Credit notes',
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
                   const SizedBox(height: 4),
                   for (final cn in d.creditNotes)
                     Card(

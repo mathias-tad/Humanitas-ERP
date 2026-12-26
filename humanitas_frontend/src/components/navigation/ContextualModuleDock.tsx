@@ -63,7 +63,7 @@ import {
   MapPin,
   Radio,
   BarChart,
-  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent, HandCoins, Wallet, ArrowLeftRight, ScrollText, MessageSquare,
+  type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent, HandCoins, Wallet, ArrowLeftRight, ScrollText, MessageSquare, FilePlus2,
 } from "lucide-react";
 
 export interface NavItem {
@@ -305,6 +305,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Returns (RMA)", url: "/sales/returns", icon: RotateCcw, permissions: ["view_returns"] },
         { title: "Invoices", url: "/invoicing/invoices", icon: Receipt, permissions: ["view_invoices"] },
         { title: "Credit Notes", url: "/invoicing/credit-notes", icon: RotateCcw, permissions: ["view_invoices"] },
+        { title: "Debit Notes", url: "/invoicing/debit-notes", icon: FilePlus2, permissions: ["view_invoices"] },
         { title: "Vendor Bills", url: "/invoicing/bills", icon: Receipt, permissions: ["view_vendor_bills"] },
         { title: "Withholding Certificates", url: "/invoicing/withholding-certificates", icon: FileCheck, permissions: ["view_withholding_certificates"] },
       ],
@@ -348,6 +349,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       items: [
         { title: "Invoices", url: "/invoicing/invoices", icon: Receipt, permissions: ["view_invoices"], module: "invoicing" },
         { title: "Credit Notes", url: "/invoicing/credit-notes", icon: RotateCcw, permissions: ["view_invoices"], module: "invoicing" },
+        { title: "Debit Notes", url: "/invoicing/debit-notes", icon: FilePlus2, permissions: ["view_invoices"], module: "invoicing" },
         { title: "Customer Messages", url: "/settings/customer-messages", icon: MessageSquare, permissions: ["view_invoicing_settings"], module: "invoicing" },
       ],
     },

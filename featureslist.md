@@ -15,7 +15,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
-| 4. Enterprise Sales, Quotations & E-Invoicing | 51 | 33 | 18 | 65% |
+| 4. Enterprise Sales, Quotations & E-Invoicing | 52 | 34 | 18 | 65% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 52 | 54 | 49% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1600** | **898** | **702** | **56%** |
+| **TOTAL** | **1601** | **899** | **702** | **56%** |
 
 ---
 
@@ -411,6 +411,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [x] **Credit Notes, Customer Returns & Refunds**:
   - [x] Return Merchandise Authorization (RMA/2026/00001 per company and year) workflow with inspection, restock, scrap (via ScrapService), or replacement delivery routing, return window and optional approval in Sales Settings, and Inventory `return_in` transfer on approval (web + mobile).
   - [x] Credit notes (RINV/2026/00001) from a posted invoice: all or part of each line, never more than was invoiced less earlier credit notes, with the reason MoR prints; posting takes it off what the customer owes (Reversed when it covers the whole invoice); what is left is refunded; an invoiced order cannot be cancelled before its invoices are credited.
+  - [x] Debit notes (DINV/2026/00001) from a posted invoice at any payment stage, paid or not: the reason MoR prints, an empty draft or one started from the invoice's lines, quantities and prices edited on the draft, the invoice's customer and transaction type kept; posting makes a new amount to collect with its own payments and MoR receipts, registered with MoR as DEB against the invoice's IRN; the invoice cannot be reset or cancelled while it has debit notes; debit notes do not change the order's invoiced quantities (web; listed on the invoice and in Debit notes, mobile shows them).
   - [x] Payments (PAY/2026/00001) as MoR sales receipts state them: amount never more than what is due, date, payment mode, transaction / cheque / CPO number, bank, collector, balance before, remaining and FULL/PARTIAL coverage; partially paid and paid states; payments are cancelled with a reason, never edited or deleted, and never once MoR gave a receipt number (web + mobile).
   - [x] Instant customer refund processing via original payment method (Cash, Bank Transfer, Telebirr, M-Pesa, Cheque/CPO) or store credit voucher (customer credit balance shown on customer & invoice payment form, redeemable on later invoices via Invoicing).
 - [x] **Sales Commission & Representative Performance**:

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, Heading, Info, Loader2, Plus, Printer, ReceiptText, RefreshCw, RotateCcw, Save, Send, Share2, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, FilePlus2, Heading, Info, Loader2, Plus, Printer, ReceiptText, RefreshCw, RotateCcw, Save, Send, Share2, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
 import { MorQr } from '@/components/invoicing/MorQr';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -24,7 +24,7 @@ import { money } from '@/lib/printFormat';
 import { SendToCustomerDialog } from '@/components/invoicing/SendToCustomerDialog';
 import {
   CANCEL_REASONS, PAYMENT_MODES, PAYMENT_MODE_LABELS, PAYMENT_STATE_LABELS, dueText, invoiceActions, invoiceTitle, paymentTone, toInvoiceLineInputs,
-  useCancelPayment, useCreditNote, useCustomerStoreCredit, useDeleteInvoice, useInvoice, useInvoiceAction, useRegisterPayment, useSaveInvoice, useSendPaymentEinvoice,
+  useCancelPayment, useCreditNote, useCustomerStoreCredit, useDebitNote, useDeleteInvoice, useInvoice, useInvoiceAction, useRegisterPayment, useSaveInvoice, useSendPaymentEinvoice,
   type InvoiceAction, type InvoiceDetail, type InvoiceLine, type InvoicePayment, type TransactionType,
 } from '@/hooks/useInvoicing';
 import { EimsBadge, InvoiceStateBadge } from './InvoicesPage';
@@ -81,6 +81,7 @@ export default function InvoicePage() {
   const pay = useRegisterPayment();
   const cancelPay = useCancelPayment();
   const credit = useCreditNote();
+  const debit = useDebitNote();
   const sendPay = useSendPaymentEinvoice();
 
   const [header, setHeader] = useState<Header>(emptyHeader);
@@ -92,6 +93,7 @@ export default function InvoicePage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [creditOpen, setCreditOpen] = useState(false);
+  const [debitOpen, setDebitOpen] = useState(false);
   const [paymentToCancel, setPaymentToCancel] = useState<InvoicePayment | null>(null);
   // Send to customer (email / SMS / link): the invoice itself or one of its receipts.
   const [sharing, setSharing] = useState<{ kind: 'invoice' | 'payment'; id: string; label: string } | null>(null);
@@ -113,6 +115,7 @@ export default function InvoicePage() {
   const paymentJournalSlots = useSlot('invoicing.journal_entry');
   const state = inv?.state ?? 'draft';
   const isCredit = inv?.document_type === 'CRE';
+  const isDebit = inv?.document_type === 'DEB';
   const editable = isNew ? hasPermission('create_invoices') : state === 'draft' && hasPermission('edit_invoices');
   const linesEditable = editable && !isCredit;
   const currency = inv?.currency ?? 'ETB';
@@ -190,7 +193,7 @@ export default function InvoicePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" asChild aria-label="Back to the list" title="Back to the list">
-            <Link to={isCredit ? '/invoicing/credit-notes' : '/invoicing/invoices'}><ArrowLeft className="h-4 w-4" /></Link>
+            <Link to={isCredit ? '/invoicing/credit-notes' : isDebit ? '/invoicing/debit-notes' : '/invoicing/invoices'}><ArrowLeft className="h-4 w-4" /></Link>
           </Button>
           <div>
             <h1 className="text-xl font-semibold">{title}</h1>
@@ -219,6 +222,7 @@ export default function InvoicePage() {
         {actions.includes('post') && <Button onClick={() => run('post')} disabled={busy} title={shortcutHint('Post', 'p')}><Check className="mr-1 h-4 w-4" /> Post</Button>}
         {actions.includes('pay') && <Button onClick={() => setPayOpen(true)} disabled={busy} title={shortcutHint('Register payment', 'r')}><Wallet className="mr-1 h-4 w-4" /> {isCredit ? 'Refund' : 'Register payment'}</Button>}
         {actions.includes('credit') && <Button variant="outline" onClick={() => setCreditOpen(true)} disabled={busy}><ReceiptText className="mr-1 h-4 w-4" /> Credit note</Button>}
+        {actions.includes('debit') && <Button variant="outline" onClick={() => setDebitOpen(true)} disabled={busy}><FilePlus2 className="mr-1 h-4 w-4" /> Debit note</Button>}
         {inv && state === 'posted' && !isCredit && hasPermission('view_returns') && (
           <Button asChild variant="outline">
             <Link to={`/sales/returns?invoice_id=${inv.id}&customer_id=${inv.customer_id}`}><RotateCcw className="mr-1 h-4 w-4" /> Returns</Link>
@@ -270,7 +274,7 @@ export default function InvoicePage() {
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span><b>Not registered with MoR.</b> {inv.eims_error_message}</span>
         </div>
       )}
-      {isCredit && inv?.reason && <p className="text-sm">Reason: <span className="font-medium">{inv.reason}</span>{inv.reversed_invoice_name && <> · corrects <Link className="text-primary hover:underline" to={`/invoicing/invoices/${inv.reversed_invoice_id}`}>{inv.reversed_invoice_name}</Link></>}</p>}
+      {(isCredit || isDebit) && inv?.reason && <p className="text-sm">Reason: <span className="font-medium">{inv.reason}</span>{inv.reversed_invoice_name && <> · {isDebit ? 'charges more on' : 'corrects'} <Link className="text-primary hover:underline" to={`/invoicing/invoices/${inv.reversed_invoice_id}`}>{inv.reversed_invoice_name}</Link></>}</p>}
       {state === 'cancel' && inv?.cancel_reason && <p className="text-sm text-muted-foreground">Cancelled: {inv.cancel_reason}</p>}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
@@ -279,7 +283,7 @@ export default function InvoicePage() {
             <div className="space-y-1.5">
               <Label htmlFor="inv-customer">Customer</Label>
               <CustomerField id="inv-customer" value={header.customer_id} valueLabel={header.customer_label} transactionType={header.transaction_type}
-                disabled={!editable || isCredit || !!inv?.source_id}
+                disabled={!editable || isCredit || isDebit || !!inv?.source_id}
                 onChange={(cid, rec) => change({ customer_id: cid, customer_label: rec ? (rec.name ?? null) : null,
                   ...(rec ? { transaction_type: (rec.tin ? 'B2B' : 'B2C') as TransactionType } : {}) })}
                 // A saved draft takes the customer's new details at once (posting takes them again).
@@ -292,13 +296,13 @@ export default function InvoicePage() {
             </div>
             <div className="space-y-1.5">
               <Label>Transaction type</Label>
-              <Select value={header.transaction_type} onValueChange={(v) => change({ transaction_type: v as TransactionType })} disabled={!editable || isCredit}>
+              <Select value={header.transaction_type} onValueChange={(v) => change({ transaction_type: v as TransactionType })} disabled={!editable || isCredit || isDebit}>
                 <SelectTrigger aria-label="Transaction type"><SelectValue /></SelectTrigger>
                 <SelectContent>{TRANSACTION_TYPES.map((t) => <SelectItem key={t} value={t}>{TRANSACTION_TYPE_LABELS[t]}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="inv-date">{isCredit ? 'Credit note date' : 'Invoice date'}</Label>
+              <Label htmlFor="inv-date">{isCredit ? 'Credit note date' : isDebit ? 'Debit note date' : 'Invoice date'}</Label>
               <DateInput id="inv-date" value={header.invoice_date} disabled={!editable} onChange={(e) => change({ invoice_date: e.target.value })} />
             </div>
             <div className="space-y-1.5">
@@ -504,7 +508,7 @@ export default function InvoicePage() {
           )}
           {inv && inv.credit_notes.length > 0 && (
             <div className="space-y-2 rounded-lg border p-4">
-              <h2 className="flex items-center gap-2 text-sm font-semibold"><ReceiptText className="h-4 w-4" /> Credit notes</h2>
+              <h2 className="flex items-center gap-2 text-sm font-semibold"><ReceiptText className="h-4 w-4" /> {inv.credit_notes.some((c) => c.document_type === 'DEB') ? (inv.credit_notes.some((c) => c.document_type === 'CRE') ? 'Credit and debit notes' : 'Debit notes') : 'Credit notes'}</h2>
               <ul className="space-y-1">
                 {inv.credit_notes.map((c) => (
                   <li key={c.id} className="flex items-center justify-between gap-2 text-sm">
@@ -538,6 +542,13 @@ export default function InvoicePage() {
         <CreditNoteDialog open={creditOpen} onOpenChange={setCreditOpen} invoice={inv} pending={credit.isPending}
           onSubmit={(reason, ls) => credit.mutateAsync({ id: inv.id, reason, lines: ls })
             .then((note) => { toast.success('Draft credit note created; check it and post it'); setCreditOpen(false); navigate(`/invoicing/invoices/${note.id}`); })
+            .catch((e) => toast.error(errorMessage(e)))} />
+      )}
+
+      {inv && (
+        <DebitNoteDialog open={debitOpen} onOpenChange={setDebitOpen} invoice={inv} pending={debit.isPending}
+          onSubmit={(reason, copyLines) => debit.mutateAsync({ id: inv.id, reason, copy_lines: copyLines })
+            .then((note) => { toast.success('Draft debit note created; add what to charge, then post it'); setDebitOpen(false); navigate(`/invoicing/invoices/${note.id}`); })
             .catch((e) => toast.error(errorMessage(e)))} />
       )}
 
@@ -697,6 +708,48 @@ function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
             ...(bank.trim() ? { bank_name: bank.trim() } : {}), ...(collector.trim() ? { collector_name: collector.trim() } : {}), ...(memo.trim() ? { memo: memo.trim() } : {}),
           })}>
             {pending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Wallet className="mr-1 h-4 w-4" />} {invoice.document_type === 'CRE' ? 'Refund' : 'Register'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Debit note: charges more on a posted invoice at any payment stage (price too low, extra charges).
+ * It starts as a draft (empty, or from the invoice's lines) to edit, then is posted, paid and, with
+ * e-invoicing, registered with MoR as DEB against this invoice.
+ */
+function DebitNoteDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
+  open: boolean; onOpenChange: (v: boolean) => void; invoice: InvoiceDetail; pending: boolean;
+  onSubmit: (reason: string, copyLines: boolean) => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [copyLines, setCopyLines] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    setReason('');
+    setCopyLines(false);
+  }, [open, invoice.id]);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Debit note for {invoiceTitle(invoice)}</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          A debit note charges the customer more (a price that was too low, transport, extra work). It is a new amount to collect with its own payments,
+          whether this invoice is paid or not{invoice.irn ? '; with e-invoicing it is registered with MoR against this invoice' : ''}.
+        </p>
+        <div className="space-y-1.5">
+          <Label htmlFor="dn-reason">Reason</Label>
+          <Input id="dn-reason" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Price corrected" />
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={copyLines} onChange={(e) => setCopyLines(e.target.checked)} /> Start from this invoice's lines (then change quantities and prices)
+        </label>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button disabled={!reason.trim() || pending} onClick={() => onSubmit(reason.trim(), copyLines)}>
+            {pending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FilePlus2 className="mr-1 h-4 w-4" />} Create debit note
           </Button>
         </DialogFooter>
       </DialogContent>

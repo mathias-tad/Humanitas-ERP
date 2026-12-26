@@ -11,13 +11,13 @@ import {
 import { TaxClient } from './tax.client';
 import { EimsService, shouldAutoSend } from './eims/eims.service';
 import {
-  CANCEL_REASONS, DOCUMENT_LABELS, PAYMENT_STATE_LABELS, STATE_LABELS, buyerSnapshot, cancelProblem, coverage, creditNoteProblem, creditableQuantities,
+  CANCEL_REASONS, DOCUMENT_LABELS, PAYMENT_STATE_LABELS, STATE_LABELS, buyerSnapshot, cancelProblem, coverage, creditNoteProblem, creditableQuantities, debitNoteProblem,
   daysOverdue, defaultTransactionType, dueDate, formatNumber, invoiceAmounts, linesProblem, paymentProblem, paymentState, paymentTerm,
   buyerProblem, postProblem, resetProblem, residual, sellerIsGovernment, transactionTypeProblem,
   type DocumentType, type InvoiceState, type PaymentState, type TaxResult, type TransactionType,
 } from './invoicing.rules';
 import type {
-  CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateInvoiceDto, DraftFromSource, InvoiceLineDto, ListInvoicesQueryDto,
+  CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateDebitNoteDto, CreateInvoiceDto, DraftFromSource, InvoiceLineDto, ListInvoicesQueryDto,
   RegisterPaymentDto, UpdateInvoiceDto, UpdateInvoicingSettingsDto,
 } from './invoicing.dto';
 import { dayText } from '../../common/dates/day-text';
@@ -536,7 +536,7 @@ export class InvoicesService {
     // in its TIN or address on the page); a new customer also brings its default transaction type.
     if (dto.customer_id && (dto.customer_id !== before.customer_id || before.document_type === 'INV')) {
       const changed = dto.customer_id !== before.customer_id;
-      if (changed && before.document_type !== 'INV') throw new BadRequestException('A credit note keeps the customer of its invoice');
+      if (changed && before.document_type !== 'INV') throw new BadRequestException(`A ${before.document_type === 'DEB' ? 'debit' : 'credit'} note keeps the customer of its invoice`);
       const customer = await this.customer(conn, scope, dto.customer_id);
       Object.assign(row, { customer_id: customer.id, ...(await this.buyer(conn, customer)) });
       if (changed && dto.transaction_type === undefined) row.transaction_type = defaultTransactionType(customer, await sellerIsGovernment(conn, before.company_id ?? null));
@@ -675,9 +675,10 @@ export class InvoicesService {
     } else if (morReady && posted.eims_status === 'queued') {
       await this.record(ctx, id, 'note', `MoR did not answer; kept in the WORM queue and sent again automatically`);
     }
-    if (posted.document_type === 'CRE' && posted.reversed_invoice_id) {
+    if ((posted.document_type === 'CRE' || posted.document_type === 'DEB') && posted.reversed_invoice_id) {
       const orig = await this.findInvoice(conn, scope, posted.reversed_invoice_id);
-      await this.record(ctx, orig.id, 'note', `Credit note ${name} posted (${n2(posted.amount_total).toFixed(2)})`);
+      const kind = posted.document_type === 'DEB' ? 'Debit' : 'Credit';
+      await this.record(ctx, orig.id, 'note', `${kind} note ${name} posted (${n2(posted.amount_total).toFixed(2)})`);
     }
     return this.get(ctx, id);
   }
@@ -694,7 +695,7 @@ export class InvoicesService {
   async resetToDraft(ctx: CatalogContext, id: string) {
     const { conn, scope } = await this.open(ctx);
     const inv = await this.findInvoice(conn, scope, id);
-    const problem = resetProblem(inv as never);
+    const problem = resetProblem(inv as never) ?? await this.debitNotesProblem(conn, inv);
     if (problem) throw new BadRequestException(problem);
     await conn.transaction(async (m: Queryable) => {
       await this.unapplyCredit(m, inv);
@@ -717,7 +718,7 @@ export class InvoicesService {
   async cancel(ctx: CatalogContext, id: string, dto: CancelInvoiceDto = {}) {
     const { conn, scope } = await this.open(ctx);
     const inv = await this.findInvoice(conn, scope, id);
-    const problem = cancelProblem(inv as never);
+    const problem = cancelProblem(inv as never) ?? (inv.state === 'posted' ? await this.debitNotesProblem(conn, inv) : null);
     if (problem) throw new BadRequestException(problem);
     await conn.transaction(async (m: Queryable) => {
       await this.unapplyCredit(m, inv);
@@ -784,6 +785,61 @@ export class InvoicesService {
     await this.record(ctx, id, 'note', `Credit note drafted: ${String(dto.reason).trim()}`);
     const note = await this.findInvoice(conn, scope, noteId);
     await this.changed(ctx, conn, note, 'credited');
+    return this.detail(conn, note);
+  }
+
+  /** An invoice with debit notes (not cancelled) stays as it is: they refer to it. */
+  private async debitNotesProblem(conn: Queryable, inv: Row): Promise<string | null> {
+    if (inv.document_type !== 'INV') return null;
+    const [r] = await conn.query(
+      `SELECT count(*)::int AS n FROM invoices WHERE reversed_invoice_id = $1 AND document_type = 'DEB' AND state <> 'cancel'`, [inv.id],
+    );
+    return Number(r?.n ?? 0) > 0 ? 'This invoice has debit notes; cancel them first' : null;
+  }
+
+  /**
+   * A draft debit note for a posted invoice: the same buyer, currency and terms, the reason (MoR
+   * prints it) and the invoice's IRN as RelatedDocument. It charges more at any payment stage, so it
+   * is a new amount to collect with its own payments and MoR receipts. With copy_lines it starts
+   * from the invoice's lines (quantities and prices to edit on the draft); otherwise it is empty.
+   */
+  async debitNote(ctx: CatalogContext, id: string, dto: CreateDebitNoteDto) {
+    const { conn, scope } = await this.open(ctx);
+    const inv = await this.findInvoice(conn, scope, id);
+    const problem = debitNoteProblem(inv as never, dto.reason);
+    if (problem) throw new BadRequestException(problem);
+    const lines: StoredLine[] = dto.copy_lines ? this.asStored(await this.storedLines(conn, id)).map((l) => ({ ...l, reversed_line_id: null, source_line_id: null })) : [];
+    const res = lines.length ? await this.tax(ctx, inv.transaction_type, lines) : null;
+    const actor = ctx.user?.sub ?? null;
+    const day = dto.invoice_date?.slice(0, 10) ?? today();
+    const terms = Number(inv.payment_terms_days ?? 0);
+    const noteId = await conn.transaction(async (m: Queryable) => {
+      const [note] = await m.query(
+        `INSERT INTO invoices
+           (document_type, transaction_type, customer_id, customer_name, customer_tin, customer_vat_number, customer_id_type, customer_id_number,
+            customer_region_code, customer_city, customer_subcity, customer_wereda, customer_phone, customer_email, currency, exchange_rate,
+            invoice_date, due_date, payment_terms_days, payment_mode, source_model, source_id, origin, reversed_invoice_id, reason, related_irn,
+            customer_reference, contract_number, salesperson_id, salesperson_name, company_id, branch_id, created_by, updated_by,
+            customer_sub_tin, customer_zone, customer_kebele, customer_house_number)
+         SELECT 'DEB', transaction_type, customer_id, customer_name, customer_tin, customer_vat_number, customer_id_type, customer_id_number,
+                customer_region_code, customer_city, customer_subcity, customer_wereda, customer_phone, customer_email, currency, exchange_rate,
+                $2::date, $5::date, payment_terms_days, payment_mode, source_model, source_id, name, id, $3, irn,
+                customer_reference, contract_number, salesperson_id, salesperson_name, company_id, branch_id, $4, $4,
+                customer_sub_tin, customer_zone, customer_kebele, customer_house_number
+           FROM invoices WHERE id = $1
+         RETURNING id`,
+        [id, day, String(dto.reason).trim(), actor, dueDate(day, terms)],
+      );
+      if (lines.length) {
+        await this.writeLines(m, note.id, lines);
+        await this.writeTotals(m, note.id, res, actor);
+      }
+      return String(note.id);
+    });
+    await this.record(ctx, noteId, 'created', `Draft debit note for ${inv.name}: ${String(dto.reason).trim()}`);
+    await this.record(ctx, id, 'note', `Debit note drafted: ${String(dto.reason).trim()}`);
+    const note = await this.findInvoice(conn, scope, noteId);
+    await this.changed(ctx, conn, note, 'created');
     return this.detail(conn, note);
   }
 

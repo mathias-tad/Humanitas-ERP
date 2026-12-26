@@ -72,7 +72,8 @@ export class SalesInvoicingService implements OnModuleInit {
 
   /**
    * Each line's invoiced quantity from the invoices and credit notes made from the order that are
-   * not cancelled (drafts count, as in Odoo, so nothing is billed twice).
+   * not cancelled (drafts count, as in Odoo, so nothing is billed twice). Debit notes charge more
+   * money, not more goods, so they do not change invoiced quantities.
    */
   async refresh(conn: Queryable, orderId: string): Promise<void> {
     await conn.query(
@@ -80,7 +81,7 @@ export class SalesInvoicingService implements OnModuleInit {
          FROM (SELECT ol.id,
                       (SELECT sum(CASE WHEN i.document_type = 'CRE' THEN -il.quantity ELSE il.quantity END)
                          FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id
-                        WHERE il.source_line_id = ol.id AND i.state <> 'cancel'
+                        WHERE il.source_line_id = ol.id AND i.state <> 'cancel' AND i.document_type <> 'DEB'
                           AND i.source_model = $2 AND i.source_id = $1) AS qty
                  FROM sales_order_lines ol WHERE ol.order_id = $1 AND ol.display_type IS NULL) x
         WHERE l.id = x.id AND l.qty_invoiced IS DISTINCT FROM COALESCE(x.qty, 0)`,

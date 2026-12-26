@@ -256,7 +256,7 @@ export interface PaymentInput {
 }
 
 export interface InvoiceFilters {
-  tab?: 'drafts' | 'to_pay' | 'overdue' | 'credit_notes' | 'waiting_mor' | 'all';
+  tab?: 'drafts' | 'to_pay' | 'overdue' | 'credit_notes' | 'debit_notes' | 'waiting_mor' | 'all';
   search?: string;
   customer_id?: string;
 }
@@ -285,6 +285,7 @@ export function tabQuery(f: InvoiceFilters): Record<string, string | undefined> 
     case 'to_pay': return { ...base, filter: 'to_pay', document_type: 'INV' };
     case 'overdue': return { ...base, filter: 'overdue', document_type: 'INV' };
     case 'credit_notes': return { ...base, document_type: 'CRE' };
+    case 'debit_notes': return { ...base, document_type: 'DEB' };
     case 'waiting_mor': return { ...base, filter: 'waiting_mor' };
     default: return base;
   }
@@ -302,6 +303,8 @@ export function invoiceActions(i: Pick<InvoiceDetail, 'state' | 'document_type' 
   if (i.state === 'draft' && can('post_invoices')) a.push('post');
   if (i.state === 'posted' && Number(i.amount_residual) > 0 && can('register_invoice_payments')) a.push('pay');
   if (i.state === 'posted' && i.document_type === 'INV' && can('create_credit_notes')) a.push('credit');
+  // A debit note charges more on a posted invoice, paid or not (same permission as credit notes).
+  if (i.state === 'posted' && i.document_type === 'INV' && can('create_credit_notes')) a.push('debit');
   if (i.state === 'posted' && !registered && Number(i.amount_paid) === 0 && Number(i.amount_credited) === 0 && can('reset_invoices')) a.push('draft');
   if ((i.state === 'draft' || (i.state === 'posted' && !registered && Number(i.amount_paid) === 0 && Number(i.amount_credited) === 0)) && can('cancel_invoices')) a.push('cancel');
   if (i.state === 'draft' && !i.name && can('delete_invoices')) a.push('delete');
@@ -520,6 +523,16 @@ export function useCreditNote() {
   });
 }
 
+/** A draft debit note for a posted invoice; copy_lines starts it from the invoice's lines. */
+export function useDebitNote() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, reason, copy_lines }: { id: string; reason: string; copy_lines: boolean }) =>
+      api.post<InvoiceDetail>(`/invoicing/invoices/${id}/debit-note`, { reason, copy_lines }),
+    onSuccess: invalidate,
+  });
+}
+
 export function useInvoicingSettings() {
   return useQuery({ queryKey: keys.settings(), queryFn: () => api.get<InvoicingSettings>('/invoicing/settings') });
 }
@@ -535,7 +548,7 @@ export async function downloadInvoicesCsv(filters: InvoiceFilters): Promise<void
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
   a.href = url;
-  a.download = filters.tab === 'credit_notes' ? 'credit-notes.csv' : 'invoices.csv';
+  a.download = filters.tab === 'credit_notes' ? 'credit-notes.csv' : filters.tab === 'debit_notes' ? 'debit-notes.csv' : 'invoices.csv';
   a.click();
   URL.revokeObjectURL(url);
 }

@@ -92,6 +92,18 @@ describe('MoR payload', () => {
     expect(buyerDetails({ ...INVOICE, transaction_type: 'B2C', customer_name: '' }).LegalName).toBe('Walk-in Customer');
   });
 
+  it('writes a debit note as a DEB memo with its reason and the invoice IRN, and refuses one without it', () => {
+    const deb = registerPayload({ invoice: { ...INVOICE, document_type: 'DEB', reason: 'Price was too low', related_irn: 'irn-136' }, lines: LINES,
+      settings: SETTINGS, counter: 141, previousIrn: 'irn-140', cashierName: 'Sara', documentDate: new Date(), paymentTerm: 'IMMIDIATE' });
+    expect(deb.DocumentDetails.Type).toBe('DEB');
+    expect(deb.DocumentDetails.Reason).toBe('Price was too low');
+    expect(deb.ReferenceDetails).toEqual({ PreviousIrn: 'irn-140', RelatedDocument: 'irn-136' });
+    const noReason = registerPayload({ invoice: { ...INVOICE, document_type: 'DEB', reason: null, related_irn: 'irn-136' }, lines: LINES,
+      settings: SETTINGS, counter: 142, previousIrn: null, cashierName: 'Sara', documentDate: new Date(), paymentTerm: 'IMMIDIATE' });
+    expect(noReason.DocumentDetails.Reason).toBe('Debit note');
+    expect(registerProblems({ ...INVOICE, document_type: 'DEB', related_irn: null }, LINES, SETTINGS).join(' ')).toMatch(/IRN|registered|invoice/i);
+  });
+
   it('refuses locally what MoR would refuse', () => {
     expect(registerProblems(INVOICE, LINES, SETTINGS)).toEqual([]);
     const bad = registerProblems({ ...INVOICE, customer_tin: null, document_type: 'CRE' }, [{ ...LINES[0], item_code: '', unit_code: null }], { ...SETTINGS, system_number: null });

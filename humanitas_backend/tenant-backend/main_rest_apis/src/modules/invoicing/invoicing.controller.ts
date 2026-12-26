@@ -10,7 +10,7 @@ import { EimsService } from './eims/eims.service';
 import { AuditQueryDto, CancelAtMorDto, ReopenOnboardingDto, UpdateEimsSettingsDto, EimsLogQueryDto } from './eims/eims.dto';
 import { InvoicesService } from './invoices.service';
 import {
-  BulkSendEinvoiceDto, CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, RegisterPaymentDto,
+  BulkSendEinvoiceDto, CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateDebitNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, RegisterPaymentDto,
   UpdateInvoiceDto, UpdateInvoicingSettingsDto,
 } from './invoicing.dto';
 
@@ -87,6 +87,13 @@ export class InvoicesController {
   @RequirePermissions(K.credit)
   creditNote(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateCreditNoteDto) {
     return this.invoices.creditNote(catalogContext(req), id, dto);
+  }
+
+  /** A draft debit note: charges more on a posted invoice (any payment stage). */
+  @Post(':id/debit-note')
+  @RequirePermissions(K.credit)
+  debitNote(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateDebitNoteDto) {
+    return this.invoices.debitNote(catalogContext(req), id, dto);
   }
 
   /** Everything the printed invoice shows (MoR layout). */

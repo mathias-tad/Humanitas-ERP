@@ -24,16 +24,20 @@ describe('invoicing helpers', () => {
   it('offers only what the law and the person allow', () => {
     expect(invoiceActions({ ...posted, state: 'draft', name: null }, all)).toEqual(['post', 'cancel', 'delete']);
     expect(invoiceActions({ ...posted, state: 'draft' }, all)).toEqual(['post', 'cancel']);
-    expect(invoiceActions(posted, all)).toEqual(['pay', 'credit', 'draft', 'cancel', 'print']);
-    // Registered with MoR: no reset, no cancel here; credit notes instead.
-    expect(invoiceActions({ ...posted, irn: 'irn-1', eims_status: 'registered' }, all)).toEqual(['pay', 'credit', 'cancel_mor', 'print']);
+    expect(invoiceActions(posted, all)).toEqual(['pay', 'credit', 'debit', 'draft', 'cancel', 'print']);
+    // Registered with MoR: no reset, no cancel here; credit or debit notes instead.
+    expect(invoiceActions({ ...posted, irn: 'irn-1', eims_status: 'registered' }, all)).toEqual(['pay', 'credit', 'debit', 'cancel_mor', 'print']);
     expect(invoiceActions({ ...posted, eims_status: 'ready' }, all)).toContain('send');
     expect(invoiceActions({ ...posted, eims_status: 'ready' }, (p) => p !== 'send_einvoices')).not.toContain('send');
     expect(invoiceActions({ ...posted, eims_status: 'refused' }, all)).toContain('send');
     expect(invoiceActions({ ...posted, eims_status: 'failed' }, all)).toContain('retry');
-    expect(invoiceActions({ ...posted, amount_paid: '100' }, all)).toEqual(['pay', 'credit', 'print']);
-    expect(invoiceActions({ ...posted, amount_residual: '0', amount_paid: '1150' }, all)).toEqual(['credit', 'print']);
+    expect(invoiceActions({ ...posted, amount_paid: '100' }, all)).toEqual(['pay', 'credit', 'debit', 'print']);
+    // Fully paid: still a credit note (refund or store credit) or a debit note (a new amount to collect).
+    expect(invoiceActions({ ...posted, amount_residual: '0', amount_paid: '1150' }, all)).toEqual(['credit', 'debit', 'print']);
     expect(invoiceActions({ ...posted, document_type: 'CRE' }, all)).toEqual(['pay', 'draft', 'cancel', 'print']);
+    // A debit note is paid like an invoice; it gets no credit or debit note of its own.
+    expect(invoiceActions({ ...posted, document_type: 'DEB' }, all)).toEqual(['pay', 'draft', 'cancel', 'print']);
+    expect(invoiceActions(posted, (p) => p !== 'create_credit_notes')).not.toContain('debit');
     expect(invoiceActions(posted, (p) => p === 'register_invoice_payments')).toEqual(['pay', 'print']);
 
     // Posted before e-invoicing was switched on: it can be sent once e-invoicing is on, not before.
