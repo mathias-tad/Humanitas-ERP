@@ -17,6 +17,7 @@ import type {
   CancelPurchaseOrderDto, CreatePurchaseOrderDto, ListPurchaseOrdersQueryDto, PurchaseLineDto, UpdatePurchaseOrderDto, UpdatePurchaseSettingsDto,
   ReplenishmentNeedDto,
 } from './purchasing.dto';
+import { dayText } from '../../common/dates/day-text';
 
 type Row = Record<string, any>;
 /** The company scope plus whose orders: null = everyone's, else only this buyer's. */
@@ -367,8 +368,8 @@ export class PurchaseOrdersService {
   async exportCsv(ctx: CatalogContext, q: ListPurchaseOrdersQueryDto): Promise<string> {
     const { data } = await this.list(ctx, { ...q, page: 1, limit: 200 });
     const head = ['Number', 'Vendor', 'Vendor reference', 'Order date', 'Expected', 'State', 'Receipt', 'Untaxed', 'Tax', 'Total', 'Currency', 'Buyer'];
-    const rows = (data as Row[]).map((o) => [o.name, o.vendor_name, o.vendor_reference, String(o.order_date ?? '').slice(0, 10),
-      o.date_planned ? String(o.date_planned).slice(0, 10) : '', PURCHASE_STATE_LABELS[o.state as keyof typeof PURCHASE_STATE_LABELS] ?? o.state,
+    const rows = (data as Row[]).map((o) => [o.name, o.vendor_name, o.vendor_reference, dayText(o.order_date),
+      o.date_planned ? dayText(o.date_planned) : '', PURCHASE_STATE_LABELS[o.state as keyof typeof PURCHASE_STATE_LABELS] ?? o.state,
       o.receipt_status, o.amount_untaxed, o.amount_tax, o.amount_total, o.currency, o.buyer_name ?? '']);
     return [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
   }
@@ -543,7 +544,7 @@ export class PurchaseOrdersService {
     const types = new Map(products.map((p) => [String(p.id), p.product_type ?? null]));
     await this.hooks.notify('purchase.confirmed', {
       tenantId: ctx.tenantId, ctx, conn,
-      order: { id: o.id, name: o.name, vendor_id: o.vendor_id, vendor_name: o.vendor_name, date_planned: o.date_planned ? String(o.date_planned).slice(0, 10) : null,
+      order: { id: o.id, name: o.name, vendor_id: o.vendor_id, vendor_name: o.vendor_name, date_planned: o.date_planned ? dayText(o.date_planned) : null,
         warehouse_id: o.warehouse_id ?? null, company_id: o.company_id ?? null, branch_id: o.branch_id ?? null },
       lines: lines.filter((l) => !l.display_type).map((l) => ({ id: l.id, product_id: l.product_id, name: l.name, quantity: Number(l.quantity),
         qty_received: Number(l.qty_received), unit_price: Number(l.unit_price), discount_percent: Number(l.discount_percent),

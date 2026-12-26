@@ -1,3 +1,4 @@
+import { dayText } from '../../common/dates/day-text';
 /**
  * Pure rules of the Inventory reports (featureslist §2; Odoo Inventory -> Reporting, and more).
  * The services read the rows; everything that turns rows into figures lives here and is tested.
@@ -187,12 +188,14 @@ export function ageStock(
   let left = Math.max(0, Number(onHand));
   let weightedDays = 0;
   let oldest: number | null = null;
-  const newestFirst = [...receipts].sort((a, b) => String(b.done_at).localeCompare(String(a.done_at)));
+  // done_at may be a Date (a Date's text starts with the weekday), so compare instants.
+  const at = (v: unknown) => { const t = new Date(v as string).getTime(); return Number.isNaN(t) ? 0 : t; };
+  const newestFirst = [...receipts].sort((a, b) => at(b.done_at) - at(a.done_at));
   for (const r of newestFirst) {
     if (left <= 0) break;
     const take = Math.min(left, Number(r.quantity));
     if (take <= 0) continue;
-    const days = daysBetween(String(r.done_at).slice(0, 10), today);
+    const days = daysBetween(dayText(r.done_at), today);
     const cost = Number(r.unit_cost ?? 0) || fallbackCost;
     const b = buckets[ageBucket(days)];
     b.quantity = round4(b.quantity + take);

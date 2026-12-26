@@ -14,6 +14,7 @@ import {
   type InsaRequestDetails, type InsaRequestType,
 } from './insa-request';
 import type { GenerateCertificateRequestDto, InstallCertificateDto, SendInsaRequestDto } from './eims.dto';
+import { dayText } from '../../../common/dates/day-text';
 
 type Row = Record<string, any>;
 type Conn = Queryable & { transaction: <T>(fn: (m: Queryable) => Promise<T>) => Promise<T> };
@@ -253,7 +254,7 @@ export class EimsCertificatesService {
       await activateCertificate(m, s, c.id, user);
     });
     await this.eims.audit(conn, { action: 'certificate_installed', success: true, user_id: user, company_id: s.company_id ?? null,
-      message: `Certificate ${fields.certificate_serial} installed and in use, valid until ${String(fields.expires_at).slice(0, 10)}${check.notes.length ? `. ${check.notes.join(' ')}` : ''}` });
+      message: `Certificate ${fields.certificate_serial} installed and in use, valid until ${dayText(fields.expires_at)}${check.notes.length ? `. ${check.notes.join(' ')}` : ''}` });
     this.eims.forgetToken(ctx.tenantId, s.company_id ?? null);
     return { ...(await this.one(conn, s, c.id)), notes: check.notes };
   }

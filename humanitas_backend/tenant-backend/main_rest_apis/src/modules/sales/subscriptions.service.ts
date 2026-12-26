@@ -17,6 +17,7 @@ import type {
   CloseSubscriptionDto, CreateSubscriptionDto, CreateSubscriptionPlanDto,
   ListSubscriptionsQueryDto, MrrQueryDto, UpdateSubscriptionDto, UpdateSubscriptionPlanDto, UpsellDownsellDto,
 } from './subscriptions.dto';
+import { dayText } from '../../common/dates/day-text';
 
 type Row = Record<string, any>;
 const ADMIN_ROLES = ['owner', 'admin', 'administrator'];
@@ -216,8 +217,8 @@ export class SubscriptionsService implements OnModuleInit {
       'start_date', 'end_date', 'auto_renew', 'renewal_days', 'salesperson_id', 'transaction_type', 'currency', 'payment_terms_days'] as const) {
       if ((dto as any)[k] !== undefined) fields[k] = (dto as any)[k];
     }
-    if (fields.start_date) fields.start_date = String(fields.start_date).slice(0, 10);
-    if (fields.end_date) fields.end_date = String(fields.end_date).slice(0, 10);
+    if (fields.start_date) fields.start_date = dayText(fields.start_date);
+    if (fields.end_date) fields.end_date = dayText(fields.end_date);
 
     const actor = ctx.user?.sub ?? null;
     await conn.transaction(async (m: Queryable) => {
@@ -263,7 +264,7 @@ export class SubscriptionsService implements OnModuleInit {
 
     const name = sub.name ?? await this.nextNumber(conn, sub.company_id);
     // In advance the first invoice goes out on the start date; in arrears at the end of the first period.
-    const startDay = String(sub.start_date instanceof Date ? sub.start_date.toISOString() : sub.start_date).slice(0, 10);
+    const startDay = dayText(sub.start_date instanceof Date ? sub.start_date.toISOString() : sub.start_date);
     const nextDate = sub.next_invoice_date
       ?? (sub.billing_mode === 'arrears' ? advanceDate(startDay, sub.recurrence_unit, Number(sub.recurrence_every ?? 1)) : startDay);
     await conn.query(
@@ -351,10 +352,10 @@ export class SubscriptionsService implements OnModuleInit {
     );
     if (!lines.length) throw new BadRequestException('The subscription has no product lines');
 
-    const due = String(sub.next_invoice_date instanceof Date ? sub.next_invoice_date.toISOString() : sub.next_invoice_date).slice(0, 10);
+    const due = dayText(sub.next_invoice_date instanceof Date ? sub.next_invoice_date.toISOString() : sub.next_invoice_date);
     const every = Number(sub.recurrence_every ?? 1);
     const { periodStart, periodEnd } = billingPeriod(due, sub.billing_mode, sub.recurrence_unit, every);
-    const endDate = sub.end_date ? String(sub.end_date instanceof Date ? sub.end_date.toISOString() : sub.end_date).slice(0, 10) : null;
+    const endDate = sub.end_date ? dayText(sub.end_date instanceof Date ? sub.end_date.toISOString() : sub.end_date) : null;
     if (endDate && periodStart >= endDate) throw new BadRequestException(`The contract ended on ${endDate}; nothing is left to invoice`);
     // In arrears the last, shorter period is billed once the contract ends, not a full period later.
     if (sub.billing_mode === 'arrears' && endDate && endDate < due && endDate > today()) {
@@ -578,7 +579,7 @@ export class SubscriptionsService implements OnModuleInit {
         } else {
           await conn.query(`UPDATE subscriptions SET state = 'to_renew', updated_at = now() WHERE id = $1`, [sub.id]);
           await this.notifySalesperson(tenantId, sub, 'subscription_renewal_due', 'Subscription due for renewal',
-            `${sub.name ?? 'A subscription'} ends on ${String(sub.end_date instanceof Date ? sub.end_date.toISOString() : sub.end_date).slice(0, 10)}`);
+            `${sub.name ?? 'A subscription'} ends on ${dayText(sub.end_date instanceof Date ? sub.end_date.toISOString() : sub.end_date)}`);
         }
       }
     }

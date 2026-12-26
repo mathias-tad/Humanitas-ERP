@@ -17,6 +17,7 @@ import { customerListId } from './price-list-customers.service';
 import { quantityProblem } from './product-structure';
 import { priceFor, ruleProblem, type PriceRule, type PricedProduct, type PriceResult } from './price-lists.pricing';
 import type { BulkPriceRulesDto, CompareQueryDto, CreatePriceListDto, PriceQueryDto, PriceRuleDto, UpdatePriceListDto, UpdatePriceRuleDto } from './dto/price-lists.dto';
+import { dayText } from '../../common/dates/day-text';
 
 /** The currency product prices are kept in. */
 export const BASE_CURRENCY = 'ETB';
@@ -373,8 +374,8 @@ export class PriceListsService {
       compute: dto.compute,
       fixed_price: fixed ? (dto.fixed_price === undefined || dto.fixed_price === null ? null : Number(dto.fixed_price)) : null,
       percent: fixed ? null : (dto.percent === undefined || dto.percent === null ? null : Number(dto.percent)),
-      date_start: dto.date_start ? String(dto.date_start).slice(0, 10) : null,
-      date_end: dto.date_end ? String(dto.date_end).slice(0, 10) : null,
+      date_start: dto.date_start ? dayText(dto.date_start) : null,
+      date_end: dto.date_end ? dayText(dto.date_end) : null,
       sort_order: Number(dto.sort_order ?? 0),
     };
   }

@@ -11,6 +11,7 @@ import { CrmSetupService, type StageRow } from './crm-setup.service';
 import type {
   BoardQueryDto, CreateOpportunityDto, ForecastQueryDto, ListOpportunitiesQueryDto, LoseDto, UpdateOpportunityDto,
 } from './dto/crm.dto';
+import { dayText } from '../../common/dates/day-text';
 
 const DEAL_SQL = `
   SELECT o.*, s.name AS stage_name, s.probability AS stage_probability, s.rotting_days, s.is_won AS stage_is_won, s.is_lost AS stage_is_lost,
@@ -233,7 +234,7 @@ export class CrmOpportunitiesService extends CrmBase {
       open_count: decorated.length,
       open_revenue: Math.round(decorated.reduce((s, d) => s + Number(d.expected_revenue), 0) * 100) / 100,
       open_weighted: Math.round(decorated.reduce((s, d) => s + d.weighted_revenue, 0) * 100) / 100,
-      overdue_count: decorated.filter((d) => d.expected_close_date && String(d.expected_close_date).slice(0, 10) < new Date().toISOString().slice(0, 10)).length,
+      overdue_count: decorated.filter((d) => d.expected_close_date && dayText(d.expected_close_date) < new Date().toISOString().slice(0, 10)).length,
       stuck_count: decorated.filter((d) => d.is_stuck).length,
       won_this_month: wonMonth ?? { count: 0, revenue: 0 },
     };

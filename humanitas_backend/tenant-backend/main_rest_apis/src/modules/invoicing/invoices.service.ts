@@ -20,6 +20,7 @@ import type {
   CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateInvoiceDto, DraftFromSource, InvoiceLineDto, ListInvoicesQueryDto,
   RegisterPaymentDto, UpdateInvoiceDto, UpdateInvoicingSettingsDto,
 } from './invoicing.dto';
+import { dayText } from '../../common/dates/day-text';
 
 type Row = Record<string, any>;
 
@@ -419,7 +420,7 @@ export class InvoicesService {
       ...inv, ...(extra ?? {}), lines, payments, credit_notes: notes,
       state_label: STATE_LABELS[inv.state as InvoiceState], document_label: DOCUMENT_LABELS[inv.document_type as DocumentType],
       payment_state_label: PAYMENT_STATE_LABELS[inv.payment_state as PaymentState],
-      payment_term: paymentTerm(String(inv.invoice_date ?? day).slice(0, 10), inv.due_date ? String(inv.due_date).slice(0, 10) : null),
+      payment_term: paymentTerm(dayText(inv.invoice_date ?? day), inv.due_date ? dayText(inv.due_date) : null),
       days_overdue: open ? daysOverdue(inv.due_date, day) : 0,
     };
   }
@@ -533,11 +534,11 @@ export class InvoicesService {
       Object.assign(row, { customer_id: customer.id, ...(await this.buyer(conn, customer)) });
       if (changed && dto.transaction_type === undefined) row.transaction_type = defaultTransactionType(customer, await sellerIsGovernment(conn, before.company_id ?? null));
     }
-    const day = String(row.invoice_date ?? before.invoice_date ?? today()).slice(0, 10);
+    const day = dayText(row.invoice_date ?? before.invoice_date ?? today());
     if ((row.invoice_date !== undefined || row.payment_terms_days !== undefined) && dto.due_date === undefined) {
       row.due_date = dueDate(day, Number(row.payment_terms_days ?? before.payment_terms_days ?? 0));
     }
-    if (row.due_date && String(row.due_date).slice(0, 10) < day) throw new BadRequestException('The due date cannot be before the invoice date');
+    if (row.due_date && dayText(row.due_date) < day) throw new BadRequestException('The due date cannot be before the invoice date');
     const merged = { ...before, ...row };
     let lines: StoredLine[] | null = null;
     let res: TaxResult | null = null;
@@ -628,7 +629,7 @@ export class InvoicesService {
     const name = await conn.transaction(async (m: Queryable) => {
       const locked = await this.findInvoice(m, scope, id, true);
       if (locked.state !== 'draft') throw new ConflictException('Someone else just posted or cancelled this invoice');
-      const day = String(locked.invoice_date ?? today()).slice(0, 10);
+      const day = dayText(locked.invoice_date ?? today());
       const number = locked.name ?? await this.nextNumber(m, locked.company_id ?? null, locked.document_type, day);
       await m.query(
         `UPDATE invoices SET name = $1, state = 'posted', posted_at = now(), posted_by = $2, cancelled_at = NULL, cancel_reason = NULL,
@@ -791,7 +792,7 @@ export class InvoicesService {
       const problem = paymentProblem(dto.amount, inv.amount_residual, inv.state);
       if (problem) throw new BadRequestException(problem);
       const day = dto.payment_date?.slice(0, 10) ?? today();
-      if (day < String(inv.invoice_date).slice(0, 10)) throw new BadRequestException('A payment cannot be dated before its invoice');
+      if (day < dayText(inv.invoice_date)) throw new BadRequestException('A payment cannot be dated before its invoice');
       const amount = n2(dto.amount);
       const mode = dto.payment_mode ?? inv.payment_mode ?? 'CASH';
       const before = n2(inv.amount_residual);
@@ -1048,7 +1049,7 @@ export class InvoicesService {
     const head = ['Number', 'Type', 'Status', 'Payment', 'Date', 'Due', 'Customer', 'Source', 'Untaxed', 'Taxes', 'Total', 'Due amount', 'Currency', 'IRN'];
     const body = (data as Row[]).map((r) => [r.name ?? 'Draft', DOCUMENT_LABELS[r.document_type as DocumentType] ?? r.document_type,
       STATE_LABELS[r.state as InvoiceState] ?? r.state, PAYMENT_STATE_LABELS[r.payment_state as PaymentState] ?? r.payment_state,
-      String(r.invoice_date ?? '').slice(0, 10), String(r.due_date ?? '').slice(0, 10), r.customer_name, r.origin ?? '', r.amount_untaxed,
+      dayText(r.invoice_date), dayText(r.due_date), r.customer_name, r.origin ?? '', r.amount_untaxed,
       r.amount_tax, r.amount_total, r.amount_residual, r.currency, r.irn ?? ''].map(csvCell).join(','));
     return [head.map(csvCell).join(','), ...body].join('\n');
   }

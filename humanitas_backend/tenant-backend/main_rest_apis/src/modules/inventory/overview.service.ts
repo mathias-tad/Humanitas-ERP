@@ -4,6 +4,7 @@ import { ActivityTimelineService } from '../activity-timeline/activity-timeline.
 import type { CatalogContext } from '../../common/records/record-context';
 import { InventoryBase } from './inventory.base';
 import { isoDay } from './lots.rules';
+import { dayText } from '../../common/dates/day-text';
 
 type Row = Record<string, unknown>;
 
@@ -26,7 +27,7 @@ export function fillActivity(rows: { day: string; direction: string; moves: numb
   const by = new Map<string, { day: string; in: number; out: number; internal: number }>();
   for (const d of days) by.set(d, { day: d, in: 0, out: 0, internal: 0 });
   for (const r of rows) {
-    const e = by.get(String(r.day).slice(0, 10));
+    const e = by.get(dayText(r.day));
     if (!e) continue;
     const k = r.direction === 'in' ? 'in' : r.direction === 'out' ? 'out' : 'internal';
     e[k] += Number(r.moves);

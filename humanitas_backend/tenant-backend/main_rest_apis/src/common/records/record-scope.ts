@@ -54,7 +54,10 @@ export async function resolveCompanyScope(
   let ownCompanyId: string | null = null;
   let allowed: string[] = [];
   if (userId) {
-    const rows: { company_id: string | null }[] = await conn.query(`SELECT company_id FROM users WHERE id = $1`, [userId]);
+    // A background job's placeholder id (not a uuid) is no user: the database refuses it (22P02).
+    const rows: { company_id: string | null }[] = await conn
+      .query(`SELECT company_id FROM users WHERE id = $1`, [userId])
+      .catch((e: { code?: string }) => { if (e?.code === '22P02') return []; throw e; });
     ownCompanyId = rows[0]?.company_id ?? null;
     // Allowed companies (user_company_access, rule 16); the user's own company when none are listed.
     const access: { company_id: string | null; is_default?: boolean }[] = await conn

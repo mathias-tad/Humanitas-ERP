@@ -10,6 +10,7 @@ import { SalesOrdersService } from '../sales/sales.service';
 import { SalesInvoicingService } from '../sales/sales-invoicing.service';
 import { allocateDelivered, isOpenTransfer, remainingMoves, type OrderGoodsLine } from './sale-stock.rules';
 import { allocateWarehouse } from '../inventory/reservations.rules';
+import { dayText } from '../../common/dates/day-text';
 
 type Row = Record<string, any>;
 
@@ -130,7 +131,7 @@ export class SaleStockService {
       partner_contact_id: order.customer_id,
       partner_name: order.customer_name,
       from_warehouse_id: wh.id,
-      scheduled_date: order.commitment_date ? String(order.commitment_date).slice(0, 10) : undefined,
+      scheduled_date: order.commitment_date ? dayText(order.commitment_date) : undefined,
       company_id: order.company_id ?? undefined,
       branch_id: order.branch_id ?? undefined,
       moves,

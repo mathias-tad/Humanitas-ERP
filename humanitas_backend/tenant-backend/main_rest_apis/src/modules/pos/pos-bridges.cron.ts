@@ -26,13 +26,15 @@ export class PosBridgesCron {
         try {
           const ctx = {
             tenantId: t.id,
+            // A background job has no user: users.id and create_uid are uuid columns, so no fake id
+            // ('system' failed every run). Owner role sees every company and branch.
             user: {
-              sub: 'system', email: 'system@cron', tenantId: t.id,
-              tenantSlug: t.slug ?? '', role: 'system', permissions: ['*'],
+              sub: undefined, email: 'system@cron', tenantId: t.id,
+              tenantSlug: t.slug ?? '', role: 'owner', permissions: ['*'],
             },
             companyHeader: undefined,
             branchHeader: undefined,
-          } as CatalogContext;
+          } as unknown as CatalogContext;
           await this.orders.retryPendingBridges(ctx);
         } catch (e) {
           this.logger.error(`POS bridge retry for ${t.slug}: ${(e as Error).message}`);

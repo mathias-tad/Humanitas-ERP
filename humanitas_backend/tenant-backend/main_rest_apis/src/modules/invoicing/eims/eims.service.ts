@@ -13,6 +13,7 @@ import { cancelPayload, readAnswer, receiptPayload, registerPayload, registerPro
 import type { EimsLogQueryDto, UpdateEimsSettingsDto } from './eims.dto';
 import { activateCertificate, installedFields } from './certificate-store';
 import { checkChain } from './certificates';
+import { dayText } from '../../../common/dates/day-text';
 
 /**
  * What kind of document a logged exchange is about: INV, CRE, DEB (from the request or the
@@ -551,7 +552,7 @@ export class EimsService {
     try {
       payload = registerPayload({
         invoice: inv, lines, settings: s, counter, previousIrn: chain.last_irn ?? null, cashierName: inv.cashier_name ?? 'System', documentDate,
-        paymentTerm: paymentTerm(String(inv.invoice_date).slice(0, 10), inv.due_date ? String(inv.due_date).slice(0, 10) : null),
+        paymentTerm: paymentTerm(dayText(inv.invoice_date), inv.due_date ? dayText(inv.due_date) : null),
       });
     } catch (e) {
       throw new EimsRefusal('LOCAL', `The MoR document could not be built: ${(e as Error).message}. Nothing was sent or queued.`);

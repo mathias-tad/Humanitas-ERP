@@ -1,3 +1,4 @@
+import { dayText } from '../../common/dates/day-text';
 /**
  * Which price a product gets on a price list (featureslist §1). Pure: the service loads the
  * rules and the product, this decides. Sales, POS and the online store all ask here.
@@ -64,8 +65,8 @@ export function specificity(rule: PriceRule, p: PricedProduct): number {
 /** Dates are YYYY-MM-DD; both ends inclusive. */
 export function inDateRange(rule: Pick<PriceRule, 'date_start' | 'date_end'>, day: string): boolean {
   const d = day.slice(0, 10);
-  if (rule.date_start && d < String(rule.date_start).slice(0, 10)) return false;
-  if (rule.date_end && d > String(rule.date_end).slice(0, 10)) return false;
+  if (rule.date_start && d < dayText(rule.date_start)) return false;
+  if (rule.date_end && d > dayText(rule.date_end)) return false;
   return true;
 }
 

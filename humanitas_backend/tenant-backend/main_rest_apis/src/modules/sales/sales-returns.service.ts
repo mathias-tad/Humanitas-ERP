@@ -18,6 +18,7 @@ import {
   type ReturnReason,
   type ReturnResolution,
 } from './sales-returns.rules';
+import { dayText } from '../../common/dates/day-text';
 
 type Row = Record<string, any>;
 type Conn = Queryable & { transaction: <T>(fn: (m: Queryable) => Promise<T>) => Promise<T> };
@@ -617,7 +618,7 @@ export class SalesReturnsService {
       const rows = res.data as Row[];
       for (const r of rows) {
         lines.push(
-          [r.name, r.customer_name, r.order_name ?? '', r.invoice_name ?? '', r.reason, r.state, r.total_qty ?? 0, r.resolution_type ?? '', Number(r.refund_amount ?? 0).toFixed(2), String(r.created_at ?? '').slice(0, 10)]
+          [r.name, r.customer_name, r.order_name ?? '', r.invoice_name ?? '', r.reason, r.state, r.total_qty ?? 0, r.resolution_type ?? '', Number(r.refund_amount ?? 0).toFixed(2), dayText(r.created_at)]
             .map(csvCell)
             .join(','),
         );

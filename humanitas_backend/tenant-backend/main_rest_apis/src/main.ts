@@ -1,4 +1,5 @@
-import { NestFactory } from '@nestjs/core';
+import { HttpAdapterHost, NestFactory } from '@nestjs/core';
+import { ServerErrorFilter } from './common/http/server-error.filter';
 import { installJsonBodyParser } from './common/http/json-body';
 import {
   FastifyAdapter,
@@ -129,6 +130,9 @@ async function bootstrap() {
       },
     }),
   );
+
+  // A 500 is logged with its method, path and stack (Nest's own line has only the message).
+  app.useGlobalFilters(new ServerErrorFilter(app.get(HttpAdapterHost).httpAdapter));
 
   // CORS — restrict to whitelisted origins only
   // Set CORS_ORIGINS in .env as a comma-separated list of allowed origins.

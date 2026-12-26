@@ -24,6 +24,7 @@ import {
 import type {
   CancelOrderDto, ConfirmOrderDto, CreateOrderDto, ListOrdersQueryDto, OrderLineDto, OrderOptionDto, PreviewOrderDto, UpdateOrderDto, UpdateSalesSettingsDto,
 } from './sales.dto';
+import { dayText } from '../../common/dates/day-text';
 
 type Row = Record<string, any>;
 /** The company scope plus whose orders: null = everyone's, else only this user's. */
@@ -871,7 +872,7 @@ export class SalesOrdersService {
   async exportCsv(ctx: CatalogContext, q: ListOrdersQueryDto): Promise<string> {
     const { data } = await this.list(ctx, { ...q, page: 1, limit: 200 });
     const head = ['Number', 'Status', 'Date', 'Customer', 'Salesperson', 'Customer reference', 'Untaxed', 'Taxes', 'Total', 'Currency', 'Delivery', 'Invoice'];
-    const body = (data as Row[]).map((r) => [r.name, STATE_LABELS[r.state as OrderState] ?? r.state, String(r.order_date ?? '').slice(0, 10), r.customer_name,
+    const body = (data as Row[]).map((r) => [r.name, STATE_LABELS[r.state as OrderState] ?? r.state, dayText(r.order_date), r.customer_name,
       r.salesperson_name ?? '', r.customer_reference ?? '', r.amount_untaxed, r.amount_tax, r.amount_total, r.currency, r.delivery_status ?? '',
       INVOICE_STATUS_LABELS[r.invoice_status as keyof typeof INVOICE_STATUS_LABELS] ?? '']
       .map(csvCell).join(','));
