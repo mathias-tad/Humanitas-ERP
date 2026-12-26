@@ -634,10 +634,16 @@ export class EimsService {
       [s.company_id ?? null, s.system_number],
     );
     const counter = Number(chain?.receipt_counter ?? 1);
+    // Receipts of the same invoice MoR has (or is getting): with any, this one cannot be FULL.
+    const [earlier] = await m.query(
+      `SELECT count(*)::int AS n FROM invoice_payments
+        WHERE invoice_id = $1 AND id <> $2 AND state = 'posted' AND (rrn IS NOT NULL OR eims_status IN ('pending', 'queued'))`,
+      [p.invoice_id, paymentId],
+    );
     let payload: Row;
     try {
       payload = receiptPayload({ payment: p, invoiceIrn: p.irn, invoiceTotal: p.invoice_total, currency: p.invoice_currency, exchangeRate: p.invoice_exchange_rate,
-        counter, settings: s, date: new Date() });
+        counter, settings: s, date: new Date(), earlierReceipts: Number(earlier?.n ?? 0) });
     } catch (e) {
       throw new EimsRefusal('LOCAL', `The MoR receipt could not be built: ${(e as Error).message}. Nothing was sent or queued.`);
     }

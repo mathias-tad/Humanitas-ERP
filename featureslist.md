@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 73 | 40 | 33 | 55% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 75 | 42 | 33 | 56% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1598** | **896** | **702** | **56%** |
+| **TOTAL** | **1600** | **898** | **702** | **56%** |
 
 ---
 
@@ -1909,6 +1909,8 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] E-invoicing settings and log in the Accounting menu; Accounting includes Invoicing (customer invoices, credit notes, vendor bills, payment batches and withholding in the Accounting menu).
   - [x] E-invoicing is its own module (einvoicing, depends on Invoicing) in the platform catalog: without it nothing goes to MoR, the E-invoicing menus, the Waiting for MoR tab, bulk sending and the withholding Send to MoR are hidden, and prints show only the internal reference. Tenants that had already set e-invoicing up keep it (granted once; a later removal by the admin stays removed).
   - [x] An invoice posted before e-invoicing was switched on can be sent to MoR once it is on (Send to MoR on the invoice, web and mobile); while it is off the invoice says why, with a link to the settings.
+  - [x] Partial payments with MoR: every payment is its own sales receipt; FULL only when one receipt pays the whole invoice, and the receipt that settles the rest after earlier ones goes as PARTIAL with nothing remaining (MoR refuses FULL once a receipt exists for the IRN).
+  - [x] Modules the platform admin adds or removes reach signed-in users without signing in again (web refreshes them on every session check; mobile on every start).
   - [x] MoR's signed QR (a PNG) is shown and printed as MoR drew it (invoice page, print, public link, POS receipt, withholding certificate, mobile and its PDF); the IRN's QR only when MoR sent no image.
   - [ ] Customer Payments list in Accounting (every payment across invoices; register a payment without opening the invoice first).
   - [ ] Export for MoR auditors and the legal retention period.

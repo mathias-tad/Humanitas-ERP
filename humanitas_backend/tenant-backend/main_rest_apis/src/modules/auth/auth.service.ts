@@ -392,6 +392,16 @@ export class AuthService {
     };
   }
 
+  /**
+   * The signed-in user's company as the web app keeps it (same fields as at login). Read on every
+   * session check, so a module the platform admin adds or removes shows without signing in again.
+   */
+  async currentTenant(tenantId: string | undefined): Promise<Pick<Tenant, 'id' | 'slug' | 'company_name' | 'subscription_plan' | 'enabled_features'> | null> {
+    if (!tenantId) return null;
+    const t = await this.tenantRepository.findOne({ where: { id: tenantId } });
+    return t ? { id: t.id, slug: t.slug, company_name: t.company_name, subscription_plan: t.subscription_plan, enabled_features: t.enabled_features } : null;
+  }
+
   async getTenantBySlug(slug: string): Promise<Partial<Tenant>> {
     const tenant = await this.tenantRepository.findOne({
       where: { slug },

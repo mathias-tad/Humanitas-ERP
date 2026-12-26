@@ -179,13 +179,15 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current user info' })
-  getCurrentUser(@Request() req: AuthenticatedRequest) {
+  async getCurrentUser(@Request() req: AuthenticatedRequest) {
     return {
       id: req.user.sub,
       email: req.user.email,
       tenantId: req.user.tenantId,
       tenantSlug: req.user.tenantSlug,
       role: req.user.role,
+      // The company's current modules: the web app refreshes its copy from here.
+      tenant: await this.authService.currentTenant(req.user.tenantId).catch(() => null),
     };
   }
 

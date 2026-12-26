@@ -245,6 +245,7 @@ export default function FeaturesPage() {
                 "Customers get their invoices, credit and debit notes and receipts by email and SMS (both when they have both), with a private link to view and print the MoR document without signing in; POS cashiers can type a phone to text the invoice and receipt",
                 "SMS for the whole system with AfroMessage, GeezSMS, Twilio or any gateway: encrypted token, test SMS, daily limit and a log of every message",
                 "E-invoicing (MoR EIMS) is its own module: take Sales, POS or Accounting without it, and the moment it is added they all register with MoR; invoices posted before can still be sent",
+                "Partial payments registered with MoR one receipt at a time, the last one closing the invoice",
                 "MoR's signed QR printed exactly as MoR issues it on invoices, receipts, the customer's link and withholding certificates",
                 "E-invoicing log exports to CSV and Excel, filters by document type, and the MoR payloads follow MoR's own API collection",
                 "INSA certificates without OpenSSL: generate the 2048-bit key and CSR (CN = TIN, serialNumber = system number), checked before it leaves, sent to INSA with the PDF request form from the right email, the returned certificate verified and installed, the previous one kept as a backup, and expiry warnings by app and email",

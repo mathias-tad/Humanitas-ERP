@@ -79,6 +79,16 @@ export const ACTIVE_BRANCH_KEY = 'active_branch_id';
 // Session check interval (every 5 minutes)
 const SESSION_CHECK_INTERVAL = 5 * 60 * 1000;
 
+/**
+ * The saved company updated with what the server says now, or the same object when nothing changed
+ * (so React does not re-render). Only the same company is taken; another or none keeps the saved one.
+ */
+export function freshTenant(current: Tenant | null, fresh: Tenant | null | undefined): Tenant | null {
+  if (!fresh || !fresh.id || (current && current.id !== fresh.id)) return current;
+  const next = { ...(current ?? {}), ...fresh } as Tenant;
+  return current && JSON.stringify(next) === JSON.stringify(current) ? current : next;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
@@ -198,10 +208,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         redirectToLogin();
         return false;
       }
+      if (response.ok) void refreshTenant();
       return response.ok;
     } catch (error) {
       console.error('Session check error:', error);
       return false;
+    }
+  };
+
+  /**
+   * The company's modules change when the platform admin adds or removes one (E-invoicing, say).
+   * The copy saved at login is refreshed from /auth/me on every session check, so menus follow
+   * without signing in again.
+   */
+  const refreshTenant = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include' });
+      if (!res.ok) return;
+      const body = (await res.json().catch(() => null)) as { tenant?: Tenant | null } | null;
+      setTenant((current) => {
+        const next = freshTenant(current, body?.tenant);
+        if (next !== current && next) localStorage.setItem(TENANT_KEY, JSON.stringify(next));
+        return next;
+      });
+    } catch {
+      // Offline or the server is restarting: keep the saved copy.
     }
   };
 

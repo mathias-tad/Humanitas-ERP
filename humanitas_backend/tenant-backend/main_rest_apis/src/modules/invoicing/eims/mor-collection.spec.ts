@@ -51,6 +51,23 @@ describe('MoR collection: requests', () => {
     expect(r.ReceiptNumber.length).toBeLessThanOrEqual(20);
   });
 
+  // MoR (406, production 2026-12-26): invoice of 1,725.00 paid 1,000.00 (PARTIAL, remaining 725, accepted)
+  // then 725.00 sent as FULL: "Partial Receipt generated for the Invoice IRN given. false; Receipt
+  // generated for the Invoice IRN given. false". FULL only for one receipt paying the whole invoice.
+  it('sends the receipt that settles an invoice after earlier receipts as PARTIAL with nothing remaining', () => {
+    const base = { invoiceIrn: 'i'.repeat(64), invoiceTotal: 1725, settings, date: new Date() };
+    const first = receiptPayload({ ...base, counter: 1, earlierReceipts: 0,
+      payment: { name: 'PAY/2026/00001', amount: 1000, coverage: 'PARTIAL', remaining_amount: 725, payment_mode: 'Cash' } });
+    expect(first.Invoices[0]).toMatchObject({ PaymentCoverage: 'PARTIAL', InvoicePaidAmount: 1000, RemainingAmount: 725, TotalAmount: 1725 });
+    const last = receiptPayload({ ...base, counter: 2, earlierReceipts: 1,
+      payment: { name: 'PAY/2026/00002', amount: 725, coverage: 'FULL', remaining_amount: 0, payment_mode: 'Cash' } });
+    expect(last.Invoices[0]).toMatchObject({ PaymentCoverage: 'PARTIAL', InvoicePaidAmount: 725, RemainingAmount: 0, TotalAmount: 1725 });
+    expect(last.CollectedAmount).toBe(725);
+    const whole = receiptPayload({ ...base, counter: 3, earlierReceipts: 0,
+      payment: { name: 'PAY/2026/00003', amount: 1725, coverage: 'FULL', remaining_amount: 0, payment_mode: 'Cash' } });
+    expect(whole.Invoices[0]).toMatchObject({ PaymentCoverage: 'FULL', InvoicePaidAmount: 1725, RemainingAmount: null });
+  });
+
   it('receipt payment modes stay inside MoR\'s enumeration', () => {
     const allowed = ['CASH', 'CHEQUE', 'CPO', 'Local Bank Transfer', 'SWIFT', 'Wire Transfer', 'Letter of Credit', 'Card'];
     for (const m of ['CASH', 'CHEQUE', 'CPO', 'Local Bank Transfer', 'Telebirr', 'M-Pesa', 'SWIFT', 'Wire Transfer', 'Letter of Credit', 'Card', null, 'Store Credit']) {

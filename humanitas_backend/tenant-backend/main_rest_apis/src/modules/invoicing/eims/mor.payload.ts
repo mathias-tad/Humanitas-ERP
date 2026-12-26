@@ -230,18 +230,26 @@ export interface ReceiptInput {
   counter: number;
   settings: Row;
   date: Date;
+  /**
+   * Other receipts of this invoice already registered with MoR (or on their way). MoR takes FULL
+   * only for a receipt that pays the whole invoice alone: once a receipt exists for the IRN, MoR
+   * refuses FULL (406 "Partial Receipt generated for the Invoice IRN given. false"), so the
+   * receipt that settles the rest is PARTIAL with RemainingAmount 0.
+   */
+  earlierReceipts?: number;
 }
 
 /**
  * POST /v1/receipt/sales (CRV) for one payment against a registered invoice, in the shape of MoR's
  * collection: receipt header, the invoice it pays (Invoices[]) and how it was paid
- * (TransactionDetails). FULL with no RemainingAmount when it settles the invoice in one go.
+ * (TransactionDetails). FULL with no RemainingAmount only when it settles the invoice in one go;
+ * after earlier receipts the last one is PARTIAL with RemainingAmount 0.
  */
 export function receiptPayload(x: ReceiptInput): Row {
   const p = x.payment;
   const currency = String(x.currency || p.currency || 'ETB').toUpperCase();
   const amount = num(p.amount);
-  const full = p.coverage === 'FULL';
+  const full = p.coverage === 'FULL' && !(Number(x.earlierReceipts) > 0);
   const how = receiptPaymentMode(p.payment_mode);
   return {
     ReceiptNumber: receiptNumber(p.name, x.counter),
@@ -261,7 +269,7 @@ export function receiptPayload(x: ReceiptInput): Row {
       PaymentCoverage: full ? 'FULL' : 'PARTIAL',
       InvoicePaidAmount: amount,
       DiscountAmount: null,
-      RemainingAmount: full ? null : num(p.remaining_amount),
+      RemainingAmount: full ? null : num(p.remaining_amount ?? 0),
       TotalAmount: num(x.invoiceTotal),
     }],
     TransactionDetails: {
