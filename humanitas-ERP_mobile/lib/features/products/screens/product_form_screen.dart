@@ -305,6 +305,13 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
               value: _f.canBePurchased,
               onChanged: (v) => setState(() => _f.canBePurchased = v),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Available in Point of Sale'),
+              subtitle: const Text('Shown on the POS terminal when it can be sold'),
+              value: _f.availableInPos,
+              onChanged: (v) => setState(() => _f.availableInPos = v),
+            ),
             const ProductsSectionTitle('E-invoicing (MoR)', icon: Icons.receipt_long_outlined),
             TextFormField(
               initialValue: _f.itemCode,

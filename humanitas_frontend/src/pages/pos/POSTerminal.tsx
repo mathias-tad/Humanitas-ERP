@@ -282,6 +282,7 @@ export default function POSTerminal() {
 
   const productsQuery = useInfiniteProducts({
     kind: 'sellable',
+    pos: 'available',
     category_id: categoryFilter ?? undefined,
     q: productSearch || undefined,
   });
@@ -534,6 +535,10 @@ export default function POSTerminal() {
     if (!code) return false;
     try {
       const product = await lookupProduct(code);
+      if (product && (product.can_be_sold === false || product.available_in_pos === false)) {
+        toast.error(`${product.name} is not sold in the Point of Sale. Turn on "Available in Point of Sale" on the product.`);
+        return false;
+      }
       if (product) {
         addToCart(product, product.scanned_quantity ?? 1);
         toast.success(`Added: ${product.name}`);

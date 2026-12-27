@@ -124,6 +124,19 @@ void main() {
       expect(const ProductQuery(q: '  ').toParams().containsKey('q'), isFalse);
     });
 
+    test('the POS asks only for what it sells, and the toggle round-trips', () {
+      const pos = ProductQuery(kind: 'sellable', pos: 'available');
+      expect(pos.toParams()['pos'], 'available');
+      expect(pos.toParams()['kind'], 'sellable');
+      expect(pos.copyWith(q: 'tea').pos, 'available');
+      expect(pos == const ProductQuery(kind: 'sellable'), isFalse);
+      expect(const ProductQuery().toParams().containsKey('pos'), isFalse);
+      final p = Product.fromJson({'id': 'p1', 'name': 'Tea', 'available_in_pos': false});
+      expect(p.availableInPos, isFalse);
+      expect(Product.fromJson({'id': 'p2', 'name': 'Old'}).availableInPos, isTrue);
+      expect(ProductFormData.fromProduct(p).toJson()['available_in_pos'], isFalse);
+    });
+
     test('unit ratios and timeline values read naturally', () {
       const kg = Uom(id: 'kg', name: 'kg', isReference: true);
       expect(ratioText(const Uom(id: 'qt', name: 'Quintal', ratio: 100), kg), '1 Quintal = 100 kg');

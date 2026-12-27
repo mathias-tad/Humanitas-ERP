@@ -111,6 +111,8 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
     final productQuery = ProductQuery(
       q: _searchQuery,
       limit: 50,
+      kind: 'sellable',
+      pos: 'available',
     );
     final productsAsync = ref.watch(productListProvider(productQuery));
 
@@ -188,6 +190,11 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
       if (!mounted) return;
       if (product == null) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not found: $code')));
+        return;
+      }
+      if (!product.canBeSold || !product.availableInPos) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('${product.name} is not sold in the Point of Sale. Turn on "Available in Point of Sale" on the product.')));
         return;
       }
       _cartNotifier.addProduct(product);

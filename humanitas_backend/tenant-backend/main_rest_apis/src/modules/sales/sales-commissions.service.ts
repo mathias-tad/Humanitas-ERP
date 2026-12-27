@@ -420,7 +420,7 @@ export class SalesCommissionsService {
     this.applyScope(scope, 'i', invParams, invWhere, body.branch_id);
     const invoiceLines: Row[] = await conn.query(
       `SELECT i.id AS invoice_id, i.document_type, i.invoice_date AS event_date, i.source_model, i.source_id, i.salesperson_id,
-              il.pre_tax_value::float8 AS line_pre_tax, il.quantity::float8 AS quantity,
+              il.pre_tax_value::float8 AS line_pre_tax, CASE WHEN il.price_adjustment THEN 0 ELSE il.quantity END::float8 AS quantity,
               p.category_id, COALESCE(p.cost_price, 0)::float8 AS cost_price,
               CASE WHEN i.document_type = 'CRE' THEN COALESCE((
                 SELECT LEAST(1, COALESCE(SUM(pp.amount), 0) / NULLIF(o.amount_total, 0))
@@ -438,7 +438,7 @@ export class SalesCommissionsService {
     this.applyScope(scope, 'i', payParams, payWhere, body.branch_id);
     const paymentLines: Row[] = await conn.query(
       `SELECT i.id AS invoice_id, i.document_type, pay.payment_date AS event_date, i.source_model, i.source_id, i.salesperson_id,
-              il.pre_tax_value::float8 AS line_pre_tax, il.quantity::float8 AS quantity,
+              il.pre_tax_value::float8 AS line_pre_tax, CASE WHEN il.price_adjustment THEN 0 ELSE il.quantity END::float8 AS quantity,
               p.category_id, COALESCE(p.cost_price, 0)::float8 AS cost_price,
               LEAST(1, pay.amount / NULLIF(i.amount_total, 0))::float8 AS paid_ratio
          FROM invoice_payments pay

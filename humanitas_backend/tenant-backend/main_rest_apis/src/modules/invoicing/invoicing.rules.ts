@@ -157,6 +157,40 @@ export function postProblem(inv: { state: string; document_type: string; totals_
   return null;
 }
 
+/**
+ * What is wrong with a line's discount, or null: a percent or a fixed amount, not both, and a fixed
+ * amount never more than the line (quantity × price).
+ */
+export function fixedDiscountProblem(amount: unknown, percent: unknown, quantity: number, unitPrice: number, lineNo: number): string | null {
+  const a = amount === undefined || amount === null || amount === '' ? 0 : Number(amount);
+  if (!Number.isFinite(a) || a < 0) return `Line ${lineNo}: a discount cannot be negative`;
+  if (a > 0 && Number(percent ?? 0) > 0) return `Line ${lineNo}: give the discount as a percent or as an amount, not both`;
+  if (a > Math.round(quantity * unitPrice * 100) / 100 + 0.004) return `Line ${lineNo}: the discount is more than the line (${(Math.round(quantity * unitPrice * 100) / 100).toFixed(2)})`;
+  return null;
+}
+
+/** A fixed discount as stored (to the cent), or null when the line has none. */
+export function fixedDiscountValue(amount: unknown): number | null {
+  const a = amount === undefined || amount === null || amount === '' ? 0 : Number(amount);
+  return Number.isFinite(a) && a > 0 ? Math.round(a * 100) / 100 : null;
+}
+
+/** The percent a fixed discount comes to on its line (shown next to it), to 4 decimals. */
+export function discountShare(fixed: number, quantity: number, unitPrice: number): number {
+  const line = quantity * unitPrice;
+  return line > 0 ? Math.min(100, Math.round((fixed / line) * 100 * 10_000) / 10_000) : 0;
+}
+
+/**
+ * A debit note lists only what it charges more on: a line with no quantity or no price (a copied
+ * line left as it was) is removed before posting, so MoR never gets zero lines.
+ */
+export function debitZeroLinesProblem(documentType: string, zeroLines: string[]): string | null {
+  if (documentType !== 'DEB' || !zeroLines.length) return null;
+  const names = zeroLines.slice(0, 3).join(', ') + (zeroLines.length > 3 ? ` and ${zeroLines.length - 3} more` : '');
+  return `Remove the lines you are not charging more on (no price or quantity): ${names}`;
+}
+
 /** Why a posted invoice cannot go back to draft (before MoR registration only). */
 export function resetProblem(inv: { state: string; irn?: string | null; amount_paid: number | string; amount_credited: number | string; eims_status?: string }): string | null {
   if (inv.state !== 'posted') return 'Only a posted invoice can be reset to draft';
@@ -187,22 +221,85 @@ export function debitNoteProblem(inv: { state: string; document_type: string }, 
   return null;
 }
 
-export interface CreditLineInput { line_id: string; quantity: number | string }
+/**
+ * One line to credit: a quantity (units back at the invoice price) or an amount before VAT (a price
+ * adjustment: the goods stay with the customer, the product's VAT is added).
+ */
+export interface CreditLineInput { line_id: string; quantity?: number | string | null; amount?: number | string | null }
+
+type Valued = { pre_tax_value?: number | string | null; line_total?: number | string | null; quantity?: number | string | null;
+  unit_price?: number | string | null; discount_percent?: number | string | null };
+
+/**
+ * The line's value before VAT (after discount and excise), the base credit amounts are limited by:
+ * the stored figure, else quantity × price less the discount.
+ */
+const lineValue = (l: Valued) => {
+  if (l.pre_tax_value !== undefined && l.pre_tax_value !== null && l.pre_tax_value !== '') return num(l.pre_tax_value);
+  if (l.line_total !== undefined && l.line_total !== null && l.line_total !== '') return num(l.line_total);
+  return num(l.quantity ?? 0) * num(l.unit_price ?? 0) * (1 - num(l.discount_percent ?? 0) / 100);
+};
 
 /**
  * Which quantities of an invoice's lines a credit note may still take back: the invoiced quantity
- * less what earlier credit notes (not cancelled) already took back.
+ * less what earlier credit notes (not cancelled) already took back. Price adjustments (credits by
+ * amount) take no units back.
  */
 export function creditableQuantities(
   lines: { id: string; display_type?: string | null; quantity: number | string }[],
-  credited: { reversed_line_id: string | null; quantity: number | string }[],
+  credited: { reversed_line_id: string | null; quantity: number | string; price_adjustment?: boolean | null }[],
 ): Map<string, number> {
   const taken = new Map<string, number>();
-  for (const c of credited) if (c.reversed_line_id) taken.set(c.reversed_line_id, (taken.get(c.reversed_line_id) ?? 0) + num(c.quantity));
+  for (const c of credited) if (c.reversed_line_id && !c.price_adjustment) taken.set(c.reversed_line_id, (taken.get(c.reversed_line_id) ?? 0) + num(c.quantity));
   const out = new Map<string, number>();
   for (const l of lines) {
     if (l.display_type) continue;
     out.set(l.id, Math.max(0, Math.round((num(l.quantity) - (taken.get(l.id) ?? 0)) * 10_000) / 10_000));
+  }
+  return out;
+}
+
+/**
+ * How much of each line's value before VAT credit notes may still take back: the invoiced value
+ * less everything credited on it (units and price adjustments, credit notes not cancelled).
+ */
+export function creditableAmounts(
+  lines: ({ id: string; display_type?: string | null } & Valued)[],
+  credited: ({ reversed_line_id: string | null } & Valued)[],
+): Map<string, number> {
+  const taken = new Map<string, number>();
+  for (const c of credited) if (c.reversed_line_id) taken.set(c.reversed_line_id, (taken.get(c.reversed_line_id) ?? 0) + lineValue(c));
+  const out = new Map<string, number>();
+  for (const l of lines) {
+    if (l.display_type) continue;
+    out.set(l.id, Math.max(0, Math.round((lineValue(l) - (taken.get(l.id) ?? 0)) * 100) / 100));
+  }
+  return out;
+}
+
+/** The value before VAT of crediting q units of a line (its value is spread over its quantity). */
+export function quantityValue(l: { quantity: number | string } & Valued, q: number): number {
+  const qty = num(l.quantity);
+  return qty > 0 ? Math.round((lineValue(l) * q / qty) * 100) / 100 : 0;
+}
+
+/**
+ * "Credit everything still creditable": per line the units left when their value fits in what is
+ * left, else the value left as a price adjustment (after an earlier credit by amount).
+ */
+export function creditEverything(
+  lines: ({ id: string; display_type?: string | null; quantity: number | string } & Valued)[],
+  left: Map<string, number>,
+  amountsLeft: Map<string, number>,
+): CreditLineInput[] {
+  const out: CreditLineInput[] = [];
+  for (const l of lines) {
+    if (l.display_type) continue;
+    const q = left.get(l.id) ?? 0;
+    const a = amountsLeft.get(l.id) ?? 0;
+    if (a <= 0.004) continue;
+    if (q > 0 && quantityValue(l, q) <= a + 0.01) out.push({ line_id: l.id, quantity: q });
+    else out.push({ line_id: l.id, amount: a });
   }
   return out;
 }
@@ -213,20 +310,38 @@ export function creditNoteProblem(
   wanted: CreditLineInput[] | undefined,
   left: Map<string, number>,
   reason: string | null | undefined,
+  amounts?: { left: Map<string, number>; lines: Map<string, { quantity: number | string; name?: string | null } & Valued> },
 ): string | null {
   if (inv.document_type !== 'INV') return 'Only an invoice can be credited';
   if (inv.state !== 'posted') return 'Only a posted invoice can be credited';
   if (!String(reason ?? '').trim()) return 'Give the reason for the credit note (MoR prints it on the memo)';
   if (String(reason).trim().length > 200) return 'The reason has at most 200 characters';
-  if ([...left.values()].every((q) => q <= 0)) return 'Everything on this invoice was already credited';
+  const nothingLeft = amounts
+    ? [...amounts.left.values()].every((a) => a <= 0.004)
+    : [...left.values()].every((q) => q <= 0);
+  if (nothingLeft) return 'Everything on this invoice was already credited';
+  const money2 = (n: number) => n.toFixed(2);
   for (const w of wanted ?? []) {
     const max = left.get(w.line_id);
     if (max === undefined) return 'A line to credit is not on this invoice';
-    const q = Number(w.quantity);
+    const line = amounts?.lines.get(w.line_id);
+    const amountLeft = amounts?.left.get(w.line_id);
+    const label = line?.name ? ` on ${line.name}` : ' on a line';
+    if (w.amount !== undefined && w.amount !== null && w.amount !== '') {
+      const a = Number(w.amount);
+      if (!Number.isFinite(a) || a < 0) return 'An amount to credit cannot be negative';
+      if (Number(w.quantity ?? 0) > 0) return 'Credit a line by quantity or by amount, not both';
+      if (amountLeft !== undefined && a > amountLeft + 0.004) return `At most ${money2(amountLeft)} (before VAT) can still be credited${label}`;
+      continue;
+    }
+    const q = Number(w.quantity ?? 0);
     if (!Number.isFinite(q) || q < 0) return 'A quantity to credit cannot be negative';
-    if (q > max + 1e-9) return `At most ${max} can still be credited on a line`;
+    if (q > max + 1e-9) return `At most ${max} can still be credited${label}`;
+    if (line && amountLeft !== undefined && quantityValue(line, q) > amountLeft + 0.01) {
+      return `Only ${money2(amountLeft)} (before VAT) is left to credit${label}; credit it by amount`;
+    }
   }
-  if (wanted && !wanted.some((w) => Number(w.quantity) > 0)) return 'Choose at least one quantity to credit';
+  if (wanted && !wanted.some((w) => Number(w.quantity ?? 0) > 0 || Number(w.amount ?? 0) > 0)) return 'Choose at least one quantity or amount to credit';
   return null;
 }
 

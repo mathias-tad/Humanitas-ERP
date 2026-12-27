@@ -10,7 +10,7 @@ import { EimsRefusal } from './eims/eims.service';
 import { InvoicesService } from './invoices.service';
 import type { TaxClient } from './tax.client';
 import {
-  amountDue, buyerSnapshot, cancelProblem, coverage, creditNoteProblem, creditableQuantities, daysOverdue, debitNoteProblem, dueDate, formatNumber, invoiceAmounts,
+  amountDue, buyerSnapshot, cancelProblem, coverage, creditEverything, creditNoteProblem, creditableAmounts, creditableQuantities, daysOverdue, debitNoteProblem, debitZeroLinesProblem, discountShare, fixedDiscountProblem, fixedDiscountValue, dueDate, formatNumber, invoiceAmounts,
   linesProblem, paymentProblem, paymentState, paymentTerm, postProblem, regionCode, resetProblem, residual,
   defaultTransactionType, effectiveTaxCode, transactionTypeProblem, BUYER_REQUIREMENTS, TRANSACTION_TYPES, buyerMissing, buyerProblem,
 } from './invoicing.rules';
@@ -191,6 +191,42 @@ describe('Invoicing rules', () => {
     expect(creditNoteProblem({ ...inv, state: 'draft' }, undefined, left, 'x')).toMatch(/posted invoice/);
     expect(creditNoteProblem({ ...inv, document_type: 'CRE' }, undefined, left, 'x')).toMatch(/Only an invoice/);
     expect(creditNoteProblem(inv, undefined, new Map([['a', 0]]), 'x')).toMatch(/already credited/);
+  });
+
+  it('credits by amount within what is left on each line, and "everything" takes what is left', () => {
+    const lines = [{ id: 'a', quantity: '10', pre_tax_value: '1000' }, { id: 'b', quantity: '2', pre_tax_value: '300' }, { id: 'h', display_type: 'line_section', quantity: '0' }];
+    const credited = [{ reversed_line_id: 'a', quantity: '1', pre_tax_value: '150', price_adjustment: true }, { reversed_line_id: 'b', quantity: '2', pre_tax_value: '300' }];
+    const qty = creditableQuantities(lines, credited);
+    const amt = creditableAmounts(lines, credited);
+    expect(qty.get('a')).toBe(10); // a price adjustment takes no units back
+    expect(amt.get('a')).toBe(850);
+    expect(amt.get('b')).toBe(0);
+    // All 10 units of a are worth 1,000 > 850 left: the rest goes as an amount; b is done.
+    expect(creditEverything(lines, qty, amt)).toEqual([{ line_id: 'a', amount: 850 }]);
+    // Nothing credited yet: every unit of every line.
+    expect(creditEverything(lines, creditableQuantities(lines, []), creditableAmounts(lines, []))).toEqual([{ line_id: 'a', quantity: 10 }, { line_id: 'b', quantity: 2 }]);
+  });
+
+  it('takes a line discount as a fixed amount, never with a percent or above the line', () => {
+    expect(fixedDiscountProblem(50, 0, 10, 100, 1)).toBeNull();
+    expect(fixedDiscountProblem(50, 5, 10, 100, 2)).toBe('Line 2: give the discount as a percent or as an amount, not both');
+    expect(fixedDiscountProblem(1000.01, 0, 10, 100, 1)).toBe('Line 1: the discount is more than the line (1000.00)');
+    expect(fixedDiscountProblem(-1, 0, 10, 100, 1)).toMatch(/negative/);
+    expect(fixedDiscountProblem(undefined, 10, 10, 100, 1)).toBeNull(); // a plain percent
+    expect(fixedDiscountValue(49.999)).toBe(50);
+    expect(fixedDiscountValue(0)).toBeNull();
+    expect(fixedDiscountValue('')).toBeNull();
+    expect(discountShare(50, 10, 100)).toBe(5);
+    expect(discountShare(33.33, 3, 33.33)).toBe(33.3333);
+    expect(discountShare(10, 0, 100)).toBe(0);
+  });
+
+  it('posts a debit note only with lines that charge more (MoR gets no zero lines)', () => {
+    expect(debitZeroLinesProblem('DEB', [])).toBeNull();
+    expect(debitZeroLinesProblem('DEB', ['Teff 50kg'])).toBe('Remove the lines you are not charging more on (no price or quantity): Teff 50kg');
+    expect(debitZeroLinesProblem('DEB', ['A', 'B', 'C', 'D', 'E'])).toMatch(/A, B, C and 2 more$/);
+    expect(debitZeroLinesProblem('INV', ['A'])).toBeNull();
+    expect(debitZeroLinesProblem('CRE', ['A'])).toBeNull();
   });
 
   it('issues a debit note on a posted invoice at any payment stage, with a reason', () => {
@@ -531,7 +567,7 @@ describe('Invoices service', () => {
 
   it('drafts a credit note for what is still creditable, with the invoice as MoR related document', async () => {
     const conn = fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001', irn: 'irn-1' }), [LINE], [
-      [/SELECT l.reversed_line_id, l.quantity FROM invoice_lines l JOIN invoices c/, () => [{ reversed_line_id: 'il1', quantity: '4' }]],
+      [/SELECT l.reversed_line_id, l.quantity, l.pre_tax_value, l.line_total, l.price_adjustment/, () => [{ reversed_line_id: 'il1', quantity: '4', pre_tax_value: '400', price_adjustment: false }]],
     ]));
     const { service } = build(conn);
     await expect(service.creditNote(admin, 'i1', { reason: 'Damaged', lines: [{ line_id: 'il1', quantity: 7 }] })).rejects.toThrow(/At most 6/);
@@ -543,7 +579,58 @@ describe('Invoices service', () => {
     const line = conn.calls.find((c) => /INSERT INTO invoice_lines/.test(c.sql))!;
     // 10 invoiced - 4 already credited = 6; it points at the invoice line and keeps the order line.
     expect(line.params[13]).toBe(6);
-    expect(line.params.slice(22)).toEqual(['sl1', 'il1']);
+    // …and is units back, not a price adjustment.
+    expect(line.params.slice(22)).toEqual(['sl1', 'il1', false, null]); // no fixed discount
+  });
+
+  it('sends a fixed line discount to the tax engine as an amount, with the percent shown', async () => {
+    const conn = fakeConn(common(invoiceRow(), [LINE]));
+    const { service, taxes } = build(conn);
+    await service.create(admin, { customer_id: 'k1', lines: [{ product_id: 'p1', quantity: 10, unit_price: 100, discount_amount: 50 }] });
+    const sent = (taxes.calculate as jest.Mock).mock.calls[0][2][0];
+    expect(sent).toMatchObject({ discount_percent: 0, discount_amount: 50 });
+    const line = conn.calls.find((c) => /INSERT INTO invoice_lines/.test(c.sql))!;
+    expect(line.params[15]).toBe(5); // discount_percent: what 50 comes to on 1,000 (shown)
+    expect(line.params[25]).toBe(50); // discount_fixed: as typed
+    await expect(service.create(admin, { customer_id: 'k1', lines: [{ product_id: 'p1', quantity: 10, unit_price: 100, discount_amount: 50, discount_percent: 5 }] }))
+      .rejects.toThrow(/not both/);
+  });
+
+  it('a fixed discount follows the units a credit note takes back', async () => {
+    const conn = fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001', irn: 'irn-1' }), [{ ...LINE, discount_fixed: '50', discount_percent: '5' }], [
+      [/SELECT l.reversed_line_id, l.quantity, l.pre_tax_value, l.line_total, l.price_adjustment/, () => []],
+    ]));
+    const { service, taxes } = build(conn);
+    await service.creditNote(admin, 'i1', { reason: 'Returned', lines: [{ line_id: 'il1', quantity: 3 }] });
+    expect((taxes.calculate as jest.Mock).mock.calls.at(-1)![2][0]).toMatchObject({ quantity: 3, discount_percent: 0, discount_amount: 15 }); // 3/10 of 50
+  });
+
+  it('credits part of a line by amount: one unit at the amount, VAT added, no units back', async () => {
+    const conn = fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001', irn: 'irn-1' }), [LINE], [
+      [/SELECT l.reversed_line_id, l.quantity, l.pre_tax_value, l.line_total, l.price_adjustment/, () => []],
+    ]));
+    const { service } = build(conn);
+    // The line is 10 × 100 = 1,000 before VAT: at most that much can be credited on it.
+    await expect(service.creditNote(admin, 'i1', { reason: 'Discount agreed', lines: [{ line_id: 'il1', amount: 1000.01 }] })).rejects.toThrow(/At most 1000.00/);
+    await expect(service.creditNote(admin, 'i1', { reason: 'Discount agreed', lines: [{ line_id: 'il1', amount: 150, quantity: 2 }] })).rejects.toThrow(/not both/);
+    await service.creditNote(admin, 'i1', { reason: 'Discount agreed', lines: [{ line_id: 'il1', amount: 150 }] });
+    const line = conn.calls.find((c) => /INSERT INTO invoice_lines/.test(c.sql))!;
+    expect(line.params[4]).toBe('Price adjustment: Teff 50kg');
+    expect(line.params[11]).toBe('VAT15'); // the product's VAT, so the tax matches the invoice's
+    expect(line.params.slice(13, 16)).toEqual([1, 150, 0]); // quantity 1 at 150, no discount
+    expect(line.params.slice(22)).toEqual([null, 'il1', true, null]); // not tied to the order line; a price adjustment; no discount
+  });
+
+  it('after a credit by amount, units can only be credited within what is left', async () => {
+    const credited = [{ reversed_line_id: 'il1', quantity: '1', pre_tax_value: '150', price_adjustment: true }];
+    const conn = fakeConn(common(invoiceRow({ state: 'posted', name: 'INV/2026/00001', irn: 'irn-1' }), [LINE], [
+      [/SELECT l.reversed_line_id, l.quantity, l.pre_tax_value, l.line_total, l.price_adjustment/, () => credited],
+    ]));
+    const { service } = build(conn);
+    // 850 left: all 10 units (1,000) no longer fit, 8 units (800) do; the adjustment took no units.
+    await expect(service.creditNote(admin, 'i1', { reason: 'Returned', lines: [{ line_id: 'il1', quantity: 10 }] })).rejects.toThrow(/Only 850.00/);
+    await service.creditNote(admin, 'i1', { reason: 'Returned', lines: [{ line_id: 'il1', quantity: 8 }] });
+    expect(conn.calls.find((c) => /INSERT INTO invoice_lines/.test(c.sql))!.params[13]).toBe(8);
   });
 
   it('settles the invoice when its credit note is posted', async () => {

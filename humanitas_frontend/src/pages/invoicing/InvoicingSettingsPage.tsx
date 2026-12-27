@@ -23,6 +23,7 @@ export default function InvoicingSettingsPage() {
   if (!form) return <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   const submit = () => save.mutateAsync({
     default_payment_mode: form.default_payment_mode, default_terms: form.default_terms ?? '', payment_instructions: form.payment_instructions ?? '',
+    discount_entry: form.discount_entry ?? 'percent',
   }).then(() => toast.success('Invoicing settings saved')).catch((e) => toast.error(errorMessage(e)));
 
   return (
@@ -36,6 +37,17 @@ export default function InvoicingSettingsPage() {
             <SelectContent>{PAYMENT_MODES.map((m) => <SelectItem key={m} value={m}>{PAYMENT_MODE_LABELS[m]}</SelectItem>)}</SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">Set on every new invoice (MoR payment mode); it can be changed on the invoice.</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Line discounts typed as</Label>
+          <Select value={form.discount_entry ?? 'percent'} disabled={!canEdit} onValueChange={(v) => setForm({ ...form, discount_entry: v as 'percent' | 'amount' })}>
+            <SelectTrigger className="w-72" aria-label="Line discounts typed as"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="percent">A percent (the amount shown)</SelectItem>
+              <SelectItem value="amount">A fixed amount (the percent shown)</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">How the discount column of invoice lines is filled in. A fixed amount is kept to the cent on the invoice and at MoR.</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="is-instructions">Payment instructions</Label>

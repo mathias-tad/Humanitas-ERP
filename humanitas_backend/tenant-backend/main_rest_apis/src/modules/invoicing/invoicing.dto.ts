@@ -28,6 +28,10 @@ export class InvoiceLineDto {
 
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0) @Max(100)
   discount_percent?: number;
+
+  /** Or a fixed discount on the line (setting "discounts as a fixed amount"); the percent is shown. */
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999)
+  discount_amount?: number;
 }
 
 class InvoiceHeaderDto {
@@ -132,8 +136,13 @@ export class CreditLineDto {
   @IsUUID()
   line_id!: string;
 
-  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0)
-  quantity!: number;
+  /** Units back at the invoice price. */
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0)
+  quantity?: number;
+
+  /** Or an amount before VAT (price adjustment: the goods stay; the product's VAT is added). */
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
+  amount?: number;
 }
 
 export class CreateCreditNoteDto {
@@ -205,6 +214,10 @@ export class UpdateInvoicingSettingsDto {
 
   @IsOptional() @IsString() @MaxLength(2000)
   payment_instructions?: string;
+
+  /** How line discounts are typed: a percent, or a fixed amount (the percent shown). */
+  @IsOptional() @IsIn(['percent', 'amount'])
+  discount_entry?: 'percent' | 'amount';
 }
 
 /** Used by modules built on Invoicing (Sales): a draft made from their document. */

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronsUpDown, Loader2, Lock, Plus, Search, SquarePen, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronsUpDown, Loader2, Lock, Plus, Search, SquarePen, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -178,6 +178,14 @@ export function EntityPicker({
           </Command>
         </PopoverContent>
       </Popover>
+      {/* Open the chosen record in a side drawer from wherever it is used (the form itself is read-only
+          without the edit permission); saving there updates the label here. */}
+      {value && !unavailable && def.Form && (
+        <Button type="button" variant="ghost" size="icon" aria-label={`Open ${label ?? def.label}`} title={`Open ${label ?? def.label}`}
+          onClick={() => drawer.open({ type, mode: 'edit', id: value, onSaved: (record) => { const o = def.toOption(record); setLabel(o.label); onChange(o.id, record); } })}>
+          <ArrowUpRight className="h-4 w-4" />
+        </Button>
+      )}
       {allowClear && value && !disabled && (
         <Button type="button" variant="ghost" size="icon" aria-label={`Clear ${def.label}`} onClick={() => select(null)}>
           <X className="h-4 w-4" />

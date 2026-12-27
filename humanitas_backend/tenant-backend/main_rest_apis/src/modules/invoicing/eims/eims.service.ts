@@ -538,11 +538,13 @@ export class EimsService {
     if (!s) return [];
     if (inv.reversed_invoice_id) {
       await conn.query(`UPDATE invoices SET related_irn = (SELECT irn FROM invoices WHERE id = $1) WHERE id = $2 AND state = 'draft'`, [inv.reversed_invoice_id, inv.id]);
-      const [o] = await conn.query(`SELECT irn FROM invoices WHERE id = $1`, [inv.reversed_invoice_id]);
-      inv = { ...inv, related_irn: o?.irn ?? null };
+      const [o] = await conn.query(`SELECT irn, name FROM invoices WHERE id = $1`, [inv.reversed_invoice_id]);
+      inv = { ...inv, related_irn: o?.irn ?? null, related_name: o?.name ?? null };
     }
     const lines = await conn.query(`SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY sequence, created_at`, [inv.id]);
-    return registerProblems(inv, lines, s);
+    // Name the invoice and say what to do: send it to MoR first, then post the note.
+    return registerProblems(inv, lines, s).map((p) => (/\(7021\)$/.test(p) && inv.related_name
+      ? `${inv.related_name} is not registered with MoR yet: send it to MoR first, then post this note (7021)` : p));
   }
 
   /**

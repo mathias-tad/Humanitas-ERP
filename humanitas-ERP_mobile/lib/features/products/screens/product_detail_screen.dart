@@ -180,6 +180,7 @@ class _ProductDetails extends ConsumerWidget {
         _Row('Invoice description', p.invoiceDescription ?? 'Same as the name'),
         _Row('Can be sold', p.canBeSold ? 'Yes' : 'No'),
         _Row('Can be purchased', p.canBePurchased ? 'Yes' : 'No'),
+        _Row('Available in Point of Sale', p.availableInPos ? 'Yes' : 'No'),
         const ProductsSectionTitle('Barcodes', icon: Icons.qr_code_2),
         if (p.barcodes.isEmpty) const Text('No barcodes'),
         for (final b in p.barcodes)

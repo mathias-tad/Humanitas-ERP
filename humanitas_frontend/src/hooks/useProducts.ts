@@ -75,6 +75,8 @@ export interface Product {
   eims_issues: EimsIssue[];
   can_be_sold: boolean;
   can_be_purchased: boolean;
+  /** Shown on the POS terminal (with can_be_sold). */
+  available_in_pos: boolean;
   image_url: string | null;
   is_active: boolean;
   archived_at: string | null;
@@ -118,6 +120,7 @@ export interface ProductInput {
   invoice_description?: string | null;
   can_be_sold?: boolean;
   can_be_purchased?: boolean;
+  available_in_pos?: boolean;
   image_url?: string | null;
   company_id?: string | null;
   branch_id?: string | null;
@@ -170,6 +173,8 @@ export interface ProductFilters {
   composition?: 'single' | 'kit' | 'combo';
   /** catalog (default): products and parents | sellable: products and variants (for sale lines) | all */
   kind?: 'catalog' | 'sellable' | 'all';
+  /** available: only what the POS terminal offers (can be sold and available in POS). */
+  pos?: 'available';
   parent_id?: string;
   sort?: 'name' | 'sku' | 'item_code' | 'sales_price' | 'created_at' | 'updated_at';
   order?: 'asc' | 'desc';

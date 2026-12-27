@@ -7,6 +7,8 @@ export interface TaxLineInput {
   quantity: number | string;
   unit_price: number | string;
   discount_percent?: number | string | null;
+  /** A fixed discount on the line (used by the engine when discount_percent is 0). */
+  discount_amount?: number | string | null;
   excise_rate?: number | string | null;
   tax_code: string;
 }

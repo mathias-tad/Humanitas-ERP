@@ -46,6 +46,7 @@ export const PRODUCT_TRACKED_FIELDS: Record<string, string> = {
   invoice_description: 'Invoice description',
   can_be_sold: 'Can be sold',
   can_be_purchased: 'Can be purchased',
+  available_in_pos: 'Available in Point of Sale',
   image_url: 'Image',
   company_id: 'Company',
   branch_id: 'Branch',
@@ -56,7 +57,7 @@ export const PRODUCT_TRACKED_FIELDS: Record<string, string> = {
 const UPDATABLE = [
   'name', 'sku', 'description', 'product_type', 'category_id', 'uom_id', 'purchase_uom_id', 'sales_uom_id', 'min_sale_qty', 'sale_qty_step',
   'sales_price', 'cost_price', 'tax_code', 'item_code', 'harmonization_code', 'excise_rate', 'invoice_description',
-  'can_be_sold', 'can_be_purchased', 'image_url', 'company_id', 'branch_id', 'price_extra',
+  'can_be_sold', 'can_be_purchased', 'available_in_pos', 'image_url', 'company_id', 'branch_id', 'price_extra',
 ] as const;
 
 /** Copies a parent's shared details, name and price to its variants. $1 = parent id, $2 = actor. */
@@ -66,7 +67,7 @@ export const SYNC_VARIANTS_SQL = `
          uom_id = par.uom_id, purchase_uom_id = par.purchase_uom_id, sales_uom_id = par.sales_uom_id,
          min_sale_qty = par.min_sale_qty, sale_qty_step = par.sale_qty_step, tax_code = par.tax_code,
          harmonization_code = par.harmonization_code, excise_rate = par.excise_rate, can_be_sold = par.can_be_sold,
-         can_be_purchased = par.can_be_purchased, company_id = par.company_id, branch_id = par.branch_id,
+         can_be_purchased = par.can_be_purchased, available_in_pos = par.available_in_pos, company_id = par.company_id, branch_id = par.branch_id,
          sales_price = GREATEST(0, par.sales_price + v.price_extra),
          name = CASE WHEN length(par.name || ' (' || v.variant_label || ')') <= 255
                      THEN par.name || ' (' || v.variant_label || ')'
@@ -217,8 +218,8 @@ export class ProductsService {
           `INSERT INTO products (sku, name, description, product_type, category_id, uom_id, purchase_uom_id,
                                  sales_price, cost_price, tax_code, can_be_sold, can_be_purchased, image_url,
                                  company_id, created_by, updated_by, item_code, harmonization_code, excise_rate,
-                                 invoice_description, sales_uom_id, min_sale_qty, sale_qty_step)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15,$16,$17,$18,$19,$20,$21,$22)
+                                 invoice_description, sales_uom_id, min_sale_qty, sale_qty_step, available_in_pos)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15,$16,$17,$18,$19,$20,$21,$22,$23)
            RETURNING id`,
           [
             dto.sku?.trim() || null, dto.name.trim(), dto.description ?? null, dto.product_type ?? 'consumable',
@@ -227,6 +228,7 @@ export class ProductsService {
             companyId ?? null, ctx.user?.sub ?? null, dto.item_code?.trim() || null,
             dto.harmonization_code?.trim() || null, dto.excise_rate ?? null, dto.invoice_description?.trim() || null,
             salesUomId, dto.min_sale_qty ?? 0, Number(dto.sale_qty_step) > 0 ? dto.sale_qty_step : null,
+            dto.available_in_pos ?? true,
           ],
         );
         await this.insertBarcodes(m, row.id, barcodes, ctx.user?.sub);
@@ -333,7 +335,7 @@ export class ProductsService {
     );
     const cols = ['item_code', 'sku', 'name', 'parent_name', 'variant_label', 'product_type', 'nature_of_supply', 'category_name', 'uom_name', 'uom_mor_code',
       'sales_price', 'cost_price', 'tax_code', 'tax_rate', 'effective_excise_rate', 'harmonization_code', 'invoice_description',
-      'can_be_sold', 'can_be_purchased', 'is_active'];
+      'can_be_sold', 'can_be_purchased', 'available_in_pos', 'is_active'];
     const lines = [[...cols, 'barcodes'].join(',')];
     for (const r of rows) {
       const codes = (r.barcodes ?? []).map((b: { barcode: string }) => b.barcode).join(' ');
@@ -390,6 +392,8 @@ export class ProductsService {
       where.push(`(lower(p.name) LIKE ${p} OR lower(p.sku) LIKE ${p} OR lower(p.item_code) LIKE ${p}
                OR EXISTS (SELECT 1 FROM product_barcodes b3 WHERE b3.product_id = p.id AND lower(b3.barcode) LIKE ${p})${viaVariants})`);
     }
+    // The Point of Sale shows only what is sold and turned on for it.
+    if (query.pos === 'available') where.push('p.can_be_sold AND p.available_in_pos');
     if (query.eims === 'ready') where.push(EIMS_READY_SQL);
     if (query.eims === 'not_ready') where.push(`NOT ${EIMS_READY_SQL}`);
     if (query.category_id) {

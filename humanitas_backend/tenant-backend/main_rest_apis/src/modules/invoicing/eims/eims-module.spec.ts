@@ -86,3 +86,20 @@ describe('E-invoicing as its own module', () => {
     expect(all.state.features).toBe('*');
   });
 });
+
+describe('a note whose invoice MoR does not know yet', () => {
+  it('names the invoice and says to send it to MoR first (7021)', async () => {
+    const db = new DatabaseService({} as never, {} as never, { query: jest.fn() } as never);
+    const eims = new EimsService(db, {} as never, {} as never);
+    (eims as unknown as { active: () => Promise<unknown> }).active = async () => ({ enabled: true, onboarding_state: 'locked' });
+    const conn = {
+      query: jest.fn(async (sql: string) => {
+        if (/^SELECT irn, name FROM invoices/.test(sql)) return [{ irn: null, name: 'INV/2026/00003' }];
+        if (/FROM invoice_lines/.test(sql)) return [];
+        return [];
+      }),
+    };
+    const problems = await eims.beforePost(conn as never, { id: 'd1', document_type: 'DEB', reversed_invoice_id: 'i3', reason: 'Price corrected' });
+    expect(problems).toContain('INV/2026/00003 is not registered with MoR yet: send it to MoR first, then post this note (7021)');
+  });
+});

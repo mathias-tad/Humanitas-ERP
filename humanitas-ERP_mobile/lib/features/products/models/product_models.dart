@@ -105,6 +105,8 @@ class Product {
   final String natureOfSupply;
   final bool canBeSold;
   final bool canBePurchased;
+  /// Shown on the POS terminal (with canBeSold).
+  final bool availableInPos;
   final bool isActive;
   final List<ProductBarcode> barcodes;
   final bool eimsReady;
@@ -170,6 +172,7 @@ class Product {
     this.natureOfSupply = 'goods',
     this.canBeSold = true,
     this.canBePurchased = true,
+    this.availableInPos = true,
     this.isActive = true,
     this.barcodes = const [],
     this.eimsReady = false,
@@ -221,6 +224,7 @@ class Product {
       natureOfSupply: json['nature_of_supply']?.toString() ?? 'goods',
       canBeSold: json['can_be_sold'] != false,
       canBePurchased: json['can_be_purchased'] != false,
+      availableInPos: json['available_in_pos'] != false,
       isActive: json['is_active'] != false,
       barcodes: rawBarcodes is List
           ? rawBarcodes.whereType<Map<String, dynamic>>().map(ProductBarcode.fromJson).toList()
@@ -303,8 +307,12 @@ class ProductQuery {
   final String? eims;
   final int page;
   final int limit;
+  /// catalog (server default) | sellable: products and variants, not parents.
+  final String? kind;
+  /// available: only what the POS terminal offers (can be sold and available in POS).
+  final String? pos;
 
-  const ProductQuery({this.q = '', this.status = 'active', this.eims, this.page = 1, this.limit = 25});
+  const ProductQuery({this.q = '', this.status = 'active', this.eims, this.page = 1, this.limit = 25, this.kind, this.pos});
 
   ProductQuery copyWith({String? q, String? status, String? eims, bool clearEims = false, int? page, int? limit}) =>
       ProductQuery(
@@ -313,6 +321,8 @@ class ProductQuery {
         eims: clearEims ? null : (eims ?? this.eims),
         page: page ?? this.page,
         limit: limit ?? this.limit,
+        kind: kind,
+        pos: pos,
       );
 
   Map<String, dynamic> toParams() => {
@@ -322,6 +332,8 @@ class ProductQuery {
         'page': page,
         'limit': limit,
         'sort': 'name',
+        if (kind != null) 'kind': kind,
+        if (pos != null) 'pos': pos,
       };
 
   @override
@@ -331,10 +343,12 @@ class ProductQuery {
       other.status == status &&
       other.eims == eims &&
       other.page == page &&
-      other.limit == limit;
+      other.limit == limit &&
+      other.kind == kind &&
+      other.pos == pos;
 
   @override
-  int get hashCode => Object.hash(q, status, eims, page, limit);
+  int get hashCode => Object.hash(q, status, eims, page, limit, kind, pos);
 }
 
 class ProductCategory {
@@ -570,6 +584,7 @@ class ProductFormData {
   String description;
   bool canBeSold;
   bool canBePurchased;
+  bool availableInPos;
   List<ProductBarcode> barcodes;
 
   ProductFormData({
@@ -593,6 +608,7 @@ class ProductFormData {
     this.description = '',
     this.canBeSold = true,
     this.canBePurchased = true,
+    this.availableInPos = true,
     List<ProductBarcode>? barcodes,
   }) : barcodes = barcodes ?? [];
 
@@ -617,6 +633,7 @@ class ProductFormData {
         description: p.description ?? '',
         canBeSold: p.canBeSold,
         canBePurchased: p.canBePurchased,
+        availableInPos: p.availableInPos,
         barcodes: List.of(p.barcodes),
       );
 
@@ -709,6 +726,7 @@ class ProductFormData {
       'description': description.trim().isEmpty ? null : description.trim(),
       'can_be_sold': canBeSold,
       'can_be_purchased': canBePurchased,
+      'available_in_pos': availableInPos,
       'barcodes': [
         for (final b in cleanBarcodes)
           ProductBarcode(

@@ -157,6 +157,10 @@ export class CreateProductDto {
   can_be_purchased?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  available_in_pos?: boolean;
+
+  @IsOptional()
   @IsString()
   @Matches(IMAGE_URL_PATTERN, { message: 'image_url must be a web address or an uploaded picture' })
   @MaxLength(2000)
@@ -201,6 +205,7 @@ export class UpdateProductDto {
   @IsOptional() @IsString() @MaxLength(100) invoice_description?: string | null;
   @IsOptional() @IsBoolean() can_be_sold?: boolean;
   @IsOptional() @IsBoolean() can_be_purchased?: boolean;
+  @IsOptional() @IsBoolean() available_in_pos?: boolean;
   @IsOptional() @IsString() @Matches(IMAGE_URL_PATTERN, { message: 'image_url must be a web address or an uploaded picture' }) @MaxLength(2000)
   image_url?: string | null;
   @IsOptional() @IsUUID() company_id?: string | null;
@@ -225,6 +230,8 @@ export class ListProductsQueryDto {
   @IsOptional() @IsUUID() parent_id?: string;
   /** ready | not_ready: filter by e-invoicing readiness (rule 28). */
   @IsOptional() @IsIn(['ready', 'not_ready']) eims?: 'ready' | 'not_ready';
+  /** available: only what the Point of Sale offers (can be sold and available in POS). */
+  @IsOptional() @IsIn(['available']) pos?: 'available';
   /** A catalog gap from Product Reports: no_barcode, no_price, no_cost, below_cost, no_category, no_image, not_eims_ready. */
   @IsOptional() @IsIn(CATALOG_ISSUES) issue?: CatalogIssue;
   /** single | kit | combo */

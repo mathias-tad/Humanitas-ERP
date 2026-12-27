@@ -111,6 +111,13 @@ class TestRefusals(unittest.TestCase):
         self.assertIn("between 0 and 100", line_problem({"quantity": 1, "unit_price": 1, "discount_percent": 101}))
         self.assertIn("Unknown tax code", line_problem({"quantity": 1, "unit_price": 1, "tax_code": "GST"}))
 
+    def test_fixed_discount_with_percent_zero_is_taken_to_the_cent(self):
+        # The ERP sends a fixed line discount as discount_amount with discount_percent 0.
+        r = calculate([{"quantity": 3, "unit_price": "33.33", "discount_percent": 0, "discount_amount": "10.01", "tax_code": "VAT15"}])
+        line = r["lines"][0]
+        self.assertEqual(Decimal(line["discount_amount"]), Decimal("10.01"))
+        self.assertEqual(Decimal(line["pre_tax_value"]), Decimal("89.98"))
+
     def test_discount_above_line_total(self):
         with self.assertRaises(TaxInputError):
             calculate([{"quantity": 1, "unit_price": 10, "discount_amount": 11}])

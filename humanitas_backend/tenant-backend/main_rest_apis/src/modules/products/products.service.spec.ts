@@ -88,6 +88,17 @@ describe('ProductsService', () => {
       await build(conn).list(ctx('admin'), { status: 'all' });
       expect(conn.calls.find((c) => /count/.test(c.sql))!.sql).not.toContain('company_id');
     });
+
+    it('gives the Point of Sale only products that can be sold and are available in it', async () => {
+      const conn = fakeConn([userCompany(CO_A), [/count\(\*\)/, () => [{ total: 0 }]]]);
+      await build(conn).list(ctx('admin'), { kind: 'sellable', pos: 'available' });
+      const sql = conn.calls.find((c) => /count/.test(c.sql))!.sql;
+      expect(sql).toContain('p.can_be_sold AND p.available_in_pos');
+      expect(sql).toContain('NOT p.has_variants');
+      const other = fakeConn([userCompany(CO_A), [/count\(\*\)/, () => [{ total: 0 }]]]);
+      await build(other).list(ctx('admin'), { kind: 'sellable' });
+      expect(other.calls.find((c) => /count/.test(c.sql))!.sql).not.toContain('available_in_pos');
+    });
   });
 
   describe('get() / lookup()', () => {
@@ -124,6 +135,9 @@ describe('ProductsService', () => {
       expect(insert.params.slice(0, 7)).toEqual([null, 'Buna', null, 'consumable', null, UNITS, UNITS]);
       // Rule 16: a new product goes to the user's current company (CO_A), not shared with all.
       expect(insert.params[13]).toBe(CO_A);
+      // A new product shows in the Point of Sale unless turned off.
+      expect(insert.sql).toContain('available_in_pos)');
+      expect(insert.params[22]).toBe(true);
       expect(timeline.record).toHaveBeenCalledWith('t1', expect.objectContaining({
         entityType: 'product', entityId: P1, eventType: 'created', moduleKey: 'products',
         client: { platform: 'web', device: 'desktop', info: {} },
@@ -233,8 +247,8 @@ describe('ProductsService', () => {
       const insert = conn.calls.find((c) => /INSERT INTO products/.test(c.sql))!;
       expect(insert.params[9]).toBe('VAT15');
       expect(insert.params.slice(15, 19)).toEqual([null, null, null, null]);
-      // Sold in the base unit, no minimum order, any quantity.
-      expect(insert.params.slice(19)).toEqual([UNITS, 0, null]);
+      // Sold in the base unit, no minimum order, any quantity; shown in the Point of Sale.
+      expect(insert.params.slice(19)).toEqual([UNITS, 0, null, true]);
       expect(res).toMatchObject({ eims_ready: true, eims_issues: [] });
     });
 

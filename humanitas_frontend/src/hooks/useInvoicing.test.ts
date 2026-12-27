@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUYER_REQUIREMENTS, buyerMissingFor, buyerNeedsText, morRegionCode, dueText, invoiceActions, invoiceTitle, na, paymentTone, printTitle, printTotals, receiptDescription, tabQuery, toInvoiceLineInputs } from './useInvoicing';
+import { BUYER_REQUIREMENTS, buyerMissingFor, creditAmountWithVat, discountPercentOf, newPriceCredit, spreadAmount, buyerNeedsText, morRegionCode, dueText, invoiceActions, invoiceTitle, na, paymentTone, printTitle, printTotals, receiptDescription, tabQuery, toInvoiceLineInputs } from './useInvoicing';
 
 const all = () => true;
 const posted = { state: 'posted' as const, document_type: 'INV' as const, name: 'INV/2026/00001', irn: null, eims_status: 'not_required' as const,
@@ -19,6 +19,45 @@ describe('invoicing helpers', () => {
     expect(invoiceTitle({ name: null, document_type: 'INV' })).toBe('Draft invoice');
     expect(invoiceTitle({ name: null, document_type: 'CRE' })).toBe('Draft credit note');
     expect(invoiceTitle({ name: 'INV/2026/00001', document_type: 'INV' })).toBe('INV/2026/00001');
+  });
+
+  it('shows a credit by amount with the line\'s own VAT', () => {
+    expect(creditAmountWithVat({ pre_tax_value: '1000', tax_amount: '150' }, 150)).toBe(172.5);
+    expect(creditAmountWithVat({ pre_tax_value: '500', tax_amount: '0' }, 100)).toBe(100); // exempt line
+    expect(creditAmountWithVat({ pre_tax_value: '0', tax_amount: '0' }, 10)).toBe(10);
+  });
+
+  it('sends a fixed line discount as an amount, and shows the percent it comes to', () => {
+    const [fixed, pct] = toInvoiceLineInputs([
+      { product_id: 'p1', quantity: '10', unit_price: '100', discount_fixed: '50', discount_percent: 0 },
+      { product_id: 'p2', quantity: '2', unit_price: '50', discount_fixed: null, discount_percent: '10' },
+    ] as never);
+    expect(fixed).toMatchObject({ product_id: 'p1', discount_amount: 50 });
+    expect(fixed).not.toHaveProperty('discount_percent');
+    expect(pct).toMatchObject({ product_id: 'p2', discount_percent: 10 });
+    expect(pct).not.toHaveProperty('discount_amount');
+    expect(discountPercentOf({ quantity: '10', unit_price: '100', discount_fixed: '50' })).toBe(5);
+    expect(discountPercentOf({ quantity: '3', unit_price: '33.33', discount_fixed: '10.01' })).toBe(10.01);
+    expect(discountPercentOf({ quantity: '0', unit_price: '100', discount_fixed: '5' })).toBe(0);
+  });
+
+  it('credits by new price: the difference times the quantity', () => {
+    expect(newPriceCredit({ quantity: '10', unit_price: '100', discount_percent: '0' }, 90)).toBe(100);
+    expect(newPriceCredit({ quantity: '5', unit_price: '200', discount_percent: '0' }, 180)).toBe(100);
+    expect(newPriceCredit({ quantity: '10', unit_price: '100', discount_percent: '10' }, 90)).toBe(90); // after the line's 10% discount
+    expect(newPriceCredit({ quantity: '10', unit_price: '100', discount_percent: '0' }, 100)).toBeNull(); // not lower
+    expect(newPriceCredit({ quantity: '10', unit_price: '100', discount_percent: '0' }, 120)).toBeNull();
+    expect(newPriceCredit({ quantity: '10', unit_price: '100', discount_percent: '0' }, -1)).toBeNull();
+  });
+
+  it('spreads one amount over the lines by their value, adding up exactly', () => {
+    const parts = spreadAmount([{ id: 'a', value: 1000 }, { id: 'b', value: 1000 }, { id: 'c', value: 0 }], 500);
+    expect(Object.fromEntries(parts)).toEqual({ a: 250, b: 250 });
+    const thirds = spreadAmount([{ id: 'a', value: 100 }, { id: 'b', value: 100 }, { id: 'c', value: 100 }], 100);
+    expect([...thirds.values()]).toEqual([33.33, 33.33, 33.34]);
+    expect([...thirds.values()].reduce((s, v) => s + v, 0)).toBeCloseTo(100, 10);
+    expect(spreadAmount([{ id: 'a', value: 300 }, { id: 'b', value: 100 }], 100).get('a')).toBe(75);
+    expect(spreadAmount([{ id: 'a', value: 100 }], 0).size).toBe(0);
   });
 
   it('offers only what the law and the person allow', () => {

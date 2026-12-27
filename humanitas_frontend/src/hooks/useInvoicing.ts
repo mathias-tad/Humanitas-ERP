@@ -136,6 +136,10 @@ export interface InvoiceLine {
   excise_amount?: string;
   pre_tax_value?: string;
   tax_amount?: string;
+  /** A fixed discount as typed (discount_percent is then what it comes to). */
+  discount_fixed?: string | number | null;
+  /** A credit by amount (the goods stayed with the customer). */
+  price_adjustment?: boolean;
   total?: string;
   source_line_id?: string | null;
   reversed_line_id?: string | null;
@@ -229,6 +233,8 @@ export interface InvoiceLineInput {
   quantity?: number;
   unit_price?: number;
   discount_percent?: number;
+  /** A fixed discount on the line (instead of the percent). */
+  discount_amount?: number;
 }
 
 export interface InvoiceInput {
@@ -263,7 +269,11 @@ export interface InvoiceFilters {
 
 export interface InvoiceCounts { drafts: number; to_pay: number; overdue: number; waiting_mor?: number; receivable: string; overdue_amount: string; einvoicing_subscribed?: boolean }
 
-export interface InvoicingSettings { default_payment_mode: string; default_terms: string | null; payment_instructions: string | null }
+export interface InvoicingSettings {
+  default_payment_mode: string; default_terms: string | null; payment_instructions: string | null;
+  /** How line discounts are typed: a percent, or a fixed amount (the percent shown). */
+  discount_entry?: 'percent' | 'amount';
+}
 
 export interface OrderInvoicing {
   invoice_policy: 'order' | 'delivery';
@@ -349,10 +359,18 @@ export function toInvoiceLineInputs(lines: Partial<InvoiceLine>[]): InvoiceLineI
       ...(String(l.name ?? '').trim() ? { name: String(l.name).trim() } : {}),
       quantity: Number(l.quantity),
       ...(l.unit_price !== '' && l.unit_price !== undefined && l.unit_price !== null ? { unit_price: Number(l.unit_price) } : {}),
-      discount_percent: Number(l.discount_percent || 0),
+      // A fixed discount goes as the amount typed; else the percent.
+      ...(Number(l.discount_fixed || 0) > 0 ? { discount_amount: Number(l.discount_fixed) } : { discount_percent: Number(l.discount_percent || 0) }),
     });
   }
   return out;
+}
+
+/** The percent a fixed discount comes to on its line (quantity × price), for display. */
+export function discountPercentOf(l: Partial<Pick<InvoiceLine, 'quantity' | 'unit_price' | 'discount_fixed'>>): number {
+  const line = Number(l.quantity || 0) * Number(l.unit_price || 0);
+  const fixed = Number(l.discount_fixed || 0);
+  return line > 0 && fixed > 0 ? Math.round((fixed / line) * 100 * 100) / 100 : 0;
 }
 
 /** MoR cancellation reasons (master data 'cancellation_reason'); 4 needs a remark. */
@@ -514,10 +532,55 @@ export function useCancelPayment() {
   });
 }
 
+/** One line of a credit note: units back, or an amount before VAT (price adjustment). */
+export type CreditLineRequest = { line_id: string; quantity: number } | { line_id: string; amount: number };
+
+/**
+ * VAT a credit of `amount` before VAT carries on a line: the line's own VAT rate (tax over value
+ * before VAT), so the credit's tax matches the invoice's.
+ */
+export function creditAmountWithVat(line: Pick<InvoiceLine, 'pre_tax_value' | 'tax_amount'>, amount: number): number {
+  const pre = Number(line.pre_tax_value ?? 0);
+  const rate = pre > 0 ? Number(line.tax_amount ?? 0) / pre : 0;
+  return Math.round(amount * (1 + rate) * 100) / 100;
+}
+
+/**
+ * Credit by new price: what to give back on a line, before VAT, when its price should have been
+ * `newPrice`: (invoice price − new price) × quantity, less the line's discount. Null when the new
+ * price is not below the invoice price.
+ */
+export function newPriceCredit(line: Pick<InvoiceLine, 'quantity' | 'unit_price' | 'discount_percent'>, newPrice: number): number | null {
+  const price = Number(line.unit_price ?? 0);
+  const qty = Number(line.quantity ?? 0);
+  if (!Number.isFinite(newPrice) || newPrice < 0 || newPrice >= price || qty <= 0) return null;
+  const off = 1 - Number(line.discount_percent ?? 0) / 100;
+  return Math.round((price - newPrice) * qty * off * 100) / 100;
+}
+
+/**
+ * One amount (before VAT) spread over lines in proportion to their value before VAT, in cents; the
+ * last line takes the rounding so the parts add up to the amount exactly.
+ */
+export function spreadAmount(lines: { id: string; value: number }[], total: number): Map<string, number> {
+  const out = new Map<string, number>();
+  const cents = Math.round(total * 100);
+  const used = lines.filter((l) => l.value > 0);
+  const sum = used.reduce((s, l) => s + l.value, 0);
+  if (cents <= 0 || sum <= 0) return out;
+  let given = 0;
+  used.forEach((l, i) => {
+    const part = i === used.length - 1 ? cents - given : Math.round((cents * l.value) / sum);
+    given += part;
+    out.set(l.id, part / 100);
+  });
+  return out;
+}
+
 export function useCreditNote() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, reason, lines }: { id: string; reason: string; lines?: { line_id: string; quantity: number }[] }) =>
+    mutationFn: ({ id, reason, lines }: { id: string; reason: string; lines?: CreditLineRequest[] }) =>
       api.post<InvoiceDetail>(`/invoicing/invoices/${id}/credit-note`, { reason, ...(lines ? { lines } : {}) }),
     onSuccess: invalidate,
   });

@@ -12,10 +12,10 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | Module | Total | ✅ Done | ⏳ Remaining | % Complete |
 |--------|-------|---------|-------------|-----------|
 | 0. System Architecture & Core | 81 | 80 | 1 | 99% |
-| 1. Products & Catalog Management | 38 | 21 | 17 | 55% |
+| 1. Products & Catalog Management | 40 | 23 | 17 | 58% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
-| 4. Enterprise Sales, Quotations & E-Invoicing | 52 | 34 | 18 | 65% |
+| 4. Enterprise Sales, Quotations & E-Invoicing | 57 | 39 | 18 | 68% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 52 | 54 | 49% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1601** | **899** | **702** | **56%** |
+| **TOTAL** | **1608** | **906** | **702** | **56%** |
 
 ---
 
@@ -246,6 +246,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Quick-create a product from POS, Sales, Purchasing, Inventory and Online Store lines (name, price, tax, UOM, barcode scan) when the user has `products.create` (§29).
   - [x] Product types: storable, consumable, service, combo (POS menus), kit/bundle (BoM-ready for future manufacturing).
   - [x] Packaging levels with their own barcodes (unit, box, pallet) and GS1 barcode nomenclature support.
+  - [x] Where a product can be used: Can be sold, Can be purchased and Available in Point of Sale toggles (web + mobile); the POS terminal lists and scans only products that can be sold and are available in it, variants follow their product.
+  - [x] Open a chosen product (or customer, or any registered record) from any form with the arrow next to its field: it opens in a side drawer, editable with the edit permission and read-only without it, and the field shows the new name after saving.
   - [x] Attribute values created on the fly; per-variant price extras; archive unused variants.
   - [ ] Vendor price list per product (vendor, price, MOQ, lead time) used by Purchasing replenishment.
   - [ ] Variant grid entry on sales/purchase lines (enter quantities per size × color in one matrix).
@@ -401,6 +403,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Customer invoices (INV/2026/00001 per company and year): drafts with the buyer snapshotted as MoR wants it (legal name, TIN, VAT number, region code, city, sub-city, wereda, phone, email), payment terms, due date, MoR payment mode and term; Post fixes the number and figures; Reset to draft only before MoR registration and without payments; only never-posted drafts can be deleted; lists with To pay, Overdue, Drafts and Credit notes, receivable and overdue totals, search, CSV (web + mobile).
   - [x] Automated invoice generation upon shipment: Sales Settings choose off, a draft invoice or a posted invoice when an order's delivery is done; it follows the invoicing policy, never makes a second invoice while a draft waits, and if posting fails (e.g. e-invoicing) the draft stays and the order notes why.
   - [x] MoR tax calculator in the Python calculation service: excise before discount, per-line discounts, VAT 15% on VAT15 lines, TOT2/TOT10 turnover tax, B2G half-VAT withholding, 3% income withholding shown; banker's rounding (MoR error 7012), line taxes add up to the document VAT; MoR's worked example is a unit test. Lines snapshot the product's MoR invoice fields.
+  - [x] Line discounts typed as a percent or as a fixed amount (Invoicing Settings): a fixed amount is kept as typed and taxed after it, the percent it comes to is shown; more than the line is refused; credited units take their share of it.
   - [ ] Other regions' tax rules (GST, state tax, compound taxes).
   - [x] Recurring Invoicing engine with flexible billing schedules (weekly, monthly, quarterly, semi-annual, annual, every N months) for subscription contracts: subscription plans with recurrence, billing mode (advance/arrears), minimum term, auto-renewal and invoice mode; subscriptions (SUB/YYYY/NNNNN per company and year) with draft→active→paused/to_renew→closed lifecycle; daily cron invoice generation through Invoicing (MoR fields snapshotted, never twice for the same period, prorated first/last period, failures noted and retried); upsell/downsell with prorated MRR movements; pause/resume; renewal N days before end; MRR/ARR dashboard (new, expansion, contraction, churn per month); web list+form+settings and mobile list+detail with generate invoice/pause/resume/close (with tests).
   - [ ] Multi-currency billing with live exchange rate conversion and FX gain/loss tracking.
@@ -411,6 +414,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [x] **Credit Notes, Customer Returns & Refunds**:
   - [x] Return Merchandise Authorization (RMA/2026/00001 per company and year) workflow with inspection, restock, scrap (via ScrapService), or replacement delivery routing, return window and optional approval in Sales Settings, and Inventory `return_in` transfer on approval (web + mobile).
   - [x] Credit notes (RINV/2026/00001) from a posted invoice: all or part of each line, never more than was invoiced less earlier credit notes, with the reason MoR prints; posting takes it off what the customer owes (Reversed when it covers the whole invoice); what is left is refunded; an invoiced order cannot be cancelled before its invoices are credited.
+  - [x] Credit by amount (price adjustment) on any line: the amount before VAT with the product's VAT added (shown with VAT in the dialog), one line "Price adjustment: <product>", no units back for stock, returns, order quantities or margin costs; per line all credit notes together never exceed its value before VAT, so units after an amount credit only fit within what is left, and "credit everything" takes what is left (whole units, else the amount).
+  - [x] Credit by new price (type the price it should have been; (invoice price − new price) × quantity, less the line's discount, is worked out and shown) and one amount spread over all lines by their value before VAT (each product keeps its VAT; the parts add up to the cent); the dialog shows the credit note total with VAT; only the products credited are on the note.
+  - [x] Debit notes list only what they charge more on: "List this invoice's products" starts every line at price 0, and posting refuses lines with no price or quantity, naming them.
+  - [x] With e-invoicing on, the credit and debit note dialogs warn when the invoice is not registered with MoR yet, and posting the note names the invoice to send first (7021).
   - [x] Debit notes (DINV/2026/00001) from a posted invoice at any payment stage, paid or not: the reason MoR prints, an empty draft or one started from the invoice's lines, quantities and prices edited on the draft, the invoice's customer and transaction type kept; posting makes a new amount to collect with its own payments and MoR receipts, registered with MoR as DEB against the invoice's IRN; the invoice cannot be reset or cancelled while it has debit notes; debit notes do not change the order's invoiced quantities (web; listed on the invoice and in Debit notes, mobile shows them).
   - [x] Payments (PAY/2026/00001) as MoR sales receipts state them: amount never more than what is due, date, payment mode, transaction / cheque / CPO number, bank, collector, balance before, remaining and FULL/PARTIAL coverage; partially paid and paid states; payments are cancelled with a reason, never edited or deleted, and never once MoR gave a receipt number (web + mobile).
   - [x] Instant customer refund processing via original payment method (Cash, Bank Transfer, Telebirr, M-Pesa, Cheque/CPO) or store credit voucher (customer credit balance shown on customer & invoice payment form, redeemable on later invoices via Invoicing).

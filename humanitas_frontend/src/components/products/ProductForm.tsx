@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSlot } from '@/lib/moduleSlots';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/context/AuthContext';
+import { useERPModules } from '@/context/ModuleContext';
 import { errorMessage } from '@/lib/errors';
 import { EntityPicker } from '@/components/platform/EntityPicker';
 import { BarcodeScanDialog } from '@/components/platform/BarcodeScanDialog';
@@ -64,6 +65,7 @@ interface FormState {
   invoice_description: string;
   can_be_sold: boolean;
   can_be_purchased: boolean;
+  available_in_pos: boolean;
   description: string;
   barcodes: ProductBarcode[];
 }
@@ -73,7 +75,7 @@ export function emptyProductForm(initial?: Record<string, unknown>): FormState {
     name: String(initial?.name ?? ''), sku: '', product_type: 'consumable', category_id: null, category_name: null,
     uom_id: '', purchase_uom_id: '', sales_uom_id: '', min_sale_qty: '', sale_qty_step: '', sales_price: '', cost_price: '', tax_code: 'VAT15', item_code: '',
     harmonization_code: '', excise_rate: '', invoice_description: '', can_be_sold: true,
-    can_be_purchased: true, description: '',
+    can_be_purchased: true, available_in_pos: true, description: '',
     // A barcode scanned on the Products page that matched nothing starts the new product.
     barcodes: initial?.barcode ? [{ barcode: String(initial.barcode).trim(), quantity: 1, is_primary: true }] : [],
   };
@@ -99,7 +101,7 @@ export function productToForm(p: Product): FormState {
     cost_price: String(Number(p.cost_price)), tax_code: p.tax_code ?? 'VAT15', item_code: p.item_code ?? '',
     harmonization_code: p.harmonization_code ?? '', excise_rate: p.excise_rate === null || p.excise_rate === undefined ? '' : String(Number(p.excise_rate)),
     invoice_description: p.invoice_description ?? '',
-    can_be_sold: p.can_be_sold, can_be_purchased: p.can_be_purchased, description: p.description ?? '',
+    can_be_sold: p.can_be_sold, can_be_purchased: p.can_be_purchased, available_in_pos: p.available_in_pos !== false, description: p.description ?? '',
     barcodes: (p.barcodes ?? []).map((b) => ({ barcode: b.barcode, packaging: b.packaging ?? '', quantity: Number(b.quantity ?? 1), is_primary: !!b.is_primary })),
   };
 }
@@ -159,6 +161,7 @@ export function formToInput(f: FormState): ProductInput {
     invoice_description: f.invoice_description.trim() || null,
     can_be_sold: f.can_be_sold,
     can_be_purchased: f.can_be_purchased,
+    available_in_pos: f.available_in_pos,
     description: f.description.trim() || null,
     barcodes: f.barcodes
       .filter((b) => b.barcode.trim())
@@ -190,6 +193,7 @@ function UnitSelect({ id, value, onChange, uoms, onlyCategoryOf, placeholder, di
 /** Create/edit form for products — used in the record drawer from any page (featureslist §29). */
 export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityFormProps<Product>) {
   const { hasPermission } = useAuth();
+  const { isModuleSubscribed } = useERPModules();
   const product = useProduct(mode === 'edit' ? id : undefined);
   const uomsQ = useUoms();
   const uoms = uomsQ.data ?? [];
@@ -238,6 +242,10 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
     { enabled: canEdit },
   );
 
+  // Tabs added by modules built on Products (Inventory's Stock tab…), rule 30. Called before the
+  // loading and error returns below: a hook after them runs only once the product has loaded,
+  // and React stops the page (minified error 310, "rendered more hooks").
+  const slotTabs = useSlot('product.tabs', product.data ? { productId: product.data.id, isActive: product.data.is_active, isParent: !!isParent, productType: product.data.product_type } : undefined);
   if (mode === 'edit' && product.isLoading) {
     return <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
   }
@@ -431,6 +439,11 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
         <div className="flex flex-wrap gap-6">
           <label className="flex items-center gap-2 text-sm"><Switch disabled={isVariant} checked={f.can_be_sold} onCheckedChange={(v) => set('can_be_sold', v)} /> Can be sold</label>
           <label className="flex items-center gap-2 text-sm"><Switch disabled={isVariant} checked={f.can_be_purchased} onCheckedChange={(v) => set('can_be_purchased', v)} /> Can be purchased</label>
+          {isModuleSubscribed('pos') && (
+            <label className="flex items-center gap-2 text-sm" title={f.can_be_sold ? 'Show this product on the Point of Sale terminal' : 'Turn on Can be sold to sell it in the Point of Sale'}>
+              <Switch disabled={isVariant} checked={f.available_in_pos} onCheckedChange={(v) => set('available_in_pos', v)} /> Available in Point of Sale
+            </label>
+          )}
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -491,8 +504,6 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
     </form>
   );
 
-  // Tabs added by modules built on Products (Inventory's Stock tab…), rule 30.
-  const slotTabs = useSlot('product.tabs', product.data ? { productId: product.data.id, isActive: product.data.is_active, isParent: !!isParent, productType: product.data.product_type } : undefined);
   if (mode === 'create') return details;
   return (
     <Tabs defaultValue="details">

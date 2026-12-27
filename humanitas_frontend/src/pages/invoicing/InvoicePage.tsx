@@ -23,9 +23,9 @@ import { TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS } from '@/hooks/useInvoicing
 import { money } from '@/lib/printFormat';
 import { SendToCustomerDialog } from '@/components/invoicing/SendToCustomerDialog';
 import {
-  CANCEL_REASONS, PAYMENT_MODES, PAYMENT_MODE_LABELS, PAYMENT_STATE_LABELS, dueText, invoiceActions, invoiceTitle, paymentTone, toInvoiceLineInputs,
-  useCancelPayment, useCreditNote, useCustomerStoreCredit, useDebitNote, useDeleteInvoice, useInvoice, useInvoiceAction, useRegisterPayment, useSaveInvoice, useSendPaymentEinvoice,
-  type InvoiceAction, type InvoiceDetail, type InvoiceLine, type InvoicePayment, type TransactionType,
+  CANCEL_REASONS, PAYMENT_MODES, PAYMENT_MODE_LABELS, PAYMENT_STATE_LABELS, creditAmountWithVat, discountPercentOf, dueText, invoiceActions, newPriceCredit, spreadAmount, invoiceTitle, paymentTone, toInvoiceLineInputs,
+  useCancelPayment, useCreditNote, useCustomerStoreCredit, useDebitNote, useDeleteInvoice, useInvoice, useInvoiceAction, useInvoicingSettings, useRegisterPayment, useSaveInvoice, useSendPaymentEinvoice,
+  type CreditLineRequest, type InvoiceAction, type InvoiceDetail, type InvoiceLine, type InvoicePayment, type TransactionType,
 } from '@/hooks/useInvoicing';
 import { EimsBadge, InvoiceStateBadge } from './InvoicesPage';
 import { DateInput } from '@/components/ui/date-input';
@@ -116,6 +116,8 @@ export default function InvoicePage() {
   const state = inv?.state ?? 'draft';
   const isCredit = inv?.document_type === 'CRE';
   const isDebit = inv?.document_type === 'DEB';
+  // Invoicing setting: line discounts typed as a fixed amount (the percent shown) or as a percent.
+  const discountByAmount = useInvoicingSettings().data?.discount_entry === 'amount';
   const editable = isNew ? hasPermission('create_invoices') : state === 'draft' && hasPermission('edit_invoices');
   const linesEditable = editable && !isCredit;
   const currency = inv?.currency ?? 'ETB';
@@ -339,7 +341,7 @@ export default function InvoicePage() {
                   <TableHead>Description</TableHead>
                   <TableHead className="w-24 text-right">Quantity</TableHead>
                   <TableHead className="w-28 text-right">Unit price</TableHead>
-                  <TableHead className="w-20 text-right">Disc. %</TableHead>
+                  <TableHead className={`${discountByAmount ? 'w-28' : 'w-20'} text-right`}>{discountByAmount ? 'Discount' : 'Disc. %'}</TableHead>
                   <TableHead className="w-20">Tax</TableHead>
                   <TableHead className="w-28 text-right">Subtotal</TableHead>
                   {linesEditable && <TableHead className="w-10" />}
@@ -383,9 +385,22 @@ export default function InvoicePage() {
                         : <span className="tabular-nums">{money(l.unit_price)}</span>}
                     </TableCell>
                     <TableCell className="text-right">
-                      {linesEditable
-                        ? <Input type="number" min={0} max={100} step="any" className="text-right" value={String(l.discount_percent ?? 0)} aria-label="Discount %"
-                            onChange={(e) => patchLine(l.key, { discount_percent: e.target.value })} />
+                      {linesEditable && discountByAmount ? (
+                        <>
+                          <Input type="number" min={0} step="0.01" className="text-right" value={String(l.discount_fixed ?? '')} aria-label="Discount amount" placeholder="0.00"
+                            onChange={(e) => patchLine(l.key, { discount_fixed: e.target.value, discount_percent: 0 })} />
+                          {discountPercentOf(l) > 0 && <div className="mt-0.5 text-xs text-muted-foreground">= {discountPercentOf(l)}%</div>}
+                        </>
+                      ) : linesEditable ? (
+                        <>
+                          <Input type="number" min={0} max={100} step="any" className="text-right" value={String(Number(l.discount_fixed || 0) > 0 ? discountPercentOf(l) : (l.discount_percent ?? 0))} aria-label="Discount %"
+                            onChange={(e) => patchLine(l.key, { discount_percent: e.target.value, discount_fixed: null })} />
+                          {Number(l.discount_percent || 0) > 0 && Number(l.quantity) * Number(l.unit_price) > 0 && !(Number(l.discount_fixed || 0) > 0) && (
+                            <div className="mt-0.5 text-xs text-muted-foreground">= {money(Number(l.quantity) * Number(l.unit_price) * Number(l.discount_percent) / 100)}</div>
+                          )}
+                        </>
+                      ) : Number(l.discount_fixed || 0) > 0
+                        ? <span className="tabular-nums">{money(l.discount_fixed)}<span className="block text-xs text-muted-foreground">{discountPercentOf(l)}%</span></span>
                         : Number(l.discount_percent ?? 0) ? `${Number(l.discount_percent)}%` : ''}
                     </TableCell>
                     <TableCell><span className="text-xs">{l.tax_code ?? ''}</span></TableCell>
@@ -548,7 +563,7 @@ export default function InvoicePage() {
       {inv && (
         <DebitNoteDialog open={debitOpen} onOpenChange={setDebitOpen} invoice={inv} pending={debit.isPending}
           onSubmit={(reason, copyLines) => debit.mutateAsync({ id: inv.id, reason, copy_lines: copyLines })
-            .then((note) => { toast.success('Draft debit note created; add what to charge, then post it'); setDebitOpen(false); navigate(`/invoicing/invoices/${note.id}`); })
+            .then((note) => { toast.success('Draft debit note created: type the extra on each line, remove the rest, then post it'); setDebitOpen(false); navigate(`/invoicing/invoices/${note.id}`); })
             .catch((e) => toast.error(errorMessage(e)))} />
       )}
 
@@ -715,6 +730,16 @@ function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
   );
 }
 
+/** A note needs the IRN of its invoice: with e-invoicing on, an invoice MoR does not know yet is sent first. */
+function NotRegisteredWarning({ invoice }: { invoice: InvoiceDetail }) {
+  return (
+    <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-surface px-3 py-2 text-sm text-warning-foreground">
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+      <span>{invoiceTitle(invoice)} is not registered with MoR yet. Send it to MoR first: the note needs its IRN to be posted.</span>
+    </div>
+  );
+}
+
 /**
  * Debit note: charges more on a posted invoice at any payment stage (price too low, extra charges).
  * It starts as a draft (empty, or from the invoice's lines) to edit, then is posted, paid and, with
@@ -736,15 +761,16 @@ function DebitNoteDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
       <DialogContent>
         <DialogHeader><DialogTitle>Debit note for {invoiceTitle(invoice)}</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">
-          A debit note charges the customer more (a price that was too low, transport, extra work). It is a new amount to collect with its own payments,
+          A debit note charges only the extra (a price that was too low: the difference per unit; transport or extra work: its price). It is a new amount to collect with its own payments,
           whether this invoice is paid or not{invoice.irn ? '; with e-invoicing it is registered with MoR against this invoice' : ''}.
         </p>
+        {invoice.einvoicing_active && !invoice.irn && <NotRegisteredWarning invoice={invoice} />}
         <div className="space-y-1.5">
           <Label htmlFor="dn-reason">Reason</Label>
           <Input id="dn-reason" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Price corrected" />
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={copyLines} onChange={(e) => setCopyLines(e.target.checked)} /> Start from this invoice's lines (then change quantities and prices)
+          <input type="checkbox" checked={copyLines} onChange={(e) => setCopyLines(e.target.checked)} /> List this invoice's products at price 0 (type only the extra, remove the rest)
         </label>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
@@ -757,59 +783,177 @@ function DebitNoteDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
   );
 }
 
-/** Credit note: the reason (sent to MoR) and, per line, how much to take back (default: everything). */
+/**
+ * Credit note: the reason (sent to MoR) and what to give back: everything still creditable; line by
+ * line (units back, a total amount, or the price it should have been); or one amount spread over
+ * all lines by their value. Amounts are before VAT; each line's own VAT is added.
+ */
+type CreditHow = 'all' | 'lines' | 'spread';
+type LineMode = 'quantity' | 'amount' | 'price';
+
 function CreditNoteDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
   open: boolean; onOpenChange: (v: boolean) => void; invoice: InvoiceDetail; pending: boolean;
-  onSubmit: (reason: string, lines?: { line_id: string; quantity: number }[]) => void;
+  onSubmit: (reason: string, lines?: CreditLineRequest[]) => void;
 }) {
   const products = invoice.lines.filter((l) => !l.display_type && l.id);
+  const currency = invoice.currency;
   const [reason, setReason] = useState('');
-  const [partial, setPartial] = useState(false);
+  const [how, setHow] = useState<CreditHow>('all');
   const [qty, setQty] = useState<Record<string, string>>({});
+  const [mode, setMode] = useState<Record<string, LineMode>>({});
+  const [amount, setAmount] = useState<Record<string, string>>({});
+  const [price, setPrice] = useState<Record<string, string>>({});
+  const [spreadTotal, setSpreadTotal] = useState('');
   useEffect(() => {
     if (!open) return;
     setReason('');
-    setPartial(false);
+    setHow('all');
     setQty(Object.fromEntries(products.map((l) => [l.id as string, String(Number(l.quantity))])));
+    setMode({});
+    setAmount({});
+    setPrice({});
+    setSpreadTotal('');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, invoice.id]);
 
+  const spread = spreadAmount(products.map((l) => ({ id: l.id as string, value: Number(l.pre_tax_value ?? 0) })), Number(spreadTotal || 0));
+  const lineAmount = (l: InvoiceLine): number | null => {
+    const id = l.id as string;
+    if (mode[id] === 'amount') { const a = Number(amount[id] || 0); return a > 0 ? a : null; }
+    if (mode[id] === 'price') return price[id] === undefined || price[id] === '' ? null : newPriceCredit(l, Number(price[id]));
+    return null;
+  };
+  const requested = (): CreditLineRequest[] => {
+    if (how === 'spread') return [...spread.entries()].filter(([, a]) => a > 0).map(([line_id, a]) => ({ line_id, amount: a }));
+    return products.flatMap((l): CreditLineRequest[] => {
+      const id = l.id as string;
+      if (mode[id] === 'amount' || mode[id] === 'price') { const a = lineAmount(l); return a ? [{ line_id: id, amount: a }] : []; }
+      const q = Number(qty[id] || 0);
+      return q > 0 ? [{ line_id: id, quantity: q }] : [];
+    });
+  };
+  const withVat = (lines: CreditLineRequest[]) => lines.reduce((sum, r) => {
+    const l = products.find((p) => p.id === r.line_id);
+    if (!l) return sum;
+    const before = 'amount' in r ? r.amount : Number(l.pre_tax_value ?? 0) * r.quantity / Math.max(Number(l.quantity) || 1, 1e-9);
+    return sum + creditAmountWithVat(l, before);
+  }, 0);
+  const chosen = how === 'all' ? [] : requested();
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader><DialogTitle>Credit note for {invoiceTitle(invoice)}</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">
-          A draft credit note copies the invoice's lines and prices. Posting it takes it off what the customer owes{invoice.irn ? '; with e-invoicing it is registered with MoR against this invoice' : ''}.
+          Posting the credit note takes it off what the customer owes{invoice.irn ? '; with e-invoicing it is registered with MoR against this invoice' : ''}.
+          Only the products you credit are on it. Amounts are before VAT; each product's VAT is added.
         </p>
+        {invoice.einvoicing_active && !invoice.irn && <NotRegisteredWarning invoice={invoice} />}
         <div className="space-y-1.5">
           <Label htmlFor="cn-reason">Reason</Label>
           <Input id="cn-reason" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Goods returned damaged" />
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={partial} onChange={(e) => setPartial(e.target.checked)} /> Credit only part of it
-        </label>
-        {partial && (
+        <div className="space-y-1.5">
+          <Label>What to credit</Label>
+          <Select value={how} onValueChange={(v) => setHow(v as CreditHow)}>
+            <SelectTrigger aria-label="What to credit"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Everything still to credit on this invoice</SelectItem>
+              <SelectItem value="lines">Line by line (units, an amount or a new price)</SelectItem>
+              <SelectItem value="spread">One amount spread over all lines</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {how === 'lines' && (
           <Table>
-            <TableHeader className="erp-table-header"><TableRow><TableHead>Product</TableHead><TableHead className="w-24 text-right">Invoiced</TableHead><TableHead className="w-32 text-right">To credit</TableHead></TableRow></TableHeader>
+            <TableHeader className="erp-table-header"><TableRow><TableHead>Product</TableHead><TableHead className="w-32 text-right">Invoiced</TableHead><TableHead className="w-36">Credit by</TableHead><TableHead className="w-48 text-right">To credit</TableHead></TableRow></TableHeader>
             <TableBody>
-              {products.map((l) => (
-                <TableRow key={l.id} className="erp-table-row">
-                  <TableCell>{l.product_name ?? l.name}</TableCell>
-                  <TableCell className="text-right tabular-nums">{Number(l.quantity).toLocaleString()}</TableCell>
-                  <TableCell className="text-right">
-                    <Input type="number" min={0} step="any" className="text-right" aria-label={`Quantity to credit for ${l.product_name ?? l.name}`}
-                      value={qty[l.id as string] ?? ''} onChange={(e) => setQty((q) => ({ ...q, [l.id as string]: e.target.value }))} />
-                  </TableCell>
-                </TableRow>
-              ))}
+              {products.map((l) => {
+                const id = l.id as string;
+                const label = l.product_name ?? l.name;
+                const m: LineMode = mode[id] ?? 'quantity';
+                const a = lineAmount(l);
+                const q = Number(l.quantity);
+                return (
+                  <TableRow key={id} className="erp-table-row">
+                    <TableCell>{label}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {q.toLocaleString()} × {money(l.unit_price)}
+                      <div className="text-xs text-muted-foreground">{money(l.pre_tax_value ?? 0)} before VAT</div>
+                    </TableCell>
+                    <TableCell>
+                      <Select value={m} onValueChange={(v) => setMode((x) => ({ ...x, [id]: v as LineMode }))}>
+                        <SelectTrigger aria-label={`Credit ${label} by`}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="quantity">Quantity</SelectItem>
+                          <SelectItem value="price">New price</SelectItem>
+                          <SelectItem value="amount">Amount</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {m === 'quantity' && (
+                        <Input type="number" min={0} step="any" className="text-right" aria-label={`Units to credit for ${label}`} placeholder="Units back"
+                          value={qty[id] ?? ''} onChange={(e) => setQty((x) => ({ ...x, [id]: e.target.value }))} />
+                      )}
+                      {m === 'price' && (
+                        <>
+                          <Input type="number" min={0} step="0.01" className="text-right" aria-label={`Price ${label} should have been`} placeholder="Correct unit price"
+                            value={price[id] ?? ''} onChange={(e) => setPrice((x) => ({ ...x, [id]: e.target.value }))} />
+                          {price[id] !== undefined && price[id] !== '' && (a
+                            ? <div className="mt-1 text-xs text-muted-foreground">({money(l.unit_price)} − {money(Number(price[id]))}) × {q.toLocaleString()} = {money(a, currency)} · {money(creditAmountWithVat(l, a), currency)} with VAT</div>
+                            : <div className="mt-1 text-xs text-destructive">The new price must be below {money(l.unit_price)}</div>)}
+                        </>
+                      )}
+                      {m === 'amount' && (
+                        <>
+                          <Input type="number" min={0} step="0.01" className="text-right" aria-label={`Total before VAT to give back on ${label}`} placeholder="Total, all units"
+                            value={amount[id] ?? ''} onChange={(e) => setAmount((x) => ({ ...x, [id]: e.target.value }))} />
+                          {a && <div className="mt-1 text-xs text-muted-foreground">{q > 0 ? `= ${money(a / q)} per unit × ${q.toLocaleString()} · ` : ''}{money(creditAmountWithVat(l, a), currency)} with VAT</div>}
+                        </>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}
+
+        {how === 'spread' && (
+          <div className="space-y-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="cn-spread">Amount to give back on the whole invoice (before VAT)</Label>
+              <Input id="cn-spread" type="number" min={0} step="0.01" value={spreadTotal} onChange={(e) => setSpreadTotal(e.target.value)} placeholder="500.00" />
+            </div>
+            {spread.size > 0 && (
+              <Table>
+                <TableHeader className="erp-table-header"><TableRow><TableHead>Product</TableHead><TableHead className="w-36 text-right">Share</TableHead><TableHead className="w-36 text-right">With VAT</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {products.filter((l) => spread.has(l.id as string)).map((l) => {
+                    const share = spread.get(l.id as string) as number;
+                    return (
+                      <TableRow key={l.id} className="erp-table-row">
+                        <TableCell>{l.product_name ?? l.name}</TableCell>
+                        <TableCell className="text-right tabular-nums">{money(share, currency)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{money(creditAmountWithVat(l, share), currency)}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+            <p className="text-xs text-muted-foreground">Split by each product's value before VAT, so every product keeps its own VAT.</p>
+          </div>
+        )}
+
+        {how !== 'all' && chosen.length > 0 && (
+          <p className="text-right text-sm">Credit note total: <span className="font-semibold tabular-nums">{money(withVat(chosen), currency)}</span> with VAT</p>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button disabled={!reason.trim() || pending} onClick={() => onSubmit(reason.trim(), partial
-            ? products.map((l) => ({ line_id: l.id as string, quantity: Number(qty[l.id as string] || 0) })).filter((x) => x.quantity > 0)
-            : undefined)}>
+          <Button disabled={!reason.trim() || pending || (how !== 'all' && chosen.length === 0)} onClick={() => onSubmit(reason.trim(), how === 'all' ? undefined : chosen)}>
             {pending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ReceiptText className="mr-1 h-4 w-4" />} Create credit note
           </Button>
         </DialogFooter>

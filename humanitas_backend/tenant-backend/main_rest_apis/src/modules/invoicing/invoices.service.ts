@@ -11,7 +11,7 @@ import {
 import { TaxClient } from './tax.client';
 import { EimsService, shouldAutoSend } from './eims/eims.service';
 import {
-  CANCEL_REASONS, DOCUMENT_LABELS, PAYMENT_STATE_LABELS, STATE_LABELS, buyerSnapshot, cancelProblem, coverage, creditNoteProblem, creditableQuantities, debitNoteProblem,
+  CANCEL_REASONS, DOCUMENT_LABELS, PAYMENT_STATE_LABELS, STATE_LABELS, buyerSnapshot, cancelProblem, coverage, creditEverything, debitZeroLinesProblem, discountShare, fixedDiscountProblem, fixedDiscountValue, creditNoteProblem, creditableAmounts, creditableQuantities, debitNoteProblem,
   daysOverdue, defaultTransactionType, dueDate, formatNumber, invoiceAmounts, linesProblem, paymentProblem, paymentState, paymentTerm,
   buyerProblem, postProblem, resetProblem, residual, sellerIsGovernment, transactionTypeProblem,
   type DocumentType, type InvoiceState, type PaymentState, type TaxResult, type TransactionType,
@@ -53,8 +53,12 @@ interface StoredLine {
   quantity: number;
   unit_price: number;
   discount_percent: number;
+  /** A fixed discount as typed (then discount_percent is only what it comes to, for display). */
+  discount_fixed?: number | null;
   source_line_id: string | null;
   reversed_line_id?: string | null;
+  /** A credit by amount: the goods stay with the customer (no units back for stock, returns or orders). */
+  price_adjustment?: boolean;
   figures?: TaxResult['lines'][number];
 }
 
@@ -206,11 +210,16 @@ export class InvoicesService {
       if (p.has_variants) throw new BadRequestException(`Line ${i + 1}: "${p.name}" has variants; choose one of them`);
       if (p.is_active === false) throw new BadRequestException(`Line ${i + 1}: "${p.name}" is archived`);
       const text = String(l.name ?? '').trim() || String(p.invoice_description ?? p.name);
+      const discountProblem = fixedDiscountProblem(l.discount_amount, l.discount_percent, Number(l.quantity), Number(l.unit_price), i + 1);
+      if (discountProblem) throw new BadRequestException(discountProblem);
+      const fixed = fixedDiscountValue(l.discount_amount);
       return {
         display_type: null, product_id: String(p.id), name: text, item_code: p.item_code ?? null, invoice_description: text.slice(0, 100),
         uom_id: p.uom_id ?? null, unit_code: p.mor_code ?? null, nature_of_supply: p.nature_of_supply ?? null,
         harmonization_code: p.harmonization_code ?? null, tax_code: String(p.tax_code ?? 'VAT15'), excise_rate: Number(p.excise_rate ?? 0),
-        quantity: Number(l.quantity), unit_price: Number(l.unit_price), discount_percent: Number(l.discount_percent ?? 0), source_line_id: null,
+        quantity: Number(l.quantity), unit_price: Number(l.unit_price),
+        discount_percent: fixed === null ? Number(l.discount_percent ?? 0) : discountShare(fixed, Number(l.quantity), Number(l.unit_price)),
+        discount_fixed: fixed, source_line_id: null,
       };
     });
   }
@@ -220,7 +229,10 @@ export class InvoicesService {
     const products = lines.filter((l) => !l.display_type);
     try {
       const res = await this.taxes.calculate(ctx.tenantId, transactionType, products.map((l) => ({
-        quantity: l.quantity, unit_price: l.unit_price, discount_percent: l.discount_percent, excise_rate: l.excise_rate, tax_code: l.tax_code as string,
+        quantity: l.quantity, unit_price: l.unit_price, excise_rate: l.excise_rate, tax_code: l.tax_code as string,
+        // A fixed discount goes to the engine as the amount typed (exact cents); else the percent.
+        ...(l.discount_fixed !== null && l.discount_fixed !== undefined && Number(l.discount_fixed) > 0
+          ? { discount_percent: 0, discount_amount: Number(l.discount_fixed) } : { discount_percent: l.discount_percent }),
       })));
       products.forEach((l, i) => { l.figures = res.lines[i]; });
       return res;
@@ -246,12 +258,13 @@ export class InvoicesService {
         `INSERT INTO invoice_lines
            (invoice_id, sequence, display_type, product_id, name, item_code, invoice_description, uom_id, unit_code, nature_of_supply,
             harmonization_code, tax_code, excise_rate, quantity, unit_price, discount_percent,
-            line_total, discount_amount, excise_amount, pre_tax_value, tax_amount, total, source_line_id, reversed_line_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)`,
+            line_total, discount_amount, excise_amount, pre_tax_value, tax_amount, total, source_line_id, reversed_line_id, price_adjustment, discount_fixed)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)`,
         [invoiceId, (i + 1) * 10, l.display_type, l.product_id, l.name, l.item_code, l.invoice_description, l.uom_id, l.unit_code,
           l.nature_of_supply, l.harmonization_code, l.tax_code, l.excise_rate, l.quantity, l.unit_price, l.discount_percent,
           f?.line_total ?? 0, f?.discount_amount ?? 0, f?.excise_amount ?? 0, f?.pre_tax_value ?? 0, f?.tax_amount ?? 0, f?.total ?? 0,
-          l.source_line_id ?? null, l.reversed_line_id ?? null],
+          l.source_line_id ?? null, l.reversed_line_id ?? null, !!l.price_adjustment,
+          l.discount_fixed !== null && l.discount_fixed !== undefined && Number(l.discount_fixed) > 0 ? Number(l.discount_fixed) : null],
       );
     }
   }
@@ -284,6 +297,8 @@ export class InvoicesService {
       nature_of_supply: l.nature_of_supply ?? null, harmonization_code: l.harmonization_code ?? null, tax_code: l.tax_code ?? null,
       excise_rate: Number(l.excise_rate ?? 0), quantity: Number(l.quantity ?? 0), unit_price: Number(l.unit_price ?? 0),
       discount_percent: Number(l.discount_percent ?? 0), source_line_id: l.source_line_id ?? null, reversed_line_id: l.reversed_line_id ?? null,
+      price_adjustment: !!l.price_adjustment,
+      discount_fixed: l.discount_fixed === null || l.discount_fixed === undefined ? null : Number(l.discount_fixed),
     }));
   }
 
@@ -298,7 +313,7 @@ export class InvoicesService {
       const old = sent[i].id ? before.get(sent[i].id as string) : undefined;
       if (!old || l.display_type || old.product_id !== l.product_id) return l;
       return { ...this.asStored([old])[0], name: l.name, invoice_description: l.invoice_description, quantity: l.quantity,
-        unit_price: l.unit_price, discount_percent: l.discount_percent };
+        unit_price: l.unit_price, discount_percent: l.discount_percent, discount_fixed: l.discount_fixed ?? null };
     });
   }
 
@@ -622,7 +637,11 @@ export class InvoicesService {
       inv = { ...inv, ...snap };
     }
     const [{ n }] = await conn.query(`SELECT count(*)::int AS n FROM invoice_lines WHERE invoice_id = $1 AND display_type IS NULL`, [id]);
+    const zeroLines: { name: string }[] = inv.document_type === 'DEB'
+      ? await conn.query(`SELECT name FROM invoice_lines WHERE invoice_id = $1 AND display_type IS NULL AND (unit_price <= 0 OR quantity <= 0) ORDER BY sequence`, [id])
+      : [];
     const problem = postProblem(inv as never, n)
+      ?? debitZeroLinesProblem(inv.document_type, zeroLines.map((l) => l.name))
       ?? transactionTypeProblem(inv.transaction_type, await sellerIsGovernment(conn, inv.company_id ?? null), inv.customer_tin)
       ?? buyerProblem(inv.transaction_type, inv);
     if (problem) throw new BadRequestException(problem);
@@ -738,25 +757,43 @@ export class InvoicesService {
   /**
    * A draft credit note against a posted invoice (Odoo "Credit note"; MoR CRE with the invoice as
    * RelatedDocument). It copies the invoice's lines, prices and snapshot; quantities default to
-   * everything still creditable.
+   * everything still creditable. A line can instead be credited by an amount before VAT (a price
+   * adjustment): one unit of the product at that price, "Price adjustment: …", the product's VAT
+   * added, no units back. Per line, all credit notes together never exceed its value before VAT.
    */
   async creditNote(ctx: CatalogContext, id: string, dto: CreateCreditNoteDto) {
     const { conn, scope } = await this.open(ctx);
     const inv = await this.findInvoice(conn, scope, id);
     const lines = await this.storedLines(conn, id);
     const credited: Row[] = await conn.query(
-      `SELECT l.reversed_line_id, l.quantity FROM invoice_lines l JOIN invoices c ON c.id = l.invoice_id
+      `SELECT l.reversed_line_id, l.quantity, l.pre_tax_value, l.line_total, l.price_adjustment
+         FROM invoice_lines l JOIN invoices c ON c.id = l.invoice_id
         WHERE c.reversed_invoice_id = $1 AND c.document_type = 'CRE' AND c.state <> 'cancel'`,
       [id],
     );
     const left = creditableQuantities(lines as never, credited as never);
-    const problem = creditNoteProblem(inv as never, dto.lines, left, dto.reason);
+    const amountsLeft = creditableAmounts(lines as never, credited as never);
+    const byId = new Map(lines.map((l: Row) => [String(l.id), l]));
+    const wantedLines = dto.lines ?? creditEverything(lines as never, left, amountsLeft);
+    const problem = creditNoteProblem(inv as never, wantedLines, left, dto.reason, { left: amountsLeft, lines: byId as never });
     if (problem) throw new BadRequestException(problem);
-    const wanted = new Map((dto.lines ?? [...left.entries()].map(([line_id, quantity]) => ({ line_id, quantity }))).map((w) => [w.line_id, Number(w.quantity)]));
-    const noteLines: StoredLine[] = this.asStored(lines)
-      .map((l, i) => ({ ...l, reversed_line_id: String(lines[i].id) }))
-      .filter((l) => l.display_type ? false : (wanted.get(String(l.reversed_line_id)) ?? 0) > 0)
-      .map((l) => ({ ...l, quantity: wanted.get(String(l.reversed_line_id)) as number }));
+    const stored = this.asStored(lines);
+    const noteLines: StoredLine[] = [];
+    lines.forEach((orig: Row, i: number) => {
+      if (orig.display_type) return;
+      const w = wantedLines.find((x) => x.line_id === String(orig.id));
+      if (!w) return;
+      const base = { ...stored[i], reversed_line_id: String(orig.id) };
+      if (w.amount !== undefined && w.amount !== null && Number(w.amount) > 0) {
+        // Price adjustment: one unit of the product at the amount, its VAT added; no units back.
+        noteLines.push({ ...base, quantity: 1, unit_price: Math.round(Number(w.amount) * 100) / 100, discount_percent: 0, discount_fixed: null,
+          name: `Price adjustment: ${orig.product_name ?? orig.name ?? ''}`.trim().slice(0, 500), source_line_id: null, price_adjustment: true });
+      } else if (Number(w.quantity ?? 0) > 0) {
+        // A fixed discount follows the units credited (3 of 10 units: 3/10 of it).
+        const fixed = base.discount_fixed ? Math.round((Number(base.discount_fixed) * Number(w.quantity) / Math.max(Number(orig.quantity) || 1, 1e-9)) * 100) / 100 : null;
+        noteLines.push({ ...base, quantity: Number(w.quantity), discount_fixed: fixed, price_adjustment: false });
+      }
+    });
     const res = await this.tax(ctx, inv.transaction_type, noteLines);
     const actor = ctx.user?.sub ?? null;
     const day = dto.invoice_date?.slice(0, 10) ?? today();
@@ -808,7 +845,8 @@ export class InvoicesService {
     const inv = await this.findInvoice(conn, scope, id);
     const problem = debitNoteProblem(inv as never, dto.reason);
     if (problem) throw new BadRequestException(problem);
-    const lines: StoredLine[] = dto.copy_lines ? this.asStored(await this.storedLines(conn, id)).map((l) => ({ ...l, reversed_line_id: null, source_line_id: null })) : [];
+    // Copied lines start at price 0: only the extra is typed in, and lines not charged more on are removed.
+    const lines: StoredLine[] = dto.copy_lines ? this.asStored(await this.storedLines(conn, id)).map((l) => ({ ...l, unit_price: 0, discount_percent: 0, discount_fixed: null, reversed_line_id: null, source_line_id: null })) : [];
     const res = lines.length ? await this.tax(ctx, inv.transaction_type, lines) : null;
     const actor = ctx.user?.sub ?? null;
     const day = dto.invoice_date?.slice(0, 10) ?? today();
@@ -1130,20 +1168,22 @@ export class InvoicesService {
     const before = await this.settingsFor(conn, company);
     const row: Row = {};
     for (const c of ['default_payment_mode', 'default_terms', 'payment_instructions'] as const) if ((dto as Row)[c] !== undefined) row[c] = blank((dto as Row)[c]);
+    if (dto.discount_entry !== undefined) row.discount_entry = dto.discount_entry;
     if (!Object.keys(row).length) return before;
     const pick = (c: string) => (row[c] !== undefined ? row[c] : before[c] ?? null);
     const [saved] = await conn.query(
-      `INSERT INTO invoicing_settings (company_id, default_payment_mode, default_terms, payment_instructions, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $5)
+      `INSERT INTO invoicing_settings (company_id, default_payment_mode, default_terms, payment_instructions, discount_entry, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $6, $5, $5)
        ON CONFLICT (COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid))
        DO UPDATE SET default_payment_mode = EXCLUDED.default_payment_mode, default_terms = EXCLUDED.default_terms,
-                     payment_instructions = EXCLUDED.payment_instructions, updated_by = EXCLUDED.updated_by, updated_at = now()
+                     payment_instructions = EXCLUDED.payment_instructions, discount_entry = EXCLUDED.discount_entry,
+                     updated_by = EXCLUDED.updated_by, updated_at = now()
        RETURNING *`,
-      [company, pick('default_payment_mode') ?? 'CASH', pick('default_terms'), pick('payment_instructions'), ctx.user?.sub ?? null],
+      [company, pick('default_payment_mode') ?? 'CASH', pick('default_terms'), pick('payment_instructions'), ctx.user?.sub ?? null, pick('discount_entry') ?? 'percent'],
     );
     await this.timeline.recordChanges(ctx.tenantId, {
       entityType: ENTITY.settings, entityId: String(saved.id), moduleKey: 'invoicing', before, after: saved,
-      fields: { default_payment_mode: 'Default payment mode', default_terms: 'Default terms', payment_instructions: 'Payment instructions' },
+      fields: { default_payment_mode: 'Default payment mode', default_terms: 'Default terms', payment_instructions: 'Payment instructions', discount_entry: 'Line discounts typed as' },
       actorId: ctx.user?.sub, client: ctx.client,
     });
     return saved;
