@@ -16,6 +16,7 @@ import '../../features/inventory/screens/stock_movements_screen.dart';
 import '../../features/inventory/screens/stock_screen.dart';
 import '../../features/inventory/screens/stocktakes_screen.dart';
 import '../../features/invoicing/screens/credit_notes_screen.dart';
+import '../../features/invoicing/screens/customer_payments_screen.dart';
 import '../../features/invoicing/screens/invoices_screen.dart';
 import '../../features/invoicing/screens/vendor_bills_screen.dart';
 import '../../features/leave/screens/leave_screen.dart';
@@ -333,6 +334,13 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
         builder: (_) => const CreditNotesScreen(),
       ),
       LauncherQuickLink(
+        id: 'customer-payments',
+        title: 'Customer Payments',
+        permissions: const ['view_invoices'],
+        keywords: 'payments receipts received money cash telebirr cheque',
+        builder: (_) => const CustomerPaymentsScreen(),
+      ),
+      LauncherQuickLink(
         id: 'subscriptions',
         title: 'Subscriptions',
         permissions: const ['view_subscriptions'],
@@ -410,6 +418,27 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
         permissions: const ['view_accounting'],
         keywords: 'trial balance general ledger profit and loss balance sheet income statement journal voucher',
         builder: (_) => const AccountingScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'accounting-customer-payments',
+        title: 'Customer Payments',
+        permissions: const ['view_invoices'],
+        keywords: 'payments receipts received',
+        builder: (_) => const CustomerPaymentsScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'accounting-contacts',
+        title: 'Customers & Vendors',
+        permissions: const ['view_contacts'],
+        keywords: 'customers vendors contacts partners',
+        builder: (_) => const ContactsScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'accounting-products',
+        title: 'Products',
+        permissions: const ['view_products'],
+        keywords: 'products services items prices',
+        builder: (_) => const ProductsScreen(),
       ),
       LauncherQuickLink(
         id: 'bank-reconciliation',

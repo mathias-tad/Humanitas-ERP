@@ -223,3 +223,4 @@ The API returns `eims_ready` and `eims_issues` for each product, and `GET /produ
 5. Units for services (hour, day) and trade units (dozen, quintal, pack) have no MoR code yet; ask MoR to add them, or convert to a coded unit.
 6. Nature-of-supply spelling — settled: lowercase `goods` / `service` (the live gateway's schema refuses TitleCase).
 7. HS code format and when it becomes mandatory.
+8. Receipt cancellation: the collection and core API have no call to cancel a sales receipt (`/v1/cancel` takes an IRN and is blocked once a receipt exists). Until MoR says otherwise, a payment can be cancelled in the ERP only while it has no RRN; a registered receipt is corrected with a credit note and a refund.

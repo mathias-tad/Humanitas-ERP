@@ -216,6 +216,7 @@ const FixedAssetPage = lazy(() => import("./pages/accounting/FixedAssetPage"));
 const VendorBillsPage = lazy(() => import("./pages/invoicing/VendorBillsPage"));
 const BillsToPayPage = lazy(() => import("./pages/invoicing/BillsToPayPage"));
 const PaymentBatchesPage = lazy(() => import("./pages/invoicing/PaymentBatchesPage"));
+const CustomerPaymentsPage = lazy(() => import("./pages/invoicing/CustomerPaymentsPage"));
 const PaymentBatchPage = lazy(() => import("./pages/invoicing/PaymentBatchPage"));
 const CashTransfersPage = lazy(() => import("./pages/accounting/CashTransfersPage"));
 const EInvoicingLogPage = lazy(() => import("./pages/accounting/EInvoicingLogPage"));
@@ -830,6 +831,7 @@ function AppRoutes() {
         <Route path="/invoicing/bills/:id" element={<PermissionRoute module="invoicing" permission="view_vendor_bills"><VendorBillPage /></PermissionRoute>} />
         <Route path="/invoicing/settings" element={<PermissionRoute module="invoicing" permission="view_invoicing_settings"><InvoicingSettingsPage /></PermissionRoute>} />
         <Route path="/invoicing/invoices/:id/print" element={<PermissionRoute module="invoicing" permission="view_invoices"><InvoicePrintPage /></PermissionRoute>} />
+        <Route path="/invoicing/payments" element={<PermissionRoute module="invoicing" permission="view_invoices"><CustomerPaymentsPage /></PermissionRoute>} />
         <Route path="/invoicing/payments/:id/print" element={<PermissionRoute module="invoicing" permission="view_invoices"><PaymentPrintPage /></PermissionRoute>} />
         <Route path="/invoicing/withholding-certificates" element={<PermissionRoute module="invoicing" permission="view_withholding_certificates"><WithholdingCertificatesPage /></PermissionRoute>} />
         <Route path="/invoicing/withholding-certificates/new" element={<PermissionRoute module="invoicing" permission="create_withholding_certificates"><WithholdingCertificatePage /></PermissionRoute>} />

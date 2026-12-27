@@ -90,6 +90,40 @@ final creditNotePagesProvider = StateNotifierProvider.autoDispose
     .family<CreditNotePager, AsyncValue<InvoicePage>, ({String state, String search})>(
         (ref, q) => CreditNotePager(ref.watch(invoicingRepositoryProvider), q));
 
+/// Customer payments, 40 at a time.
+class CustomerPaymentPager extends StateNotifier<AsyncValue<CustomerPaymentPage>> {
+  final InvoicingRepository _repo;
+  final ({String tab, String search}) _query;
+  bool _loadingMore = false;
+
+  CustomerPaymentPager(this._repo, this._query) : super(const AsyncValue.loading()) {
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    final next = await AsyncValue.guard(() => _repo.listPayments(tab: _query.tab, search: _query.search));
+    if (mounted) state = next;
+  }
+
+  Future<void> loadMore() async {
+    final current = state.asData?.value;
+    if (current == null || !current.hasMore || _loadingMore) return;
+    _loadingMore = true;
+    try {
+      final next = await _repo.listPayments(tab: _query.tab, search: _query.search, page: current.page + 1);
+      if (mounted) state = AsyncValue.data(current.append(next));
+    } catch (_) {
+      // The list keeps what it has; pulling down tries again.
+    } finally {
+      _loadingMore = false;
+    }
+  }
+}
+
+final customerPaymentPagesProvider = StateNotifierProvider.autoDispose
+    .family<CustomerPaymentPager, AsyncValue<CustomerPaymentPage>, ({String tab, String search})>(
+        (ref, q) => CustomerPaymentPager(ref.watch(invoicingRepositoryProvider), q));
+
 final invoiceDetailProvider =
     FutureProvider.autoDispose.family<InvoiceDetail, String>((ref, id) => ref.watch(invoicingRepositoryProvider).get(id));
 

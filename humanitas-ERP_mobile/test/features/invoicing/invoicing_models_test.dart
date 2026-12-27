@@ -135,4 +135,43 @@ void main() {
     expect(d.creditNotes.where((n) => n.isDebit).length, 2);
     expect(documentTypeLabels['DEB'], 'Debit note');
   });
+
+  test('reads the customer payments list: receipts, what was received and when a receipt can go to MoR or be cancelled', () {
+    final page = CustomerPaymentPage.fromJson({
+      'data': [
+        {'id': 'p1', 'name': 'PAY/2026/00008', 'state': 'posted', 'payment_date': '2026-12-27', 'amount': '1300.00', 'currency': 'ETB',
+          'payment_mode': 'Telebirr', 'transaction_number': 'TB-77812', 'coverage': 'FULL', 'eims_status': 'ready', 'rrn': null,
+          'invoice_id': 'i2', 'invoice_name': 'INV/2026/00002', 'customer_name': 'Abebe Trading', 'invoice_irn': 'irn1'},
+        {'id': 'p2', 'name': 'PAY/2026/00007', 'state': 'posted', 'payment_date': '2026-12-26', 'amount': '1000', 'payment_mode': 'CHEQUE',
+          'cheque_number': 'CH-1', 'bank_name': 'CBE', 'eims_status': 'registered', 'rrn': 'RRN1', 'invoice_id': 'i2', 'customer_name': 'Abebe Trading', 'invoice_irn': 'irn1'},
+        {'id': 'p3', 'name': 'PAY/2026/00006', 'state': 'posted', 'amount': '50', 'payment_mode': 'Store Credit', 'eims_status': 'ready', 'invoice_irn': 'irn1'},
+        {'id': 'p4', 'name': 'PAY/2026/00005', 'state': 'cancelled', 'amount': '500', 'cancel_reason': 'Bounced', 'eims_status': 'not_required'},
+      ],
+      'meta': {'page': 1, 'limit': 40, 'total': 4},
+      'received': '2350.00',
+      'counts': {'posted': 3, 'cancelled': 1, 'mor_not_sent': 1, 'received_this_month': '2350.00'},
+      'einvoicing_subscribed': true,
+    });
+    expect(page.items.length, 4);
+    expect(page.received, 2350);
+    expect(page.posted, 3);
+    expect(page.morNotSent, 1);
+    expect(page.einvoicingSubscribed, isTrue);
+    expect(page.hasMore, isFalse);
+    final ready = page.items[0];
+    expect(ready.reference, 'TB-77812');
+    expect(ready.sendable, isTrue);
+    expect(ready.cancellable, isTrue);
+    final registered = page.items[1];
+    expect(registered.reference, 'Cheque CH-1 · CBE');
+    expect(registered.sendable, isFalse);
+    // MoR has no receipt cancellation: a receipt with an RRN is not cancelled here.
+    expect(registered.cancellable, isFalse);
+    expect(page.items[2].sendable, isFalse, reason: 'store credit never sends a receipt');
+    expect(page.items[3].isCancelled, isTrue);
+    expect(page.items[3].cancellable, isFalse);
+    final more = page.append(CustomerPaymentPage.fromJson({'data': [{'id': 'p9', 'name': 'X'}], 'meta': {'page': 2, 'total': 5}}));
+    expect(more.items.length, 5);
+    expect(more.received, 2350);
+  });
 }

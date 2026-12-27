@@ -142,6 +142,7 @@ export const APP_ROUTES: string[] = [
   '/invoicing/invoices/new',
   '/invoicing/payment-batches',
   '/invoicing/payment-batches/:id',
+  '/invoicing/payments',
   '/invoicing/payments/:id/print',
   '/invoicing/settings',
   '/invoicing/withholding-certificates',

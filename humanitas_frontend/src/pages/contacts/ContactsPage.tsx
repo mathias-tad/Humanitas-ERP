@@ -50,10 +50,12 @@ export default function ContactsPage({ role: fixedRole }: { role?: ContactRole }
   return (
     <div className="space-y-6 p-6">
       <PageHeader
-        title={fixedRole === 'customer' ? 'Customers' : 'Contacts'}
+        title={fixedRole === 'customer' ? 'Customers' : fixedRole === 'vendor' ? 'Vendors' : 'Contacts'}
         description={fixedRole === 'customer'
           ? 'The companies and people you sell to: price list, credit limit, payment terms and every call and meeting.'
-          : 'Companies and people for every module: customers, vendors and the people who work there.'}
+          : fixedRole === 'vendor'
+            ? 'The companies and people you buy from: payment terms, bank accounts, bills and withholding.'
+            : 'Companies and people for every module: customers, vendors and the people who work there.'}
         actions={
           <div className="flex gap-2">
             {hasPermission('export_contacts') && (

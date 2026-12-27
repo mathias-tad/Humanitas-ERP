@@ -125,6 +125,40 @@ export class ListInvoicesQueryDto {
   limit?: number;
 }
 
+/** Customer payments list (Accounting -> Customers -> Payments). */
+export class ListPaymentsQueryDto {
+  @IsOptional() @IsIn(['posted', 'cancelled'])
+  state?: string;
+
+  @IsOptional() @IsIn(PAYMENT_MODES)
+  payment_mode?: string;
+
+  /** MoR receipt: sent = registered; not_sent = still to send (waiting, refused or failed); failed = refused or failed. */
+  @IsOptional() @IsIn(['sent', 'not_sent', 'failed'])
+  mor?: string;
+
+  @IsOptional() @IsUUID()
+  customer_id?: string;
+
+  @IsOptional() @IsUUID()
+  invoice_id?: string;
+
+  @IsOptional() @IsString() @MaxLength(100)
+  search?: string;
+
+  @IsOptional() @IsDateString()
+  from?: string;
+
+  @IsOptional() @IsDateString()
+  to?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1)
+  page?: number;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200)
+  limit?: number;
+}
+
 export class PostInvoiceDto {}
 
 export class CancelInvoiceDto {

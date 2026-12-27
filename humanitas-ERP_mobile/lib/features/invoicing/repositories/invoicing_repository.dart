@@ -161,6 +161,30 @@ class InvoicingRepository {
     }
   }
 
+  /// Customer payments: tab posted | cancelled | mor (posted receipts still to send to MoR).
+  Future<CustomerPaymentPage> listPayments({String tab = 'posted', String search = '', int page = 1, int limit = 40}) async {
+    try {
+      final res = await _apiClient.dio.get('/invoicing/payments', queryParameters: {
+        'state': tab == 'cancelled' ? 'cancelled' : 'posted',
+        'mor': ?(tab == 'mor' ? 'not_sent' : null),
+        'search': ?(search.isEmpty ? null : search),
+        'page': page,
+        'limit': limit,
+      });
+      return CustomerPaymentPage.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the payments');
+    }
+  }
+
+  Future<void> cancelPayment(String paymentId, {String? reason}) async {
+    try {
+      await _apiClient.dio.post('/invoicing/payments/$paymentId/cancel', data: {'reason': ?reason});
+    } on DioException catch (e) {
+      _fail(e, 'Could not cancel the payment');
+    }
+  }
+
   Future<PaymentPrintData> getPaymentPrintData(String paymentId) async {
     try {
       final res = await _apiClient.dio.get('/invoicing/payments/$paymentId/print');

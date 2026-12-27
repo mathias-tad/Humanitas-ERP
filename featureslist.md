@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 75 | 42 | 33 | 56% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 75 | 43 | 32 | 57% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1608** | **906** | **702** | **56%** |
+| **TOTAL** | **1608** | **907** | **701** | **56%** |
 
 ---
 
@@ -1920,7 +1920,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Partial payments with MoR: every payment is its own sales receipt; FULL only when one receipt pays the whole invoice, and the receipt that settles the rest after earlier ones goes as PARTIAL with nothing remaining (MoR refuses FULL once a receipt exists for the IRN).
   - [x] Modules the platform admin adds or removes reach signed-in users without signing in again (web refreshes them on every session check; mobile on every start).
   - [x] MoR's signed QR (a PNG) is shown and printed as MoR drew it (invoice page, print, public link, POS receipt, withholding certificate, mobile and its PDF); the IRN's QR only when MoR sent no image.
-  - [ ] Customer Payments list in Accounting (every payment across invoices; register a payment without opening the invoice first).
+  - [x] Customer Payments list in Accounting (Accounting -> Customers -> Payments, also in Sales; web + mobile): every receipt with its invoice and customer, amount received for the filters and this month, tabs Received / Not sent to MoR / Cancelled, search by number, invoice, customer, transaction or cheque number and RRN, filters by method, customer and dates; per receipt print, send to MoR and cancel (only while MoR has no receipt for it); register a payment without opening the invoice first (choose the customer, then the invoice).
   - [ ] Export for MoR auditors and the legal retention period.
   - [ ] E-invoice register (IRN, status, QR), daily summary, and X/Z-style reports per source system.
   - [ ] Full taxpayer data export and migration (SaaS requirement 5.2.3).

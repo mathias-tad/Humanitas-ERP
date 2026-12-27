@@ -17,7 +17,7 @@ import {
   type DocumentType, type InvoiceState, type PaymentState, type TaxResult, type TransactionType,
 } from './invoicing.rules';
 import type {
-  CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateDebitNoteDto, CreateInvoiceDto, DraftFromSource, InvoiceLineDto, ListInvoicesQueryDto,
+  CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateDebitNoteDto, CreateInvoiceDto, DraftFromSource, InvoiceLineDto, ListInvoicesQueryDto, ListPaymentsQueryDto,
   RegisterPaymentDto, UpdateInvoiceDto, UpdateInvoicingSettingsDto,
 } from './invoicing.dto';
 import { dayText } from '../../common/dates/day-text';
@@ -63,6 +63,9 @@ interface StoredLine {
 }
 
 export type InvoiceChange = 'created' | 'updated' | 'posted' | 'reset' | 'cancelled' | 'deleted' | 'paid' | 'payment_cancelled' | 'credited';
+
+/** A receipt still to go to MoR: posted, not store credit (never sent), and waiting, refused or failed. */
+export const PAYMENT_NOT_SENT_SQL = `p.state = 'posted' AND p.payment_mode <> 'Store Credit' AND p.eims_status IN ('ready', 'pending', 'queued', 'refused', 'failed')`;
 
 /**
  * Customer invoices, credit notes and payments (featureslist §4 and §39; Odoo Invoicing).
@@ -389,6 +392,58 @@ export class InvoicesService {
       data: (data as Row[]).map((r) => ({ ...r, days_overdue: r.state === 'posted' && ['not_paid', 'partial'].includes(r.payment_state) ? daysOverdue(r.due_date, day) : 0 })),
       meta: { page, limit, total }, counts,
       // The list offers the MoR tab and bulk sending only with the E-invoicing module.
+      einvoicing_subscribed: this.eims ? await this.eims.subscribed(conn) : false,
+    };
+  }
+
+  /** Every customer payment (receipt), newest first, within the person's companies and branches. */
+  async listPayments(ctx: CatalogContext, q: ListPaymentsQueryDto) {
+    const { conn, scope } = await this.open(ctx);
+    const params: unknown[] = [q.state ?? null, q.payment_mode ?? null, q.customer_id ?? null, q.invoice_id ?? null,
+      q.search ? `%${q.search.trim()}%` : null, q.from ?? null, q.to ?? null];
+    const where = [
+      '($1::text IS NULL OR p.state = $1)',
+      '($2::text IS NULL OR p.payment_mode = $2)',
+      '($3::uuid IS NULL OR i.customer_id = $3)',
+      '($4::uuid IS NULL OR p.invoice_id = $4)',
+      `($5::text IS NULL OR p.name ILIKE $5 OR i.name ILIKE $5 OR i.customer_name ILIKE $5 OR p.transaction_number ILIKE $5
+         OR p.cheque_number ILIKE $5 OR p.rrn ILIKE $5 OR p.memo ILIKE $5)`,
+      '($6::date IS NULL OR p.payment_date >= $6)',
+      '($7::date IS NULL OR p.payment_date <= $7)',
+    ];
+    if (q.mor === 'sent') where.push(`p.eims_status = 'registered'`);
+    if (q.mor === 'not_sent') where.push(PAYMENT_NOT_SENT_SQL);
+    if (q.mor === 'failed') where.push(`p.state = 'posted' AND p.eims_status IN ('refused', 'failed')`);
+    const f = companyFilter(scope, 'p', params.length + 1);
+    if (f) { params.push(f.param); where.push(f.sql); }
+    const w = `WHERE ${where.join(' AND ')}`;
+    const limit = Math.min(q.limit ?? 40, 200);
+    const page = q.page ?? 1;
+    const from = 'FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id';
+    const [sums] = await conn.query(
+      `SELECT count(*)::int AS total, COALESCE(sum(p.amount) FILTER (WHERE p.state = 'posted'), 0) AS received ${from} ${w}`, params,
+    );
+    const data: Row[] = await conn.query(
+      `SELECT p.id, p.name, p.state, p.payment_date::text AS payment_date, p.amount, p.currency, p.payment_mode, p.transaction_number,
+              p.cheque_number, p.bank_name, p.memo, p.coverage, p.remaining_amount, p.eims_status, p.rrn, p.eims_error_message,
+              p.cancelled_at, p.cancel_reason, p.company_id, p.branch_id, p.created_at,
+              p.invoice_id, i.name AS invoice_name, i.document_type, i.customer_id, i.customer_name, i.irn AS invoice_irn
+         ${from} ${w}
+        ORDER BY p.payment_date DESC, p.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limit, (page - 1) * limit],
+    );
+    const cf = companyFilter(scope, 'p', 1);
+    const [counts] = await conn.query(
+      `SELECT count(*) FILTER (WHERE p.state = 'posted')::int AS posted,
+              count(*) FILTER (WHERE p.state = 'cancelled')::int AS cancelled,
+              count(*) FILTER (WHERE ${PAYMENT_NOT_SENT_SQL})::int AS mor_not_sent,
+              COALESCE(sum(p.amount) FILTER (WHERE p.state = 'posted' AND p.payment_date >= date_trunc('month', CURRENT_DATE)), 0) AS received_this_month
+         FROM invoice_payments p ${cf ? `WHERE ${cf.sql}` : ''}`,
+      cf ? [cf.param] : [],
+    );
+    return {
+      data,
+      meta: { page, limit, total: sums.total }, received: sums.received, counts,
       einvoicing_subscribed: this.eims ? await this.eims.subscribed(conn) : false,
     };
   }

@@ -721,3 +721,39 @@ describe('Sales invoicing', () => {
     expect(refresh[0].sql).toMatch(/i.state <> 'cancel'/);
   });
 });
+
+describe('Customer payments list', () => {
+  const PAY = { id: 'pay1', name: 'PAY/2026/00001', state: 'posted', payment_date: '2026-12-20', amount: '500', payment_mode: 'Telebirr',
+    invoice_id: 'i1', invoice_name: 'INV/2026/00001', customer_name: 'Abebe Trading PLC', eims_status: 'not_required' };
+  const routes = (): Route[] => [
+    ...scope,
+    [/count\(\*\)::int AS total, COALESCE\(sum\(p\.amount\)/, () => [{ total: 1, received: '500.00' }]],
+    [/FROM invoice_payments p JOIN invoices i ON i\.id = p\.invoice_id/, () => [PAY]],
+    [/AS mor_not_sent/, () => [{ posted: 1, cancelled: 0, mor_not_sent: 0, received_this_month: '500.00' }]],
+  ];
+
+  it('lists receipts with their invoice and customer, the amount received and the tab counts', async () => {
+    const conn = fakeConn(routes());
+    const res = await build(conn).service.listPayments(admin, { search: ' TB-77 ', payment_mode: 'Telebirr', from: '2026-12-01', to: '2026-12-31' });
+    expect(res.data).toEqual([PAY]);
+    expect(res.meta).toEqual({ page: 1, limit: 40, total: 1 });
+    expect(res.received).toBe('500.00');
+    expect(res.counts).toMatchObject({ posted: 1, cancelled: 0 });
+    const q = conn.calls.find((c) => /ORDER BY p\.payment_date DESC/.test(c.sql))!;
+    // Search covers the payment, its invoice, the customer and the transaction / cheque numbers and the MoR RRN.
+    expect(q.sql).toMatch(/p\.transaction_number ILIKE \$5/);
+    expect(q.sql).toMatch(/p\.rrn ILIKE \$5/);
+    expect(q.params.slice(0, 7)).toEqual([null, 'Telebirr', null, null, '%TB-77%', '2026-12-01', '2026-12-31']);
+    // Only the companies the person works in.
+    expect(q.sql).toMatch(/p\.company_id/);
+  });
+
+  it('a cancelled payment is never counted as received', async () => {
+    const conn = fakeConn(routes());
+    await build(conn).service.listPayments(admin, { mor: 'not_sent' });
+    const sum = conn.calls.find((c) => /AS received/.test(c.sql))!;
+    expect(sum.sql).toContain(`sum(p.amount) FILTER (WHERE p.state = 'posted')`);
+    const list = conn.calls.find((c) => /ORDER BY p\.payment_date DESC/.test(c.sql))!;
+    expect(list.sql).toContain(`p.state = 'posted' AND p.payment_mode <> 'Store Credit' AND p.eims_status IN ('ready', 'pending', 'queued', 'refused', 'failed')`);
+  });
+});

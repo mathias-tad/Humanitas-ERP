@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUYER_REQUIREMENTS, buyerMissingFor, creditAmountWithVat, discountPercentOf, newPriceCredit, spreadAmount, buyerNeedsText, morRegionCode, dueText, invoiceActions, invoiceTitle, na, paymentTone, printTitle, printTotals, receiptDescription, tabQuery, toInvoiceLineInputs } from './useInvoicing';
+import { BUYER_REQUIREMENTS, buyerMissingFor, creditAmountWithVat, discountPercentOf, newPriceCredit, spreadAmount, buyerNeedsText, morRegionCode, dueText, invoiceActions, invoiceTitle, na, paymentQuery, paymentSendable, paymentTone, printTitle, printTotals, receiptDescription, tabQuery, toInvoiceLineInputs } from './useInvoicing';
 
 const all = () => true;
 const posted = { state: 'posted' as const, document_type: 'INV' as const, name: 'INV/2026/00001', irn: null, eims_status: 'not_required' as const,
@@ -145,5 +145,23 @@ describe('invoicing helpers', () => {
       total_including_tax: 110646 });
     expect(receiptDescription({ coverage: 'PARTIAL', payment_mode: 'CASH' })).toBe('PARTIAL PAYMENT - CASH');
     expect(receiptDescription({ coverage: 'FULL', payment_mode: 'Local Bank Transfer' })).toBe('FULL PAYMENT - BANK');
+  });
+});
+
+describe('customer payments list', () => {
+  it('asks for posted, cancelled or not-yet-sent receipts by tab', () => {
+    expect(paymentQuery({ tab: 'posted', search: 'TB' })).toEqual({ search: 'TB', state: 'posted', mor: undefined });
+    expect(paymentQuery({ tab: 'cancelled' })).toMatchObject({ state: 'cancelled', mor: undefined });
+    expect(paymentQuery({ tab: 'mor', customer_id: 'k1' })).toEqual({ customer_id: 'k1', state: 'posted', mor: 'not_sent' });
+  });
+
+  it('offers sending a receipt to MoR only when it can go', () => {
+    const p = { state: 'posted' as const, eims_status: 'ready', payment_mode: 'CASH', invoice_irn: 'IRN1' };
+    expect(paymentSendable(p)).toBe(true);
+    expect(paymentSendable({ ...p, eims_status: 'failed' })).toBe(true);
+    expect(paymentSendable({ ...p, eims_status: 'registered' })).toBe(false);
+    expect(paymentSendable({ ...p, invoice_irn: null })).toBe(false); // the invoice is not registered yet
+    expect(paymentSendable({ ...p, payment_mode: 'Store Credit' })).toBe(false); // store credit never sends a receipt
+    expect(paymentSendable({ ...p, state: 'cancelled' })).toBe(false);
   });
 });

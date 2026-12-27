@@ -640,7 +640,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 }
 
 /** Register payment (MoR sales receipt): the amount defaults to what is due; never more. */
-function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
+export function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
   open: boolean; onOpenChange: (v: boolean) => void; invoice: InvoiceDetail; pending: boolean;
   onSubmit: (input: { amount: number; payment_date: string; payment_mode: string; transaction_number?: string; cheque_number?: string; bank_name?: string; collector_name?: string; memo?: string }) => void;
 }) {

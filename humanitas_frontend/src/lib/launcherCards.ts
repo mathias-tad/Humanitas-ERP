@@ -30,6 +30,7 @@ export const PAGE_KEYWORDS: Record<string, string> = {
   '/accounting/e-invoicing-log': 'mor eims audit log payload request response irn rrn registration cancellation credit debit note receipt insa',
   '/invoicing/bills-to-pay': 'pay vendors payables due cash outflow forecast payment run',
   '/invoicing/payment-batches': 'batch payment bank file vendor payments',
+  '/invoicing/payments': 'customer payments receipts received money cash telebirr cheque',
   '/payroll/dashboard': 'payslip salary payroll run pension tax',
   '/leave': 'annual leave vacation time off',
   '/invoicing/invoices': 'mor e-invoice receipt',

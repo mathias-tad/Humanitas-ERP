@@ -709,3 +709,139 @@ String buyerNeedsText(String transactionType, List<String> missing) {
   final words = list.length <= 1 ? (list.isEmpty ? '' : list.first) : '${list.sublist(0, list.length - 1).join(', ')} and ${list.last}';
   return "$transactionType needs the customer's $words.";
 }
+
+/// A customer payment (receipt) in the Customer Payments list (/invoicing/payments).
+class CustomerPayment {
+  final String id;
+  final String name;
+  final String state;
+  final String paymentDate;
+  final double amount;
+  final String currency;
+  final String paymentMode;
+  final String? transactionNumber;
+  final String? chequeNumber;
+  final String? bankName;
+  final String? memo;
+  final String coverage;
+  final String eimsStatus;
+  final String? rrn;
+  final String? eimsErrorMessage;
+  final String? cancelReason;
+  final String invoiceId;
+  final String? invoiceName;
+  final String customerName;
+  final String? invoiceIrn;
+
+  const CustomerPayment({
+    required this.id,
+    required this.name,
+    this.state = 'posted',
+    this.paymentDate = '',
+    this.amount = 0,
+    this.currency = 'ETB',
+    this.paymentMode = 'CASH',
+    this.transactionNumber,
+    this.chequeNumber,
+    this.bankName,
+    this.memo,
+    this.coverage = 'PARTIAL',
+    this.eimsStatus = 'not_required',
+    this.rrn,
+    this.eimsErrorMessage,
+    this.cancelReason,
+    this.invoiceId = '',
+    this.invoiceName,
+    this.customerName = '',
+    this.invoiceIrn,
+  });
+
+  factory CustomerPayment.fromJson(Map<String, dynamic> j) => CustomerPayment(
+        id: j['id']?.toString() ?? '',
+        name: j['name']?.toString() ?? '',
+        state: j['state']?.toString() ?? 'posted',
+        paymentDate: (j['payment_date']?.toString() ?? '').length >= 10 ? j['payment_date'].toString().substring(0, 10) : (j['payment_date']?.toString() ?? ''),
+        amount: _d(j['amount']),
+        currency: j['currency']?.toString() ?? 'ETB',
+        paymentMode: j['payment_mode']?.toString() ?? 'CASH',
+        transactionNumber: _s(j['transaction_number']),
+        chequeNumber: _s(j['cheque_number']),
+        bankName: _s(j['bank_name']),
+        memo: _s(j['memo']),
+        coverage: j['coverage']?.toString() ?? 'PARTIAL',
+        eimsStatus: j['eims_status']?.toString() ?? 'not_required',
+        rrn: _s(j['rrn']),
+        eimsErrorMessage: _s(j['eims_error_message']),
+        cancelReason: _s(j['cancel_reason']),
+        invoiceId: j['invoice_id']?.toString() ?? '',
+        invoiceName: _s(j['invoice_name']),
+        customerName: j['customer_name']?.toString() ?? '',
+        invoiceIrn: _s(j['invoice_irn']),
+      );
+
+  bool get isCancelled => state == 'cancelled';
+
+  /// Transaction or cheque number and bank, as one line.
+  String get reference => [transactionNumber, if (chequeNumber != null) 'Cheque $chequeNumber', bankName].whereType<String>().join(' · ');
+
+  /// It can go to MoR: posted, its invoice has an IRN, not store credit (never sent), and not sent yet.
+  bool get sendable =>
+      state == 'posted' && invoiceIrn != null && paymentMode != 'Store Credit' && const ['ready', 'refused', 'failed'].contains(eimsStatus);
+
+  /// Cancelled here only while MoR has no receipt for it.
+  bool get cancellable => state == 'posted' && rrn == null;
+}
+
+class CustomerPaymentPage {
+  final List<CustomerPayment> items;
+  final int page;
+  final int total;
+  final double received;
+  final int posted;
+  final int cancelled;
+  final int morNotSent;
+  final double receivedThisMonth;
+  final bool einvoicingSubscribed;
+
+  const CustomerPaymentPage({
+    this.items = const [],
+    this.page = 1,
+    this.total = 0,
+    this.received = 0,
+    this.posted = 0,
+    this.cancelled = 0,
+    this.morNotSent = 0,
+    this.receivedThisMonth = 0,
+    this.einvoicingSubscribed = false,
+  });
+
+  factory CustomerPaymentPage.fromJson(Map<String, dynamic> j) {
+    final meta = j['meta'] is Map<String, dynamic> ? j['meta'] as Map<String, dynamic> : const <String, dynamic>{};
+    final c = j['counts'] is Map<String, dynamic> ? j['counts'] as Map<String, dynamic> : const <String, dynamic>{};
+    return CustomerPaymentPage(
+      items: j['data'] is List ? (j['data'] as List).whereType<Map<String, dynamic>>().map(CustomerPayment.fromJson).toList() : const [],
+      page: _i(meta['page']) == 0 ? 1 : _i(meta['page']),
+      total: _i(meta['total']),
+      received: _d(j['received']),
+      posted: _i(c['posted']),
+      cancelled: _i(c['cancelled']),
+      morNotSent: _i(c['mor_not_sent']),
+      receivedThisMonth: _d(c['received_this_month']),
+      einvoicingSubscribed: j['einvoicing_subscribed'] == true,
+    );
+  }
+
+  bool get hasMore => items.length < total;
+
+  CustomerPaymentPage append(CustomerPaymentPage next) => CustomerPaymentPage(
+        items: [...items, ...next.items],
+        page: next.page,
+        total: next.total,
+        received: received,
+        posted: posted,
+        cancelled: cancelled,
+        morNotSent: morNotSent,
+        receivedThisMonth: receivedThisMonth,
+        einvoicingSubscribed: einvoicingSubscribed,
+      );
+}

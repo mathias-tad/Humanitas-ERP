@@ -639,6 +639,49 @@ export function useInvoicePrint(id: string | undefined) {
   return useQuery({ queryKey: ['invoicing', 'print', ...scopeKey(), id ?? ''], queryFn: () => api.get<InvoicePrint>(`/invoicing/invoices/${id}/print`), enabled: !!id });
 }
 
+/** A row of the customer payments list (Accounting -> Customers -> Payments). */
+export interface CustomerPaymentRow {
+  id: string; name: string; state: 'posted' | 'cancelled'; payment_date: string; amount: string; currency: string; payment_mode: string;
+  transaction_number: string | null; cheque_number: string | null; bank_name: string | null; memo: string | null;
+  coverage: 'FULL' | 'PARTIAL'; remaining_amount: string; eims_status: string; rrn: string | null; eims_error_message: string | null;
+  cancelled_at: string | null; cancel_reason: string | null; invoice_id: string; invoice_name: string | null; document_type: DocumentType;
+  customer_id: string; customer_name: string; invoice_irn: string | null;
+}
+
+export type PaymentTab = 'posted' | 'cancelled' | 'mor';
+
+export interface PaymentFilters {
+  tab: PaymentTab;
+  search?: string;
+  payment_mode?: string;
+  customer_id?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface PaymentListMeta {
+  received: string;
+  counts: { posted: number; cancelled: number; mor_not_sent: number; received_this_month: string };
+  einvoicing_subscribed: boolean;
+}
+
+/** The query for a tab: posted or cancelled payments, or posted receipts still to send to MoR. */
+export function paymentQuery({ tab, ...rest }: PaymentFilters): Record<string, string | undefined> {
+  return { ...rest, state: tab === 'cancelled' ? 'cancelled' : 'posted', mor: tab === 'mor' ? 'not_sent' : undefined };
+}
+
+/** A receipt can go to MoR when it is posted, its invoice has an IRN, it is not store credit and it is not sent yet. */
+export function paymentSendable(p: Pick<CustomerPaymentRow, 'state' | 'eims_status' | 'payment_mode' | 'invoice_irn'>): boolean {
+  return p.state === 'posted' && !!p.invoice_irn && p.payment_mode !== 'Store Credit' && ['ready', 'refused', 'failed'].includes(p.eims_status);
+}
+
+export function useInfinitePayments(filters: PaymentFilters) {
+  const list = useInfiniteList<CustomerPaymentRow>(['invoicing', 'payments', ...scopeKey(), filters], (page, limit) =>
+    api.get(`/invoicing/payments${toQueryString({ ...paymentQuery(filters), page, limit })}`));
+  const first = list.data?.pages?.[0] as unknown as Partial<PaymentListMeta> | undefined;
+  return { ...list, received: first?.received ?? '0', counts: first?.counts, einvoicingSubscribed: !!first?.einvoicing_subscribed };
+}
+
 export function usePaymentPrint(id: string | undefined) {
   return useQuery({ queryKey: ['invoicing', 'payment-print', ...scopeKey(), id ?? ''], queryFn: () => api.get<PaymentPrint>(`/invoicing/payments/${id}/print`), enabled: !!id });
 }

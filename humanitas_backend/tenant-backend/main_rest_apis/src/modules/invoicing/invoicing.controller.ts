@@ -10,7 +10,7 @@ import { EimsService } from './eims/eims.service';
 import { AuditQueryDto, CancelAtMorDto, ReopenOnboardingDto, UpdateEimsSettingsDto, EimsLogQueryDto } from './eims/eims.dto';
 import { InvoicesService } from './invoices.service';
 import {
-  BulkSendEinvoiceDto, CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateDebitNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, RegisterPaymentDto,
+  BulkSendEinvoiceDto, CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateDebitNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, ListPaymentsQueryDto, RegisterPaymentDto,
   UpdateInvoiceDto, UpdateInvoicingSettingsDto,
 } from './invoicing.dto';
 
@@ -140,6 +140,13 @@ export class InvoicesController {
 @UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
 export class InvoicePaymentsController {
   constructor(private readonly invoices: InvoicesService) {}
+
+  /** Every customer payment, with filters (Accounting -> Customers -> Payments). */
+  @Get()
+  @RequirePermissions(K.view)
+  list(@Request() req: AuthenticatedRequest, @Query() q: ListPaymentsQueryDto) {
+    return this.invoices.listPayments(catalogContext(req), q);
+  }
 
   /** The receipt voucher (CRV) as printed. */
   @Get(':id/print')
