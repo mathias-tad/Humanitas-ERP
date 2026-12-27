@@ -14,6 +14,8 @@ import { toast } from "sonner";
 import EmojiPicker, { Theme } from "emoji-picker-react";
 import type { EmojiClickData } from "emoji-picker-react";
 import { API_BASE_URL } from "../../config/api.config";
+import { Phone, PhoneMissed, Video } from "lucide-react";
+import { callLineText, parseCallLine } from "@/lib/callText";
 
 interface MessageThreadProps {
     messages: Message[];
@@ -576,6 +578,27 @@ export function MessageThread({
                         const showDateSeparator = dateLabel && dateLabel !== prevDateLabel;
                         const isActionOpen = activeActionMsgId === msg.id;
                         const isVoice = msg.messageType === 'voice';
+                        // A finished call leaves a line: shown centred, like a date, not as a bubble.
+                        const callLine = msg.messageType === 'call' ? parseCallLine(msg.content) : null;
+                        if (callLine) {
+                            const missed = callLine.reason === 'missed';
+                            const CallIcon = missed ? PhoneMissed : callLine.kind === 'video' ? Video : Phone;
+                            return (
+                                <div key={msg.id} className="space-y-2">
+                                    {showDateSeparator && (
+                                        <div className="flex justify-center my-3">
+                                            <span className="text-[11px] font-medium bg-muted/60 text-muted-foreground px-3 py-1 rounded-full shadow-2xs">{dateLabel}</span>
+                                        </div>
+                                    )}
+                                    <div className="flex justify-center">
+                                        <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs", missed ? "text-destructive border-destructive/30" : "text-muted-foreground")}>
+                                            <CallIcon className="h-3.5 w-3.5" /> {callLineText(callLine)}
+                                            <span className="text-[10px] opacity-70">{new Date(msg.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                        </span>
+                                    </div>
+                                </div>
+                            );
+                        }
 
                         const canDelete = !msg.isDeleted && (!isGroupOrChannel || isMe || currentUser?.role === 'admin');
 

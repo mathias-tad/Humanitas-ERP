@@ -24,6 +24,7 @@ import { ChatRoleRestriction } from './entities/chat-role-restriction.entity';
 import { ChatDirectAccessGrant } from './entities/chat-direct-access-grant.entity';
 import { RequestChatAccessDto, RespondChatAccessDto, SetRoleRestrictionsDto, GrantDirectAccessDto } from './dto/chat-access-grant.dto';
 import { In, Not, ObjectLiteral } from 'typeorm';
+import { callPreview } from './calls/call-text';
 
 @Injectable()
 export class MessagingService {
@@ -187,6 +188,8 @@ export class MessagingService {
                         displayContent = '📁 Document';
                     } else if (lastMessage.messageType === 'video') {
                         displayContent = '🎥 Video';
+                    } else if (lastMessage.messageType === 'call') {
+                        displayContent = callPreview(rawContent);
                     }
 
                     formatted['lastMessage'] = {

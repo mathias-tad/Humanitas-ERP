@@ -22,6 +22,8 @@ import 'chat_settings_screen.dart';
 import 'user_profile_detail_screen.dart';
 
 import '../services/messaging_socket_service.dart';
+import '../calls/call_controller.dart';
+import '../calls/call_models.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final ConversationModel conversation;
@@ -818,8 +820,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       ),
       actions: [
-        IconButton(tooltip: 'Call', icon: const Icon(Icons.call_rounded), onPressed: () => _showSnack('Voice call coming soon')),
-        IconButton(tooltip: 'Video call', icon: const Icon(Icons.videocam_rounded), onPressed: () => _showSnack('Video call coming soon')),
+        if (!conv.isChannel && conv.type != 'broadcast') ...[
+          IconButton(
+            key: const Key('chat-voice-call'),
+            tooltip: 'Voice call',
+            icon: const Icon(Icons.call_rounded),
+            onPressed: ref.watch(callControllerProvider).inCall ? null : () => ref.read(callControllerProvider.notifier).startCall(conv.id, video: false),
+          ),
+          IconButton(
+            key: const Key('chat-video-call'),
+            tooltip: 'Video call',
+            icon: const Icon(Icons.videocam_rounded),
+            onPressed: ref.watch(callControllerProvider).inCall ? null : () => ref.read(callControllerProvider.notifier).startCall(conv.id, video: true),
+          ),
+        ],
         IconButton(
           tooltip: 'More actions',
           icon: const Icon(Icons.more_vert_rounded),
@@ -852,6 +866,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         final showDate = i == 0 ||
             messages[i].dateLabel != messages[i - 1].dateLabel;
 
+        // A finished call leaves a line: centred, like a date, not a bubble.
+        final callLine = msg.messageType == 'call' ? CallLine.parse(msg.content) : null;
+        if (callLine != null) {
+          final cs = Theme.of(context).colorScheme;
+          return Column(
+            children: [
+              if (showDate) _DateLabel(label: msg.dateLabel),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: callLine.missed ? cs.error.withValues(alpha: 0.4) : cs.outlineVariant),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(callLine.missed ? Icons.phone_missed : callLine.kind == 'video' ? Icons.videocam : Icons.call,
+                            size: 16, color: callLine.missed ? cs.error : cs.onSurfaceVariant),
+                        const SizedBox(width: 6),
+                        Text(callLine.text, style: TextStyle(fontSize: 12, color: callLine.missed ? cs.error : cs.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
         return Column(
           children: [
             if (showDate) _DateLabel(label: msg.dateLabel),
@@ -1645,6 +1690,8 @@ String _formatReplyContent(String content, [String? messageType]) {
   if (messageType == 'file') {
     return '📁 File';
   }
+  final call = CallLine.parse(content);
+  if (call != null) return '📞 ${call.text}';
   return content.isEmpty ? 'Message' : content;
 }
 

@@ -73,6 +73,10 @@ services:
       - MESSAGE_ENCRYPTION_PREVIOUS_KEYS=${MESSAGE_ENCRYPTION_PREVIOUS_KEYS:-}
       # GPS gateway (deploy/fleet-gateway) -> /api/v1/fleet/gateway/traccar/*; empty = positions refused
       - FLEET_GATEWAY_SECRET=${FLEET_GATEWAY_SECRET:-}
+      # Calls in chat: TURN relay for people behind strict networks (the turn service below).
+      # TURN_URLS e.g. turn:<server-ip>:3478?transport=udp,turn:<server-ip>:3478?transport=tcp
+      - TURN_URLS=${TURN_URLS:-}
+      - TURN_SECRET=${TURN_SECRET:-}
     depends_on:
       - admin-api
 
@@ -183,3 +187,40 @@ services:
       - "127.0.0.1:5011:80"
     depends_on:
       - tenant-api
+
+  # -------------------------------------------------------------------------
+  # TURN relay for voice and video calls (coturn). Off unless .env has COMPOSE_PROFILES=turn
+  # and TURN_SECRET / TURN_EXTERNAL_IP set. Open 3478 (udp+tcp) and 49160-49200/udp on the firewall.
+  # Users get short-lived credentials from the API (use-auth-secret); relaying into private
+  # networks is refused.
+  # -------------------------------------------------------------------------
+  turn:
+    image: coturn/coturn:4.6
+    container_name: erp-turn
+    profiles: ["turn"]
+    restart: always
+    network_mode: host
+    command:
+      - -n
+      - --listening-port=3478
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:-}
+      - --realm=${TURN_REALM:-humanitas}
+      - --external-ip=${TURN_EXTERNAL_IP:-}
+      - --min-port=49160
+      - --max-port=49200
+      - --total-quota=200
+      - --stale-nonce=600
+      - --no-cli
+      - --no-multicast-peers
+      - --no-tlsv1
+      - --no-tlsv1_1
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --log-file=stdout

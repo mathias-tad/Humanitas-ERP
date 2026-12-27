@@ -7,6 +7,8 @@ import { TenantProvider } from "./context/TenantContext";
 import { AuthProvider } from "./context/AuthContext";
 import { PresenceProvider } from "./context/PresenceContext";
 import { MessagingProvider } from "./context/MessagingContext";
+import { CallProvider } from "./context/CallContext";
+import { CallOverlay } from "./components/messaging/CallOverlay";
 import { ThemeProvider } from "@/components/theme-provider";
 
 import { ModuleProvider } from "./context/ModuleContext";
@@ -18,11 +20,14 @@ createRoot(document.getElementById("root")!).render(
         <ModuleProvider>
           <PresenceProvider>
             <MessagingProvider>
+              <CallProvider>
+              <CallOverlay />
               <TenantProvider>
                 <ThemeProvider defaultTheme="system" storageKey="vite-ui-theme">
                   <App />
                 </ThemeProvider>
               </TenantProvider>
+              </CallProvider>
             </MessagingProvider>
           </PresenceProvider>
         </ModuleProvider>

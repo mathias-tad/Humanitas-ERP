@@ -746,7 +746,9 @@ export default function FeaturesPage() {
                 "Global Self-Override: leaders can toggle open direct access to all employees at will",
                 "Proactive Employee Whitelisting: leaders can pre-authorize specific colleagues with 1-click revocation",
                 "Peer Restricted User Bypass: restricted leaders can message each other directly without triage barriers",
-                "Real-time WebSocket presence, voice notes, file previews, typing indicators, and read receipts across web and native Flutter mobile"
+                "Real-time WebSocket presence, voice notes, file previews, typing indicators, and read receipts across web and native Flutter mobile",
+                "Voice and video calls in direct chats and groups (up to 8), on web and mobile, with screen sharing from web and phone, chat during the call, mute and camera, and missed calls left in the chat",
+                "Calls ring on phones even with the app closed (full-screen call screen on Android), with a built-in TURN relay for strict networks"
             ]
         },
         {

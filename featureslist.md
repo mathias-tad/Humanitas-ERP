@@ -42,7 +42,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 28. Modular Packaging, Licensing & Deployment | 23 | 1 | 22 | 4% |
 | 29. In-Context Action Framework | 16 | 4 | 12 | 25% |
 | 30. Universal Activity Timeline & Interaction Log | 10 | 1 | 9 | 10% |
-| 31. Unified Communications — Voice & Video Calls in Chat | 13 | 0 | 13 | 0% |
+| 31. Unified Communications — Voice & Video Calls in Chat | 20 | 6 | 14 | 30% |
 | 32. VoIP, Cloud PBX & AI Contact Center | 33 | 0 | 33 | 0% |
 | 33. MCP & Open AI Connectivity | 10 | 0 | 10 | 0% |
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1612** | **911** | **701** | **57%** |
+| **TOTAL** | **1619** | **917** | **702** | **57%** |
 
 ---
 
@@ -1580,15 +1580,22 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 
 ## 31. 📹 Unified Communications — Voice & Video Calls in Chat (`/chat`)
 
-- [ ] 1-to-1 and group **voice calls**; 1-to-1 and group **video calls**.
+- [x] 1-to-1 and group **voice calls**; 1-to-1 and group **video calls** (web + mobile): call buttons in direct chats and groups (not channels), ringing on every window and phone of the person (answered on one, the others stop), answer with or without video, decline, 45 s then missed, busy when already in a call; peer to peer (WebRTC mesh, up to 8 people) signalled over the chat socket and passed only between the call's members; STUN, and TURN relay with per-user short-lived credentials (TURN_URLS + TURN_SECRET); the call leaves a line in the chat (Missed voice call, Video call · 3:12) and a call_sessions row.
+- [x] In-call: mute, camera off/on in a video call, hang up, call timer, who is muted, **chat with the people in the call** (web: a chat panel in the call window; mobile: the call shrinks to a bar and the conversation opens).
+- [x] **Screen sharing** from the web in a video call (screen, window or tab, in place of the camera without reconnecting; the browser's Stop sharing puts the camera back), shown whole to everyone on web and mobile with "… is sharing their screen".
+- [x] **Screen sharing from the mobile app** in a video call: Android asks, then a foreground service ("Sharing your screen" notification) keeps the capture allowed; iPhone shares the app's own screen; the camera comes back when sharing stops.
+- [ ] Sharing the whole iPhone screen (other apps too) through an iOS broadcast extension.
 - [ ] Switch freely during a call: turning the camera on makes it a video call, turning it off makes it voice-only — per participant, without reconnecting.
-- [ ] **Screen sharing** (screen, window or tab) alongside the camera, with presenter control.
+- [ ] Screen sharing alongside the camera (both at once) with presenter control.
 - [ ] Media architecture: peer-to-peer for small calls, self-hostable SFU (LiveKit or mediasoup) for groups, TURN relay for restrictive networks, adaptive bitrate and a low-bandwidth audio-only mode.
 - [ ] **External guest links**: secure invite link (expiry, optional PIN, lobby/waiting room, host admits) for people outside the platform, in the browser, no account needed.
 - [ ] Scheduled meetings from Calendar, Chat, CRM, Recruitment (interviews), Projects — link generated automatically.
 - [ ] In-call: mute, raise hand, reactions, chat, participant list, host controls (mute all, remove, lock), background blur, noise suppression, picture-in-picture, device switching, network-quality indicator.
 - [ ] Recording with consent notice; AI transcript, summary and action items posted to the linked record's timeline (deal, ticket, project, candidate).
-- [ ] Call history, missed-call notifications, native incoming-call screen on mobile (CallKit / ConnectionService).
+- [x] **Calls ring with the app closed**: push (Firebase) to everyone rung; Android shows a full-screen incoming-call screen (Answer opens the app straight into the call, Decline tells the caller), which goes away when the call is answered elsewhere, declined or over; iPhone gets a call notification with sound.
+- [x] TURN relay ready to run: a coturn service in docker-compose (off until COMPOSE_PROFILES=turn), per-user short-lived credentials, no relaying into private networks.
+- [ ] Native CallKit screen on iPhone with the app closed (needs an Apple VoIP push certificate and PushKit).
+- [ ] Call history page and missed-call notifications.
 - [ ] Live captions and translation (Amharic, Afaan Oromo, Tigrinya, Swahili, English, Arabic …) — AI tier.
 - [ ] "Start a call about this record" from any record — logged to that record's timeline.
 - [ ] End-to-end encryption option for 1-to-1 calls; recordings encrypted at rest.

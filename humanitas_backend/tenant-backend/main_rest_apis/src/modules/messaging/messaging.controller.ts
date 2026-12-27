@@ -7,6 +7,7 @@ import {
 import * as path from 'path';
 import * as fs from 'fs';
 import { MessagingService } from './messaging.service';
+import { iceServers } from './calls/ice-servers';
 import { DatabaseService } from '../database/database.service';
 import { isActiveParticipant } from './conversation-membership';
 import { assertAllowedExtension, getUploadsDir, randomUploadName } from './upload-utils';
@@ -32,6 +33,13 @@ export class MessagingController {
         private readonly messagingService: MessagingService,
         private readonly databaseService: DatabaseService,
     ) { }
+
+    // ─────────────────────── CALLS ───────────────────────
+    /** STUN/TURN servers for voice and video calls (TURN credentials are per user and short-lived). */
+    @Get('calls/ice-servers')
+    callIceServers(@Request() req: AuthenticatedRequest) {
+        return { iceServers: iceServers(process.env, String(req.user.sub)) };
+    }
 
     // ─────────────────────── CONVERSATIONS ───────────────────────
     @Post('conversations')

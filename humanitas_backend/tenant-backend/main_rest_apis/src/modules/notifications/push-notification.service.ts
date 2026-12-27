@@ -5,6 +5,7 @@ import { getMessaging, type MulticastMessage } from 'firebase-admin/messaging';
 import * as path from 'path';
 import * as fs from 'fs';
 import { DatabaseService } from '../database/database.service';
+import { buildCallPush, type CallPushEvent } from '../messaging/calls/call-push';
 
 export interface PushAction {
   action: string;
@@ -219,6 +220,36 @@ export class PushNotificationService {
     } catch (err: unknown) {
       this.logger.error(`Failed to send FCM multicast: ${errorMessage(err)}`, errorStack(err));
       return { sent: 0, failed: tokens.length, totalTokens: tokens.length };
+    }
+  }
+  /**
+   * Rings the phones of people in a call while the app is closed, and stops them when the call ends
+   * (featureslist §31). Best effort: a failure here never stops the call.
+   */
+  async sendCallPush(tenantId: string, userIds: string[], event: CallPushEvent): Promise<number> {
+    const ids = [...new Set(userIds.map(String))];
+    if (!ids.length) return 0;
+    try {
+      const connection = await this.databaseService.getTenantConnectionById(tenantId);
+      const rows: Array<{ token: string; platform: string | null }> = await connection.query(
+        `SELECT token, platform FROM push_device_tokens WHERE user_id::text = ANY($1::text[]) AND is_active = TRUE`,
+        [ids],
+      );
+      const messages = buildCallPush(rows ?? [], event);
+      if (!messages.length) return 0;
+      if (!this.isInitialized || !this.firebaseApp) {
+        this.logger.warn(`Firebase not initialized. Call push skipped for ${rows.length} device(s).`);
+        return 0;
+      }
+      let sent = 0;
+      for (const m of messages) {
+        const res = await getMessaging(this.firebaseApp).sendEachForMulticast(m);
+        sent += res.successCount;
+      }
+      return sent;
+    } catch (err: unknown) {
+      this.logger.warn(`Call push failed: ${errorMessage(err)}`);
+      return 0;
     }
   }
 }

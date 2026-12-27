@@ -1,36 +1,16 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:humanitas_erp_mobile/core/api/api_client.dart';
+import 'package:humanitas_erp_mobile/core/providers/providers.dart';
+import 'package:humanitas_erp_mobile/core/services/call_push.dart';
 
-// Decoupled push notification service with pluggable Firebase stubs
-// to allow headless CI and environments without native Firebase setup.
-
-class RemoteNotification {
-  final String? title;
-  final String? body;
-  const RemoteNotification({this.title, this.body});
-}
-
-class RemoteMessage {
-  final Map<String, dynamic> data;
-  final RemoteNotification? notification;
-  const RemoteMessage({this.data = const {}, this.notification});
-}
-
-class FirebaseMessaging {
-  static final FirebaseMessaging instance = FirebaseMessaging();
-  static final Stream<RemoteMessage> onMessage = const Stream.empty();
-  static final Stream<RemoteMessage> onMessageOpenedApp = const Stream.empty();
-  final Stream<String> onTokenRefresh = const Stream.empty();
-
-  Future<void> requestPermission({
-    bool alert = true,
-    bool badge = true,
-    bool sound = true,
-    bool provisional = false,
-  }) async {}
-
-  Future<String?> getToken() async => null;
-}
+/// Push from Firebase Cloud Messaging: registers this phone for the signed-in user and rings for
+/// calls in chat while the app is closed (see call_push.dart). Firebase is optional: without its
+/// config files on the phone, push is simply off and everything else works.
 
 class PushNotificationAction {
   final String action;
@@ -101,33 +81,32 @@ class PushNotificationService {
 
   PushNotificationService(this._apiClient);
 
+  bool _started = false;
+
+  /// Once after sign-in. Safe to call again.
   Future<void> initialize() async {
+    if (_started) return;
+    _started = true;
+    if (!await ensureFirebase()) return;
     final messaging = FirebaseMessaging.instance;
-    await messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-      provisional: false,
-    );
-
-    final token = await messaging.getToken();
-    if (token != null) {
-      await _registerToken(token, 'android');
+    try {
+      await messaging.requestPermission(alert: true, badge: true, sound: true, provisional: false);
+      final platform = Platform.isIOS ? 'ios' : 'android';
+      final token = await messaging.getToken();
+      if (token != null) await _registerToken(token, platform);
+      messaging.onTokenRefresh.listen((newToken) => _registerToken(newToken, platform));
+    } catch (_) {
+      // No Google services on this phone: push stays off.
+      return;
     }
-    messaging.onTokenRefresh.listen((newToken) => _registerToken(newToken, 'android'));
 
-    // Handle messages while the app is in the foreground
+    // While the app is open the chat socket rings calls; push only stops a ring shown from push.
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      final payload = PushNotificationPayload.fromRemoteMessage(message);
-      onNotificationReceived?.call(payload);
-    });
-
-    // Handle user tapping the notification when app opened from background
-    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      final payload = PushNotificationPayload.fromRemoteMessage(message);
-      if (payload.deepLink != null && payload.deepLink!.isNotEmpty) {
-        // Handled via router or deep-link handler
+      if (CallPushData.parse(message.data) != null) {
+        handleCallPush(message.data, foreground: true);
+        return;
       }
+      onNotificationReceived?.call(PushNotificationPayload.fromRemoteMessage(message));
     });
   }
 
@@ -208,3 +187,7 @@ class PushNotificationService {
     await executeQuickAction('dismiss_missed_clock_in_alarm', shiftId);
   }
 }
+
+final pushNotificationServiceProvider = Provider<PushNotificationService>((ref) {
+  return PushNotificationService(ref.watch(apiClientProvider));
+});

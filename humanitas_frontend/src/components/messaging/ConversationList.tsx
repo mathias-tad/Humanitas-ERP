@@ -5,6 +5,7 @@ import { Loader2, Users, Megaphone, User, Plus, Pin, PinOff } from "lucide-react
 import type { Conversation } from "../../types/messaging";
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL } from "../../config/api.config";
+import { callLineText, parseCallLine } from "@/lib/callText";
 
 interface BasicUser {
     id: string;
@@ -201,7 +202,9 @@ export function ConversationList({
                     <div className="flex items-center justify-between gap-1">
                         <p className={`text-xs truncate ${hasUnread ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>
                             {conv.lastMessage
-                                ? (conv.lastMessage.senderId === currentUserId ? 'You: ' : '') + conv.lastMessage.content
+                                ? (parseCallLine(conv.lastMessage.content)
+                                    ? `📞 ${callLineText(parseCallLine(conv.lastMessage.content)!)}`
+                                    : (conv.lastMessage.senderId === currentUserId ? 'You: ' : '') + conv.lastMessage.content)
                                 : 'No messages yet'
                             }
                         </p>

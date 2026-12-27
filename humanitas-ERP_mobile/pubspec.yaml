@@ -39,6 +39,12 @@ dependencies:
   go_router: ^14.8.0
   flutter_secure_storage: ^9.2.4
   socket_io_client: ^3.0.2
+  # Voice and video calls in chat (WebRTC).
+  flutter_webrtc: ^1.2.1
+  # Calls ring through push while the app is closed (full-screen call screen on Android).
+  firebase_core: ^4.0.0
+  firebase_messaging: ^16.0.0
+  flutter_callkit_incoming: ^3.0.0
   mobile_scanner: ^6.0.4
   image_picker: ^1.1.2
   cached_network_image: ^3.4.1

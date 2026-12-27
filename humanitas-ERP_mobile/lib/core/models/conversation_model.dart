@@ -92,6 +92,12 @@ class ConversationModel {
       displayContent = '📷 Photo';
     } else if (msgType == 'file') {
       displayContent = '📁 Document';
+    } else if (msgType == 'call' && rawContent.startsWith('call:')) {
+      // A finished call: call:<audio|video>:<reason>:<seconds> (the list from the server already says it in words).
+      final p = rawContent.split(':');
+      final what = p.length > 1 && p[1] == 'video' ? 'Video call' : 'Voice call';
+      final reason = p.length > 2 ? p[2] : '';
+      displayContent = reason == 'missed' ? '📞 Missed ${what.toLowerCase()}' : reason == 'declined' ? '📞 $what declined' : reason == 'cancelled' ? '📞 $what cancelled' : '📞 $what';
     } else if (msgType == 'video' || rawContent.contains('.mp4') || rawContent.contains('.mov')) {
       displayContent = '🎥 Video';
     }

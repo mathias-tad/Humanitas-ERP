@@ -124,4 +124,18 @@ describe('PushNotificationService', () => {
       expect(result.totalTokens).toBe(1);
     });
   });
+
+  describe('sendCallPush', () => {
+    it('looks up the devices of everyone rung and skips sending when Firebase is not set up', async () => {
+      mockConnection.query.mockResolvedValueOnce([{ token: 'tok-1', platform: 'android' }]);
+      const sent = await service.sendCallPush('tenant-1', ['u2', 'u2', 'u3'], { type: 'call_end', callId: 'c1' });
+      expect(sent).toBe(0);
+      expect(mockConnection.query).toHaveBeenCalledWith(expect.stringContaining('ANY($1::text[])'), [['u2', 'u3']]);
+    });
+
+    it('does nothing for nobody', async () => {
+      expect(await service.sendCallPush('tenant-1', [], { type: 'call_end', callId: 'c1' })).toBe(0);
+      expect(mockConnection.query).not.toHaveBeenCalled();
+    });
+  });
 });

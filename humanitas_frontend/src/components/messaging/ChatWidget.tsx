@@ -16,6 +16,7 @@ import { GroupChannelCreateView } from "./GroupChannelCreateView";
 import { ChatAccessInterstitialModal, type ChatAccessCheckResult } from "./ChatAccessInterstitialModal";
 import { ChatAccessRequestsModal } from "./ChatAccessRequestsModal";
 import type { Conversation } from "../../types/messaging";
+import { CallButtons } from "./CallOverlay";
 
 interface BasicUser {
     id: string;
@@ -300,6 +301,7 @@ export function ChatWidget() {
                                 </div>
 
                                 <div className="flex items-center gap-1">
+                                    {activeConversation && <CallButtons conversationId={activeConversation.id} type={activeConversation.type} />}
                                     <Button
                                         variant="ghost"
                                         size="icon"
@@ -364,6 +366,7 @@ export function ChatWidget() {
                                 )}
 
                                 <div className="flex items-center gap-1">
+                                    {activeConversation && <CallButtons conversationId={activeConversation.id} type={activeConversation.type} />}
                                     <Button
                                         variant="ghost"
                                         size="icon"

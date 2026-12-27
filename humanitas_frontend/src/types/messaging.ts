@@ -42,7 +42,7 @@ export interface Message {
     conversationId: string;
     senderId: string;
     content: string; // Decrypted content
-    messageType: 'text' | 'image' | 'file' | 'voice' | 'video' | 'sticker' | 'system';
+    messageType: 'text' | 'image' | 'file' | 'voice' | 'video' | 'sticker' | 'system' | 'call';
     sentAt: string;
     updatedAt: string;
     replyToId?: string;
