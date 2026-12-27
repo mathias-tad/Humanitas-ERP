@@ -531,6 +531,7 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "send_einvoices", label: "Send Documents to MoR", group: "E-invoicing (MoR)", module: "invoicing" },
   { id: "retry_einvoices", label: "Re-send Documents to MoR", group: "E-invoicing (MoR)", module: "invoicing" },
   { id: "cancel_einvoices", label: "Cancel Registered Documents at MoR", group: "E-invoicing (MoR)", module: "invoicing" },
+  { id: "verify_einvoices", label: "Verify Documents with MoR", group: "E-invoicing (MoR)", module: "invoicing" },
   { id: "view_einvoicing_audit", label: "View the MoR Exchange Log", group: "E-invoicing (MoR)", module: "invoicing" },
   // Accounting
   { id: "view_accounting", label: "View Chart of Accounts, Journals and Entries", group: "Accounting", module: "accounting" },

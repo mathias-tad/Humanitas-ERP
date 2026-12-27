@@ -308,7 +308,9 @@ describe('Invoicing rules', () => {
     const eimsManual = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261211000204_ai_knowledge_eims_manual_sending.sql'), 'utf8');
     const withholding = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261218000001_ai_knowledge_withholding_certificates.sql'), 'utf8');
     const messages = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261229000202_ai_knowledge_customer_messages.sql'), 'utf8');
-    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims + eimsManual + withholding + messages).includes(`"${p}"`))).toEqual([]);
+    const morBulk = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261230000110_ai_knowledge_mor_bulk_verify.sql'), 'utf8');
+    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims + eimsManual + withholding + messages + morBulk).includes(`"${p}"`))).toEqual([]);
+    expect(morBulk).toContain('"mobile": [');
     expect(messages).toContain('"mobile": [');
     expect(sql.split('"mobile": [').length - 1).toBe(3);
     expect(eims.split('"mobile": [').length - 1).toBe(2);
@@ -755,5 +757,61 @@ describe('Customer payments list', () => {
     expect(sum.sql).toContain(`sum(p.amount) FILTER (WHERE p.state = 'posted')`);
     const list = conn.calls.find((c) => /ORDER BY p\.payment_date DESC/.test(c.sql))!;
     expect(list.sql).toContain(`p.state = 'posted' AND p.payment_mode <> 'Store Credit' AND p.eims_status IN ('ready', 'pending', 'queued', 'refused', 'failed')`);
+  });
+});
+
+describe('MoR bulk cancel and verify', () => {
+  const IRN1 = '1'.repeat(64);
+  const IRN2 = '2'.repeat(64);
+  const docs: Record<string, Record<string, unknown>> = {
+    a: invoiceRow({ id: 'a', name: 'INV/2026/00001', state: 'posted', irn: IRN1, eims_status: 'registered' }),
+    b: invoiceRow({ id: 'b', name: 'INV/2026/00002', state: 'posted', irn: IRN2, eims_status: 'registered' }),
+    paid: invoiceRow({ id: 'paid', name: 'INV/2026/00003', state: 'posted', irn: '3'.repeat(64), eims_status: 'registered' }),
+    draft: invoiceRow({ id: 'draft', name: null, state: 'draft' }),
+  };
+  const routes = (): Route[] => [
+    ...scope,
+    [/SELECT \* FROM invoices WHERE id = \$1/, (p) => (docs[p[0] as string] ? [docs[p[0] as string]] : [])],
+    [/count\(\*\)::int AS n FROM invoice_payments WHERE invoice_id = \$1/, (p) => [{ n: p[0] === 'paid' ? 1 : 0 }]],
+    [/count\(\*\)::int AS n FROM invoices WHERE reversed_invoice_id/, () => [{ n: 0 }]],
+  ];
+
+  it('cancels at MoR in one call per company and here only what MoR confirmed; skips what cannot be cancelled', async () => {
+    const conn = fakeConn(routes());
+    const eims = {
+      cancelBulkAtMor: jest.fn(async (_t: string, _c: unknown, _co: string | null, irns: string[]) =>
+        new Map(irns.map((irn) => [irn, irn === IRN1 ? { ok: true, message: 'Cancelled at MoR' } : { ok: false, message: 'Cancellation period exceeded' }]))),
+    };
+    const res = await build(conn, { eims }).service.cancelAtMorBulk(admin, ['a', 'b', 'paid', 'draft', 'a'], 2, 'Typed twice');
+    expect(eims.cancelBulkAtMor).toHaveBeenCalledTimes(1);
+    expect(eims.cancelBulkAtMor.mock.calls[0][3]).toEqual([IRN1, IRN2]);
+    expect(res.cancelled).toEqual(['INV/2026/00001']);
+    // Checked first: the paid invoice and the draft are skipped with the reason; then MoR's answer per IRN.
+    expect(res.failed.map((f) => [f.name, f.message])).toEqual([
+      ['INV/2026/00003', expect.stringMatching(/has payments/)],
+      ['draft', 'Only a document registered with MoR is cancelled at MoR'],
+      ['INV/2026/00002', 'Cancellation period exceeded'],
+    ]);
+    const updates = conn.calls.filter((c) => /UPDATE invoices SET state = 'cancel', eims_status = 'cancelled'/.test(c.sql));
+    expect(updates.map((u) => u.params[4])).toEqual(['a']);
+  });
+
+  it('needs a remark for reason 4 and refuses nothing silently when MoR is down', async () => {
+    const conn = fakeConn(routes());
+    await expect(build(conn, { eims: {} }).service.cancelAtMorBulk(admin, ['a'], 4)).rejects.toThrow(/needs a remark/);
+    const down = { cancelBulkAtMor: jest.fn(async () => { throw new Error('MoR did not answer. Nothing was cancelled'); }) };
+    const res = await build(fakeConn(routes()), { eims: down }).service.cancelAtMorBulk(admin, ['a', 'b'], 1);
+    expect(res.cancelled).toEqual([]);
+    expect(res.failed.every((f) => /Nothing was cancelled/.test(f.message))).toBe(true);
+  });
+
+  it('verifies a registered document with MoR and notes the result on its timeline', async () => {
+    const conn = fakeConn(routes());
+    const eims = { verifyAtMor: jest.fn(async () => ({ registered: true, message: 'Registered with MoR', differences: [{ field: 'Total', ours: '1150.00', mor: '1200.00' }] })) };
+    const { service, timeline } = build(conn, { eims });
+    const res = await service.verifyAtMor(admin, 'a');
+    expect(res.differences[0].field).toBe('Total');
+    expect((timeline.record as jest.Mock).mock.calls.at(-1)[1].summary).toMatch(/MoR differs on Total/);
+    await expect(service.verifyAtMor(admin, 'draft')).rejects.toThrow(/no IRN yet/);
   });
 });

@@ -110,6 +110,8 @@ export interface InvoiceRow {
   amount_total: string;
   amount_due: string;
   amount_residual: string;
+  amount_paid?: string;
+  amount_credited?: string;
   eims_status: EimsStatus;
   irn: string | null;
   totals_stale: boolean;
@@ -262,7 +264,7 @@ export interface PaymentInput {
 }
 
 export interface InvoiceFilters {
-  tab?: 'drafts' | 'to_pay' | 'overdue' | 'credit_notes' | 'debit_notes' | 'waiting_mor' | 'all';
+  tab?: 'drafts' | 'to_pay' | 'overdue' | 'paid' | 'credit_notes' | 'debit_notes' | 'waiting_mor' | 'all';
   search?: string;
   customer_id?: string;
 }
@@ -294,6 +296,8 @@ export function tabQuery(f: InvoiceFilters): Record<string, string | undefined> 
     case 'drafts': return { ...base, state: 'draft' };
     case 'to_pay': return { ...base, filter: 'to_pay', document_type: 'INV' };
     case 'overdue': return { ...base, filter: 'overdue', document_type: 'INV' };
+    // Fully paid invoices (Odoo's Paid filter); their payments are on the Payments page.
+    case 'paid': return { ...base, state: 'posted', payment_state: 'paid', document_type: 'INV' };
     case 'credit_notes': return { ...base, document_type: 'CRE' };
     case 'debit_notes': return { ...base, document_type: 'DEB' };
     case 'waiting_mor': return { ...base, filter: 'waiting_mor' };
@@ -494,10 +498,55 @@ export function useInvoiceAction() {
   });
 }
 
+/** The server's answer to bulk sending: documents go in posting order and stop at the first MoR refuses. */
+export interface BulkSendResult {
+  sent_count: number;
+  total: number;
+  sent_ids: string[];
+  stopped_at: { id: string; name: string; code: string | null; message: string } | null;
+}
+
 export function useSendEinvoiceBulk() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (ids: string[]) => api.post<{ sent: number; stopped_on?: string; detail?: string }>('/invoicing/invoices/einvoice/send-bulk', { ids }),
+    mutationFn: (ids: string[]) => api.post<BulkSendResult>('/invoicing/invoices/einvoice/send-bulk', { ids }),
+    onSuccess: invalidate,
+  });
+}
+
+/** The toast after bulk sending. */
+export function bulkSendMessage(r: BulkSendResult): { ok: boolean; text: string } {
+  const sent = `Sent ${r.sent_count} of ${r.total} document${r.total === 1 ? '' : 's'} to MoR`;
+  if (!r.stopped_at) return { ok: true, text: sent };
+  return { ok: false, text: `${sent}; stopped at ${r.stopped_at.name}: ${r.stopped_at.message}${r.stopped_at.code ? ` (${r.stopped_at.code})` : ''}` };
+}
+
+/** A registered document MoR can still cancel: no payments and no credit notes on it. */
+export function morCancellable(r: Pick<InvoiceRow, 'state' | 'eims_status' | 'irn' | 'amount_paid' | 'amount_credited'>): boolean {
+  return r.state === 'posted' && r.eims_status === 'registered' && !!r.irn && Number(r.amount_paid ?? 0) === 0 && Number(r.amount_credited ?? 0) === 0;
+}
+
+export interface BulkCancelResult { cancelled: string[]; failed: { id: string; name: string; message: string }[] }
+
+export function useCancelAtMorBulk() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (input: { ids: string[]; reason_code: number; remark?: string }) => api.post<BulkCancelResult>('/invoicing/invoices/einvoice/cancel-bulk', input),
+    onSuccess: invalidate,
+  });
+}
+
+/** What MoR holds for an IRN, compared with ours. */
+export interface MorVerifyResult {
+  registered: boolean; message: string; document_type: string | null; document_number: string | null; document_date: string | null;
+  transaction_type: string | null; buyer_tin: string | null; total: number | null; tax: number | null;
+  differences: { field: string; ours: string; mor: string }[];
+}
+
+export function useVerifyAtMor() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (id: string) => api.post<MorVerifyResult>(`/invoicing/invoices/${id}/einvoice/verify`, {}),
     onSuccess: invalidate,
   });
 }

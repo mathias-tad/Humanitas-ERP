@@ -10,7 +10,7 @@ import { EimsService } from './eims/eims.service';
 import { AuditQueryDto, CancelAtMorDto, ReopenOnboardingDto, UpdateEimsSettingsDto, EimsLogQueryDto } from './eims/eims.dto';
 import { InvoicesService } from './invoices.service';
 import {
-  BulkSendEinvoiceDto, CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateDebitNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, ListPaymentsQueryDto, RegisterPaymentDto,
+  BulkCancelAtMorDto, BulkSendEinvoiceDto, CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateDebitNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, ListPaymentsQueryDto, RegisterPaymentDto,
   UpdateInvoiceDto, UpdateInvoicingSettingsDto,
 } from './invoicing.dto';
 
@@ -113,6 +113,18 @@ export class InvoicesController {
   @RequirePermissions(E.send)
   sendEinvoice(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.invoices.sendEinvoice(catalogContext(req), id);
+  }
+
+  @Post('einvoice/cancel-bulk')
+  @RequirePermissions(E.cancel)
+  cancelAtMorBulk(@Request() req: AuthenticatedRequest, @Body() dto: BulkCancelAtMorDto) {
+    return this.invoices.cancelAtMorBulk(catalogContext(req), dto.ids, dto.reason_code, dto.remark);
+  }
+
+  @Post(':id/einvoice/verify')
+  @RequirePermissions(E.verify)
+  verifyAtMor(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoices.verifyAtMor(catalogContext(req), id);
   }
 
   @Post(':id/einvoice/retry')

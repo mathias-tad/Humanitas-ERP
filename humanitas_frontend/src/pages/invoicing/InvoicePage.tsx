@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, FilePlus2, Heading, Info, Loader2, Plus, Printer, ReceiptText, RefreshCw, RotateCcw, Save, Send, Share2, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BadgeCheck, Ban, Check, FilePlus2, SearchCheck, Heading, Info, Loader2, Plus, Printer, ReceiptText, RefreshCw, RotateCcw, Save, Send, Share2, StickyNote, Trash2, Undo2, Wallet, X } from 'lucide-react';
 import { MorQr } from '@/components/invoicing/MorQr';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -24,7 +24,7 @@ import { money } from '@/lib/printFormat';
 import { SendToCustomerDialog } from '@/components/invoicing/SendToCustomerDialog';
 import {
   CANCEL_REASONS, PAYMENT_MODES, PAYMENT_MODE_LABELS, PAYMENT_STATE_LABELS, creditAmountWithVat, discountPercentOf, dueText, invoiceActions, newPriceCredit, spreadAmount, invoiceTitle, paymentTone, toInvoiceLineInputs,
-  useCancelPayment, useCreditNote, useCustomerStoreCredit, useDebitNote, useDeleteInvoice, useInvoice, useInvoiceAction, useInvoicingSettings, useRegisterPayment, useSaveInvoice, useSendPaymentEinvoice,
+  useCancelPayment, useCreditNote, useCustomerStoreCredit, useDebitNote, useDeleteInvoice, useInvoice, useInvoiceAction, useInvoicingSettings, useRegisterPayment, useSaveInvoice, useSendPaymentEinvoice, useVerifyAtMor, type MorVerifyResult,
   type CreditLineRequest, type InvoiceAction, type InvoiceDetail, type InvoiceLine, type InvoicePayment, type TransactionType,
 } from '@/hooks/useInvoicing';
 import { EimsBadge, InvoiceStateBadge } from './InvoicesPage';
@@ -83,6 +83,8 @@ export default function InvoicePage() {
   const credit = useCreditNote();
   const debit = useDebitNote();
   const sendPay = useSendPaymentEinvoice();
+  const verify = useVerifyAtMor();
+  const [verified, setVerified] = useState<MorVerifyResult | null>(null);
 
   const [header, setHeader] = useState<Header>(emptyHeader);
   const [lines, setLines] = useState<FormLine[]>([]);
@@ -474,6 +476,13 @@ export default function InvoicePage() {
               {inv.eims_cancel_reason_code && <p className="text-muted-foreground">Cancelled at MoR: {CANCEL_REASONS[inv.eims_cancel_reason_code]}{inv.eims_cancel_remark ? ` — ${inv.eims_cancel_remark}` : ''}</p>}
               {inv.eims_ack_date && <p className="text-muted-foreground">Registered {new Date(inv.eims_ack_date).toLocaleString()}</p>}
               {inv.related_irn && <p className="break-all text-muted-foreground">Corrects IRN <span className="font-mono">{inv.related_irn}</span></p>}
+              {inv.irn && hasPermission('verify_einvoices') && (
+                <Button variant="outline" size="sm" className="mt-1" disabled={verify.isPending}
+                  title="Ask MoR what it holds for this IRN and compare it with this document"
+                  onClick={() => verify.mutateAsync(inv.id).then(setVerified).catch((e) => toast.error(errorMessage(e)))}>
+                  {verify.isPending ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <SearchCheck className="mr-1 h-3.5 w-3.5" />} Verify with MoR
+                </Button>
+              )}
             </div>
           )}
           {inv && inv.state === 'posted' && (
@@ -566,6 +575,14 @@ export default function InvoicePage() {
             .then((note) => { toast.success('Draft debit note created: type the extra on each line, remove the rest, then post it'); setDebitOpen(false); navigate(`/invoicing/invoices/${note.id}`); })
             .catch((e) => toast.error(errorMessage(e)))} />
       )}
+
+      <Dialog open={!!verified} onOpenChange={(v) => !v && setVerified(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>What MoR holds for {inv ? invoiceTitle(inv) : 'this document'}</DialogTitle></DialogHeader>
+          {verified && <MorVerifyView result={verified} />}
+          <DialogFooter><Button onClick={() => setVerified(null)}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!paymentToCancel} onOpenChange={(v) => !v && setPaymentToCancel(null)}>
         <DialogContent>
@@ -731,6 +748,45 @@ export function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }
 }
 
 /** A note needs the IRN of its invoice: with e-invoicing on, an invoice MoR does not know yet is sent first. */
+/** A number shown as money; other text as it is (a TIN, a document type). */
+const asMoney = (v: string) => (/^-?\d+(\.\d+)?$/.test(v) && v.includes('.') ? money(Number(v)) : v);
+
+/** MoR's answer to Verify: registered or not, its record, and where it differs from ours. */
+export function MorVerifyView({ result }: { result: MorVerifyResult }) {
+  if (!result.registered) {
+    return <p className="flex items-start gap-2 text-sm text-destructive"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> MoR answered: {result.message}</p>;
+  }
+  const rows: [string, string | null][] = [
+    ['Document', [result.document_type, result.document_number].filter(Boolean).join(' ') || null],
+    ['Date at MoR', result.document_date],
+    ['Transaction type', result.transaction_type],
+    ['Buyer TIN', result.buyer_tin],
+    ['Total', result.total !== null ? money(result.total) : null],
+    ['VAT', result.tax !== null ? money(result.tax) : null],
+  ];
+  return (
+    <div className="space-y-3 text-sm">
+      <p className={`flex items-center gap-2 font-medium ${result.differences.length ? 'text-warning-foreground' : 'text-success-foreground'}`}>
+        {result.differences.length ? <AlertTriangle className="h-4 w-4" /> : <BadgeCheck className="h-4 w-4" />}
+        {result.differences.length ? 'Registered, but MoR differs from this document' : 'Registered with MoR and matching this document'}
+      </p>
+      <dl className="grid grid-cols-[9rem_1fr] gap-x-3 gap-y-1">
+        {rows.filter(([, v]) => v).map(([k, v]) => (<Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd className="tabular-nums">{v}</dd></Fragment>))}
+      </dl>
+      {result.differences.length > 0 && (
+        <Table>
+          <TableHeader><TableRow><TableHead>Field</TableHead><TableHead>Here</TableHead><TableHead>At MoR</TableHead></TableRow></TableHeader>
+          <TableBody>
+            {result.differences.map((d) => (
+              <TableRow key={d.field}><TableCell>{d.field}</TableCell><TableCell className="tabular-nums">{asMoney(d.ours)}</TableCell><TableCell className="tabular-nums text-destructive">{asMoney(d.mor)}</TableCell></TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  );
+}
+
 function NotRegisteredWarning({ invoice }: { invoice: InvoiceDetail }) {
   return (
     <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-surface px-3 py-2 text-sm text-warning-foreground">

@@ -289,6 +289,19 @@ export interface DraftFromSource {
   }[];
 }
 
+/** Cancel several registered documents at MoR with one reason. */
+export class BulkCancelAtMorDto {
+  @IsArray() @ArrayMaxSize(100) @IsUUID('4', { each: true })
+  ids!: string[];
+
+  /** MoR cancellation reason: 1 duplicate, 2 data entry mistake, 3 order cancelled, 4 other (remark required). */
+  @Type(() => Number) @IsInt() @Min(1) @Max(4)
+  reason_code!: number;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  remark?: string;
+}
+
 export class BulkSendEinvoiceDto {
   @IsArray() @ArrayMaxSize(200) @IsUUID('4', { each: true })
   ids!: string[];

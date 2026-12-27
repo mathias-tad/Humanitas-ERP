@@ -34,6 +34,7 @@ class _FakeInvoicingRepository implements InvoicingRepository {
     String filter = '',
     String search = '',
     String? customerId,
+    String paymentState = '',
     int page = 1,
     int limit = 40,
   }) async {

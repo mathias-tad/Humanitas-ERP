@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, BadgeCheck, Download, Loader2, Plus, Search, Send } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Ban, Download, Loader2, Plus, Search, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { LoadMore } from '@/components/platform/InfiniteList';
 import { useAuth } from '@/context/AuthContext';
@@ -14,8 +17,8 @@ import { errorMessage } from '@/lib/errors';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import { money } from '@/lib/printFormat';
 import {
-  DOCUMENT_LABELS, EIMS_LABELS, INVOICE_STATE_LABELS, PAYMENT_STATE_LABELS, downloadInvoicesCsv, dueText, invoiceTitle, paymentTone,
-  useInfiniteInvoices, useInvoiceCounts, useSendEinvoiceBulk,
+  DOCUMENT_LABELS, EIMS_LABELS, INVOICE_STATE_LABELS, CANCEL_REASONS, PAYMENT_STATE_LABELS, bulkSendMessage, downloadInvoicesCsv, dueText, invoiceTitle,
+  morCancellable, paymentTone, useCancelAtMorBulk, useInfiniteInvoices, useInvoiceCounts, useSendEinvoiceBulk,
   type EimsStatus, type InvoiceFilters, type InvoiceRow, type InvoiceState,
 } from '@/hooks/useInvoicing';
 
@@ -74,21 +77,36 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
   // MoR sending (the tab, the banner, bulk send) only with the E-invoicing module.
   const morOn = counts.data?.einvoicing_subscribed === true;
   const canSend = morOn && hasPermission('send_einvoices');
-  const sendableRows = list.rows.filter((r) => r.state === 'posted' && (r.eims_status === 'ready' || r.eims_status === 'refused'));
+  const canCancelMor = morOn && hasPermission('cancel_einvoices');
+  // Rows to tick: waiting for MoR (to send) and registered without payments or credit notes (to cancel at MoR).
+  const sendable = (r: InvoiceRow) => r.state === 'posted' && (r.eims_status === 'ready' || r.eims_status === 'refused');
+  const selectable = (r: InvoiceRow) => (canSend && sendable(r)) || (canCancelMor && morCancellable(r));
+  const canSelect = canSend || canCancelMor;
+  const selectableRows = list.rows.filter(selectable);
+  const toSend = list.rows.filter((r) => selected.includes(r.id) && sendable(r)).map((r) => r.id);
+  const toCancel = list.rows.filter((r) => selected.includes(r.id) && morCancellable(r)).map((r) => r.id);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('2');
+  const [cancelRemark, setCancelRemark] = useState('');
+  const bulkCancel = useCancelAtMorBulk();
   const toggleRow = (id: string) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const toggleAll = () => {
-    const ids = sendableRows.map((r) => r.id);
+    const ids = selectableRows.map((r) => r.id);
     setSelected((prev) => (ids.length > 0 && ids.every((id) => prev.includes(id)) ? [] : ids));
   };
   const runBulkSend = () => {
-    if (!selected.length) return;
-    bulkSend.mutateAsync(selected).then((res) => {
-      if (res.stopped_on) {
-        toast.error(`Sent ${res.sent} to MoR; stopped on ${res.stopped_on}${res.detail ? `: ${res.detail}` : ''}`);
-      } else {
-        toast.success(`Sent ${res.sent} document${res.sent === 1 ? '' : 's'} to MoR`);
-      }
+    if (!toSend.length) return;
+    bulkSend.mutateAsync(toSend).then((res) => {
+      const m = bulkSendMessage(res);
+      if (m.ok) toast.success(m.text); else toast.error(m.text);
       setSelected([]);
+    }).catch((e) => toast.error(errorMessage(e)));
+  };
+  const runBulkCancel = () => {
+    bulkCancel.mutateAsync({ ids: toCancel, reason_code: Number(cancelReason), remark: cancelRemark.trim() || undefined }).then((res) => {
+      if (res.cancelled.length) toast.success(`Cancelled at MoR: ${res.cancelled.join(', ')}`);
+      if (res.failed.length) toast.error(`Not cancelled: ${res.failed.map((f) => `${f.name} (${f.message})`).join('; ')}`, { duration: 12000 });
+      setCancelOpen(false); setCancelRemark(''); setSelected([]);
     }).catch((e) => toast.error(errorMessage(e)));
   };
 
@@ -107,9 +125,14 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
         description={morOn ? 'Customer invoices and credit notes. Posting numbers them; with e-invoicing they are registered with MoR and cannot change afterwards.' : 'Customer invoices and credit notes. Posting numbers them; a posted invoice is corrected with a credit note.'}
         actions={(
           <div className="flex gap-2">
-            {canSend && selected.length > 0 && (
+            {canSend && toSend.length > 0 && (
               <Button variant="default" onClick={runBulkSend} disabled={bulkSend.isPending}>
-                {bulkSend.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Send to MoR ({selected.length})
+                {bulkSend.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Send to MoR ({toSend.length})
+              </Button>
+            )}
+            {canCancelMor && toCancel.length > 0 && (
+              <Button variant="outline" className="text-destructive" onClick={() => setCancelOpen(true)}>
+                <Ban className="mr-2 h-4 w-4" /> Cancel at MoR ({toCancel.length})
               </Button>
             )}
             {hasPermission('export_invoices') && (
@@ -161,6 +184,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
           <TabsList>
             <TabsTrigger value="to_pay">To pay{counts.data ? ` (${counts.data.to_pay})` : ''}</TabsTrigger>
             <TabsTrigger value="overdue">Overdue{counts.data ? ` (${counts.data.overdue})` : ''}</TabsTrigger>
+            <TabsTrigger value="paid">Paid</TabsTrigger>
             <TabsTrigger value="drafts">Drafts{counts.data ? ` (${counts.data.drafts})` : ''}</TabsTrigger>
             {morOn && <TabsTrigger value="waiting_mor">Waiting for MoR{counts.data?.waiting_mor ? ` (${counts.data.waiting_mor})` : ''}</TabsTrigger>}
             <TabsTrigger value="credit_notes">Credit notes</TabsTrigger>
@@ -174,11 +198,11 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
         <Table>
           <TableHeader className="erp-table-header">
             <TableRow>
-              {canSend && (
+              {canSelect && (
                 <TableHead className="w-9">
-                  <input type="checkbox" aria-label="Select all documents waiting for MoR"
-                    checked={sendableRows.length > 0 && sendableRows.every((r) => selected.includes(r.id))}
-                    disabled={sendableRows.length === 0}
+                  <input type="checkbox" aria-label="Select all documents to send to or cancel at MoR"
+                    checked={selectableRows.length > 0 && selectableRows.every((r) => selected.includes(r.id))}
+                    disabled={selectableRows.length === 0}
                     onChange={toggleAll} />
                 </TableHead>
               )}
@@ -193,24 +217,23 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
           </TableHeader>
           <TableBody>
             {list.isLoading && (
-              <TableRow><TableCell colSpan={canSend ? 8 : 7} className="py-10 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></TableCell></TableRow>
+              <TableRow><TableCell colSpan={canSelect ? 8 : 7} className="py-10 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></TableCell></TableRow>
             )}
             {!list.isLoading && list.rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={canSend ? 8 : 7} className="py-12 text-center text-muted-foreground">
+                <TableCell colSpan={canSelect ? 8 : 7} className="py-12 text-center text-muted-foreground">
                   {debounced ? 'Nothing matches this search.' : tab === 'to_pay' ? 'Nothing to be paid. Posted invoices that are not fully paid show here.'
-                    : tab === 'overdue' ? 'Nothing overdue.' : tab === 'drafts' ? 'No drafts. Create an invoice, or invoice a confirmed sales order.'
+                    : tab === 'overdue' ? 'Nothing overdue.' : tab === 'paid' ? 'No fully paid invoices yet.' : tab === 'drafts' ? 'No drafts. Create an invoice, or invoice a confirmed sales order.'
                     : tab === 'waiting_mor' ? 'No posted documents waiting to be sent to MoR.' : 'No invoices yet.'}
                 </TableCell>
               </TableRow>
             )}
             {list.rows.map((r) => {
-              const sendable = r.state === 'posted' && (r.eims_status === 'ready' || r.eims_status === 'refused');
               return (
               <TableRow key={r.id} className="erp-table-row cursor-pointer" onClick={() => navigate(`/invoicing/invoices/${r.id}`)}>
-                {canSend && (
+                {canSelect && (
                   <TableCell onClick={(e) => e.stopPropagation()}>
-                    {sendable && (
+                    {selectable(r) && (
                       <input type="checkbox" aria-label={`Select ${invoiceTitle(r)}`}
                         checked={selected.includes(r.id)} onChange={() => toggleRow(r.id)} />
                     )}
@@ -248,6 +271,29 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
       </div>
       <LoadMore hasNextPage={!!list.hasNextPage} isFetchingNextPage={list.isFetchingNextPage} fetchNextPage={list.fetchNextPage}
         loaded={list.rows.length} total={list.total} noun={tab === 'credit_notes' ? 'credit notes' : tab === 'debit_notes' ? 'debit notes' : 'invoices'} />
+
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Cancel {toCancel.length} document{toCancel.length === 1 ? '' : 's'} at MoR?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            MoR marks each IRN as cancelled and the document is cancelled here when MoR confirms it; it keeps its number. This cannot be undone.
+            Documents with payments or credit notes are not cancelled (issue a credit note instead).
+          </p>
+          <Label>MoR reason</Label>
+          <Select value={cancelReason} onValueChange={setCancelReason}>
+            <SelectTrigger aria-label="MoR cancellation reason"><SelectValue /></SelectTrigger>
+            <SelectContent>{Object.entries(CANCEL_REASONS).map(([k, v]) => <SelectItem key={k} value={k}>{k} · {v}</SelectItem>)}</SelectContent>
+          </Select>
+          <Label htmlFor="bulk-mor-remark">Remark{cancelReason === '4' ? '' : ' (optional)'}</Label>
+          <Input id="bulk-mor-remark" value={cancelRemark} maxLength={200} onChange={(e) => setCancelRemark(e.target.value)} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelOpen(false)}>Keep them</Button>
+            <Button variant="destructive" disabled={bulkCancel.isPending || (cancelReason === '4' && !cancelRemark.trim())} onClick={runBulkCancel}>
+              {bulkCancel.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Cancel at MoR
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

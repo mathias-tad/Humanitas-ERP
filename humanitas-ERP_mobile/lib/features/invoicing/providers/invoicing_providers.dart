@@ -9,7 +9,7 @@ final invoicingRepositoryProvider = Provider<InvoicingRepository>((ref) => Invoi
 /// Invoices load 40 at a time; more load as the list is scrolled (AGENTS.md rule 24 item 21).
 class InvoicePager extends StateNotifier<AsyncValue<InvoicePage>> {
   final InvoicingRepository _repo;
-  final ({String filter, String state, String search}) _query;
+  final ({String filter, String state, String search, String paymentState, String documentType}) _query;
   bool _loadingMore = false;
 
   InvoicePager(this._repo, this._query) : super(const AsyncValue.loading()) {
@@ -18,7 +18,7 @@ class InvoicePager extends StateNotifier<AsyncValue<InvoicePage>> {
 
   Future<void> refresh() async {
     final next = await AsyncValue.guard(
-      () => _repo.list(filter: _query.filter, state: _query.state, search: _query.search),
+      () => _repo.list(filter: _query.filter, state: _query.state, search: _query.search, paymentState: _query.paymentState, documentType: _query.documentType),
     );
     if (mounted) state = next;
   }
@@ -32,6 +32,8 @@ class InvoicePager extends StateNotifier<AsyncValue<InvoicePage>> {
         filter: _query.filter,
         state: _query.state,
         search: _query.search,
+        paymentState: _query.paymentState,
+        documentType: _query.documentType,
         page: current.page + 1,
       );
       if (mounted) state = AsyncValue.data(current.append(next));
@@ -44,7 +46,7 @@ class InvoicePager extends StateNotifier<AsyncValue<InvoicePage>> {
 }
 
 final invoicePagesProvider = StateNotifierProvider.autoDispose
-    .family<InvoicePager, AsyncValue<InvoicePage>, ({String filter, String state, String search})>(
+    .family<InvoicePager, AsyncValue<InvoicePage>, ({String filter, String state, String search, String paymentState, String documentType})>(
         (ref, q) => InvoicePager(ref.watch(invoicingRepositoryProvider), q));
 
 class CreditNotePager extends StateNotifier<AsyncValue<InvoicePage>> {

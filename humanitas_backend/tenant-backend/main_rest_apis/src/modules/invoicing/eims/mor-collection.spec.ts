@@ -1,4 +1,4 @@
-import { cancelPayload, morErrors, readAnswer, receiptPayload, receiptPaymentMode, registerPayload, withholdingReceiptPayload } from './mor.payload';
+import { bulkCancelPayload, cancelPayload, morErrors, readAnswer, readBulkCancel, readVerify, receiptPayload, receiptPaymentMode, registerPayload, verifyPayload, withholdingReceiptPayload } from './mor.payload';
 import { morHeaders } from './mor.client';
 
 /**
@@ -129,5 +129,50 @@ describe('MoR collection: answers', () => {
   it('bulk cancel: per IRN, C cancelled or Processing_Error with its message', () => {
     const errs = morErrors({ statusCode: 200, message: 'Received', body: [{ status: 'C', Irn: 'a' }, { Status: 'Processing_Error', msg: 'IRN already Canceled.', Irn: 'b' }] });
     expect(errs).toEqual(['IRN already Canceled.']);
+  });
+});
+
+// Bulk cancel and verify, as MoR's collection shows them (sample IRNs, not real documents).
+describe('MoR bulk cancel and verify', () => {
+  const A = 'a'.repeat(64);
+  const B = 'b'.repeat(64);
+  const C = 'c'.repeat(64);
+
+  it('sends bulk cancel as an array of the single cancel items', () => {
+    expect(bulkCancelPayload([A, B], 2, 'Typed twice')).toEqual([cancelPayload(A, 2, 'Typed twice'), cancelPayload(B, 2, 'Typed twice')]);
+    expect(bulkCancelPayload([A], 1, null)[0]).toMatchObject({ Irn: A, ReasonCode: '1' });
+  });
+
+  it('reads the outcome per IRN: cancelled, already cancelled, refused, and not mentioned', () => {
+    const res = {
+      statusCode: 200, message: 'Received',
+      body: [
+        { id: 1, status: 'C', mode: 'bulk', Irn: A, ReasonCode: '1' },
+        { Status: 'Processing_Error', msg: 'IRN already Canceled.', Irn: B },
+        { Status: 'Processing_Error', msg: 'Cancellation period exceeded', Irn: 'd'.repeat(64) },
+      ],
+    };
+    const out = readBulkCancel(res, [A, B, C, 'd'.repeat(64)]);
+    expect(out.get(A)).toEqual({ ok: true, message: 'Cancelled at MoR' });
+    expect(out.get(B)?.ok).toBe(true);
+    expect(out.get('d'.repeat(64))).toEqual({ ok: false, message: 'Cancellation period exceeded' });
+    expect(out.get(C)?.ok).toBe(false);
+  });
+
+  it('asks verify with the IRN in lower case and compares what MoR holds with ours', () => {
+    expect(verifyPayload(A)).toEqual({ irn: A });
+    const mor = {
+      statusCode: 200, message: 'SUCCESS',
+      body: {
+        Irn: A, TransactionType: 'B2B', DocumentDetails: { Type: 'INV', DocumentNumber: '100101', Date: '29-11-2024T00:55:52' },
+        BuyerDetails: { Tin: '0012345678' }, ValueDetails: { TotalValue: 1150, TaxValue: 150 },
+      },
+    };
+    const same = readVerify(mor, { document_type: 'INV', amount_total: '1150.00', amount_tax: '150.00', customer_tin: '0012345678' });
+    expect(same).toMatchObject({ registered: true, document_number: '100101', total: 1150, differences: [] });
+    const differs = readVerify(mor, { document_type: 'INV', amount_total: '1200.00', amount_tax: '150.00', customer_tin: '0099999999' });
+    expect(differs.differences.map((d) => d.field)).toEqual(['Total', 'Buyer TIN']);
+    const missing = readVerify({ statusCode: 400, message: 'VERIFICATION ERROR', body: { message: 'Invoice is not registered' } }, { document_type: 'INV' });
+    expect(missing).toMatchObject({ registered: false, message: 'Invoice is not registered', differences: [] });
   });
 });

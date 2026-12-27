@@ -181,6 +181,91 @@ export function cancelPayload(irn: string, reasonCode: number, remark: string | 
   return { Irn: irn, ReasonCode: String(reasonCode), Remark: text(remark, 200) };
 }
 
+/** POST /v1/bulkCancel: the same items as /v1/cancel, in one array. */
+export function bulkCancelPayload(irns: string[], reasonCode: number, remark: string | null | undefined): Row[] {
+  return irns.map((irn) => cancelPayload(irn, reasonCode, remark));
+}
+
+/**
+ * MoR's answer to /v1/bulkCancel, per IRN: `{status: "C", Irn}` cancelled, or
+ * `{Status: "Processing_Error", msg, Irn}`. "Already cancelled" counts as cancelled (MoR has it so).
+ * An IRN MoR did not mention is not cancelled.
+ */
+export function readBulkCancel(res: Row | null | undefined, irns: string[]): Map<string, { ok: boolean; message: string }> {
+  const out = new Map<string, { ok: boolean; message: string }>();
+  const items: Row[] = Array.isArray(res?.body) ? res!.body : Array.isArray(res) ? (res as Row[]) : [];
+  for (const it of items) {
+    const irn = String(it.Irn ?? it.irn ?? '');
+    if (!irn) continue;
+    const status = String(it.status ?? it.Status ?? '');
+    const msg = String(it.msg ?? it.message ?? '');
+    if (status === 'C') out.set(irn, { ok: true, message: 'Cancelled at MoR' });
+    else if (/already\s+cancel/i.test(msg)) out.set(irn, { ok: true, message: 'Already cancelled at MoR' });
+    else out.set(irn, { ok: false, message: msg || status || 'MoR did not cancel it' });
+  }
+  for (const irn of irns) if (!out.has(irn)) out.set(irn, { ok: false, message: 'MoR gave no answer for it; nothing was cancelled' });
+  return out;
+}
+
+/** POST /v1/verify (MoR collection: `{ irn }`, lower case). */
+export function verifyPayload(irn: string): Row {
+  return { irn };
+}
+
+export interface VerifyResult {
+  /** MoR has the IRN registered. */
+  registered: boolean;
+  message: string;
+  document_type: string | null;
+  document_number: string | null;
+  document_date: string | null;
+  transaction_type: string | null;
+  buyer_tin: string | null;
+  total: number | null;
+  tax: number | null;
+  /** Where MoR's record differs from ours. */
+  differences: { field: string; ours: string; mor: string }[];
+}
+
+/** Reads MoR's /v1/verify answer and compares it with our document. */
+export function readVerify(res: Row | null | undefined, inv: Row): VerifyResult {
+  const r = res ?? {};
+  const body: Row = r.body && typeof r.body === 'object' && !Array.isArray(r.body) ? r.body : {};
+  const statusCode = Number(r.statusCode ?? NaN);
+  const registered = !!(body.Irn ?? body.irn) && !(Number.isFinite(statusCode) && statusCode >= 400);
+  const doc: Row = body.DocumentDetails ?? {};
+  const values: Row = body.ValueDetails ?? {};
+  const buyer: Row = body.BuyerDetails ?? {};
+  const n = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
+  const out: VerifyResult = {
+    registered,
+    message: registered ? 'Registered with MoR' : String(body.message ?? r.message ?? 'MoR does not have this IRN'),
+    document_type: doc.Type ?? null,
+    document_number: doc.DocumentNumber != null ? String(doc.DocumentNumber) : null,
+    document_date: doc.Date ?? null,
+    transaction_type: body.TransactionType ?? null,
+    buyer_tin: buyer.Tin ?? null,
+    total: n(values.TotalValue),
+    tax: n(values.TaxValue),
+    differences: [],
+  };
+  if (!registered) return out;
+  const cents = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+  if (out.document_type && inv.document_type && out.document_type !== inv.document_type) {
+    out.differences.push({ field: 'Document type', ours: String(inv.document_type), mor: out.document_type });
+  }
+  if (out.total !== null && cents(out.total) !== cents(inv.amount_total)) {
+    out.differences.push({ field: 'Total', ours: Number(inv.amount_total).toFixed(2), mor: out.total.toFixed(2) });
+  }
+  if (out.tax !== null && inv.amount_tax !== undefined && cents(out.tax) !== cents(inv.amount_tax)) {
+    out.differences.push({ field: 'VAT', ours: Number(inv.amount_tax).toFixed(2), mor: out.tax.toFixed(2) });
+  }
+  if (out.buyer_tin && inv.customer_tin && out.buyer_tin !== inv.customer_tin) {
+    out.differences.push({ field: 'Buyer TIN', ours: String(inv.customer_tin), mor: out.buyer_tin });
+  }
+  return out;
+}
+
 /** Source system types MoR's receipt endpoints accept (rule error: "POS, MAN, CRM, EFD, SYS"). */
 export const RECEIPT_SYSTEM_TYPES = ['POS', 'MAN', 'CRM', 'EFD', 'SYS'] as const;
 export function receiptSystemType(t: unknown): string {

@@ -77,6 +77,8 @@ export const EIMS_PERMISSIONS = {
   retry: 'retry_einvoices',
   /** Cancel a registered document at MoR with a reason code. */
   cancel: 'cancel_einvoices',
+  /** Ask MoR what it holds for a document's IRN and compare it with ours. */
+  verify: 'verify_einvoices',
   audit: 'view_einvoicing_audit',
 } as const;
 

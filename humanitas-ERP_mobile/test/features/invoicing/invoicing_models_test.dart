@@ -174,4 +174,73 @@ void main() {
     expect(more.items.length, 5);
     expect(more.received, 2350);
   });
+
+  group('credit and debit notes', () {
+    const teff = InvoiceLine(id: 'l1', productId: 'p1', name: 'Teff 50kg', quantity: 10, unitPrice: 100, preTaxValue: 1000, taxAmount: 150, total: 1150);
+    const oil = InvoiceLine(id: 'l2', productId: 'p2', name: 'Cooking oil 5L', quantity: 5, unitPrice: 200, preTaxValue: 1000, taxAmount: 150, total: 1150);
+
+    test('reads the line fields the notes need', () {
+      final l = InvoiceLine.fromJson({'id': 'l1', 'product_id': 'p1', 'pre_tax_value': '950.00', 'discount_fixed': '50.00', 'quantity': '10', 'unit_price': '100'});
+      expect(l.productId, 'p1');
+      expect(l.preTaxValue, 950);
+      expect(l.discountFixed, 50);
+      expect(InvoiceLine.fromJson({'id': 'l2'}).discountFixed, isNull);
+    });
+
+    test('credit by new price, with VAT, and one amount spread over the lines', () {
+      // 10 sold at 100 that should have been 90: 10 × 10 = 100 before VAT, 115 with VAT 15%.
+      expect(newPriceCredit(teff, 90), 100);
+      expect(newPriceCredit(teff, 100), isNull);
+      expect(newPriceCredit(teff, 120), isNull);
+      expect(creditAmountWithVat(teff, 100), 115);
+      final parts = spreadAmount([(id: 'l1', value: 1000), (id: 'l2', value: 1000), (id: 'l3', value: 0)], 333.33);
+      expect(parts.keys, ['l1', 'l2']);
+      expect(parts['l1']! + parts['l2']!, closeTo(333.33, 0.0001));
+      expect(spreadAmount([(id: 'l1', value: 1000)], 0), isEmpty);
+    });
+
+    test('a credit line asks for units or an amount', () {
+      expect(const CreditLineRequest.units('l1', 3).toJson(), {'line_id': 'l1', 'quantity': 3.0});
+      expect(const CreditLineRequest.amount('l2', 100).toJson(), {'line_id': 'l2', 'amount': 100.0});
+    });
+
+    test('saving a draft sends the kept lines with their quantity and price', () {
+      final payload = draftLinesPayload([
+        (line: teff, quantity: 10, price: 5, keep: true),
+        (line: oil, quantity: 5, price: 200, keep: false),
+        (line: const InvoiceLine(id: 's1', displayType: 'section', name: 'Extras'), quantity: 0, price: 0, keep: true),
+        (line: const InvoiceLine(id: 'l9', productId: 'p9', quantity: 1, unitPrice: 1, discountFixed: 0.5), quantity: 1, price: 1, keep: true),
+      ]);
+      expect(payload.length, 3);
+      expect(payload[0], {'id': 'l1', 'product_id': 'p1', 'name': 'Teff 50kg', 'quantity': 10.0, 'unit_price': 5.0, 'discount_percent': 0.0});
+      expect(payload[1], {'id': 's1', 'display_type': 'section', 'name': 'Extras'});
+      expect(payload[2]['discount_amount'], 0.5);
+    });
+  });
+
+  group('MoR bulk sending and verify', () {
+    test('reads the bulk send answer and says where it stopped', () {
+      final ok = BulkSendResult.fromJson({'sent_count': 3, 'total': 3, 'sent_ids': ['a', 'b', 'c'], 'stopped_at': null});
+      expect(ok.text, 'Sent 3 of 3 to MoR');
+      final stopped = BulkSendResult.fromJson({'sent_count': 1, 'total': 3, 'stopped_at': {'id': 'b', 'name': 'INV/2026/00002', 'code': '7021', 'message': 'MoR refused'}});
+      expect(stopped.stoppedAt, 'INV/2026/00002');
+      expect(stopped.text, 'Sent 1 of 3 to MoR; stopped at INV/2026/00002: MoR refused (7021)');
+      expect(InvoiceCounts.fromJson({'waiting_mor': 4}).waitingMor, 4);
+      expect(InvoiceCounts.fromJson({}).waitingMor, 0);
+    });
+
+    test('reads what MoR holds for an IRN and where it differs', () {
+      final r = MorVerifyResult.fromJson({
+        'registered': true, 'message': 'Registered with MoR', 'document_type': 'INV', 'document_number': '2', 'total': 2350, 'tax': 300,
+        'differences': [{'field': 'Total', 'ours': '2300.00', 'mor': '2350.00'}],
+      });
+      expect(r.registered, isTrue);
+      expect(r.matches, isFalse);
+      expect(r.differences.single.field, 'Total');
+      expect(r.total, 2350);
+      final missing = MorVerifyResult.fromJson({'registered': false, 'message': 'Invoice is not registered', 'differences': []});
+      expect(missing.matches, isFalse);
+      expect(missing.message, 'Invoice is not registered');
+    });
+  });
 }

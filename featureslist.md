@@ -15,7 +15,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 1. Products & Catalog Management | 40 | 23 | 17 | 58% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
-| 4. Enterprise Sales, Quotations & E-Invoicing | 57 | 39 | 18 | 68% |
+| 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 40 | 18 | 69% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 52 | 54 | 49% |
@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 75 | 43 | 32 | 57% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 78 | 46 | 32 | 59% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1608** | **907** | **701** | **56%** |
+| **TOTAL** | **1612** | **911** | **701** | **57%** |
 
 ---
 
@@ -414,11 +414,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [x] **Credit Notes, Customer Returns & Refunds**:
   - [x] Return Merchandise Authorization (RMA/2026/00001 per company and year) workflow with inspection, restock, scrap (via ScrapService), or replacement delivery routing, return window and optional approval in Sales Settings, and Inventory `return_in` transfer on approval (web + mobile).
   - [x] Credit notes (RINV/2026/00001) from a posted invoice: all or part of each line, never more than was invoiced less earlier credit notes, with the reason MoR prints; posting takes it off what the customer owes (Reversed when it covers the whole invoice); what is left is refunded; an invoiced order cannot be cancelled before its invoices are credited.
+  - [x] Invoices list tabs: To pay, Overdue, Paid (fully paid invoices), Drafts, Waiting for MoR, Credit notes, Debit notes, All (web + mobile).
   - [x] Credit by amount (price adjustment) on any line: the amount before VAT with the product's VAT added (shown with VAT in the dialog), one line "Price adjustment: <product>", no units back for stock, returns, order quantities or margin costs; per line all credit notes together never exceed its value before VAT, so units after an amount credit only fit within what is left, and "credit everything" takes what is left (whole units, else the amount).
   - [x] Credit by new price (type the price it should have been; (invoice price − new price) × quantity, less the line's discount, is worked out and shown) and one amount spread over all lines by their value before VAT (each product keeps its VAT; the parts add up to the cent); the dialog shows the credit note total with VAT; only the products credited are on the note.
   - [x] Debit notes list only what they charge more on: "List this invoice's products" starts every line at price 0, and posting refuses lines with no price or quantity, naming them.
   - [x] With e-invoicing on, the credit and debit note dialogs warn when the invoice is not registered with MoR yet, and posting the note names the invoice to send first (7021).
-  - [x] Debit notes (DINV/2026/00001) from a posted invoice at any payment stage, paid or not: the reason MoR prints, an empty draft or one started from the invoice's lines, quantities and prices edited on the draft, the invoice's customer and transaction type kept; posting makes a new amount to collect with its own payments and MoR receipts, registered with MoR as DEB against the invoice's IRN; the invoice cannot be reset or cancelled while it has debit notes; debit notes do not change the order's invoiced quantities (web; listed on the invoice and in Debit notes, mobile shows them).
+  - [x] Debit notes (DINV/2026/00001) from a posted invoice at any payment stage, paid or not: the reason MoR prints, an empty draft or one started from the invoice's lines, quantities and prices edited on the draft, the invoice's customer and transaction type kept; posting makes a new amount to collect with its own payments and MoR receipts, registered with MoR as DEB against the invoice's IRN; the invoice cannot be reset or cancelled while it has debit notes; debit notes do not change the order's invoiced quantities (web + mobile: the app creates credit notes — everything, by line in units, a new price or an amount, or one amount spread — and debit notes, and edits a draft's lines and prices).
   - [x] Payments (PAY/2026/00001) as MoR sales receipts state them: amount never more than what is due, date, payment mode, transaction / cheque / CPO number, bank, collector, balance before, remaining and FULL/PARTIAL coverage; partially paid and paid states; payments are cancelled with a reason, never edited or deleted, and never once MoR gave a receipt number (web + mobile).
   - [x] Instant customer refund processing via original payment method (Cash, Bank Transfer, Telebirr, M-Pesa, Cheque/CPO) or store credit voucher (customer credit balance shown on customer & invoice payment form, redeemable on later invoices via Invoicing).
 - [x] **Sales Commission & Representative Performance**:
@@ -1880,7 +1881,10 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [ ] DEB, PRF, FIN, MIX, INC, OVD, INT and RTN.
   - [x] Invoice counter and previous-IRN chain per source system, allocated with a row lock; documents sent one at a time in posting order; a refused document gives its counter back.
   - [x] Local pre-validation before posting (onboarding, item codes 7014, MoR units 7023, buyer TIN 7008, related IRN 7021, exchange rate 7030); the live gateway's format rules (numeric DocumentNumber, DD-MM-YYYYTHH:MM:SS Ethiopian time, 0-based lines, lowercase nature of supply, IMMIDIATE, empty optional fields left out).
-  - [ ] Bulk registration with status polling; verification of any IRN.
+  - [x] Verify with MoR on any registered document (web + mobile): MoR's record for the IRN (document number and date, transaction type, buyer TIN, total, VAT) compared with ours, every difference listed, noted on the history and the exchange log (`verify_einvoices`).
+  - [x] Bulk cancellation at MoR from the invoices list (/v1/bulkCancel, one call per company, one reason): only registered documents without payments or credit notes; each is cancelled here only when MoR confirms it, the others listed with MoR's reason; already cancelled at MoR counts as cancelled.
+  - [x] Bulk sending from the app (Send all for documents waiting for MoR, in posting order, stopping at the first MoR refuses); the web's bulk-send result now names where it stopped.
+  - [ ] Bulk registration through MoR's asynchronous /v1/bulkRegister with status polling (bulk sending one by one, in counter order, is done).
   - [x] Signed sign-in envelope over https (request + RSA-SHA512 signature over sorted compact JSON + base64 certificate, as MoR's BSP spec requires); plain JSON on the http sandbox; money always sent with 2 decimals.
   - [ ] Verification of MoR's signature on responses.
 - [ ] **Tax Calculation Engine**:

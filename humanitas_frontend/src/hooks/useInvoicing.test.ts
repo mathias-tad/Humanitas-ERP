@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUYER_REQUIREMENTS, buyerMissingFor, creditAmountWithVat, discountPercentOf, newPriceCredit, spreadAmount, buyerNeedsText, morRegionCode, dueText, invoiceActions, invoiceTitle, na, paymentQuery, paymentSendable, paymentTone, printTitle, printTotals, receiptDescription, tabQuery, toInvoiceLineInputs } from './useInvoicing';
+import { BUYER_REQUIREMENTS, bulkSendMessage, buyerMissingFor, morCancellable, creditAmountWithVat, discountPercentOf, newPriceCredit, spreadAmount, buyerNeedsText, morRegionCode, dueText, invoiceActions, invoiceTitle, na, paymentQuery, paymentSendable, paymentTone, printTitle, printTotals, receiptDescription, tabQuery, toInvoiceLineInputs } from './useInvoicing';
 
 const all = () => true;
 const posted = { state: 'posted' as const, document_type: 'INV' as const, name: 'INV/2026/00001', irn: null, eims_status: 'not_required' as const,
@@ -9,6 +9,7 @@ describe('invoicing helpers', () => {
   it('turns the list tabs into API filters', () => {
     expect(tabQuery({ tab: 'drafts' })).toEqual({ search: undefined, customer_id: undefined, state: 'draft' });
     expect(tabQuery({ tab: 'to_pay', search: 'abebe' })).toMatchObject({ filter: 'to_pay', document_type: 'INV', search: 'abebe' });
+    expect(tabQuery({ tab: 'paid' })).toMatchObject({ state: 'posted', payment_state: 'paid', document_type: 'INV' });
     expect(tabQuery({ tab: 'overdue' })).toMatchObject({ filter: 'overdue' });
     expect(tabQuery({ tab: 'credit_notes' })).toMatchObject({ document_type: 'CRE' });
     expect(tabQuery({ tab: 'waiting_mor' })).toMatchObject({ filter: 'waiting_mor' });
@@ -163,5 +164,23 @@ describe('customer payments list', () => {
     expect(paymentSendable({ ...p, invoice_irn: null })).toBe(false); // the invoice is not registered yet
     expect(paymentSendable({ ...p, payment_mode: 'Store Credit' })).toBe(false); // store credit never sends a receipt
     expect(paymentSendable({ ...p, state: 'cancelled' })).toBe(false);
+  });
+});
+
+describe('MoR bulk actions', () => {
+  it('reports bulk sending as the server answers it, including where it stopped', () => {
+    expect(bulkSendMessage({ sent_count: 3, total: 3, sent_ids: ['a', 'b', 'c'], stopped_at: null })).toEqual({ ok: true, text: 'Sent 3 of 3 documents to MoR' });
+    const stopped = bulkSendMessage({ sent_count: 1, total: 3, sent_ids: ['a'], stopped_at: { id: 'b', name: 'INV/2026/00002', code: '7021', message: 'MoR refused' } });
+    expect(stopped.ok).toBe(false);
+    expect(stopped.text).toBe('Sent 1 of 3 documents to MoR; stopped at INV/2026/00002: MoR refused (7021)');
+  });
+
+  it('offers cancelling at MoR only for registered documents without payments or credit notes', () => {
+    const r = { state: 'posted' as const, eims_status: 'registered' as const, irn: 'x'.repeat(64), amount_paid: '0.00', amount_credited: '0.00' };
+    expect(morCancellable(r)).toBe(true);
+    expect(morCancellable({ ...r, amount_paid: '10.00' })).toBe(false);
+    expect(morCancellable({ ...r, amount_credited: '5.00' })).toBe(false);
+    expect(morCancellable({ ...r, eims_status: 'ready' as const })).toBe(false);
+    expect(morCancellable({ ...r, irn: null })).toBe(false);
   });
 });

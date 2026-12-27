@@ -144,6 +144,8 @@ class InvoiceCounts {
   final int overdue;
   final double receivable;
   final double overdueAmount;
+  /// Posted but not sent to MoR, or refused (only with the E-invoicing module).
+  final int waitingMor;
 
   const InvoiceCounts({
     this.drafts = 0,
@@ -151,6 +153,7 @@ class InvoiceCounts {
     this.overdue = 0,
     this.receivable = 0,
     this.overdueAmount = 0,
+    this.waitingMor = 0,
   });
 
   factory InvoiceCounts.fromJson(Map<String, dynamic> j) => InvoiceCounts(
@@ -159,7 +162,32 @@ class InvoiceCounts {
         overdue: _i(j['overdue']),
         receivable: _d(j['receivable']),
         overdueAmount: _d(j['overdue_amount']),
+        waitingMor: _i(j['waiting_mor']),
       );
+}
+
+/// The server's answer to bulk sending: in posting order, stopping at the first MoR refuses.
+class BulkSendResult {
+  final int sentCount;
+  final int total;
+  final String? stoppedAt;
+  final String? stoppedMessage;
+
+  const BulkSendResult({this.sentCount = 0, this.total = 0, this.stoppedAt, this.stoppedMessage});
+
+  factory BulkSendResult.fromJson(Map<String, dynamic> j) {
+    final s = j['stopped_at'] is Map<String, dynamic> ? j['stopped_at'] as Map<String, dynamic> : null;
+    return BulkSendResult(
+      sentCount: _i(j['sent_count']),
+      total: _i(j['total']),
+      stoppedAt: s == null ? null : s['name']?.toString(),
+      stoppedMessage: s == null ? null : [s['message'], if (s['code'] != null) '(${s['code']})'].join(' '),
+    );
+  }
+
+  String get text => stoppedAt == null
+      ? 'Sent $sentCount of $total to MoR'
+      : 'Sent $sentCount of $total to MoR; stopped at $stoppedAt: $stoppedMessage';
 }
 
 class InvoicePage {
@@ -203,6 +231,11 @@ class InvoicePage {
 class InvoiceLine {
   final String? id;
   final String? displayType;
+  final String? productId;
+  /// The line's value before VAT (after its discount).
+  final double preTaxValue;
+  /// A discount typed as a fixed amount (null when typed as a percent).
+  final double? discountFixed;
   final String productName;
   final String name;
   final double quantity;
@@ -221,6 +254,9 @@ class InvoiceLine {
   const InvoiceLine({
     this.id,
     this.displayType,
+    this.productId,
+    this.preTaxValue = 0,
+    this.discountFixed,
     this.productName = '',
     this.name = '',
     this.quantity = 0,
@@ -243,6 +279,9 @@ class InvoiceLine {
     return InvoiceLine(
       id: _s(j['id']),
       displayType: _s(j['display_type']),
+      productId: _s(j['product_id']),
+      preTaxValue: _d(j['pre_tax_value']),
+      discountFixed: j['discount_fixed'] == null ? null : _d(j['discount_fixed']),
       productName: j['product_name']?.toString() ?? '',
       name: j['name']?.toString() ?? '',
       quantity: _d(j['quantity']),
@@ -844,4 +883,111 @@ class CustomerPaymentPage {
         receivedThisMonth: receivedThisMonth,
         einvoicingSubscribed: einvoicingSubscribed,
       );
+}
+
+
+// ── Credit and debit notes ───────────────────────────────────────────────────────────
+
+/// What to credit on one line: units, or an amount before VAT.
+class CreditLineRequest {
+  final String lineId;
+  final double? quantity;
+  final double? amount;
+  const CreditLineRequest.units(this.lineId, double this.quantity) : amount = null;
+  const CreditLineRequest.amount(this.lineId, double this.amount) : quantity = null;
+
+  Map<String, dynamic> toJson() => {
+        'line_id': lineId,
+        'quantity': ?quantity,
+        'amount': ?amount,
+      };
+}
+
+double _r2(double v) => (v * 100).roundToDouble() / 100;
+
+/// An amount before VAT with the line's VAT rate added (the rate is the line's tax / its value).
+double creditAmountWithVat(InvoiceLine line, double amount) {
+  final rate = line.preTaxValue > 0 ? line.taxAmount / line.preTaxValue : 0;
+  return _r2(amount * (1 + rate));
+}
+
+/// Credit by new price: (invoice price − new price) × quantity, less the line's discount; null when
+/// the new price is not below the invoice price.
+double? newPriceCredit(InvoiceLine line, double newPrice) {
+  if (!newPrice.isFinite || newPrice < 0 || newPrice >= line.unitPrice || line.quantity <= 0) return null;
+  final off = 1 - line.discountPercent / 100;
+  return _r2((line.unitPrice - newPrice) * line.quantity * off);
+}
+
+/// One amount (before VAT) spread over lines in proportion to their value, in cents; the last line
+/// takes the rounding so the parts add up exactly.
+Map<String, double> spreadAmount(List<({String id, double value})> lines, double total) {
+  final out = <String, double>{};
+  final cents = (total * 100).round();
+  final used = lines.where((l) => l.value > 0).toList();
+  final sum = used.fold<double>(0, (s, l) => s + l.value);
+  if (cents <= 0 || sum <= 0) return out;
+  var given = 0;
+  for (var i = 0; i < used.length; i++) {
+    final part = i == used.length - 1 ? cents - given : (cents * used[i].value / sum).round();
+    given += part;
+    out[used[i].id] = part / 100;
+  }
+  return out;
+}
+
+/// The lines of a draft as the API takes them when saving (removed lines are left out).
+List<Map<String, dynamic>> draftLinesPayload(List<({InvoiceLine line, double quantity, double price, bool keep})> rows) => [
+      for (final r in rows)
+        if (r.keep && r.line.displayType == null && r.line.productId != null && r.quantity > 0)
+          {
+            'id': ?r.line.id,
+            'product_id': r.line.productId,
+            if (r.line.name.isNotEmpty) 'name': r.line.name,
+            'quantity': r.quantity,
+            'unit_price': r.price,
+            if ((r.line.discountFixed ?? 0) > 0) 'discount_amount': r.line.discountFixed else 'discount_percent': r.line.discountPercent,
+          }
+        else if (r.keep && r.line.displayType != null && r.line.name.isNotEmpty)
+          {'id': ?r.line.id, 'display_type': r.line.displayType, 'name': r.line.name},
+    ];
+
+
+/// What MoR holds for a document's IRN (/v1/verify), compared with ours.
+class MorVerifyResult {
+  final bool registered;
+  final String message;
+  final String? documentType;
+  final String? documentNumber;
+  final String? documentDate;
+  final double? total;
+  final double? tax;
+  final List<({String field, String ours, String mor})> differences;
+
+  const MorVerifyResult({
+    required this.registered,
+    this.message = '',
+    this.documentType,
+    this.documentNumber,
+    this.documentDate,
+    this.total,
+    this.tax,
+    this.differences = const [],
+  });
+
+  factory MorVerifyResult.fromJson(Map<String, dynamic> j) => MorVerifyResult(
+        registered: j['registered'] == true,
+        message: j['message']?.toString() ?? '',
+        documentType: _s(j['document_type']),
+        documentNumber: _s(j['document_number']),
+        documentDate: _s(j['document_date']),
+        total: j['total'] == null ? null : _d(j['total']),
+        tax: j['tax'] == null ? null : _d(j['tax']),
+        differences: [
+          for (final d in (j['differences'] is List ? j['differences'] as List : const []).whereType<Map<String, dynamic>>())
+            (field: d['field']?.toString() ?? '', ours: d['ours']?.toString() ?? '', mor: d['mor']?.toString() ?? ''),
+        ],
+      );
+
+  bool get matches => registered && differences.isEmpty;
 }

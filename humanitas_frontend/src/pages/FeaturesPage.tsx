@@ -245,6 +245,8 @@ export default function FeaturesPage() {
                 "Credit part of a product's price (a discount, a defect) as a price adjustment with its VAT, by amount, by the price it should have been, or one amount spread over all lines; never more than what is left on the line",
                 "Line discounts as a percent or a fixed amount, as you choose in the settings, with the other one shown",
                 "Customer payments list: everything received, by method, customer and date, with print, send to MoR and cancel, and register a payment from the list",
+                "Credit and debit notes from the mobile app too, by units, a new price or an amount, and a Paid tab for fully paid invoices",
+                "Verify any registered document with MoR and see every difference, cancel several documents at MoR at once, and send everything waiting from the app",
                 "Taxes with banker's rounding as MoR requires (error 7012); receivable and overdue totals; invoices and payments on the phone too",
                 "Ethiopian MoR e-invoicing as an add-on module: onboarding with a locked seller identity, encrypted credentials and INSA certificate, every invoice, credit note and receipt registered (IRN, RRN, QR), a tamper-proof (WORM) queue that retries when MoR is down, cancellation with MoR reason codes and an exchange log",
                 "Customers get their invoices, credit and debit notes and receipts by email and SMS (both when they have both), with a private link to view and print the MoR document without signing in; POS cashiers can type a phone to text the invoice and receipt",

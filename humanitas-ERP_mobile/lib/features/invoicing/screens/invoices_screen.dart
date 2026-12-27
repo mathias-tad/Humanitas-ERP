@@ -16,6 +16,7 @@ import '../services/invoicing_pdf_builder.dart';
 import '../widgets/customer_requirements_card.dart';
 import '../widgets/einvoicing_certificate_banner.dart';
 import '../widgets/send_to_customer_sheet.dart';
+import 'credit_debit_note_screens.dart';
 
 /// Invoices (Home -> Quick Actions -> Invoices): to-pay, drafts, all, receivable/overdue summary,
 /// detail view with posting, e-invoice IRN status, payments, and credit notes.
@@ -31,6 +32,25 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
   Timer? _debounce;
   String _term = '';
   String _tab = 'to_pay';
+  bool _sending = false;
+
+  Future<void> _sendAllToMor() async {
+    setState(() => _sending = true);
+    try {
+      final r = await ref.read(invoicingRepositoryProvider).sendWaitingToMor();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(r.text),
+        backgroundColor: r.stoppedAt == null ? null : Theme.of(context).colorScheme.error,
+      ));
+      ref.invalidate(invoicePagesProvider);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -39,10 +59,12 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     super.dispose();
   }
 
-  ({String filter, String state, String search}) get _query => switch (_tab) {
-        'to_pay' => (filter: 'to_pay', state: '', search: _term),
-        'draft' => (filter: '', state: 'draft', search: _term),
-        _ => (filter: '', state: '', search: _term),
+  ({String filter, String state, String search, String paymentState, String documentType}) get _query => switch (_tab) {
+        'to_pay' => (filter: 'to_pay', state: '', search: _term, paymentState: '', documentType: ''),
+        'draft' => (filter: '', state: 'draft', search: _term, paymentState: '', documentType: ''),
+        // Fully paid invoices; their payments are on Customer Payments.
+        'paid' => (filter: '', state: 'posted', search: _term, paymentState: 'paid', documentType: 'INV'),
+        _ => (filter: '', state: '', search: _term, paymentState: '', documentType: ''),
       };
 
   Future<void> _open(String id) async {
@@ -80,12 +102,28 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                 ],
               ),
             ),
+          if (counts != null && counts.waitingMor > 0 && auth.isModuleSubscribed('einvoicing') && auth.hasPermission('send_einvoices'))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Card(
+                child: ListTile(
+                  leading: const Icon(Icons.outbox_outlined),
+                  title: Text('${counts.waitingMor} posted but not sent to MoR'),
+                  trailing: FilledButton(
+                    key: const Key('invoices-send-all-mor'),
+                    onPressed: _sending ? null : _sendAllToMor,
+                    child: _sending ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Send all'),
+                  ),
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'to_pay', label: Text('To pay')),
                 ButtonSegment(value: 'draft', label: Text('Drafts')),
+                ButtonSegment(value: 'paid', label: Text('Paid')),
                 ButtonSegment(value: 'all', label: Text('All')),
               ],
               selected: {_tab},
@@ -300,6 +338,90 @@ class InvoiceDetailScreen extends ConsumerStatefulWidget {
 
 class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
   bool _busy = false;
+
+  /// Opens a document made from this one (a draft credit or debit note) and refreshes this one after.
+  Future<void> _openNote(InvoiceDetail note, String message) async {
+    ref.invalidate(invoiceDetailProvider(widget.id));
+    ref.invalidate(invoicePagesProvider);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => InvoiceDetailScreen(id: note.row.id)));
+    if (mounted) ref.invalidate(invoiceDetailProvider(widget.id));
+  }
+
+  Future<void> _creditNote(InvoiceDetail d) async {
+    final note = await Navigator.of(context).push<InvoiceDetail>(MaterialPageRoute(builder: (_) => CreditNoteScreen(invoice: d)));
+    if (note == null || !mounted) return;
+    await _openNote(note, 'Draft credit note created: check it and post it');
+  }
+
+  Future<void> _debitNote(InvoiceDetail d) async {
+    final choice = await showDialog<({String reason, bool copyLines})>(context: context, builder: (_) => DebitNoteDialog(invoice: d));
+    if (choice == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final note = await ref.read(invoicingRepositoryProvider).debitNote(d.row.id, reason: choice.reason, copyLines: choice.copyLines);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await _openNote(note, 'Draft debit note created: type the extra on each line, remove the rest, then post it');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _editLines(InvoiceDetail d) async {
+    final saved = await Navigator.of(context).push<InvoiceDetail>(MaterialPageRoute(builder: (_) => DraftLinesScreen(invoice: d)));
+    if (saved == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lines saved')));
+    ref.invalidate(invoiceDetailProvider(widget.id));
+  }
+
+  Future<void> _verifyAtMor() async {
+    setState(() => _busy = true);
+    try {
+      final r = await ref.read(invoicingRepositoryProvider).verifyAtMor(widget.id);
+      if (!mounted) return;
+      final cs = Theme.of(context).colorScheme;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('What MoR holds'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  !r.registered ? 'MoR answered: ${r.message}' : (r.matches ? 'Registered with MoR and matching this document' : 'Registered, but MoR differs from this document'),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: r.matches ? AppColors.success : cs.error),
+                ),
+                if (r.registered) ...[
+                  const SizedBox(height: 8),
+                  if (r.documentNumber != null) Text('Document: ${r.documentType ?? ''} ${r.documentNumber}'),
+                  if (r.documentDate != null) Text('Date at MoR: ${r.documentDate}'),
+                  if (r.total != null) Text('Total: ${money(r.total!)}'),
+                  if (r.tax != null) Text('VAT: ${money(r.tax!)}'),
+                  for (final d in r.differences)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text('${d.field}: here ${d.ours}, at MoR ${d.mor}', style: TextStyle(color: cs.error)),
+                    ),
+                ],
+              ],
+            ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: Theme.of(context).colorScheme.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _post() async {
     setState(() => _busy = true);
@@ -551,7 +673,10 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
         error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(invoiceDetailProvider(widget.id))),
         data: (d) {
           final canPost = d.canPost && auth.hasAnyPermission(const ['post_invoices', 'edit_invoices']);
-          final canPay = d.canRegisterPayment && auth.hasAnyPermission(const ['register_payments', 'create_payments', 'edit_invoices']);
+          final canPay = d.canRegisterPayment && auth.hasAnyPermission(const ['register_invoice_payments', 'register_payments', 'create_payments', 'edit_invoices']);
+          // Credit and debit notes correct a posted invoice (same permission on the web).
+          final canNote = d.row.state == 'posted' && d.row.documentType == 'INV' && auth.hasPermission('create_credit_notes');
+          final canEditLines = d.row.state == 'draft' && auth.hasPermission('edit_invoices');
           return RefreshIndicator(
             onRefresh: () async => ref.invalidate(invoiceDetailProvider(widget.id)),
             child: ListView(
@@ -581,6 +706,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                     busy: _busy,
                     onSend: _sendEinvoice,
                     onRetry: _retryEinvoice,
+                    onVerify: d.hasIrn && auth.hasPermission('verify_einvoices') ? _verifyAtMor : null,
                   ),
                 const SizedBox(height: 8),
                 for (final l in d.lines)
@@ -693,6 +819,27 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                         icon: const Icon(Icons.payments_outlined),
                         label: const Text('Register payment'),
                       ),
+                    if (canEditLines)
+                      OutlinedButton.icon(
+                        key: const Key('invoice-edit-lines'),
+                        onPressed: _busy ? null : () => _editLines(d),
+                        icon: const Icon(Icons.edit_note),
+                        label: const Text('Edit lines'),
+                      ),
+                    if (canNote)
+                      OutlinedButton.icon(
+                        key: const Key('invoice-credit-note'),
+                        onPressed: _busy ? null : () => _creditNote(d),
+                        icon: const Icon(Icons.assignment_return_outlined),
+                        label: const Text('Credit note'),
+                      ),
+                    if (canNote)
+                      OutlinedButton.icon(
+                        key: const Key('invoice-debit-note'),
+                        onPressed: _busy ? null : () => _debitNote(d),
+                        icon: const Icon(Icons.post_add),
+                        label: const Text('Debit note'),
+                      ),
                   ],
                 ),
               ],
@@ -711,6 +858,8 @@ class _EinvoiceCard extends StatelessWidget {
   final bool busy;
   final VoidCallback onSend;
   final VoidCallback onRetry;
+  /// Ask MoR what it holds for the IRN (null hides the button).
+  final VoidCallback? onVerify;
 
   const _EinvoiceCard({
     required this.detail,
@@ -719,6 +868,7 @@ class _EinvoiceCard extends StatelessWidget {
     required this.busy,
     required this.onSend,
     required this.onRetry,
+    this.onVerify,
   });
 
   @override
@@ -767,6 +917,16 @@ class _EinvoiceCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (onVerify != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    key: const Key('einvoice-verify'),
+                    onPressed: busy ? null : onVerify,
+                    icon: const Icon(Icons.fact_check_outlined, size: 18),
+                    label: const Text('Verify with MoR'),
+                  ),
+                ),
             ],
             if (detail.morQrImage != null) ...[
               const SizedBox(height: 8),

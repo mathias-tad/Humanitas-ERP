@@ -370,7 +370,7 @@ export class InvoicesService {
     const data = await conn.query(
       `SELECT i.id, i.name, i.document_type, i.state, i.payment_state, i.customer_id, i.customer_name, i.invoice_date, i.due_date, i.origin,
               i.source_model, i.source_id, i.currency, i.amount_untaxed, i.amount_tax, i.amount_total, i.amount_due, i.amount_residual,
-              i.eims_status, i.irn, i.totals_stale, i.company_id, i.branch_id, i.salesperson_name, i.reversed_invoice_id
+              i.amount_paid, i.amount_credited, i.eims_status, i.irn, i.totals_stale, i.company_id, i.branch_id, i.salesperson_name, i.reversed_invoice_id
          FROM invoices i ${w}
         ORDER BY i.invoice_date DESC, i.name DESC NULLS FIRST, i.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, limit, (page - 1) * limit],
@@ -1061,17 +1061,18 @@ export class InvoicesService {
    * Cancel a document MoR registered (MoR reason 1-4; 4 needs a remark). Refused while it has
    * payments (MoR blocks cancelling once a receipt exists) or credit notes that are not cancelled.
    */
-  async cancelAtMor(ctx: CatalogContext, id: string, reasonCode: number, remark?: string) {
-    const { conn, scope } = await this.open(ctx);
-    const inv = await this.findInvoice(conn, scope, id);
-    if (!inv.irn || inv.eims_status !== 'registered') throw new BadRequestException('Only a document registered with MoR is cancelled at MoR');
-    if (reasonCode === 4 && !String(remark ?? '').trim()) throw new BadRequestException('Reason 4 (other) needs a remark');
-    const [{ n: payments }] = await conn.query(`SELECT count(*)::int AS n FROM invoice_payments WHERE invoice_id = $1 AND state = 'posted'`, [id]);
-    if (payments) throw new BadRequestException('This invoice has payments; MoR does not cancel an invoice with a receipt. Issue a credit note instead');
-    const [{ n: notes }] = await conn.query(`SELECT count(*)::int AS n FROM invoices WHERE reversed_invoice_id = $1 AND state <> 'cancel'`, [id]);
-    if (notes) throw new BadRequestException('This invoice has credit notes; cancel them first');
-    if (!this.eims) throw new BadRequestException('E-invoicing is not available');
-    await this.eims.cancelAtMor(ctx.tenantId, conn as never, inv, reasonCode, remark ?? null, ctx.user?.sub ?? null);
+  /** Why a document cannot be cancelled at MoR, or null. */
+  private async morCancelProblem(conn: Queryable, inv: Row): Promise<string | null> {
+    if (!inv.irn || inv.eims_status !== 'registered') return 'Only a document registered with MoR is cancelled at MoR';
+    const [{ n: payments }] = await conn.query(`SELECT count(*)::int AS n FROM invoice_payments WHERE invoice_id = $1 AND state = 'posted'`, [inv.id]);
+    if (payments) return 'This invoice has payments; MoR does not cancel an invoice with a receipt. Issue a credit note instead';
+    const [{ n: notes }] = await conn.query(`SELECT count(*)::int AS n FROM invoices WHERE reversed_invoice_id = $1 AND state <> 'cancel'`, [inv.id]);
+    if (notes) return 'This invoice has credit notes; cancel them first';
+    return null;
+  }
+
+  /** After MoR cancelled it: the document is cancelled here too, with MoR's reason. */
+  private async markCancelledAtMor(ctx: CatalogContext, conn: HookConnection, inv: Row, reasonCode: number, remark: string | null | undefined) {
     const reason = `MoR reason ${reasonCode} (${CANCEL_REASONS[reasonCode]})${remark ? `: ${remark}` : ''}`;
     await conn.transaction(async (m: Queryable) => {
       await this.unapplyCredit(m, inv);
@@ -1079,12 +1080,74 @@ export class InvoicesService {
         `UPDATE invoices SET state = 'cancel', eims_status = 'cancelled', eims_cancel_reason_code = $1, eims_cancel_remark = $2, eims_cancelled_at = now(),
                 cancelled_at = now(), cancel_reason = $3, amount_residual = 0, updated_by = $4, updated_at = now()
           WHERE id = $5`,
-        [reasonCode, blank(remark), reason.slice(0, 500), ctx.user?.sub ?? null, id],
+        [reasonCode, blank(remark), reason.slice(0, 500), ctx.user?.sub ?? null, inv.id],
       );
     });
-    await this.record(ctx, id, 'stage_changed', `${inv.name} cancelled at MoR: ${reason}`);
+    await this.record(ctx, inv.id, 'stage_changed', `${inv.name} cancelled at MoR: ${reason}`);
     await this.changed(ctx, conn, inv, 'cancelled');
+  }
+
+  async cancelAtMor(ctx: CatalogContext, id: string, reasonCode: number, remark?: string) {
+    const { conn, scope } = await this.open(ctx);
+    const inv = await this.findInvoice(conn, scope, id);
+    if (reasonCode === 4 && !String(remark ?? '').trim()) throw new BadRequestException('Reason 4 (other) needs a remark');
+    const problem = await this.morCancelProblem(conn, inv);
+    if (problem) throw new BadRequestException(problem);
+    if (!this.eims) throw new BadRequestException('E-invoicing is not available');
+    await this.eims.cancelAtMor(ctx.tenantId, conn as never, inv, reasonCode, remark ?? null, ctx.user?.sub ?? null);
+    await this.markCancelledAtMor(ctx, conn, inv, reasonCode, remark);
     return this.get(ctx, id);
+  }
+
+  /**
+   * Cancels several registered documents at MoR with one reason (/v1/bulkCancel, one call per
+   * company). Documents that cannot be cancelled are skipped with the reason; the rest are
+   * cancelled here only when MoR confirms each one.
+   */
+  async cancelAtMorBulk(ctx: CatalogContext, ids: string[], reasonCode: number, remark?: string) {
+    if (reasonCode === 4 && !String(remark ?? '').trim()) throw new BadRequestException('Reason 4 (other) needs a remark');
+    if (!this.eims) throw new BadRequestException('E-invoicing is not available');
+    const { conn, scope } = await this.open(ctx);
+    const cancelled: string[] = [];
+    const failed: { id: string; name: string; message: string }[] = [];
+    const byCompany = new Map<string, Row[]>();
+    for (const id of [...new Set(ids)]) {
+      let inv: Row;
+      try { inv = await this.findInvoice(conn, scope, id); } catch { failed.push({ id, name: id, message: 'Not found' }); continue; }
+      const problem = await this.morCancelProblem(conn, inv);
+      if (problem) { failed.push({ id, name: inv.name ?? id, message: problem }); continue; }
+      const key = String(inv.company_id ?? '');
+      byCompany.set(key, [...(byCompany.get(key) ?? []), inv]);
+    }
+    for (const [company, invs] of byCompany) {
+      let answer: Map<string, { ok: boolean; message: string }>;
+      try {
+        answer = await this.eims.cancelBulkAtMor(ctx.tenantId, conn as never, company || null, invs.map((i) => String(i.irn)), reasonCode, remark ?? null, ctx.user?.sub ?? null);
+      } catch (e) {
+        for (const inv of invs) failed.push({ id: inv.id, name: inv.name, message: (e as Error).message });
+        continue;
+      }
+      for (const inv of invs) {
+        const a = answer.get(String(inv.irn));
+        if (!a?.ok) { failed.push({ id: inv.id, name: inv.name, message: a?.message ?? 'MoR did not cancel it' }); continue; }
+        await this.markCancelledAtMor(ctx, conn, inv, reasonCode, remark);
+        cancelled.push(inv.name);
+      }
+    }
+    return { cancelled, failed };
+  }
+
+  /** What MoR holds for a registered document's IRN, compared with ours. */
+  async verifyAtMor(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const inv = await this.findInvoice(conn, scope, id);
+    if (!inv.irn) throw new BadRequestException('This document has no IRN yet: send it to MoR first');
+    if (!this.eims) throw new BadRequestException('E-invoicing is not available');
+    const result = await this.eims.verifyAtMor(ctx.tenantId, conn as never, inv, ctx.user?.sub ?? null);
+    await this.record(ctx, id, 'note', result.registered
+      ? (result.differences.length ? `Checked with MoR: registered, but MoR differs on ${result.differences.map((d) => d.field).join(', ')}` : 'Checked with MoR: registered and matching')
+      : `Checked with MoR: ${result.message}`);
+    return result;
   }
 
   /** Re-send a document MoR refused (after it was fixed) or did not answer. */

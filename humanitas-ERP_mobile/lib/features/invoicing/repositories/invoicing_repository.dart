@@ -35,12 +35,14 @@ class InvoicingRepository {
     String filter = '',
     String search = '',
     String? customerId,
+    String paymentState = '',
     int page = 1,
     int limit = 40,
   }) async {
     try {
       final res = await _apiClient.dio.get('/invoicing/invoices', queryParameters: {
         'state': ?(state.isEmpty ? null : state),
+        'payment_state': ?(paymentState.isEmpty ? null : paymentState),
         'document_type': ?(documentType.isEmpty ? null : documentType),
         'filter': ?(filter.isEmpty ? null : filter),
         'search': ?(search.isEmpty ? null : search),
@@ -158,6 +160,62 @@ class InvoicingRepository {
       return InvoiceDetail.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       _fail(e, 'Could not send receipt to MoR');
+    }
+  }
+
+  /// A draft credit note on a posted invoice: everything still creditable, or the lines given.
+  Future<InvoiceDetail> creditNote(String id, {required String reason, List<CreditLineRequest>? lines}) async {
+    try {
+      final res = await _apiClient.dio.post('/invoicing/invoices/$id/credit-note', data: {
+        'reason': reason,
+        if (lines != null) 'lines': [for (final l in lines) l.toJson()],
+      });
+      return InvoiceDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not create the credit note');
+    }
+  }
+
+  /// A draft debit note on a posted invoice, empty or starting from its lines.
+  Future<InvoiceDetail> debitNote(String id, {required String reason, bool copyLines = true}) async {
+    try {
+      final res = await _apiClient.dio.post('/invoicing/invoices/$id/debit-note', data: {'reason': reason, 'copy_lines': copyLines});
+      return InvoiceDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not create the debit note');
+    }
+  }
+
+  /// Sends every document waiting for MoR (up to 200), in posting order.
+  Future<BulkSendResult> sendWaitingToMor() async {
+    try {
+      final list = await this.list(filter: 'waiting_mor', limit: 200);
+      final ids = [for (final r in list.items) r.id];
+      if (ids.isEmpty) return const BulkSendResult();
+      final res = await _apiClient.dio.post('/invoicing/invoices/einvoice/send-bulk', data: {'ids': ids});
+      return BulkSendResult.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not send to MoR');
+    }
+  }
+
+  /// Asks MoR what it holds for this document's IRN and compares it with ours.
+  Future<MorVerifyResult> verifyAtMor(String id) async {
+    try {
+      final res = await _apiClient.dio.post('/invoicing/invoices/$id/einvoice/verify', data: const <String, dynamic>{});
+      return MorVerifyResult.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not ask MoR');
+    }
+  }
+
+  /// Saves a draft's lines (lines left out are removed).
+  Future<InvoiceDetail> saveDraftLines(String id, List<Map<String, dynamic>> lines) async {
+    try {
+      final res = await _apiClient.dio.patch('/invoicing/invoices/$id', data: {'lines': lines});
+      return InvoiceDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not save the lines');
     }
   }
 

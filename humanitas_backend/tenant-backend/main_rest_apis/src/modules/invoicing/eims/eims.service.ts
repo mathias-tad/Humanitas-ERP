@@ -9,7 +9,10 @@ import { paymentTerm } from '../invoicing.rules';
 import { EimsSecrets } from './eims.secrets';
 import { MorClient, MorRefusedError, MorUnreachableError, type MorConnection } from './mor.client';
 import { morMessage } from './mor.errors';
-import { cancelPayload, readAnswer, receiptPayload, registerPayload, registerProblems } from './mor.payload';
+import {
+  bulkCancelPayload, cancelPayload, readAnswer, readBulkCancel, readVerify, receiptPayload, registerPayload, registerProblems, verifyPayload,
+  type VerifyResult,
+} from './mor.payload';
 import type { EimsLogQueryDto, UpdateEimsSettingsDto } from './eims.dto';
 import { activateCertificate, installedFields } from './certificate-store';
 import { checkChain } from './certificates';
@@ -1115,6 +1118,56 @@ export class EimsService {
       const msg = e instanceof MorRefusedError ? morMessage(String(e.body?.code ?? ''), e.body?.status, e.message) : (e as Error).message;
       await this.audit(conn, { ...base, success: false, message: msg });
       throw new BadRequestException(`${msg}. The invoice was not cancelled; try again when MoR answers.`);
+    }
+  }
+
+  /**
+   * Cancels several registered documents of one company at MoR in one call (/v1/bulkCancel; MoR
+   * enforces its own limits, 7002/7009). Returns the outcome per IRN; throws when MoR refuses the
+   * whole request or does not answer (then nothing is cancelled here).
+   */
+  async cancelBulkAtMor(tenantId: string, conn: Conn, companyId: string | null, irns: string[], reasonCode: number, remark: string | null, userId: string | null) {
+    const s = await this.active(conn, companyId);
+    if (!s) throw new BadRequestException('E-invoicing is not switched on for this company');
+    const c = this.connection(tenantId, s);
+    const payload = bulkCancelPayload(irns, reasonCode, remark);
+    const base = { action: 'bulk_cancel', endpoint: '/v1/bulkCancel', invoice_id: null, company_id: companyId, request: payload, user_id: userId };
+    try {
+      const res = await this.mor.post(c, '/v1/bulkCancel', payload);
+      const a = readAnswer(res.body);
+      const refused = res.httpStatus >= 400 || (!a.ok && !Array.isArray(res.body?.body));
+      const out = readBulkCancel(res.body, irns);
+      const done = [...out.values()].filter((v) => v.ok).length;
+      await this.audit(conn, { ...base, http_status: res.httpStatus, mor_status: a.status, mor_code: a.code, success: !refused && done > 0,
+        message: refused ? morMessage(a.code, a.status, a.message) : `Cancelled ${done} of ${irns.length} at MoR`, response: res.body, duration_ms: res.durationMs });
+      if (refused) throw new BadRequestException(morMessage(a.code, a.status, a.message));
+      return out;
+    } catch (e) {
+      if (e instanceof BadRequestException) throw e;
+      const msg = e instanceof MorRefusedError ? morMessage(String(e.body?.code ?? ''), e.body?.status, e.message) : (e as Error).message;
+      await this.audit(conn, { ...base, success: false, message: msg });
+      throw new BadRequestException(`${msg}. Nothing was cancelled; try again when MoR answers.`);
+    }
+  }
+
+  /** Asks MoR what it holds for a document's IRN (/v1/verify) and compares it with ours. */
+  async verifyAtMor(tenantId: string, conn: Conn, inv: Row, userId: string | null): Promise<VerifyResult> {
+    const s = await this.active(conn, inv.company_id ?? null);
+    if (!s) throw new BadRequestException('E-invoicing is not switched on for this company');
+    const c = this.connection(tenantId, s);
+    const payload = verifyPayload(inv.irn);
+    const base = { action: 'verify', endpoint: '/v1/verify', invoice_id: inv.id, company_id: inv.company_id ?? null, request: payload, user_id: userId };
+    try {
+      const res = await this.mor.post(c, '/v1/verify', payload);
+      const v = readVerify(res.body, inv);
+      await this.audit(conn, { ...base, http_status: res.httpStatus, mor_status: res.body?.statusCode != null ? String(res.body.statusCode) : null, mor_code: null,
+        success: v.registered, message: v.registered ? (v.differences.length ? `Registered; differs on ${v.differences.map((d) => d.field).join(', ')}` : 'Registered; matches') : v.message,
+        response: res.body, duration_ms: res.durationMs });
+      return v;
+    } catch (e) {
+      const msg = e instanceof MorRefusedError ? morMessage(String(e.body?.code ?? ''), e.body?.status, e.message) : (e as Error).message;
+      await this.audit(conn, { ...base, success: false, message: msg });
+      throw new BadRequestException(`${msg}. MoR could not be asked; try again later.`);
     }
   }
 
