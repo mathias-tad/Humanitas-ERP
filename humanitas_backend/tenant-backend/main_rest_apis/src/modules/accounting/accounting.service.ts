@@ -17,6 +17,9 @@ type Row = Record<string, any>;
 const day = (v: unknown) => (v ? (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10) : null);
 const today = () => new Date().toISOString().slice(0, 10);
 
+/** An entry's total (its debits), worked out from its lines so a draft shows it too; the web and the app read amount_total. */
+export const ENTRY_TOTAL_SQL = '(SELECT COALESCE(SUM(i.debit), 0) FROM journal_items i WHERE i.entry_id = e.id)';
+
 /**
  * Accounting (featureslist §6): setup from the Ethiopian chart template, chart of accounts,
  * journals, manual journal entries (draft -> posted -> reversed), settings and default accounts.
@@ -319,7 +322,8 @@ export class AccountingService {
     const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const [{ total }] = await conn.query(`SELECT COUNT(*)::int AS total FROM journal_entries e ${w}`, params);
     const rows = await conn.query(
-      `SELECT e.*, e.entry_date::text AS entry_date, j.code AS journal_code, j.name AS journal_name, c.name AS partner_name
+      `SELECT e.*, e.entry_date::text AS entry_date, j.code AS journal_code, j.name AS journal_name, c.name AS partner_name,
+              ${ENTRY_TOTAL_SQL} AS amount_total
          FROM journal_entries e
          JOIN account_journals j ON j.id = e.journal_id
          LEFT JOIN contacts c ON c.id = e.partner_id
@@ -333,7 +337,8 @@ export class AccountingService {
 
   private async findEntry(conn: Queryable, scope: CompanyScope, id: string): Promise<Row> {
     const [e] = await conn.query(
-      `SELECT e.*, e.entry_date::text AS entry_date, j.code AS journal_code, j.name AS journal_name, c.name AS partner_name
+      `SELECT e.*, e.entry_date::text AS entry_date, j.code AS journal_code, j.name AS journal_name, c.name AS partner_name,
+              ${ENTRY_TOTAL_SQL} AS amount_total
          FROM journal_entries e JOIN account_journals j ON j.id = e.journal_id LEFT JOIN contacts c ON c.id = e.partner_id
         WHERE e.id = $1`,
       [id],

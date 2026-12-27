@@ -188,3 +188,39 @@ describe('Invoicing documents in the ledger', () => {
     expect(on(v, 'bank')).toBe('-2360.00');
   });
 });
+
+describe('Journal entries list and detail', () => {
+  // The web and the app show an entry's total from amount_total (it showed 0.00 when the server sent
+  // only the stored amount); it is worked out from the entry's lines, so drafts show theirs too.
+  const { AccountingService, ENTRY_TOTAL_SQL } = jest.requireActual('./accounting.service') as typeof import('./accounting.service');
+  const ctx = { tenantId: 't', user: { id: 'u' } } as never;
+  const scope = { canSeeAll: true, ownCompanyId: null, companyIds: null, branchIds: null };
+  const svc = () => {
+    const calls: string[] = [];
+    const conn = {
+      query: async (sql: string) => {
+        calls.push(sql);
+        if (/COUNT\(\*\)/.test(sql)) return [{ total: 1 }];
+        if (/FROM journal_items i JOIN account_accounts/.test(sql)) return [];
+        return [{ id: 'e1', entry_date: '2026-12-27', amount: '0', amount_total: '1150.00', company_id: null, branch_id: null }];
+      },
+    };
+    const s = new AccountingService({} as never, {} as never);
+    jest.spyOn(s, 'open').mockResolvedValue({ conn: conn as never, scope: scope as never });
+    return { s, calls };
+  };
+
+  it('sends each entry with its total from its lines', async () => {
+    expect(ENTRY_TOTAL_SQL).toBe('(SELECT COALESCE(SUM(i.debit), 0) FROM journal_items i WHERE i.entry_id = e.id)');
+    const { s, calls } = svc();
+    const list = await s.listEntries(ctx, {} as never);
+    expect(calls.find((c) => /FROM journal_entries e\s+JOIN/.test(c))).toContain(`${ENTRY_TOTAL_SQL} AS amount_total`);
+    expect(list.data[0].amount_total).toBe('1150.00');
+  });
+
+  it('opens an entry with the same total', async () => {
+    const { s, calls } = svc();
+    await s.getEntry(ctx, 'e1');
+    expect(calls.find((c) => /WHERE e.id = \$1/.test(c))).toContain(`${ENTRY_TOTAL_SQL} AS amount_total`);
+  });
+});
