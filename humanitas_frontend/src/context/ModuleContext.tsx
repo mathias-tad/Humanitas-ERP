@@ -15,6 +15,7 @@ import {
   Activity,
   Target,
   Truck,
+  Factory,
   PhoneCall,
   type LucideIcon,
 } from "lucide-react";
@@ -29,6 +30,7 @@ export type ERPModuleKey =
   | "crm"
   | "pos"
   | "accounting"
+  | "manufacturing"
   | "fleet"
   | "voip"
   | "ai"
@@ -157,6 +159,16 @@ export const ALL_ERP_MODULES: Record<ERPModuleKey, ERPModuleInfo> = {
     defaultRoute: "/voip/calls",
     color: "text-indigo-600 dark:text-indigo-400",
     bgLight: "bg-indigo-500/10 dark:bg-indigo-500/20",
+  },
+  manufacturing: {
+    key: "manufacturing",
+    label: "Manufacturing (MRP)",
+    shortLabel: "Manufacturing",
+    description: "BoMs, Production Orders, Shop Floor & Quality",
+    icon: Factory,
+    defaultRoute: "/manufacturing",
+    color: "text-orange-600 dark:text-orange-400",
+    bgLight: "bg-orange-500/10 dark:bg-orange-500/20",
   },
   ai: {
     key: "ai",

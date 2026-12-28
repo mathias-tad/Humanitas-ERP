@@ -12,6 +12,8 @@
  *   Delivery to a customer       Dr Cost of goods sold     Cr Inventory
  *   Return from a customer       Dr Inventory              Cr Cost of goods sold
  *   Adjustment, count, scrap     Dr/Cr Inventory           Cr/Dr Inventory adjustments and scrap
+ *   Components to production     Dr Work in progress       Cr Inventory
+ *   Finished goods from prod.    Dr Inventory              Cr Work in progress
  *   Between two stock locations  nothing (the value moves with the goods)
  *
  * The vendor bill then debits "Goods received not yet billed" instead of an expense, so the
@@ -21,8 +23,8 @@
 import { cents, fromCents, type EntryLine } from '../accounting/accounting.rules';
 import type { DefaultAccountKey } from '../accounting/chart-template';
 
-export type StockAccounts = Pick<Record<DefaultAccountKey, string>, 'stock_valuation' | 'stock_input' | 'cogs' | 'stock_adjustment' | 'price_difference'>;
-export type Counterpart = 'stock_input' | 'cogs' | 'stock_adjustment';
+export type StockAccounts = Pick<Record<DefaultAccountKey, string>, 'stock_valuation' | 'stock_input' | 'cogs' | 'stock_adjustment' | 'price_difference' | 'wip'>;
+export type Counterpart = 'stock_input' | 'cogs' | 'stock_adjustment' | 'wip';
 
 /** Location usages that hold stock; every other usage (supplier, customer, inventory, scrap, production, view) is outside it. */
 export const STOCK_USAGES = ['internal', 'transit'] as const;
@@ -47,6 +49,7 @@ export function counterpartOf(m: MoveForPosting): Counterpart | null {
   const outside = fromStock ? m.to_usage : m.from_usage;
   if (outside === 'supplier') return 'stock_input';
   if (outside === 'customer') return 'cogs';
+  if (outside === 'production') return 'wip';
   if (!outside) {
     // An empty side: the transfer says who is on the other end.
     const t = m.transfer_type ?? '';

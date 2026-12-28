@@ -132,6 +132,11 @@ const Map<String, String> kNotificationCategoryLabels = {
   'subscription_invoice_generated': 'Subscription Invoice Generated',
   'subscription_renewal_due': 'Subscription Renewal Due',
   'subscription_expired': 'Subscription Expired',
+  'manufacturing_order_ready': 'Manufacturing Order Ready',
+  'manufacturing_order_completed': 'Manufacturing Order Completed',
+  'manufacturing_quality_failed': 'Quality Check Failed',
+  'manufacturing_material_shortage': 'Material Shortage Alert',
+  'manufacturing_work_order_assigned': 'Work Order Assigned',
 };
 
 const Map<String, String> kNotificationCategoryGroups = {
@@ -178,6 +183,11 @@ const Map<String, String> kNotificationCategoryGroups = {
   'subscription_invoice_generated': 'Approvals & Management',
   'subscription_renewal_due': 'Approvals & Management',
   'subscription_expired': 'Approvals & Management',
+  'manufacturing_order_ready': 'Approvals & Management',
+  'manufacturing_order_completed': 'Approvals & Management',
+  'manufacturing_quality_failed': 'Approvals & Management',
+  'manufacturing_material_shortage': 'Approvals & Management',
+  'manufacturing_work_order_assigned': 'Approvals & Management',
   'payroll_run_completed': 'Admin & System',
   'device_offline_alert': 'Admin & System',
   'import_export_completed': 'Admin & System',

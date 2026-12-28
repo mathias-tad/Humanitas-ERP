@@ -75,6 +75,11 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<string, string> = {
   subscription_invoice_generated:   'Subscription Invoice Generated',
   subscription_renewal_due:         'Subscription Renewal Due',
   subscription_expired:             'Subscription Expired',
+  manufacturing_order_ready:        'Manufacturing Order Ready',
+  manufacturing_order_completed:    'Manufacturing Order Completed',
+  manufacturing_quality_failed:     'Quality Check Failed',
+  manufacturing_material_shortage:  'Material Shortage Alert',
+  manufacturing_work_order_assigned: 'Work Order Assigned',
 };
 
 export const NOTIFICATION_CATEGORY_DESCRIPTIONS: Record<string, string> = {
@@ -127,6 +132,11 @@ export const NOTIFICATION_CATEGORY_DESCRIPTIONS: Record<string, string> = {
   subscription_invoice_generated:   'When a recurring subscription invoice is automatically generated',
   subscription_renewal_due:         'Alert when a subscription is approaching its end date and due for renewal',
   subscription_expired:             'When a subscription reaches its end date and is closed',
+  manufacturing_order_ready:        'When a manufacturing order is confirmed and ready to begin production',
+  manufacturing_order_completed:    'When a manufacturing order finishes production and is marked done',
+  manufacturing_quality_failed:     'When a quality check on a manufacturing order fails inspection',
+  manufacturing_material_shortage:  'When raw materials are insufficient to fulfil a confirmed manufacturing order',
+  manufacturing_work_order_assigned: 'When a work order at a work center is assigned to you',
 };
 
 export const CATEGORY_GROUPS: Record<string, string[]> = {
@@ -152,6 +162,9 @@ export const CATEGORY_GROUPS: Record<string, string[]> = {
     'absence_threshold_alert',
     'delegation_assigned',
     'subscription_invoice_generated', 'subscription_renewal_due', 'subscription_expired',
+    'manufacturing_order_ready', 'manufacturing_order_completed',
+    'manufacturing_quality_failed', 'manufacturing_material_shortage',
+    'manufacturing_work_order_assigned',
   ],
   'Admin & System': [
     'payroll_run_completed', 'device_offline_alert',

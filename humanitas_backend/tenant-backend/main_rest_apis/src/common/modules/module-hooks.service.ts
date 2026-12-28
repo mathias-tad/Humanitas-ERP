@@ -129,6 +129,18 @@ export interface HookEvents {
     payments: { payment_method_id: string; payment_method_name: string; amount: number; type: string }[];
     config: { warehouse_id: string | null };
   };
+  /** A manufacturing order was confirmed (Manufacturing). */
+  'manufacturing.order.confirmed': { orderId: string; tenantId: string };
+  /** Partial production recorded on a manufacturing order (Manufacturing). */
+  'manufacturing.order.produced': { orderId: string; tenantId: string; quantity: number };
+  /** A manufacturing order was completed (Manufacturing). */
+  'manufacturing.order.done': { orderId: string; tenantId: string };
+  /** A manufacturing order was cancelled (Manufacturing). */
+  'manufacturing.order.cancelled': { orderId: string; tenantId: string };
+  /** A scrap order was confirmed (Manufacturing). */
+  'manufacturing.scrap.confirmed': { scrapId: string; tenantId: string };
+  /** An unbuild order was confirmed (Manufacturing). */
+  'manufacturing.unbuild.confirmed': { unbuildId: string; tenantId: string };
   /** A POS order was refunded (POS). The POS-Invoicing bridge creates the credit note; the POS-Inventory bridge creates the return. */
   'pos.refunded': {
     tenantId: string; ctx: CatalogContext; conn: HookConnection;

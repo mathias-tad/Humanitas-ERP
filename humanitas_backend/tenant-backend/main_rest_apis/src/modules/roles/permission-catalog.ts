@@ -685,6 +685,61 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "view_pos_settings", label: "View POS Settings", group: "POS Settings", module: "pos" },
   { id: "edit_pos_settings", label: "Edit POS Settings", group: "POS Settings", module: "pos" },
 
+  // ── Manufacturing (MRP) ────────────────────────────────────────────────────
+  // Work Centers
+  { id: "view_work_centers", label: "View Work Centers", group: "Work Centers", module: "manufacturing" },
+  { id: "create_work_centers", label: "Create Work Centers", group: "Work Centers", module: "manufacturing" },
+  { id: "edit_work_centers", label: "Edit Work Centers", group: "Work Centers", module: "manufacturing" },
+  { id: "delete_work_centers", label: "Archive Work Centers", group: "Work Centers", module: "manufacturing" },
+  // Bills of Materials
+  { id: "view_boms", label: "View Bills of Materials", group: "Bills of Materials", module: "manufacturing" },
+  { id: "create_boms", label: "Create Bills of Materials", group: "Bills of Materials", module: "manufacturing" },
+  { id: "edit_boms", label: "Edit Bills of Materials", group: "Bills of Materials", module: "manufacturing" },
+  { id: "delete_boms", label: "Archive Bills of Materials", group: "Bills of Materials", module: "manufacturing" },
+  { id: "export_boms", label: "Export Bills of Materials", group: "Bills of Materials", module: "manufacturing" },
+  // Manufacturing Orders
+  { id: "view_manufacturing_orders", label: "View Manufacturing Orders", group: "Manufacturing Orders", module: "manufacturing" },
+  { id: "create_manufacturing_orders", label: "Create Manufacturing Orders", group: "Manufacturing Orders", module: "manufacturing" },
+  { id: "edit_manufacturing_orders", label: "Edit Manufacturing Orders", group: "Manufacturing Orders", module: "manufacturing" },
+  { id: "delete_manufacturing_orders", label: "Delete Manufacturing Orders", group: "Manufacturing Orders", module: "manufacturing" },
+  { id: "confirm_manufacturing_orders", label: "Confirm Manufacturing Orders", group: "Manufacturing Orders", module: "manufacturing" },
+  { id: "start_manufacturing_orders", label: "Start Manufacturing Orders", group: "Manufacturing Orders", module: "manufacturing" },
+  { id: "cancel_manufacturing_orders", label: "Cancel Manufacturing Orders", group: "Manufacturing Orders", module: "manufacturing" },
+  { id: "produce_manufacturing_orders", label: "Produce (Record Output)", group: "Manufacturing Orders", module: "manufacturing" },
+  // Scrap Orders
+  { id: "view_scrap_orders", label: "View Scrap Orders", group: "Scrap Orders", module: "manufacturing" },
+  { id: "create_scrap_orders", label: "Create Scrap Orders", group: "Scrap Orders", module: "manufacturing" },
+  { id: "confirm_scrap_orders", label: "Confirm / Process Scrap", group: "Scrap Orders", module: "manufacturing" },
+  // Unbuild Orders
+  { id: "view_unbuild_orders", label: "View Unbuild Orders", group: "Unbuild Orders", module: "manufacturing" },
+  { id: "create_unbuild_orders", label: "Create Unbuild Orders", group: "Unbuild Orders", module: "manufacturing" },
+  { id: "confirm_unbuild_orders", label: "Confirm / Process Unbuild", group: "Unbuild Orders", module: "manufacturing" },
+  { id: "export_manufacturing_orders", label: "Export Manufacturing Orders", group: "Manufacturing Orders", module: "manufacturing" },
+  // Work Orders
+  { id: "view_work_orders", label: "View Work Orders", group: "Work Orders", module: "manufacturing" },
+  { id: "edit_work_orders", label: "Edit Work Orders", group: "Work Orders", module: "manufacturing" },
+  { id: "start_work_orders", label: "Start Work Orders", group: "Work Orders", module: "manufacturing" },
+  { id: "finish_work_orders", label: "Finish Work Orders", group: "Work Orders", module: "manufacturing" },
+  { id: "pause_work_orders", label: "Pause Work Orders", group: "Work Orders", module: "manufacturing" },
+  // Quality Control
+  { id: "view_quality_checks", label: "View Quality Checks", group: "Quality Control", module: "manufacturing" },
+  { id: "create_quality_checks", label: "Create Quality Checks", group: "Quality Control", module: "manufacturing" },
+  { id: "edit_quality_checks", label: "Edit Quality Checks", group: "Quality Control", module: "manufacturing" },
+  { id: "delete_quality_checks", label: "Delete Quality Checks", group: "Quality Control", module: "manufacturing" },
+  { id: "view_quality_control_points", label: "View Quality Control Points", group: "Quality Control", module: "manufacturing" },
+  { id: "create_quality_control_points", label: "Create Quality Control Points", group: "Quality Control", module: "manufacturing" },
+  { id: "edit_quality_control_points", label: "Edit Quality Control Points", group: "Quality Control", module: "manufacturing" },
+  { id: "delete_quality_control_points", label: "Delete Quality Control Points", group: "Quality Control", module: "manufacturing" },
+  // MRP Planning
+  { id: "run_mrp", label: "Run MRP Planning", group: "MRP Planning", module: "manufacturing" },
+  { id: "view_mrp_plan", label: "View MRP Plan & Shortages", group: "MRP Planning", module: "manufacturing" },
+  // Manufacturing Reports
+  { id: "view_manufacturing_reports", label: "View Manufacturing Reports", group: "Manufacturing Reports", module: "manufacturing" },
+  { id: "export_manufacturing_reports", label: "Export Manufacturing Reports", group: "Manufacturing Reports", module: "manufacturing" },
+  // Manufacturing Settings
+  { id: "view_manufacturing_settings", label: "View Manufacturing Settings", group: "Manufacturing Settings", module: "manufacturing" },
+  { id: "edit_manufacturing_settings", label: "Edit Manufacturing Settings", group: "Manufacturing Settings", module: "manufacturing" },
+
   // ── VoIP & Contact Center ──────────────────────────────────────────────────
   // Calls
   { id: "view_calls", label: "View Calls", group: "VoIP Calls", module: "voip" },

@@ -54,6 +54,11 @@ import '../../purchasing/screens/purchase_orders_screen.dart';
 import '../../sales/screens/returns_screen.dart';
 import '../../fleet/screens/fleet_dashboard_screen.dart';
 import '../../accounting/screens/accounting_screen.dart';
+import '../../manufacturing/screens/manufacturing_orders_screen.dart';
+import '../../manufacturing/screens/work_orders_screen.dart';
+import '../../manufacturing/screens/boms_screen.dart';
+import '../../manufacturing/screens/quality_checks_screen.dart';
+import '../../manufacturing/screens/manufacturing_reports_screen.dart';
 import '../widgets/module_launcher_sheet.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -90,6 +95,11 @@ class HomeScreen extends ConsumerWidget {
     final hasRequests = authState.isModuleSubscribed('inventory') && authState.hasPermission('view_stock_requests');
     final hasFleet = authState.isModuleSubscribed('fleet') && authState.hasPermission(FleetPerm.viewVehicles);
     final hasAccounting = authState.isModuleSubscribed('accounting') && authState.hasPermission('view_accounting');
+    final hasManufacturing = authState.isModuleSubscribed('manufacturing') && authState.hasPermission('view_manufacturing_orders');
+    final hasMfgWorkOrders = authState.isModuleSubscribed('manufacturing') && authState.hasPermission('view_work_orders');
+    final hasMfgBoms = authState.isModuleSubscribed('manufacturing') && authState.hasPermission('view_boms');
+    final hasMfgQuality = authState.isModuleSubscribed('manufacturing') && authState.hasPermission('view_quality_checks');
+    final hasMfgReports = authState.isModuleSubscribed('manufacturing') && authState.hasPermission('view_manufacturing_reports');
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -293,6 +303,7 @@ class HomeScreen extends ConsumerWidget {
                 if (hasCrm) _ModuleTile(moduleKey: 'crm', label: 'CRM', onTap: () => open(const CrmScreen())),
                 if (hasAccounting) _ModuleTile(moduleKey: 'accounting', label: 'Accounting', onTap: () => open(const AccountingScreen())),
                 if (hasFleet) _ModuleTile(moduleKey: 'fleet', label: 'Fleet', onTap: () => open(const FleetDashboardScreen())),
+                if (hasManufacturing) _ModuleTile(moduleKey: 'manufacturing', label: 'Manufacturing', onTap: () => open(const ManufacturingOrdersScreen())),
                 _ModuleTile(moduleKey: 'ai', label: 'AI', onTap: () => open(const AiChatScreen())),
               ];
               if (tiles.length < 2) return const SizedBox.shrink();
@@ -468,6 +479,26 @@ class HomeScreen extends ConsumerWidget {
                 if (hasAccounting)
                   _QuickActionItem(icon: Icons.account_balance_outlined, color: AppColors.success, label: 'Accounting', onTap: () {
                     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountingScreen()));
+                  }),
+                if (hasManufacturing)
+                  _QuickActionItem(icon: Icons.precision_manufacturing_outlined, color: Theme.of(context).colorScheme.secondary, label: 'MFG Orders', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManufacturingOrdersScreen()));
+                  }),
+                if (hasMfgWorkOrders)
+                  _QuickActionItem(icon: Icons.build_outlined, color: Theme.of(context).colorScheme.tertiary, label: 'Work Orders', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WorkOrdersScreen()));
+                  }),
+                if (hasMfgBoms)
+                  _QuickActionItem(icon: Icons.account_tree_outlined, color: Theme.of(context).colorScheme.primary, label: 'BoMs', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BomsScreen()));
+                  }),
+                if (hasMfgQuality)
+                  _QuickActionItem(icon: Icons.verified_outlined, color: AppColors.warning, label: 'Quality', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QualityChecksScreen()));
+                  }),
+                if (hasMfgReports)
+                  _QuickActionItem(icon: Icons.insights_outlined, color: AppColors.success, label: 'MFG Reports', onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManufacturingReportsScreen()));
                   }),
                 if (hasCrm)
                   _QuickActionItem(icon: Icons.handshake_outlined, color: Theme.of(context).colorScheme.secondary, label: 'CRM', onTap: () {

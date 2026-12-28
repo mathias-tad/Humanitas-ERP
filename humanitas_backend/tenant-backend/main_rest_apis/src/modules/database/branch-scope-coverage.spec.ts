@@ -76,6 +76,8 @@ const LISTS = [
   '20261220000401_pos_v10_scope.sql',
   // Humanitas-ERP only (VoIP & Contact Center).
   '20270102000101_voip_scope.sql',
+  // Humanitas-ERP only (Manufacturing / MRP).
+  '20270101000101_manufacturing_branch_scope.sql',
 ];
 
 const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();

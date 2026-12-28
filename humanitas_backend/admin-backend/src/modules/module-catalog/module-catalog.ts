@@ -48,7 +48,7 @@ export const MODULES: ModuleDefinition[] = [
     description: 'Multi-warehouse stock, lots/serials, transfers, counts and FIFO/AVCO valuation.' },
   { key: 'purchasing', name: 'Purchasing & Vendors', category: 'operations', status: 'available', depends: ['products'],
     description: 'RFQs, purchase orders, goods receipts, vendor bills and 3-way matching. Includes Contacts (customers, vendors and their people).' },
-  { key: 'manufacturing', name: 'Manufacturing (MRP), Quality & Maintenance', category: 'operations', status: 'coming_soon',
+  { key: 'manufacturing', name: 'Manufacturing (MRP), Quality & Maintenance', category: 'operations', status: 'available',
     depends: ['products', 'inventory'],
     description: 'Bills of materials, production planning, shop floor, quality control and plant maintenance.' },
   { key: 'sales', name: 'Sales & Invoicing', category: 'commercial', status: 'available', depends: ['products'],

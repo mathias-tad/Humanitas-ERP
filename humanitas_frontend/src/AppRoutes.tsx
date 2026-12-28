@@ -270,6 +270,18 @@ const POSTransactionsPage = lazy(() => import("./pages/pos/POSTransactionsPage")
 const POSZReportsPage = lazy(() => import("./pages/pos/POSZReportsPage"));
 const POSReportsPage = lazy(() => import("./pages/pos/POSReportsPage"));
 const POSSettingsPage = lazy(() => import("./pages/pos/POSSettingsPage"));
+const ManufacturingOverviewPage = lazy(() => import("./pages/manufacturing/ManufacturingOverviewPage"));
+const ManufacturingOrdersPage = lazy(() => import("./pages/manufacturing/ManufacturingOrdersPage"));
+const ManufacturingOrderDetailPage = lazy(() => import("./pages/manufacturing/ManufacturingOrderDetailPage"));
+const WorkCentersPage = lazy(() => import("./pages/manufacturing/WorkCentersPage"));
+const BomsPage = lazy(() => import("./pages/manufacturing/BomsPage"));
+const BomDetailPage = lazy(() => import("./pages/manufacturing/BomDetailPage"));
+const WorkOrdersPage = lazy(() => import("./pages/manufacturing/WorkOrdersPage"));
+const QualityControlPage = lazy(() => import("./pages/manufacturing/QualityControlPage"));
+const ManufacturingScrapPage = lazy(() => import("./pages/manufacturing/ScrapPage"));
+const ManufacturingUnbuildPage = lazy(() => import("./pages/manufacturing/UnbuildPage"));
+const ManufacturingSettingsPage = lazy(() => import("./pages/manufacturing/ManufacturingSettingsPage"));
+const ManufacturingReportsPage = lazy(() => import("./pages/manufacturing/ManufacturingReportsPage"));
 
 // Shown only while a page's code is loading for the first time.
 function PageLoader() {
@@ -872,6 +884,21 @@ function AppRoutes() {
         <Route path="/voip/reports" element={<PermissionRoute module="voip" permission="view_voip_reports"><VoipReportsPage /></PermissionRoute>} />
         <Route path="/voip/settings" element={<PermissionRoute module="voip" permission="view_voip_settings"><VoipSettingsPage /></PermissionRoute>} />
         <Route path="/voip/*" element={<PermissionRoute module="voip" permission="view_calls"><VoipCallsPage /></PermissionRoute>} />
+        {/* Manufacturing (MRP): BoMs, production orders, shop floor, quality, scrap, unbuild. */}
+        <Route path="/manufacturing" element={<PermissionRoute module="manufacturing" permission="view_manufacturing_orders"><ManufacturingOverviewPage /></PermissionRoute>} />
+        <Route path="/manufacturing/orders" element={<PermissionRoute module="manufacturing" permission="view_manufacturing_orders"><ManufacturingOrdersPage /></PermissionRoute>} />
+        <Route path="/manufacturing/orders/:id" element={<PermissionRoute module="manufacturing" permission="view_manufacturing_orders"><ManufacturingOrderDetailPage /></PermissionRoute>} />
+        <Route path="/manufacturing/work-centers" element={<PermissionRoute module="manufacturing" permission="view_work_centers"><WorkCentersPage /></PermissionRoute>} />
+        <Route path="/manufacturing/boms" element={<PermissionRoute module="manufacturing" permission="view_boms"><BomsPage /></PermissionRoute>} />
+        <Route path="/manufacturing/boms/:id" element={<PermissionRoute module="manufacturing" permission="view_boms"><BomDetailPage /></PermissionRoute>} />
+        <Route path="/manufacturing/work-orders" element={<PermissionRoute module="manufacturing" permission="view_work_orders"><WorkOrdersPage /></PermissionRoute>} />
+        <Route path="/manufacturing/quality" element={<PermissionRoute module="manufacturing" permission="view_quality_checks"><QualityControlPage /></PermissionRoute>} />
+        <Route path="/manufacturing/quality/control-points" element={<PermissionRoute module="manufacturing" permission="view_quality_control_points"><QualityControlPage /></PermissionRoute>} />
+        <Route path="/manufacturing/scrap" element={<PermissionRoute module="manufacturing" permission="view_scrap_orders"><ManufacturingScrapPage /></PermissionRoute>} />
+        <Route path="/manufacturing/unbuild" element={<PermissionRoute module="manufacturing" permission="view_unbuild_orders"><ManufacturingUnbuildPage /></PermissionRoute>} />
+        <Route path="/manufacturing/settings" element={<PermissionRoute module="manufacturing" permission="view_manufacturing_settings"><ManufacturingSettingsPage /></PermissionRoute>} />
+        <Route path="/manufacturing/reports" element={<PermissionRoute module="manufacturing" permission="view_manufacturing_reports"><ManufacturingReportsPage /></PermissionRoute>} />
+        <Route path="/manufacturing/*" element={<ComingSoonModulePage moduleKey="manufacturing" />} />
 
         <Route path="/pos/sessions" element={<PermissionRoute module="pos" permission="view_pos_sessions"><POSSessionsPage /></PermissionRoute>} />
         <Route path="/pos/transactions" element={<PermissionRoute module="pos" permission="view_pos_orders"><POSTransactionsPage /></PermissionRoute>} />

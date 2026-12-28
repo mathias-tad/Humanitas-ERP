@@ -65,6 +65,7 @@ import {
   Radio,
   BarChart,
   type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent, HandCoins, Wallet, ArrowLeftRight, ScrollText, MessageSquare, FilePlus2,
+  Factory, Hammer, Trash2, Undo2,
 } from "lucide-react";
 
 export interface NavItem {
@@ -439,6 +440,40 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Contact Center", url: "/voip/contact-center", icon: Users, permissions: ["view_contact_center"] },
         { title: "Reports", url: "/voip/reports", icon: BarChart3, permissions: ["view_voip_reports"] },
         { title: "VoIP Settings", url: "/voip/settings", icon: Settings, permissions: ["view_voip_settings"] },
+      ],
+    },
+  ],
+
+  manufacturing: [
+    {
+      title: "Production",
+      items: [
+        { title: "Overview", url: "/manufacturing", icon: Factory, permissions: ["view_manufacturing_orders"] },
+        { title: "Manufacturing Orders", url: "/manufacturing/orders", icon: ClipboardList, permissions: ["view_manufacturing_orders"] },
+        { title: "Work Orders", url: "/manufacturing/work-orders", icon: Hammer, permissions: ["view_work_orders"] },
+      ],
+    },
+    {
+      title: "Engineering",
+      items: [
+        { title: "Bills of Materials", url: "/manufacturing/boms", icon: Layers, permissions: ["view_boms"] },
+        { title: "Work Centers", url: "/manufacturing/work-centers", icon: Warehouse, permissions: ["view_work_centers"] },
+      ],
+    },
+    {
+      title: "Quality",
+      items: [
+        { title: "Quality Checks", url: "/manufacturing/quality", icon: CheckSquare, permissions: ["view_quality_checks"] },
+        { title: "Control Points", url: "/manufacturing/quality/control-points", icon: Shield, permissions: ["view_quality_control_points"] },
+      ],
+    },
+    {
+      title: "More",
+      items: [
+        { title: "Scrap", url: "/manufacturing/scrap", icon: Trash2, permissions: ["view_scrap_orders"] },
+        { title: "Unbuild", url: "/manufacturing/unbuild", icon: Undo2, permissions: ["view_unbuild_orders"] },
+        { title: "Reports", url: "/manufacturing/reports", icon: PieChart, permissions: ["view_manufacturing_reports"] },
+        { title: "Settings", url: "/manufacturing/settings", icon: Settings, permissions: ["view_manufacturing_settings"] },
       ],
     },
   ],

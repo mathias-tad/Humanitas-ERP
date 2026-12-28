@@ -39,6 +39,7 @@ export const MODULE_MANIFEST: ModuleManifestEntry[] = [
   { key: 'delivery', label: 'Delivery', depends: ['contacts'] },
   { key: 'fleet', label: 'Fleet Management', depends: ['contacts'] },
   { key: 'voip', label: 'VoIP & Contact Center', depends: ['contacts'] },
+  { key: 'manufacturing', label: 'Manufacturing (MRP)', depends: ['products', 'inventory'] },
 ];
 
 const BY_KEY = new Map(MODULE_MANIFEST.map((m) => [m.key, m]));

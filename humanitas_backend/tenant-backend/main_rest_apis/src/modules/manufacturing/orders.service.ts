@@ -1,0 +1,676 @@
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { DatabaseService } from '../database/database.service';
+import { ModuleHooksService } from '../../common/modules/module-hooks.service';
+import { TransfersService } from '../inventory/transfers.service';
+import type { CatalogContext } from '../../common/records/record-context';
+import {
+  assertBranchAssignable,
+  assertCompanyAssignable,
+  companyFilter,
+  defaultRecordBranch,
+  defaultRecordCompany,
+  isVisible,
+  resolveCompanyScope,
+  type CompanyScope,
+  type Queryable,
+} from '../../common/records/record-scope';
+import type { CreateTransferDto } from '../inventory/dto/inventory.dto';
+import type {
+  CreateManufacturingOrderDto,
+  ListManufacturingOrdersQueryDto,
+  ProduceDto,
+  UpdateManufacturingOrderDto,
+} from './manufacturing.dto';
+
+type Row = Record<string, unknown>;
+
+const roundQty = (v: number, decimals = 4) => {
+  const f = 10 ** decimals;
+  return Math.round(v * f) / f;
+};
+
+@Injectable()
+export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly hooks: ModuleHooksService,
+    private readonly transfers: TransfersService,
+  ) {}
+
+  async list(ctx: CatalogContext, q: ListManufacturingOrdersQueryDto) {
+    const { conn, scope } = await this.open(ctx);
+    const params: unknown[] = [
+      q.search ? `%${q.search}%` : null,
+      q.state ?? null,
+      q.product_id ?? null,
+      q.priority ?? null,
+      q.date_from ?? null,
+      q.date_to ?? null,
+    ];
+    const where = [
+      '($1::text IS NULL OR mo.name ILIKE $1 OR p.name ILIKE $1 OR mo.origin ILIKE $1)',
+      '($2::text IS NULL OR mo.state = $2)',
+      '($3::uuid IS NULL OR mo.product_id = $3)',
+      '($4::text IS NULL OR mo.priority = $4)',
+      '($5::timestamptz IS NULL OR mo.date_planned >= $5)',
+      '($6::timestamptz IS NULL OR mo.date_planned <= $6)',
+    ];
+    const f = this.scopeFilter(scope, 'mo', params);
+    if (f) { params.push(f.param); where.push(f.sql); }
+    const limit = Math.min(q.limit ?? 100, 500);
+    const page = q.page ?? 1;
+    const w = `WHERE ${where.join(' AND ')}`;
+    const [{ total }] = await conn.query(
+      `SELECT count(*)::int AS total FROM mrp_manufacturing_orders mo JOIN products p ON p.id = mo.product_id ${w}`,
+      params,
+    );
+    const data = await conn.query(
+      `SELECT mo.*, p.name AS product_name, p.sku AS product_sku,
+              b.reference AS bom_reference
+         FROM mrp_manufacturing_orders mo
+         JOIN products p ON p.id = mo.product_id
+         LEFT JOIN mrp_boms b ON b.id = mo.bom_id
+         ${w}
+         ORDER BY mo.date_planned DESC NULLS LAST, mo.created_at DESC
+         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limit, (page - 1) * limit],
+    );
+    return { data, meta: { page, limit, total } };
+  }
+
+  async get(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const mo = await this.findVisible(conn, scope, id);
+    const [product] = await conn.query(`SELECT name, sku FROM products WHERE id = $1`, [mo.product_id]);
+    const consumeLines = await conn.query(
+      `SELECT cl.*, p.name AS product_name, p.sku AS product_sku
+         FROM mrp_consume_lines cl JOIN products p ON p.id = cl.product_id
+        WHERE cl.mo_id = $1 ORDER BY cl.created_at`,
+      [id],
+    );
+    const produceLines = await conn.query(
+      `SELECT pl.*, p.name AS product_name, p.sku AS product_sku
+         FROM mrp_produce_lines pl JOIN products p ON p.id = pl.product_id
+        WHERE pl.mo_id = $1 ORDER BY pl.created_at`,
+      [id],
+    );
+    const workOrders = await conn.query(
+      `SELECT wo.*, wc.name AS work_center_name
+         FROM mrp_work_orders wo JOIN mrp_work_centers wc ON wc.id = wo.work_center_id
+        WHERE wo.mo_id = $1 ORDER BY wo.sequence, wo.created_at`,
+      [id],
+    );
+    return {
+      ...mo,
+      product_name: product?.name,
+      product_sku: product?.sku,
+      consume_lines: consumeLines,
+      produce_lines: produceLines,
+      work_orders: workOrders,
+    };
+  }
+
+  async create(ctx: CatalogContext, dto: CreateManufacturingOrderDto) {
+    const { conn, scope } = await this.open(ctx);
+    const company = dto.company_id !== undefined ? dto.company_id : defaultRecordCompany(scope);
+    assertCompanyAssignable(scope, company);
+    const branch = dto.branch_id !== undefined ? dto.branch_id : defaultRecordBranch(scope);
+    assertBranchAssignable(scope, branch);
+
+    const [product] = await conn.query(
+      `SELECT id, name, company_id, branch_id FROM products WHERE id = $1`,
+      [dto.product_id],
+    );
+    if (!product || !isVisible(scope, product.company_id, product.branch_id)) {
+      throw new NotFoundException('Product not found');
+    }
+
+    if (dto.bom_id) {
+      const [bom] = await conn.query(
+        `SELECT id, product_id, active, company_id, branch_id FROM mrp_boms WHERE id = $1`,
+        [dto.bom_id],
+      );
+      if (!bom || !isVisible(scope, bom.company_id, bom.branch_id)) {
+        throw new NotFoundException('Bill of Materials not found');
+      }
+      if (!bom.active) throw new BadRequestException('That Bill of Materials is not active');
+      if (String(bom.product_id) !== String(dto.product_id)) {
+        throw new BadRequestException('The Bill of Materials does not belong to this product');
+      }
+    }
+
+    if (dto.lot_id) {
+      const [lot] = await conn.query(
+        `SELECT id, product_id, company_id, branch_id FROM inventory_lots WHERE id = $1`,
+        [dto.lot_id],
+      );
+      if (!lot || !isVisible(scope, lot.company_id, lot.branch_id)) {
+        throw new NotFoundException('Lot/serial not found');
+      }
+      if (String(lot.product_id) !== String(dto.product_id)) {
+        throw new BadRequestException('The lot does not belong to this product');
+      }
+    }
+
+    if (dto.location_src_id) {
+      const [loc] = await conn.query(
+        `SELECT id, company_id, branch_id FROM inventory_locations WHERE id = $1 AND is_active`,
+        [dto.location_src_id],
+      );
+      if (!loc || !isVisible(scope, loc.company_id, loc.branch_id)) {
+        throw new NotFoundException('Source location not found');
+      }
+    }
+    if (dto.location_dest_id) {
+      const [loc] = await conn.query(
+        `SELECT id, company_id, branch_id FROM inventory_locations WHERE id = $1 AND is_active`,
+        [dto.location_dest_id],
+      );
+      if (!loc || !isVisible(scope, loc.company_id, loc.branch_id)) {
+        throw new NotFoundException('Destination location not found');
+      }
+    }
+
+    const name = await this.nextMoNumber(conn, company);
+
+    const [mo] = await conn.query(
+      `INSERT INTO mrp_manufacturing_orders
+         (name, product_id, bom_id, quantity, uom_id, date_planned, date_deadline, priority,
+          origin, source_model, source_id, lot_id, location_src_id, location_dest_id, notes,
+          company_id, branch_id, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18)
+       RETURNING *`,
+      [
+        name, dto.product_id, dto.bom_id ?? null, dto.quantity,
+        dto.uom_id ?? null, dto.date_planned ?? null, dto.date_deadline ?? null,
+        dto.priority ?? 'normal', dto.origin ?? null, dto.source_model ?? null,
+        dto.source_id ?? null, dto.lot_id ?? null, dto.location_src_id ?? null,
+        dto.location_dest_id ?? null, dto.notes ?? null,
+        company ?? null, branch ?? null, ctx.user?.sub ?? null,
+      ],
+    );
+
+    if (dto.bom_id) {
+      await this.createConsumeLinesFromBom(conn, mo.id as string, dto.bom_id, dto.quantity, company, branch);
+    }
+
+    return this.get(ctx, mo.id as string);
+  }
+
+  async update(ctx: CatalogContext, id: string, dto: UpdateManufacturingOrderDto) {
+    const { conn, scope } = await this.open(ctx);
+    const mo = await this.findVisible(conn, scope, id);
+    if (mo.state !== 'draft') {
+      throw new BadRequestException('Only draft manufacturing orders can be edited');
+    }
+
+    const sets: string[] = [];
+    const params: unknown[] = [id];
+    const push = (col: string, val: unknown) => {
+      if (val === undefined) return;
+      params.push(val);
+      sets.push(`${col} = $${params.length}`);
+    };
+    push('quantity', dto.quantity);
+    push('uom_id', dto.uom_id);
+    push('date_planned', dto.date_planned);
+    push('date_deadline', dto.date_deadline);
+    push('priority', dto.priority);
+    push('origin', dto.origin);
+    push('lot_id', dto.lot_id);
+    push('location_src_id', dto.location_src_id);
+    push('location_dest_id', dto.location_dest_id);
+    push('notes', dto.notes);
+    if (!sets.length) return this.get(ctx, id);
+    params.push(ctx.user?.sub ?? null);
+    sets.push(`updated_by = $${params.length}`);
+    sets.push('updated_at = now()');
+    await conn.query(`UPDATE mrp_manufacturing_orders SET ${sets.join(', ')} WHERE id = $1`, params);
+    return this.get(ctx, id);
+  }
+
+  async confirm(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    await this.findVisible(conn, scope, id);
+    const [updated] = await conn.query(
+      `UPDATE mrp_manufacturing_orders SET state = 'confirmed', updated_by = $2, updated_at = now()
+       WHERE id = $1 AND state = 'draft' RETURNING id`,
+      [id, ctx.user?.sub ?? null],
+    );
+    if (!updated) throw new BadRequestException('Only draft orders can be confirmed, or the order was modified concurrently');
+    await this.hooks.notify('manufacturing.order.confirmed', { orderId: id, tenantId: ctx.tenantId });
+    return this.get(ctx, id);
+  }
+
+  async start(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const mo = await this.findVisible(conn, scope, id);
+    const [updated] = await conn.query(
+      `UPDATE mrp_manufacturing_orders SET state = 'progress', date_start = now(), updated_by = $2, updated_at = now()
+       WHERE id = $1 AND state = 'confirmed' RETURNING id`,
+      [id, ctx.user?.sub ?? null],
+    );
+    if (!updated) throw new BadRequestException('Only confirmed orders can be started, or the order was modified concurrently');
+
+    if (mo.bom_id) {
+      const settings = await this.settingsFor(conn, mo.company_id as string | null);
+      if (settings.auto_create_work_orders) {
+        await this.createWorkOrdersFromBom(conn, id, mo.bom_id as string, Number(mo.quantity), mo.company_id as string | null, mo.branch_id as string | null);
+      }
+    }
+
+    return this.get(ctx, id);
+  }
+
+  async produce(ctx: CatalogContext, id: string, dto: ProduceDto) {
+    if (dto.quantity <= 0) throw new BadRequestException('Production quantity must be positive');
+
+    const { conn, scope } = await this.open(ctx);
+
+    const hookPayload = await conn.transaction(async (tx: Queryable) => {
+      const [mo] = await tx.query(
+        `SELECT * FROM mrp_manufacturing_orders WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      if (!mo || !isVisible(scope, mo.company_id as string | null, mo.branch_id as string | null)) {
+        throw new NotFoundException('That manufacturing order was not found');
+      }
+      if (mo.state !== 'progress' && mo.state !== 'confirmed') {
+        throw new BadRequestException('Order must be in progress or confirmed to record production');
+      }
+
+      const settings = await this.settingsFor(tx, mo.company_id as string | null);
+      const newProduced = Number(mo.quantity_produced) + dto.quantity;
+      if (!settings.allow_overproduction && newProduced > Number(mo.quantity)) {
+        throw new BadRequestException(
+          'Production exceeds the planned quantity. Enable overproduction in settings or reduce the quantity.',
+        );
+      }
+
+      if (mo.state === 'confirmed') {
+        const [moved] = await tx.query(
+          `UPDATE mrp_manufacturing_orders SET state = 'progress', date_start = COALESCE(date_start, now()), updated_at = now()
+           WHERE id = $1 AND state = 'confirmed' RETURNING id`,
+          [id],
+        );
+        if (!moved) throw new BadRequestException('Order was modified concurrently');
+      }
+
+      const [produceLine] = await tx.query(
+        `INSERT INTO mrp_produce_lines (mo_id, product_id, quantity, uom_id, lot_id, company_id, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [id, mo.product_id, dto.quantity, mo.uom_id ?? null, dto.lot_id ?? null, mo.company_id ?? null, mo.branch_id ?? null],
+      );
+
+      const ratio = dto.quantity / Math.max(Number(mo.quantity), 1);
+      const consumeLines: Row[] = await tx.query(
+        `SELECT id, product_id, quantity_planned, quantity_consumed, cost_per_unit, uom_id
+           FROM mrp_consume_lines WHERE mo_id = $1 AND state <> 'done' FOR UPDATE`,
+        [id],
+      );
+
+      let materialCostCents = 0;
+      for (const cl of consumeLines) {
+        const portion = roundQty(Number(cl.quantity_planned) * ratio);
+        const newConsumed = roundQty(Number(cl.quantity_consumed) + portion);
+        const cost = await this.componentCost(tx, cl.product_id as string, mo.company_id as string | null);
+        materialCostCents += Math.round(portion * cost * 100);
+        await tx.query(
+          `UPDATE mrp_consume_lines SET quantity_consumed = $2, cost_per_unit = $3, updated_at = now() WHERE id = $1`,
+          [cl.id, newConsumed, cost],
+        );
+      }
+
+      await tx.query(
+        `UPDATE mrp_manufacturing_orders SET quantity_produced = $2, updated_by = $3, updated_at = now() WHERE id = $1`,
+        [id, newProduced, ctx.user?.sub ?? null],
+      );
+
+      const totalLabour = await this.labourCost(tx, id);
+      const labourThisStep = newProduced > 0 ? totalLabour * (dto.quantity / newProduced) : 0;
+      const unitCost = roundQty((materialCostCents / 100 + labourThisStep) / dto.quantity, 2);
+
+      const { consumeTransferId, produceTransferId } =
+        await this.moveStock(ctx, tx, mo, dto.quantity, consumeLines, ratio, unitCost);
+
+      await tx.query(
+        `UPDATE mrp_produce_lines SET transfer_id = $2 WHERE id = $1`,
+        [produceLine.id, produceTransferId],
+      );
+      if (consumeTransferId) {
+        await tx.query(
+          `UPDATE mrp_consume_lines SET transfer_id = $2, updated_at = now() WHERE mo_id = $1 AND transfer_id IS NULL AND state <> 'done'`,
+          [id, consumeTransferId],
+        );
+      }
+
+      return { orderId: id, tenantId: ctx.tenantId, quantity: dto.quantity };
+    });
+
+    await this.hooks.notify('manufacturing.order.produced', hookPayload);
+    return this.get(ctx, id);
+  }
+
+  async markDone(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+
+    const hookPayload = await conn.transaction(async (tx: Queryable) => {
+      const [mo] = await tx.query(
+        `SELECT * FROM mrp_manufacturing_orders WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      if (!mo || !isVisible(scope, mo.company_id as string | null, mo.branch_id as string | null)) {
+        throw new NotFoundException('That manufacturing order was not found');
+      }
+      if (mo.state !== 'progress') {
+        throw new BadRequestException('Only in-progress orders can be marked done');
+      }
+      if (Number(mo.quantity_produced) < Number(mo.quantity)) {
+        throw new BadRequestException(
+          `Produced ${mo.quantity_produced} of ${mo.quantity}; record more production or reduce the planned quantity first`,
+        );
+      }
+
+      await tx.query(
+        `UPDATE mrp_consume_lines SET state = 'done', quantity_consumed = quantity_planned, updated_at = now() WHERE mo_id = $1 AND state <> 'done'`,
+        [id],
+      );
+      await tx.query(
+        `UPDATE mrp_work_orders SET state = 'done', date_finished = COALESCE(date_finished, now()), updated_at = now() WHERE mo_id = $1 AND state NOT IN ('done', 'cancelled')`,
+        [id],
+      );
+      const [updated] = await tx.query(
+        `UPDATE mrp_manufacturing_orders SET state = 'done', date_finished = now(), updated_by = $2, updated_at = now()
+         WHERE id = $1 AND state = 'progress' RETURNING id`,
+        [id, ctx.user?.sub ?? null],
+      );
+      if (!updated) throw new BadRequestException('Order was modified concurrently');
+
+      return { orderId: id, tenantId: ctx.tenantId };
+    });
+
+    await this.hooks.notify('manufacturing.order.done', hookPayload);
+    return this.get(ctx, id);
+  }
+
+  async cancel(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+
+    const hookPayload = await conn.transaction(async (tx: Queryable) => {
+      const [mo] = await tx.query(
+        `SELECT * FROM mrp_manufacturing_orders WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      if (!mo || !isVisible(scope, mo.company_id as string | null, mo.branch_id as string | null)) {
+        throw new NotFoundException('That manufacturing order was not found');
+      }
+      const [updated] = await tx.query(
+        `UPDATE mrp_manufacturing_orders SET state = 'cancelled', updated_by = $2, updated_at = now()
+         WHERE id = $1 AND state NOT IN ('done', 'cancelled') RETURNING id`,
+        [id, ctx.user?.sub ?? null],
+      );
+      if (!updated) throw new BadRequestException('Completed or already-cancelled orders cannot be cancelled, or the order was modified concurrently');
+
+      await tx.query(
+        `UPDATE mrp_work_orders SET state = 'cancelled', updated_at = now() WHERE mo_id = $1 AND state NOT IN ('done', 'cancelled')`,
+        [id],
+      );
+
+      return { orderId: id, tenantId: ctx.tenantId };
+    });
+
+    await this.hooks.notify('manufacturing.order.cancelled', hookPayload);
+    return this.get(ctx, id);
+  }
+
+  async delete(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const mo = await this.findVisible(conn, scope, id);
+    if (mo.state !== 'draft' && mo.state !== 'cancelled') {
+      throw new BadRequestException('Only draft or cancelled orders can be deleted');
+    }
+    await conn.query(`DELETE FROM mrp_manufacturing_orders WHERE id = $1`, [id]);
+    return { success: true };
+  }
+
+  // ── Stock integration ───────────────────────────────────────────────────
+
+  private async moveStock(
+    ctx: CatalogContext, conn: Queryable, mo: Row,
+    producedQty: number, consumeLines: Row[], ratio: number, unitCost: number,
+  ): Promise<{ consumeTransferId?: string; produceTransferId: string }> {
+    const warehouseId = await this.resolveWarehouse(conn, mo);
+    if (!warehouseId) {
+      throw new BadRequestException(`MO ${mo.name}: no warehouse found; set a source or destination location`);
+    }
+
+    const productionLoc = await this.productionLocation(conn, warehouseId);
+    const stockLoc = await this.stockLocation(conn, warehouseId);
+    if (!productionLoc || !stockLoc) {
+      throw new BadRequestException(`MO ${mo.name}: warehouse is missing stock or production locations`);
+    }
+
+    const consumptionMoves = consumeLines
+      .map((cl) => {
+        const portion = roundQty(Number(cl.quantity_planned) * ratio);
+        return {
+          product_id: cl.product_id as string,
+          quantity: portion,
+          from_location_id: (mo.location_src_id as string | null) ?? stockLoc,
+          to_location_id: productionLoc,
+          move_type: 'consumption' as const,
+        };
+      })
+      .filter((m) => m.quantity > 0);
+
+    let consumeTransferId: string | undefined;
+    if (consumptionMoves.length) {
+      const consumeTransfer = await this.transfers.create(ctx, {
+        transfer_type: 'internal',
+        origin: `${mo.name} consumption`,
+        from_warehouse_id: warehouseId,
+        to_warehouse_id: warehouseId,
+        moves: consumptionMoves,
+        company_id: (mo.company_id as string | null) ?? undefined,
+        branch_id: (mo.branch_id as string | null) ?? undefined,
+      } as CreateTransferDto);
+      consumeTransferId = String((consumeTransfer as Row).id);
+      await this.transfers.validate(ctx, consumeTransferId);
+    }
+
+    const productionTransfer = await this.transfers.create(ctx, {
+      transfer_type: 'internal',
+      origin: `${mo.name} production`,
+      from_warehouse_id: warehouseId,
+      to_warehouse_id: warehouseId,
+      moves: [{
+        product_id: mo.product_id as string,
+        quantity: producedQty,
+        from_location_id: productionLoc,
+        to_location_id: (mo.location_dest_id as string | null) ?? stockLoc,
+        lot_id: (mo.lot_id as string | null) ?? undefined,
+        unit_cost: unitCost,
+        move_type: 'production' as const,
+      }],
+      company_id: (mo.company_id as string | null) ?? undefined,
+      branch_id: (mo.branch_id as string | null) ?? undefined,
+    } as CreateTransferDto);
+    const produceTransferId = String((productionTransfer as Row).id);
+    await this.transfers.validate(ctx, produceTransferId);
+
+    return { consumeTransferId, produceTransferId };
+  }
+
+  private async resolveWarehouse(conn: Queryable, mo: Row): Promise<string | null> {
+    if (mo.location_src_id) {
+      const [loc] = await conn.query(`SELECT warehouse_id FROM inventory_locations WHERE id = $1`, [mo.location_src_id]);
+      if (loc?.warehouse_id) return String(loc.warehouse_id);
+    }
+    if (mo.location_dest_id) {
+      const [loc] = await conn.query(`SELECT warehouse_id FROM inventory_locations WHERE id = $1`, [mo.location_dest_id]);
+      if (loc?.warehouse_id) return String(loc.warehouse_id);
+    }
+    const [wh] = await conn.query(
+      `SELECT id FROM inventory_warehouses WHERE is_active
+         AND ($1::uuid IS NULL OR company_id IS NOT DISTINCT FROM $1)
+       ORDER BY created_at LIMIT 1`,
+      [mo.company_id ?? null],
+    );
+    return wh ? String(wh.id) : null;
+  }
+
+  private async productionLocation(conn: Queryable, warehouseId: string): Promise<string | null> {
+    const [found] = await conn.query(
+      `SELECT id FROM inventory_locations WHERE warehouse_id = $1 AND usage = 'production' AND is_active ORDER BY created_at LIMIT 1`,
+      [warehouseId],
+    );
+    if (found) return String(found.id);
+    const [wh] = await conn.query(`SELECT id, code, name, view_location_id, company_id, branch_id FROM inventory_warehouses WHERE id = $1`, [warehouseId]);
+    if (!wh) return null;
+    const [created] = await conn.query(
+      `INSERT INTO inventory_locations (warehouse_id, parent_id, code, name, usage, company_id, branch_id)
+       VALUES ($1, $2, $3, $4, 'production', $5, $6)
+       ON CONFLICT DO NOTHING RETURNING id`,
+      [warehouseId, wh.view_location_id ?? null, `${wh.code}/PROD`, `${wh.name} production`, wh.company_id ?? null, wh.branch_id ?? null],
+    );
+    if (created) return String(created.id);
+    const [again] = await conn.query(`SELECT id FROM inventory_locations WHERE warehouse_id = $1 AND usage = 'production' LIMIT 1`, [warehouseId]);
+    return again ? String(again.id) : null;
+  }
+
+  private async stockLocation(conn: Queryable, warehouseId: string): Promise<string | null> {
+    const [found] = await conn.query(
+      `SELECT stock_location_id FROM inventory_warehouses WHERE id = $1`,
+      [warehouseId],
+    );
+    return found?.stock_location_id ? String(found.stock_location_id) : null;
+  }
+
+  private async componentCost(conn: Queryable, productId: string, companyId: string | null): Promise<number> {
+    const [p] = await conn.query(`SELECT cost_price FROM products WHERE id = $1`, [productId]);
+    return Number(p?.cost_price ?? 0);
+  }
+
+  private async labourCost(conn: Queryable, moId: string): Promise<number> {
+    const [row] = await conn.query(
+      `SELECT COALESCE(SUM((wo.duration_actual / 60.0) * wc.costs_per_hour), 0) AS total
+         FROM mrp_work_orders wo
+         JOIN mrp_work_centers wc ON wc.id = wo.work_center_id
+        WHERE wo.mo_id = $1 AND wo.state = 'done'`,
+      [moId],
+    );
+    return Number(row?.total ?? 0);
+  }
+
+  // ── BoM expansion ─────────────────────────────────────────────────────
+
+  private async createConsumeLinesFromBom(
+    conn: Queryable, moId: string, bomId: string, moQuantity: number,
+    companyId: string | null, branchId: string | null,
+  ) {
+    const lines = await conn.query(
+      `SELECT * FROM mrp_bom_lines WHERE bom_id = $1 AND line_type = 'component' ORDER BY sequence`,
+      [bomId],
+    );
+    const [bom] = await conn.query(`SELECT quantity FROM mrp_boms WHERE id = $1`, [bomId]);
+    const bomQty = Number(bom?.quantity ?? 1);
+    const ratio = moQuantity / bomQty;
+
+    for (const line of lines as Row[]) {
+      const planned = Number(line.quantity) * ratio * (1 + Number(line.scrap_rate ?? 0) / 100);
+      await conn.query(
+        `INSERT INTO mrp_consume_lines
+           (mo_id, product_id, bom_line_id, quantity_planned, uom_id, company_id, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [moId, line.product_id, line.id, planned, line.uom_id ?? null, companyId, branchId],
+      );
+    }
+  }
+
+  private async createWorkOrdersFromBom(
+    conn: Queryable, moId: string, bomId: string, moQuantity: number,
+    companyId: string | null, branchId: string | null,
+  ) {
+    const existing = await conn.query(
+      `SELECT count(*)::int AS n FROM mrp_work_orders WHERE mo_id = $1`,
+      [moId],
+    );
+    if (Number((existing as Row[])[0]?.n ?? 0) > 0) return;
+
+    const operations = await conn.query(
+      `SELECT * FROM mrp_bom_operations WHERE bom_id = $1 ORDER BY sequence`,
+      [bomId],
+    );
+    for (const op of operations as Row[]) {
+      const expected = Number(op.duration ?? 0) + Number(op.duration_per_unit ?? 0) * moQuantity;
+      await conn.query(
+        `INSERT INTO mrp_work_orders
+           (mo_id, operation_id, work_center_id, name, sequence, state, duration_expected, company_id, branch_id)
+         VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, $8)`,
+        [moId, op.id, op.work_center_id, op.name, op.sequence, expected, companyId, branchId],
+      );
+    }
+  }
+
+  // ── Atomic numbering ──────────────────────────────────────────────────
+
+  private async nextMoNumber(conn: Queryable, companyId: string | null): Promise<string> {
+    const settings = await this.settingsFor(conn, companyId);
+    const prefix = String(settings.mo_numbering_prefix ?? 'MO');
+    const [row] = await conn.query(
+      `UPDATE mrp_settings SET next_mo_number = next_mo_number + 1, updated_at = now()
+       WHERE company_id IS NOT DISTINCT FROM $1
+       RETURNING next_mo_number - 1 AS n`,
+      [companyId],
+    );
+    if (row) return `${prefix}${String(Number(row.n)).padStart(5, '0')}`;
+    await conn.query(
+      `INSERT INTO mrp_settings (company_id, next_mo_number) VALUES ($1, 2)
+       ON CONFLICT DO NOTHING`,
+      [companyId],
+    );
+    const [s] = await conn.query(
+      `UPDATE mrp_settings SET next_mo_number = next_mo_number + 1, updated_at = now()
+       WHERE company_id IS NOT DISTINCT FROM $1
+       RETURNING next_mo_number - 1 AS n`,
+      [companyId],
+    );
+    return `${prefix}${String(Number(s?.n ?? 1)).padStart(5, '0')}`;
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────
+
+  private async settingsFor(conn: Queryable, companyId: string | null): Promise<Row> {
+    if (companyId) {
+      const [s] = await conn.query(`SELECT * FROM mrp_settings WHERE company_id = $1 LIMIT 1`, [companyId]);
+      if (s) return s;
+    }
+    const [s] = await conn.query(`SELECT * FROM mrp_settings WHERE company_id IS NULL LIMIT 1`);
+    return s ?? {
+      auto_reserve_materials: true, auto_create_work_orders: true,
+      mo_numbering_prefix: 'MO', next_mo_number: 1,
+      allow_overproduction: false,
+    };
+  }
+
+  private async open(ctx: CatalogContext) {
+    const conn = await this.db.getTenantConnectionById(ctx.tenantId);
+    const scope = await resolveCompanyScope(conn, ctx.user, ctx.companyHeader, ctx.branchHeader);
+    return { conn, scope };
+  }
+
+  private async findVisible(conn: Queryable, scope: CompanyScope, id: string): Promise<Row> {
+    const [row] = await conn.query(`SELECT * FROM mrp_manufacturing_orders WHERE id = $1`, [id]);
+    if (!row || !isVisible(scope, row.company_id as string | null, row.branch_id as string | null)) {
+      throw new NotFoundException('That manufacturing order was not found');
+    }
+    return row;
+  }
+
+  private scopeFilter(scope: CompanyScope, alias: string, params: unknown[]): { sql: string; param: string[] } | null {
+    const f = companyFilter(scope, alias, params.length + 1);
+    return f ? { sql: f.sql, param: f.param } : null;
+  }
+}

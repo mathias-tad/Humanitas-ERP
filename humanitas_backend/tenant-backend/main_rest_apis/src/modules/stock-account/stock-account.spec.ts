@@ -22,7 +22,8 @@ describe('Stock accounting rules', () => {
     expect(counterpartOf({ from_usage: 'internal', to_usage: 'customer', transfer_type: null, move_type: 'delivery' })).toBe('cogs');
     expect(counterpartOf({ from_usage: 'internal', to_usage: 'scrap', transfer_type: null, move_type: 'scrap' })).toBe('stock_adjustment');
     expect(counterpartOf({ from_usage: 'inventory', to_usage: 'internal', transfer_type: null, move_type: 'adjustment' })).toBe('stock_adjustment');
-    expect(counterpartOf({ from_usage: 'internal', to_usage: 'production', transfer_type: null, move_type: 'consumption' })).toBe('stock_adjustment');
+    expect(counterpartOf({ from_usage: 'internal', to_usage: 'production', transfer_type: null, move_type: 'consumption' })).toBe('wip');
+    expect(counterpartOf({ from_usage: 'production', to_usage: 'internal', transfer_type: null, move_type: 'production' })).toBe('wip');
     // Inside the stock (and transit, the goods keep their value on the road): nothing to post.
     expect(counterpartOf({ from_usage: 'internal', to_usage: 'internal', transfer_type: 'internal', move_type: 'internal' })).toBeNull();
     expect(counterpartOf({ from_usage: 'internal', to_usage: 'transit', transfer_type: 'internal', move_type: 'internal' })).toBeNull();
@@ -42,6 +43,13 @@ describe('Stock accounting rules', () => {
     // A loss on a count or scrap is an expense; a gain the other way.
     expect(net(moveLines(-20, 'stock_adjustment', S, 'Count', null), 'stock_adjustment')).toBe(20);
     expect(net(moveLines(15, 'stock_adjustment', S, 'Count', null), 'stock_adjustment')).toBe(-15);
+    // Manufacturing: components out to production debit WIP; finished goods in credit WIP.
+    const componentsOut = moveLines('-500', 'wip', S, 'MO00001 consumption', null);
+    expect(net(componentsOut, 'wip')).toBe(500);
+    expect(net(componentsOut, 'stock_valuation')).toBe(-500);
+    const finishedIn = moveLines('750', 'wip', S, 'MO00001 production', null);
+    expect(net(finishedIn, 'stock_valuation')).toBe(750);
+    expect(net(finishedIn, 'wip')).toBe(-750);
   });
 
   it('moves a standard-cost price difference out of goods received not yet billed', () => {
@@ -80,7 +88,7 @@ describe('Stock accounting rules', () => {
 
   it('the chart template has the inventory accounts, the STJ journal and their defaults', () => {
     const codes = new Set(ET_CHART.map((a) => a.code));
-    for (const k of ['stock_valuation', 'stock_input', 'cogs', 'stock_adjustment', 'price_difference'] as const) {
+    for (const k of ['stock_valuation', 'stock_input', 'cogs', 'stock_adjustment', 'price_difference', 'wip', 'production_cost_absorbed', 'production_variance'] as const) {
       expect(codes.has(DEFAULT_ACCOUNT_KEYS[k])).toBe(true);
     }
     expect(ET_JOURNALS.find((j) => j.code === 'STJ')?.account).toBe('1200');

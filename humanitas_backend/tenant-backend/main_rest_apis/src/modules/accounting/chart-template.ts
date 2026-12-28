@@ -23,6 +23,7 @@ export const ET_CHART: TemplateAccount[] = [
   { code: '1150', name: 'VAT withheld by customers', type: 'asset_current' },
   { code: '1160', name: 'Income tax withheld by customers', type: 'asset_current' },
   { code: '1200', name: 'Inventory', type: 'asset_current' },
+  { code: '1210', name: 'Work-in-process', type: 'asset_current' },
   { code: '1300', name: 'VAT receivable (input VAT)', type: 'asset_current' },
   { code: '1400', name: 'Prepayments and advances to suppliers', type: 'asset_prepayments' },
   { code: '1500', name: 'Property, plant and equipment', type: 'asset_fixed' },
@@ -56,6 +57,8 @@ export const ET_CHART: TemplateAccount[] = [
   // Cost of revenue and expenses
   { code: '5100', name: 'Cost of goods sold', type: 'expense_direct_cost' },
   { code: '5150', name: 'Inventory adjustments and scrap', type: 'expense_direct_cost' },
+  { code: '5170', name: 'Production cost absorbed', type: 'expense_direct_cost' },
+  { code: '5180', name: 'Production variance', type: 'expense_direct_cost' },
   { code: '5160', name: 'Purchase price differences', type: 'expense_direct_cost' },
   { code: '6100', name: 'Purchases and general expenses', type: 'expense' },
   { code: '6200', name: 'Salaries and wages', type: 'expense' },
@@ -97,6 +100,10 @@ export const DEFAULT_ACCOUNT_KEYS = {
   cogs: '5100',
   stock_adjustment: '5150',
   price_difference: '5160',
+  // Manufacturing (MRP): work-in-process and production cost absorption.
+  wip: '1210',
+  production_cost_absorbed: '5170',
+  production_variance: '5180',
   // Fixed assets: what a disposal gains or loses against the book value.
   asset_gain: '4910',
   asset_loss: '6910',

@@ -36,7 +36,8 @@ import {
     Store,
     Receipt,
     Truck,
-    Sprout
+    Sprout,
+    Factory
 } from "lucide-react";
 import { Boxes as FeatureBoxesIcon, Command as FeatureCommandIcon } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -52,6 +53,7 @@ const FEATURE_ICON_MAP: Record<string, string> = {
     sales_crm: "sales",
     pos: "pos",
     fleet: "fleet",
+    manufacturing: "manufacturing",
     voip: "voip",
     agriculture: "agriculture",
     biometrics: "hrms",
@@ -344,6 +346,27 @@ export default function FeaturesPage() {
                 "Click-to-call on phone numbers in Contacts & CRM Leads via the phone.actions slot; every call lands on the matched record's Activity Timeline",
                 "Mobile Phone Companion mode (opt-in): log cellular calls, native dialer click-to-call, and offline-safe queue upload",
                 "Contact center queue board, live agent states (Available, Busy, Wrap-up, Offline) over WebSocket, scheduled callbacks, encrypted call recordings with retention cleanup, and CSV reports"
+            ]
+        },
+        {
+            id: "manufacturing",
+            group: "erp",
+            title: "Manufacturing (MRP), Quality & Plant Maintenance",
+            badge: "Manufacturing Module",
+            badgeColor: "bg-orange-500/10 text-orange-600 border-orange-500/20",
+            icon: <Factory className="w-8 h-8 text-orange-600" />,
+            description: "World-class discrete, process and batch manufacturing built for Ethiopian plants: agro-processing, food and beverage, pharmaceuticals, textile, leather, cement, plastics, metal works and assembly.",
+            features: [
+                "Multi-level Bills of Materials with components, by-products, scrap factors and yield; normal, kit and phantom BoM types; operations/routing with work centers",
+                "Manufacturing Orders with full lifecycle: Draft, Confirmed, In Progress, Done; partial production, split and backorders",
+                "Work Orders per operation at each work center with start/pause/finish, time tracking and operator logging",
+                "Shop-floor view for tablet/kiosk with barcode scanning for lot/serial capture during consumption and production",
+                "Quality Control points (pass/fail, measurement with tolerances, photo checks) that block finishing until passed",
+                "MRP planning run: net requirements, planned manufacturing orders and planned purchases with lead times",
+                "Scrap recording with reasons and unbuild/disassembly orders to recover components",
+                "Cost roll-up through the Python calculation engine: materials, labor, overhead per work center",
+                "Production vs plan reports, yield/scrap analysis, cost variance per product, WIP valuation, OEE tracking",
+                "Notifications: order ready, production completed, quality check failed, material shortage, work order assignment"
             ]
         },
         {

@@ -81,6 +81,9 @@ import { PosModule } from './modules/pos/pos.module';
 import { PosInvoicingModule } from './modules/pos-invoicing/pos-invoicing.module';
 import { PosStockModule } from './modules/pos-stock/pos-stock.module';
 import { VoipModule } from './modules/voip/voip.module';
+import { ManufacturingModule } from './modules/manufacturing/manufacturing.module';
+import { MrpAccountModule } from './modules/mrp-account/mrp-account.module';
+import { MrpPurchaseModule } from './modules/mrp-purchase/mrp-purchase.module';
 import { ModuleSubscriptionGuard } from './modules/auth/guards/module-subscription.guard';
 import * as dns from 'dns';
 
@@ -245,6 +248,12 @@ dns.setDefaultResultOrder('ipv4first');
     PosStockModule,
     // VoIP & Contact Center: SIP/WebRTC, Twilio, Africa's Talking, Phone Companion, queues & analytics (featureslist §32)
     VoipModule,
+    // Manufacturing (MRP): BoMs, manufacturing orders, work centers, quality control (featureslist)
+    ManufacturingModule,
+    // Manufacturing <-> Accounting bridge: MO completion posts journal entries (featureslist §28)
+    MrpAccountModule,
+    // Manufacturing <-> Purchasing bridge: MO confirmation checks material availability (featureslist §28)
+    MrpPurchaseModule,
   ],
   providers: [
     // Activate ThrottlerGuard globally — every route gets rate limiting automatically.

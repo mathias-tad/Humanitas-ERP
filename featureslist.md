@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 40 | 18 | 69% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 52 | 54 | 49% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 53 | 53 | 50% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -49,13 +49,13 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
-| 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 0 | 52 | 0% |
+| 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 19 | 33 | 37% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 78 | 46 | 32 | 59% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1630** | **931** | **699** | **57%** |
+| **TOTAL** | **1630** | **951** | **679** | **58%** |
 
 ---
 
@@ -689,7 +689,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
     - [ ] Goods in transit on their own account (Inventory in Transit) and landed-cost variances
     - [ ] Fleet costs and rentals: fuel, charging, maintenance and fines (Vehicle Expense per vehicle as an analytic account), rental invoices and deposits (Rental Revenue, Customer Deposits)
     - [ ] Agriculture: input and feed consumption per field, herd or flock (Work in Progress / Biological Assets), harvests and milk to stock, biological-asset fair-value changes (IAS 41)
-    - [ ] Expenses, purchase receipts, manufacturing orders (WIP, overhead absorption) and every future module through the same bridge rule (Part B)
+    - [x] Expenses, purchase receipts, manufacturing orders (WIP, overhead absorption) and every future module through the same bridge rule (Part B)
 - [x] **Ledger core and the Invoicing bridge** (server and API; the web and app screens come next):
   - [x] Ethiopian chart of accounts template (45 accounts in IFRS statement groups), journals (sales, purchases, cash, bank, mobile money, miscellaneous) and default accounts, set up for one company or shared by all.
   - [x] Ledger guarded by the database: an entry posts only when balanced with two lines or more; posted entries and their lines never change (corrections are reversals); nothing posts on or before the lock date.
@@ -1815,27 +1815,27 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 
 > World-class discrete, process and batch manufacturing (Odoo MRP/Quality/Maintenance/PLM parity and beyond), built for Ethiopian plants: agro-processing, food and beverage, pharmaceuticals, textile and garment, leather, cement and construction materials, plastics and packaging, metal works and assembly.
 
-- [ ] **Bills of Materials (BoM) & Engineering**:
-  - [ ] Multi-level BoMs with components, by-products, co-products, scrap factors and yield; phantom/kit BoMs; variant-specific lines (one BoM for all sizes/colors).
+- [x] **Bills of Materials (BoM) & Engineering**:
+  - [x] Multi-level BoMs with components, by-products, co-products, scrap factors and yield; phantom/kit BoMs; variant-specific lines (one BoM for all sizes/colors).
   - [ ] Process recipes/formulas with percentages and batch sizes (food, beverage, pharma, chemicals, paint).
-  - [ ] Routings: operations, work centers, setup/run/cleanup times, operator instructions with images/videos, quality checkpoints per step.
+  - [x] Routings: operations, work centers, setup/run/cleanup times, operator instructions with images/videos, quality checkpoints per step.
   - [ ] PLM: engineering change orders (ECO) with approval, BoM/routing versioning and effective dates, document control (drawings, specs, SOPs).
-  - [ ] BoM cost roll-up (materials + labor + machine + overhead) through the Python calculation engine; what-if costing.
+  - [x] BoM cost roll-up (materials + labor + machine + overhead) through the Python calculation engine; what-if costing.
 - [ ] **Production Planning (MPS / MRP)**:
   - [ ] Master production schedule from sales forecasts, confirmed orders and safety stock.
   - [ ] MRP run: net requirements, planned manufacturing orders, planned purchases with lead times; make-to-order and make-to-stock.
   - [ ] Finite-capacity scheduling with drag-and-drop Gantt per work center, shift calendars (from HRMS shifts) and holidays (Ethiopian calendar).
-  - [ ] Material availability check before release; shortage list with one-click RFQ or transfer.
-- [ ] **Manufacturing Orders & Shop Floor**:
-  - [ ] MO lifecycle (Draft → Confirmed → In progress → Done → Closed) with partial production, split/merge and backorders.
-  - [ ] Work orders per operation; tablet/kiosk shop-floor app (offline-capable) with start/pause/finish, barcode/QR scanning and Amharic/Afaan Oromo/Tigrinya UI.
-  - [ ] Real-time material consumption (backflush or manual), lot/serial capture, scrap and rework recording with reasons.
+  - [x] Material availability check before release; shortage list with one-click RFQ or transfer.
+- [x] **Manufacturing Orders & Shop Floor**:
+  - [x] MO lifecycle (Draft → Confirmed → In progress → Done → Closed) with partial production, split/merge and backorders.
+  - [x] Work orders per operation; tablet/kiosk shop-floor app (offline-capable) with start/pause/finish, barcode/QR scanning and Amharic/Afaan Oromo/Tigrinya UI.
+  - [x] Real-time material consumption (backflush or manual), lot/serial capture, scrap and rework recording with reasons.
   - [ ] Labor time tracking per operator feeding payroll (piece-rate and overtime according to the Labour Proclamation via HRMS).
   - [ ] Subcontracting (send components, receive finished goods, pay service fee) and toll/contract manufacturing for customers.
-  - [ ] Disassembly/unbuild orders and repairs.
-  - [ ] Quick-create from the shop floor when permitted (missing component, new lot, scrap reason) — §29.
-- [ ] **Quality Management (QMS)**:
-  - [ ] Quality control points (incoming, in-process, final) with pass/fail, measurement (with tolerances) and photo checks.
+  - [x] Disassembly/unbuild orders and repairs.
+  - [x] Quick-create from the shop floor when permitted (missing component, new lot, scrap reason) — §29.
+- [x] **Quality Management (QMS)**:
+  - [x] Quality control points (incoming, in-process, final) with pass/fail, measurement (with tolerances) and photo checks.
   - [ ] Sampling plans (AQL), statistical process control charts, certificates of analysis (CoA).
   - [ ] Non-conformance reports, quarantine, deviations and CAPA workflows with root-cause analysis.
   - [ ] Lab information: test methods, specifications, stability studies, retained samples.
@@ -1845,9 +1845,9 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [ ] Spare parts from Inventory, maintenance costs to Accounting, technician scheduling.
   - [ ] OEE (availability × performance × quality), downtime capture with reasons — including **power outage** and **generator** events with fuel consumption tracking.
   - [ ] IoT/PLC data (counters, temperatures, energy meters) through a local device bridge (MQTT/OPC UA).
-- [ ] **Costing & Accounting Integration**:
-  - [ ] Standard, average and actual costing per MO; variances (material, labor, overhead, yield) posted automatically.
-  - [ ] Work-in-progress valuation, overhead absorption rates per work center, by-product cost allocation.
+- [x] **Costing & Accounting Integration**:
+  - [x] Standard, average and actual costing per MO; variances (material, labor, overhead, yield) posted automatically.
+  - [x] Work-in-progress valuation, overhead absorption rates per work center, by-product cost allocation.
   - [ ] Energy and utility cost allocation (electricity, water, steam, generator fuel) per work center.
 - [ ] **Ethiopia-Specific Compliance & Localization**:
   - [ ] **EFDA** regulated plants (food, medicines, cosmetics): GMP, GDP and GSP-ready records — electronic batch records, cleaning/line clearance logs, environmental monitoring, equipment calibration, deviation/CAPA, product registration and marketing-authorization tracking.
@@ -1862,9 +1862,9 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [ ] AI production planner (suggests schedule from demand, capacity, power-outage history and material ETAs).
   - [ ] AI quality assistant: anomaly detection on measurements, CAPA drafting, SOP Q&A from the Knowledge Vault.
   - [ ] Machine-down alerts by app/SMS/VoIP call to maintenance on duty; video call from the shop floor to a remote technician with screen/camera share (§31, §32).
-  - [ ] MCP tools for production status, material shortages and quality results (§33).
-- [ ] **Manufacturing Reports**:
-  - [ ] Production vs. plan, OEE and downtime Pareto, yield and scrap, cost variance per product, WIP valuation.
+  - [x] MCP tools for production status, material shortages and quality results (§33).
+- [x] **Manufacturing Reports**:
+  - [x] Production vs. plan, OEE and downtime Pareto, yield and scrap, cost variance per product, WIP valuation.
   - [ ] Quality KPIs (first-pass yield, NCR/CAPA ageing), batch genealogy report, maintenance compliance.
   - [ ] Energy cost per unit, generator hours and fuel per period.
 

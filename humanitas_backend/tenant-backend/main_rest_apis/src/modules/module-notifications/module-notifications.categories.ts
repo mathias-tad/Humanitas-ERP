@@ -71,6 +71,17 @@ export const MODULE_NOTIFICATION_CATEGORIES: ModuleNotificationCategory[] = [
     label: 'Activities due', description: 'Daily: your calls, meetings and to-dos due today, and overdue ones' },
   { key: 'crm_deal_rotting', module: 'crm', permission: 'view_crm_opportunities', group: 'CRM',
     label: 'Deals stuck in a stage', description: 'Daily: your opportunities that stayed in a stage longer than the stage allows' },
+  // Manufacturing
+  { key: 'manufacturing_order_ready', module: 'manufacturing', permission: 'view_manufacturing_orders', group: 'Manufacturing',
+    label: 'Manufacturing orders ready', description: 'A manufacturing order was confirmed and materials are available' },
+  { key: 'manufacturing_order_completed', module: 'manufacturing', permission: 'view_manufacturing_orders', group: 'Manufacturing',
+    label: 'Manufacturing orders completed', description: 'A manufacturing order finished production' },
+  { key: 'manufacturing_quality_failed', module: 'manufacturing', permission: 'view_quality_checks', group: 'Manufacturing',
+    label: 'Quality check failed', description: 'A blocking quality check failed on a work order' },
+  { key: 'manufacturing_material_shortage', module: 'manufacturing', permission: 'view_manufacturing_orders', group: 'Manufacturing',
+    label: 'Material shortage', description: 'A confirmed manufacturing order cannot start because components are unavailable' },
+  { key: 'manufacturing_work_order_assigned', module: 'manufacturing', permission: 'view_work_orders', group: 'Manufacturing',
+    label: 'Work orders assigned', description: 'A work order was assigned to you at your work center' },
 ];
 
 export const MODULE_NOTIFICATION_KEYS: ReadonlySet<string> = new Set(MODULE_NOTIFICATION_CATEGORIES.map((c) => c.key));

@@ -382,6 +382,110 @@ export const EVENT_DETECTORS: EventDetector[] = [
       ];
     },
   },
+  // ── Manufacturing (MRP) ─────────────────────────────────────────────────
+  {
+    name: 'manufacturing_order_ready',
+    module: 'manufacturing',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT mo.id, mo.name, mo.product_id, p.name AS product_name, mo.quantity,
+                mo.company_id, mo.branch_id, mo.created_by
+           FROM mrp_manufacturing_orders mo JOIN products p ON p.id = mo.product_id
+          WHERE mo.state = 'confirmed' AND mo.updated_at > ${RECENT}
+          ORDER BY mo.updated_at`,
+      );
+      return rows.map((r: any): ModuleEvent => ({
+        category: 'manufacturing_order_ready',
+        key: `mo_ready:${r.id}`,
+        referenceId: r.id,
+        title: `${r.name} confirmed — ${r.product_name}`,
+        message: `${r.quantity} units ready to start production.`,
+        deepLink: `/manufacturing/orders/${r.id}`,
+        users: [],
+        permission: 'view_manufacturing_orders',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'manufacturing_order_completed',
+    module: 'manufacturing',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT mo.id, mo.name, mo.product_id, p.name AS product_name, mo.quantity_produced,
+                mo.company_id, mo.branch_id
+           FROM mrp_manufacturing_orders mo JOIN products p ON p.id = mo.product_id
+          WHERE mo.state = 'done' AND mo.date_finished > ${RECENT}
+          ORDER BY mo.date_finished`,
+      );
+      return rows.map((r: any): ModuleEvent => ({
+        category: 'manufacturing_order_completed',
+        key: `mo_done:${r.id}`,
+        referenceId: r.id,
+        title: `${r.name} completed — ${r.product_name}`,
+        message: `${r.quantity_produced} units produced.`,
+        deepLink: `/manufacturing/orders/${r.id}`,
+        users: [],
+        permission: 'view_manufacturing_orders',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'manufacturing_quality_failed',
+    module: 'manufacturing',
+    async run(conn) {
+      if (!(await conn.query(`SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename='mrp_quality_checks' LIMIT 1`)).length) return [];
+      const rows = await conn.query(
+        `SELECT qc.id, qc.mo_id, mo.name AS mo_name, cp.name AS check_name,
+                qc.company_id, qc.branch_id, qc.checked_by
+           FROM mrp_quality_checks qc
+           JOIN mrp_quality_control_points cp ON cp.id = qc.control_point_id
+           LEFT JOIN mrp_manufacturing_orders mo ON mo.id = qc.mo_id
+          WHERE qc.result = 'fail' AND qc.checked_at > ${RECENT}`,
+      );
+      return rows.map((r: any): ModuleEvent => ({
+        category: 'manufacturing_quality_failed',
+        key: `qc_fail:${r.id}`,
+        referenceId: r.mo_id ?? r.id,
+        title: `Quality check failed: ${r.check_name}`,
+        message: r.mo_name ? `On ${r.mo_name}. Review and decide.` : 'Review the check and decide.',
+        deepLink: `/manufacturing/quality`,
+        users: [],
+        permission: 'view_quality_checks',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  {
+    name: 'manufacturing_work_order_assigned',
+    module: 'manufacturing',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT wo.id, wo.name, wo.operator_id, mo.name AS mo_name,
+                wo.company_id, wo.branch_id
+           FROM mrp_work_orders wo
+           JOIN mrp_manufacturing_orders mo ON mo.id = wo.mo_id
+          WHERE wo.operator_id IS NOT NULL AND wo.state IN ('pending', 'ready')
+            AND wo.created_at > ${RECENT}`,
+      );
+      return rows.map((r: any): ModuleEvent => ({
+        category: 'manufacturing_work_order_assigned',
+        key: `wo_assigned:${r.id}:${r.operator_id}`,
+        referenceId: r.id,
+        title: `Work order assigned: ${r.name}`,
+        message: `On ${r.mo_name}. Open it to begin.`,
+        deepLink: `/manufacturing/work-orders`,
+        users: [r.operator_id],
+        permission: null,
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
 ];
 
 export const DIGEST_DETECTORS: DigestDetector[] = [
@@ -622,6 +726,34 @@ export const DIGEST_DETECTORS: DigestDetector[] = [
         label: `${r.name} (${r.days} days in ${r.stage})`,
         users: [r.owner_id],
         permission: null,
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
+  // ── Manufacturing material shortage (digest) ───────────────────────────
+  {
+    name: 'manufacturing_material_shortage',
+    module: 'manufacturing',
+    category: 'manufacturing_material_shortage',
+    deepLink: '/manufacturing/orders',
+    async run(conn) {
+      if (!(await conn.query(`SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename='mrp_manufacturing_orders' LIMIT 1`)).length) return [];
+      const rows = await conn.query(
+        `SELECT mo.id, mo.name AS mo_name, cl.product_id, p.name AS product_name,
+                cl.quantity_required - cl.quantity_consumed AS shortage,
+                mo.company_id, mo.branch_id, mo.created_by
+           FROM mrp_consume_lines cl
+           JOIN mrp_manufacturing_orders mo ON mo.id = cl.mo_id
+           JOIN products p ON p.id = cl.product_id
+          WHERE mo.state IN ('confirmed', 'in_progress')
+            AND cl.quantity_required > cl.quantity_consumed`,
+      );
+      return rows.map((r: any): DigestItem => ({
+        category: 'manufacturing_material_shortage',
+        label: `${r.mo_name}: ${r.product_name} short by ${r.shortage}`,
+        users: r.created_by ? [r.created_by] : [],
+        permission: 'view_manufacturing_orders',
         companyId: str(r.company_id),
         branchId: str(r.branch_id),
       }));

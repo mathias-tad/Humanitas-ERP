@@ -9,6 +9,12 @@ import '../../features/crm/screens/crm_screen.dart';
 import '../../features/fleet/screens/fleet_dashboard_screen.dart';
 import '../../features/fleet/screens/live_map_screen.dart';
 import '../../features/fleet/screens/vehicles_screen.dart';
+import '../../features/manufacturing/screens/boms_screen.dart';
+import '../../features/manufacturing/screens/manufacturing_orders_screen.dart';
+import '../../features/manufacturing/screens/manufacturing_reports_screen.dart';
+import '../../features/manufacturing/screens/quality_checks_screen.dart';
+import '../../features/manufacturing/screens/work_centers_screen.dart';
+import '../../features/manufacturing/screens/work_orders_screen.dart';
 import '../../features/voip/screens/voip_calls_screen.dart';
 import '../../features/inventory/screens/delivery_orders_screen.dart';
 import '../../features/inventory/screens/inventory_overview_screen.dart';
@@ -119,13 +125,6 @@ class LauncherCardModel {
 
 /// Catalog modules not released yet, matching web `COMING_SOON_MODULES`.
 const List<LauncherModuleSpec> comingSoonModuleSpecs = [
-  LauncherModuleSpec(
-    key: 'manufacturing',
-    label: 'Manufacturing',
-    description: 'Bills of materials, work orders, and plant maintenance',
-    area: 'Operations',
-    comingSoon: true,
-  ),
   LauncherModuleSpec(
     key: 'ecommerce',
     label: 'Online Store',
@@ -488,6 +487,58 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
         permissions: const ['view_calls'],
         keywords: 'phone call missed outbound inbound companion',
         builder: (_) => const VoipCallsScreen(),
+      ),
+    ],
+  ),
+  LauncherModuleSpec(
+    key: 'manufacturing',
+    label: 'Manufacturing',
+    description: 'Bills of materials, work orders, quality checks, and production planning',
+    area: 'Operations',
+    requiredPermissions: const ['view_manufacturing_orders', 'view_boms', 'view_work_orders'],
+    defaultBuilder: (_) => const ManufacturingOrdersScreen(),
+    links: [
+      LauncherQuickLink(
+        id: 'manufacturing-orders',
+        title: 'Manufacturing Orders',
+        permissions: const ['view_manufacturing_orders'],
+        keywords: 'mo production manufacture produce',
+        builder: (_) => const ManufacturingOrdersScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'boms',
+        title: 'Bills of Materials',
+        permissions: const ['view_boms'],
+        keywords: 'bom recipe component',
+        builder: (_) => const BomsScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'work-orders',
+        title: 'Work Orders',
+        permissions: const ['view_work_orders'],
+        keywords: 'wo shop floor operation',
+        builder: (_) => const WorkOrdersScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'work-centers',
+        title: 'Work Centers',
+        permissions: const ['view_work_centers'],
+        keywords: 'machine station line capacity',
+        builder: (_) => const WorkCentersScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'quality-checks',
+        title: 'Quality Checks',
+        permissions: const ['view_quality_checks'],
+        keywords: 'qc inspection pass fail',
+        builder: (_) => const QualityChecksScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'manufacturing-reports',
+        title: 'Reports',
+        permissions: const ['view_manufacturing_reports'],
+        keywords: 'kpi utilization production report',
+        builder: (_) => const ManufacturingReportsScreen(),
       ),
     ],
   ),
