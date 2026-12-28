@@ -64,6 +64,7 @@ export const VoipCallsPage: React.FC = () => {
     try {
       const res = await fetch(`${API_BASE}/voip/calls/export.csv`, {
         headers: getAuthHeaders(),
+        credentials: 'include',
       });
       if (!res.ok) throw new Error('Export failed');
       const blob = await res.blob();

@@ -36,6 +36,7 @@ export const VoipReportsPage: React.FC = () => {
       if (to) qs.set('to', to);
       const res = await fetch(`${API_BASE}/voip/calls/export.csv?${qs.toString()}`, {
         headers: getAuthHeaders(),
+        credentials: 'include',
       });
       if (!res.ok) throw new Error('Export failed');
       const blob = await res.blob();

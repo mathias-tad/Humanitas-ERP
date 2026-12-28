@@ -12,7 +12,7 @@ registerEntity({
   search: async (query: string) => {
     const res = await fetch(
       `${API_BASE}/voip/calls?search=${encodeURIComponent(query)}&limit=15`,
-      { headers: getAuthHeaders() },
+      { headers: getAuthHeaders(), credentials: 'include' },
     );
     if (!res.ok) return [];
     const json = await res.json();

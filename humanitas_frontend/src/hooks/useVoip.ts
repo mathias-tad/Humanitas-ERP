@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getAuthHeaders } from '@/context/AuthContext';
+import { apiRequest } from '@/lib/api';
 
 function scopeKey(): [string, string] {
   if (typeof window === 'undefined') return ['all', 'all'];
@@ -9,22 +9,10 @@ function scopeKey(): [string, string] {
   ];
 }
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3002/api/v1';
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAuthHeaders(),
-      ...(init?.headers ?? {}),
-    },
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err?.message || `Request failed (${res.status})`);
-  }
-  return res.json() as Promise<T>;
+/** Through the shared API client: sends the sign-in cookie, the tenant/company headers, and refreshes an expired session. */
+function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  return apiRequest<T>(path, init);
 }
 
 export interface VoipSettings {
