@@ -20,7 +20,8 @@ import { VoipController, VoipWebhooksController } from './voip.controller';
     NotificationsModule,
   ],
   controllers: [VoipController, VoipWebhooksController],
-  providers: [VoipSecrets, VoipSettingsService, VoipCallsService],
+  // VoipSecrets takes the environment as a plain argument, so Nest must not try to inject it.
+  providers: [{ provide: VoipSecrets, useFactory: () => new VoipSecrets(process.env) }, VoipSettingsService, VoipCallsService],
   exports: [VoipSettingsService, VoipCallsService, VoipSecrets],
 })
 export class VoipModule implements OnModuleInit {
