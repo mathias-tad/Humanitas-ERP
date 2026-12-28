@@ -9,6 +9,7 @@ import '../../features/crm/screens/crm_screen.dart';
 import '../../features/fleet/screens/fleet_dashboard_screen.dart';
 import '../../features/fleet/screens/live_map_screen.dart';
 import '../../features/fleet/screens/vehicles_screen.dart';
+import '../../features/voip/screens/voip_calls_screen.dart';
 import '../../features/inventory/screens/delivery_orders_screen.dart';
 import '../../features/inventory/screens/inventory_overview_screen.dart';
 import '../../features/inventory/screens/operations_screen.dart';
@@ -130,13 +131,6 @@ const List<LauncherModuleSpec> comingSoonModuleSpecs = [
     label: 'Online Store',
     description: 'Omnichannel web storefront and online ordering',
     area: 'Commercial',
-    comingSoon: true,
-  ),
-  LauncherModuleSpec(
-    key: 'voip',
-    label: 'Contact Center',
-    description: 'VoIP, cloud PBX, and AI-assisted call routing',
-    area: 'Platform',
     comingSoon: true,
   ),
   LauncherModuleSpec(
@@ -477,6 +471,23 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
         permissions: const ['view_vehicles'],
         keywords: 'cars trucks maintenance',
         builder: (_) => const VehiclesScreen(),
+      ),
+    ],
+  ),
+  LauncherModuleSpec(
+    key: 'voip',
+    label: 'VoIP & Calls',
+    description: 'Call log, Phone Companion, click-to-call, and queues',
+    area: 'Platform',
+    requiredPermissions: const ['view_calls'],
+    defaultBuilder: (_) => const VoipCallsScreen(),
+    links: [
+      LauncherQuickLink(
+        id: 'voip-calls',
+        title: 'Call Log',
+        permissions: const ['view_calls'],
+        keywords: 'phone call missed outbound inbound companion',
+        builder: (_) => const VoipCallsScreen(),
       ),
     ],
   ),

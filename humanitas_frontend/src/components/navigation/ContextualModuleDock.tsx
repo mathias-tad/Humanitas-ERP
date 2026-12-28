@@ -33,6 +33,7 @@ import {
   GitPullRequest,
   Clock,
   Shield,
+  PhoneCall,
   ShieldAlert,
   HeartPulse,
   GraduationCap,
@@ -426,6 +427,18 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       items: [
         { title: "Fleet Reports", url: "/fleet/reports", icon: BarChart, permissions: ["view_fleet_reports"] },
         { title: "Fleet Settings", url: "/fleet/settings", icon: Settings, permissions: ["view_fleet_settings"] },
+      ],
+    },
+  ],
+
+  voip: [
+    {
+      title: "VoIP & Contact Center",
+      items: [
+        { title: "Call Log", url: "/voip/calls", icon: PhoneCall, permissions: ["view_calls"] },
+        { title: "Contact Center", url: "/voip/contact-center", icon: Users, permissions: ["view_contact_center"] },
+        { title: "Reports", url: "/voip/reports", icon: BarChart3, permissions: ["view_voip_reports"] },
+        { title: "VoIP Settings", url: "/voip/settings", icon: Settings, permissions: ["view_voip_settings"] },
       ],
     },
   ],

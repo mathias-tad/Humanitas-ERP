@@ -25,6 +25,8 @@ export interface SlotProps {
   'inventory.replenishment.actions': { needs: { product_id: string; quantity: number; warehouse_id?: string | null }[]; onDone?: () => void };
   /** Journal entry link on an invoice, credit note, vendor bill, or payment (Accounting plugs into Invoicing). */
   'invoicing.journal_entry': { sourceModel: string; sourceId: string; compact?: boolean };
+  /** Click-to-call / telephony action button next to a phone number (VoIP plugs into Contacts/CRM/Sales/Invoicing). */
+  'phone.actions': { phone: string; contactId?: string | null; sourceModel?: string; sourceId?: string; label?: string };
 }
 
 export interface SlotEntry<S extends keyof SlotProps> {

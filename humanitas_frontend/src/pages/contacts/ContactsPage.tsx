@@ -12,6 +12,7 @@ import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
 import { LoadMore } from '@/components/platform/InfiniteList';
+import { PhoneActionSlot } from '@/components/platform/PhoneActionSlot';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import '@/components/contacts/registerContactEntities';
 import { downloadContactsCsv, useContactCategories, useInfiniteContacts, type ContactFilters, type ContactRole, type ContactType } from '@/hooks/useContacts';
@@ -137,7 +138,12 @@ export default function ContactsPage({ role: fixedRole }: { role?: ContactRole }
                     <span className="inline-flex items-center gap-1.5 text-sm"><span className="h-2.5 w-2.5 rounded-full" style={{ background: c.category_color ?? '#94a3b8' }} /> {c.category_name}</span>
                   )}
                 </TableCell>
-                <TableCell className="text-sm">{c.phone ?? c.mobile ?? '—'}</TableCell>
+                <TableCell className="text-sm">
+                  <span className="inline-flex items-center gap-1">
+                    <span>{c.phone ?? c.mobile ?? '—'}</span>
+                    <PhoneActionSlot phone={c.phone ?? c.mobile} contactId={c.id} sourceModel="contact" sourceId={c.id} label={c.name} />
+                  </span>
+                </TableCell>
                 <TableCell className="font-mono text-xs">{c.tin ?? '—'}</TableCell>
                 <TableCell className="text-sm">{c.primary_contact ?? '—'}</TableCell>
                 <TableCell className="text-sm">{c.city ?? '—'}</TableCell>

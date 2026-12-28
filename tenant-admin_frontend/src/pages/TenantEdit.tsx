@@ -19,6 +19,7 @@ import {
   ScrollText,
   Boxes,
   ShoppingCart,
+  PhoneCall,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -98,6 +99,12 @@ const AVAILABLE_SERVICES: ServiceItem[] = [
     name: 'E-invoicing (MoR EIMS)',
     description: 'Registers invoices, credit/debit notes, receipts & withholding certificates with MoR: IRN, MoR QR, WORM queue, INSA certificates. Works with Sales, POS & Accounting',
     icon: ScrollText,
+  },
+  {
+    id: 'voip',
+    name: 'VoIP & Contact Center',
+    description: 'SIP trunks (Ethio Telecom, Safaricom, Twilio, Africa\'s Talking), WebRTC softphone, Phone Companion, queues and call analytics',
+    icon: PhoneCall,
   },
 ];
 

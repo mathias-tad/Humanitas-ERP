@@ -80,6 +80,7 @@ import { StockAccountModule } from './modules/stock-account/stock-account.module
 import { PosModule } from './modules/pos/pos.module';
 import { PosInvoicingModule } from './modules/pos-invoicing/pos-invoicing.module';
 import { PosStockModule } from './modules/pos-stock/pos-stock.module';
+import { VoipModule } from './modules/voip/voip.module';
 import { ModuleSubscriptionGuard } from './modules/auth/guards/module-subscription.guard';
 import * as dns from 'dns';
 
@@ -242,6 +243,8 @@ dns.setDefaultResultOrder('ipv4first');
     PosInvoicingModule,
     // POS <-> Inventory bridge: paid orders create deliveries from the terminal's warehouse (featureslist §28)
     PosStockModule,
+    // VoIP & Contact Center: SIP/WebRTC, Twilio, Africa's Talking, Phone Companion, queues & analytics (featureslist §32)
+    VoipModule,
   ],
   providers: [
     // Activate ThrottlerGuard globally — every route gets rate limiting automatically.

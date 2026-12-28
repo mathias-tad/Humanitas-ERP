@@ -10,11 +10,12 @@ export const MODULE_AREA: Record<ERPModuleKey, LauncherArea> = {
   sales: 'Commercial', crm: 'Commercial', pos: 'Commercial',
   accounting: 'Finance',
   fleet: 'Logistics',
+  voip: 'Platform',
   ai: 'Platform', system: 'Platform',
 } as Record<ERPModuleKey, LauncherArea>;
 
 /** Catalog modules not released yet (admin catalog status coming_soon). */
-export const COMING_SOON_MODULES = ['Manufacturing', 'Online Store', 'Contact Center', 'Delivery'];
+export const COMING_SOON_MODULES = ['Manufacturing', 'Online Store', 'Delivery'];
 
 /** Words people type for a page whose title does not say them (search only). */
 export const PAGE_KEYWORDS: Record<string, string> = {
@@ -37,6 +38,9 @@ export const PAGE_KEYWORDS: Record<string, string> = {
   '/inventory': 'stock on hand quantity',
   '/inventory/stocktakes': 'count inventory count',
   '/pos/z-reports': 'cash float close session',
+  '/voip/calls': 'phone call log missed outbound inbound recording softphone',
+  '/voip/contact-center': 'queue wallboard agent callback contact center',
+  '/voip/settings': 'sip trunk webrtc twilio africas talking pbx did extension',
 };
 
 /** The pages each module's card links to first (when the user may open them); others fill in. */
@@ -51,6 +55,7 @@ export const QUICK_LINKS: Partial<Record<ERPModuleKey, string[]>> = {
   pos: ['/pos', '/pos/sessions', '/pos/z-reports'],
   accounting: ['/accounting/entries', '/accounting/bank', '/accounting/reports'],
   fleet: ['/fleet/map', '/fleet/vehicles', '/fleet/trips'],
+  voip: ['/voip/calls', '/voip/contact-center', '/voip/settings'],
   ai: ['/ai', '/ai/documents'],
   system: ['/accounts', '/accesscontrol', '/settings'],
 };

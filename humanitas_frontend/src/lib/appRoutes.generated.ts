@@ -255,4 +255,9 @@ export const APP_ROUTES: string[] = [
   '/system-logs',
   '/training',
   '/vendors',
+  '/voip/*',
+  '/voip/calls',
+  '/voip/contact-center',
+  '/voip/reports',
+  '/voip/settings',
 ];

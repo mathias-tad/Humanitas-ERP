@@ -13,6 +13,7 @@ import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
 import { LoadMore } from '@/components/platform/InfiniteList';
+import { PhoneActionSlot } from '@/components/platform/PhoneActionSlot';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import '@/components/crm/registerCrmEntities';
 import { CrmImportDialog } from '@/components/crm/CrmImportDialog';
@@ -116,7 +117,13 @@ export default function LeadsPage() {
                     <div className="font-medium">{l.title} {!l.is_active && <Badge variant="outline">Archived</Badge>}</div>
                     <div className="text-xs text-muted-foreground">{l.code}{l.city ? ` · ${l.city}` : ''}</div>
                   </TableCell>
-                  <TableCell><div>{leadWho(l)}</div><div className="text-xs text-muted-foreground">{l.phone ?? l.mobile ?? l.email ?? ''}</div></TableCell>
+                  <TableCell>
+                    <div>{leadWho(l)}</div>
+                    <div className="text-xs text-muted-foreground inline-flex items-center gap-1">
+                      <span>{l.phone ?? l.mobile ?? l.email ?? ''}</span>
+                      <PhoneActionSlot phone={l.phone ?? l.mobile} sourceModel="crm_lead" sourceId={l.id} label={l.title} />
+                    </div>
+                  </TableCell>
                   <TableCell><Badge variant={STATUS_VARIANT[l.status]}>{LEAD_STATUS_LABEL[l.status]}</Badge></TableCell>
                   <TableCell className="text-sm">{l.source_name ?? '—'}</TableCell>
                   <TableCell className="text-sm">{l.owner_name ?? <span className="text-muted-foreground">Unassigned</span>}</TableCell>

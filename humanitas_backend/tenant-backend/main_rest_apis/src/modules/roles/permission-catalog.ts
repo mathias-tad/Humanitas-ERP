@@ -684,6 +684,28 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   // POS Settings
   { id: "view_pos_settings", label: "View POS Settings", group: "POS Settings", module: "pos" },
   { id: "edit_pos_settings", label: "Edit POS Settings", group: "POS Settings", module: "pos" },
+
+  // ── VoIP & Contact Center ──────────────────────────────────────────────────
+  // Calls
+  { id: "view_calls", label: "View Calls", group: "VoIP Calls", module: "voip" },
+  { id: "create_calls", label: "Place & Log Calls", group: "VoIP Calls", module: "voip" },
+  { id: "edit_calls", label: "Edit Calls & Dispositions", group: "VoIP Calls", module: "voip" },
+  { id: "delete_calls", label: "Delete Calls", group: "VoIP Calls", module: "voip" },
+  { id: "export_calls", label: "Export Call Logs", group: "VoIP Calls", module: "voip" },
+  // Call Recordings
+  { id: "view_call_recordings", label: "Listen to Call Recordings", group: "Call Recordings", module: "voip" },
+  { id: "delete_call_recordings", label: "Delete Call Recordings", group: "Call Recordings", module: "voip" },
+  // VoIP Extensions & Queues
+  { id: "view_voip_extensions", label: "View Extensions & Queues", group: "VoIP Extensions", module: "voip" },
+  { id: "edit_voip_extensions", label: "Edit Extensions & Queues", group: "VoIP Extensions", module: "voip" },
+  // Contact Center
+  { id: "view_contact_center", label: "View Contact Center & Callbacks", group: "Contact Center", module: "voip" },
+  { id: "monitor_calls", label: "Monitor Live Calls & Agent States", group: "Contact Center", module: "voip" },
+  // VoIP Reports
+  { id: "view_voip_reports", label: "View VoIP Reports", group: "VoIP Reports", module: "voip" },
+  // VoIP Settings
+  { id: "view_voip_settings", label: "View VoIP Settings", group: "VoIP Settings", module: "voip" },
+  { id: "edit_voip_settings", label: "Edit VoIP Settings", group: "VoIP Settings", module: "voip" },
 ];
 
 export const PERMISSION_IDS: ReadonlySet<string> = new Set(PERMISSION_CATALOG.map((p) => p.id));

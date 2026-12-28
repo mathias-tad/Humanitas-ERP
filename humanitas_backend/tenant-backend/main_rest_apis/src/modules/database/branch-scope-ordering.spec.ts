@@ -76,6 +76,8 @@ const SCOPE_MIGRATIONS = [
   '20261225000101_biometric_template_sync_scope.sql',
   // Humanitas-ERP only (Withholding tax rate settings).
   '20261219000201_withholding_rates_scope.sql',
+  // Humanitas-ERP only (VoIP & Contact Center).
+  '20270102000101_voip_scope.sql',
 ];
 
 /** The hierarchy itself, the migration log and the access table that defines branch access. */

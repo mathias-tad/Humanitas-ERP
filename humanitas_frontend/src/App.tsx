@@ -19,6 +19,9 @@ import "@/components/purchase-stock/registerPurchaseStockSlots";
 import "@/components/purchase-invoicing/registerPurchaseInvoicingSlots";
 import "@/components/sale-invoicing/registerSaleInvoicingSlots";
 import "@/components/invoicing-account/registerInvoicingAccountSlots";
+import "@/components/voip/registerVoipEntities";
+import "@/components/voip/registerVoipSlots";
+import { VoipSoftphoneDock } from "@/components/voip/VoipSoftphoneDock";
 
 function App() {
   return (
@@ -27,6 +30,7 @@ function App() {
       <ErrorBoundary scope="app">
         <RecordDrawerProvider>
           <AppRoutes />
+          <VoipSoftphoneDock />
         </RecordDrawerProvider>
       </ErrorBoundary>
       <Toaster position="top-right" richColors closeButton />

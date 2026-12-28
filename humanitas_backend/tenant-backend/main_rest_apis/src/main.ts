@@ -1,6 +1,6 @@
 import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 import { ServerErrorFilter } from './common/http/server-error.filter';
-import { installJsonBodyParser } from './common/http/json-body';
+import { installJsonBodyParser, installVoipWebhookSupport } from './common/http/json-body';
 import {
   FastifyAdapter,
   NestFastifyApplication,
@@ -226,6 +226,7 @@ async function bootstrap() {
   // Fastify's own parser answers 400. Ours reads an empty body as {}. It has to replace Nest's JSON parser
   // after init, or the API does not start (common/http/json-body.ts).
   await installJsonBodyParser(app);
+  installVoipWebhookSupport(app);
   await app.listen(port, '0.0.0.0');
 
   logger.log(`Tenant API is running on: http://localhost:${port}/${apiPrefix}`, 'Bootstrap');

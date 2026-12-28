@@ -25,6 +25,7 @@ const moduleManifest = <ModuleManifestEntry>[
   ModuleManifestEntry('ecommerce', 'Online Store', ['products', 'contacts']),
   ModuleManifestEntry('delivery', 'Delivery', ['contacts']),
   ModuleManifestEntry('fleet', 'Fleet Management', ['contacts']),
+  ModuleManifestEntry('voip', 'VoIP & Contact Center', ['contacts']),
 ];
 
 /// Every module [key] needs, directly or through another module.

@@ -51,6 +51,10 @@ const PerDiemClaims = lazy(() => import("./pages/PerDiemClaims").then((m) => ({ 
 const AdminPerDiemClaims = lazy(() => import("./pages/admin/AdminPerDiemClaims").then((m) => ({ default: m.AdminPerDiemClaims })));
 const LoanManagement = lazy(() => import("./pages/admin/LoanManagement"));
 const LoanWorkflowSettings = lazy(() => import("./pages/admin/LoanWorkflowSettings"));
+const VoipCallsPage = lazy(() => import("./pages/voip/VoipCallsPage"));
+const VoipContactCenterPage = lazy(() => import("./pages/voip/VoipContactCenterPage"));
+const VoipReportsPage = lazy(() => import("./pages/voip/VoipReportsPage"));
+const VoipSettingsPage = lazy(() => import("./pages/voip/VoipSettingsPage"));
 const LeaveWorkflowSettings = lazy(() => import("./pages/admin/LeaveWorkflowSettings"));
 const MyLoans = lazy(() => import("./pages/MyLoans"));
 import LandingPage from "./pages/LandingPage";
@@ -862,6 +866,12 @@ function AppRoutes() {
         <Route path="/fleet/rentals/timesheets" element={<PermissionRoute module="fleet" permission="view_rental_timesheets"><RentalTimesheetsPage /></PermissionRoute>} />
         <Route path="/fleet/rentals/:id" element={<PermissionRoute module="fleet" permission="view_rentals"><RentalBookingPage /></PermissionRoute>} />
         <Route path="/fleet/*" element={<ComingSoonModulePage moduleKey="fleet" />} />
+
+        <Route path="/voip/calls" element={<PermissionRoute module="voip" permission="view_calls"><VoipCallsPage /></PermissionRoute>} />
+        <Route path="/voip/contact-center" element={<PermissionRoute module="voip" permission="view_contact_center"><VoipContactCenterPage /></PermissionRoute>} />
+        <Route path="/voip/reports" element={<PermissionRoute module="voip" permission="view_voip_reports"><VoipReportsPage /></PermissionRoute>} />
+        <Route path="/voip/settings" element={<PermissionRoute module="voip" permission="view_voip_settings"><VoipSettingsPage /></PermissionRoute>} />
+        <Route path="/voip/*" element={<PermissionRoute module="voip" permission="view_calls"><VoipCallsPage /></PermissionRoute>} />
 
         <Route path="/pos/sessions" element={<PermissionRoute module="pos" permission="view_pos_sessions"><POSSessionsPage /></PermissionRoute>} />
         <Route path="/pos/transactions" element={<PermissionRoute module="pos" permission="view_pos_orders"><POSTransactionsPage /></PermissionRoute>} />

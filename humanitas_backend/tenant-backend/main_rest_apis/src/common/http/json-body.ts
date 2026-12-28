@@ -54,3 +54,45 @@ export async function installJsonBodyParser(app: AppWithFastify): Promise<void> 
   }
   fastify.addContentTypeParser('application/json', { parseAs: 'string' }, jsonBodyParser);
 }
+
+/**
+ * Route-scoped raw body preservation and form-urlencoded parsing for VoIP telephony
+ * webhooks (/voip/webhooks/*) only, leaving all other routes untouched.
+ */
+export function installVoipWebhookSupport(app: AppWithFastify): void {
+  const fastify = app.getHttpAdapter().getInstance();
+  if (!fastify || typeof fastify.addHook !== 'function') return;
+
+  if (
+    typeof fastify.hasContentTypeParser === 'function' &&
+    !fastify.hasContentTypeParser('application/x-www-form-urlencoded')
+  ) {
+    fastify.addContentTypeParser(
+      'application/x-www-form-urlencoded',
+      { parseAs: 'string' },
+      (_req: unknown, body: string, done: (err: Error | null, value?: unknown) => void) => {
+        try {
+          const params = new URLSearchParams(body || '');
+          const out: Record<string, string> = {};
+          for (const [k, v] of params.entries()) out[k] = v;
+          done(null, out);
+        } catch (e) {
+          done(e as Error, undefined);
+        }
+      },
+    );
+  }
+
+  fastify.addHook('preParsing', async (request: any, _reply: unknown, payload: NodeJS.ReadableStream) => {
+    const url = String(request?.url || '');
+    if (!url.includes('/voip/webhooks/')) return payload;
+    const chunks: Buffer[] = [];
+    for await (const chunk of payload) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    const raw = Buffer.concat(chunks);
+    request.rawBody = raw;
+    const { Readable } = await import('stream');
+    return Readable.from(raw);
+  });
+}

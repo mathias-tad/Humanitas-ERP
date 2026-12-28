@@ -28,6 +28,7 @@ import {
     Radio,
     FileSpreadsheet,
     Code2,
+    PhoneCall,
     UserCheck,
     Scale,
     Boxes,
@@ -51,6 +52,7 @@ const FEATURE_ICON_MAP: Record<string, string> = {
     sales_crm: "sales",
     pos: "pos",
     fleet: "fleet",
+    voip: "voip",
     agriculture: "agriculture",
     biometrics: "hrms",
     scheduling: "hrms",
@@ -326,6 +328,22 @@ export default function FeaturesPage() {
                 "Notifications to the fleet team: critical alarms at once, driving alerts bundled per vehicle per day, tracker offline, daily maintenance, document and rental-return digests; each person picks in-app, push, email or off",
                 "Vehicle history: route replay with speed-colored polyline, playback controls, stops and parking markers, timeline, trips, fuel, charging, alerts, geofence events and daily totals for any date range",
                 "Vehicle report for any range up to 92 days: distance, trips, driving, idling, parking, fuel, charging, alerts and costs per vehicle with totals and CSV export"
+            ]
+        },
+        {
+            id: "voip",
+            group: "erp",
+            title: "VoIP, Cloud PBX & Contact Center",
+            badge: "VoIP Module",
+            badgeColor: "bg-indigo-500/10 text-indigo-600 border-indigo-500/20",
+            icon: <PhoneCall className="w-8 h-8 text-indigo-600" />,
+            description: "Provider-agnostic SIP/WebRTC trunks (Ethio Telecom, Asterisk, 3CX, Twilio, Africa's Talking), floating softphone with screen pop, Phone Companion for mobile SIM lines, queues, encrypted recordings and analytics.",
+            features: [
+                "Generic SIP over WebRTC (WSS), Twilio Programmable Voice, and Africa's Talking behind one adapter interface with signed webhook verification and encrypted credentials",
+                "Floating WebRTC softphone on every page: dial pad, mute, hold, blind/attended transfer, DTMF, call timer, recent calls, missed-call badge, and incoming-call screen pop",
+                "Click-to-call on phone numbers in Contacts & CRM Leads via the phone.actions slot; every call lands on the matched record's Activity Timeline",
+                "Mobile Phone Companion mode (opt-in): log cellular calls, native dialer click-to-call, and offline-safe queue upload",
+                "Contact center queue board, live agent states (Available, Busy, Wrap-up, Offline) over WebSocket, scheduled callbacks, encrypted call recordings with retention cleanup, and CSV reports"
             ]
         },
         {

@@ -141,6 +141,22 @@ export interface HookEvents {
     payments: { type: string; amount: number }[];
     config: { warehouse_id: string | null };
   };
+  /** A VoIP or Phone Companion call ended (VoIP). Extension point for AI transcription and CRM/Sales bridges. */
+  'voip.call.ended': {
+    tenantId: string;
+    conn: HookConnection;
+    actorId: string | null;
+    callId: string;
+    contactId: string | null;
+    sourceModel: string | null;
+    sourceId: string | null;
+    direction: string;
+    status: string;
+    outcome: string | null;
+    durationSeconds: number;
+    recordingId: string | null;
+    notes: string | null;
+  };
 }
 
 type VetoHandler<E extends keyof HookEvents> = (payload: HookEvents[E]) => Promise<string | null>;
