@@ -45,7 +45,7 @@ class WorkCenter {
         cleanupTime: _num(j['cleanup_time']),
         companyId: _strN(j['company_id']),
         branchId: _strN(j['branch_id']),
-        isActive: j['is_active'] != false,
+        isActive: j['active'] != false,
         activeWorkOrders: _int(j['active_work_orders']),
         createdAt: _strN(j['created_at']),
       );

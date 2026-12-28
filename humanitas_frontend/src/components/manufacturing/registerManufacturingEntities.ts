@@ -15,7 +15,7 @@ registerEntity<WorkCenter>({
   toOption: (wc) => ({
     id: wc.id,
     label: wc.name,
-    description: [wc.code, wc.status].filter(Boolean).join(' · ') || undefined,
+    description: [wc.code, wc.active ? null : 'Archived'].filter(Boolean).join(' · ') || undefined,
   }),
   quickCreate: (text) => {
     const code = text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16) || 'WC';

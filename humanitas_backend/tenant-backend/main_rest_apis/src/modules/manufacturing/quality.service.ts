@@ -155,10 +155,12 @@ export class QualityService {
     const [{ total }] = await conn.query(`SELECT count(*)::int AS total FROM mrp_quality_checks qc ${w}`, params);
     const data = await conn.query(
       `SELECT qc.*, qcp.name AS control_point_name, qcp.check_type,
-              u.full_name AS checked_by_name
+              u.full_name AS checked_by_name, mo.name AS mo_name, p.name AS product_name
          FROM mrp_quality_checks qc
          JOIN mrp_quality_control_points qcp ON qcp.id = qc.control_point_id
          LEFT JOIN users u ON u.id = qc.checked_by
+         LEFT JOIN mrp_manufacturing_orders mo ON mo.id = qc.mo_id
+         LEFT JOIN products p ON p.id = COALESCE(mo.product_id, qcp.product_id)
          ${w}
          ORDER BY qc.created_at DESC
          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,

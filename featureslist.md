@@ -49,13 +49,13 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
-| 38. Manufacturing (MRP), Quality & Plant Maintenance | 52 | 19 | 33 | 37% |
+| 38. Manufacturing (MRP), Quality & Plant Maintenance | 53 | 19 | 34 | 36% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 78 | 46 | 32 | 59% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1630** | **951** | **679** | **58%** |
+| **TOTAL** | **1631** | **951** | **680** | **58%** |
 
 ---
 
@@ -1827,7 +1827,8 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [ ] Finite-capacity scheduling with drag-and-drop Gantt per work center, shift calendars (from HRMS shifts) and holidays (Ethiopian calendar).
   - [x] Material availability check before release; shortage list with one-click RFQ or transfer.
 - [x] **Manufacturing Orders & Shop Floor**:
-  - [x] MO lifecycle (Draft → Confirmed → In progress → Done → Closed) with partial production, split/merge and backorders.
+  - [x] MO lifecycle (Draft → Confirmed → In progress → Done) with partial production; new/edit order form (product, current BoM, quantity, dates, priority) on web and mobile; components re-planned when a draft's quantity changes; work orders planned at confirmation.
+  - [ ] Split/merge and backorders (mark done with less than planned and keep the rest as a new order).
   - [x] Work orders per operation; tablet/kiosk shop-floor app (offline-capable) with start/pause/finish, barcode/QR scanning and Amharic/Afaan Oromo/Tigrinya UI.
   - [x] Real-time material consumption (backflush or manual), lot/serial capture, scrap and rework recording with reasons.
   - [ ] Labor time tracking per operator feeding payroll (piece-rate and overtime according to the Labour Proclamation via HRMS).

@@ -12,9 +12,7 @@ Color _moStateColor(BuildContext context, String state) {
   return switch (state) {
     'draft' => cs.outlineVariant,
     'confirmed' => cs.primary,
-    'planned' => cs.tertiary,
-    'in_progress' => cs.secondary,
-    'to_close' => Colors.orange,
+    'progress' => cs.secondary,
     'done' => Colors.green,
     'cancelled' => cs.error,
     _ => cs.outlineVariant,
@@ -50,7 +48,7 @@ Color _woStateColor(BuildContext context, String state) {
   return switch (state) {
     'pending' => cs.outlineVariant,
     'ready' => cs.primary,
-    'in_progress' => cs.secondary,
+    'progress' => cs.secondary,
     'done' => Colors.green,
     'cancelled' => cs.error,
     _ => cs.outlineVariant,

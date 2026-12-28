@@ -11,7 +11,7 @@ import type { UpdateMrpSettingsDto } from './manufacturing.dto';
 type Row = Record<string, unknown>;
 
 const SETTING_COLUMNS = [
-  'auto_reserve_materials', 'auto_create_work_orders',
+  'auto_reserve_materials', 'auto_create_work_orders', 'allow_overproduction',
   'default_location_src', 'default_location_dest',
   'mo_numbering_prefix', 'next_mo_number',
 ] as const;
@@ -19,6 +19,7 @@ const SETTING_COLUMNS = [
 const DEFAULTS: Record<(typeof SETTING_COLUMNS)[number], unknown> = {
   auto_reserve_materials: true,
   auto_create_work_orders: true,
+  allow_overproduction: false,
   default_location_src: null,
   default_location_dest: null,
   mo_numbering_prefix: 'MO',
@@ -53,13 +54,24 @@ export class MrpSettingsService {
       SETTING_COLUMNS.map((c) => [c, (dto as Row)[c] !== undefined ? (dto as Row)[c] : before[c] ?? DEFAULTS[c]]),
     );
 
-    await conn.query(
-      `INSERT INTO mrp_settings (company_id, ${SETTING_COLUMNS.join(', ')})
-       VALUES ($1, ${SETTING_COLUMNS.map((_, i) => `$${i + 2}`).join(', ')})
-       ON CONFLICT ((COALESCE(company_id, '00000000-0000-0000-0000-000000000000'::uuid)))
-       DO UPDATE SET ${cols.map((c) => `${c} = EXCLUDED.${c}`).join(', ')}, updated_at = now()`,
-      [company, ...SETTING_COLUMNS.map((c) => values[c])],
-    );
+    // Update the company's row, or add it on the first save. (An upsert needs a unique index on
+    // the company, which older databases with duplicate rows cannot get; this works either way.)
+    // The lock keeps two first saves of one company from both inserting.
+    await conn.transaction(async (tx: Queryable) => {
+      await tx.query(`SELECT pg_advisory_xact_lock(hashtext('mrp_settings:' || $1::text))`, [company]);
+      const updated = await tx.query(
+        `UPDATE mrp_settings SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')}, updated_at = now()
+          WHERE company_id = $1 RETURNING id`,
+        [company, ...cols.map((c) => values[c])],
+      );
+      if (!(updated as Row[]).length) {
+        await tx.query(
+          `INSERT INTO mrp_settings (company_id, ${SETTING_COLUMNS.join(', ')})
+           VALUES ($1, ${SETTING_COLUMNS.map((_, i) => `$${i + 2}`).join(', ')})`,
+          [company, ...SETTING_COLUMNS.map((c) => values[c])],
+        );
+      }
+    });
 
     return this.get(ctx);
   }

@@ -527,6 +527,13 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
         builder: (_) => const WorkCentersScreen(),
       ),
       LauncherQuickLink(
+        id: 'manufacturing-products',
+        title: 'Products',
+        permissions: const ['view_products'],
+        keywords: 'products components finished goods items',
+        builder: (_) => const ProductsScreen(),
+      ),
+      LauncherQuickLink(
         id: 'quality-checks',
         title: 'Quality Checks',
         permissions: const ['view_quality_checks'],

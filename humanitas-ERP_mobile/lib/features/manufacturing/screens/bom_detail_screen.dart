@@ -90,7 +90,12 @@ class _BomContent extends StatelessWidget {
                 _Row('Product', bom.productName),
                 _Row('Quantity',
                     '${_qty(bom.quantity)} ${bom.unitLabel ?? ''}'),
-                _Row('Type', bom.type == 'kit' ? 'Kit' : 'Standard'),
+                _Row('Type', switch (bom.type) {
+                  'kit' => 'Kit',
+                  'phantom' => 'Kit used in other BoMs',
+                  'subcontracting' => 'Subcontracting',
+                  _ => 'Manufacture this product',
+                }),
                 _Row('Components', '${bom.lines.length}'),
                 if (hasOps) _Row('Operations', '${bom.operations.length}'),
               ],
@@ -161,14 +166,15 @@ class _ComponentsList extends StatelessWidget {
           leading: CircleAvatar(
             backgroundColor:
                 Theme.of(context).colorScheme.primaryContainer,
-            child: Text('${l.sequence}',
+            child: Text('${i + 1}',
                 style: TextStyle(
                     color: Theme.of(context).colorScheme.onPrimaryContainer)),
           ),
           title: Text(l.productName),
           subtitle: Text([
+            if (l.isByproduct) 'By-product',
             if (l.sku != null) l.sku!,
-            if (l.workCenterName != null) l.workCenterName!,
+            if (l.scrapRate > 0) '${_qty(l.scrapRate)}% scrap',
           ].join(' · ')),
           trailing: Text(
             '${_qty(l.quantity)} ${l.unitLabel ?? ''}',
@@ -201,7 +207,7 @@ class _OperationsList extends StatelessWidget {
           leading: CircleAvatar(
             backgroundColor:
                 Theme.of(context).colorScheme.secondaryContainer,
-            child: Text('${op.sequence}',
+            child: Text('${i + 1}',
                 style: TextStyle(
                     color:
                         Theme.of(context).colorScheme.onSecondaryContainer)),

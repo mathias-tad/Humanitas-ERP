@@ -46,6 +46,7 @@ export class BomsService {
     );
     const data = await conn.query(
       `SELECT b.*, p.name AS product_name, p.sku AS product_sku,
+              (SELECT um.name FROM uoms um WHERE um.id = COALESCE(b.uom_id, p.uom_id)) AS uom_name,
               (SELECT count(*)::int FROM mrp_bom_lines bl WHERE bl.bom_id = b.id) AS line_count
          FROM mrp_boms b JOIN products p ON p.id = b.product_id ${w}
          ORDER BY p.name, b.version DESC
@@ -59,19 +60,23 @@ export class BomsService {
     const { conn, scope } = await this.open(ctx);
     const bom = await this.findVisible(conn, scope, id);
     const lines = await conn.query(
-      `SELECT bl.*, p.name AS product_name, p.sku AS product_sku
+      `SELECT bl.*, p.name AS product_name, p.sku AS product_sku, p.cost_price AS product_cost,
+              (SELECT um.name FROM uoms um WHERE um.id = COALESCE(bl.uom_id, p.uom_id)) AS uom_name
          FROM mrp_bom_lines bl JOIN products p ON p.id = bl.product_id
         WHERE bl.bom_id = $1 ORDER BY bl.sequence, bl.created_at`,
       [id],
     );
     const operations = await conn.query(
-      `SELECT bo.*, wc.name AS work_center_name
+      `SELECT bo.*, wc.name AS work_center_name, wc.cost_per_hour AS work_center_cost_per_hour
          FROM mrp_bom_operations bo JOIN mrp_work_centers wc ON wc.id = bo.work_center_id
         WHERE bo.bom_id = $1 ORDER BY bo.sequence, bo.created_at`,
       [id],
     );
-    const [product] = await conn.query(`SELECT name, sku FROM products WHERE id = $1`, [bom.product_id]);
-    return { ...bom, product_name: product?.name, product_sku: product?.sku, lines, operations };
+    const [product] = await conn.query(
+      `SELECT p.name, p.sku, (SELECT um.name FROM uoms um WHERE um.id = COALESCE($2::uuid, p.uom_id)) AS uom_name FROM products p WHERE p.id = $1`,
+      [bom.product_id, bom.uom_id ?? null],
+    );
+    return { ...bom, product_name: product?.name, product_sku: product?.sku, uom_name: product?.uom_name ?? null, lines, operations };
   }
 
   async create(ctx: CatalogContext, dto: CreateBomDto) {

@@ -162,7 +162,7 @@ function KanbanCard({
 }) {
   return (
     <div className="rounded-lg border bg-card p-3 shadow-sm transition-shadow hover:shadow-md">
-      <div className="text-sm font-medium">{wo.operation_name}</div>
+      <div className="text-sm font-medium">{wo.name}</div>
       <div className="mt-1 text-xs text-muted-foreground">
         <Link to={`/manufacturing/orders/${wo.mo_id}`} className="hover:underline">{wo.mo_name}</Link>
       </div>

@@ -15,6 +15,7 @@ import { errorMessage } from '@/lib/errors';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import { LoadMore } from '@/components/platform/InfiniteList';
 import { ActiveScopeBanner } from '@/components/inventory/ActiveScopeBanner';
+import { EntityPicker } from '@/components/platform/EntityPicker';
 import {
   useInfiniteScrapOrders,
   useCreateScrapOrder,
@@ -117,10 +118,10 @@ export default function ScrapPage() {
         <Table>
           <TableHeader className="erp-table-header">
             <TableRow>
-              <TableHead>Name</TableHead>
+              <TableHead>Date</TableHead>
               <TableHead>Product</TableHead>
               <TableHead className="text-right">Quantity</TableHead>
-              <TableHead>UoM</TableHead>
+              <TableHead>Unit</TableHead>
               <TableHead>MO</TableHead>
               <TableHead>Reason</TableHead>
               <TableHead>State</TableHead>
@@ -132,18 +133,18 @@ export default function ScrapPage() {
               const badge = STATE_BADGE[r.state];
               return (
                 <TableRow key={r.id} className="erp-table-row">
-                  <TableCell className="font-medium">{r.name}</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{r.created_at.slice(0, 10)}</TableCell>
                   <TableCell>
                     <div>{r.product_name}</div>
                     {r.product_sku && <div className="text-xs text-muted-foreground">{r.product_sku}</div>}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{qty(r.quantity)}</TableCell>
-                  <TableCell>{r.uom_name}</TableCell>
+                  <TableCell>{r.uom_name ?? ''}</TableCell>
                   <TableCell>{r.mo_name ?? '—'}</TableCell>
                   <TableCell className="max-w-[200px] truncate">{r.reason ?? '—'}</TableCell>
                   <TableCell><Badge variant={badge.variant}>{badge.label}</Badge></TableCell>
                   <TableCell className="text-right">
-                    {r.state === 'draft' && hasPermission('create_scrap_orders') && (
+                    {r.state === 'draft' && hasPermission('confirm_scrap_orders') && (
                       <Button size="sm" variant="ghost" onClick={() => handleConfirm(r.id)}>Confirm</Button>
                     )}
                   </TableCell>
@@ -172,13 +173,13 @@ export default function ScrapPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>New scrap order</DialogTitle>
-            <DialogDescription>Record scrapped material from production.</DialogDescription>
+            <DialogDescription>Record scrapped material. Confirming it takes the quantity out of the warehouse's stock.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label htmlFor="scrap-product">Product ID</Label>
-              <Input id="scrap-product" placeholder="Product ID" value={form.product_id ?? ''}
-                onChange={(e) => setForm((f) => ({ ...f, product_id: e.target.value }))} />
+              <Label htmlFor="scrap-product">Product</Label>
+              <EntityPicker id="scrap-product" type="product" value={form.product_id ?? null} placeholder="Choose the product…"
+                onChange={(id) => setForm((f) => ({ ...f, product_id: id ?? undefined }))} />
             </div>
             <div>
               <Label htmlFor="scrap-qty">Quantity</Label>
@@ -187,13 +188,13 @@ export default function ScrapPage() {
             </div>
             <div>
               <Label htmlFor="scrap-mo">Manufacturing Order (optional)</Label>
-              <Input id="scrap-mo" placeholder="MO ID" value={form.mo_id ?? ''}
-                onChange={(e) => setForm((f) => ({ ...f, mo_id: e.target.value || null }))} />
+              <EntityPicker id="scrap-mo" type="manufacturing_order" value={form.mo_id ?? null} placeholder="None"
+                onChange={(id) => setForm((f) => ({ ...f, mo_id: id ?? undefined }))} />
             </div>
             <div>
               <Label htmlFor="scrap-reason">Reason</Label>
               <Textarea id="scrap-reason" placeholder="Why is this being scrapped?" value={form.reason ?? ''}
-                onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value || null }))} />
+                onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value || undefined }))} />
             </div>
           </div>
           <DialogFooter>

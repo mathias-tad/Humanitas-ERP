@@ -139,7 +139,9 @@ export class TransfersService extends InventoryBase {
     const { conn, scope } = await this.open(ctx);
     const t = await this.findVisible<TransferRow>(conn, scope, 'inventory_transfers', id, 'transfer');
     const moves = await conn.query(
-      `SELECT m.*, p.name AS product_name, p.sku, p.barcode, l.name AS lot_name, l.expiry_date AS lot_expiry_date,
+      `SELECT m.*, p.name AS product_name, p.sku,
+              -- products has no barcode column: a product's barcodes live in product_barcodes.
+              (SELECT pb.barcode FROM product_barcodes pb WHERE pb.product_id = p.id ORDER BY pb.is_primary DESC, pb.created_at LIMIT 1) AS barcode, l.name AS lot_name, l.expiry_date AS lot_expiry_date,
               COALESCE(pc.tracking, 'none') AS tracking,
               fl.code AS from_location_code, tl.code AS to_location_code,
               pk.name AS package_name, rpk.name AS result_package_name,
@@ -225,7 +227,9 @@ export class TransfersService extends InventoryBase {
     const { conn, scope } = await this.open(ctx);
     const t = await this.findVisible<TransferRow>(conn, scope, 'inventory_transfers', id, 'transfer');
     const moves = (await conn.query(
-      `SELECT m.*, p.name AS product_name, p.sku, p.barcode,
+      `SELECT m.*, p.name AS product_name, p.sku,
+              -- products has no barcode column: a product's barcodes live in product_barcodes.
+              (SELECT pb.barcode FROM product_barcodes pb WHERE pb.product_id = p.id ORDER BY pb.is_primary DESC, pb.created_at LIMIT 1) AS barcode,
               COALESCE(u.name, pu.name) AS uom_name,
               l.name AS lot_name, l.expiry_date AS lot_expiry_date,
               COALESCE(pc.tracking, 'none') AS tracking,

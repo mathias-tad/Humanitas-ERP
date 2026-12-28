@@ -124,6 +124,30 @@ class ManufacturingRepository {
         return Bom.fromJson(_asMap(res.data));
       }, 'Could not load the bill of materials');
 
+  /// The active BoMs of one product, the current one first (for a new order).
+  Future<List<Bom>> listBomsForProduct(String productId) => _call(() async {
+        final res = await _dio.get('/manufacturing/boms', queryParameters: {
+          'product_id': productId,
+          'active_only': true,
+          'limit': 50,
+        });
+        return BomPage.fromJson(_asMap(res.data)).items;
+      }, 'Could not load the bills of materials');
+
+  /// Products to choose from (the shared product catalog).
+  Future<List<({String id, String name, String? sku})>> searchProducts(String q) => _call(() async {
+        final res = await _dio.get('/products', queryParameters: {
+          if (q.trim().isNotEmpty) 'q': q.trim(),
+          'limit': 30,
+        });
+        final data = res.data is Map ? (res.data as Map)['data'] : null;
+        if (data is! List) return const <({String id, String name, String? sku})>[];
+        return data
+            .whereType<Map<String, dynamic>>()
+            .map((p) => (id: p['id'].toString(), name: p['name']?.toString() ?? '', sku: p['sku']?.toString()))
+            .toList();
+      }, 'Could not load products');
+
   Future<Bom> createBom(Map<String, dynamic> data) => _call(() async {
         final res = await _dio.post('/manufacturing/boms', data: data);
         return Bom.fromJson(_asMap(res.data));
@@ -165,7 +189,7 @@ class ManufacturingRepository {
             await _dio.get('/manufacturing/work-orders', queryParameters: {
           if (search != null && search.isNotEmpty) 'search': search,
           if (state != null && state.isNotEmpty) 'state': state,
-          if (moId != null) 'manufacturing_order_id': moId,
+          if (moId != null) 'mo_id': moId,
           'page': page,
           'limit': 40,
         });
@@ -177,6 +201,12 @@ class ManufacturingRepository {
             await _dio.post('/manufacturing/work-orders/$id/start');
         return WorkOrder.fromJson(_asMap(res.data));
       }, 'Could not start the work order');
+
+  Future<WorkOrder> pauseWorkOrder(String id) => _call(() async {
+        final res =
+            await _dio.post('/manufacturing/work-orders/$id/pause');
+        return WorkOrder.fromJson(_asMap(res.data));
+      }, 'Could not pause the work order');
 
   Future<WorkOrder> finishWorkOrder(String id) => _call(() async {
         final res =
@@ -193,7 +223,7 @@ class ManufacturingRepository {
   }) =>
       _call(() async {
         final res =
-            await _dio.get('/manufacturing/quality', queryParameters: {
+            await _dio.get('/manufacturing/quality/checks', queryParameters: {
           if (search != null && search.isNotEmpty) 'search': search,
           if (result != null && result.isNotEmpty) 'result': result,
           'page': page,
@@ -205,12 +235,14 @@ class ManufacturingRepository {
   Future<QualityCheck> recordQualityCheck(Map<String, dynamic> data) =>
       _call(() async {
         final res =
-            await _dio.post('/manufacturing/quality', data: data);
+            await _dio.post('/manufacturing/quality/checks', data: data);
         return QualityCheck.fromJson(_asMap(res.data));
       }, 'Could not record the quality check');
 
   // ── Scrap ───────────────────────────────────────────────────────
 
+  /// Scraps a product from an order: the scrap is created, then confirmed so the stock moves
+  /// to the warehouse's scrap location (Odoo validates a scrap at once).
   Future<void> scrapFromMo({
     required String moId,
     required String productId,
@@ -219,22 +251,26 @@ class ManufacturingRepository {
     String? notes,
   }) =>
       _call(() async {
-        await _dio.post('/manufacturing/scrap', data: {
-          'manufacturing_order_id': moId,
+        final res = await _dio.post('/manufacturing/scrap', data: {
+          'mo_id': moId,
           'product_id': productId,
           'quantity': quantity,
-          'reason': reason,
-          if (notes != null) 'notes': notes,
+          'reason': [reason, if (notes != null && notes.trim().isNotEmpty) notes.trim()].join(' · '),
         });
-      }, 'Could not create scrap record');
+        final id = _asMap(res.data)['id'];
+        if (id != null) await _dio.post('/manufacturing/scrap/$id/confirm');
+      }, 'Could not scrap the product');
 
   // ── Reports ─────────────────────────────────────────────────────
 
-  Future<Map<String, dynamic>> getReports({String? period}) =>
+  /// The combined report. [period] is today | week | month | quarter, or null for all time;
+  /// the server takes a from/to date range.
+  Future<Map<String, dynamic>> getReports({String? period, DateTime? now}) =>
       _call(() async {
-        final res =
-            await _dio.get('/manufacturing/reports', queryParameters: {
-          if (period != null) 'period': period,
+        final range = reportRange(period, now ?? DateTime.now());
+        final res = await _dio.get('/manufacturing/reports', queryParameters: {
+          'from': range.from,
+          'to': range.to,
         });
         return _asMap(res.data);
       }, 'Could not load manufacturing reports');
@@ -245,4 +281,20 @@ class ManufacturingRepository {
         final res = await _dio.get('/manufacturing/settings');
         return _asMap(res.data);
       }, 'Could not load manufacturing settings');
+}
+
+String _ymd(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// The from/to dates (YYYY-MM-DD) of a report period. The week starts on Monday.
+({String from, String to}) reportRange(String? period, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  final from = switch (period) {
+    'today' => today,
+    'week' => today.subtract(Duration(days: today.weekday - 1)),
+    'month' => DateTime(today.year, today.month, 1),
+    'quarter' => DateTime(today.year, ((today.month - 1) ~/ 3) * 3 + 1, 1),
+    _ => DateTime(2000, 1, 1),
+  };
+  return (from: _ymd(from), to: _ymd(today));
 }

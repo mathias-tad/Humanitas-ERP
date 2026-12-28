@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
-import { BOM_TYPE_LABELS, useBom, useDeleteBom } from '@/hooks/useManufacturing';
+import { BOM_TYPE_LABELS, num, useBom, useDeleteBom } from '@/hooks/useManufacturing';
 
 const money = (v: string | number | null | undefined) => {
   if (v == null) return '--';
@@ -55,18 +55,22 @@ export default function BomDetailPage() {
     );
   }
 
-  const componentsCost = b.components.reduce((sum, c) => sum + Number(c.cost ?? 0) * Number(c.quantity), 0);
-  const operationsCost = b.operations.reduce((sum, op) => {
-    const hours = op.duration_expected / 60;
-    return sum + hours * 0;
-  }, 0);
-  const totalCost = b.cost_total != null ? Number(b.cost_total) : componentsCost + operationsCost;
+  const lines = (b.lines ?? []).filter((l) => l.line_type !== 'byproduct');
+  const byproducts = (b.lines ?? []).filter((l) => l.line_type === 'byproduct');
+  const operations = [...(b.operations ?? [])].sort((a, o) => a.sequence - o.sequence);
+  const lineCost = (l: (typeof lines)[number]) => num(l.product_cost) * num(l.quantity) * (1 + num(l.scrap_rate) / 100);
+  const componentsCost = lines.reduce((sum, l) => sum + lineCost(l), 0);
+  // An operation's duration is minutes per cycle of the BoM's quantity, plus minutes per unit.
+  const operationsCost = operations.reduce(
+    (sum, op) => sum + ((num(op.duration) + num(op.duration_per_unit) * num(b.quantity)) / 60) * num(op.work_center_cost_per_hour), 0);
+  const totalCost = componentsCost + operationsCost;
+  const perUnit = num(b.quantity) > 0 ? totalCost / num(b.quantity) : totalCost;
 
   return (
     <div className="space-y-6 p-6">
       <PageHeader
         title={b.product_name}
-        description={`BoM v${b.version} - ${BOM_TYPE_LABELS[b.bom_type]}`}
+        description={`${b.reference ? `${b.reference} · ` : ''}Version ${b.version} · ${BOM_TYPE_LABELS[b.bom_type] ?? b.bom_type}`}
         breadcrumbs={[
           { label: 'Manufacturing', href: '/manufacturing' },
           { label: 'Bills of Materials', href: '/manufacturing/boms' },
@@ -74,10 +78,10 @@ export default function BomDetailPage() {
         ]}
         badge={
           <div className="flex gap-2">
-            <Badge variant={b.is_active ? 'success-surface' : 'secondary'}>
-              {b.is_active ? 'Active' : 'Inactive'}
+            <Badge variant={b.active ? 'success-surface' : 'secondary'}>
+              {b.active ? 'Active' : 'Archived'}
             </Badge>
-            <Badge variant="outline">{BOM_TYPE_LABELS[b.bom_type]}</Badge>
+            {b.is_current && <Badge variant="outline">Current version</Badge>}
           </div>
         }
         actions={
@@ -99,26 +103,26 @@ export default function BomDetailPage() {
       <div className="grid gap-4 sm:grid-cols-4">
         <div className="rounded-lg border p-4">
           <div className="text-xs text-muted-foreground">Quantity</div>
-          <div className="text-lg font-semibold tabular-nums">{Number(b.quantity).toLocaleString()} {b.uom_name}</div>
+          <div className="text-lg font-semibold tabular-nums">{num(b.quantity).toLocaleString()} {b.uom_name ?? ''}</div>
         </div>
         <div className="rounded-lg border p-4">
           <div className="text-xs text-muted-foreground">Components</div>
-          <div className="text-lg font-semibold tabular-nums">{b.components.length}</div>
+          <div className="text-lg font-semibold tabular-nums">{lines.length}</div>
         </div>
         <div className="rounded-lg border p-4">
           <div className="text-xs text-muted-foreground">Operations</div>
-          <div className="text-lg font-semibold tabular-nums">{b.operations.length}</div>
+          <div className="text-lg font-semibold tabular-nums">{operations.length}</div>
         </div>
         <div className="rounded-lg border p-4">
-          <div className="text-xs text-muted-foreground">Total cost</div>
-          <div className="text-lg font-semibold tabular-nums">{money(totalCost)}</div>
+          <div className="text-xs text-muted-foreground">Cost per unit</div>
+          <div className="text-lg font-semibold tabular-nums">{money(perUnit)}</div>
         </div>
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
-          <TabsTrigger value="components">Components ({b.components.length})</TabsTrigger>
-          <TabsTrigger value="operations">Operations ({b.operations.length})</TabsTrigger>
+          <TabsTrigger value="components">Components ({lines.length})</TabsTrigger>
+          <TabsTrigger value="operations">Operations ({operations.length})</TabsTrigger>
           <TabsTrigger value="cost">Cost Summary</TabsTrigger>
         </TabsList>
 
@@ -129,27 +133,37 @@ export default function BomDetailPage() {
                 <TableRow>
                   <TableHead>Product</TableHead>
                   <TableHead className="text-right">Quantity</TableHead>
-                  <TableHead>UoM</TableHead>
+                  <TableHead>Unit</TableHead>
+                  <TableHead className="text-right">Scrap %</TableHead>
                   <TableHead className="text-right">Cost / unit</TableHead>
                   <TableHead className="text-right">Subtotal</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {b.components.map((c) => (
+                {lines.map((c) => (
                   <TableRow key={c.id} className="erp-table-row">
                     <TableCell>
                       <div className="font-medium">{c.product_name}</div>
                       {c.product_sku && <div className="text-xs text-muted-foreground">{c.product_sku}</div>}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{Number(c.quantity).toLocaleString()}</TableCell>
-                    <TableCell className="text-xs">{c.uom_name}</TableCell>
-                    <TableCell className="text-right tabular-nums">{money(c.cost)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{money(Number(c.cost ?? 0) * Number(c.quantity))}</TableCell>
+                    <TableCell className="text-right tabular-nums">{num(c.quantity).toLocaleString()}</TableCell>
+                    <TableCell className="text-xs">{c.uom_name ?? ''}</TableCell>
+                    <TableCell className="text-right tabular-nums">{num(c.scrap_rate) ? `${num(c.scrap_rate)}%` : ''}</TableCell>
+                    <TableCell className="text-right tabular-nums">{money(c.product_cost)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{money(lineCost(c))}</TableCell>
                   </TableRow>
                 ))}
-                {!b.components.length && (
+                {byproducts.map((c) => (
+                  <TableRow key={c.id} className="erp-table-row">
+                    <TableCell colSpan={6}>
+                      <span className="font-medium">{c.product_name}</span>
+                      <span className="ml-2 text-xs text-muted-foreground">by-product · {num(c.quantity).toLocaleString()} {c.uom_name ?? ''}</span>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {!lines.length && (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
                       No components defined.
                     </TableCell>
                   </TableRow>
@@ -167,23 +181,24 @@ export default function BomDetailPage() {
                   <TableHead className="w-16">Seq</TableHead>
                   <TableHead>Operation</TableHead>
                   <TableHead>Work Center</TableHead>
-                  <TableHead className="text-right">Duration (min)</TableHead>
+                  <TableHead className="text-right">Minutes per cycle</TableHead>
+                  <TableHead className="text-right">Minutes per unit</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {b.operations
-                  .sort((a, o) => a.sequence - o.sequence)
+                {operations
                   .map((op) => (
                     <TableRow key={op.id} className="erp-table-row">
                       <TableCell className="tabular-nums text-muted-foreground">{op.sequence}</TableCell>
                       <TableCell className="font-medium">{op.name}</TableCell>
                       <TableCell>{op.work_center_name}</TableCell>
-                      <TableCell className="text-right tabular-nums">{op.duration_expected}</TableCell>
+                      <TableCell className="text-right tabular-nums">{num(op.duration).toLocaleString()}</TableCell>
+                      <TableCell className="text-right tabular-nums">{num(op.duration_per_unit) ? num(op.duration_per_unit).toLocaleString() : ''}</TableCell>
                     </TableRow>
                   ))}
-                {!b.operations.length && (
+                {!operations.length && (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
                       No operations / routing defined.
                     </TableCell>
                   </TableRow>
@@ -196,16 +211,20 @@ export default function BomDetailPage() {
         <TabsContent value="cost" className="mt-4">
           <div className="rounded-lg border p-6 max-w-md space-y-3">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Component cost</span>
+              <span className="text-muted-foreground">Components (at cost price)</span>
               <span className="font-medium tabular-nums">{money(componentsCost)}</span>
             </div>
             <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Operation cost</span>
+              <span className="text-muted-foreground">Operations (work center cost per hour)</span>
               <span className="font-medium tabular-nums">{money(operationsCost)}</span>
             </div>
             <div className="border-t pt-3 flex items-center justify-between text-sm font-semibold">
-              <span>Total cost</span>
+              <span>Total for {num(b.quantity).toLocaleString()} {b.uom_name ?? ''}</span>
               <span className="tabular-nums">{money(totalCost)}</span>
+            </div>
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Per unit</span>
+              <span className="font-medium tabular-nums">{money(perUnit)}</span>
             </div>
           </div>
         </TabsContent>
@@ -216,7 +235,7 @@ export default function BomDetailPage() {
           <DialogHeader>
             <DialogTitle>Delete this BoM?</DialogTitle>
             <DialogDescription>
-              This will permanently remove the bill of materials for {b.product_name} v{b.version}. This action cannot be undone.
+              The bill of materials for {b.product_name} (version {b.version}) is removed; one that orders were made from is archived instead.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2 pt-4">

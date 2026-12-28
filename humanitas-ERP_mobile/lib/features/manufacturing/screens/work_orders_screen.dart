@@ -78,6 +78,18 @@ class _WorkOrdersScreenState extends ConsumerState<WorkOrdersScreen> {
     }
   }
 
+  Future<void> _pauseWo(WorkOrder wo) async {
+    try {
+      await ref.read(manufacturingRepositoryProvider).pauseWorkOrder(wo.id);
+      if (mounted) {
+        showMfgSnack(context, 'Work order paused');
+        _load(reset: true);
+      }
+    } on ManufacturingApiException catch (e) {
+      if (mounted) showMfgSnack(context, e.message, error: true);
+    }
+  }
+
   Future<void> _finishWo(WorkOrder wo) async {
     try {
       await ref.read(manufacturingRepositoryProvider).finishWorkOrder(wo.id);
@@ -100,7 +112,9 @@ class _WorkOrdersScreenState extends ConsumerState<WorkOrdersScreen> {
         body: const Center(child: Text('Access denied')),
       );
     }
-    final canEdit = auth.hasPermission('edit_work_orders');
+    final canStart = auth.hasPermission('start_work_orders');
+    final canPause = auth.hasPermission('pause_work_orders');
+    final canFinish = auth.hasPermission('finish_work_orders');
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -215,7 +229,7 @@ class _WorkOrdersScreenState extends ConsumerState<WorkOrdersScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               WoStateBadge(state: wo.state),
-                              if (canEdit &&
+                              if (canStart &&
                                   (wo.state == 'pending' ||
                                       wo.state == 'ready'))
                                 IconButton(
@@ -223,7 +237,13 @@ class _WorkOrdersScreenState extends ConsumerState<WorkOrdersScreen> {
                                   icon: const Icon(Icons.play_arrow),
                                   onPressed: () => _startWo(wo),
                                 ),
-                              if (canEdit && wo.state == 'in_progress')
+                              if (canPause && wo.state == 'progress')
+                                IconButton(
+                                  tooltip: 'Pause',
+                                  icon: const Icon(Icons.pause),
+                                  onPressed: () => _pauseWo(wo),
+                                ),
+                              if (canFinish && wo.state == 'progress')
                                 IconButton(
                                   tooltip: 'Finish',
                                   icon: const Icon(Icons.done),

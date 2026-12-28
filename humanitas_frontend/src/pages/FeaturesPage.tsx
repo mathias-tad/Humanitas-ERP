@@ -358,7 +358,7 @@ export default function FeaturesPage() {
             description: "World-class discrete, process and batch manufacturing built for Ethiopian plants: agro-processing, food and beverage, pharmaceuticals, textile, leather, cement, plastics, metal works and assembly.",
             features: [
                 "Multi-level Bills of Materials with components, by-products, scrap factors and yield; normal, kit and phantom BoM types; operations/routing with work centers",
-                "Manufacturing Orders with full lifecycle: Draft, Confirmed, In Progress, Done; partial production, split and backorders",
+                "Manufacturing Orders with full lifecycle: Draft, Confirmed, In Progress, Done; partial production; new/edit forms for orders and Bills of Materials on web and mobile (backorders are on the roadmap)",
                 "Work Orders per operation at each work center with start/pause/finish, time tracking and operator logging",
                 "Shop-floor view for tablet/kiosk with barcode scanning for lot/serial capture during consumption and production",
                 "Quality Control points (pass/fail, measurement with tolerances, photo checks) that block finishing until passed",

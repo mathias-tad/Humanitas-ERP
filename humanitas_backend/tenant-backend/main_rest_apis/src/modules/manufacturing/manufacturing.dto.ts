@@ -593,6 +593,10 @@ export class UpdateMrpSettingsDto {
   @IsOptional() @IsBoolean()
   auto_create_work_orders?: boolean;
 
+  /** Allow producing more than the order's quantity. */
+  @IsOptional() @IsBoolean()
+  allow_overproduction?: boolean;
+
   @IsOptional() @IsUUID()
   default_location_src?: string;
 

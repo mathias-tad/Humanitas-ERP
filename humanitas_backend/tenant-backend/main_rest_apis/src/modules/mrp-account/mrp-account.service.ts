@@ -53,14 +53,14 @@ export class MrpAccountBridgeService {
       const previouslyPostedLabour = await this.previouslyPostedLabourCents(conn, orderId);
 
       const woRows: Row[] = await conn.query(
-        `SELECT wo.duration_actual, wc.costs_per_hour
+        `SELECT wo.duration_actual, wc.cost_per_hour
            FROM mrp_work_orders wo
            JOIN mrp_work_centers wc ON wc.id = wo.work_center_id
           WHERE wo.mo_id = $1 AND wo.state = 'done'`,
         [orderId],
       );
       const totalLabourCents = woRows.reduce(
-        (sum, r) => sum + cents((Number(r.duration_actual ?? 0) / 60) * Number(r.costs_per_hour ?? 0)),
+        (sum, r) => sum + cents((Number(r.duration_actual ?? 0) / 60) * Number(r.cost_per_hour ?? 0)),
         0,
       );
       const newLabourCents = totalLabourCents - previouslyPostedLabour;
@@ -128,14 +128,14 @@ export class MrpAccountBridgeService {
       if (!existingDone) {
         const previouslyPostedLabour = await this.previouslyPostedLabourCents(conn, orderId);
         const woRows: Row[] = await conn.query(
-          `SELECT wo.duration_actual, wc.costs_per_hour
+          `SELECT wo.duration_actual, wc.cost_per_hour
              FROM mrp_work_orders wo
              JOIN mrp_work_centers wc ON wc.id = wo.work_center_id
             WHERE wo.mo_id = $1 AND wo.state = 'done'`,
           [orderId],
         );
         const totalLabourCents = woRows.reduce(
-          (sum, r) => sum + cents((Number(r.duration_actual ?? 0) / 60) * Number(r.costs_per_hour ?? 0)),
+          (sum, r) => sum + cents((Number(r.duration_actual ?? 0) / 60) * Number(r.cost_per_hour ?? 0)),
           0,
         );
         const remainingLabourCents = totalLabourCents - previouslyPostedLabour;

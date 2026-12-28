@@ -4,19 +4,22 @@ import { scopeKey, toQueryString, type Paged } from '@/hooks/useProducts';
 import { useInfiniteList } from '@/components/platform/InfiniteList';
 
 // ── Types ───────────────────────────────────────────────────────────────────────────
-
-export type WorkCenterStatus = 'active' | 'maintenance' | 'inactive';
+// Field names follow the API exactly (modules/manufacturing on the server): numbers come back as
+// strings from PostgreSQL NUMERIC columns.
 
 export interface WorkCenter {
   id: string;
   name: string;
-  code: string;
-  capacity: number;
+  code: string | null;
+  active: boolean;
+  capacity: string;
   time_efficiency: string;
-  oee: string | null;
-  costs_per_hour: string;
-  status: WorkCenterStatus;
-  notes: string | null;
+  oee_target: string;
+  cost_per_hour: string;
+  setup_time: string;
+  cleanup_time: string;
+  description: string | null;
+  color: string | null;
   company_id: string | null;
   branch_id: string | null;
   created_at: string;
@@ -26,40 +29,51 @@ export interface WorkCenter {
 export interface WorkCenterInput {
   name?: string;
   code?: string;
+  active?: boolean;
   capacity?: number;
   time_efficiency?: number;
-  costs_per_hour?: number;
-  status?: WorkCenterStatus;
-  notes?: string | null;
+  oee_target?: number;
+  cost_per_hour?: number;
+  setup_time?: number;
+  cleanup_time?: number;
+  description?: string;
+  color?: string;
   company_id?: string | null;
   branch_id?: string | null;
 }
 
 export interface WorkCenterFilters {
   search?: string;
-  status?: WorkCenterStatus;
+  active_only?: boolean;
   page?: number;
   limit?: number;
 }
 
-export type BomType = 'normal' | 'phantom' | 'subcontracting';
+export type BomType = 'normal' | 'kit' | 'phantom' | 'subcontracting';
 export const BOM_TYPE_LABELS: Record<BomType, string> = {
   normal: 'Manufacture this product',
-  phantom: 'Kit / Phantom',
+  kit: 'Kit',
+  phantom: 'Phantom (kit used in other BoMs)',
   subcontracting: 'Subcontracting',
 };
 
-export interface BomComponent {
+export interface BomLine {
   id: string;
   bom_id: string;
   product_id: string;
   product_name: string;
   product_sku: string | null;
+  /** The unit of measure (the product's unit when the line has none). */
+  uom_name?: string | null;
   quantity: string;
-  uom_id: string;
-  uom_name: string;
-  cost: string | null;
-  notes: string | null;
+  uom_id: string | null;
+  line_type: 'component' | 'byproduct';
+  /** The component's cost price, for the BoM's cost. */
+  product_cost?: string | null;
+  scrap_rate: string;
+  cost_share: string;
+  sequence: number;
+  operation_id: string | null;
 }
 
 export interface BomOperation {
@@ -67,9 +81,11 @@ export interface BomOperation {
   bom_id: string;
   work_center_id: string;
   work_center_name: string;
+  work_center_cost_per_hour?: string | null;
   name: string;
   sequence: number;
-  duration_expected: number;
+  duration: string;
+  duration_per_unit: string;
   description: string | null;
 }
 
@@ -78,42 +94,56 @@ export interface Bom {
   product_id: string;
   product_name: string;
   product_sku: string | null;
+  /** The unit of measure (the product's unit when the line has none). */
+  uom_name?: string | null;
+  reference: string | null;
   bom_type: BomType;
   quantity: string;
-  uom_id: string;
-  uom_name: string;
+  uom_id: string | null;
+  active: boolean;
+  is_current: boolean;
   version: number;
-  is_active: boolean;
-  ready_to_produce: string | null;
-  cost_total: string | null;
-  components: BomComponent[];
-  operations: BomOperation[];
+  effective_from: string | null;
+  effective_to: string | null;
+  notes: string | null;
+  /** In lists only. */
+  line_count?: number;
+  /** In the record only. */
+  lines?: BomLine[];
+  operations?: BomOperation[];
   company_id: string | null;
   branch_id: string | null;
   created_at: string;
   updated_at: string;
 }
 
+export interface BomLineInput {
+  product_id: string;
+  quantity: number;
+  uom_id?: string;
+  line_type?: 'component' | 'byproduct';
+  scrap_rate?: number;
+  sequence?: number;
+}
+
+export interface BomOperationInput {
+  work_center_id: string;
+  name: string;
+  sequence?: number;
+  duration?: number;
+  duration_per_unit?: number;
+  description?: string;
+}
+
 export interface BomInput {
   product_id?: string;
+  reference?: string;
   bom_type?: BomType;
   quantity?: number;
-  uom_id?: string;
-  version?: number;
-  is_active?: boolean;
-  components?: {
-    product_id: string;
-    quantity: number;
-    uom_id?: string;
-    notes?: string | null;
-  }[];
-  operations?: {
-    work_center_id: string;
-    name: string;
-    sequence?: number;
-    duration_expected?: number;
-    description?: string | null;
-  }[];
+  active?: boolean;
+  notes?: string;
+  lines?: BomLineInput[];
+  operations?: BomOperationInput[];
   company_id?: string | null;
   branch_id?: string | null;
 }
@@ -122,6 +152,7 @@ export interface BomFilters {
   search?: string;
   product_id?: string;
   bom_type?: BomType;
+  active_only?: boolean;
   page?: number;
   limit?: number;
 }
@@ -136,15 +167,27 @@ export const MO_STATE_LABELS: Record<MOState, string> = {
   cancelled: 'Cancelled',
 };
 
+export type MOPriority = 'low' | 'normal' | 'high' | 'urgent';
+export const MO_PRIORITY_LABELS: Record<MOPriority, string> = {
+  low: 'Low',
+  normal: 'Normal',
+  high: 'High',
+  urgent: 'Urgent',
+};
+
 export interface MOConsumeLine {
   id: string;
   mo_id: string;
   product_id: string;
   product_name: string;
   product_sku: string | null;
+  /** The unit of measure (the product's unit when the line has none). */
+  uom_name?: string | null;
+  bom_line_id: string | null;
   quantity_planned: string;
-  quantity_done: string;
-  uom_name: string;
+  quantity_consumed: string;
+  cost_per_unit: string | null;
+  state: 'draft' | 'assigned' | 'done';
 }
 
 export interface MOProduceLine {
@@ -153,34 +196,43 @@ export interface MOProduceLine {
   product_id: string;
   product_name: string;
   product_sku: string | null;
-  quantity_planned: string;
-  quantity_done: string;
-  uom_name: string;
+  /** The unit of measure (the product's unit when the line has none). */
+  uom_name?: string | null;
+  quantity: string;
   lot_id: string | null;
-  lot_name: string | null;
+  is_byproduct: boolean;
+  created_at: string;
 }
 
 export interface ManufacturingOrder {
   id: string;
   name: string;
+  state: MOState;
   product_id: string;
   product_name: string;
   product_sku: string | null;
-  bom_id: string;
-  bom_product_name: string | null;
+  /** The unit of measure (the product's unit when the line has none). */
+  uom_name?: string | null;
+  bom_id: string | null;
+  /** In lists only. */
+  bom_reference?: string | null;
   quantity: string;
   quantity_produced: string;
-  uom_name: string;
-  state: MOState;
-  priority: 'normal' | 'urgent';
-  scheduled_start: string | null;
-  scheduled_end: string | null;
-  actual_start: string | null;
-  actual_end: string | null;
+  uom_id: string | null;
+  date_planned: string | null;
+  date_start: string | null;
+  date_finished: string | null;
+  date_deadline: string | null;
+  priority: MOPriority;
   origin: string | null;
+  lot_id: string | null;
+  location_src_id: string | null;
+  location_dest_id: string | null;
   notes: string | null;
-  consume_lines: MOConsumeLine[];
-  produce_lines: MOProduceLine[];
+  /** In the record only. */
+  consume_lines?: MOConsumeLine[];
+  produce_lines?: MOProduceLine[];
+  work_orders?: WorkOrder[];
   company_id: string | null;
   branch_id: string | null;
   created_at: string;
@@ -191,11 +243,11 @@ export interface MOInput {
   product_id?: string;
   bom_id?: string;
   quantity?: number;
-  priority?: 'normal' | 'urgent';
-  scheduled_start?: string | null;
-  scheduled_end?: string | null;
-  origin?: string | null;
-  notes?: string | null;
+  date_planned?: string;
+  date_deadline?: string;
+  priority?: MOPriority;
+  origin?: string;
+  notes?: string;
   company_id?: string | null;
   branch_id?: string | null;
 }
@@ -204,9 +256,9 @@ export interface MOFilters {
   search?: string;
   state?: MOState;
   product_id?: string;
-  priority?: 'normal' | 'urgent';
-  from?: string;
-  to?: string;
+  priority?: MOPriority;
+  date_from?: string;
+  date_to?: string;
   page?: number;
   limit?: number;
 }
@@ -223,19 +275,22 @@ export const WO_STATE_LABELS: Record<WorkOrderState, string> = {
 
 export interface WorkOrder {
   id: string;
-  name: string;
   mo_id: string;
-  mo_name: string;
+  operation_id: string | null;
   work_center_id: string;
   work_center_name: string;
-  operation_name: string;
+  name: string;
   sequence: number;
   state: WorkOrderState;
-  duration_expected: number;
-  duration_actual: number | null;
-  started_at: string | null;
-  finished_at: string | null;
-  product_name: string;
+  duration_expected: string;
+  duration_actual: string;
+  date_start: string | null;
+  date_finished: string | null;
+  operator_id: string | null;
+  notes: string | null;
+  /** In lists only. */
+  mo_name?: string;
+  product_name?: string;
   company_id: string | null;
   branch_id: string | null;
   created_at: string;
@@ -251,28 +306,34 @@ export interface WorkOrderFilters {
   limit?: number;
 }
 
-export type QualityCheckState = 'todo' | 'pass' | 'fail';
+export type QualityCheckType = 'pass_fail' | 'measure' | 'photo' | 'instruction';
+export const QC_CHECK_TYPE_LABELS: Record<QualityCheckType, string> = {
+  pass_fail: 'Pass / fail',
+  measure: 'Measure',
+  photo: 'Photo',
+  instruction: 'Instruction',
+};
+export type QualityCheckResult = 'pending' | 'pass' | 'fail' | 'warning';
+export const QC_RESULT_LABELS: Record<QualityCheckResult, string> = {
+  pending: 'To do',
+  pass: 'Passed',
+  fail: 'Failed',
+  warning: 'Warning',
+};
 
 export interface QualityCheck {
   id: string;
-  name: string;
-  control_point_id: string | null;
+  control_point_id: string;
   control_point_name: string | null;
   mo_id: string | null;
-  mo_name: string | null;
   work_order_id: string | null;
-  work_order_name: string | null;
-  product_id: string;
-  product_name: string;
-  check_type: 'pass_fail' | 'measure' | 'text' | 'picture';
-  state: QualityCheckState;
+  result: QualityCheckResult;
   measure_value: string | null;
-  measure_min: string | null;
-  measure_max: string | null;
-  measure_uom: string | null;
   notes: string | null;
+  checked_by: string | null;
   checked_by_name: string | null;
   checked_at: string | null;
+  lot_id: string | null;
   company_id: string | null;
   branch_id: string | null;
   created_at: string;
@@ -280,10 +341,20 @@ export interface QualityCheck {
 
 export interface QualityCheckFilters {
   search?: string;
-  state?: QualityCheckState;
+  result?: QualityCheckResult;
   mo_id?: string;
+  work_order_id?: string;
   page?: number;
   limit?: number;
+}
+
+export interface RecordQualityCheckInput {
+  control_point_id: string;
+  mo_id?: string;
+  work_order_id?: string;
+  result: Exclude<QualityCheckResult, 'pending'>;
+  measure_value?: number;
+  notes?: string;
 }
 
 export interface QualityControlPoint {
@@ -293,12 +364,14 @@ export interface QualityControlPoint {
   product_name: string | null;
   work_center_id: string | null;
   work_center_name: string | null;
-  check_type: 'pass_fail' | 'measure' | 'text' | 'picture';
+  operation_id: string | null;
+  check_type: QualityCheckType;
   measure_min: string | null;
   measure_max: string | null;
-  measure_uom: string | null;
+  measure_unit: string | null;
+  is_blocking: boolean;
   instructions: string | null;
-  is_active: boolean;
+  active: boolean;
   company_id: string | null;
   branch_id: string | null;
   created_at: string;
@@ -306,14 +379,15 @@ export interface QualityControlPoint {
 
 export interface QualityControlPointInput {
   name?: string;
-  product_id?: string | null;
-  work_center_id?: string | null;
-  check_type?: 'pass_fail' | 'measure' | 'text' | 'picture';
-  measure_min?: number | null;
-  measure_max?: number | null;
-  measure_uom?: string | null;
-  instructions?: string | null;
-  is_active?: boolean;
+  product_id?: string;
+  work_center_id?: string;
+  check_type?: QualityCheckType;
+  measure_min?: number;
+  measure_max?: number;
+  measure_unit?: string;
+  is_blocking?: boolean;
+  instructions?: string;
+  active?: boolean;
   company_id?: string | null;
   branch_id?: string | null;
 }
@@ -322,19 +396,20 @@ export type ScrapState = 'draft' | 'done';
 
 export interface ScrapOrder {
   id: string;
-  name: string;
+  mo_id: string | null;
+  mo_name: string | null;
   product_id: string;
   product_name: string;
   product_sku: string | null;
+  /** The unit of measure (the product's unit when the line has none). */
+  uom_name?: string | null;
   quantity: string;
-  uom_name: string;
-  mo_id: string | null;
-  mo_name: string | null;
-  location_id: string | null;
-  location_name: string | null;
-  scrap_location_id: string | null;
-  scrap_location_name: string | null;
+  uom_id: string | null;
+  lot_id: string | null;
   reason: string | null;
+  location_id: string | null;
+  scrap_location_id: string | null;
+  transfer_id: string | null;
   state: ScrapState;
   company_id: string | null;
   branch_id: string | null;
@@ -344,10 +419,10 @@ export interface ScrapOrder {
 export interface ScrapOrderInput {
   product_id?: string;
   quantity?: number;
-  mo_id?: string | null;
-  location_id?: string | null;
-  scrap_location_id?: string | null;
-  reason?: string | null;
+  mo_id?: string;
+  lot_id?: string;
+  location_id?: string;
+  reason?: string;
   company_id?: string | null;
   branch_id?: string | null;
 }
@@ -355,6 +430,7 @@ export interface ScrapOrderInput {
 export interface ScrapOrderFilters {
   search?: string;
   state?: ScrapState;
+  mo_id?: string;
   page?: number;
   limit?: number;
 }
@@ -363,17 +439,20 @@ export type UnbuildState = 'draft' | 'done';
 
 export interface UnbuildOrder {
   id: string;
-  name: string;
+  mo_id: string | null;
+  mo_name: string | null;
   product_id: string;
   product_name: string;
   product_sku: string | null;
-  bom_id: string;
+  /** The unit of measure (the product's unit when the line has none). */
+  uom_name?: string | null;
+  bom_id: string | null;
+  bom_reference: string | null;
   quantity: string;
-  uom_name: string;
-  mo_id: string | null;
-  mo_name: string | null;
+  uom_id: string | null;
+  lot_id: string | null;
   location_id: string | null;
-  location_name: string | null;
+  transfer_id: string | null;
   state: UnbuildState;
   company_id: string | null;
   branch_id: string | null;
@@ -384,8 +463,9 @@ export interface UnbuildOrderInput {
   product_id?: string;
   bom_id?: string;
   quantity?: number;
-  mo_id?: string | null;
-  location_id?: string | null;
+  mo_id?: string;
+  lot_id?: string;
+  location_id?: string;
   company_id?: string | null;
   branch_id?: string | null;
 }
@@ -398,13 +478,22 @@ export interface UnbuildOrderFilters {
 }
 
 export interface ManufacturingSettings {
-  default_work_center_id: string | null;
-  auto_confirm_mo: boolean;
+  company_id: string | null;
+  own: boolean;
+  auto_reserve_materials: boolean;
   auto_create_work_orders: boolean;
-  quality_checks_enabled: boolean;
-  scrap_location_id: string | null;
-  production_location_id: string | null;
+  allow_overproduction?: boolean;
+  default_location_src: string | null;
+  default_location_dest: string | null;
+  mo_numbering_prefix: string;
+  next_mo_number: number;
 }
+
+export type ManufacturingSettingsInput = Partial<Pick<ManufacturingSettings,
+  'auto_reserve_materials' | 'auto_create_work_orders' | 'allow_overproduction' | 'mo_numbering_prefix' | 'next_mo_number'>> & {
+  default_location_src?: string;
+  default_location_dest?: string;
+};
 
 export interface ManufacturingReports {
   production_summary: {
@@ -452,6 +541,12 @@ export interface ManufacturingOverview {
   };
   recent_orders: ManufacturingOrder[];
 }
+
+/** A NUMERIC value from the API as a number (0 when empty). */
+export const num = (v: string | number | null | undefined): number => {
+  const n = Number(v ?? 0);
+  return Number.isFinite(n) ? n : 0;
+};
 
 // ── Query Keys ──────────────────────────────────────────────────────────────────────
 
@@ -647,8 +742,8 @@ export function useStartManufacturingOrder() {
 export function useProduceManufacturingOrder() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, quantities }: { id: string; quantities?: { product_id: string; quantity: number }[] }) =>
-      api.post<ManufacturingOrder>(`/manufacturing/orders/${id}/produce`, quantities ? { quantities } : undefined),
+    mutationFn: ({ id, quantity, lot_id }: { id: string; quantity: number; lot_id?: string }) =>
+      api.post<ManufacturingOrder>(`/manufacturing/orders/${id}/produce`, { quantity, ...(lot_id ? { lot_id } : {}) }),
     onSuccess: invalidate,
   });
 }
@@ -693,6 +788,14 @@ export function useStartWorkOrder() {
   });
 }
 
+export function usePauseWorkOrder() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (id: string) => api.post<WorkOrder>(`/manufacturing/work-orders/${id}/pause`),
+    onSuccess: invalidate,
+  });
+}
+
 export function useFinishWorkOrder() {
   const invalidate = useInvalidate();
   return useMutation({
@@ -720,8 +823,7 @@ export function useInfiniteQualityChecks(filters: Omit<QualityCheckFilters, 'pag
 export function useRecordQualityCheck() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, result }: { id: string; result: { state: QualityCheckState; measure_value?: number; notes?: string } }) =>
-      api.post<QualityCheck>('/manufacturing/quality/checks', { ...result, quality_check_id: id }),
+    mutationFn: (input: RecordQualityCheckInput) => api.post<QualityCheck>('/manufacturing/quality/checks', input),
     onSuccess: invalidate,
   });
 }
@@ -729,7 +831,7 @@ export function useRecordQualityCheck() {
 export function useQualityControlPoints() {
   return useQuery({
     queryKey: manufacturingKeys.qualityControlPoints(),
-    queryFn: () => api.get<QualityControlPoint[]>('/manufacturing/quality/control-points'),
+    queryFn: () => api.get<Paged<QualityControlPoint>>(`/manufacturing/quality/control-points${toQueryString({ limit: 200 })}`),
   });
 }
 
@@ -826,7 +928,7 @@ export function useManufacturingSettings() {
 export function useUpdateManufacturingSettings() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (input: Partial<ManufacturingSettings>) => api.patch<ManufacturingSettings>('/manufacturing/settings', input),
+    mutationFn: (input: ManufacturingSettingsInput) => api.patch<ManufacturingSettings>('/manufacturing/settings', input),
     onSuccess: invalidate,
   });
 }

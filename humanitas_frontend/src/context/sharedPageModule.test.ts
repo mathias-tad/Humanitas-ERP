@@ -21,6 +21,12 @@ describe('the module of a page that several modules share', () => {
     expect(sharedPageModule('/vendors', 'hrms', has('hrms', 'purchasing'))).toBe('purchasing');
   });
 
+  it('products stay in Manufacturing or Accounting when opened from there, else open in Products', () => {
+    expect(sharedPageModule('/products', 'manufacturing', has('products', 'manufacturing'))).toBe('manufacturing');
+    expect(sharedPageModule('/products/12', 'accounting', has('products', 'accounting'))).toBe('accounting');
+    expect(sharedPageModule('/products', 'hrms', has('hrms', 'products', 'manufacturing'))).toBe('products');
+  });
+
   it('leaves every other page to the usual rules', () => {
     expect(sharedPageModule('/hr/employees', 'accounting', has('hrms', 'accounting'))).toBeNull();
     expect(sharedPageModule('/settings', 'accounting', has('accounting'))).toBeNull();

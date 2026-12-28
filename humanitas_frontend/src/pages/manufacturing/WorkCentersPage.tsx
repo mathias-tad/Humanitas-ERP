@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { LoadMore } from '@/components/platform/InfiniteList';
 import { ActiveScopeBanner } from '@/components/inventory/ActiveScopeBanner';
 import { CompanyBranchSelect } from '@/components/platform/CompanyBranchSelect';
@@ -22,22 +23,9 @@ import {
   useUpdateWorkCenter,
   type WorkCenter,
   type WorkCenterInput,
-  type WorkCenterStatus,
 } from '@/hooks/useManufacturing';
 
 const ALL = '__all__';
-
-const STATUS_BADGE: Record<WorkCenterStatus, 'success-surface' | 'warning-surface' | 'secondary'> = {
-  active: 'success-surface',
-  maintenance: 'warning-surface',
-  inactive: 'secondary',
-};
-
-const STATUS_LABELS: Record<WorkCenterStatus, string> = {
-  active: 'Active',
-  maintenance: 'Maintenance',
-  inactive: 'Inactive',
-};
 
 const pct = (v: string | number | undefined) => `${Number(v ?? 100).toFixed(0)}%`;
 const money = (v: string | number | undefined) => Number(v ?? 0).toFixed(2);
@@ -57,7 +45,7 @@ export default function WorkCentersPage() {
 
   const filters = {
     search: term || undefined,
-    status: statusFilter !== ALL ? (statusFilter as WorkCenterStatus) : undefined,
+    active_only: statusFilter === 'active' ? true : undefined,
   };
   const workCenters = useInfiniteWorkCenters(filters);
 
@@ -102,10 +90,8 @@ export default function WorkCentersPage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>All statuses</SelectItem>
-            <SelectItem value="active">Active</SelectItem>
-            <SelectItem value="maintenance">Maintenance</SelectItem>
-            <SelectItem value="inactive">Inactive</SelectItem>
+            <SelectItem value={ALL}>All work centers</SelectItem>
+            <SelectItem value="active">Active only</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -134,11 +120,11 @@ export default function WorkCentersPage() {
               >
                 <TableCell className="font-medium">{wc.name}</TableCell>
                 <TableCell className="text-xs text-muted-foreground">{wc.code}</TableCell>
-                <TableCell className="text-right tabular-nums">{wc.capacity}</TableCell>
+                <TableCell className="text-right tabular-nums">{Number(wc.capacity).toLocaleString()}</TableCell>
                 <TableCell className="text-right tabular-nums">{pct(wc.time_efficiency)}</TableCell>
-                <TableCell className="text-right tabular-nums">{money(wc.costs_per_hour)}</TableCell>
+                <TableCell className="text-right tabular-nums">{money(wc.cost_per_hour)}</TableCell>
                 <TableCell>
-                  <Badge variant={STATUS_BADGE[wc.status]}>{STATUS_LABELS[wc.status]}</Badge>
+                  <Badge variant={wc.active ? 'success-surface' : 'secondary'}>{wc.active ? 'Active' : 'Archived'}</Badge>
                 </TableCell>
                 <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                   {hasPermission('edit_work_centers') && (
@@ -203,28 +189,42 @@ function WorkCenterForm({
 }) {
   const create = useCreateWorkCenter();
   const update = useUpdateWorkCenter();
-  const [form, setForm] = useState<WorkCenterInput>({
+  const [form, setForm] = useState({
     name: initial?.name ?? '',
     code: initial?.code ?? '',
-    capacity: initial?.capacity ?? 1,
+    capacity: initial ? Number(initial.capacity) : 1,
     time_efficiency: initial ? Number(initial.time_efficiency) : 100,
-    costs_per_hour: initial ? Number(initial.costs_per_hour) : 0,
-    status: initial?.status ?? 'active',
-    notes: initial?.notes ?? '',
-    company_id: initial?.company_id ?? null,
-    branch_id: initial?.branch_id ?? null,
+    oee_target: initial ? Number(initial.oee_target) : 90,
+    cost_per_hour: initial ? Number(initial.cost_per_hour) : 0,
+    setup_time: initial ? Number(initial.setup_time) : 0,
+    cleanup_time: initial ? Number(initial.cleanup_time) : 0,
+    active: initial?.active ?? true,
+    description: initial?.description ?? '',
+    company_id: initial?.company_id ?? null as string | null,
+    branch_id: initial?.branch_id ?? null as string | null,
   });
 
   const saving = create.isPending || update.isPending;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const body: WorkCenterInput = {
+      name: form.name.trim(),
+      code: form.code.trim() || undefined,
+      capacity: form.capacity,
+      time_efficiency: form.time_efficiency,
+      oee_target: form.oee_target,
+      cost_per_hour: form.cost_per_hour,
+      setup_time: form.setup_time,
+      cleanup_time: form.cleanup_time,
+      description: form.description.trim() || undefined,
+    };
     try {
       if (initial) {
-        await update.mutateAsync({ id: initial.id, input: form });
+        await update.mutateAsync({ id: initial.id, input: { ...body, active: form.active } });
         toast.success('Work center updated');
       } else {
-        await create.mutateAsync(form);
+        await create.mutateAsync({ ...body, company_id: form.company_id, branch_id: form.branch_id });
         toast.success('Work center created');
       }
       onDone();
@@ -232,6 +232,14 @@ function WorkCenterForm({
       toast.error(errorMessage(err));
     }
   };
+
+  const numField = (id: string, label: string, key: 'capacity' | 'time_efficiency' | 'oee_target' | 'cost_per_hour' | 'setup_time' | 'cleanup_time', step: number, min = 0) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} type="number" min={min} step={step} value={form[key]}
+        onChange={(e) => setForm((f) => ({ ...f, [key]: Number(e.target.value) }))} />
+    </div>
+  );
 
   return (
     <form onSubmit={submit} className="space-y-4">
@@ -242,43 +250,33 @@ function WorkCenterForm({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="wc-code">Code</Label>
-          <Input id="wc-code" required value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} />
+          <Input id="wc-code" value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} placeholder="ASM-1" />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="wc-capacity">Capacity</Label>
-          <Input id="wc-capacity" type="number" min={1} required value={form.capacity} onChange={(e) => setForm((f) => ({ ...f, capacity: Number(e.target.value) }))} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="wc-efficiency">Time efficiency (%)</Label>
-          <Input id="wc-efficiency" type="number" min={0} max={200} step={1} value={form.time_efficiency} onChange={(e) => setForm((f) => ({ ...f, time_efficiency: Number(e.target.value) }))} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="wc-cost">Cost per hour</Label>
-          <Input id="wc-cost" type="number" min={0} step={0.01} value={form.costs_per_hour} onChange={(e) => setForm((f) => ({ ...f, costs_per_hour: Number(e.target.value) }))} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="wc-status">Status</Label>
-          <Select value={form.status} onValueChange={(v) => setForm((f) => ({ ...f, status: v as WorkCenterStatus }))}>
-            <SelectTrigger id="wc-status"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="maintenance">Maintenance</SelectItem>
-              <SelectItem value="inactive">Inactive</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        {numField('wc-capacity', 'Capacity (parallel units)', 'capacity', 1, 0)}
+        {numField('wc-efficiency', 'Time efficiency (%)', 'time_efficiency', 1)}
+        {numField('wc-oee', 'OEE target (%)', 'oee_target', 1)}
+        {numField('wc-cost', 'Cost per hour', 'cost_per_hour', 0.01)}
+        {numField('wc-setup', 'Setup time (minutes)', 'setup_time', 1)}
+        {numField('wc-cleanup', 'Cleanup time (minutes)', 'cleanup_time', 1)}
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="wc-notes">Notes</Label>
-        <Textarea id="wc-notes" rows={3} value={form.notes ?? ''} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value || null }))} />
+        <Label htmlFor="wc-notes">Description</Label>
+        <Textarea id="wc-notes" rows={3} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
       </div>
-      <CompanyBranchSelect
-        companyId={form.company_id}
-        onCompanyChange={(id) => setForm((f) => ({ ...f, company_id: id }))}
-        branchId={form.branch_id}
-        onBranchChange={(id) => setForm((f) => ({ ...f, branch_id: id }))}
-        showBranch
-      />
+      {initial ? (
+        <div className="flex items-center gap-2">
+          <Switch id="wc-active" checked={form.active} onCheckedChange={(v: boolean) => setForm((f) => ({ ...f, active: v }))} />
+          <Label htmlFor="wc-active" className="font-normal">Active (can take new operations)</Label>
+        </div>
+      ) : (
+        <CompanyBranchSelect
+          companyId={form.company_id}
+          onCompanyChange={(id) => setForm((f) => ({ ...f, company_id: id }))}
+          branchId={form.branch_id}
+          onBranchChange={(id) => setForm((f) => ({ ...f, branch_id: id }))}
+          showBranch
+        />
+      )}
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
         <Button type="submit" disabled={saving}>{saving ? 'Saving...' : initial ? 'Save changes' : 'Create'}</Button>

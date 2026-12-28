@@ -68,6 +68,7 @@ export class OrdersService {
     );
     const data = await conn.query(
       `SELECT mo.*, p.name AS product_name, p.sku AS product_sku,
+              (SELECT um.name FROM uoms um WHERE um.id = COALESCE(mo.uom_id, p.uom_id)) AS uom_name,
               b.reference AS bom_reference
          FROM mrp_manufacturing_orders mo
          JOIN products p ON p.id = mo.product_id
@@ -83,15 +84,22 @@ export class OrdersService {
   async get(ctx: CatalogContext, id: string) {
     const { conn, scope } = await this.open(ctx);
     const mo = await this.findVisible(conn, scope, id);
-    const [product] = await conn.query(`SELECT name, sku FROM products WHERE id = $1`, [mo.product_id]);
+    const [product] = await conn.query(
+      `SELECT p.name, p.sku, (SELECT um.name FROM uoms um WHERE um.id = COALESCE($2::uuid, p.uom_id)) AS uom_name,
+              (SELECT b.reference FROM mrp_boms b WHERE b.id = $3::uuid) AS bom_reference
+         FROM products p WHERE p.id = $1`,
+      [mo.product_id, mo.uom_id ?? null, mo.bom_id ?? null],
+    );
     const consumeLines = await conn.query(
-      `SELECT cl.*, p.name AS product_name, p.sku AS product_sku
+      `SELECT cl.*, p.name AS product_name, p.sku AS product_sku,
+              (SELECT um.name FROM uoms um WHERE um.id = COALESCE(cl.uom_id, p.uom_id)) AS uom_name
          FROM mrp_consume_lines cl JOIN products p ON p.id = cl.product_id
         WHERE cl.mo_id = $1 ORDER BY cl.created_at`,
       [id],
     );
     const produceLines = await conn.query(
-      `SELECT pl.*, p.name AS product_name, p.sku AS product_sku
+      `SELECT pl.*, p.name AS product_name, p.sku AS product_sku,
+              (SELECT um.name FROM uoms um WHERE um.id = COALESCE(pl.uom_id, p.uom_id)) AS uom_name
          FROM mrp_produce_lines pl JOIN products p ON p.id = pl.product_id
         WHERE pl.mo_id = $1 ORDER BY pl.created_at`,
       [id],
@@ -106,6 +114,8 @@ export class OrdersService {
       ...mo,
       product_name: product?.name,
       product_sku: product?.sku,
+      uom_name: product?.uom_name ?? null,
+      bom_reference: product?.bom_reference ?? null,
       consume_lines: consumeLines,
       produce_lines: produceLines,
       work_orders: workOrders,
@@ -227,19 +237,43 @@ export class OrdersService {
     params.push(ctx.user?.sub ?? null);
     sets.push(`updated_by = $${params.length}`);
     sets.push('updated_at = now()');
-    await conn.query(`UPDATE mrp_manufacturing_orders SET ${sets.join(', ')} WHERE id = $1`, params);
+    const quantityChanged = dto.quantity !== undefined && Number(dto.quantity) !== Number(mo.quantity);
+    await conn.transaction(async (tx: Queryable) => {
+      // Still a draft when saved (a confirm in between wins).
+      const [row] = await tx.query(
+        `UPDATE mrp_manufacturing_orders SET ${sets.join(', ')} WHERE id = $1 AND state = 'draft'
+         RETURNING bom_id, company_id, branch_id`,
+        params,
+      );
+      if (!row) throw new BadRequestException('Only draft manufacturing orders can be edited');
+      // The components to consume follow the quantity to produce.
+      if (quantityChanged && row.bom_id) {
+        await tx.query(`DELETE FROM mrp_consume_lines WHERE mo_id = $1`, [id]);
+        await this.createConsumeLinesFromBom(
+          tx, id, row.bom_id as string, Number(dto.quantity), row.company_id as string | null, row.branch_id as string | null,
+        );
+      }
+    });
     return this.get(ctx, id);
   }
 
   async confirm(ctx: CatalogContext, id: string) {
     const { conn, scope } = await this.open(ctx);
-    await this.findVisible(conn, scope, id);
+    const mo = await this.findVisible(conn, scope, id);
     const [updated] = await conn.query(
       `UPDATE mrp_manufacturing_orders SET state = 'confirmed', updated_by = $2, updated_at = now()
        WHERE id = $1 AND state = 'draft' RETURNING id`,
       [id, ctx.user?.sub ?? null],
     );
     if (!updated) throw new BadRequestException('Only draft orders can be confirmed, or the order was modified concurrently');
+    // Work orders are planned when the order is confirmed, as in Odoo (start also makes them for
+    // orders confirmed before this; making them is idempotent).
+    if (mo.bom_id) {
+      const settings = await this.settingsFor(conn, mo.company_id as string | null);
+      if (settings.auto_create_work_orders) {
+        await this.createWorkOrdersFromBom(conn, id, mo.bom_id as string, Number(mo.quantity), mo.company_id as string | null, mo.branch_id as string | null);
+      }
+    }
     await this.hooks.notify('manufacturing.order.confirmed', { orderId: id, tenantId: ctx.tenantId });
     return this.get(ctx, id);
   }
@@ -268,6 +302,11 @@ export class OrdersService {
     if (dto.quantity <= 0) throw new BadRequestException('Production quantity must be positive');
 
     const { conn, scope } = await this.open(ctx);
+    // Inventory validates the transfers on its own connection, so the warehouse's production
+    // location must already be committed: create it (once) before the transaction.
+    const current = await this.findVisible(conn, scope, id);
+    const whId = await this.resolveWarehouse(conn, current);
+    if (whId) await this.productionLocation(conn, whId);
 
     const hookPayload = await conn.transaction(async (tx: Queryable) => {
       const [mo] = await tx.query(
@@ -555,7 +594,7 @@ export class OrdersService {
 
   private async labourCost(conn: Queryable, moId: string): Promise<number> {
     const [row] = await conn.query(
-      `SELECT COALESCE(SUM((wo.duration_actual / 60.0) * wc.costs_per_hour), 0) AS total
+      `SELECT COALESCE(SUM((wo.duration_actual / 60.0) * wc.cost_per_hour), 0) AS total
          FROM mrp_work_orders wo
          JOIN mrp_work_centers wc ON wc.id = wo.work_center_id
         WHERE wo.mo_id = $1 AND wo.state = 'done'`,
@@ -627,7 +666,7 @@ export class OrdersService {
     );
     if (row) return `${prefix}${String(Number(row.n)).padStart(5, '0')}`;
     await conn.query(
-      `INSERT INTO mrp_settings (company_id, next_mo_number) VALUES ($1, 2)
+      `INSERT INTO mrp_settings (company_id, next_mo_number) VALUES ($1, 1)
        ON CONFLICT DO NOTHING`,
       [companyId],
     );

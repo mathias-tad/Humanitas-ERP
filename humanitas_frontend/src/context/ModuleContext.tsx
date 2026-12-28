@@ -226,7 +226,9 @@ export function sharedPageModule(path: string, current: ERPModuleKey, has: (m: E
   const owners: ERPModuleKey[] | null =
     p.startsWith("/invoicing") || p.startsWith("/customers") ? ["accounting", "sales", "pos"]
       : p.startsWith("/vendors") ? ["purchasing", "accounting"]
-        : null;
+        // Products opened from Manufacturing or Accounting stay in that module's menu.
+        : p.startsWith("/products") ? ["products", "manufacturing", "accounting"]
+          : null;
   if (!owners) return null;
   if (owners.includes(current) && has(current)) return current;
   return owners.find(has) ?? null;
@@ -395,6 +397,7 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (feats.some((f: string) => f === "crm" || f === "*")) result.push("crm");
     if (feats.some((f: string) => f === "pos" || f === "*")) result.push("pos");
     if (feats.some((f: string) => f === "accounting" || f === "*")) result.push("accounting");
+    if (feats.some((f: string) => f === "manufacturing" || f === "*")) result.push("manufacturing");
     if (feats.some((f: string) => f === "fleet" || f === "*")) result.push("fleet");
     if (feats.some((f: string) => f === "voip" || f === "*")) result.push("voip");
     if (feats.some((f: string) => f.startsWith("ai") || f === "*")) result.push("ai");
@@ -416,6 +419,7 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       crm: isModuleSubscribed("crm"),
       pos: isModuleSubscribed("pos"),
       accounting: isModuleSubscribed("accounting"),
+      manufacturing: isModuleSubscribed("manufacturing"),
       fleet: isModuleSubscribed("fleet"),
       voip: isModuleSubscribed("voip"),
       ai: isModuleSubscribed("ai"),
@@ -447,6 +451,8 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setActiveModule("pos");
     } else if (path.startsWith("/accounting")) {
       setActiveModule("accounting");
+    } else if (path.startsWith("/manufacturing")) {
+      setActiveModule("manufacturing");
     } else if (path.startsWith("/fleet")) {
       setActiveModule("fleet");
     } else if (path.startsWith("/voip")) {

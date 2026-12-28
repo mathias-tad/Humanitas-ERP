@@ -31,10 +31,10 @@ class ConsumeLine {
         id: _str(j['id']),
         productId: _str(j['product_id']),
         productName: _str(j['product_name']),
-        sku: _strN(j['sku']),
-        plannedQty: _num(j['planned_qty']),
-        consumedQty: _num(j['consumed_qty']),
-        unitLabel: _strN(j['unit_label']),
+        sku: _strN(j['product_sku']),
+        plannedQty: _num(j['quantity_planned']),
+        consumedQty: _num(j['quantity_consumed']),
+        unitLabel: _strN(j['uom_name']),
         lotId: _strN(j['lot_id']),
         lotName: _strN(j['lot_name']),
       );
@@ -50,6 +50,8 @@ class ProduceLine {
   final String? unitLabel;
   final String? lotId;
   final String? lotName;
+  final bool isByproduct;
+  final String? createdAt;
 
   const ProduceLine({
     required this.id,
@@ -60,30 +62,48 @@ class ProduceLine {
     this.unitLabel,
     this.lotId,
     this.lotName,
+    this.isByproduct = false,
+    this.createdAt,
   });
 
   factory ProduceLine.fromJson(Map<String, dynamic> j) => ProduceLine(
         id: _str(j['id']),
         productId: _str(j['product_id']),
         productName: _str(j['product_name']),
-        plannedQty: _num(j['planned_qty']),
-        producedQty: _num(j['produced_qty']),
-        unitLabel: _strN(j['unit_label']),
+        // A produce line is one recorded production: its quantity is what was produced.
+        plannedQty: _num(j['quantity']),
+        producedQty: _num(j['quantity']),
+        unitLabel: _strN(j['uom_name']),
         lotId: _strN(j['lot_id']),
         lotName: _strN(j['lot_name']),
+        isByproduct: j['is_byproduct'] == true,
+        createdAt: _strN(j['created_at']),
       );
 }
 
-/// MO lifecycle states.
+/// MO lifecycle states, as the server names them.
 const moStates = <String, String>{
   'draft': 'Draft',
   'confirmed': 'Confirmed',
-  'planned': 'Planned',
-  'in_progress': 'In Progress',
-  'to_close': 'To Close',
+  'progress': 'In Progress',
   'done': 'Done',
   'cancelled': 'Cancelled',
 };
+
+/// MO priorities, as the server names them.
+const moPriorities = <String, String>{
+  'low': 'Low',
+  'normal': 'Normal',
+  'high': 'High',
+  'urgent': 'Urgent',
+};
+
+/// Stars shown for a priority (Odoo shows a star for urgent work).
+int priorityStars(String priority) => switch (priority) {
+      'high' => 1,
+      'urgent' => 2,
+      _ => 0,
+    };
 
 class ManufacturingOrder {
   final String id;
@@ -96,7 +116,9 @@ class ManufacturingOrder {
   final double producedQty;
   final String? unitLabel;
   final String state;
-  final int priority;
+  /// low | normal | high | urgent
+  final String priorityKey;
+  final String? origin;
   final String? scheduledStart;
   final String? scheduledEnd;
   final String? actualStart;
@@ -122,7 +144,8 @@ class ManufacturingOrder {
     this.producedQty = 0,
     this.unitLabel,
     this.state = 'draft',
-    this.priority = 0,
+    this.priorityKey = 'normal',
+    this.origin,
     this.scheduledStart,
     this.scheduledEnd,
     this.actualStart,
@@ -139,24 +162,28 @@ class ManufacturingOrder {
   });
 
   String get stateLabel => moStates[state] ?? state;
+  int get priority => priorityStars(priorityKey);
+  String get priorityLabel => moPriorities[priorityKey] ?? priorityKey;
+  double get remainingQty => (quantity - producedQty) < 0 ? 0 : quantity - producedQty;
   double get progress => quantity > 0 ? (producedQty / quantity).clamp(0, 1) : 0;
 
   factory ManufacturingOrder.fromJson(Map<String, dynamic> j) => ManufacturingOrder(
         id: _str(j['id']),
-        reference: _str(j['reference']),
+        reference: _str(j['name']),
         productId: _str(j['product_id']),
         productName: _str(j['product_name']),
         bomId: _strN(j['bom_id']),
         bomReference: _strN(j['bom_reference']),
         quantity: _num(j['quantity']),
-        producedQty: _num(j['produced_qty']),
-        unitLabel: _strN(j['unit_label']),
+        producedQty: _num(j['quantity_produced']),
+        unitLabel: _strN(j['uom_name']),
         state: _str(j['state']).isEmpty ? 'draft' : _str(j['state']),
-        priority: _int(j['priority']),
-        scheduledStart: _strN(j['scheduled_start']),
-        scheduledEnd: _strN(j['scheduled_end']),
-        actualStart: _strN(j['actual_start']),
-        actualEnd: _strN(j['actual_end']),
+        priorityKey: _str(j['priority']).isEmpty ? 'normal' : _str(j['priority']),
+        origin: _strN(j['origin']),
+        scheduledStart: _strN(j['date_planned']),
+        scheduledEnd: _strN(j['date_deadline']),
+        actualStart: _strN(j['date_start']),
+        actualEnd: _strN(j['date_finished']),
         assignedTo: _strN(j['assigned_to']),
         assignedToName: _strN(j['assigned_to_name']),
         companyId: _strN(j['company_id']),
@@ -170,7 +197,7 @@ class ManufacturingOrder {
             .whereType<Map<String, dynamic>>()
             .map(ProduceLine.fromJson)
             .toList(),
-        workOrderCount: _int(j['work_order_count']),
+        workOrderCount: j['work_orders'] is List ? (j['work_orders'] as List).length : _int(j['work_order_count']),
         createdAt: _strN(j['created_at']),
       );
 
@@ -178,9 +205,10 @@ class ManufacturingOrder {
         'product_id': productId,
         if (bomId != null) 'bom_id': bomId,
         'quantity': quantity,
-        'priority': priority,
-        if (scheduledStart != null) 'scheduled_start': scheduledStart,
-        if (scheduledEnd != null) 'scheduled_end': scheduledEnd,
+        'priority': priorityKey,
+        if (origin != null) 'origin': origin,
+        if (scheduledStart != null) 'date_planned': scheduledStart,
+        if (scheduledEnd != null) 'date_deadline': scheduledEnd,
         if (notes != null) 'notes': notes,
       };
 }

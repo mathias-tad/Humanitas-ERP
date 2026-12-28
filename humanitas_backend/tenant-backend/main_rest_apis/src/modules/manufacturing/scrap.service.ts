@@ -58,7 +58,8 @@ export class ScrapService {
       params,
     );
     const data = await conn.query(
-      `SELECT s.*, p.name AS product_name, p.sku AS product_sku, mo.name AS mo_name
+      `SELECT s.*, p.name AS product_name, p.sku AS product_sku,
+              (SELECT um.name FROM uoms um WHERE um.id = COALESCE(s.uom_id, p.uom_id)) AS uom_name, mo.name AS mo_name
          FROM mrp_scrap_orders s
          JOIN products p ON p.id = s.product_id
          LEFT JOIN mrp_manufacturing_orders mo ON mo.id = s.mo_id
@@ -107,38 +108,40 @@ export class ScrapService {
     if (scrap.state !== 'draft') {
       throw new BadRequestException('Only draft scrap orders can be confirmed');
     }
+    const warehouseId = await this.warehouseForLocation(conn, scrap.location_id as string | null, scrap.company_id as string | null);
+    if (!warehouseId) throw new BadRequestException('Set up a warehouse first: scrap takes the stock out of one');
+    const source = (scrap.location_id as string | null) ?? (await this.stockLocation(conn, warehouseId));
+    const target = (scrap.scrap_location_id as string | null) ?? (await this.virtualLocation(conn, warehouseId, 'scrap', 'SCRAP', 'scrap'));
+    if (!source || !target) throw new BadRequestException('The warehouse is missing its stock or scrap location');
 
-    const [updated] = await conn.query(
-      `UPDATE mrp_scrap_orders SET state = 'done', updated_at = now()
-       WHERE id = $1 AND state = 'draft' RETURNING id`,
+    // Claim the order first so two people cannot scrap it twice; give it back if the stock move fails.
+    const [claimed] = await conn.query(
+      `UPDATE mrp_scrap_orders SET state = 'done', updated_at = now() WHERE id = $1 AND state = 'draft' RETURNING id`,
       [id],
     );
-    if (!updated) throw new BadRequestException('Scrap order was already confirmed by another user');
-
-    const warehouseId = await this.warehouseForLocation(conn, scrap.location_id as string | null, scrap.company_id as string | null);
-    if (warehouseId) {
+    if (!claimed) throw new BadRequestException('Scrap order was already confirmed by another user');
+    try {
       const transfer = await this.transfers.create(ctx, {
         transfer_type: 'internal',
         origin: `Scrap ${id}`,
         from_warehouse_id: warehouseId,
+        to_warehouse_id: warehouseId,
         moves: [{
           product_id: scrap.product_id as string,
           quantity: Number(scrap.quantity),
           lot_id: (scrap.lot_id as string | null) ?? undefined,
-          from_location_id: (scrap.location_id as string | null) ?? undefined,
-          to_location_id: (scrap.scrap_location_id as string | null) ?? undefined,
+          from_location_id: source,
+          to_location_id: target,
           move_type: 'scrap' as const,
         }],
         company_id: (scrap.company_id as string | null) ?? undefined,
         branch_id: (scrap.branch_id as string | null) ?? undefined,
       } as CreateTransferDto);
-
       await this.transfers.validate(ctx, String((transfer as Row).id));
-
-      await conn.query(
-        `UPDATE mrp_scrap_orders SET transfer_id = $1 WHERE id = $2`,
-        [(transfer as Row).id, id],
-      );
+      await conn.query(`UPDATE mrp_scrap_orders SET transfer_id = $1 WHERE id = $2`, [(transfer as Row).id, id]);
+    } catch (e) {
+      await conn.query(`UPDATE mrp_scrap_orders SET state = 'draft', updated_at = now() WHERE id = $1`, [id]);
+      throw e;
     }
 
     await this.hooks.notify('manufacturing.scrap.confirmed', { scrapId: id, tenantId: ctx.tenantId });
@@ -167,7 +170,8 @@ export class ScrapService {
       params,
     );
     const data = await conn.query(
-      `SELECT u.*, p.name AS product_name, p.sku AS product_sku, mo.name AS mo_name, b.reference AS bom_reference
+      `SELECT u.*, p.name AS product_name, p.sku AS product_sku,
+              (SELECT um.name FROM uoms um WHERE um.id = COALESCE(u.uom_id, p.uom_id)) AS uom_name, mo.name AS mo_name, b.reference AS bom_reference
          FROM mrp_unbuild_orders u
          JOIN products p ON p.id = u.product_id
          LEFT JOIN mrp_manufacturing_orders mo ON mo.id = u.mo_id
@@ -216,69 +220,72 @@ export class ScrapService {
     if (unbuild.state !== 'draft') {
       throw new BadRequestException('Only draft unbuild orders can be confirmed');
     }
+    const warehouseId = await this.warehouseForLocation(conn, unbuild.location_id as string | null, unbuild.company_id as string | null);
+    if (!warehouseId) throw new BadRequestException('Set up a warehouse first: unbuild moves stock in one');
+    const stock = (unbuild.location_id as string | null) ?? (await this.stockLocation(conn, warehouseId));
+    const production = await this.virtualLocation(conn, warehouseId, 'production', 'PROD', 'production');
+    if (!stock || !production) throw new BadRequestException('The warehouse is missing its stock or production location');
+    const qty = Number(unbuild.quantity);
+    const bomId = unbuild.bom_id as string | null;
+    const bomLines: Row[] = bomId
+      ? await conn.query(
+        `SELECT bl.product_id, bl.quantity FROM mrp_bom_lines bl
+          WHERE bl.bom_id = $1 AND bl.line_type = 'component' ORDER BY bl.sequence`,
+        [bomId],
+      )
+      : [];
+    const [bom] = bomId ? await conn.query(`SELECT quantity FROM mrp_boms WHERE id = $1`, [bomId]) : [];
+    const ratio = qty / Number(bom?.quantity ?? 1);
 
-    const [updated] = await conn.query(
-      `UPDATE mrp_unbuild_orders SET state = 'done', updated_at = now()
-       WHERE id = $1 AND state = 'draft' RETURNING id`,
+    const [claimed] = await conn.query(
+      `UPDATE mrp_unbuild_orders SET state = 'done', updated_at = now() WHERE id = $1 AND state = 'draft' RETURNING id`,
       [id],
     );
-    if (!updated) throw new BadRequestException('Unbuild order was already confirmed by another user');
-
-    const warehouseId = await this.warehouseForLocation(conn, unbuild.location_id as string | null, unbuild.company_id as string | null);
-    if (warehouseId) {
-      const qty = Number(unbuild.quantity);
-
+    if (!claimed) throw new BadRequestException('Unbuild order was already confirmed by another user');
+    try {
+      const place = {
+        from_warehouse_id: warehouseId,
+        to_warehouse_id: warehouseId,
+        company_id: (unbuild.company_id as string | null) ?? undefined,
+        branch_id: (unbuild.branch_id as string | null) ?? undefined,
+      };
+      // The finished product goes back into production, and its components come out of it.
       const outTransfer = await this.transfers.create(ctx, {
         transfer_type: 'internal',
-        origin: `Unbuild ${id} — finished goods out`,
-        from_warehouse_id: warehouseId,
+        origin: `Unbuild ${id}: finished goods out`,
+        ...place,
         moves: [{
           product_id: unbuild.product_id as string,
           quantity: qty,
           lot_id: (unbuild.lot_id as string | null) ?? undefined,
-          from_location_id: (unbuild.location_id as string | null) ?? undefined,
+          from_location_id: stock,
+          to_location_id: production,
           move_type: 'consumption' as const,
         }],
-        company_id: (unbuild.company_id as string | null) ?? undefined,
-        branch_id: (unbuild.branch_id as string | null) ?? undefined,
       } as CreateTransferDto);
       await this.transfers.validate(ctx, String((outTransfer as Row).id));
-
-      const bomId = unbuild.bom_id as string | null;
-      if (bomId) {
-        const bomLines: Row[] = await conn.query(
-          `SELECT bl.product_id, bl.quantity, bl.scrap_rate FROM mrp_bom_lines bl
-            WHERE bl.bom_id = $1 AND bl.line_type = 'component' ORDER BY bl.sequence`,
-          [bomId],
-        );
-        const [bom] = await conn.query(`SELECT quantity FROM mrp_boms WHERE id = $1`, [bomId]);
-        const bomQty = Number(bom?.quantity ?? 1);
-        const ratio = qty / bomQty;
-
-        if (bomLines.length) {
-          const componentMoves = bomLines.map((line) => ({
-            product_id: line.product_id as string,
-            quantity: Number(line.quantity) * ratio,
-            to_location_id: (unbuild.location_id as string | null) ?? undefined,
-            move_type: 'production' as const,
-          }));
-
-          const inTransfer = await this.transfers.create(ctx, {
-            transfer_type: 'internal',
-            origin: `Unbuild ${id} — components returned`,
-            to_warehouse_id: warehouseId,
-            moves: componentMoves,
-            company_id: (unbuild.company_id as string | null) ?? undefined,
-            branch_id: (unbuild.branch_id as string | null) ?? undefined,
-          } as CreateTransferDto);
-          await this.transfers.validate(ctx, String((inTransfer as Row).id));
-
-          await conn.query(
-            `UPDATE mrp_unbuild_orders SET transfer_id = $1 WHERE id = $2`,
-            [(outTransfer as Row).id, id],
-          );
-        }
+      const componentMoves = bomLines
+        .map((line) => ({
+          product_id: line.product_id as string,
+          quantity: Math.round(Number(line.quantity) * ratio * 10000) / 10000,
+          from_location_id: production,
+          to_location_id: stock,
+          move_type: 'production' as const,
+        }))
+        .filter((m) => m.quantity > 0);
+      if (componentMoves.length) {
+        const inTransfer = await this.transfers.create(ctx, {
+          transfer_type: 'internal',
+          origin: `Unbuild ${id}: components returned`,
+          ...place,
+          moves: componentMoves,
+        } as CreateTransferDto);
+        await this.transfers.validate(ctx, String((inTransfer as Row).id));
       }
+      await conn.query(`UPDATE mrp_unbuild_orders SET transfer_id = $1 WHERE id = $2`, [(outTransfer as Row).id, id]);
+    } catch (e) {
+      await conn.query(`UPDATE mrp_unbuild_orders SET state = 'draft', updated_at = now() WHERE id = $1`, [id]);
+      throw e;
     }
 
     await this.hooks.notify('manufacturing.unbuild.confirmed', { unbuildId: id, tenantId: ctx.tenantId });
@@ -286,6 +293,30 @@ export class ScrapService {
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
+
+  private async stockLocation(conn: Queryable, warehouseId: string): Promise<string | null> {
+    const [w] = await conn.query(`SELECT stock_location_id FROM inventory_warehouses WHERE id = $1`, [warehouseId]);
+    return w?.stock_location_id ? String(w.stock_location_id) : null;
+  }
+
+  /** The warehouse's scrap or production location, created once when it has none. */
+  private async virtualLocation(conn: Queryable, warehouseId: string, usage: 'scrap' | 'production', suffix: string, label: string): Promise<string | null> {
+    const find = async () => (await conn.query(
+      `SELECT id FROM inventory_locations WHERE warehouse_id = $1 AND usage = $2 AND is_active ORDER BY created_at LIMIT 1`,
+      [warehouseId, usage],
+    ))[0];
+    const found = await find();
+    if (found) return String(found.id);
+    const [wh] = await conn.query(`SELECT code, name, view_location_id, company_id, branch_id FROM inventory_warehouses WHERE id = $1`, [warehouseId]);
+    if (!wh) return null;
+    await conn.query(
+      `INSERT INTO inventory_locations (warehouse_id, parent_id, code, name, usage, company_id, branch_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`,
+      [warehouseId, wh.view_location_id ?? null, `${wh.code}/${suffix}`, `${wh.name} ${label}`, usage, wh.company_id ?? null, wh.branch_id ?? null],
+    );
+    const again = await find();
+    return again ? String(again.id) : null;
+  }
 
   private async warehouseForLocation(conn: Queryable, locationId: string | null, companyId: string | null): Promise<string | null> {
     if (locationId) {
@@ -309,7 +340,8 @@ export class ScrapService {
 
   private async findVisibleScrap(conn: Queryable, scope: CompanyScope, id: string): Promise<Row> {
     const [row] = await conn.query(
-      `SELECT s.*, p.name AS product_name, p.sku AS product_sku, mo.name AS mo_name
+      `SELECT s.*, p.name AS product_name, p.sku AS product_sku,
+              (SELECT um.name FROM uoms um WHERE um.id = COALESCE(s.uom_id, p.uom_id)) AS uom_name, mo.name AS mo_name
          FROM mrp_scrap_orders s
          JOIN products p ON p.id = s.product_id
          LEFT JOIN mrp_manufacturing_orders mo ON mo.id = s.mo_id
@@ -324,7 +356,8 @@ export class ScrapService {
 
   private async findVisibleUnbuild(conn: Queryable, scope: CompanyScope, id: string): Promise<Row> {
     const [row] = await conn.query(
-      `SELECT u.*, p.name AS product_name, p.sku AS product_sku, mo.name AS mo_name, b.reference AS bom_reference
+      `SELECT u.*, p.name AS product_name, p.sku AS product_sku,
+              (SELECT um.name FROM uoms um WHERE um.id = COALESCE(u.uom_id, p.uom_id)) AS uom_name, mo.name AS mo_name, b.reference AS bom_reference
          FROM mrp_unbuild_orders u
          JOIN products p ON p.id = u.product_id
          LEFT JOIN mrp_manufacturing_orders mo ON mo.id = u.mo_id

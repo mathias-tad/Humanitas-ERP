@@ -9,6 +9,7 @@ import '../providers/manufacturing_providers.dart';
 import '../services/manufacturing_service.dart';
 import '../widgets/manufacturing_common.dart';
 import 'manufacturing_order_detail_screen.dart';
+import 'new_manufacturing_order_screen.dart';
 
 /// Manufacturing orders list with state filter chips, search, paged loading,
 /// and a FAB to create new MOs (AGENTS.md rules 21, 28).
@@ -71,10 +72,16 @@ class _ManufacturingOrdersScreenState
   }
 
   Future<void> _openCreate() async {
-    final created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const _CreateMoSheet()),
+    final created = await Navigator.of(context).push<ManufacturingOrder>(
+      MaterialPageRoute(builder: (_) => const NewManufacturingOrderScreen()),
     );
-    if (created == true && mounted) _load(reset: true);
+    if (created == null || !mounted) return;
+    _load(reset: true);
+    // Open the new order, as Odoo does after saving.
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ManufacturingOrderDetailScreen(orderId: created.id)),
+    );
+    if (mounted) _load(reset: true);
   }
 
   @override
@@ -211,111 +218,6 @@ class _ManufacturingOrdersScreenState
                       },
                     ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Simple create MO form pushed as a full page.
-class _CreateMoSheet extends ConsumerStatefulWidget {
-  const _CreateMoSheet();
-
-  @override
-  ConsumerState<_CreateMoSheet> createState() => _CreateMoSheetState();
-}
-
-class _CreateMoSheetState extends ConsumerState<_CreateMoSheet> {
-  final _product = TextEditingController();
-  final _qty = TextEditingController(text: '1');
-  final _notes = TextEditingController();
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _product.dispose();
-    _qty.dispose();
-    _notes.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_product.text.trim().isEmpty) {
-      setState(() => _error = 'Enter a product ID');
-      return;
-    }
-    final q = double.tryParse(_qty.text.replaceAll(',', '.'));
-    if (q == null || q <= 0) {
-      setState(() => _error = 'Enter a valid quantity');
-      return;
-    }
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await ref.read(manufacturingRepositoryProvider).createOrder({
-        'product_id': _product.text.trim(),
-        'quantity': q,
-        if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
-      });
-      if (!mounted) return;
-      Navigator.of(context).pop(true);
-    } on ManufacturingApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = e.message;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('New Manufacturing Order')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextField(
-            controller: _product,
-            decoration: const InputDecoration(
-              labelText: 'Product ID',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _qty,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Quantity',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _notes,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Notes (optional)',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(_error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Creating...' : 'Create'),
           ),
         ],
       ),

@@ -93,15 +93,24 @@ class _ReportsContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
 
-    // Extract KPIs from the report data, with safe fallbacks.
-    final totalOrders = _int(data['total_orders']);
-    final completedOrders = _int(data['completed_orders']);
-    final inProgress = _int(data['in_progress_orders']);
-    final totalProduced = _num(data['total_produced']);
-    final avgCycleTime = _num(data['avg_cycle_time_hours']);
-    final qualityPassRate = _num(data['quality_pass_rate']);
-    final scrapCount = _int(data['scrap_count']);
-    final utilizationRate = _num(data['utilization_rate']);
+    // GET /manufacturing/reports: production_summary, yield_scrap, cost_variance,
+    // production_by_product, oee_by_work_center.
+    Map<String, dynamic> section(String k) =>
+        data[k] is Map<String, dynamic> ? data[k] as Map<String, dynamic> : const {};
+    final summary = section('production_summary');
+    final yieldScrap = section('yield_scrap');
+    final cost = section('cost_variance');
+    final oeeRows = (data['oee_by_work_center'] as List? ?? const []).whereType<Map>().toList();
+    final totalOrders = _int(summary['total_orders']);
+    final completedOrders = _int(summary['completed']);
+    final inProgress = _int(summary['in_progress']);
+    final totalProduced = _num(yieldScrap['total_produced']);
+    final costVariancePct = _num(cost['variance_pct']);
+    final yieldRate = yieldScrap.containsKey('yield_rate') ? _num(yieldScrap['yield_rate']) : 100.0;
+    final scrapped = _num(yieldScrap['total_scrapped']);
+    final avgOee = oeeRows.isEmpty
+        ? 0.0
+        : oeeRows.map((r) => _num(r['oee'])).reduce((a, b) => a + b) / oeeRows.length;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -153,32 +162,33 @@ class _ReportsContent extends StatelessWidget {
             child: Column(
               children: [
                 _MetricRow(
-                  label: 'Average Cycle Time',
-                  value: '${avgCycleTime.toStringAsFixed(1)} hours',
-                  icon: Icons.timer_outlined,
+                  label: 'Cost Variance',
+                  value: '${costVariancePct >= 0 ? '+' : ''}${costVariancePct.toStringAsFixed(1)}%',
+                  icon: Icons.payments_outlined,
+                  color: costVariancePct > 0 ? cs.error : null,
                 ),
                 const Divider(),
                 _MetricRow(
-                  label: 'Quality Pass Rate',
-                  value: '${qualityPassRate.toStringAsFixed(1)}%',
+                  label: 'Yield',
+                  value: '${yieldRate.toStringAsFixed(1)}%',
                   icon: Icons.verified_outlined,
-                  color: qualityPassRate >= 95
+                  color: yieldRate >= 95
                       ? Colors.green
-                      : qualityPassRate >= 80
+                      : yieldRate >= 80
                           ? Colors.orange
                           : cs.error,
                 ),
                 const Divider(),
                 _MetricRow(
-                  label: 'Scrap Count',
-                  value: '$scrapCount',
+                  label: 'Scrapped',
+                  value: scrapped.toStringAsFixed(0),
                   icon: Icons.delete_sweep_outlined,
-                  color: scrapCount > 0 ? Colors.orange : Colors.green,
+                  color: scrapped > 0 ? Colors.orange : Colors.green,
                 ),
                 const Divider(),
                 _MetricRow(
-                  label: 'Work Center Utilization',
-                  value: '${utilizationRate.toStringAsFixed(1)}%',
+                  label: 'Average OEE',
+                  value: '${avgOee.toStringAsFixed(1)}%',
                   icon: Icons.factory_outlined,
                 ),
               ],
@@ -206,14 +216,14 @@ class _ReportsContent extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   _ProgressBar(
-                    label: 'Quality Rate',
-                    value: qualityPassRate / 100,
+                    label: 'Yield',
+                    value: yieldRate / 100,
                     color: cs.primary,
                   ),
                   const SizedBox(height: 12),
                   _ProgressBar(
-                    label: 'Utilization',
-                    value: utilizationRate / 100,
+                    label: 'OEE',
+                    value: avgOee / 100,
                     color: cs.tertiary,
                   ),
                 ],

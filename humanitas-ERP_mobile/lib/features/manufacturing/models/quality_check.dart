@@ -3,7 +3,7 @@ String _str(dynamic v) => v?.toString() ?? '';
 String? _strN(dynamic v) => v?.toString();
 
 const qualityCheckStates = <String, String>{
-  'none': 'No check',
+  'pending': 'To do',
   'pass': 'Pass',
   'fail': 'Fail',
   'warning': 'Warning',
@@ -12,8 +12,8 @@ const qualityCheckStates = <String, String>{
 const qualityCheckTypes = <String, String>{
   'pass_fail': 'Pass / Fail',
   'measure': 'Measure',
-  'text': 'Text / Instructions',
-  'picture': 'Take a Picture',
+  'photo': 'Photo',
+  'instruction': 'Instruction',
 };
 
 class QualityControlPoint {
@@ -52,17 +52,17 @@ class QualityControlPoint {
   factory QualityControlPoint.fromJson(Map<String, dynamic> j) => QualityControlPoint(
         id: _str(j['id']),
         name: _str(j['name']),
-        type: _str(j['type']).isEmpty ? 'pass_fail' : _str(j['type']),
+        type: _str(j['check_type']).isEmpty ? 'pass_fail' : _str(j['check_type']),
         productId: _strN(j['product_id']),
         productName: _strN(j['product_name']),
         workCenterId: _strN(j['work_center_id']),
         workCenterName: _strN(j['work_center_name']),
         instructions: _strN(j['instructions']),
-        minValue: j['min_value'] != null ? _num(j['min_value']) : null,
-        maxValue: j['max_value'] != null ? _num(j['max_value']) : null,
+        minValue: j['measure_min'] != null ? _num(j['measure_min']) : null,
+        maxValue: j['measure_max'] != null ? _num(j['measure_max']) : null,
         companyId: _strN(j['company_id']),
         branchId: _strN(j['branch_id']),
-        isActive: j['is_active'] != false,
+        isActive: j['active'] != false,
       );
 }
 
@@ -116,13 +116,13 @@ class QualityCheck {
         id: _str(j['id']),
         controlPointId: _strN(j['control_point_id']),
         controlPointName: _str(j['control_point_name']),
-        manufacturingOrderId: _strN(j['manufacturing_order_id']),
-        moReference: _strN(j['mo_reference']),
+        manufacturingOrderId: _strN(j['mo_id']),
+        moReference: _strN(j['mo_name']),
         workOrderId: _strN(j['work_order_id']),
         workOrderName: _strN(j['work_order_name']),
-        type: _str(j['type']).isEmpty ? 'pass_fail' : _str(j['type']),
-        result: _str(j['result']).isEmpty ? 'none' : _str(j['result']),
-        measuredValue: j['measured_value'] != null ? _num(j['measured_value']) : null,
+        type: _str(j['check_type']).isEmpty ? 'pass_fail' : _str(j['check_type']),
+        result: _str(j['result']).isEmpty ? 'pending' : _str(j['result']),
+        measuredValue: j['measure_value'] != null ? _num(j['measure_value']) : null,
         notes: _strN(j['notes']),
         checkedBy: _strN(j['checked_by']),
         checkedByName: _strN(j['checked_by_name']),

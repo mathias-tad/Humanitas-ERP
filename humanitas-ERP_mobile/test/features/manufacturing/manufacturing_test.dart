@@ -1,43 +1,48 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:humanitas_erp_mobile/core/modules/launcher_cards.dart';
+
 import 'package:humanitas_erp_mobile/features/manufacturing/models/manufacturing_order.dart';
 import 'package:humanitas_erp_mobile/features/manufacturing/models/work_center.dart';
 import 'package:humanitas_erp_mobile/features/manufacturing/models/bom.dart';
+import 'package:humanitas_erp_mobile/features/manufacturing/models/quality_check.dart';
+import 'package:humanitas_erp_mobile/features/manufacturing/models/work_order.dart';
+import 'package:humanitas_erp_mobile/features/manufacturing/services/manufacturing_service.dart';
 
 void main() {
   group('ManufacturingOrder', () {
     test('parses full JSON with consume and produce lines', () {
+      // As GET /manufacturing/orders/:id returns it (Postgres numerics come as strings).
       final mo = ManufacturingOrder.fromJson({
         'id': 'mo-1',
-        'reference': 'MO/2027/00001',
+        'name': 'MO00001',
         'product_id': 'p1',
         'product_name': 'Assembled Widget',
         'bom_id': 'bom-1',
         'bom_reference': 'BOM/001',
-        'quantity': '10',
-        'produced_qty': '4',
-        'unit_label': 'pcs',
-        'state': 'in_progress',
-        'priority': 2,
-        'scheduled_start': '2027-01-15T08:00:00Z',
-        'scheduled_end': '2027-01-15T17:00:00Z',
-        'actual_start': '2027-01-15T08:30:00Z',
-        'assigned_to': 'u1',
-        'assigned_to_name': 'Abebe Kebede',
+        'quantity': '10.0000',
+        'quantity_produced': '4.0000',
+        'uom_name': 'pcs',
+        'state': 'progress',
+        'priority': 'urgent',
+        'date_planned': '2027-01-15T08:00:00Z',
+        'date_deadline': '2027-01-15T17:00:00Z',
+        'date_start': '2027-01-15T08:30:00Z',
+        'date_finished': null,
+        'origin': 'SO0042',
         'company_id': 'c1',
         'branch_id': 'b1',
         'notes': 'rush order',
-        'work_order_count': 3,
         'created_at': '2027-01-14T10:00:00Z',
         'consume_lines': [
           {
             'id': 'cl1',
             'product_id': 'p2',
             'product_name': 'Bolt',
-            'sku': 'BLT-001',
-            'planned_qty': '20',
-            'consumed_qty': '8',
-            'unit_label': 'pcs',
+            'product_sku': 'BLT-001',
+            'quantity_planned': '20.0000',
+            'quantity_consumed': '8.0000',
+            'uom_name': 'pcs',
             'lot_id': 'lot1',
             'lot_name': 'LOT/2027/001',
           },
@@ -47,25 +52,37 @@ void main() {
             'id': 'pl1',
             'product_id': 'p1',
             'product_name': 'Assembled Widget',
-            'planned_qty': '10',
-            'produced_qty': '4',
-            'unit_label': 'pcs',
+            'quantity': '4.0000',
+            'uom_name': 'pcs',
+            'is_byproduct': false,
+            'created_at': '2027-01-15T10:00:00Z',
           },
+        ],
+        'work_orders': [
+          {'id': 'wo1'},
+          {'id': 'wo2'},
+          {'id': 'wo3'},
         ],
       });
 
       expect(mo.id, 'mo-1');
-      expect(mo.reference, 'MO/2027/00001');
+      expect(mo.reference, 'MO00001');
       expect(mo.productName, 'Assembled Widget');
       expect(mo.bomId, 'bom-1');
       expect(mo.quantity, 10);
       expect(mo.producedQty, 4);
-      expect(mo.state, 'in_progress');
+      expect(mo.state, 'progress');
       expect(mo.stateLabel, 'In Progress');
+      expect(mo.priorityKey, 'urgent');
+      expect(mo.priorityLabel, 'Urgent');
       expect(mo.priority, 2);
       expect(mo.scheduledStart, '2027-01-15T08:00:00Z');
+      expect(mo.scheduledEnd, '2027-01-15T17:00:00Z');
+      expect(mo.actualStart, '2027-01-15T08:30:00Z');
       expect(mo.actualEnd, isNull);
-      expect(mo.assignedToName, 'Abebe Kebede');
+      expect(mo.origin, 'SO0042');
+      expect(mo.unitLabel, 'pcs');
+      expect(mo.remainingQty, 6);
       expect(mo.companyId, 'c1');
       expect(mo.branchId, 'b1');
       expect(mo.notes, 'rush order');
@@ -83,13 +100,14 @@ void main() {
       expect(mo.produceLines.length, 1);
       final pl = mo.produceLines.first;
       expect(pl.producedQty, 4);
-      expect(pl.plannedQty, 10);
+      expect(pl.isByproduct, isFalse);
+      expect(pl.unitLabel, 'pcs');
     });
 
     test('defaults for missing fields', () {
       final mo = ManufacturingOrder.fromJson({
         'id': 'mo-2',
-        'reference': 'MO/2027/00002',
+        'name': 'MO00002',
         'product_id': 'p3',
         'product_name': 'Basic Item',
       });
@@ -99,6 +117,7 @@ void main() {
       expect(mo.quantity, 0);
       expect(mo.producedQty, 0);
       expect(mo.priority, 0);
+      expect(mo.priorityKey, 'normal');
       expect(mo.bomId, isNull);
       expect(mo.consumeLines, isEmpty);
       expect(mo.produceLines, isEmpty);
@@ -109,58 +128,59 @@ void main() {
     test('progress is clamped to [0, 1]', () {
       final overproduced = ManufacturingOrder.fromJson({
         'id': 'mo-3',
-        'reference': 'MO/2027/00003',
+        'name': 'MO/2027/00003',
         'product_id': 'p1',
         'product_name': 'Widget',
         'quantity': '5',
-        'produced_qty': '8',
+        'quantity_produced': '8',
       });
       expect(overproduced.progress, 1.0);
 
       final zero = ManufacturingOrder.fromJson({
         'id': 'mo-4',
-        'reference': 'MO/2027/00004',
+        'name': 'MO/2027/00004',
         'product_id': 'p1',
         'product_name': 'Widget',
         'quantity': '0',
-        'produced_qty': '5',
+        'quantity_produced': '5',
       });
       expect(zero.progress, 0);
     });
 
-    test('moStates maps all lifecycle states', () {
+    test('moStates maps all lifecycle states the server uses', () {
       expect(moStates['draft'], 'Draft');
       expect(moStates['confirmed'], 'Confirmed');
-      expect(moStates['planned'], 'Planned');
-      expect(moStates['in_progress'], 'In Progress');
-      expect(moStates['to_close'], 'To Close');
+      expect(moStates['progress'], 'In Progress');
       expect(moStates['done'], 'Done');
       expect(moStates['cancelled'], 'Cancelled');
-      expect(moStates.length, 7);
+      expect(moStates.length, 5);
+      expect(moPriorities.keys, ['low', 'normal', 'high', 'urgent']);
     });
 
     test('toJson emits only create-relevant fields', () {
       final mo = ManufacturingOrder.fromJson({
         'id': 'mo-5',
-        'reference': 'MO/2027/00005',
+        'name': 'MO/2027/00005',
         'product_id': 'p1',
         'product_name': 'Widget',
         'bom_id': 'bom-1',
         'quantity': 10,
-        'priority': 1,
-        'scheduled_start': '2027-02-01',
+        'priority': 'high',
+        'date_planned': '2027-02-01',
         'notes': 'test',
       });
       final j = mo.toJson();
       expect(j['product_id'], 'p1');
       expect(j['bom_id'], 'bom-1');
       expect(j['quantity'], 10);
-      expect(j['priority'], 1);
-      expect(j['scheduled_start'], '2027-02-01');
+      // The names CreateManufacturingOrderDto accepts (it rejects unknown fields).
+      expect(j['priority'], 'high');
+      expect(j['date_planned'], '2027-02-01');
+      expect(j.containsKey('scheduled_start'), false);
       expect(j['notes'], 'test');
       expect(j.containsKey('id'), false);
       expect(j.containsKey('state'), false);
-      expect(j.containsKey('reference'), false);
+      expect(j.containsKey('name'), false);
     });
   });
 
@@ -170,14 +190,14 @@ void main() {
         'data': [
           {
             'id': 'mo-1',
-            'reference': 'MO/001',
+            'name': 'MO/001',
             'product_id': 'p1',
             'product_name': 'A',
             'state': 'draft',
           },
           {
             'id': 'mo-2',
-            'reference': 'MO/002',
+            'name': 'MO/002',
             'product_id': 'p2',
             'product_name': 'B',
             'state': 'done',
@@ -195,7 +215,7 @@ void main() {
         'data': [
           {
             'id': 'mo-1',
-            'reference': 'MO/001',
+            'name': 'MO/001',
             'product_id': 'p1',
             'product_name': 'A',
           },
@@ -225,7 +245,7 @@ void main() {
         'cleanup_time': '10',
         'company_id': 'c1',
         'branch_id': 'b1',
-        'is_active': true,
+        'active': true,
         'active_work_orders': '5',
         'created_at': '2027-01-01T00:00:00Z',
       });
@@ -257,11 +277,11 @@ void main() {
       expect(wc.description, isNull);
     });
 
-    test('is_active false is preserved', () {
+    test('active false (archived) is preserved', () {
       final wc = WorkCenter.fromJson({
         'id': 'wc-3',
         'name': 'Old Press',
-        'is_active': false,
+        'active': false,
       });
       expect(wc.isActive, false);
     });
@@ -275,14 +295,14 @@ void main() {
         'cost_per_hour': 150,
         'setup_time': 15,
         'cleanup_time': 10,
-        'is_active': true,
+        'active': true,
       });
       final j = wc.toJson();
       expect(j['name'], 'Assembly Line A');
       expect(j['capacity'], 3);
       expect(j['cost_per_hour'], 150);
       expect(j.containsKey('id'), false);
-      expect(j.containsKey('is_active'), false);
+      expect(j.containsKey('active'), false);
     });
   });
 
@@ -308,10 +328,10 @@ void main() {
         'reference': 'BOM/001',
         'product_id': 'p1',
         'product_name': 'Assembled Widget',
-        'quantity': '1',
-        'unit_label': 'pcs',
-        'type': 'normal',
-        'is_active': true,
+        'quantity': '1.0000',
+        'uom_name': 'pcs',
+        'bom_type': 'normal',
+        'active': true,
         'company_id': 'c1',
         'branch_id': 'b1',
         'created_at': '2027-01-01T00:00:00Z',
@@ -320,18 +340,19 @@ void main() {
             'id': 'bl1',
             'product_id': 'p2',
             'product_name': 'Bolt',
-            'sku': 'BLT-001',
-            'quantity': '4',
-            'unit_label': 'pcs',
-            'work_center_id': 'wc-1',
-            'work_center_name': 'Assembly Line A',
+            'product_sku': 'BLT-001',
+            'quantity': '4.0000',
+            'uom_name': 'pcs',
+            'line_type': 'component',
+            'scrap_rate': '5.00',
             'sequence': 1,
           },
           {
             'id': 'bl2',
             'product_id': 'p3',
-            'product_name': 'Nut',
+            'product_name': 'Offcut',
             'quantity': '4',
+            'line_type': 'byproduct',
             'sequence': 2,
           },
         ],
@@ -341,7 +362,7 @@ void main() {
             'name': 'Assemble',
             'work_center_id': 'wc-1',
             'work_center_name': 'Assembly Line A',
-            'duration': '30',
+            'duration': '30.00',
             'description': 'Main assembly step',
             'sequence': 1,
           },
@@ -361,9 +382,12 @@ void main() {
       expect(bl1.productName, 'Bolt');
       expect(bl1.sku, 'BLT-001');
       expect(bl1.quantity, 4);
-      expect(bl1.workCenterName, 'Assembly Line A');
+      expect(bl1.unitLabel, 'pcs');
+      expect(bl1.scrapRate, 5);
+      expect(bl1.isByproduct, isFalse);
       expect(bl1.sequence, 1);
       expect(bom.lines.last.sku, isNull);
+      expect(bom.lines.last.isByproduct, isTrue);
 
       expect(bom.operations.length, 1);
       final op = bom.operations.first;
@@ -394,7 +418,7 @@ void main() {
         'reference': 'BOM/003',
         'product_id': 'p1',
         'product_name': 'Item',
-        'type': '',
+        'bom_type': '',
       });
       expect(bom.type, 'normal');
     });
@@ -406,12 +430,13 @@ void main() {
         'product_id': 'p1',
         'product_name': 'Widget',
         'quantity': 5,
-        'type': 'kit',
+        'bom_type': 'kit',
       });
       final j = bom.toJson();
       expect(j['product_id'], 'p1');
       expect(j['quantity'], 5);
-      expect(j['type'], 'kit');
+      expect(j['bom_type'], 'kit');
+      expect(j.containsKey('type'), false);
       expect(j.containsKey('id'), false);
       expect(j.containsKey('reference'), false);
     });
@@ -448,13 +473,17 @@ void main() {
         'product_id': 'p2',
         'product_name': 'Bolt',
         'quantity': 4,
-        'work_center_id': 'wc-1',
+        'line_type': 'byproduct',
+        'scrap_rate': '2.5',
         'sequence': 1,
       });
       final j = line.toJson();
       expect(j['product_id'], 'p2');
       expect(j['quantity'], 4);
-      expect(j['work_center_id'], 'wc-1');
+      expect(j['line_type'], 'byproduct');
+      expect(j['scrap_rate'], 2.5);
+      // BomLineDto has no work center: sending one is rejected.
+      expect(j.containsKey('work_center_id'), false);
       expect(j['sequence'], 1);
       expect(j.containsKey('id'), false);
     });
@@ -466,7 +495,7 @@ void main() {
         'id': 'cl1',
         'product_id': 'p2',
         'product_name': 'Bolt',
-        'planned_qty': '20',
+        'quantity_planned': '20',
       });
       expect(cl.consumedQty, 0);
       expect(cl.plannedQty, 20);
@@ -480,10 +509,100 @@ void main() {
         'id': 'pl1',
         'product_id': 'p1',
         'product_name': 'Widget',
-        'planned_qty': '10',
       });
       expect(pl.producedQty, 0);
-      expect(pl.plannedQty, 10);
+      expect(pl.isByproduct, isFalse);
     });
+
+    test('reads one recorded production', () {
+      final pl = ProduceLine.fromJson({
+        'id': 'pl1',
+        'product_id': 'p1',
+        'product_name': 'Widget',
+        'quantity': '10.0000',
+        'is_byproduct': true,
+      });
+      expect(pl.producedQty, 10);
+      expect(pl.isByproduct, isTrue);
+    });
+  });
+
+  group('WorkOrder', () {
+    test('parses the server shape', () {
+      final wo = WorkOrder.fromJson({
+        'id': 'wo1',
+        'mo_id': 'mo-1',
+        'mo_name': 'MO00001',
+        'work_center_id': 'wc-1',
+        'work_center_name': 'Assembly',
+        'name': 'Assemble',
+        'sequence': 10,
+        'state': 'progress',
+        'duration_expected': '30.00',
+        'duration_actual': '12.50',
+        'date_start': '2027-01-15T08:30:00Z',
+        'date_finished': null,
+      });
+      expect(wo.manufacturingOrderId, 'mo-1');
+      expect(wo.moReference, 'MO00001');
+      expect(wo.duration, 30);
+      expect(wo.actualDuration, 12.5);
+      expect(wo.actualStart, '2027-01-15T08:30:00Z');
+      expect(woStates[wo.state], 'In Progress');
+    });
+  });
+
+  group('Quality', () {
+    test('parses a check and a control point in the server shape', () {
+      final qc = QualityCheck.fromJson({
+        'id': 'qc1',
+        'control_point_id': 'cp1',
+        'control_point_name': 'Leg length',
+        'check_type': 'measure',
+        'mo_id': 'mo-1',
+        'mo_name': 'MO00001',
+        'result': 'fail',
+        'measure_value': '41.5',
+        'product_name': 'Table',
+      });
+      expect(qc.type, 'measure');
+      expect(qc.moReference, 'MO00001');
+      expect(qc.measuredValue, 41.5);
+      expect(qualityCheckStates[qc.result], 'Fail');
+      expect(QualityCheck.fromJson({'id': 'qc2'}).result, 'pending');
+
+      final cp = QualityControlPoint.fromJson({
+        'id': 'cp1',
+        'name': 'Leg length',
+        'check_type': 'measure',
+        'measure_min': '40',
+        'measure_max': '42',
+        'active': false,
+      });
+      expect(cp.type, 'measure');
+      expect(cp.minValue, 40);
+      expect(cp.maxValue, 42);
+      expect(cp.isActive, isFalse);
+      expect(qualityCheckTypes.keys, ['pass_fail', 'measure', 'photo', 'instruction']);
+    });
+  });
+
+  group('reportRange', () {
+    final now = DateTime(2027, 5, 14, 15, 30); // a Friday
+
+    test('turns a period into the from/to dates the report takes', () {
+      expect(reportRange('today', now), (from: '2027-05-14', to: '2027-05-14'));
+      expect(reportRange('week', now), (from: '2027-05-10', to: '2027-05-14'));
+      expect(reportRange('month', now), (from: '2027-05-01', to: '2027-05-14'));
+      expect(reportRange('quarter', now), (from: '2027-04-01', to: '2027-05-14'));
+      expect(reportRange(null, now).from, '2000-01-01');
+    });
+  });
+
+  test('the Manufacturing launcher links to Products', () {
+    final mfg = launcherModuleSpecs.firstWhere((m) => m.key == 'manufacturing');
+    final link = mfg.links.firstWhere((l) => l.id == 'manufacturing-products');
+    expect(link.title, 'Products');
+    expect(link.permissions, ['view_products']);
   });
 }

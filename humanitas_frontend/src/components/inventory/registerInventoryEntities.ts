@@ -1,6 +1,6 @@
 import { api } from '@/lib/api';
 import { registerEntity } from '@/components/platform/entityRegistry';
-import { type TransferRow, type Warehouse } from '@/hooks/useInventory';
+import { type LocationRow, type TransferRow, type Warehouse } from '@/hooks/useInventory';
 import { WarehouseForm } from './WarehouseForm';
 import { TransferForm } from './TransferForm';
 
@@ -28,6 +28,24 @@ registerEntity<Warehouse>({
     return api.post<Warehouse>('/inventory/warehouses', { code, name: text });
   },
   Form: WarehouseForm,
+});
+
+// Storage locations, for the pickers of the modules built on Inventory (Manufacturing defaults).
+registerEntity<LocationRow>({
+  type: 'location',
+  label: 'location',
+  module: 'inventory',
+  permissions: { view: 'view_inventory_locations', create: 'create_inventory_locations' },
+  inCommandPalette: false,
+  search: (query) =>
+    api
+      .get<{ data: LocationRow[] }>(`/inventory/locations?usage=internal${query.trim() ? `&search=${encodeURIComponent(query.trim())}` : ''}`)
+      .then((r) => r.data),
+  toOption: (l) => ({
+    id: l.id,
+    label: l.code,
+    description: [l.name, l.warehouse_name].filter(Boolean).join(' · ') || undefined,
+  }),
 });
 
 registerEntity<TransferRow>({

@@ -163,7 +163,7 @@ export default function ManufacturingOrdersPage() {
                     )}
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {mo.scheduled_start ? mo.scheduled_start.slice(0, 10) : '--'}
+                    {mo.date_planned ? mo.date_planned.slice(0, 10) : '--'}
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {mo.origin ?? '--'}

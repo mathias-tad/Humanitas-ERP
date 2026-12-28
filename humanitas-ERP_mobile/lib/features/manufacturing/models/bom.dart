@@ -13,6 +13,12 @@ class BomLine {
   final String? workCenterId;
   final String? workCenterName;
   final int sequence;
+  /// component | byproduct
+  final String lineType;
+  /// Expected scrap, as a percentage of the quantity.
+  final double scrapRate;
+
+  bool get isByproduct => lineType == 'byproduct';
 
   const BomLine({
     required this.id,
@@ -24,24 +30,30 @@ class BomLine {
     this.workCenterId,
     this.workCenterName,
     this.sequence = 0,
+    this.lineType = 'component',
+    this.scrapRate = 0,
   });
 
   factory BomLine.fromJson(Map<String, dynamic> j) => BomLine(
         id: _str(j['id']),
         productId: _str(j['product_id']),
         productName: _str(j['product_name']),
-        sku: _strN(j['sku']),
+        sku: _strN(j['product_sku']),
         quantity: _num(j['quantity']),
-        unitLabel: _strN(j['unit_label']),
+        unitLabel: _strN(j['uom_name']),
         workCenterId: _strN(j['work_center_id']),
         workCenterName: _strN(j['work_center_name']),
         sequence: _int(j['sequence']),
+        lineType: _str(j['line_type']).isEmpty ? 'component' : _str(j['line_type']),
+        scrapRate: _num(j['scrap_rate']),
       );
 
+  /// The shape POST/PATCH /manufacturing/boms accepts for a line.
   Map<String, dynamic> toJson() => {
         'product_id': productId,
         'quantity': quantity,
-        if (workCenterId != null) 'work_center_id': workCenterId,
+        'line_type': lineType,
+        if (scrapRate > 0) 'scrap_rate': scrapRate,
         'sequence': sequence,
       };
 }
@@ -109,13 +121,14 @@ class Bom {
 
   factory Bom.fromJson(Map<String, dynamic> j) => Bom(
         id: _str(j['id']),
-        reference: _str(j['reference']),
+        // A BoM's reference is optional: the product's name stands in, as in Odoo.
+        reference: _str(j['reference']).isNotEmpty ? _str(j['reference']) : _str(j['product_name']),
         productId: _str(j['product_id']),
         productName: _str(j['product_name']),
         quantity: _num(j['quantity']),
-        unitLabel: _strN(j['unit_label']),
-        type: _str(j['type']).isEmpty ? 'normal' : _str(j['type']),
-        isActive: j['is_active'] != false,
+        unitLabel: _strN(j['uom_name']),
+        type: _str(j['bom_type']).isEmpty ? 'normal' : _str(j['bom_type']),
+        isActive: j['active'] != false,
         companyId: _strN(j['company_id']),
         branchId: _strN(j['branch_id']),
         lines: (j['lines'] as List? ?? const [])
@@ -129,10 +142,12 @@ class Bom {
         createdAt: _strN(j['created_at']),
       );
 
+  /// The shape POST /manufacturing/boms accepts.
   Map<String, dynamic> toJson() => {
         'product_id': productId,
         'quantity': quantity,
-        'type': type,
+        'bom_type': type,
+        if (lines.isNotEmpty) 'lines': [for (final l in lines) l.toJson()],
       };
 }
 

@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { CheckCircle2, Play, Square, XCircle, Package } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { CheckCircle2, Package, Pause, Pencil, Play, Square, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { ActiveScopeBanner } from '@/components/inventory/ActiveScopeBanner';
@@ -17,16 +20,27 @@ import {
   useProduceManufacturingOrder,
   useDoneManufacturingOrder,
   useCancelManufacturingOrder,
-  useWorkOrders,
+  useStartWorkOrder,
+  usePauseWorkOrder,
+  useFinishWorkOrder,
   useQualityChecks,
+  MO_PRIORITY_LABELS,
   MO_STATE_LABELS,
+  QC_CHECK_TYPE_LABELS,
+  QC_RESULT_LABELS,
   WO_STATE_LABELS,
+  num,
   type MOState,
+  type QualityCheck,
+  type QualityCheckResult,
+  type QualityCheckType,
+  type WorkOrder,
   type WorkOrderState,
-  type QualityCheckState,
 } from '@/hooks/useManufacturing';
 
-const STATE_BADGE_VARIANT: Record<MOState, 'secondary' | 'info-surface' | 'warning-surface' | 'success-surface' | 'destructive-surface'> = {
+type Variant = 'secondary' | 'info-surface' | 'warning-surface' | 'success-surface' | 'destructive-surface';
+
+const STATE_BADGE_VARIANT: Record<MOState, Variant> = {
   draft: 'secondary',
   confirmed: 'info-surface',
   progress: 'warning-surface',
@@ -34,7 +48,7 @@ const STATE_BADGE_VARIANT: Record<MOState, 'secondary' | 'info-surface' | 'warni
   cancelled: 'destructive-surface',
 };
 
-const WO_BADGE_VARIANT: Record<WorkOrderState, 'secondary' | 'info-surface' | 'warning-surface' | 'success-surface' | 'destructive-surface'> = {
+const WO_BADGE_VARIANT: Record<WorkOrderState, Variant> = {
   pending: 'secondary',
   ready: 'info-surface',
   progress: 'warning-surface',
@@ -42,47 +56,50 @@ const WO_BADGE_VARIANT: Record<WorkOrderState, 'secondary' | 'info-surface' | 'w
   cancelled: 'destructive-surface',
 };
 
-const QC_BADGE_VARIANT: Record<QualityCheckState, 'secondary' | 'success-surface' | 'destructive-surface'> = {
-  todo: 'secondary',
+const QC_BADGE_VARIANT: Record<QualityCheckResult, Variant> = {
+  pending: 'secondary',
   pass: 'success-surface',
   fail: 'destructive-surface',
+  warning: 'warning-surface',
 };
 
-const qty = (v: string | number | undefined) => Number(v ?? 0).toLocaleString(undefined, { maximumFractionDigits: 4 });
+const qty = (v: string | number | null | undefined) => num(v).toLocaleString(undefined, { maximumFractionDigits: 4 });
+const day = (v: string | null | undefined) => (v ? v.slice(0, 10) : '—');
+
+type CheckRow = QualityCheck & { check_type?: QualityCheckType };
 
 export default function ManufacturingOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const { hasPermission } = useAuth();
   const order = useManufacturingOrder(id);
-  const workOrders = useWorkOrders({ mo_id: id });
   const qualityChecks = useQualityChecks({ mo_id: id });
   const [tab, setTab] = useState('components');
+  const [producing, setProducing] = useState(false);
 
   const confirmMO = useConfirmManufacturingOrder();
   const startMO = useStartManufacturingOrder();
-  const produceMO = useProduceManufacturingOrder();
   const doneMO = useDoneManufacturingOrder();
   const cancelMO = useCancelManufacturingOrder();
+  const startWO = useStartWorkOrder();
+  const pauseWO = usePauseWorkOrder();
+  const finishWO = useFinishWorkOrder();
 
   const mo = order.data;
 
-  const runAction = (action: typeof confirmMO, label: string) => {
+  const runAction = (action: typeof confirmMO, done: string) => {
     if (!id) return;
     action.mutate(id, {
-      onSuccess: () => toast.success(`${label} successful`),
+      onSuccess: () => toast.success(done),
       onError: (e) => toast.error(errorMessage(e)),
     });
   };
 
-  const runProduce = () => {
-    if (!id) return;
-    produceMO.mutate(
-      { id },
-      {
-        onSuccess: () => toast.success('Production recorded'),
-        onError: (e) => toast.error(errorMessage(e)),
-      },
-    );
+  const runWorkOrder = (action: typeof startWO, wo: WorkOrder, done: string) => {
+    action.mutate(wo.id, {
+      onSuccess: () => { toast.success(done); void order.refetch(); },
+      onError: (e) => toast.error(errorMessage(e)),
+    });
   };
 
   if (order.isLoading) {
@@ -102,7 +119,12 @@ export default function ManufacturingOrderDetailPage() {
     );
   }
 
-  const canEdit = hasPermission('edit_manufacturing_orders');
+  const open = mo.state !== 'done' && mo.state !== 'cancelled';
+  const consume = mo.consume_lines ?? [];
+  const produce = mo.produce_lines ?? [];
+  const workOrders = mo.work_orders ?? [];
+  const checks = (qualityChecks.data?.data ?? []) as CheckRow[];
+  const remaining = Math.max(0, num(mo.quantity) - num(mo.quantity_produced));
 
   return (
     <div className="space-y-6 p-6">
@@ -115,36 +137,39 @@ export default function ManufacturingOrderDetailPage() {
         ]}
         badge={<Badge variant={STATE_BADGE_VARIANT[mo.state]}>{MO_STATE_LABELS[mo.state]}</Badge>}
         actions={
-          <div className="flex gap-2">
-            {mo.state === 'draft' && canEdit && (
+          <div className="flex flex-wrap gap-2">
+            {mo.state === 'draft' && hasPermission('confirm_manufacturing_orders') && (
+              <Button onClick={() => runAction(confirmMO, 'Order confirmed')} disabled={confirmMO.isPending}>
+                <CheckCircle2 className="mr-2 h-4 w-4" /> Confirm
+              </Button>
+            )}
+            {mo.state === 'confirmed' && hasPermission('start_manufacturing_orders') && (
+              <Button onClick={() => runAction(startMO, 'Production started')} disabled={startMO.isPending}>
+                <Play className="mr-2 h-4 w-4" /> Start production
+              </Button>
+            )}
+            {(mo.state === 'confirmed' || mo.state === 'progress') && hasPermission('produce_manufacturing_orders') && (
               <>
-                <Button onClick={() => runAction(confirmMO, 'Confirmation')} disabled={confirmMO.isPending}>
-                  <CheckCircle2 className="mr-2 h-4 w-4" /> Confirm
+                <Button variant={remaining > 0 ? 'default' : 'outline'} onClick={() => setProducing(true)}>
+                  <Package className="mr-2 h-4 w-4" /> Produce
                 </Button>
-                <Button variant="outline" onClick={() => runAction(cancelMO, 'Cancellation')} disabled={cancelMO.isPending}>
-                  <XCircle className="mr-2 h-4 w-4" /> Cancel
-                </Button>
+                {/* Done needs the full quantity produced (the server refuses less: no backorders yet). */}
+                {num(mo.quantity_produced) >= num(mo.quantity) && (
+                  <Button onClick={() => runAction(doneMO, 'Order done')} disabled={doneMO.isPending}>
+                    <Square className="mr-2 h-4 w-4" /> Mark as done
+                  </Button>
+                )}
               </>
             )}
-            {mo.state === 'confirmed' && canEdit && (
-              <>
-                <Button onClick={() => runAction(startMO, 'Start production')} disabled={startMO.isPending}>
-                  <Play className="mr-2 h-4 w-4" /> Start Production
-                </Button>
-                <Button variant="outline" onClick={() => runAction(cancelMO, 'Cancellation')} disabled={cancelMO.isPending}>
-                  <XCircle className="mr-2 h-4 w-4" /> Cancel
-                </Button>
-              </>
+            {mo.state === 'draft' && hasPermission('edit_manufacturing_orders') && (
+              <Button variant="outline" onClick={() => navigate(`/manufacturing/orders/${mo.id}/edit`)}>
+                <Pencil className="mr-2 h-4 w-4" /> Edit
+              </Button>
             )}
-            {mo.state === 'progress' && canEdit && (
-              <>
-                <Button variant="outline" onClick={runProduce} disabled={produceMO.isPending}>
-                  <Play className="mr-2 h-4 w-4" /> Record Production
-                </Button>
-                <Button onClick={() => runAction(doneMO, 'Mark done')} disabled={doneMO.isPending}>
-                  <Square className="mr-2 h-4 w-4" /> Mark Done
-                </Button>
-              </>
+            {open && num(mo.quantity_produced) === 0 && hasPermission('cancel_manufacturing_orders') && (
+              <Button variant="outline" onClick={() => runAction(cancelMO, 'Order cancelled')} disabled={cancelMO.isPending}>
+                <XCircle className="mr-2 h-4 w-4" /> Cancel
+              </Button>
             )}
           </div>
         }
@@ -153,21 +178,27 @@ export default function ManufacturingOrderDetailPage() {
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <InfoField label="Product" value={mo.product_name} sub={mo.product_sku} />
-        <InfoField label="Bill of Materials" value={mo.bom_product_name ?? '—'} />
-        <InfoField label="Quantity" value={`${qty(mo.quantity_produced)} / ${qty(mo.quantity)} ${mo.uom_name}`} />
-        <InfoField label="Priority" value={mo.priority === 'urgent' ? 'Urgent' : 'Normal'} />
-        <InfoField label="Scheduled Start" value={mo.scheduled_start?.slice(0, 10) ?? '—'} />
-        <InfoField label="Scheduled End" value={mo.scheduled_end?.slice(0, 10) ?? '—'} />
-        <InfoField label="Origin" value={mo.origin ?? '—'} />
+        <InfoField
+          label="Bill of Materials"
+          value={mo.bom_id ? (mo.bom_reference || 'Bill of materials') : '—'}
+          to={mo.bom_id ? `/manufacturing/boms/${mo.bom_id}` : undefined}
+        />
+        <InfoField label="Produced" value={`${qty(mo.quantity_produced)} / ${qty(mo.quantity)} ${mo.uom_name ?? ''}`} />
+        <InfoField label="Priority" value={MO_PRIORITY_LABELS[mo.priority] ?? mo.priority} />
+        <InfoField label="Scheduled" value={day(mo.date_planned)} />
+        <InfoField label="Deadline" value={day(mo.date_deadline)} />
+        <InfoField label="Started" value={day(mo.date_start)} />
+        <InfoField label="Finished" value={day(mo.date_finished)} />
+        {mo.origin && <InfoField label="Source document" value={mo.origin} />}
         {mo.notes && <InfoField label="Notes" value={mo.notes} />}
       </section>
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
-          <TabsTrigger value="components">Components ({mo.consume_lines?.length ?? 0})</TabsTrigger>
-          <TabsTrigger value="finished">Finished Products ({mo.produce_lines?.length ?? 0})</TabsTrigger>
-          <TabsTrigger value="work-orders">Work Orders ({workOrders.data?.data?.length ?? 0})</TabsTrigger>
-          <TabsTrigger value="quality">Quality Checks ({qualityChecks.data?.data?.length ?? 0})</TabsTrigger>
+          <TabsTrigger value="components">Components ({consume.length})</TabsTrigger>
+          <TabsTrigger value="finished">Produced ({produce.length})</TabsTrigger>
+          <TabsTrigger value="work-orders">Work Orders ({workOrders.length})</TabsTrigger>
+          <TabsTrigger value="quality">Quality Checks ({checks.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="components" className="mt-4">
@@ -176,26 +207,28 @@ export default function ManufacturingOrderDetailPage() {
               <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Product</TableHead>
-                  <TableHead className="text-right">Planned</TableHead>
-                  <TableHead className="text-right">Done</TableHead>
-                  <TableHead>UoM</TableHead>
+                  <TableHead className="text-right">To consume</TableHead>
+                  <TableHead className="text-right">Consumed</TableHead>
+                  <TableHead>Unit</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(mo.consume_lines ?? []).map((line) => (
+                {consume.map((line) => (
                   <TableRow key={line.id} className="erp-table-row">
                     <TableCell>
                       <div className="font-medium">{line.product_name}</div>
                       {line.product_sku && <div className="text-xs text-muted-foreground">{line.product_sku}</div>}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{qty(line.quantity_planned)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{qty(line.quantity_done)}</TableCell>
-                    <TableCell>{line.uom_name}</TableCell>
+                    <TableCell className="text-right tabular-nums">{qty(line.quantity_consumed)}</TableCell>
+                    <TableCell>{line.uom_name ?? ''}</TableCell>
                   </TableRow>
                 ))}
-                {!(mo.consume_lines ?? []).length && (
+                {!consume.length && (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">No components</TableCell>
+                    <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
+                      {mo.state === 'draft' ? 'Components are listed when the order is confirmed.' : 'No components'}
+                    </TableCell>
                   </TableRow>
                 )}
               </TableBody>
@@ -209,28 +242,28 @@ export default function ManufacturingOrderDetailPage() {
               <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Product</TableHead>
-                  <TableHead className="text-right">Planned</TableHead>
-                  <TableHead className="text-right">Done</TableHead>
-                  <TableHead>UoM</TableHead>
-                  <TableHead>Lot</TableHead>
+                  <TableHead className="text-right">Quantity</TableHead>
+                  <TableHead>Unit</TableHead>
+                  <TableHead>Kind</TableHead>
+                  <TableHead>Date</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(mo.produce_lines ?? []).map((line) => (
+                {produce.map((line) => (
                   <TableRow key={line.id} className="erp-table-row">
                     <TableCell>
                       <div className="font-medium">{line.product_name}</div>
                       {line.product_sku && <div className="text-xs text-muted-foreground">{line.product_sku}</div>}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{qty(line.quantity_planned)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{qty(line.quantity_done)}</TableCell>
-                    <TableCell>{line.uom_name}</TableCell>
-                    <TableCell>{line.lot_name ?? '—'}</TableCell>
+                    <TableCell className="text-right tabular-nums">{qty(line.quantity)}</TableCell>
+                    <TableCell>{line.uom_name ?? ''}</TableCell>
+                    <TableCell>{line.is_byproduct ? 'By-product' : 'Finished product'}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">{day(line.created_at)}</TableCell>
                   </TableRow>
                 ))}
-                {!(mo.produce_lines ?? []).length && (
+                {!produce.length && (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">No finished products</TableCell>
+                    <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">Nothing produced yet</TableCell>
                   </TableRow>
                 )}
               </TableBody>
@@ -244,26 +277,46 @@ export default function ManufacturingOrderDetailPage() {
               <TableHeader className="erp-table-header">
                 <TableRow>
                   <TableHead>Operation</TableHead>
-                  <TableHead>Work Center</TableHead>
-                  <TableHead>State</TableHead>
+                  <TableHead>Work center</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead className="text-right">Expected (min)</TableHead>
                   <TableHead className="text-right">Actual (min)</TableHead>
+                  <TableHead className="w-48" />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(workOrders.data?.data ?? []).map((wo) => (
+                {workOrders.map((wo) => (
                   <TableRow key={wo.id} className="erp-table-row">
-                    <TableCell className="font-medium">{wo.operation_name}</TableCell>
+                    <TableCell className="font-medium">{wo.name}</TableCell>
                     <TableCell>{wo.work_center_name}</TableCell>
                     <TableCell><Badge variant={WO_BADGE_VARIANT[wo.state]}>{WO_STATE_LABELS[wo.state]}</Badge></TableCell>
-                    <TableCell className="text-right tabular-nums">{wo.duration_expected}</TableCell>
-                    <TableCell className="text-right tabular-nums">{wo.duration_actual ?? '—'}</TableCell>
+                    <TableCell className="text-right tabular-nums">{qty(wo.duration_expected)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{num(wo.duration_actual) ? qty(wo.duration_actual) : '—'}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1">
+                        {(wo.state === 'pending' || wo.state === 'ready') && mo.state !== 'draft' && open && hasPermission('start_work_orders') && (
+                          <Button size="sm" variant="outline" onClick={() => runWorkOrder(startWO, wo, 'Work order started')} disabled={startWO.isPending}>
+                            <Play className="mr-1 h-3.5 w-3.5" /> Start
+                          </Button>
+                        )}
+                        {wo.state === 'progress' && hasPermission('pause_work_orders') && (
+                          <Button size="sm" variant="outline" onClick={() => runWorkOrder(pauseWO, wo, 'Work order paused')} disabled={pauseWO.isPending}>
+                            <Pause className="mr-1 h-3.5 w-3.5" /> Pause
+                          </Button>
+                        )}
+                        {wo.state === 'progress' && hasPermission('finish_work_orders') && (
+                          <Button size="sm" onClick={() => runWorkOrder(finishWO, wo, 'Work order done')} disabled={finishWO.isPending}>
+                            <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Done
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
-                {!(workOrders.data?.data ?? []).length && (
+                {!workOrders.length && (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
-                      {workOrders.isLoading ? 'Loading...' : 'No work orders'}
+                    <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
+                      {mo.state === 'draft' ? 'Work orders are created when the order is confirmed.' : 'No work orders'}
                     </TableCell>
                   </TableRow>
                 )}
@@ -277,26 +330,28 @@ export default function ManufacturingOrderDetailPage() {
             <Table>
               <TableHeader className="erp-table-header">
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Check Type</TableHead>
-                  <TableHead>State</TableHead>
+                  <TableHead>Control point</TableHead>
+                  <TableHead>Type</TableHead>
                   <TableHead>Result</TableHead>
-                  <TableHead>Checked By</TableHead>
+                  <TableHead className="text-right">Measured</TableHead>
+                  <TableHead>Checked by</TableHead>
+                  <TableHead>Date</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(qualityChecks.data?.data ?? []).map((qc) => (
+                {checks.map((qc) => (
                   <TableRow key={qc.id} className="erp-table-row">
-                    <TableCell className="font-medium">{qc.name}</TableCell>
-                    <TableCell className="capitalize">{qc.check_type.replace('_', ' ')}</TableCell>
-                    <TableCell><Badge variant={QC_BADGE_VARIANT[qc.state]}>{qc.state === 'todo' ? 'To Do' : qc.state === 'pass' ? 'Pass' : 'Fail'}</Badge></TableCell>
-                    <TableCell>{qc.measure_value ? `${qc.measure_value} ${qc.measure_uom ?? ''}` : '—'}</TableCell>
+                    <TableCell className="font-medium">{qc.control_point_name ?? '—'}</TableCell>
+                    <TableCell>{qc.check_type ? QC_CHECK_TYPE_LABELS[qc.check_type] : '—'}</TableCell>
+                    <TableCell><Badge variant={QC_BADGE_VARIANT[qc.result]}>{QC_RESULT_LABELS[qc.result]}</Badge></TableCell>
+                    <TableCell className="text-right tabular-nums">{qc.measure_value != null ? qty(qc.measure_value) : ''}</TableCell>
                     <TableCell>{qc.checked_by_name ?? '—'}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">{day(qc.checked_at ?? qc.created_at)}</TableCell>
                   </TableRow>
                 ))}
-                {!(qualityChecks.data?.data ?? []).length && (
+                {!checks.length && (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
                       {qualityChecks.isLoading ? 'Loading...' : 'No quality checks'}
                     </TableCell>
                   </TableRow>
@@ -306,15 +361,66 @@ export default function ManufacturingOrderDetailPage() {
           </div>
         </TabsContent>
       </Tabs>
+
+      {producing && id && (
+        <ProduceDialog
+          moId={id}
+          remaining={remaining}
+          unit={mo.uom_name ?? ''}
+          onClose={() => setProducing(false)}
+        />
+      )}
     </div>
   );
 }
 
-function InfoField({ label, value, sub }: { label: string; value: string; sub?: string | null }) {
+function ProduceDialog({ moId, remaining, unit, onClose }: { moId: string; remaining: number; unit: string; onClose: () => void }) {
+  const produceMO = useProduceManufacturingOrder();
+  const [quantity, setQuantity] = useState(remaining > 0 ? String(remaining) : '');
+
+  const save = () => {
+    const q = Number(quantity);
+    if (!(q > 0)) { toast.error('Enter the quantity produced'); return; }
+    produceMO.mutate(
+      { id: moId, quantity: q },
+      {
+        onSuccess: () => { toast.success('Production recorded'); onClose(); },
+        onError: (e) => toast.error(errorMessage(e)),
+      },
+    );
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Record production</DialogTitle>
+          <DialogDescription>
+            Components are consumed from stock and the finished product is added to stock.
+            {remaining > 0 ? ` ${remaining.toLocaleString()} ${unit} still to produce.` : ''}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="produce-qty">Quantity{unit ? ` (${unit})` : ''}</Label>
+            <Input id="produce-qty" type="number" min="0" step="any" value={quantity} autoFocus
+              onChange={(e) => setQuantity(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={save} disabled={produceMO.isPending}>{produceMO.isPending ? 'Saving...' : 'Record'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function InfoField({ label, value, sub, to }: { label: string; value: string; sub?: string | null; to?: string }) {
   return (
     <div className="rounded-lg border p-3">
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      <div className="mt-1 text-sm font-semibold">{value}</div>
+      <div className="mt-1 text-sm font-semibold">{to ? <Link className="text-primary hover:underline" to={to}>{value}</Link> : value}</div>
       {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
     </div>
   );

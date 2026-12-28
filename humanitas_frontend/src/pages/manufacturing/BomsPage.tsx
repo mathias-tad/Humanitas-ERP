@@ -21,14 +21,11 @@ const ALL = '__all__';
 
 const TYPE_BADGE: Record<BomType, 'default' | 'secondary' | 'info-surface'> = {
   normal: 'default',
+  kit: 'secondary',
   phantom: 'secondary',
   subcontracting: 'info-surface',
 };
 
-const cost = (v: string | number | null | undefined) => {
-  if (v == null) return '--';
-  return Number(v).toFixed(2);
-};
 
 export default function BomsPage() {
   const { hasPermission } = useAuth();
@@ -108,7 +105,7 @@ export default function BomsPage() {
               <TableHead>Unit</TableHead>
               <TableHead className="text-right">Version</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="text-right">Cost</TableHead>
+              <TableHead className="text-right">Components</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -131,13 +128,13 @@ export default function BomsPage() {
                 <TableCell className="text-xs">{b.uom_name}</TableCell>
                 <TableCell className="text-right tabular-nums">{b.version}</TableCell>
                 <TableCell>
-                  {b.is_active ? (
+                  {b.active ? (
                     <Badge variant="success-surface">Active</Badge>
                   ) : (
                     <Badge variant="secondary">Inactive</Badge>
                   )}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{cost(b.cost_total)}</TableCell>
+                <TableCell className="text-right tabular-nums">{b.line_count ?? 0}</TableCell>
               </TableRow>
             ))}
             {!boms.rows.length && (

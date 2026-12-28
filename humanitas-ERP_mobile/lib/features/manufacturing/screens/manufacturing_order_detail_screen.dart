@@ -43,8 +43,7 @@ class _ManufacturingOrderDetailScreenState
   }
 
   Future<void> _produce(ManufacturingOrder mo) async {
-    final qtyCtrl = TextEditingController(
-        text: (mo.quantity - mo.producedQty).toStringAsFixed(2));
+    final qtyCtrl = TextEditingController(text: _qty(mo.remainingQty));
     final result = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -149,7 +148,16 @@ class _OrderContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final canEdit = auth.hasPermission('edit_manufacturing_orders') as bool;
+    bool can(String p) => auth.hasPermission(p) as bool;
+    final canConfirm = mo.state == 'draft' && can('confirm_manufacturing_orders');
+    final canStart = mo.state == 'confirmed' && can('start_manufacturing_orders');
+    final canProduce = (mo.state == 'confirmed' || mo.state == 'progress') && can('produce_manufacturing_orders');
+    // Done needs the full quantity produced (the server refuses less: no backorders yet).
+    final canDone = canProduce && mo.quantity > 0 && mo.producedQty >= mo.quantity;
+    // Once something is produced the order can only be finished, not cancelled.
+    final canCancel = mo.state != 'done' && mo.state != 'cancelled' && mo.producedQty == 0 &&
+        can('cancel_manufacturing_orders');
+    final hasActions = canConfirm || canStart || canProduce || canDone || canCancel;
     final dateFmt = DateFormat('d MMM y, HH:mm');
 
     return DefaultTabController(
@@ -184,18 +192,17 @@ class _OrderContent extends StatelessWidget {
                   'Quantity',
                   '${_qty(mo.producedQty)} / ${_qty(mo.quantity)} ${mo.unitLabel ?? ''}',
                 ),
-                if (mo.assignedToName != null)
-                  _DetailRow('Assigned to', mo.assignedToName!),
-                if (mo.scheduledStart != null) ...[
-                  _DetailRow(
-                    'Scheduled',
-                    [
-                      _tryFmt(dateFmt, mo.scheduledStart),
-                      if (mo.scheduledEnd != null)
-                        _tryFmt(dateFmt, mo.scheduledEnd),
-                    ].join(' - '),
-                  ),
-                ],
+                _DetailRow('Priority', mo.priorityLabel),
+                if (mo.scheduledStart != null)
+                  _DetailRow('Scheduled', _tryFmt(dateFmt, mo.scheduledStart)),
+                if (mo.scheduledEnd != null)
+                  _DetailRow('Deadline', _tryFmt(dateFmt, mo.scheduledEnd)),
+                if (mo.actualStart != null)
+                  _DetailRow('Started', _tryFmt(dateFmt, mo.actualStart)),
+                if (mo.actualEnd != null)
+                  _DetailRow('Finished', _tryFmt(dateFmt, mo.actualEnd)),
+                if (mo.origin != null && mo.origin!.isNotEmpty)
+                  _DetailRow('Source', mo.origin!),
                 if (mo.notes != null && mo.notes!.isNotEmpty)
                   _DetailRow('Notes', mo.notes!),
 
@@ -218,42 +225,43 @@ class _OrderContent extends StatelessWidget {
                 ],
 
                 // ── Action buttons ────────────────────────────────
-                if (canEdit && mo.state != 'done' && mo.state != 'cancelled') ...[
+                if (hasActions) ...[
                   const SizedBox(height: 14),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      if (mo.state == 'draft')
+                      if (canConfirm)
                         FilledButton.icon(
                           onPressed: busy ? null : onConfirm,
                           icon: const Icon(Icons.check),
                           label: const Text('Confirm'),
                         ),
-                      if (mo.state == 'confirmed' || mo.state == 'planned')
+                      if (canStart)
                         FilledButton.icon(
                           onPressed: busy ? null : onStart,
                           icon: const Icon(Icons.play_arrow),
                           label: const Text('Start'),
                         ),
-                      if (mo.state == 'in_progress')
+                      if (canProduce)
                         FilledButton.icon(
                           onPressed: busy ? null : onProduce,
                           icon: const Icon(Icons.add_box_outlined),
                           label: const Text('Produce'),
                         ),
-                      if (mo.state == 'in_progress' || mo.state == 'to_close')
-                        FilledButton.icon(
+                      if (canDone)
+                        OutlinedButton.icon(
                           onPressed: busy ? null : onDone,
                           icon: const Icon(Icons.done_all),
                           label: const Text('Mark Done'),
                         ),
-                      OutlinedButton.icon(
-                        onPressed: busy ? null : onCancel,
-                        icon: Icon(Icons.cancel_outlined, color: cs.error),
-                        label: Text('Cancel',
-                            style: TextStyle(color: cs.error)),
-                      ),
+                      if (canCancel)
+                        OutlinedButton.icon(
+                          onPressed: busy ? null : onCancel,
+                          icon: Icon(Icons.cancel_outlined, color: cs.error),
+                          label: Text('Cancel',
+                              style: TextStyle(color: cs.error)),
+                        ),
                     ],
                   ),
                 ],
@@ -373,16 +381,14 @@ class _ProducedTab extends StatelessWidget {
         return ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(l.productName),
-          subtitle:
-              l.lotName != null ? Text('Lot: ${l.lotName}') : null,
+          subtitle: Text([
+            if (l.isByproduct) 'By-product',
+            if (l.lotName != null) 'Lot: ${l.lotName}',
+            if (l.createdAt != null) _tryFmt(DateFormat('d MMM y, HH:mm'), l.createdAt),
+          ].join(' · ')),
           trailing: Text(
-            '${_qty(l.producedQty)} / ${_qty(l.plannedQty)} ${l.unitLabel ?? ''}',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: l.producedQty >= l.plannedQty
-                  ? Colors.green
-                  : Theme.of(context).colorScheme.onSurface,
-            ),
+            '${_qty(l.producedQty)} ${l.unitLabel ?? ''}',
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         );
       },

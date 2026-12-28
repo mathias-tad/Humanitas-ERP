@@ -419,6 +419,66 @@ describe('OrdersService', () => {
     });
   });
 
+  describe('confirm() plans the work orders', () => {
+    it('creates the work orders from the BoM operations when the order is confirmed', async () => {
+      const conn = fakeConn([
+        [/mrp_settings WHERE company_id = \$1/, () => [{ auto_create_work_orders: true }]],
+        [/FROM mrp_bom_operations WHERE bom_id/, () => [{ id: 'op1', work_center_id: 'wc1', name: 'Assemble', sequence: 10, duration: 30, duration_per_unit: 2 }]],
+        [/UPDATE mrp_manufacturing_orders SET state = 'confirmed'/s, () => [{ id: 'mo1' }]],
+        ...baseRoutes(),
+      ]);
+      await ordersService(conn).confirm(adminCtx, 'mo1');
+      const insert = conn.calls.find((c) => /INSERT INTO mrp_work_orders/.test(c.sql));
+      expect(insert).toBeDefined();
+      // 30 min per cycle + 2 min per unit × 10 units.
+      expect(insert!.params).toEqual(['mo1', 'op1', 'wc1', 'Assemble', 10, 50, 'c1', null]);
+    });
+
+    it('makes no work orders when the setting is off', async () => {
+      const conn = fakeConn([
+        [/FROM mrp_bom_operations WHERE bom_id/, () => [{ id: 'op1', work_center_id: 'wc1', name: 'Assemble', sequence: 10, duration: 30 }]],
+        [/UPDATE mrp_manufacturing_orders SET state = 'confirmed'/s, () => [{ id: 'mo1' }]],
+        ...baseRoutes(),
+      ]);
+      await ordersService(conn).confirm(adminCtx, 'mo1');
+      expect(conn.calls.some((c) => /INSERT INTO mrp_work_orders/.test(c.sql))).toBe(false);
+    });
+  });
+
+  describe('update()', () => {
+    it('re-plans the components when the quantity of a draft changes', async () => {
+      const conn = fakeConn([
+        [/UPDATE mrp_manufacturing_orders SET .* WHERE id = \$1 AND state = 'draft'/s, () => [{ bom_id: 'bom1', company_id: 'c1', branch_id: null }]],
+        [/FROM mrp_bom_lines WHERE bom_id/, () => [{ id: 'bl1', product_id: 'p2', quantity: 4, scrap_rate: 0, uom_id: null }]],
+        ...baseRoutes(),
+      ]);
+      await ordersService(conn).update(adminCtx, 'mo1', { quantity: 15 } as never);
+      expect(conn.transaction).toHaveBeenCalled();
+      expect(conn.calls.some((c) => /DELETE FROM mrp_consume_lines WHERE mo_id = \$1/.test(c.sql))).toBe(true);
+      const insert = conn.calls.find((c) => /INSERT INTO mrp_consume_lines/.test(c.sql));
+      // BoM makes 10; 4 per BoM → 6 for 15.
+      expect(insert!.params.slice(0, 4)).toEqual(['mo1', 'p2', 'bl1', 6]);
+    });
+
+    it('keeps the components when only the dates change', async () => {
+      const conn = fakeConn([
+        [/UPDATE mrp_manufacturing_orders SET .* WHERE id = \$1 AND state = 'draft'/s, () => [{ bom_id: 'bom1', company_id: 'c1', branch_id: null }]],
+        ...baseRoutes(),
+      ]);
+      await ordersService(conn).update(adminCtx, 'mo1', { date_planned: '2027-01-15', quantity: 10 } as never);
+      expect(conn.calls.some((c) => /DELETE FROM mrp_consume_lines/.test(c.sql))).toBe(false);
+    });
+
+    it('is refused when the order was confirmed in between', async () => {
+      const conn = fakeConn([
+        [/UPDATE mrp_manufacturing_orders SET .* WHERE id = \$1 AND state = 'draft'/s, () => []],
+        ...baseRoutes(),
+      ]);
+      await expect(ordersService(conn).update(adminCtx, 'mo1', { quantity: 15 } as never)).rejects.toThrow(/Only draft/);
+      expect(conn.calls.some((c) => /DELETE FROM mrp_consume_lines/.test(c.sql))).toBe(false);
+    });
+  });
+
   describe('delete()', () => {
     it('refuses to delete an in-progress MO', async () => {
       const conn = fakeConn(baseRoutes({ state: 'progress' }));
@@ -468,9 +528,29 @@ describe('ScrapService', () => {
     const conn = fakeConn([
       ...scopeQueries,
       [/FROM mrp_scrap_orders s[\s\S]*WHERE s\.id = \$1/, () => [baseScrap]],
+      [/warehouse_id FROM inventory_locations WHERE id = \$1/, () => [{ warehouse_id: 'wh1' }]],
       [/UPDATE mrp_scrap_orders SET state = 'done'/s, () => []],
     ]);
     await expect(scrapService(conn).confirmScrap(adminCtx, 'sc1')).rejects.toThrow(/already confirmed/);
+  });
+
+  it('confirmScrap uses the warehouse scrap location and puts the order back to draft when the stock move fails', async () => {
+    const queries: string[] = [];
+    const conn = fakeConn([
+      ...scopeQueries,
+      [/FROM mrp_scrap_orders s[\s\S]*WHERE s\.id = \$1/, () => [{ ...baseScrap, scrap_location_id: null }]],
+      [/warehouse_id FROM inventory_locations WHERE id = \$1/, () => [{ warehouse_id: 'wh1' }]],
+      [/usage = \$2/, () => [{ id: 'wh1-scrap' }]],
+      [/UPDATE mrp_scrap_orders SET state = 'done'/s, () => [{ id: 'sc1' }]],
+      [/UPDATE mrp_scrap_orders SET state = 'draft'/s, () => { queries.push('reverted'); return []; }],
+    ]);
+    (fakeTransfers.create as jest.Mock).mockClear();
+    (fakeTransfers.validate as jest.Mock).mockRejectedValueOnce(new Error('Not enough stock'));
+    await expect(scrapService(conn).confirmScrap(adminCtx, 'sc1')).rejects.toThrow(/Not enough stock/);
+    const dto = (fakeTransfers.create as jest.Mock).mock.calls[0][1];
+    expect(dto.moves[0].to_location_id).toBe('wh1-scrap');
+    expect(dto.to_warehouse_id).toBe('wh1');
+    expect(queries).toHaveLength(1);
   });
 });
 
@@ -495,7 +575,7 @@ describe('MrpAccountBridgeService', () => {
         company_id: 'c1', branch_id: null, product_name: 'Widget',
       }]],
       [/FROM mrp_work_orders wo[\s\S]*wo\.state = 'done'/, () => [
-        { duration_actual: 60, costs_per_hour: 30 },
+        { duration_actual: 60, cost_per_hour: 30 },
       ]],
       [/SUM\(jl\.debit\)/, () => [{ total_debit: null, total: null }]],
     ]);
@@ -558,7 +638,7 @@ describe('MrpAccountBridgeService', () => {
       [/FROM journal_entries WHERE source_model = 'mrp_manufacturing_order'/, () => []],
       [/SUM\(jl\.debit\) AS total/, () => [{ total: 20 }]],
       [/FROM mrp_work_orders wo[\s\S]*wo\.state = 'done'/, () => [
-        { duration_actual: 120, costs_per_hour: 30 },
+        { duration_actual: 120, cost_per_hour: 30 },
       ]],
       [/FROM journal_entries WHERE source_model = 'mrp_production_variance'/, () => []],
       [/transfer_id FROM mrp_produce_lines/, () => []],
@@ -625,7 +705,7 @@ describe('MrpAccountBridgeService', () => {
       }]],
       [/FROM journal_entries WHERE source_model = 'mrp_manufacturing_order'/, () => []],
       [/SUM\(jl\.debit\) AS total/, () => [{ total: 30 }]],
-      [/FROM mrp_work_orders wo[\s\S]*wo\.state = 'done'/, () => [{ duration_actual: 60, costs_per_hour: 30 }]],
+      [/FROM mrp_work_orders wo[\s\S]*wo\.state = 'done'/, () => [{ duration_actual: 60, cost_per_hour: 30 }]],
       [/FROM journal_entries WHERE source_model = 'mrp_production_variance'/, () => []],
       [/transfer_id FROM mrp_produce_lines/, () => [{ transfer_id: 'tr-p1' }, { transfer_id: 'tr-p2' }]],
       [/FROM inventory_moves WHERE transfer_id/, () => [{ id: 'mv1' }, { id: 'mv2' }, { id: 'mv3' }, { id: 'mv4' }]],
@@ -755,7 +835,7 @@ describe('MrpAccountBridgeService', () => {
       [/FROM journal_entries WHERE source_model = 'mrp_manufacturing_order'/, () => []],
       [/SUM\(jl\.debit\) AS total/, () => [{ total: '30.00' }]],
       [/FROM mrp_work_orders wo[\s\S]*wo\.state = 'done'/, () => [
-        { duration_actual: 60, costs_per_hour: 30 },
+        { duration_actual: 60, cost_per_hour: 30 },
       ]],
       [/FROM journal_entries WHERE source_model = 'mrp_production_variance'/, () => []],
       [/transfer_id FROM mrp_produce_lines/, () => [

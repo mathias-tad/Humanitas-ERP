@@ -458,6 +458,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       items: [
         { title: "Bills of Materials", url: "/manufacturing/boms", icon: Layers, permissions: ["view_boms"] },
         { title: "Work Centers", url: "/manufacturing/work-centers", icon: Warehouse, permissions: ["view_work_centers"] },
+        { title: "Products", url: "/products", icon: Package, permissions: ["view_products"], module: "products" },
       ],
     },
     {

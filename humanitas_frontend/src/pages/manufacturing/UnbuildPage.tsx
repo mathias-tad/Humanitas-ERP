@@ -14,10 +14,12 @@ import { errorMessage } from '@/lib/errors';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import { LoadMore } from '@/components/platform/InfiniteList';
 import { ActiveScopeBanner } from '@/components/inventory/ActiveScopeBanner';
+import { EntityPicker } from '@/components/platform/EntityPicker';
 import {
   useInfiniteUnbuildOrders,
   useCreateUnbuildOrder,
   useConfirmUnbuildOrder,
+  useBomsByProduct,
   type UnbuildState,
   type UnbuildOrderInput,
 } from '@/hooks/useManufacturing';
@@ -40,6 +42,7 @@ export default function UnbuildPage() {
   const [form, setForm] = useState<UnbuildOrderInput>({});
   const createMut = useCreateUnbuildOrder();
   const confirmMut = useConfirmUnbuildOrder();
+  const productBoms = useBomsByProduct(form.product_id);
 
   useEffect(() => {
     const t = setTimeout(() => setTerm(search.trim()), 300);
@@ -116,11 +119,11 @@ export default function UnbuildPage() {
         <Table>
           <TableHeader className="erp-table-header">
             <TableRow>
-              <TableHead>Name</TableHead>
+              <TableHead>Date</TableHead>
               <TableHead>Product</TableHead>
               <TableHead>BoM</TableHead>
               <TableHead className="text-right">Quantity</TableHead>
-              <TableHead>UoM</TableHead>
+              <TableHead>Unit</TableHead>
               <TableHead>MO</TableHead>
               <TableHead>State</TableHead>
               <TableHead />
@@ -131,18 +134,18 @@ export default function UnbuildPage() {
               const badge = STATE_BADGE[r.state];
               return (
                 <TableRow key={r.id} className="erp-table-row">
-                  <TableCell className="font-medium">{r.name}</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{r.created_at.slice(0, 10)}</TableCell>
                   <TableCell>
                     <div>{r.product_name}</div>
                     {r.product_sku && <div className="text-xs text-muted-foreground">{r.product_sku}</div>}
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{r.bom_id}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{r.bom_reference || (r.bom_id ? 'BoM' : '—')}</TableCell>
                   <TableCell className="text-right tabular-nums">{qty(r.quantity)}</TableCell>
-                  <TableCell>{r.uom_name}</TableCell>
+                  <TableCell>{r.uom_name ?? ''}</TableCell>
                   <TableCell>{r.mo_name ?? '—'}</TableCell>
                   <TableCell><Badge variant={badge.variant}>{badge.label}</Badge></TableCell>
                   <TableCell className="text-right">
-                    {r.state === 'draft' && hasPermission('create_unbuild_orders') && (
+                    {r.state === 'draft' && hasPermission('confirm_unbuild_orders') && (
                       <Button size="sm" variant="ghost" onClick={() => handleConfirm(r.id)}>Confirm</Button>
                     )}
                   </TableCell>
@@ -171,18 +174,24 @@ export default function UnbuildPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>New unbuild order</DialogTitle>
-            <DialogDescription>Disassemble a finished product into its components.</DialogDescription>
+            <DialogDescription>Confirming it takes the finished product out of stock and puts its components back.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label htmlFor="unbuild-product">Product ID</Label>
-              <Input id="unbuild-product" placeholder="Product ID" value={form.product_id ?? ''}
-                onChange={(e) => setForm((f) => ({ ...f, product_id: e.target.value }))} />
+              <Label htmlFor="unbuild-product">Product</Label>
+              <EntityPicker id="unbuild-product" type="product" value={form.product_id ?? null} placeholder="Choose the finished product…"
+                onChange={(id) => setForm((f) => ({ ...f, product_id: id ?? undefined, bom_id: undefined }))} />
             </div>
             <div>
-              <Label htmlFor="unbuild-bom">BoM ID</Label>
-              <Input id="unbuild-bom" placeholder="Bill of Materials ID" value={form.bom_id ?? ''}
-                onChange={(e) => setForm((f) => ({ ...f, bom_id: e.target.value }))} />
+              <Label htmlFor="unbuild-bom">Bill of materials</Label>
+              <Select value={form.bom_id ?? ''} onValueChange={(v) => setForm((f) => ({ ...f, bom_id: v }))} disabled={!form.product_id}>
+                <SelectTrigger id="unbuild-bom"><SelectValue placeholder={form.product_id ? (productBoms.data?.data.length ? 'Choose the BoM…' : 'This product has no BoM') : 'Choose the product first'} /></SelectTrigger>
+                <SelectContent>
+                  {(productBoms.data?.data ?? []).map((b) => (
+                    <SelectItem key={b.id} value={b.id}>{b.reference || `Version ${b.version}`}{b.is_current ? ' (current)' : ''}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label htmlFor="unbuild-qty">Quantity</Label>
@@ -191,8 +200,8 @@ export default function UnbuildPage() {
             </div>
             <div>
               <Label htmlFor="unbuild-mo">Manufacturing Order (optional)</Label>
-              <Input id="unbuild-mo" placeholder="MO ID" value={form.mo_id ?? ''}
-                onChange={(e) => setForm((f) => ({ ...f, mo_id: e.target.value || null }))} />
+              <EntityPicker id="unbuild-mo" type="manufacturing_order" value={form.mo_id ?? null} placeholder="None"
+                onChange={(id) => setForm((f) => ({ ...f, mo_id: id ?? undefined }))} />
             </div>
           </div>
           <DialogFooter>
