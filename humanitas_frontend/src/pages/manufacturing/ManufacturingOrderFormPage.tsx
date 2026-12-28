@@ -34,6 +34,10 @@ interface FormState {
   priority: MOPriority;
   origin: string;
   notes: string;
+  location_src_id: string | null;
+  location_src_label: string | null;
+  location_dest_id: string | null;
+  location_dest_label: string | null;
   company_id: string | null | undefined;
   branch_id: string | null | undefined;
 }
@@ -48,6 +52,10 @@ const EMPTY: FormState = {
   priority: 'normal',
   origin: '',
   notes: '',
+  location_src_id: null,
+  location_src_label: null,
+  location_dest_id: null,
+  location_dest_label: null,
   company_id: undefined,
   branch_id: undefined,
 };
@@ -79,6 +87,10 @@ export default function ManufacturingOrderFormPage() {
       priority: mo.priority,
       origin: mo.origin ?? '',
       notes: mo.notes ?? '',
+      location_src_id: mo.location_src_id,
+      location_src_label: mo.location_src_name ?? null,
+      location_dest_id: mo.location_dest_id,
+      location_dest_label: mo.location_dest_name ?? null,
       company_id: mo.company_id,
       branch_id: mo.branch_id,
     });
@@ -106,10 +118,18 @@ export default function ManufacturingOrderFormPage() {
       ...(form.origin.trim() ? { origin: form.origin.trim() } : {}),
       ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
     };
+    // Empty means the default (Manufacturing Settings, else the warehouse stock); on edit, clearing resets it.
+    const locations: MOInput = isNew
+      ? {
+          ...(form.location_src_id ? { location_src_id: form.location_src_id } : {}),
+          ...(form.location_dest_id ? { location_dest_id: form.location_dest_id } : {}),
+        }
+      : { location_src_id: form.location_src_id, location_dest_id: form.location_dest_id };
     try {
       if (isNew) {
         const created = await create.mutateAsync({
           ...common,
+          ...locations,
           product_id: form.product_id!,
           ...(form.bom_id !== NO_BOM ? { bom_id: form.bom_id } : {}),
           ...(form.company_id !== undefined ? { company_id: form.company_id } : {}),
@@ -118,7 +138,7 @@ export default function ManufacturingOrderFormPage() {
         toast.success(`${created.name} created`);
         navigate(`/manufacturing/orders/${created.id}`, { replace: true });
       } else {
-        await update.mutateAsync({ id, input: common });
+        await update.mutateAsync({ id, input: { ...common, ...locations } });
         toast.success('Order saved');
         navigate(`/manufacturing/orders/${id}`);
       }
@@ -235,6 +255,19 @@ export default function ManufacturingOrderFormPage() {
                 {(Object.keys(MO_PRIORITY_LABELS) as MOPriority[]).map((p) => <SelectItem key={p} value={p}>{MO_PRIORITY_LABELS[p]}</SelectItem>)}
               </SelectContent>
             </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="mo-src">Components location</Label>
+            <EntityPicker id="mo-src" type="location" value={form.location_src_id} valueLabel={form.location_src_label} allowClear
+              placeholder="Default (Manufacturing Settings, else warehouse stock)"
+              onChange={(lid) => setForm((f) => ({ ...f, location_src_id: lid, location_src_label: null }))} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="mo-dest">Finished products location</Label>
+            <EntityPicker id="mo-dest" type="location" value={form.location_dest_id} valueLabel={form.location_dest_label} allowClear
+              placeholder="Default (Manufacturing Settings, else warehouse stock)"
+              onChange={(lid) => setForm((f) => ({ ...f, location_dest_id: lid, location_dest_label: null }))} />
+            <p className="text-xs text-muted-foreground">Inventory putaway rules still apply: a product with a rule goes to its shelf.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="mo-origin">Source document</Label>

@@ -217,6 +217,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       items: [
         { title: "Dashboard", url: "/inventory/overview", icon: PieChart },
         { title: "Stock Overview", url: "/inventory", icon: Boxes },
+        { title: "Products", url: "/products", icon: Package, permissions: ["view_products"], module: "products" },
         { title: "Transfers", url: "/inventory/transfers", icon: Truck },
         { title: "In Transit", url: "/inventory/transit", icon: Truck },
         { title: "Batch Transfers", url: "/inventory/batch-transfers", icon: Layers },

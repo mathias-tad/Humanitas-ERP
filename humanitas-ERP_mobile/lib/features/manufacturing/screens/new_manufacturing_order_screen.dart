@@ -33,6 +33,8 @@ class _NewManufacturingOrderScreenState extends ConsumerState<NewManufacturingOr
   DateTime? _planned = DateTime.now();
   DateTime? _deadline;
   String _priority = 'normal';
+  ({String id, String name})? _src;
+  ({String id, String name})? _dest;
   bool _saving = false;
   String? _error;
 
@@ -73,6 +75,49 @@ class _NewManufacturingOrderScreenState extends ConsumerState<NewManufacturingOr
     }
   }
 
+  Future<void> _pickLocation(bool dest) async {
+    final l = await showModalBottomSheet<({String id, String name})>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const FractionallySizedBox(heightFactor: 0.75, child: MfgLocationPicker()),
+    );
+    if (l == null || !mounted) return;
+    setState(() {
+      if (dest) {
+        _dest = l;
+      } else {
+        _src = l;
+      }
+    });
+  }
+
+  Widget _locationField(String label, ({String id, String name})? value, bool dest) {
+    return InkWell(
+      key: Key(dest ? 'mo-dest' : 'mo-src'),
+      onTap: _saving ? null : () => _pickLocation(dest),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+          suffixIcon: value == null
+              ? const Icon(Icons.place_outlined)
+              : IconButton(
+                  tooltip: 'Use the default',
+                  icon: const Icon(Icons.clear),
+                  onPressed: () => setState(() {
+                    if (dest) {
+                      _dest = null;
+                    } else {
+                      _src = null;
+                    }
+                  }),
+                ),
+        ),
+        child: Text(value?.name ?? 'Default (Manufacturing Settings, else warehouse stock)'),
+      ),
+    );
+  }
+
   Future<void> _pickDate(bool deadline) async {
     final now = DateTime.now();
     final d = await showAppDatePicker(
@@ -101,6 +146,8 @@ class _NewManufacturingOrderScreenState extends ConsumerState<NewManufacturingOr
       'priority': _priority,
       if (_planned != null) 'date_planned': ymd(_planned!),
       if (_deadline != null) 'date_deadline': ymd(_deadline!),
+      if (_src != null) 'location_src_id': _src!.id,
+      if (_dest != null) 'location_dest_id': _dest!.id,
       if (_origin.text.trim().isNotEmpty) 'origin': _origin.text.trim(),
       if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
     };
@@ -215,6 +262,10 @@ class _NewManufacturingOrderScreenState extends ConsumerState<NewManufacturingOr
             onChanged: (v) => setState(() => _priority = v ?? 'normal'),
           ),
           const SizedBox(height: 12),
+          _locationField('Components location', _src, false),
+          const SizedBox(height: 12),
+          _locationField('Finished products location', _dest, true),
+          const SizedBox(height: 12),
           TextField(
             controller: _origin,
             decoration: const InputDecoration(labelText: 'Source document (optional)', border: OutlineInputBorder()),
@@ -309,6 +360,85 @@ class _MfgProductPickerState extends ConsumerState<MfgProductPicker> {
                     title: Text(p.name),
                     subtitle: p.sku == null ? null : Text(p.sku!),
                     onTap: () => Navigator.pop(context, p),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Stock location search sheet; pops with the chosen location.
+class MfgLocationPicker extends ConsumerStatefulWidget {
+  const MfgLocationPicker({super.key});
+
+  @override
+  ConsumerState<MfgLocationPicker> createState() => _MfgLocationPickerState();
+}
+
+class _MfgLocationPickerState extends ConsumerState<MfgLocationPicker> {
+  Timer? _debounce;
+  Future<List<({String id, String name})>>? _results;
+
+  @override
+  void initState() {
+    super.initState();
+    _results = ref.read(manufacturingRepositoryProvider).searchLocations('');
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: TextField(
+            autofocus: true,
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Location code or name',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            onChanged: (text) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 300), () {
+                if (mounted) setState(() => _results = ref.read(manufacturingRepositoryProvider).searchLocations(text));
+              });
+            },
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder<List<({String id, String name})>>(
+            future: _results,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snap.hasError) {
+                return Center(
+                  child: Text(snap.error.toString(), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                );
+              }
+              final items = snap.data ?? const [];
+              if (items.isEmpty) return const Center(child: Text('No location found'));
+              return ListView.builder(
+                itemCount: items.length,
+                itemBuilder: (context, i) {
+                  final l = items[i];
+                  return ListTile(
+                    leading: const Icon(Icons.place_outlined),
+                    title: Text(l.name),
+                    onTap: () => Navigator.pop(context, l),
                   );
                 },
               );

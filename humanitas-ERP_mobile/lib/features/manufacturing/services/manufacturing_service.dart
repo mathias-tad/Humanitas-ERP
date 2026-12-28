@@ -134,6 +134,22 @@ class ManufacturingRepository {
         return BomPage.fromJson(_asMap(res.data)).items;
       }, 'Could not load the bills of materials');
 
+  /// Warehouse stock locations to choose from (internal locations only).
+  Future<List<({String id, String name})>> searchLocations(String q) => _call(() async {
+        final res = await _dio.get('/inventory/locations', queryParameters: {
+          'usage': 'internal',
+          if (q.trim().isNotEmpty) 'search': q.trim(),
+        });
+        final raw = res.data;
+        final data = raw is Map ? raw['data'] : raw;
+        if (data is! List) return const <({String id, String name})>[];
+        return data.whereType<Map<String, dynamic>>().map((l) {
+          final code = l['code']?.toString();
+          final name = l['name']?.toString() ?? '';
+          return (id: l['id'].toString(), name: code != null && code.isNotEmpty ? code : name);
+        }).toList();
+      }, 'Could not load locations');
+
   /// Products to choose from (the shared product catalog).
   Future<List<({String id, String name, String? sku})>> searchProducts(String q) => _call(() async {
         final res = await _dio.get('/products', queryParameters: {

@@ -189,6 +189,8 @@ export default function ManufacturingOrderDetailPage() {
         <InfoField label="Deadline" value={day(mo.date_deadline)} />
         <InfoField label="Started" value={day(mo.date_start)} />
         <InfoField label="Finished" value={day(mo.date_finished)} />
+        <InfoField label="Components location" value={mo.location_src_name ?? 'Default'} />
+        <InfoField label="Finished products location" value={mo.location_dest_name ?? 'Default'} />
         {mo.origin && <InfoField label="Source document" value={mo.origin} />}
         {mo.notes && <InfoField label="Notes" value={mo.notes} />}
       </section>

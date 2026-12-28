@@ -247,10 +247,11 @@ describe('OrdersService', () => {
         [/SELECT \* FROM mrp_manufacturing_orders WHERE id = \$1/, () => [{ ...baseMo, state: 'progress', quantity: 10, quantity_produced: 8 }]],
         [/mrp_settings WHERE company_id = \$1/, () => [{ allow_overproduction: true, auto_create_work_orders: false, mo_numbering_prefix: 'MO', next_mo_number: 2 }]],
         [/mrp_settings WHERE company_id IS NULL/, () => [{ allow_overproduction: true }]],
-        [/FROM mrp_consume_lines WHERE mo_id.*FOR UPDATE/s, () => [
+        [/FROM mrp_consume_lines cl WHERE cl\.mo_id.*FOR UPDATE/s, () => [
           { id: 'cl1', product_id: 'p2', quantity_planned: 20, quantity_consumed: 16, cost_per_unit: 5, uom_id: null, state: 'waiting' },
         ]],
         [/cost_price FROM products/, () => [{ cost_price: '5.00' }]],
+        [/WITH RECURSIVE tree/, () => [{ location_id: 'stock-loc', lot_id: null, quantity: '50' }]],
         [/UPDATE mrp_consume_lines SET quantity_consumed/, () => []],
         [/INSERT INTO mrp_produce_lines/, () => [{ id: 'pl1' }]],
         [/UPDATE mrp_produce_lines SET transfer_id/, () => []],
@@ -281,10 +282,11 @@ describe('OrdersService', () => {
         [/SELECT \* FROM mrp_manufacturing_orders WHERE id = \$1/, () => [{ ...baseMo, state: 'progress', quantity: 10, quantity_produced: 0 }]],
         [/mrp_settings WHERE company_id = \$1/, () => [{ allow_overproduction: false, auto_create_work_orders: false }]],
         [/mrp_settings WHERE company_id IS NULL/, () => [{ allow_overproduction: false }]],
-        [/FROM mrp_consume_lines WHERE mo_id.*FOR UPDATE/s, () => [
+        [/FROM mrp_consume_lines cl WHERE cl\.mo_id.*FOR UPDATE/s, () => [
           { id: 'cl1', product_id: 'p2', quantity_planned: 20, quantity_consumed: 0, cost_per_unit: 0, uom_id: null, state: 'waiting' },
         ]],
         [/cost_price FROM products/, () => [{ cost_price: '5.00' }]],
+        [/WITH RECURSIVE tree/, () => [{ location_id: 'stock-loc', lot_id: null, quantity: '50' }]],
         [/UPDATE mrp_consume_lines SET quantity_consumed/, () => []],
         [/INSERT INTO mrp_produce_lines/, () => [{ id: 'pl1' }]],
         [/UPDATE mrp_produce_lines SET transfer_id/, () => []],
@@ -314,13 +316,71 @@ describe('OrdersService', () => {
       expect(productionCall[1].moves[0].unit_cost).toBe(10);
     });
 
+    // The same order as above, with the stock given per test.
+    const produceRoutes = (stock: unknown[], extra: [RegExp, (p: unknown[]) => unknown][] = []) => fakeConn([
+      ...scopeQueries,
+      ...extra,
+      [/SELECT \* FROM mrp_manufacturing_orders WHERE id = \$1/, () => [{ ...baseMo, state: 'progress', quantity: 10, quantity_produced: 0 }]],
+      [/mrp_settings WHERE company_id = \$1/, () => [{ allow_overproduction: false, auto_create_work_orders: false }]],
+      [/mrp_settings WHERE company_id IS NULL/, () => [{ allow_overproduction: false }]],
+      [/FROM mrp_consume_lines cl WHERE cl\.mo_id.*FOR UPDATE/s, () => [
+        { id: 'cl1', product_id: 'p2', product_name: 'Leg', quantity_planned: 20, quantity_consumed: 0, cost_per_unit: 0, uom_id: null },
+      ]],
+      [/cost_price FROM products/, () => [{ cost_price: '5.00' }]],
+      [/WITH RECURSIVE tree/, () => stock],
+      [/SELECT code, name FROM inventory_locations WHERE id = \$1/, () => [{ code: 'WH/Stock', name: 'Stock' }]],
+      [/INSERT INTO mrp_produce_lines/, () => [{ id: 'pl1' }]],
+      [/inventory_locations.*usage = 'production'/s, () => [{ id: 'prod-loc' }]],
+      [/stock_location_id FROM inventory_warehouses/, () => [{ stock_location_id: 'stock-loc' }]],
+      [/FROM inventory_warehouses WHERE is_active/s, () => [{ id: 'wh1' }]],
+    ]);
+
+    it('takes components from the shelves inside the stock location, lot by lot', async () => {
+      (fakeTransfers.create as jest.Mock).mockClear();
+      const conn = produceRoutes([
+        { location_id: 'stock-loc', lot_id: null, quantity: '4' },
+        { location_id: 'shelf-1', lot_id: 'lot-a', quantity: '3' },
+        { location_id: 'shelf-2', lot_id: null, quantity: '9' },
+      ]);
+      await ordersService(conn).produce(adminCtx, 'mo1', { quantity: 5 });
+      const moves = (fakeTransfers.create as jest.Mock).mock.calls[0][1].moves;
+      // 5 of 10 → half of 20 = 10 legs: 4 + 3 (lot-a) + 3.
+      expect(moves).toEqual([
+        expect.objectContaining({ product_id: 'p2', quantity: 4, from_location_id: 'stock-loc', to_location_id: 'prod-loc' }),
+        expect.objectContaining({ product_id: 'p2', quantity: 3, from_location_id: 'shelf-1', lot_id: 'lot-a' }),
+        expect.objectContaining({ product_id: 'p2', quantity: 3, from_location_id: 'shelf-2' }),
+      ]);
+      expect(moves[0].lot_id).toBeUndefined();
+      const tree = conn.calls.find((c) => /WITH RECURSIVE tree/.test(c.sql))!;
+      expect(tree.params).toEqual(['p2', 'stock-loc']);
+    });
+
+    it('names the short component and its quantities, and moves nothing', async () => {
+      (fakeTransfers.create as jest.Mock).mockClear();
+      const conn = produceRoutes([{ location_id: 'stock-loc', lot_id: null, quantity: '6' }]);
+      await expect(ordersService(conn).produce(adminCtx, 'mo1', { quantity: 5 }))
+        .rejects.toThrow(/Not enough components in WH\/Stock to produce 5: Leg needs 10, 6 available/);
+      expect(fakeTransfers.create).not.toHaveBeenCalled();
+    });
+
+    it('consumes the missing part anyway when negative stock is allowed', async () => {
+      (fakeTransfers.create as jest.Mock).mockClear();
+      const conn = produceRoutes(
+        [{ location_id: 'stock-loc', lot_id: null, quantity: '6' }],
+        [[/allow_negative_stock FROM inventory_settings/, () => [{ allow_negative_stock: true }]]],
+      );
+      await ordersService(conn).produce(adminCtx, 'mo1', { quantity: 5 });
+      const moves = (fakeTransfers.create as jest.Mock).mock.calls[0][1].moves;
+      expect(moves.map((m: { quantity: number }) => m.quantity)).toEqual([6, 4]);
+    });
+
     it('throws when warehouse is missing (moveStock failure propagates)', async () => {
       const conn = fakeConn([
         ...scopeQueries,
         [/SELECT \* FROM mrp_manufacturing_orders WHERE id = \$1/, () => [{ ...baseMo, state: 'progress', quantity: 10, quantity_produced: 0 }]],
         [/mrp_settings WHERE company_id = \$1/, () => [{ allow_overproduction: false, auto_create_work_orders: false }]],
         [/mrp_settings WHERE company_id IS NULL/, () => [{ allow_overproduction: false }]],
-        [/FROM mrp_consume_lines WHERE mo_id.*FOR UPDATE/s, () => []],
+        [/FROM mrp_consume_lines cl WHERE cl\.mo_id.*FOR UPDATE/s, () => []],
         [/INSERT INTO mrp_produce_lines/, () => []],
         [/UPDATE mrp_manufacturing_orders SET quantity_produced/, () => []],
         [/FROM inventory_warehouses WHERE is_active/s, () => []],
@@ -467,6 +527,27 @@ describe('OrdersService', () => {
       ]);
       await ordersService(conn).update(adminCtx, 'mo1', { date_planned: '2027-01-15', quantity: 10 } as never);
       expect(conn.calls.some((c) => /DELETE FROM mrp_consume_lines/.test(c.sql))).toBe(false);
+    });
+
+    it('sets the components and finished-products locations, and clears them with null', async () => {
+      const conn = fakeConn([
+        [/FROM inventory_locations WHERE id = \$1 AND is_active/, () => [{ id: 'loc', usage: 'internal', company_id: 'c1', branch_id: null }]],
+        [/UPDATE mrp_manufacturing_orders SET .* WHERE id = \$1 AND state = 'draft'/s, () => [{ bom_id: 'bom1', company_id: 'c1', branch_id: null }]],
+        ...baseRoutes(),
+      ]);
+      await ordersService(conn).update(adminCtx, 'mo1', { location_src_id: 'shelf', location_dest_id: null } as never);
+      const upd = conn.calls.find((c) => /UPDATE mrp_manufacturing_orders SET .* AND state = 'draft'/s.test(c.sql))!;
+      expect(upd.sql).toMatch(/location_src_id = \$2, location_dest_id = \$3/);
+      expect(upd.params.slice(0, 3)).toEqual(['mo1', 'shelf', null]);
+    });
+
+    it('refuses a location that is not a warehouse stock location', async () => {
+      const conn = fakeConn([
+        [/FROM inventory_locations WHERE id = \$1 AND is_active/, () => [{ id: 'v', usage: 'production', company_id: 'c1', branch_id: null }]],
+        ...baseRoutes(),
+      ]);
+      await expect(ordersService(conn).update(adminCtx, 'mo1', { location_dest_id: 'v' } as never))
+        .rejects.toThrow(/Finished products location must be a stock location/);
     });
 
     it('is refused when the order was confirmed in between', async () => {

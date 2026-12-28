@@ -193,6 +193,8 @@ class _OrderContent extends StatelessWidget {
                   '${_qty(mo.producedQty)} / ${_qty(mo.quantity)} ${mo.unitLabel ?? ''}',
                 ),
                 _DetailRow('Priority', mo.priorityLabel),
+                _DetailRow('Components from', mo.locationSrcName ?? 'Default'),
+                _DetailRow('Finished products to', mo.locationDestName ?? 'Default'),
                 if (mo.scheduledStart != null)
                   _DetailRow('Scheduled', _tryFmt(dateFmt, mo.scheduledStart)),
                 if (mo.scheduledEnd != null)

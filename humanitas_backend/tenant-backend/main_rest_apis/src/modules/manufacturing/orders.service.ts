@@ -29,7 +29,11 @@ const roundQty = (v: number, decimals = 4) => {
   return Math.round(v * f) / f;
 };
 
+/** A quantity for a message: up to 4 decimals, no trailing zeros. */
+const fmtQty = (n: number) => String(Math.round(n * 10_000) / 10_000);
+
 @Injectable()
+
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
 
@@ -86,9 +90,11 @@ export class OrdersService {
     const mo = await this.findVisible(conn, scope, id);
     const [product] = await conn.query(
       `SELECT p.name, p.sku, (SELECT um.name FROM uoms um WHERE um.id = COALESCE($2::uuid, p.uom_id)) AS uom_name,
-              (SELECT b.reference FROM mrp_boms b WHERE b.id = $3::uuid) AS bom_reference
+              (SELECT b.reference FROM mrp_boms b WHERE b.id = $3::uuid) AS bom_reference,
+              (SELECT COALESCE(l.code, l.name) FROM inventory_locations l WHERE l.id = $4::uuid) AS location_src_name,
+              (SELECT COALESCE(l.code, l.name) FROM inventory_locations l WHERE l.id = $5::uuid) AS location_dest_name
          FROM products p WHERE p.id = $1`,
-      [mo.product_id, mo.uom_id ?? null, mo.bom_id ?? null],
+      [mo.product_id, mo.uom_id ?? null, mo.bom_id ?? null, mo.location_src_id ?? null, mo.location_dest_id ?? null],
     );
     const consumeLines = await conn.query(
       `SELECT cl.*, p.name AS product_name, p.sku AS product_sku,
@@ -116,6 +122,8 @@ export class OrdersService {
       product_sku: product?.sku,
       uom_name: product?.uom_name ?? null,
       bom_reference: product?.bom_reference ?? null,
+      location_src_name: product?.location_src_name ?? null,
+      location_dest_name: product?.location_dest_name ?? null,
       consume_lines: consumeLines,
       produce_lines: produceLines,
       work_orders: workOrders,
@@ -164,24 +172,12 @@ export class OrdersService {
       }
     }
 
-    if (dto.location_src_id) {
-      const [loc] = await conn.query(
-        `SELECT id, company_id, branch_id FROM inventory_locations WHERE id = $1 AND is_active`,
-        [dto.location_src_id],
-      );
-      if (!loc || !isVisible(scope, loc.company_id, loc.branch_id)) {
-        throw new NotFoundException('Source location not found');
-      }
-    }
-    if (dto.location_dest_id) {
-      const [loc] = await conn.query(
-        `SELECT id, company_id, branch_id FROM inventory_locations WHERE id = $1 AND is_active`,
-        [dto.location_dest_id],
-      );
-      if (!loc || !isVisible(scope, loc.company_id, loc.branch_id)) {
-        throw new NotFoundException('Destination location not found');
-      }
-    }
+    await this.checkLocations(conn, scope, dto.location_src_id, dto.location_dest_id);
+
+    // The source/destination default to Manufacturing Settings, as in Odoo's operation type.
+    const mrpSettings = await this.settingsFor(conn, company ?? null);
+    const locationSrc = dto.location_src_id ?? (mrpSettings.default_location_src as string | null) ?? null;
+    const locationDest = dto.location_dest_id ?? (mrpSettings.default_location_dest as string | null) ?? null;
 
     const name = await this.nextMoNumber(conn, company);
 
@@ -196,8 +192,8 @@ export class OrdersService {
         name, dto.product_id, dto.bom_id ?? null, dto.quantity,
         dto.uom_id ?? null, dto.date_planned ?? null, dto.date_deadline ?? null,
         dto.priority ?? 'normal', dto.origin ?? null, dto.source_model ?? null,
-        dto.source_id ?? null, dto.lot_id ?? null, dto.location_src_id ?? null,
-        dto.location_dest_id ?? null, dto.notes ?? null,
+        dto.source_id ?? null, dto.lot_id ?? null, locationSrc,
+        locationDest, dto.notes ?? null,
         company ?? null, branch ?? null, ctx.user?.sub ?? null,
       ],
     );
@@ -223,6 +219,7 @@ export class OrdersService {
       params.push(val);
       sets.push(`${col} = $${params.length}`);
     };
+    await this.checkLocations(conn, scope, dto.location_src_id, dto.location_dest_id);
     push('quantity', dto.quantity);
     push('uom_id', dto.uom_id);
     push('date_planned', dto.date_planned);
@@ -345,8 +342,9 @@ export class OrdersService {
 
       const ratio = dto.quantity / Math.max(Number(mo.quantity), 1);
       const consumeLines: Row[] = await tx.query(
-        `SELECT id, product_id, quantity_planned, quantity_consumed, cost_per_unit, uom_id
-           FROM mrp_consume_lines WHERE mo_id = $1 AND state <> 'done' FOR UPDATE`,
+        `SELECT cl.id, cl.product_id, cl.quantity_planned, cl.quantity_consumed, cl.cost_per_unit, cl.uom_id,
+                (SELECT p.name FROM products p WHERE p.id = cl.product_id) AS product_name
+           FROM mrp_consume_lines cl WHERE cl.mo_id = $1 AND cl.state <> 'done' FOR UPDATE OF cl`,
         [id],
       );
 
@@ -491,18 +489,45 @@ export class OrdersService {
       throw new BadRequestException(`MO ${mo.name}: warehouse is missing stock or production locations`);
     }
 
-    const consumptionMoves = consumeLines
-      .map((cl) => {
-        const portion = roundQty(Number(cl.quantity_planned) * ratio);
-        return {
-          product_id: cl.product_id as string,
-          quantity: portion,
-          from_location_id: (mo.location_src_id as string | null) ?? stockLoc,
-          to_location_id: productionLoc,
-          move_type: 'consumption' as const,
-        };
-      })
-      .filter((m) => m.quantity > 0);
+    // Components come from the source location and every storage location inside it (shelves,
+    // bins), from any lot, oldest stock first — as Odoo reserves from WH/Stock and its children.
+    const sourceLoc = (mo.location_src_id as string | null) ?? stockLoc;
+    const consumptionMoves: {
+      product_id: string; quantity: number; from_location_id: string; to_location_id: string;
+      lot_id?: string; move_type: 'consumption';
+    }[] = [];
+    const shortages: string[] = [];
+    for (const cl of consumeLines) {
+      const need = roundQty(Number(cl.quantity_planned) * ratio);
+      if (need <= 0) continue;
+      let left = need;
+      for (const pick of await this.availableStock(conn, cl.product_id as string, sourceLoc)) {
+        if (left <= 0) break;
+        const take = roundQty(Math.min(left, pick.quantity));
+        consumptionMoves.push({
+          product_id: cl.product_id as string, quantity: take, from_location_id: pick.location_id,
+          to_location_id: productionLoc, ...(pick.lot_id ? { lot_id: pick.lot_id } : {}), move_type: 'consumption',
+        });
+        left = roundQty(left - take);
+      }
+      if (left <= 0) continue;
+      if (await this.mayGoNegative(conn, cl.product_id as string, (mo.company_id as string | null) ?? null)) {
+        consumptionMoves.push({
+          product_id: cl.product_id as string, quantity: left, from_location_id: sourceLoc,
+          to_location_id: productionLoc, move_type: 'consumption',
+        });
+      } else {
+        shortages.push(`${cl.product_name ?? 'a component'} needs ${fmtQty(need)}, ${fmtQty(roundQty(need - left))} available`);
+      }
+    }
+    if (shortages.length) {
+      const [loc] = await conn.query(`SELECT code, name FROM inventory_locations WHERE id = $1`, [sourceLoc]);
+      throw new BadRequestException(
+        `Not enough components in ${loc?.code ?? loc?.name ?? 'the source location'} to produce ${fmtQty(producedQty)}: ${shortages.join('; ')}. ` +
+        'Receive or move the components into that warehouse first, choose another source location in Manufacturing Settings, ' +
+        'or turn on negative stock in Inventory Settings.',
+      );
+    }
 
     let consumeTransferId: string | undefined;
     if (consumptionMoves.length) {
@@ -542,6 +567,56 @@ export class OrdersService {
     return { consumeTransferId, produceTransferId };
   }
 
+  /** The components and finished-products locations of an order: active, internal stock locations the user can see. */
+  private async checkLocations(conn: Queryable, scope: CompanyScope, src?: string | null, dest?: string | null) {
+    for (const [id, label] of [[src, 'Components location'], [dest, 'Finished products location']] as const) {
+      if (!id) continue;
+      const [loc] = await conn.query(
+        `SELECT id, usage, company_id, branch_id FROM inventory_locations WHERE id = $1 AND is_active`,
+        [id],
+      );
+      if (!loc || !isVisible(scope, loc.company_id, loc.branch_id)) throw new NotFoundException(`${label} not found`);
+      if (loc.usage !== 'internal') throw new BadRequestException(`${label} must be a stock location of a warehouse`);
+    }
+  }
+
+  /** Stock on hand of a product in a location and the storage locations inside it, oldest first. */
+  private async availableStock(
+    conn: Queryable, productId: string, rootLocationId: string,
+  ): Promise<{ location_id: string; lot_id: string | null; quantity: number }[]> {
+    const rows: Row[] = await conn.query(
+      `WITH RECURSIVE tree AS (
+         SELECT id FROM inventory_locations WHERE id = $2
+         UNION ALL
+         SELECT c.id FROM inventory_locations c JOIN tree ON c.parent_id = tree.id
+          WHERE c.usage IN ('internal', 'view') AND c.is_active
+       )
+       SELECT q.location_id, q.lot_id, SUM(q.quantity) AS quantity
+         FROM inventory_quants q
+        WHERE q.product_id = $1 AND q.location_id IN (SELECT id FROM tree)
+        GROUP BY q.location_id, q.lot_id
+       HAVING SUM(q.quantity) > 0
+        ORDER BY (q.location_id = $2) DESC, MIN(q.created_at)`,
+      [productId, rootLocationId],
+    );
+    return rows.map((r) => ({
+      location_id: String(r.location_id), lot_id: r.lot_id ? String(r.lot_id) : null, quantity: Number(r.quantity),
+    }));
+  }
+
+  /** Whether a component may go below zero: allowed on the product, or by the company's Inventory Settings. */
+  private async mayGoNegative(conn: Queryable, productId: string, companyId: string | null): Promise<boolean> {
+    const [cfg] = await conn.query(`SELECT allow_negative FROM inventory_product_config WHERE product_id = $1`, [productId]);
+    if (cfg?.allow_negative) return true;
+    const [st] = await conn.query(
+      `SELECT allow_negative_stock FROM inventory_settings
+        WHERE company_id IS NOT DISTINCT FROM $1::uuid OR company_id IS NULL
+        ORDER BY (company_id IS NULL) LIMIT 1`,
+      [companyId],
+    );
+    return Boolean(st?.allow_negative_stock);
+  }
+
   private async resolveWarehouse(conn: Queryable, mo: Row): Promise<string | null> {
     if (mo.location_src_id) {
       const [loc] = await conn.query(`SELECT warehouse_id FROM inventory_locations WHERE id = $1`, [mo.location_src_id]);
@@ -552,10 +627,11 @@ export class OrdersService {
       if (loc?.warehouse_id) return String(loc.warehouse_id);
     }
     const [wh] = await conn.query(
+      // The order's branch warehouse first, then the company's oldest.
       `SELECT id FROM inventory_warehouses WHERE is_active
          AND ($1::uuid IS NULL OR company_id IS NOT DISTINCT FROM $1)
-       ORDER BY created_at LIMIT 1`,
-      [mo.company_id ?? null],
+       ORDER BY (branch_id IS NOT DISTINCT FROM $2::uuid) DESC, created_at LIMIT 1`,
+      [mo.company_id ?? null, mo.branch_id ?? null],
     );
     return wh ? String(wh.id) : null;
   }

@@ -25,6 +25,8 @@ describe('the module of a page that several modules share', () => {
     expect(sharedPageModule('/products', 'manufacturing', has('products', 'manufacturing'))).toBe('manufacturing');
     expect(sharedPageModule('/products/12', 'accounting', has('products', 'accounting'))).toBe('accounting');
     expect(sharedPageModule('/products', 'hrms', has('hrms', 'products', 'manufacturing'))).toBe('products');
+    // Inventory has Products in its menu too (as in Odoo).
+    expect(sharedPageModule('/products/7', 'inventory', has('products', 'inventory'))).toBe('inventory');
   });
 
   it('leaves every other page to the usual rules', () => {

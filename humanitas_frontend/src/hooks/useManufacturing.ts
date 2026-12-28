@@ -228,6 +228,9 @@ export interface ManufacturingOrder {
   lot_id: string | null;
   location_src_id: string | null;
   location_dest_id: string | null;
+  /** Code of the components / finished-products location (the record only). */
+  location_src_name?: string | null;
+  location_dest_name?: string | null;
   notes: string | null;
   /** In the record only. */
   consume_lines?: MOConsumeLine[];
@@ -248,6 +251,9 @@ export interface MOInput {
   priority?: MOPriority;
   origin?: string;
   notes?: string;
+  /** Where components are taken from / finished products go; null on edit clears it (the default applies). */
+  location_src_id?: string | null;
+  location_dest_id?: string | null;
   company_id?: string | null;
   branch_id?: string | null;
 }

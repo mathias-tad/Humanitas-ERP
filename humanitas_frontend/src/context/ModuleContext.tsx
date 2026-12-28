@@ -226,8 +226,8 @@ export function sharedPageModule(path: string, current: ERPModuleKey, has: (m: E
   const owners: ERPModuleKey[] | null =
     p.startsWith("/invoicing") || p.startsWith("/customers") ? ["accounting", "sales", "pos"]
       : p.startsWith("/vendors") ? ["purchasing", "accounting"]
-        // Products opened from Manufacturing or Accounting stay in that module's menu.
-        : p.startsWith("/products") ? ["products", "manufacturing", "accounting"]
+        // Products opened from Inventory, Manufacturing or Accounting stay in that module's menu.
+        : p.startsWith("/products") ? ["products", "inventory", "manufacturing", "accounting"]
           : null;
   if (!owners) return null;
   if (owners.includes(current) && has(current)) return current;

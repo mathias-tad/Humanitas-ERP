@@ -221,6 +221,8 @@ describe('ManufacturingOrderDetailPage', () => {
     expect(screen.getByText('WID-STD')).toBeTruthy();
     expect(screen.getByText('2027-01-15')).toBeTruthy();
     expect(screen.getByText('Leg')).toBeTruthy();
+    // No location chosen: the default applies.
+    expect(screen.getAllByText('Default').length).toBe(2);
     expect(screen.getByText('40')).toBeTruthy();
     expect(screen.getByText('8')).toBeTruthy();
   });
@@ -294,6 +296,25 @@ describe('ManufacturingOrderFormPage', () => {
     await waitFor(() => expect(createMutateAsync).toHaveBeenCalled());
     expect(createMutateAsync.mock.calls[0][0]).toMatchObject({ product_id: 'p-1', bom_id: 'bom-1', quantity: 5, priority: 'normal' });
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/manufacturing/orders/mo-9', { replace: true }));
+  });
+
+  it('sends the chosen components and finished-products locations, and none when left on default', async () => {
+    createMutateAsync.mockResolvedValue({ id: 'mo-9', name: 'MO00009' });
+    const { unmount } = render(<ManufacturingOrderFormPage />);
+    fireEvent.change(screen.getByTestId('mo-product'), { target: { value: 'p-1' } });
+    fireEvent.change(screen.getByTestId('mo-src'), { target: { value: 'loc-shelf' } });
+    fireEvent.change(screen.getByTestId('mo-dest'), { target: { value: 'loc-fg' } });
+    fireEvent.click(screen.getByText('Save'));
+    await waitFor(() => expect(createMutateAsync).toHaveBeenCalled());
+    expect(createMutateAsync.mock.calls[0][0]).toMatchObject({ location_src_id: 'loc-shelf', location_dest_id: 'loc-fg' });
+    unmount();
+    createMutateAsync.mockClear();
+    render(<ManufacturingOrderFormPage />);
+    fireEvent.change(screen.getByTestId('mo-product'), { target: { value: 'p-1' } });
+    fireEvent.click(screen.getByText('Save'));
+    await waitFor(() => expect(createMutateAsync).toHaveBeenCalled());
+    expect(createMutateAsync.mock.calls[0][0]).not.toHaveProperty('location_src_id');
+    expect(createMutateAsync.mock.calls[0][0]).not.toHaveProperty('location_dest_id');
   });
 
   it('does not save without a product', async () => {

@@ -237,6 +237,13 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
         builder: (_) => const StockScreen(),
       ),
       LauncherQuickLink(
+        id: 'inventory-products',
+        title: 'Products',
+        permissions: const ['view_products'],
+        keywords: 'products items catalog sku barcode',
+        builder: (_) => const ProductsScreen(),
+      ),
+      LauncherQuickLink(
         id: 'transfers',
         title: 'Transfers',
         permissions: const ['view_transfers'],

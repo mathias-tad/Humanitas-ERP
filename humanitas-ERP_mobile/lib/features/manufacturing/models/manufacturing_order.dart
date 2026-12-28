@@ -112,6 +112,11 @@ class ManufacturingOrder {
   final String productName;
   final String? bomId;
   final String? bomReference;
+  /// Components / finished-products locations (null: the default applies).
+  final String? locationSrcId;
+  final String? locationSrcName;
+  final String? locationDestId;
+  final String? locationDestName;
   final double quantity;
   final double producedQty;
   final String? unitLabel;
@@ -140,6 +145,10 @@ class ManufacturingOrder {
     required this.productName,
     this.bomId,
     this.bomReference,
+    this.locationSrcId,
+    this.locationSrcName,
+    this.locationDestId,
+    this.locationDestName,
     this.quantity = 1,
     this.producedQty = 0,
     this.unitLabel,
@@ -174,6 +183,10 @@ class ManufacturingOrder {
         productName: _str(j['product_name']),
         bomId: _strN(j['bom_id']),
         bomReference: _strN(j['bom_reference']),
+        locationSrcId: _strN(j['location_src_id']),
+        locationSrcName: _strN(j['location_src_name']),
+        locationDestId: _strN(j['location_dest_id']),
+        locationDestName: _strN(j['location_dest_name']),
         quantity: _num(j['quantity']),
         producedQty: _num(j['quantity_produced']),
         unitLabel: _strN(j['uom_name']),

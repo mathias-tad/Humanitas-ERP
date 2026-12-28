@@ -83,6 +83,15 @@ void main() {
       expect(mo.origin, 'SO0042');
       expect(mo.unitLabel, 'pcs');
       expect(mo.remainingQty, 6);
+      expect(mo.locationSrcName, isNull);
+      final withLocations = ManufacturingOrder.fromJson({
+        'id': 'mo-3', 'name': 'MO00003', 'product_id': 'p1', 'product_name': 'Table',
+        'location_src_id': 'l1', 'location_src_name': 'WH/Stock/Shelf1',
+        'location_dest_id': 'l2', 'location_dest_name': 'WH/FG',
+      });
+      expect(withLocations.locationSrcId, 'l1');
+      expect(withLocations.locationSrcName, 'WH/Stock/Shelf1');
+      expect(withLocations.locationDestName, 'WH/FG');
       expect(mo.companyId, 'c1');
       expect(mo.branchId, 'b1');
       expect(mo.notes, 'rush order');
@@ -602,6 +611,13 @@ void main() {
   test('the Manufacturing launcher links to Products', () {
     final mfg = launcherModuleSpecs.firstWhere((m) => m.key == 'manufacturing');
     final link = mfg.links.firstWhere((l) => l.id == 'manufacturing-products');
+    expect(link.title, 'Products');
+    expect(link.permissions, ['view_products']);
+  });
+
+  test('the Inventory launcher links to Products too', () {
+    final inv = launcherModuleSpecs.firstWhere((m) => m.key == 'inventory');
+    final link = inv.links.firstWhere((l) => l.id == 'inventory-products');
     expect(link.title, 'Products');
     expect(link.permissions, ['view_products']);
   });
