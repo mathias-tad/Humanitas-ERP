@@ -267,7 +267,7 @@ export class MrpReportsService {
     const oeeData = await conn.query(
       `SELECT wc.id AS work_center_id, wc.name AS work_center_name,
               wc.oee_target AS oee
-         FROM mrp_work_centers wc WHERE wc.status = 'active'
+         FROM mrp_work_centers wc WHERE wc.active = TRUE
          ORDER BY wc.name LIMIT 20`,
       [],
     );
@@ -331,7 +331,7 @@ export class MrpReportsService {
     const oeeWhere: string[] = [];
     const oeeF = this.scopeFilter(scope, 'wc', oeeParams);
     if (oeeF) { oeeParams.push(oeeF.param); oeeWhere.push(oeeF.sql); }
-    oeeWhere.push('wc.status = \'active\'');
+    oeeWhere.push('wc.active = TRUE');
     const oeeW = `WHERE ${oeeWhere.join(' AND ')}`;
     const [oeeRow] = await conn.query(
       `SELECT avg(wc.oee_target)::numeric AS oee_avg FROM mrp_work_centers wc ${oeeW}`,
