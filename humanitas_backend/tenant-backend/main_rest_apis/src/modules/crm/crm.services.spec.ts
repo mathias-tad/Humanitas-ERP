@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { CrmSetupService } from './crm-setup.service';
 import { CrmOpportunitiesService } from './crm-opportunities.service';
 import { CrmLeadsService } from './crm-leads.service';
+import { CrmRoutingService } from './crm-routing.service';
 import { CrmActivitiesService } from './crm-activities.service';
 import type { ContactsService } from '../contacts/contacts.service';
 import type { CatalogContext } from '../../common/records/record-context';
@@ -59,7 +60,7 @@ function services(conn: ReturnType<typeof fakeConn>, contacts?: Partial<Contacts
   const timeline = { record: jest.fn(), recordChanges: jest.fn(), list: jest.fn() } as unknown as ActivityTimelineService;
   const setup = new CrmSetupService(db, timeline);
   const deals = new CrmOpportunitiesService(db, timeline, setup);
-  const leads = new CrmLeadsService(db, timeline, deals, (contacts ?? {}) as ContactsService);
+  const leads = new CrmLeadsService(db, timeline, deals, (contacts ?? {}) as ContactsService, new CrmRoutingService(db));
   const activities = new CrmActivitiesService(db, timeline);
   return { setup, deals, leads, activities, timeline: timeline as unknown as { record: jest.Mock } };
 }

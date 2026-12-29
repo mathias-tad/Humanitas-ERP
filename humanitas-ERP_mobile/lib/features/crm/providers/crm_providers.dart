@@ -69,6 +69,27 @@ final leadSourcesProvider = FutureProvider.autoDispose<List<CrmListItem>>((ref) 
 
 final lostReasonsProvider = FutureProvider.autoDispose<List<CrmListItem>>((ref) => ref.watch(crmRepositoryProvider).lostReasons());
 
+// ── Complaints ─────────────────────────────────────────────────────────────
+
+final complaintPagesProvider =
+    StateNotifierProvider.autoDispose.family<CrmPager<CrmComplaint>, AsyncValue<CrmPage<CrmComplaint>>, ({String? status, String? priority, String? q})>(
+        (ref, f) {
+  final repo = ref.watch(crmRepositoryProvider);
+  return CrmPager<CrmComplaint>((page, limit) => repo.complaints(status: f.status, priority: f.priority, q: f.q, page: page, limit: limit));
+});
+
+final complaintDetailProvider = FutureProvider.autoDispose.family<CrmComplaint, String>((ref, id) => ref.watch(crmRepositoryProvider).complaint(id));
+
+final complaintSummaryProvider = FutureProvider.autoDispose<CrmComplaintSummary>((ref) => ref.watch(crmRepositoryProvider).complaintSummary());
+
+// ── Teams ──────────────────────────────────────────────────────────────────
+
+final crmTeamsProvider = FutureProvider.autoDispose<List<CrmTeam>>((ref) => ref.watch(crmRepositoryProvider).teams());
+
+// ── Dashboard ──────────────────────────────────────────────────────────────
+
+final crmDashboardProvider = FutureProvider.autoDispose<CrmDashboardData>((ref) => ref.watch(crmRepositoryProvider).dashboard());
+
 /// Refresh what CRM shows after any change (lists, details and the activity counts).
 void invalidateCrm(WidgetRef ref) {
   ref.invalidate(leadPagesProvider);
@@ -77,4 +98,9 @@ void invalidateCrm(WidgetRef ref) {
   ref.invalidate(leadDetailProvider);
   ref.invalidate(dealDetailProvider);
   ref.invalidate(activitySummaryProvider);
+  ref.invalidate(complaintPagesProvider);
+  ref.invalidate(complaintDetailProvider);
+  ref.invalidate(complaintSummaryProvider);
+  ref.invalidate(crmTeamsProvider);
+  ref.invalidate(crmDashboardProvider);
 }

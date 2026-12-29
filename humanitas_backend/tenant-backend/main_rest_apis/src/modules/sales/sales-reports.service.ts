@@ -285,6 +285,174 @@ export class SalesReportsService {
     };
   }
 
+  async quoteConversionRate(ctx: CatalogContext, q: SalesReportQuery) {
+    const def = defaultRange('month');
+    const from = this.cleanDate(q.from, def.from);
+    const to = this.cleanDate(q.to, def.to);
+    const { conn, scope, mine } = await this.open(ctx);
+
+    const params: unknown[] = [from, to];
+    const where = [`o.created_at::date >= $1::date`, `o.created_at::date <= $2::date`];
+    this.applyScope(scope, mine, q.branch_id, 'o', params, where);
+    const w = where.join(' AND ');
+
+    const [totals] = await conn.query(
+      `SELECT count(*)::int AS total_quotes,
+              count(*) FILTER (WHERE o.state IN ('sale', 'done'))::int AS confirmed
+         FROM sales_orders o WHERE ${w}`,
+      params,
+    );
+
+    const bySalesperson: Row[] = await conn.query(
+      `SELECT COALESCE(u.first_name || ' ' || u.last_name, 'Unassigned') AS name,
+              count(*)::int AS quotes,
+              count(*) FILTER (WHERE o.state IN ('sale', 'done'))::int AS confirmed
+         FROM sales_orders o
+         LEFT JOIN users u ON u.id = o.salesperson_id
+        WHERE ${w}
+        GROUP BY 1 ORDER BY confirmed DESC LIMIT 20`,
+      params,
+    );
+
+    const byMonth: Row[] = await conn.query(
+      `SELECT to_char(date_trunc('month', o.created_at), 'YYYY-MM') AS month,
+              count(*)::int AS quotes,
+              count(*) FILTER (WHERE o.state IN ('sale', 'done'))::int AS confirmed
+         FROM sales_orders o
+        WHERE ${w}
+        GROUP BY 1 ORDER BY 1`,
+      params,
+    );
+
+    const total = Number(totals.total_quotes ?? 0);
+    const confirmed = Number(totals.confirmed ?? 0);
+    const rate = (n: number, d: number) => d > 0 ? round2((n / d) * 100) : 0;
+
+    return {
+      from, to,
+      total_quotes: total,
+      confirmed,
+      conversion_rate_pct: rate(confirmed, total),
+      by_salesperson: bySalesperson.map((r) => ({ name: r.name, quotes: Number(r.quotes), confirmed: Number(r.confirmed), rate: rate(Number(r.confirmed), Number(r.quotes)) })),
+      by_month: byMonth.map((r) => ({ month: r.month, quotes: Number(r.quotes), confirmed: Number(r.confirmed), rate: rate(Number(r.confirmed), Number(r.quotes)) })),
+    };
+  }
+
+  async orderToDeliveryTime(ctx: CatalogContext, q: SalesReportQuery) {
+    const def = defaultRange('month');
+    const from = this.cleanDate(q.from, def.from);
+    const to = this.cleanDate(q.to, def.to);
+    const { conn, scope, mine } = await this.open(ctx);
+
+    const params: unknown[] = [from, to];
+    const where = [`o.state IN ('sale', 'done')`, `o.confirmed_at IS NOT NULL`, `o.order_date::date >= $1::date`, `o.order_date::date <= $2::date`];
+    this.applyScope(scope, mine, q.branch_id, 'o', params, where);
+    const w = where.join(' AND ');
+
+    const hasTransfers = await conn.query(`SELECT to_regclass('inventory_transfers') AS tbl`);
+    if (!hasTransfers?.[0]?.tbl) {
+      return { from, to, avg_days: null, median_days: null, by_salesperson: [], by_month: [], note: 'Inventory module not installed' };
+    }
+
+    const overall: Row[] = await conn.query(
+      `SELECT EXTRACT(EPOCH FROM (t.completed_at - o.confirmed_at)) / 86400.0 AS days
+         FROM sales_orders o
+         JOIN inventory_transfers t ON t.source_model = 'sale_order' AND t.source_id = o.id AND t.state = 'done'
+        WHERE ${w} AND t.completed_at IS NOT NULL`,
+      params,
+    );
+
+    const days = overall.map((r) => Number(r.days)).filter((d) => d >= 0).sort((a, b) => a - b);
+    const avg = days.length ? round2(days.reduce((s, d) => s + d, 0) / days.length) : null;
+    const median = days.length ? round2(days[Math.floor(days.length / 2)]) : null;
+
+    const bySalesperson: Row[] = await conn.query(
+      `SELECT COALESCE(u.first_name || ' ' || u.last_name, 'Unassigned') AS name,
+              avg(EXTRACT(EPOCH FROM (t.completed_at - o.confirmed_at)) / 86400.0) AS avg_days,
+              count(*)::int AS order_count
+         FROM sales_orders o
+         JOIN inventory_transfers t ON t.source_model = 'sale_order' AND t.source_id = o.id AND t.state = 'done'
+         LEFT JOIN users u ON u.id = o.salesperson_id
+        WHERE ${w} AND t.completed_at IS NOT NULL
+        GROUP BY 1 ORDER BY avg_days LIMIT 20`,
+      params,
+    );
+
+    const byMonth: Row[] = await conn.query(
+      `SELECT to_char(date_trunc('month', o.confirmed_at), 'YYYY-MM') AS month,
+              avg(EXTRACT(EPOCH FROM (t.completed_at - o.confirmed_at)) / 86400.0) AS avg_days
+         FROM sales_orders o
+         JOIN inventory_transfers t ON t.source_model = 'sale_order' AND t.source_id = o.id AND t.state = 'done'
+        WHERE ${w} AND t.completed_at IS NOT NULL
+        GROUP BY 1 ORDER BY 1`,
+      params,
+    );
+
+    return {
+      from, to,
+      avg_days: avg,
+      median_days: median,
+      by_salesperson: bySalesperson.map((r) => ({ name: r.name, avg_days: round2(Number(r.avg_days)), order_count: Number(r.order_count) })),
+      by_month: byMonth.map((r) => ({ month: r.month, avg_days: round2(Number(r.avg_days)) })),
+    };
+  }
+
+  async orderToCashTime(ctx: CatalogContext, q: SalesReportQuery) {
+    const def = defaultRange('month');
+    const from = this.cleanDate(q.from, def.from);
+    const to = this.cleanDate(q.to, def.to);
+    const { conn, scope, mine } = await this.open(ctx);
+
+    const params: unknown[] = [from, to];
+    const where = [`o.state IN ('sale', 'done')`, `o.confirmed_at IS NOT NULL`, `o.order_date::date >= $1::date`, `o.order_date::date <= $2::date`];
+    this.applyScope(scope, mine, q.branch_id, 'o', params, where);
+    const w = where.join(' AND ');
+
+    const overall: Row[] = await conn.query(
+      `SELECT EXTRACT(EPOCH FROM (i.updated_at - o.confirmed_at)) / 86400.0 AS days
+         FROM sales_orders o
+         JOIN invoices i ON i.source_model = 'sale_order' AND i.source_id = o.id
+                        AND i.state = 'posted' AND i.document_type = 'INV' AND i.payment_state = 'paid'
+        WHERE ${w}`,
+      params,
+    );
+
+    const days = overall.map((r) => Number(r.days)).filter((d) => d >= 0).sort((a, b) => a - b);
+    const avg = days.length ? round2(days.reduce((s, d) => s + d, 0) / days.length) : null;
+    const median = days.length ? round2(days[Math.floor(days.length / 2)]) : null;
+
+    const bySalesperson: Row[] = await conn.query(
+      `SELECT COALESCE(u.first_name || ' ' || u.last_name, 'Unassigned') AS name,
+              avg(EXTRACT(EPOCH FROM (i.updated_at - o.confirmed_at)) / 86400.0) AS avg_days
+         FROM sales_orders o
+         JOIN invoices i ON i.source_model = 'sale_order' AND i.source_id = o.id
+                        AND i.state = 'posted' AND i.document_type = 'INV' AND i.payment_state = 'paid'
+         LEFT JOIN users u ON u.id = o.salesperson_id
+        WHERE ${w}
+        GROUP BY 1 ORDER BY avg_days LIMIT 20`,
+      params,
+    );
+
+    const byMonth: Row[] = await conn.query(
+      `SELECT to_char(date_trunc('month', o.confirmed_at), 'YYYY-MM') AS month,
+              avg(EXTRACT(EPOCH FROM (i.updated_at - o.confirmed_at)) / 86400.0) AS avg_days
+         FROM sales_orders o
+         JOIN invoices i ON i.source_model = 'sale_order' AND i.source_id = o.id
+                        AND i.state = 'posted' AND i.document_type = 'INV' AND i.payment_state = 'paid'
+        WHERE ${w}
+        GROUP BY 1 ORDER BY 1`,
+      params,
+    );
+
+    return {
+      from, to,
+      avg_days: avg,
+      median_days: median,
+      by_salesperson: bySalesperson.map((r) => ({ name: r.name, avg_days: round2(Number(r.avg_days)) })),
+      by_month: byMonth.map((r) => ({ month: r.month, avg_days: round2(Number(r.avg_days)) })),
+    };
+  }
+
   async exportCsv(ctx: CatalogContext, kind: string, q: SalesReportQuery): Promise<string> {
     if (kind === 'trends') {
       const res = await this.trends(ctx, q);
@@ -312,6 +480,24 @@ export class SalesReportsService {
         ...res.products.map((p) => ['Product', p.product_name, p.sku ?? '', p.quantity, p.revenue, p.margin ?? '']),
         ...res.regions.map((g) => ['Region', g.region, g.city, g.order_count, g.revenue, '']),
       ].map((r) => r.map(csvCell).join(','));
+      return [head.map(csvCell).join(','), ...body].join('\n');
+    }
+    if (kind === 'quote-conversion') {
+      const res = await this.quoteConversionRate(ctx, q);
+      const head = ['Salesperson', 'Quotes', 'Confirmed', 'Conversion Rate %'];
+      const body = res.by_salesperson.map((r) => [r.name, r.quotes, r.confirmed, r.rate].map(csvCell).join(','));
+      return [head.map(csvCell).join(','), ...body].join('\n');
+    }
+    if (kind === 'order-to-delivery') {
+      const res = await this.orderToDeliveryTime(ctx, q);
+      const head = ['Month', 'Avg Days'];
+      const body = res.by_month.map((r) => [r.month, r.avg_days].map(csvCell).join(','));
+      return [head.map(csvCell).join(','), ...body].join('\n');
+    }
+    if (kind === 'order-to-cash') {
+      const res = await this.orderToCashTime(ctx, q);
+      const head = ['Month', 'Avg Days'];
+      const body = res.by_month.map((r) => [r.month, r.avg_days].map(csvCell).join(','));
       return [head.map(csvCell).join(','), ...body].join('\n');
     }
     throw new BadRequestException(`Unknown sales report kind: ${kind}`);

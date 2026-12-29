@@ -12,8 +12,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
+import { DateInput } from '@/components/ui/date-input';
 import {
   INVOICE_ON_DELIVERY_LABELS, INVOICE_POLICY_LABELS, OVERDUE_CHECK_LABELS, useSalesSettings, useSaveSalesSettings, type InvoiceOnDelivery, type InvoicePolicy, type SalesSettings,
+  useExchangeRates, useSetExchangeRate,
 } from '@/hooks/useSales';
 import {
   BILLING_MODES, BILLING_MODE_LABELS, RECURRENCE_LABELS, RECURRENCE_UNITS, recurrenceLabel, useSavePlan, useSubscriptionPlans,
@@ -126,7 +128,117 @@ export default function SalesSettingsPage() {
         )}
       </div>
 
+      <ExchangeRatesSection canEdit={canEdit} />
+
       <SubscriptionPlansSection canEdit={canEdit} />
+    </div>
+  );
+}
+
+function ExchangeRatesSection({ canEdit }: { canEdit: boolean }) {
+  const rates = useExchangeRates({ limit: 50 });
+  const setRate = useSetExchangeRate();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ from_currency: '', to_currency: '', rate: '', rate_date: '' });
+
+  const doSave = async () => {
+    if (!form.from_currency.trim() || !form.to_currency.trim() || !form.rate || Number(form.rate) <= 0) {
+      toast.error('All fields are required'); return;
+    }
+    try {
+      await setRate.mutateAsync({
+        from_currency: form.from_currency.toUpperCase().trim(),
+        to_currency: form.to_currency.toUpperCase().trim(),
+        rate: Number(form.rate),
+        rate_date: form.rate_date || new Date().toISOString().slice(0, 10),
+      });
+      toast.success('Exchange rate saved');
+      setOpen(false);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
+  const data = rates.data?.data ?? [];
+
+  return (
+    <div className="space-y-3 rounded-lg border p-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-base font-semibold">Exchange Rates</h2>
+          <p className="text-xs text-muted-foreground">Currency conversion rates for multi-currency sales invoicing and FX gain/loss.</p>
+        </div>
+        {canEdit && (
+          <Button size="sm" onClick={() => { setForm({ from_currency: '', to_currency: '', rate: '', rate_date: new Date().toISOString().slice(0, 10) }); setOpen(true); }}>
+            <Plus className="mr-1 h-4 w-4" /> Set rate
+          </Button>
+        )}
+      </div>
+
+      <Table>
+        <TableHeader className="erp-table-header">
+          <TableRow>
+            <TableHead>From</TableHead>
+            <TableHead>To</TableHead>
+            <TableHead className="text-right">Rate</TableHead>
+            <TableHead>Date</TableHead>
+            <TableHead>Source</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.map((r) => (
+            <TableRow key={r.id} className="erp-table-row">
+              <TableCell className="font-medium">{r.from_currency}</TableCell>
+              <TableCell className="font-medium">{r.to_currency}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.rate}</TableCell>
+              <TableCell className="text-xs">{r.rate_date}</TableCell>
+              <TableCell className="text-xs text-muted-foreground">{r.source ?? 'manual'}</TableCell>
+            </TableRow>
+          ))}
+          {data.length === 0 && (
+            <TableRow><TableCell colSpan={5} className="py-6 text-center text-muted-foreground">No exchange rates set</TableCell></TableRow>
+          )}
+        </TableBody>
+      </Table>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Set exchange rate</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="fx-from">From currency</Label>
+                <Input id="fx-from" maxLength={3} placeholder="e.g. USD" value={form.from_currency}
+                  onChange={(e) => setForm({ ...form, from_currency: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="fx-to">To currency</Label>
+                <Input id="fx-to" maxLength={3} placeholder="e.g. ETB" value={form.to_currency}
+                  onChange={(e) => setForm({ ...form, to_currency: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="fx-rate">Rate</Label>
+                <Input id="fx-rate" type="number" min={0} step="0.000001" placeholder="e.g. 56.50" value={form.rate}
+                  onChange={(e) => setForm({ ...form, rate: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="fx-date">Rate date</Label>
+                <DateInput id="fx-date" value={form.rate_date}
+                  onChange={(e) => setForm({ ...form, rate_date: e.target.value })} />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">If a rate already exists for this pair and date it will be updated.</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button onClick={() => { void doSave(); }} disabled={setRate.isPending}>
+              {setRate.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />} Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

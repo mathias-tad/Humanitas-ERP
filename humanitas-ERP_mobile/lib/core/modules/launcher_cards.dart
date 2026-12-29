@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../features/accounting/screens/accounting_screen.dart';
+import '../../features/invoicing/screens/einvoice_register_screen.dart';
 import '../../features/ai/screens/ai_chat_screen.dart';
 import '../../features/ai/screens/ai_settings_screen.dart';
 import '../../features/attendance/screens/attendance_screen.dart';
@@ -425,6 +426,13 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
         permissions: const ['view_invoices'],
         keywords: 'payments receipts received',
         builder: (_) => const CustomerPaymentsScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'accounting-einvoice-register',
+        title: 'E-invoice Register & X/Z',
+        permissions: const ['view_einvoice_reports'],
+        keywords: 'mor eims irn register daily z report x report e-invoice',
+        builder: (_) => const EinvoiceRegisterScreen(),
       ),
       LauncherQuickLink(
         id: 'accounting-contacts',

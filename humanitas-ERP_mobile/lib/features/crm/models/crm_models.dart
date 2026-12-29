@@ -817,3 +817,193 @@ class ActivityQuery {
   @override
   int get hashCode => Object.hash(when, assignedTo, relatedType, relatedId);
 }
+
+// ── Complaints ─────────────────────────────────────────────────────────────
+
+const complaintStatusLabel = <String, String>{
+  'open': 'Open',
+  'in_progress': 'In Progress',
+  'resolved': 'Resolved',
+  'closed': 'Closed',
+  'reopened': 'Reopened',
+};
+
+const complaintPriorityLabel = <String, String>{
+  'low': 'Low',
+  'medium': 'Medium',
+  'high': 'High',
+  'urgent': 'Urgent',
+};
+
+class CrmComplaint {
+  final String id;
+  final String code;
+  final String subject;
+  final String? description;
+  final String status;
+  final String priority;
+  final String? contactId;
+  final String? contactName;
+  final String? assignedTo;
+  final String? assignedToName;
+  final String? teamId;
+  final String? teamName;
+  final String? reportedByName;
+  final String? reportedByEmail;
+  final String? reportedByPhone;
+  final List<String> tags;
+  final String? dueDate;
+  final String? resolvedAt;
+  final String? closedAt;
+  final String? resolutionNotes;
+  final int? satisfactionRating;
+  final String? satisfactionComment;
+  final bool isActive;
+  final DateTime? createdAt;
+
+  const CrmComplaint({
+    required this.id, required this.code, required this.subject, this.description,
+    required this.status, required this.priority, this.contactId, this.contactName,
+    this.assignedTo, this.assignedToName, this.teamId, this.teamName,
+    this.reportedByName, this.reportedByEmail, this.reportedByPhone,
+    this.tags = const [], this.dueDate, this.resolvedAt, this.closedAt,
+    this.resolutionNotes, this.satisfactionRating, this.satisfactionComment,
+    this.isActive = true, this.createdAt,
+  });
+
+  factory CrmComplaint.fromJson(Map<String, dynamic> j) => CrmComplaint(
+        id: j['id']?.toString() ?? '',
+        code: _str(j['code']) ?? '',
+        subject: _str(j['subject']) ?? '',
+        description: _str(j['description']),
+        status: _str(j['status']) ?? 'open',
+        priority: _str(j['priority']) ?? 'medium',
+        contactId: _str(j['contact_id']),
+        contactName: _str(j['contact_name']),
+        assignedTo: _str(j['assigned_to']),
+        assignedToName: _str(j['assigned_to_name']),
+        teamId: _str(j['team_id']),
+        teamName: _str(j['team_name']),
+        reportedByName: _str(j['reported_by_name']),
+        reportedByEmail: _str(j['reported_by_email']),
+        reportedByPhone: _str(j['reported_by_phone']),
+        tags: _strings(j['tags']),
+        dueDate: _day(j['due_date']),
+        resolvedAt: _str(j['resolved_at']),
+        closedAt: _str(j['closed_at']),
+        resolutionNotes: _str(j['resolution_notes']),
+        satisfactionRating: j['satisfaction_rating'] is num ? (j['satisfaction_rating'] as num).toInt() : null,
+        satisfactionComment: _str(j['satisfaction_comment']),
+        isActive: j['is_active'] != false,
+        createdAt: _date(j['created_at']),
+      );
+}
+
+class CrmComplaintSummary {
+  final int open;
+  final int inProgress;
+  final int resolved;
+  final int closed;
+  final int reopened;
+  final double avgResolutionHours;
+  final double avgSatisfaction;
+
+  const CrmComplaintSummary({
+    this.open = 0, this.inProgress = 0, this.resolved = 0, this.closed = 0,
+    this.reopened = 0, this.avgResolutionHours = 0, this.avgSatisfaction = 0,
+  });
+
+  factory CrmComplaintSummary.fromJson(Map<String, dynamic> j) => CrmComplaintSummary(
+        open: (j['open'] as num?)?.toInt() ?? 0,
+        inProgress: (j['in_progress'] as num?)?.toInt() ?? 0,
+        resolved: (j['resolved'] as num?)?.toInt() ?? 0,
+        closed: (j['closed'] as num?)?.toInt() ?? 0,
+        reopened: (j['reopened'] as num?)?.toInt() ?? 0,
+        avgResolutionHours: _num(j['avg_resolution_hours']),
+        avgSatisfaction: _num(j['avg_satisfaction']),
+      );
+}
+
+// ── Teams ──────────────────────────────────────────────────────────────────
+
+class CrmTeam {
+  final String id;
+  final String name;
+  final String? leaderId;
+  final String? leaderName;
+  final int memberCount;
+  final bool isActive;
+
+  const CrmTeam({
+    required this.id, required this.name, this.leaderId, this.leaderName,
+    this.memberCount = 0, this.isActive = true,
+  });
+
+  factory CrmTeam.fromJson(Map<String, dynamic> j) => CrmTeam(
+        id: j['id']?.toString() ?? '',
+        name: _str(j['name']) ?? '',
+        leaderId: _str(j['leader_id']),
+        leaderName: _str(j['leader_name']),
+        memberCount: (j['member_count'] as num?)?.toInt() ?? 0,
+        isActive: j['is_active'] != false,
+      );
+}
+
+// ── Dashboard ──────────────────────────────────────────────────────────────
+
+class CrmDashboardData {
+  final _CrmLeadStats leads;
+  final _CrmDealStats deals;
+
+  const CrmDashboardData({required this.leads, required this.deals});
+
+  factory CrmDashboardData.fromJson(Map<String, dynamic> j) => CrmDashboardData(
+        leads: _CrmLeadStats.fromJson(j['leads'] is Map<String, dynamic> ? j['leads'] as Map<String, dynamic> : const {}),
+        deals: _CrmDealStats.fromJson(j['deals'] is Map<String, dynamic> ? j['deals'] as Map<String, dynamic> : const {}),
+      );
+}
+
+class _CrmLeadStats {
+  final int totalLeads;
+  final int openLeads;
+  final int leadsThisMonth;
+  final int convertedLeads;
+  final int conversionRate;
+
+  const _CrmLeadStats({this.totalLeads = 0, this.openLeads = 0, this.leadsThisMonth = 0, this.convertedLeads = 0, this.conversionRate = 0});
+
+  factory _CrmLeadStats.fromJson(Map<String, dynamic> j) => _CrmLeadStats(
+        totalLeads: (j['total_leads'] as num?)?.toInt() ?? 0,
+        openLeads: (j['open_leads'] as num?)?.toInt() ?? 0,
+        leadsThisMonth: (j['leads_this_month'] as num?)?.toInt() ?? 0,
+        convertedLeads: (j['converted_leads'] as num?)?.toInt() ?? 0,
+        conversionRate: (j['conversion_rate'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class _CrmDealStats {
+  final int openDeals;
+  final int wonDeals;
+  final int lostDeals;
+  final int wonThisMonth;
+  final double pipelineValue;
+  final double wonRevenueThisMonth;
+  final double avgCycleDays;
+  final int winRate;
+
+  const _CrmDealStats({
+    this.openDeals = 0, this.wonDeals = 0, this.lostDeals = 0, this.wonThisMonth = 0,
+    this.pipelineValue = 0, this.wonRevenueThisMonth = 0, this.avgCycleDays = 0, this.winRate = 0,
+  });
+
+  factory _CrmDealStats.fromJson(Map<String, dynamic> j) => _CrmDealStats(
+        openDeals: (j['open_deals'] as num?)?.toInt() ?? 0,
+        wonDeals: (j['won_deals'] as num?)?.toInt() ?? 0,
+        lostDeals: (j['lost_deals'] as num?)?.toInt() ?? 0,
+        wonThisMonth: (j['won_this_month'] as num?)?.toInt() ?? 0,
+        pipelineValue: _num(j['pipeline_value']),
+        wonRevenueThisMonth: _num(j['won_revenue_this_month']),
+        avgCycleDays: _num(j['avg_cycle_days']),
+        winRate: (j['win_rate'] as num?)?.toInt() ?? 0,
+      );
+}

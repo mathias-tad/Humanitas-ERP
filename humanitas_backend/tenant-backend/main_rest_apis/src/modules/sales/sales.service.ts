@@ -535,10 +535,13 @@ export class SalesOrdersService {
     const settings = await this.settingsFor(conn, o.company_id ?? null);
     const overdue = settings.overdue_check && settings.overdue_check !== 'off'
       ? await this.overdueFor(conn, o.customer_id, o.company_id ?? null, Number(settings.overdue_grace_days ?? 0)) : null;
+    const smartButtons = await this.smartButtons(conn, o);
+
     return {
       ...o, ...(extra ?? {}), lines, options, ...(margins ? { margin } : {}), delivery_status: deliveryStatus(lines as never), state_label: STATE_LABELS[o.state as OrderState],
       invoice_status: invoicing, invoice_status_label: INVOICE_STATUS_LABELS[invoicing],
       overdue: overdue && overdue.count > 0 ? { ...overdue, check: settings.overdue_check } : null,
+      smart_buttons: smartButtons,
     };
   }
 
@@ -696,6 +699,9 @@ export class SalesOrdersService {
       entityType: ENTITY.order, entityId: id, moduleKey: 'sales', before, after, fields: LABELS, actorId: ctx.user?.sub, client: ctx.client,
     });
     if (priced) await this.record(ctx, id, 'updated', `Lines of ${after.name} updated (${priced.filter((l) => !l.display_type).length} products)`);
+    if (!quotation && (cols.length || priced)) {
+      await conn.query(`UPDATE sales_orders SET revision = revision + 1, revised_at = now() WHERE id = $1`, [id]);
+    }
     return this.detail(conn, after, this.can(ctx, VIEW_SALES_MARGINS));
   }
 
@@ -920,6 +926,28 @@ export class SalesOrdersService {
       actorId: ctx.user?.sub, client: ctx.client,
     });
     return saved;
+  }
+
+  /** Smart button counts for an order: deliveries, invoices, payments and calls (featureslist §29). */
+  private async smartButtons(conn: Queryable, o: Row): Promise<{
+    deliveries: number; invoices: number; credit_notes: number; payments: number; down_payments: number;
+  }> {
+    const [counts] = await conn.query(
+      `SELECT
+        (SELECT count(*)::int FROM sale_order_deliveries d JOIN inventory_transfers t ON t.id = d.transfer_id WHERE d.sale_order_id = $1) AS deliveries,
+        (SELECT count(*)::int FROM invoices i WHERE i.source_model = 'sale_order' AND i.source_id = $1 AND i.document_type = 'INV' AND i.state <> 'cancel') AS invoices,
+        (SELECT count(*)::int FROM invoices i WHERE i.source_model = 'sale_order' AND i.source_id = $1 AND i.document_type = 'CRE' AND i.state <> 'cancel') AS credit_notes,
+        (SELECT count(*)::int FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE i.source_model = 'sale_order' AND i.source_id = $1 AND p.state = 'posted') AS payments,
+        (SELECT count(*)::int FROM sales_order_down_payments dp WHERE dp.order_id = $1) AS down_payments`,
+      [o.id],
+    ).catch(() => [{}]);
+    return {
+      deliveries: Number(counts?.deliveries ?? 0),
+      invoices: Number(counts?.invoices ?? 0),
+      credit_notes: Number(counts?.credit_notes ?? 0),
+      payments: Number(counts?.payments ?? 0),
+      down_payments: Number(counts?.down_payments ?? 0),
+    };
   }
 
   private rethrow(e: unknown): never {

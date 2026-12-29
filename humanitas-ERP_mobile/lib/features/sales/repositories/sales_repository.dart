@@ -5,6 +5,7 @@ import '../models/sales_models.dart';
 import '../models/sales_report_models.dart';
 import '../models/sales_commission_models.dart';
 import '../models/sales_return_models.dart';
+import '../models/sales_enhancement_models.dart';
 
 class SalesApiException implements Exception {
   final String message;
@@ -256,6 +257,139 @@ class SalesRepository {
       return SalesReturnRow.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       _fail(e, 'Could not record inspection');
+    }
+  }
+
+  // ── Carriers ────────────────────────────────────────────────────────────────
+
+  Future<List<CarrierRow>> listCarriers() async {
+    try {
+      final res = await _apiClient.dio.get('/sales/carriers');
+      return (res.data['data'] as List).map((j) => CarrierRow.fromJson(j as Map<String, dynamic>)).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load carriers');
+    }
+  }
+
+  Future<CarrierRow> saveCarrier({String? id, required Map<String, dynamic> body}) async {
+    try {
+      final res = id != null
+          ? await _apiClient.dio.put('/sales/carriers/$id', data: body)
+          : await _apiClient.dio.post('/sales/carriers', data: body);
+      return CarrierRow.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not save carrier');
+    }
+  }
+
+  Future<void> deleteCarrier(String id) async {
+    try {
+      await _apiClient.dio.delete('/sales/carriers/$id');
+    } on DioException catch (e) {
+      _fail(e, 'Could not delete carrier');
+    }
+  }
+
+  // ── Tax rules ───────────────────────────────────────────────────────────────
+
+  Future<List<TaxRuleRow>> listTaxRules({String? search, String? taxType}) async {
+    try {
+      final res = await _apiClient.dio.get('/sales/tax-rules', queryParameters: {
+        'search': ?(search?.isEmpty ?? true ? null : search),
+        'tax_type': ?(taxType?.isEmpty ?? true ? null : taxType),
+      });
+      return (res.data['data'] as List).map((j) => TaxRuleRow.fromJson(j as Map<String, dynamic>)).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load tax rules');
+    }
+  }
+
+  Future<TaxRuleRow> saveTaxRule({String? id, required Map<String, dynamic> body}) async {
+    try {
+      final res = id != null
+          ? await _apiClient.dio.put('/sales/tax-rules/$id', data: body)
+          : await _apiClient.dio.post('/sales/tax-rules', data: body);
+      return TaxRuleRow.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not save tax rule');
+    }
+  }
+
+  Future<void> deleteTaxRule(String id) async {
+    try {
+      await _apiClient.dio.delete('/sales/tax-rules/$id');
+    } on DioException catch (e) {
+      _fail(e, 'Could not delete tax rule');
+    }
+  }
+
+  // ── Phone orders ────────────────────────────────────────────────────────────
+
+  Future<List<PhoneOrderRow>> listPhoneOrders({String? state}) async {
+    try {
+      final res = await _apiClient.dio.get('/sales/phone-orders', queryParameters: {
+        'state': ?(state?.isEmpty ?? true ? null : state),
+      });
+      return (res.data['data'] as List).map((j) => PhoneOrderRow.fromJson(j as Map<String, dynamic>)).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load phone orders');
+    }
+  }
+
+  Future<void> linkPhoneOrderToSO(String id, String orderId) async {
+    try {
+      await _apiClient.dio.post('/sales/phone-orders/$id/link-order', data: {'order_id': orderId});
+    } on DioException catch (e) {
+      _fail(e, 'Could not link phone order');
+    }
+  }
+
+  Future<void> requestAiDraft(String id) async {
+    try {
+      await _apiClient.dio.post('/sales/phone-orders/$id/ai-draft');
+    } on DioException catch (e) {
+      _fail(e, 'Could not request AI draft');
+    }
+  }
+
+  // ── Exchange rates ──────────────────────────────────────────────────────────
+
+  Future<List<ExchangeRateRow>> listExchangeRates() async {
+    try {
+      final res = await _apiClient.dio.get('/sales/exchange-rates');
+      return (res.data['data'] as List).map((j) => ExchangeRateRow.fromJson(j as Map<String, dynamic>)).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load exchange rates');
+    }
+  }
+
+  Future<ExchangeRateRow> setExchangeRate(Map<String, dynamic> body) async {
+    try {
+      final res = await _apiClient.dio.post('/sales/exchange-rates', data: body);
+      return ExchangeRateRow.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not save exchange rate');
+    }
+  }
+
+  // ── Portal tokens ───────────────────────────────────────────────────────────
+
+  Future<PortalToken> generatePortalLink(String orderId, {int? expiryDays}) async {
+    try {
+      final data = expiryDays != null ? {'expiry_days': expiryDays} : <String, dynamic>{};
+      final res = await _apiClient.dio.post('/sales/orders/$orderId/portal-link', data: data);
+      return PortalToken.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not generate portal link');
+    }
+  }
+
+  Future<List<PortalToken>> listPortalTokens(String orderId) async {
+    try {
+      final res = await _apiClient.dio.get('/sales/orders/$orderId/portal-tokens');
+      return (res.data as List).map((j) => PortalToken.fromJson(j as Map<String, dynamic>)).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load portal tokens');
     }
   }
 }

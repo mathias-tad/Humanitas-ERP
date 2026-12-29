@@ -33,6 +33,38 @@ INSERT INTO ai_knowledge_entries (
   $kb$[{"label": "Pipelines", "location": "First tab of CRM Set-up (create/edit/delete_crm_setup)"}, {"label": "Lead sources / Lost reasons", "location": "Tabs of CRM Set-up"}]$kb$::jsonb,
   $kb$["view_crm_setup", "create_crm_setup", "edit_crm_setup", "delete_crm_setup"]$kb$::jsonb,
   $kb${"web": ["Go to CRM -> Set-up (/crm/setup).", "Add a pipeline (it starts with New, Qualified, Proposal, Negotiation, Won and Lost), rename stages, set their probability and stuck days, and drag them into order.", "Add the lead sources and lost reasons your team uses."], "mobile": ["CRM set-up is done in the web app."]}$kb$::jsonb
+),
+(
+  'crm', 'Teams and Territories', '/crm/teams', NULL, NULL, 'web',
+  'Sales teams with members and leader, territories (regions, industries, company size) assigned to teams or owners, sales targets (revenue, deals, leads) per person or team with period tracking and actuals, and commission rates per salesperson. Four tabs: Teams, Territories, Targets and Commissions.',
+  $kb$["create_team", "add_team_member", "remove_team_member", "archive_team", "create_territory", "edit_territory", "archive_territory", "create_target", "edit_target", "set_commission_rate"]$kb$::jsonb,
+  $kb$[{"label": "New team", "location": "Teams tab top-right (create_crm_teams)"}, {"label": "New territory", "location": "Territories tab (create_crm_teams)"}, {"label": "New target", "location": "Targets tab (create_crm_targets)"}, {"label": "Set rate", "location": "Commissions tab (edit_crm_targets)"}]$kb$::jsonb,
+  $kb$["view_crm_teams", "create_crm_teams", "edit_crm_teams", "delete_crm_teams", "view_crm_targets", "create_crm_targets", "edit_crm_targets"]$kb$::jsonb,
+  $kb${"web": ["Go to CRM -> Teams (/crm/teams).", "Create a team with a name and members; optionally set a leader.", "On the Territories tab, define regions and industries and assign to a team or person.", "On the Targets tab, set revenue, deal and lead targets per person or team for a period.", "On the Commissions tab, set commission rates per salesperson."], "mobile": ["The CRM Teams screen in the app comes with the next app update; use the web app until then."]}$kb$::jsonb
+),
+(
+  'crm', 'Service Requests', '/crm/complaints', NULL, NULL, 'web',
+  'Customer complaints and service requests: subject, priority (low/medium/high/urgent), assigned person, team, contact, tags, related lead or deal. Status flow: Open -> In Progress -> Resolved -> Closed (or Reopened). Resolved or closed requests can be rated 1-5 with a comment. SLA tracking with response and resolution deadlines.',
+  $kb$["create_complaint", "assign_complaint", "escalate_complaint", "resolve_complaint", "close_complaint", "reopen_complaint", "rate_complaint", "archive_complaint", "export_complaints"]$kb$::jsonb,
+  $kb$[{"label": "New request", "location": "Top-right of Complaints page (create_crm_complaints)"}, {"label": "Status tabs", "location": "Open, In Progress, Resolved, Closed"}, {"label": "Resolve / Close / Reopen", "location": "Request drawer (edit_crm_complaints)"}, {"label": "Export", "location": "Top-right (export_crm_complaints)"}]$kb$::jsonb,
+  $kb$["view_crm_complaints", "create_crm_complaints", "edit_crm_complaints", "delete_crm_complaints", "export_crm_complaints"]$kb$::jsonb,
+  $kb${"web": ["Go to CRM -> Service Requests (/crm/complaints) and click New request.", "Fill in the subject, priority, and optionally assign to a person and link to a contact.", "Move through status: set In Progress when working on it, Resolve with resolution notes, then Close.", "The customer can rate the resolution 1-5."], "mobile": ["The CRM Service Requests screen in the app comes with the next app update; use the web app until then."]}$kb$::jsonb
+),
+(
+  'crm', 'CRM Reports and Dashboard', '/crm/reports', NULL, NULL, 'web',
+  'CRM analytics dashboard with KPIs (total leads, conversion rate, open deals, pipeline value, win rate, revenue this month), pipeline funnel chart, lead trend charts, performance leaderboard, and deal velocity metrics. Four report tabs: Leads, Deals, Performance and Funnel. Multi-format export (CSV, Excel XML, PDF, JSON) on every tab.',
+  $kb$["view_dashboard_kpis", "view_lead_reports", "view_deal_reports", "view_performance_reports", "view_funnel_reports", "export_reports"]$kb$::jsonb,
+  $kb$[{"label": "Dashboard / Leads / Deals / Performance / Funnel", "location": "Tabs on the Reports page"}, {"label": "Export", "location": "Top-right of each report tab (view_crm_reports)"}]$kb$::jsonb,
+  $kb$["view_crm_reports"]$kb$::jsonb,
+  $kb${"web": ["Go to CRM -> Reports (/crm/reports) or CRM -> Dashboard (/crm/dashboard).", "The Dashboard tab shows KPIs and charts; Leads, Deals, Performance and Funnel tabs have detailed reports.", "Use the Export button on each tab to download CSV, Excel, PDF or JSON."], "mobile": ["The CRM Reports screen in the app comes with the next app update; use the web app until then."]}$kb$::jsonb
+),
+(
+  'crm', 'Web-to-Lead Forms', '/crm/web-forms', NULL, NULL, 'web',
+  'Embeddable HTML forms that create leads from a website: configure which fields to show (name, email, phone, company, message), the pipeline and source, auto-assignment, success and error redirect URLs, and allowed domains. Each form gets a unique URL and an embed code snippet.',
+  $kb$["create_web_form", "edit_web_form", "toggle_web_form", "delete_web_form", "copy_embed_code", "preview_form"]$kb$::jsonb,
+  $kb$[{"label": "New form", "location": "Top-right of Web Forms page (create_crm_web_forms)"}, {"label": "Edit / Toggle / Delete", "location": "Form card actions (edit_crm_web_forms, delete_crm_web_forms)"}, {"label": "Copy embed", "location": "Form card (view_crm_web_forms)"}]$kb$::jsonb,
+  $kb$["view_crm_web_forms", "create_crm_web_forms", "edit_crm_web_forms", "delete_crm_web_forms"]$kb$::jsonb,
+  $kb${"web": ["Go to CRM -> Web Forms (/crm/web-forms) and click New form.", "Name the form, pick which fields to show, set the source and pipeline, and configure redirect URLs.", "Toggle the form active, copy the embed code and paste it into your website.", "Submissions create leads automatically with the configured source and pipeline."], "mobile": ["Web Forms are configured in the web app."]}$kb$::jsonb
 )
 ON CONFLICT (module_key, feature_name) DO UPDATE SET
   route_path = EXCLUDED.route_path, mobile_screen_name = EXCLUDED.mobile_screen_name, mobile_nav_path = EXCLUDED.mobile_nav_path,

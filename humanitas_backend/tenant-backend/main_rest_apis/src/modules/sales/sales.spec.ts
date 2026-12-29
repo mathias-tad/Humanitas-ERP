@@ -11,7 +11,8 @@ import type { InvoicesService } from '../invoicing/invoices.service';
 import { SalesOrdersService } from './sales.service';
 import type { SalesTaxClient } from './sales-tax.client';
 import {
-  changesPrice, creditProblem, defaultTransactionType, deliveryStatus, linesProblem, orderDocumentTitle, overdueProblem, statesOfKind, transitionProblem, validityDate,
+  changesPrice, creditProblem, defaultTransactionType, deliveryStatus, downPaymentAmount, downPaymentDeduction,
+  linesProblem, orderDocumentTitle, overdueProblem, statesOfKind, transitionProblem, validityDate,
 } from './sales.rules';
 import { ALL_SALES_PERMISSIONS, SALES_EMPLOYEE_PERMISSIONS, SALES_MANAGER_PERMISSIONS } from './sales.permissions';
 import { SaleStockService } from '../sale-stock/sale-stock.service';
@@ -183,7 +184,8 @@ describe('Sales rules', () => {
     const templatesSql = fs.readFileSync(path.join(dir, '20261211000001_sales_quotation_templates.sql'), 'utf8');
     const subscriptionsSql = fs.readFileSync(path.join(dir, '20261211000202_ai_knowledge_subscriptions.sql'), 'utf8');
     const returnsSql = fs.readFileSync(path.join(dir, '20261211000102_ai_knowledge_sales_returns.sql'), 'utf8');
-    const combinedSql = `${sql}\n${reportsSql}\n${later}\n${commissionsSql}\n${templatesSql}\n${subscriptionsSql}\n${returnsSql}`;
+    const enhancementsSql = fs.readFileSync(path.join(dir, '20270106000103_ai_knowledge_sales_enhancements.sql'), 'utf8');
+    const combinedSql = `${sql}\n${reportsSql}\n${later}\n${commissionsSql}\n${templatesSql}\n${subscriptionsSql}\n${returnsSql}\n${enhancementsSql}`;
     expect(ALL_SALES_PERMISSIONS.filter((p) => !combinedSql.includes(`"${p}"`))).toEqual([]);
     expect(sql.split('"mobile": [').length - 1).toBe(3);
     expect(reportsSql.split('"mobile": [').length - 1).toBe(1);
@@ -192,6 +194,7 @@ describe('Sales rules', () => {
     expect(templatesSql).toContain('"mobile": [');
     expect(subscriptionsSql).toContain('"mobile": [');
     expect(returnsSql).toContain('"mobile": [');
+    expect(enhancementsSql).toContain('"mobile": [');
   });
 });
 
@@ -569,5 +572,64 @@ describe('Invoice on shipment', () => {
     const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261210000062_sales_invoice_on_delivery.sql'), 'utf8');
     expect(sql).toMatch(/invoice_on_delivery IN \('off', 'draft', 'post'\)/);
     expect(sql).toContain('ON CONFLICT (module_key, feature_name) DO UPDATE');
+  });
+});
+
+describe('downPaymentAmount', () => {
+  it('calculates a fixed down payment', () => {
+    expect(downPaymentAmount({ dp_type: 'fixed', dp_value: 500, order_total: 10000 })).toEqual({ amount: 500 });
+  });
+
+  it('calculates a percentage down payment', () => {
+    expect(downPaymentAmount({ dp_type: 'percentage', dp_value: 30, order_total: 10000 })).toEqual({ amount: 3000 });
+  });
+
+  it('rounds percentage to two decimals', () => {
+    expect(downPaymentAmount({ dp_type: 'percentage', dp_value: 33.33, order_total: 1000 })).toEqual({ amount: 333.3 });
+  });
+
+  it('rejects zero or negative values', () => {
+    expect(downPaymentAmount({ dp_type: 'fixed', dp_value: 0, order_total: 1000 })).toHaveProperty('error');
+    expect(downPaymentAmount({ dp_type: 'fixed', dp_value: -10, order_total: 1000 })).toHaveProperty('error');
+    expect(downPaymentAmount({ dp_type: 'percentage', dp_value: 0, order_total: 1000 })).toHaveProperty('error');
+  });
+
+  it('rejects a percentage above 100', () => {
+    expect(downPaymentAmount({ dp_type: 'percentage', dp_value: 101, order_total: 1000 })).toHaveProperty('error');
+  });
+
+  it('rejects a fixed amount above the order total', () => {
+    expect(downPaymentAmount({ dp_type: 'fixed', dp_value: 15000, order_total: 10000 })).toHaveProperty('error');
+  });
+
+  it('allows a fixed amount equal to the order total', () => {
+    expect(downPaymentAmount({ dp_type: 'fixed', dp_value: 10000, order_total: 10000 })).toEqual({ amount: 10000 });
+  });
+
+  it('allows 100% down payment', () => {
+    expect(downPaymentAmount({ dp_type: 'percentage', dp_value: 100, order_total: 5000 })).toEqual({ amount: 5000 });
+  });
+
+  it('rejects percentage on a zero-total order', () => {
+    expect(downPaymentAmount({ dp_type: 'percentage', dp_value: 50, order_total: 0 })).toHaveProperty('error');
+  });
+});
+
+describe('downPaymentDeduction', () => {
+  it('sums only posted down payment invoices', () => {
+    const dps = [
+      { dp_amount: 500, invoice_state: 'posted' },
+      { dp_amount: 300, invoice_state: 'draft' },
+      { dp_amount: 200, invoice_state: 'posted' },
+    ];
+    expect(downPaymentDeduction(dps)).toBe(700);
+  });
+
+  it('returns 0 when no down payments', () => {
+    expect(downPaymentDeduction([])).toBe(0);
+  });
+
+  it('ignores cancelled invoices', () => {
+    expect(downPaymentDeduction([{ dp_amount: 500, invoice_state: 'cancelled' }])).toBe(0);
   });
 });

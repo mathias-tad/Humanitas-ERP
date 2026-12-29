@@ -90,7 +90,7 @@ export function useActivateCertificate() {
   return useMutation({ mutationFn: (id: string) => api.post<EimsCertificate>(`${BASE}/${id}/activate`, {}), onSuccess: invalidate });
 }
 
-async function download(path: string, fallbackName: string): Promise<void> {
+export async function download(path: string, fallbackName: string): Promise<void> {
   const res = await fetch(`${API_BASE_URL}${path}`, { headers: getAuthHeaders(), credentials: 'include' });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Download failed (${res.status})`);
   const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName;
@@ -135,6 +135,7 @@ export const EIMS_ACTION_LABELS: Record<string, string> = {
   settings_changed: 'Settings changed', onboarding_locked: 'Onboarding locked', onboarding_reopened: 'Onboarding re-opened',
   csr_generated: 'Key and CSR generated', insa_request: 'Request to INSA', certificate_installed: 'Certificate installed',
   certificate_switched: 'Certificate switched',
+  code_added: 'MoR code added', code_changed: 'MoR code changed',
 };
 export const eimsActionLabel = (a: string) => EIMS_ACTION_LABELS[a] ?? a.replace(/_/g, ' ');
 

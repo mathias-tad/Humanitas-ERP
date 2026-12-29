@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUrl, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUrl, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 
 /** E-invoicing settings. Secrets are write-only: send a value to set it, null or '' to clear it. */
 export class UpdateEimsSettingsDto {
@@ -171,4 +171,97 @@ export class EimsLogQueryDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200)
   limit?: number;
+}
+
+/** E-invoice register: documents sent (or to be sent) to MoR. Dates are MoR days (Ethiopian time). */
+export class EimsRegisterQueryDto {
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'from is a date YYYY-MM-DD' })
+  from?: string;
+
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'to is a date YYYY-MM-DD' })
+  to?: string;
+
+  @IsOptional() @IsIn(['registered', 'ready', 'pending', 'queued', 'refused', 'cancelled'])
+  status?: 'registered' | 'ready' | 'pending' | 'queued' | 'refused' | 'cancelled';
+
+  @IsOptional() @IsIn(['INV', 'CRE', 'DEB'])
+  document_type?: 'INV' | 'CRE' | 'DEB';
+
+  @IsOptional() @IsString() @MaxLength(10)
+  system_number?: string;
+
+  /** Document number, IRN, MoR document number, buyer name or TIN. */
+  @IsOptional() @IsString() @MaxLength(100)
+  search?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1)
+  page?: number;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200)
+  limit?: number;
+}
+
+/** The X/Z summary of one MoR day (today when absent). */
+export class EimsDailyQueryDto {
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'date is YYYY-MM-DD' })
+  date?: string;
+
+  @IsOptional() @IsString() @MaxLength(10)
+  system_number?: string;
+}
+
+/** A MoR code published after go-live (units and regions only; see EimsCodesService). */
+export class CreateEimsCodeDto {
+  @IsIn(['unit', 'region'])
+  list_name!: 'unit' | 'region';
+
+  @IsString() @MaxLength(20)
+  code!: string;
+
+  @IsString() @MaxLength(100)
+  name!: string;
+}
+
+export class UpdateEimsCodeDto {
+  @IsOptional() @IsString() @MaxLength(100)
+  name?: string;
+
+  @IsOptional() @IsBoolean()
+  is_active?: boolean;
+}
+
+/** A MoR source system of a branch, POS terminal or device (featureslist §39). */
+export class CreateEimsSystemDto {
+  @IsString() @MaxLength(100)
+  name!: string;
+
+  @IsIn(['ERP', 'POS', 'SPOS', 'CRM'])
+  system_type!: 'ERP' | 'POS' | 'SPOS' | 'CRM';
+
+  @IsString() @MaxLength(10)
+  system_number!: string;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID()
+  branch_id?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID()
+  pos_config_id?: string | null;
+}
+
+/** The system number never changes (MoR registered it); the rest may. */
+export class UpdateEimsSystemDto {
+  @IsOptional() @IsString() @MaxLength(100)
+  name?: string;
+
+  @IsOptional() @IsIn(['ERP', 'POS', 'SPOS', 'CRM'])
+  system_type?: 'ERP' | 'POS' | 'SPOS' | 'CRM';
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID()
+  branch_id?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID()
+  pos_config_id?: string | null;
+
+  @IsOptional() @IsBoolean()
+  is_active?: boolean;
 }

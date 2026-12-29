@@ -5,13 +5,21 @@ import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import type { AuthenticatedRequest } from '../../common/types/authenticated-request';
 import { catalogContext } from '../../common/records/record-context';
-import { ACTIVITY_PERMISSIONS as A, CRM_SETUP_PERMISSIONS as S, LEAD_PERMISSIONS as L, OPPORTUNITY_PERMISSIONS as O } from './crm.permissions';
+import {
+  ACTIVITY_PERMISSIONS as A, CRM_SETUP_PERMISSIONS as S, LEAD_PERMISSIONS as L, OPPORTUNITY_PERMISSIONS as O,
+  TEAM_PERMISSIONS as T, TARGET_PERMISSIONS as TG, COMPLAINT_PERMISSIONS as C, CRM_REPORT_PERMISSIONS as R,
+  WEB_FORM_PERMISSIONS as WF,
+} from './crm.permissions';
 import { CrmLeadsService } from './crm-leads.service';
 import { CrmOpportunitiesService } from './crm-opportunities.service';
 import { CrmActivitiesService } from './crm-activities.service';
 import { CrmSetupService } from './crm-setup.service';
 import { CrmImportService, type ImportKind, type ImportMode, type ImportOptions } from './crm-import.service';
 import { CrmFollowUpsService } from './crm-follow-ups.service';
+import { CrmTeamsService } from './crm-teams.service';
+import { CrmComplaintsService } from './crm-complaints.service';
+import { CrmReportsService } from './crm-reports.service';
+import { CrmWebFormsService } from './crm-web-forms.service';
 import { LogFollowUpDto } from './dto/follow-up.dto';
 import {
   BoardQueryDto, CompleteActivityDto, ConvertLeadDto, CreateActivityDto, CreateLeadDto, CreateOpportunityDto, ForecastQueryDto,
@@ -84,6 +92,13 @@ export class CrmLeadsController {
   @RequirePermissions(L.create)
   importLeads(@Request() req: AuthenticatedRequest) {
     return runImport(this.importer, req, 'leads');
+  }
+
+  /** Check for duplicate leads by phone, email or company name before creating. */
+  @Post('check-duplicates')
+  @RequirePermissions(L.view)
+  checkDuplicates(@Request() req: AuthenticatedRequest, @Body() body: { phone?: string; mobile?: string; email?: string; company_name?: string }) {
+    return this.leads.checkDuplicates(catalogContext(req), body);
   }
 
   @Get()
@@ -403,5 +418,283 @@ export class CrmSetupController {
   @RequirePermissions(S.edit)
   updateLostReason(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateListItemDto) {
     return this.setup.updateItem(catalogContext(req), 'crm_lost_reasons', id, dto);
+  }
+}
+
+/** CRM Teams, territories, targets and quotas (CRM 1.6). */
+@Controller('crm/teams')
+@RequireModule('crm')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class CrmTeamsController {
+  constructor(private readonly teams: CrmTeamsService) {}
+
+  @Get()
+  @RequirePermissions(T.view)
+  list(@Request() req: AuthenticatedRequest, @Query('include_archived') includeArchived?: string) {
+    return this.teams.listTeams(catalogContext(req), { include_archived: includeArchived === 'true' });
+  }
+
+  @Get(':id')
+  @RequirePermissions(T.view)
+  get(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.teams.getTeam(catalogContext(req), id);
+  }
+
+  @Post()
+  @RequirePermissions(T.create)
+  create(@Request() req: AuthenticatedRequest, @Body() body: { name: string; leader_id?: string; member_ids?: string[]; company_id?: string; branch_id?: string }) {
+    return this.teams.createTeam(catalogContext(req), body);
+  }
+
+  @Patch(':id')
+  @RequirePermissions(T.edit)
+  update(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: { name?: string; leader_id?: string; is_active?: boolean; member_ids?: string[] }) {
+    return this.teams.updateTeam(catalogContext(req), id, body);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(T.delete)
+  archive(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.teams.updateTeam(catalogContext(req), id, { is_active: false });
+  }
+}
+
+/** CRM Territories (1.6). */
+@Controller('crm/territories')
+@RequireModule('crm')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class CrmTerritoriesController {
+  constructor(private readonly teams: CrmTeamsService) {}
+
+  @Get()
+  @RequirePermissions(T.view)
+  list(@Request() req: AuthenticatedRequest) {
+    return this.teams.listTerritories(catalogContext(req));
+  }
+
+  @Post()
+  @RequirePermissions(T.create)
+  create(@Request() req: AuthenticatedRequest, @Body() body: { name: string; regions?: string[]; industries?: string[]; company_size?: string; team_id?: string; owner_id?: string; company_id?: string; branch_id?: string }) {
+    return this.teams.createTerritory(catalogContext(req), body);
+  }
+
+  @Patch(':id')
+  @RequirePermissions(T.edit)
+  update(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: { name?: string; regions?: string[]; industries?: string[]; company_size?: string; team_id?: string; owner_id?: string; is_active?: boolean }) {
+    return this.teams.updateTerritory(catalogContext(req), id, body);
+  }
+}
+
+/** CRM Targets and quotas (1.6). */
+@Controller('crm/targets')
+@RequireModule('crm')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class CrmTargetsController {
+  constructor(private readonly teams: CrmTeamsService) {}
+
+  @Get()
+  @RequirePermissions(TG.view)
+  list(@Request() req: AuthenticatedRequest, @Query('period_type') periodType?: string, @Query('user_id') userId?: string, @Query('team_id') teamId?: string) {
+    return this.teams.listTargets(catalogContext(req), { period_type: periodType, user_id: userId, team_id: teamId });
+  }
+
+  @Post()
+  @RequirePermissions(TG.create)
+  create(@Request() req: AuthenticatedRequest, @Body() body: {
+    period_type: string; period_start: string; period_end: string;
+    user_id?: string; team_id?: string; target_revenue?: number; target_deals?: number; target_leads?: number;
+    company_id?: string; branch_id?: string;
+  }) {
+    return this.teams.createTarget(catalogContext(req), body);
+  }
+
+  @Patch(':id')
+  @RequirePermissions(TG.edit)
+  update(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: { target_revenue?: number; target_deals?: number; target_leads?: number }) {
+    return this.teams.updateTarget(catalogContext(req), id, body);
+  }
+
+  @Get('commissions')
+  @RequirePermissions(TG.view)
+  commissions(@Request() req: AuthenticatedRequest, @Query('user_id') userId?: string) {
+    return this.teams.listCommissionRates(catalogContext(req), userId);
+  }
+
+  @Post('commissions')
+  @RequirePermissions(TG.create)
+  setCommission(@Request() req: AuthenticatedRequest, @Body() body: { user_id: string; rate_percent: number; effective_from?: string }) {
+    return this.teams.setCommissionRate(catalogContext(req), body);
+  }
+}
+
+/** Complaints and service requests (CRM 1.8). */
+@Controller('crm/complaints')
+@RequireModule('crm')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class CrmComplaintsController {
+  constructor(private readonly complaints: CrmComplaintsService) {}
+
+  @Get()
+  @RequirePermissions(C.view)
+  list(@Request() req: AuthenticatedRequest, @Query() q: { q?: string; status?: string; priority?: string; assigned_to?: string; contact_id?: string; page?: string; limit?: string; archived?: string }) {
+    return this.complaints.list(catalogContext(req), { ...q, page: q.page ? Number(q.page) : undefined, limit: q.limit ? Number(q.limit) : undefined });
+  }
+
+  @Get('summary')
+  @RequirePermissions(C.view)
+  summary(@Request() req: AuthenticatedRequest) {
+    return this.complaints.summary(catalogContext(req));
+  }
+
+  @Get('export.csv')
+  @RequirePermissions(C.export)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="complaints.csv"')
+  exportCsv(@Request() req: AuthenticatedRequest, @Query('status') status?: string, @Query('priority') priority?: string) {
+    return this.complaints.exportCsv(catalogContext(req), { status, priority });
+  }
+
+  @Get(':id')
+  @RequirePermissions(C.view)
+  get(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.complaints.get(catalogContext(req), id);
+  }
+
+  @Get(':id/timeline')
+  @RequirePermissions(C.view)
+  timeline(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Query('limit') limit?: string, @Query('before') before?: string) {
+    return this.complaints.timelineFor(catalogContext(req), id, timelineOpts(limit, before));
+  }
+
+  @Post()
+  @RequirePermissions(C.create)
+  create(@Request() req: AuthenticatedRequest, @Body() body: {
+    subject: string; description?: string; priority?: string; due_date?: string;
+    contact_id?: string; assigned_to?: string; team_id?: string; tags?: string[];
+    reported_by_name?: string; reported_by_email?: string; reported_by_phone?: string;
+    related_type?: string; related_id?: string; company_id?: string; branch_id?: string;
+  }) {
+    return this.complaints.create(catalogContext(req), body);
+  }
+
+  @Patch(':id')
+  @RequirePermissions(C.edit)
+  update(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: {
+    subject?: string; description?: string; priority?: string; due_date?: string;
+    contact_id?: string; assigned_to?: string; team_id?: string; tags?: string[]; status?: string;
+  }) {
+    return this.complaints.update(catalogContext(req), id, body);
+  }
+
+  @Post(':id/resolve')
+  @RequirePermissions(C.edit)
+  resolve(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: { resolution_notes?: string }) {
+    return this.complaints.resolve(catalogContext(req), id, body);
+  }
+
+  @Post(':id/close')
+  @RequirePermissions(C.edit)
+  close(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.complaints.close(catalogContext(req), id);
+  }
+
+  @Post(':id/reopen')
+  @RequirePermissions(C.edit)
+  reopen(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.complaints.reopen(catalogContext(req), id);
+  }
+
+  @Post(':id/rate')
+  @RequirePermissions(C.view)
+  rate(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: { rating: number; comment?: string }) {
+    return this.complaints.rate(catalogContext(req), id, body);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(C.delete)
+  archive(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.complaints.archive(catalogContext(req), id);
+  }
+}
+
+/** CRM Reports and dashboard (1.9, 1.10). */
+@Controller('crm/reports')
+@RequireModule('crm')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class CrmReportsController {
+  constructor(private readonly reports: CrmReportsService) {}
+
+  @Get('dashboard')
+  @RequirePermissions(R.view)
+  dashboard(@Request() req: AuthenticatedRequest) {
+    return this.reports.dashboard(catalogContext(req));
+  }
+
+  @Get('leads')
+  @RequirePermissions(R.view)
+  leadReport(@Request() req: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.reports.leadReport(catalogContext(req), { from, to });
+  }
+
+  @Get('deals')
+  @RequirePermissions(R.view)
+  dealReport(@Request() req: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string, @Query('pipeline_id') pipelineId?: string) {
+    return this.reports.dealReport(catalogContext(req), { from, to, pipeline_id: pipelineId });
+  }
+
+  @Get('performance')
+  @RequirePermissions(R.view)
+  repPerformance(@Request() req: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.reports.repPerformance(catalogContext(req), { from, to });
+  }
+
+  @Get('velocity')
+  @RequirePermissions(R.view)
+  salesVelocity(@Request() req: AuthenticatedRequest) {
+    return this.reports.salesVelocity(catalogContext(req));
+  }
+
+  @Get('funnel')
+  @RequirePermissions(R.view)
+  funnel(@Request() req: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.reports.funnelReport(catalogContext(req), { from, to });
+  }
+}
+
+/** Web-to-lead forms (CRM 1.1 — set-up endpoints; submission is public in a separate controller). */
+@Controller('crm/web-forms')
+@RequireModule('crm')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class CrmWebFormsController {
+  constructor(private readonly webForms: CrmWebFormsService) {}
+
+  @Get()
+  @RequirePermissions(WF.view)
+  list(@Request() req: AuthenticatedRequest) {
+    return this.webForms.list(catalogContext(req));
+  }
+
+  @Get(':id')
+  @RequirePermissions(WF.view)
+  get(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.webForms.get(catalogContext(req), id);
+  }
+
+  @Post()
+  @RequirePermissions(WF.create)
+  create(@Request() req: AuthenticatedRequest, @Body() body: { name: string; slug: string; fields?: unknown[]; campaign_tag?: string; source_id?: string; owner_id?: string; captcha?: string; redirect_url?: string; thank_you?: string; company_id?: string; branch_id?: string }) {
+    return this.webForms.create(catalogContext(req), body as Parameters<CrmWebFormsService['create']>[1]);
+  }
+
+  @Patch(':id')
+  @RequirePermissions(WF.edit)
+  update(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: Record<string, unknown>) {
+    return this.webForms.update(catalogContext(req), id, body as Parameters<CrmWebFormsService['update']>[2]);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(WF.delete)
+  archive(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.webForms.archive(catalogContext(req), id);
   }
 }

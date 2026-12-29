@@ -70,6 +70,15 @@ export const NOTIFICATION_CATEGORY_PERMISSION_MAP: Record<string, string | null>
   subscription_renewal_due:       'view_subscriptions',
   subscription_expired:           'view_subscriptions',
 
+  // CRM
+  crm_lead_assigned:       'view_crm_leads',
+  crm_lead_converted:      'view_crm_leads',
+  crm_deal_stage_changed:  'view_crm_opportunities',
+  crm_deal_won:            'view_crm_opportunities',
+  crm_activity_reminder:   'view_crm_activities',
+  crm_complaint_assigned:  'view_crm_complaints',
+  crm_complaint_resolved:  'view_crm_complaints',
+
   // Admin level
   payroll_run_completed:   'run_payroll',
   device_offline_alert:    'authorize_devices',
@@ -137,6 +146,15 @@ export const NOTIFICATION_CATEGORY_MODULE_MAP: Record<string, string> = {
   pms_sprint_completed:      'pms',
   pms_milestone_due:         'pms',
   pms_project_status_update: 'pms',
+
+  // CRM
+  crm_lead_assigned:       'crm',
+  crm_lead_converted:      'crm',
+  crm_deal_stage_changed:  'crm',
+  crm_deal_won:            'crm',
+  crm_activity_reminder:   'crm',
+  crm_complaint_assigned:  'crm',
+  crm_complaint_resolved:  'crm',
 };
 
 export class UpdateNotificationPreferenceDto {

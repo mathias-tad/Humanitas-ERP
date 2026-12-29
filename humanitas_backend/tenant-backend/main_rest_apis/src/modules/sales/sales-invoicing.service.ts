@@ -6,8 +6,9 @@ import type { CatalogContext } from '../../common/records/record-context';
 import { isVisible, resolveCompanyScope, type Queryable } from '../../common/records/record-scope';
 import { InvoicesService } from '../invoicing/invoices.service';
 import { VIEW_ALL_SALES_ORDERS } from './sales.permissions';
-import { INVOICE_STATUS_LABELS, invoiceProblem, invoiceStatus, toInvoice } from './sales.rules';
-import type { CreateOrderInvoiceDto } from './sales.dto';
+import { INVOICE_STATUS_LABELS, downPaymentAmount, downPaymentDeduction, invoiceProblem, invoiceStatus, toInvoice } from './sales.rules';
+import type { CreateDownPaymentDto, CreateOrderInvoiceDto } from './sales.dto';
+import type { DraftFromSource } from '../invoicing/invoicing.dto';
 
 type Row = Record<string, any>;
 /** An order line as stored, with its product type. */
@@ -103,6 +104,9 @@ export class SalesInvoicingService implements OnModuleInit {
     const live = invoices.filter((i) => i.state === 'posted');
     const sign = (i: Row) => (i.document_type === 'CRE' ? -1 : 1);
     const sum = (f: (i: Row) => number) => Math.round(live.reduce((s, i) => s + f(i), 0) * 100) / 100;
+    const dps = await this.downPaymentsFor(conn, id);
+    const dpTotal = downPaymentDeduction(dps.map((dp) => ({ dp_amount: Number(dp.dp_amount), invoice_state: dp.invoice_state })));
+
     return {
       invoice_policy: o.invoice_policy,
       invoice_status: status,
@@ -115,6 +119,12 @@ export class SalesInvoicingService implements OnModuleInit {
         line_id: l.id, product_id: l.product_id, name: l.name, quantity: Number(l.quantity), qty_delivered: Number(l.qty_delivered),
         qty_invoiced: Number(l.qty_invoiced), to_invoice: toInvoice(l, o.invoice_policy), unit_price: Number(l.unit_price),
       })),
+      down_payments: dps.map((dp) => ({
+        id: dp.id, invoice_id: dp.invoice_id, invoice_name: dp.invoice_name, dp_type: dp.dp_type,
+        dp_value: Number(dp.dp_value), dp_amount: Number(dp.dp_amount), invoice_state: dp.invoice_state,
+        payment_state: dp.payment_state, amount_paid: Number(dp.amount_paid ?? 0),
+      })),
+      down_payment_total: dpTotal,
     };
   }
 
@@ -133,16 +143,23 @@ export class SalesInvoicingService implements OnModuleInit {
     const chosen = wanted.filter((w) => w.qty > 0) as { line: OrderLineRow; qty: number }[];
     const problem = invoiceProblem(o.state, chosen.map((w) => ({ qty: w.qty, left: Math.max(0, toInvoice(w.line, o.invoice_policy)) })));
     if (problem) throw new BadRequestException(problem);
+    const invoiceLines: DraftFromSource['lines'] = chosen.map(({ line: l, qty }) => ({
+      display_type: null as null, product_id: l.product_id, name: l.name, item_code: l.item_code ?? null, invoice_description: l.invoice_description ?? null,
+      uom_id: l.uom_id ?? null, unit_code: l.unit_code ?? null, nature_of_supply: l.nature_of_supply ?? null,
+      harmonization_code: l.harmonization_code ?? null, tax_code: l.tax_code, excise_rate: Number(l.excise_rate ?? 0), quantity: qty,
+      unit_price: Number(l.unit_price), discount_percent: Number(l.discount_percent ?? 0), source_line_id: l.id,
+    }));
+
+    if (dto.deduct_down_payments) {
+      const deductions = await this.deductionLines(conn, id);
+      invoiceLines.push(...deductions);
+    }
+
     const invoice = await this.invoices.createFromSource(ctx, {
       customer_id: o.customer_id, transaction_type: o.transaction_type, currency: o.currency, payment_terms_days: Number(o.payment_terms_days ?? 0),
       customer_reference: o.customer_reference ?? null, salesperson_id: o.salesperson_id ?? null, notes: null, terms: o.terms ?? null,
       company_id: o.company_id ?? null, branch_id: o.branch_id ?? null, source_model: SALE_ORDER_SOURCE, source_id: id, origin: o.name,
-      lines: chosen.map(({ line: l, qty }) => ({
-        display_type: null, product_id: l.product_id, name: l.name, item_code: l.item_code ?? null, invoice_description: l.invoice_description ?? null,
-        uom_id: l.uom_id ?? null, unit_code: l.unit_code ?? null, nature_of_supply: l.nature_of_supply ?? null,
-        harmonization_code: l.harmonization_code ?? null, tax_code: l.tax_code, excise_rate: Number(l.excise_rate ?? 0), quantity: qty,
-        unit_price: Number(l.unit_price), discount_percent: Number(l.discount_percent ?? 0), source_line_id: l.id,
-      })),
+      lines: invoiceLines,
     });
     await this.timeline.record(ctx.tenantId, {
       entityType: 'sale_order', entityId: id, eventType: 'note', moduleKey: 'sales',
@@ -200,5 +217,108 @@ export class SalesInvoicingService implements OnModuleInit {
     );
     for (const d of drafts) await this.invoices.cancel(ctx, String(d.id), { reason: 'Sales order cancelled' });
     await this.refresh(conn, orderId);
+  }
+
+  // ── Down payments (featureslist §4) ────────────────────────────────────────────
+
+  /** Already-paid down payments on an order (posted invoices with a down payment link). */
+  async downPaymentsFor(conn: Queryable, orderId: string): Promise<Row[]> {
+    return conn.query(
+      `SELECT dp.id, dp.invoice_id, dp.dp_type, dp.dp_value, dp.dp_amount, dp.product_id,
+              i.name AS invoice_name, i.state AS invoice_state, i.payment_state, i.amount_total, i.amount_paid
+         FROM sales_order_down_payments dp
+         JOIN invoices i ON i.id = dp.invoice_id
+        WHERE dp.order_id = $1
+        ORDER BY dp.created_at`,
+      [orderId],
+    );
+  }
+
+  /**
+   * Create a down payment invoice for a confirmed order: a single-line invoice for the
+   * fixed amount or percentage of the order total, linked in sales_order_down_payments.
+   */
+  async createDownPayment(ctx: CatalogContext, id: string, dto: CreateDownPaymentDto) {
+    const { conn, o } = await this.order(ctx, id);
+    if (!['sale', 'done'].includes(o.state)) {
+      throw new BadRequestException('Only a confirmed sales order can have a down payment');
+    }
+    const result = downPaymentAmount({ dp_type: dto.dp_type, dp_value: dto.dp_value, order_total: Number(o.amount_total) });
+    if ('error' in result) throw new BadRequestException(result.error);
+    const { amount } = result;
+
+    const existing = await this.downPaymentsFor(conn, id);
+    const alreadyPaid = downPaymentDeduction(existing.map((dp) => ({
+      dp_amount: Number(dp.dp_amount), invoice_state: dp.invoice_state,
+    })));
+    if (alreadyPaid + amount > Number(o.amount_total) + 0.01) {
+      throw new BadRequestException(
+        `Down payments already total ${alreadyPaid.toFixed(2)}; adding ${amount.toFixed(2)} would exceed the order total of ${Number(o.amount_total).toFixed(2)}`,
+      );
+    }
+
+    const label = dto.dp_type === 'percentage'
+      ? `Down payment: ${dto.dp_value}% of ${o.name}`
+      : `Down payment: ${amount.toFixed(2)} on ${o.name}`;
+
+    const invoice = await this.invoices.createFromSource(ctx, {
+      customer_id: o.customer_id, transaction_type: o.transaction_type, currency: o.currency,
+      payment_terms_days: 0, customer_reference: o.customer_reference ?? null,
+      salesperson_id: o.salesperson_id ?? null, notes: null, terms: null,
+      company_id: o.company_id ?? null, branch_id: o.branch_id ?? null,
+      source_model: SALE_ORDER_SOURCE, source_id: id, origin: o.name,
+      lines: [{
+        display_type: null, product_id: dto.product_id ?? null, name: label,
+        item_code: null, invoice_description: label.slice(0, 100),
+        uom_id: null, unit_code: null, nature_of_supply: null, harmonization_code: null,
+        tax_code: 'VAT15', excise_rate: 0, quantity: 1, unit_price: amount,
+        discount_percent: 0, source_line_id: null,
+      }],
+    });
+
+    await conn.query(
+      `INSERT INTO sales_order_down_payments (order_id, invoice_id, dp_type, dp_value, dp_amount, product_id, company_id, branch_id, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [id, invoice.id, dto.dp_type, dto.dp_value, amount, dto.product_id ?? null,
+        o.company_id ?? null, o.branch_id ?? null, ctx.user?.sub ?? null],
+    );
+
+    await conn.query(
+      `UPDATE invoice_lines SET is_downpayment = true WHERE invoice_id = $1`, [invoice.id],
+    );
+
+    await this.timeline.record(ctx.tenantId, {
+      entityType: 'sale_order', entityId: id, eventType: 'note', moduleKey: 'sales',
+      summary: label, payload: { invoice_id: invoice.id, dp_type: dto.dp_type, dp_value: dto.dp_value, dp_amount: amount },
+      actorId: ctx.user?.sub, client: ctx.client,
+    });
+
+    return { ...invoice, down_payment: { dp_type: dto.dp_type, dp_value: dto.dp_value, dp_amount: amount } };
+  }
+
+  /**
+   * Build deduction lines for posted down payments: negative lines that subtract what was
+   * already invoiced as advance. Called by createInvoice when deduct_down_payments is true.
+   */
+  private async deductionLines(conn: Queryable, orderId: string): Promise<{
+    display_type: null; product_id: string | null; name: string;
+    item_code: null; invoice_description: string; uom_id: null; unit_code: null;
+    nature_of_supply: null; harmonization_code: null; tax_code: string;
+    excise_rate: number; quantity: number; unit_price: number; discount_percent: number;
+    source_line_id: null;
+  }[]> {
+    const dps = await this.downPaymentsFor(conn, orderId);
+    const posted = dps.filter((dp) => dp.invoice_state === 'posted');
+    if (!posted.length) return [];
+    return posted.map((dp) => ({
+      display_type: null as null, product_id: dp.product_id ?? null,
+      name: `Less down payment: ${dp.invoice_name}`,
+      item_code: null as null, invoice_description: `Less down payment: ${dp.invoice_name}`.slice(0, 100),
+      uom_id: null as null, unit_code: null as null,
+      nature_of_supply: null as null, harmonization_code: null as null,
+      tax_code: 'VAT15', excise_rate: 0, quantity: 1,
+      unit_price: -Math.abs(Number(dp.dp_amount)),
+      discount_percent: 0, source_line_id: null as null,
+    }));
   }
 }

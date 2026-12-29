@@ -11,7 +11,7 @@ import {
 import { TaxClient } from './tax.client';
 import { EimsService, shouldAutoSend } from './eims/eims.service';
 import {
-  CANCEL_REASONS, DOCUMENT_LABELS, PAYMENT_STATE_LABELS, STATE_LABELS, buyerSnapshot, cancelProblem, coverage, creditEverything, debitZeroLinesProblem, discountShare, fixedDiscountProblem, fixedDiscountValue, creditNoteProblem, creditableAmounts, creditableQuantities, debitNoteProblem,
+  CANCEL_REASONS, DOCUMENT_LABELS, PAYMENT_MODES, PAYMENT_STATE_LABELS, STATE_LABELS, buyerSnapshot, cancelProblem, coverage, creditEverything, debitZeroLinesProblem, discountShare, fixedDiscountProblem, fixedDiscountValue, creditNoteProblem, creditableAmounts, creditableQuantities, debitNoteProblem,
   daysOverdue, defaultTransactionType, dueDate, formatNumber, invoiceAmounts, linesProblem, paymentProblem, paymentState, paymentTerm,
   buyerProblem, postProblem, resetProblem, residual, sellerIsGovernment, transactionTypeProblem,
   type DocumentType, type InvoiceState, type PaymentState, type TaxResult, type TransactionType,
@@ -578,7 +578,7 @@ export class InvoicesService {
          RETURNING id`,
         [src.transaction_type, customer.id, buyer.customer_name, buyer.customer_tin, buyer.customer_vat_number, buyer.customer_region_code,
           buyer.customer_city, buyer.customer_subcity, buyer.customer_wereda, buyer.customer_phone, buyer.customer_email, src.currency || 'ETB',
-          day, dueDate(day, src.payment_terms_days), src.payment_terms_days, settings.default_payment_mode ?? 'CASH', src.source_model, src.source_id,
+          day, dueDate(day, src.payment_terms_days), src.payment_terms_days, (src.payment_mode && (PAYMENT_MODES as readonly string[]).includes(src.payment_mode) ? src.payment_mode : settings.default_payment_mode ?? 'CASH'), src.source_model, src.source_id,
           src.origin.slice(0, 100), src.customer_reference, src.salesperson_id, salespersonName, src.notes, src.terms ?? settings.default_terms ?? null,
           src.company_id, src.branch_id, actor],
       );
@@ -1101,7 +1101,7 @@ export class InvoicesService {
 
   /**
    * Cancels several registered documents at MoR with one reason (/v1/bulkCancel, one call per
-   * company). Documents that cannot be cancelled are skipped with the reason; the rest are
+   * company and MoR system). Documents that cannot be cancelled are skipped with the reason; the rest are
    * cancelled here only when MoR confirms each one.
    */
   async cancelAtMorBulk(ctx: CatalogContext, ids: string[], reasonCode: number, remark?: string) {
@@ -1116,13 +1116,16 @@ export class InvoicesService {
       try { inv = await this.findInvoice(conn, scope, id); } catch { failed.push({ id, name: id, message: 'Not found' }); continue; }
       const problem = await this.morCancelProblem(conn, inv);
       if (problem) { failed.push({ id, name: inv.name ?? id, message: problem }); continue; }
-      const key = String(inv.company_id ?? '');
+      // One call per company and MoR system (each system signs in under its own number).
+      const key = `${inv.company_id ?? ''}|${inv.eims_system_number ?? ''}`;
       byCompany.set(key, [...(byCompany.get(key) ?? []), inv]);
     }
-    for (const [company, invs] of byCompany) {
+    for (const [key, invs] of byCompany) {
+      const [company, systemNumber] = key.split('|');
       let answer: Map<string, { ok: boolean; message: string }>;
       try {
-        answer = await this.eims.cancelBulkAtMor(ctx.tenantId, conn as never, company || null, invs.map((i) => String(i.irn)), reasonCode, remark ?? null, ctx.user?.sub ?? null);
+        answer = await this.eims.cancelBulkAtMor(ctx.tenantId, conn as never, company || null, invs.map((i) => String(i.irn)), reasonCode, remark ?? null,
+          ctx.user?.sub ?? null, systemNumber || null);
       } catch (e) {
         for (const inv of invs) failed.push({ id: inv.id, name: inv.name, message: (e as Error).message });
         continue;

@@ -460,6 +460,33 @@ describe('E-invoicing queue', () => {
     expect(connAfter.calls.some((c) => /UPDATE invoice_payments SET eims_status = 'ready'/.test(c.sql))).toBe(true);
   });
 
+  it('a refund paid on a credit note never becomes a MoR sales receipt', async () => {
+    const ctx = { tenantId: 't1', user: { sub: 'u1', permissions: ['send_einvoices'] } } as never;
+    // Not even marked ready, also for POS auto-send.
+    let morCalls = 0;
+    const posSettings = { ...settings, auto_send_pos: true };
+    const connAfter = fakeConn([
+      [/FROM invoice_payments p JOIN invoices i/, () => [{ id: 'p1', company_id: null, payment_mode: 'Card', irn: 'irn-cre', eims_status: 'registered', source_model: 'pos_order', document_type: 'CRE' }]],
+      [/FROM eims_settings WHERE company_id IS NOT DISTINCT FROM/, () => [posSettings]],
+    ]);
+    const { svc } = service(connAfter, () => { morCalls++; return null; });
+    await svc.afterPayment('t1', connAfter as never, 'p1');
+    expect(morCalls).toBe(0);
+    expect(connAfter.calls.some((c) => /UPDATE invoice_payments SET eims_status/.test(c.sql))).toBe(false);
+    // Sending it by hand is refused with the reason.
+    const connSend = fakeConn([
+      [/FROM invoice_payments p JOIN invoices i/, () => [{ id: 'p1', state: 'posted', payment_mode: 'CASH', irn: 'irn-cre', invoice_eims_status: 'registered', document_type: 'CRE', company_id: null, branch_id: null }]],
+    ]);
+    const { svc: svcSend } = service(connSend, () => null);
+    await expect(svcSend.sendPayment(ctx, 'p1')).rejects.toThrow(/refund paid on a credit note gets no MoR sales receipt/);
+    // The background sender never picks one up.
+    const connProc = fakeConn([[/FROM eims_settings WHERE company_id IS NOT DISTINCT FROM/, () => [settings]]]);
+    const { svc: svcProc } = service(connProc, () => null);
+    await svcProc.process('t1', connProc as never, null);
+    const pick = connProc.calls.find((c) => /FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id\s+WHERE p.company_id/.test(c.sql));
+    expect(pick?.sql).toMatch(/i\.document_type <> 'CRE'/);
+  });
+
   it('cron process ignores ready documents', async () => {
     let morCalls = 0;
     const conn = fakeConn([

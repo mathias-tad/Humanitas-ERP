@@ -162,4 +162,79 @@ void main() {
     expect(const DealQuery(attention: 'stuck').toParams(2, 40), {'status': 'open', 'attention': 'stuck', 'page': 2, 'limit': 40});
     expect(const ActivityQuery(when: 'today').toParams(1, 40), {'when': 'today', 'assigned_to': 'me', 'page': 1, 'limit': 40});
   });
+
+  test('reads a complaint from JSON and shows its labels', () {
+    final c = CrmComplaint.fromJson({
+      'id': 'c1', 'code': 'CMP-001', 'subject': 'Product defective',
+      'description': 'The chair arrived with a broken leg.',
+      'status': 'open', 'priority': 'high',
+      'contact_name': 'Abebe Trading', 'assigned_to_name': 'Sara',
+      'team_name': 'Support team', 'reported_by_name': 'Kebede',
+      'tags': ['warranty'], 'due_date': '2026-12-30',
+      'is_active': true, 'created_at': '2026-12-20T10:00:00.000Z',
+    });
+    expect(c.code, 'CMP-001');
+    expect(c.subject, 'Product defective');
+    expect(c.status, 'open');
+    expect(c.priority, 'high');
+    expect(c.assignedToName, 'Sara');
+    expect(c.teamName, 'Support team');
+    expect(c.tags, ['warranty']);
+    expect(c.dueDate, '2026-12-30');
+    expect(complaintStatusLabel['open'], 'Open');
+    expect(complaintStatusLabel['resolved'], 'Resolved');
+    expect(complaintPriorityLabel['high'], 'High');
+    expect(complaintPriorityLabel['urgent'], 'Urgent');
+  });
+
+  test('reads a complaint summary with averages', () {
+    final s = CrmComplaintSummary.fromJson({
+      'open': 5, 'in_progress': 3, 'resolved': 10, 'closed': 8,
+      'reopened': 1, 'avg_resolution_hours': 24.5, 'avg_satisfaction': 4.2,
+    });
+    expect(s.open, 5);
+    expect(s.inProgress, 3);
+    expect(s.resolved, 10);
+    expect(s.closed, 8);
+    expect(s.reopened, 1);
+    expect(s.avgResolutionHours, 24.5);
+    expect(s.avgSatisfaction, 4.2);
+  });
+
+  test('reads a CRM team from JSON', () {
+    final t = CrmTeam.fromJson({
+      'id': 't1', 'name': 'Sales Team Alpha',
+      'leader_id': 'u1', 'leader_name': 'Manager A',
+      'member_count': 5, 'is_active': true,
+    });
+    expect(t.id, 't1');
+    expect(t.name, 'Sales Team Alpha');
+    expect(t.leaderName, 'Manager A');
+    expect(t.memberCount, 5);
+    expect(t.isActive, isTrue);
+    // inactive team
+    final inactive = CrmTeam.fromJson({'id': 't2', 'name': 'Old', 'is_active': false});
+    expect(inactive.isActive, isFalse);
+    expect(inactive.memberCount, 0);
+    expect(inactive.leaderName, isNull);
+  });
+
+  test('reads CRM dashboard data', () {
+    final d = CrmDashboardData.fromJson({
+      'leads': {
+        'total_leads': 50, 'open_leads': 30, 'leads_this_month': 10,
+        'converted_leads': 15, 'conversion_rate': 60,
+      },
+      'deals': {
+        'open_deals': 20, 'won_deals': 10, 'lost_deals': 5,
+        'won_this_month': 3, 'pipeline_value': 100000.0,
+        'won_revenue_this_month': 50000.0, 'avg_cycle_days': 14.0, 'win_rate': 67,
+      },
+    });
+    expect(d.leads.totalLeads, 50);
+    expect(d.leads.conversionRate, 60);
+    expect(d.deals.openDeals, 20);
+    expect(d.deals.winRate, 67);
+    expect(d.deals.pipelineValue, 100000.0);
+  });
 }

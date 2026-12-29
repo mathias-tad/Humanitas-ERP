@@ -24,6 +24,9 @@ vi.mock('@/hooks/useSalesReports', async () => {
   const actual = await vi.importActual<typeof import('@/hooks/useSalesReports')>('@/hooks/useSalesReports');
   return {
     ...actual,
+    useQuoteConversion: () => ({ data: undefined, isLoading: false, error: null }),
+    useOrderToDelivery: () => ({ data: undefined, isLoading: false, error: null }),
+    useOrderToCash: () => ({ data: undefined, isLoading: false, error: null }),
     useSalesTrends: () => ({
       data: {
         granularity: 'month', from: '2026-06-01', to: '2026-12-01', previous_from: '2025-12-01', previous_to: '2026-05-31',
@@ -76,7 +79,7 @@ describe('SalesReportsPage', () => {
     expect(screen.getByText('Abebe')).toBeTruthy();
     expect(screen.getByText('350.00')).toBeTruthy();
 
-    const topTab = screen.getByRole('tab', { name: 'Top Customers, Products & Regions' });
+    const topTab = screen.getByRole('tab', { name: 'Top Performers' });
     fireEvent.mouseDown(topTab, { button: 0 });
     fireEvent.click(topTab);
     expect(screen.getByText('Teff 50kg (TF50)')).toBeTruthy();

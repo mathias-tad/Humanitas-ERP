@@ -137,6 +137,13 @@ const Map<String, String> kNotificationCategoryLabels = {
   'manufacturing_quality_failed': 'Quality Check Failed',
   'manufacturing_material_shortage': 'Material Shortage Alert',
   'manufacturing_work_order_assigned': 'Work Order Assigned',
+  'crm_lead_assigned': 'CRM Lead Assigned',
+  'crm_lead_converted': 'CRM Lead Converted',
+  'crm_deal_stage_changed': 'CRM Deal Stage Changed',
+  'crm_deal_won': 'CRM Deal Won',
+  'crm_activity_reminder': 'CRM Activity Reminder',
+  'crm_complaint_assigned': 'CRM Complaint Assigned',
+  'crm_complaint_resolved': 'CRM Complaint Resolved',
 };
 
 const Map<String, String> kNotificationCategoryGroups = {
@@ -188,6 +195,13 @@ const Map<String, String> kNotificationCategoryGroups = {
   'manufacturing_quality_failed': 'Approvals & Management',
   'manufacturing_material_shortage': 'Approvals & Management',
   'manufacturing_work_order_assigned': 'Approvals & Management',
+  'crm_lead_assigned': 'Approvals & Management',
+  'crm_lead_converted': 'Approvals & Management',
+  'crm_deal_stage_changed': 'Approvals & Management',
+  'crm_deal_won': 'Approvals & Management',
+  'crm_activity_reminder': 'Personal & Self-Service',
+  'crm_complaint_assigned': 'Approvals & Management',
+  'crm_complaint_resolved': 'Approvals & Management',
   'payroll_run_completed': 'Admin & System',
   'device_offline_alert': 'Admin & System',
   'import_export_completed': 'Admin & System',
@@ -239,6 +253,15 @@ const Map<String, String?> kNotificationCategoryPermissionMap = {
   'subscription_invoice_generated': 'view_subscriptions',
   'subscription_renewal_due': 'view_subscriptions',
   'subscription_expired': 'view_subscriptions',
+
+  // CRM
+  'crm_lead_assigned': 'view_crm_leads',
+  'crm_lead_converted': 'view_crm_leads',
+  'crm_deal_stage_changed': 'view_crm_opportunities',
+  'crm_deal_won': 'view_crm_opportunities',
+  'crm_activity_reminder': 'view_crm_activities',
+  'crm_complaint_assigned': 'view_crm_complaints',
+  'crm_complaint_resolved': 'view_crm_complaints',
 
   // Admin level
   'payroll_run_completed': 'run_payroll',
@@ -299,4 +322,13 @@ const Map<String, String> kNotificationCategoryModuleMap = {
   'pms_sprint_completed': 'pms',
   'pms_milestone_due': 'pms',
   'pms_project_status_update': 'pms',
+
+  // CRM
+  'crm_lead_assigned': 'crm',
+  'crm_lead_converted': 'crm',
+  'crm_deal_stage_changed': 'crm',
+  'crm_deal_won': 'crm',
+  'crm_activity_reminder': 'crm',
+  'crm_complaint_assigned': 'crm',
+  'crm_complaint_resolved': 'crm',
 };

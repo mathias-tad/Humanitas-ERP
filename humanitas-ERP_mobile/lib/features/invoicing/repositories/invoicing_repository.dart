@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/api/api_client.dart';
+import '../models/eims_reports.dart';
 import '../models/invoicing_models.dart';
 
 class InvoicingApiException implements Exception {
@@ -232,6 +233,34 @@ class InvoicingRepository {
       return CustomerPaymentPage.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       _fail(e, 'Could not load the payments');
+    }
+  }
+
+  /// E-invoice register (documents sent to MoR); [status] / [documentType] / dates are optional filters.
+  Future<RegisterPage> einvoiceRegister({String? status, String? documentType, String? from, String? to, String search = '', int page = 1, int limit = 40}) async {
+    try {
+      final res = await _apiClient.dio.get('/invoicing/e-invoicing/reports/register', queryParameters: {
+        'status': ?status,
+        'document_type': ?documentType,
+        'from': ?from,
+        'to': ?to,
+        'search': ?(search.trim().isEmpty ? null : search.trim()),
+        'page': page,
+        'limit': limit,
+      });
+      return RegisterPage.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the e-invoice register');
+    }
+  }
+
+  /// The X (today) or Z (a past day) summary per source system; [date] is YYYY-MM-DD.
+  Future<DailySummary> einvoiceDaily({String? date}) async {
+    try {
+      final res = await _apiClient.dio.get('/invoicing/e-invoicing/reports/daily', queryParameters: {'date': ?date});
+      return DailySummary.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the daily report');
     }
   }
 

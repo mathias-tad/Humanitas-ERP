@@ -10,7 +10,7 @@ import { SalesOrdersService } from './sales.service';
 import { SalesInvoicingService } from './sales-invoicing.service';
 import { INVOICE_PERMISSIONS as I } from '../invoicing/invoicing.permissions';
 import {
-  CancelOrderDto, ConfirmOrderDto, CreateOrderDto, CreateOrderInvoiceDto, ListOrdersQueryDto, PreviewOrderDto, UpdateOrderDto, UpdateSalesSettingsDto,
+  CancelOrderDto, ConfirmOrderDto, CreateDownPaymentDto, CreateOrderDto, CreateOrderInvoiceDto, ListOrdersQueryDto, PreviewOrderDto, UpdateOrderDto, UpdateSalesSettingsDto,
 } from './sales.dto';
 
 /** Quotations and sales orders. One permission per endpoint (rule 27). */
@@ -140,6 +140,13 @@ export class SalesOrdersController {
   @RequirePermissions(I.create)
   createInvoice(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateOrderInvoiceDto) {
     return this.invoicing.createInvoice(catalogContext(req), id, dto);
+  }
+
+  /** Create a down payment invoice for a confirmed order. */
+  @Post(':id/down-payments')
+  @RequirePermissions(I.create)
+  createDownPayment(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateDownPaymentDto) {
+    return this.invoicing.createDownPayment(catalogContext(req), id, dto);
   }
 }
 

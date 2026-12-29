@@ -453,9 +453,375 @@ export function useSetupAction() {
   });
 }
 
+// ── Duplicate check ──────────────────────────────────────────────────────────────────
+export interface DuplicateMatch { id: string; code: string; title: string; status: string; reason: string }
+
+export function useDuplicateCheck() {
+  return useMutation({
+    mutationFn: (body: { phone?: string; mobile?: string; email?: string; company_name?: string }) =>
+      api.post<DuplicateMatch[]>('/crm/leads/check-duplicates', body),
+  });
+}
+
+// ── Teams ────────────────────────────────────────────────────────────────────────────
+export interface CrmTeam {
+  id: string;
+  name: string;
+  leader_id: string | null;
+  leader_name: string | null;
+  member_count: number;
+  members: { user_id: string; full_name: string; role: string }[];
+  company_id: string | null;
+  branch_id: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface CrmTerritory {
+  id: string;
+  name: string;
+  regions: string[];
+  industries: string[];
+  company_size: string | null;
+  team_id: string | null;
+  team_name: string | null;
+  owner_id: string | null;
+  owner_name: string | null;
+  company_id: string | null;
+  branch_id: string | null;
+  is_active: boolean;
+}
+
+export interface CrmTarget {
+  id: string;
+  period_type: string;
+  period_start: string;
+  period_end: string;
+  user_id: string | null;
+  user_name: string | null;
+  team_id: string | null;
+  team_name: string | null;
+  target_revenue: number;
+  target_deals: number;
+  target_leads: number;
+  actual_revenue: number;
+  actual_deals: number;
+  actual_leads: number;
+  company_id: string | null;
+  branch_id: string | null;
+}
+
+export interface CommissionRate {
+  id: string;
+  user_id: string;
+  user_name: string;
+  rate_percent: number;
+  effective_from: string;
+}
+
+export function useTeams(includeArchived = false) {
+  return useQuery({
+    queryKey: ['crm', 'teams', ...scopeKey(), includeArchived],
+    queryFn: () => api.get<CrmTeam[]>(`/crm/teams${includeArchived ? '?include_archived=true' : ''}`),
+  });
+}
+
+export function useTeam(id: string | undefined) {
+  return useQuery({ queryKey: ['crm', 'team', id], queryFn: () => api.get<CrmTeam>(`/crm/teams/${id}`), enabled: !!id });
+}
+
+export function useSaveTeam() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: Partial<CrmTeam> & { member_ids?: string[] } }) =>
+      id ? api.patch<CrmTeam>(`/crm/teams/${id}`, input) : api.post<CrmTeam>('/crm/teams', input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useTerritories() {
+  return useQuery({
+    queryKey: ['crm', 'territories', ...scopeKey()],
+    queryFn: () => api.get<CrmTerritory[]>('/crm/territories'),
+  });
+}
+
+export function useSaveTerritory() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: Partial<CrmTerritory> }) =>
+      id ? api.patch<CrmTerritory>(`/crm/territories/${id}`, input) : api.post<CrmTerritory>('/crm/territories', input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useTargets(filters?: { period_type?: string; user_id?: string; team_id?: string }) {
+  return useQuery({
+    queryKey: ['crm', 'targets', ...scopeKey(), filters],
+    queryFn: () => api.get<CrmTarget[]>(`/crm/targets${toQueryString(filters ?? {})}`),
+  });
+}
+
+export function useSaveTarget() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: Partial<CrmTarget> }) =>
+      id ? api.patch<CrmTarget>(`/crm/targets/${id}`, input) : api.post<CrmTarget>('/crm/targets', input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCommissions(userId?: string) {
+  return useQuery({
+    queryKey: ['crm', 'commissions', ...scopeKey(), userId],
+    queryFn: () => api.get<CommissionRate[]>(`/crm/targets/commissions${toQueryString({ user_id: userId })}`),
+  });
+}
+
+export function useSetCommission() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({
+    mutationFn: (input: { user_id: string; rate_percent: number; effective_from?: string }) =>
+      api.post<CommissionRate>('/crm/targets/commissions', input),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Complaints ───────────────────────────────────────────────────────────────────────
+export type ComplaintStatus = 'open' | 'in_progress' | 'resolved' | 'closed' | 'reopened';
+export type ComplaintPriority = 'low' | 'medium' | 'high' | 'urgent';
+
+export const COMPLAINT_STATUS_LABEL: Record<ComplaintStatus, string> = {
+  open: 'Open', in_progress: 'In Progress', resolved: 'Resolved', closed: 'Closed', reopened: 'Reopened',
+};
+export const COMPLAINT_PRIORITY_LABEL: Record<ComplaintPriority, string> = {
+  low: 'Low', medium: 'Medium', high: 'High', urgent: 'Urgent',
+};
+
+export interface Complaint {
+  id: string;
+  code: string;
+  subject: string;
+  description: string | null;
+  status: ComplaintStatus;
+  priority: ComplaintPriority;
+  contact_id: string | null;
+  contact_name: string | null;
+  assigned_to: string | null;
+  assigned_to_name: string | null;
+  team_id: string | null;
+  team_name: string | null;
+  reported_by_name: string | null;
+  reported_by_email: string | null;
+  reported_by_phone: string | null;
+  related_type: string | null;
+  related_id: string | null;
+  tags: string[];
+  due_date: string | null;
+  resolved_at: string | null;
+  closed_at: string | null;
+  resolution_notes: string | null;
+  satisfaction_rating: number | null;
+  satisfaction_comment: string | null;
+  company_id: string | null;
+  branch_id: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface ComplaintSummary {
+  open: number;
+  in_progress: number;
+  resolved: number;
+  closed: number;
+  reopened: number;
+  avg_resolution_hours: number;
+  avg_satisfaction: number;
+}
+
+export interface ComplaintFilters {
+  q?: string;
+  status?: string;
+  priority?: string;
+  assigned_to?: string;
+  contact_id?: string;
+  archived?: string;
+}
+
+export function useInfiniteComplaints(filters: ComplaintFilters) {
+  return useInfiniteList<Complaint>(['crm', 'complaints', ...scopeKey(), filters], (page, limit) =>
+    api.get<Paged<Complaint>>(`/crm/complaints${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+
+export function useComplaint(id: string | undefined) {
+  return useQuery({ queryKey: ['crm', 'complaint', id], queryFn: () => api.get<Complaint>(`/crm/complaints/${id}`), enabled: !!id });
+}
+
+export function useComplaintSummary() {
+  return useQuery({
+    queryKey: ['crm', 'complaint-summary', ...scopeKey()],
+    queryFn: () => api.get<ComplaintSummary>('/crm/complaints/summary'),
+  });
+}
+
+export function useSaveComplaint() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: Partial<Complaint> }) =>
+      id ? api.patch<Complaint>(`/crm/complaints/${id}`, input) : api.post<Complaint>('/crm/complaints', input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useComplaintAction() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({
+    mutationFn: ({ id, action, body }: { id: string; action: 'resolve' | 'close' | 'reopen' | 'rate' | 'archive'; body?: unknown }) =>
+      action === 'archive' ? api.delete(`/crm/complaints/${id}`) : api.post(`/crm/complaints/${id}/${action}`, body ?? {}),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Reports & Dashboard ──────────────────────────────────────────────────────────────
+export interface CrmDashboard {
+  leads: { total_leads: number; open_leads: number; leads_this_month: number; converted_leads: number; conversion_rate: number };
+  deals: { open_deals: number; won_deals: number; lost_deals: number; won_this_month: number; pipeline_value: number; won_revenue_this_month: number; avg_cycle_days: number; win_rate: number };
+}
+
+export interface LeadReportData {
+  by_source: { source: string; total: number; converted: number; lost: number }[];
+  by_month: { month: string; total: number; converted: number }[];
+  by_owner: { owner: string; total: number; converted: number; lost: number }[];
+}
+
+export interface DealReportData {
+  summary: { won: number; lost: number; open: number; avg_won_size: number; avg_cycle_days: number; total_won_revenue: number };
+  lost_reasons: { reason: string; count: number }[];
+  by_month: { month: string; won: number; revenue: number }[];
+  by_competitor: { competitor: string; won: number; lost: number }[];
+}
+
+export interface RepPerformance {
+  rep: string;
+  total_deals: number;
+  won: number;
+  lost: number;
+  won_revenue: number;
+  avg_cycle_days: number;
+  activities_done: number;
+}
+
+export interface SalesVelocity {
+  open_deals: number;
+  avg_deal_size: number;
+  win_rate: number;
+  avg_cycle_days: number;
+  velocity: number;
+}
+
+export interface FunnelData {
+  leads_created: number;
+  opportunities_created: number;
+  deals_won: number;
+  won_revenue: number;
+  lead_to_opp_rate: number;
+  opp_to_won_rate: number;
+}
+
+export function useCrmDashboard() {
+  return useQuery({
+    queryKey: ['crm', 'dashboard', ...scopeKey()],
+    queryFn: () => api.get<CrmDashboard>('/crm/reports/dashboard'),
+  });
+}
+
+export function useLeadReport(filters?: { from?: string; to?: string }) {
+  return useQuery({
+    queryKey: ['crm', 'report-leads', ...scopeKey(), filters],
+    queryFn: () => api.get<LeadReportData>(`/crm/reports/leads${toQueryString(filters ?? {})}`),
+  });
+}
+
+export function useDealReport(filters?: { from?: string; to?: string; pipeline_id?: string }) {
+  return useQuery({
+    queryKey: ['crm', 'report-deals', ...scopeKey(), filters],
+    queryFn: () => api.get<DealReportData>(`/crm/reports/deals${toQueryString(filters ?? {})}`),
+  });
+}
+
+export function useRepPerformance(filters?: { from?: string; to?: string }) {
+  return useQuery({
+    queryKey: ['crm', 'report-performance', ...scopeKey(), filters],
+    queryFn: () => api.get<RepPerformance[]>(`/crm/reports/performance${toQueryString(filters ?? {})}`),
+  });
+}
+
+export function useSalesVelocity() {
+  return useQuery({
+    queryKey: ['crm', 'velocity', ...scopeKey()],
+    queryFn: () => api.get<SalesVelocity>('/crm/reports/velocity'),
+  });
+}
+
+export function useFunnelReport(filters?: { from?: string; to?: string }) {
+  return useQuery({
+    queryKey: ['crm', 'funnel', ...scopeKey(), filters],
+    queryFn: () => api.get<FunnelData>(`/crm/reports/funnel${toQueryString(filters ?? {})}`),
+  });
+}
+
+// ── Web Forms ────────────────────────────────────────────────────────────────────────
+export interface WebForm {
+  id: string;
+  name: string;
+  slug: string;
+  fields: WebFormField[];
+  campaign_tag: string | null;
+  source_id: string | null;
+  owner_id: string | null;
+  captcha: 'none' | 'turnstile';
+  redirect_url: string | null;
+  thank_you: string | null;
+  is_active: boolean;
+  company_id: string | null;
+  branch_id: string | null;
+  created_at: string;
+}
+
+export interface WebFormField {
+  name: string;
+  label: string;
+  type: 'text' | 'email' | 'phone' | 'textarea' | 'select';
+  required: boolean;
+  options?: string[];
+  map_to?: string;
+}
+
+export function useWebForms() {
+  return useQuery({
+    queryKey: ['crm', 'web-forms', ...scopeKey()],
+    queryFn: () => api.get<WebForm[]>('/crm/web-forms'),
+  });
+}
+
+export function useWebForm(id: string | undefined) {
+  return useQuery({ queryKey: ['crm', 'web-form', id], queryFn: () => api.get<WebForm>(`/crm/web-forms/${id}`), enabled: !!id });
+}
+
+export function useSaveWebForm() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: Partial<WebForm> }) =>
+      id ? api.patch<WebForm>(`/crm/web-forms/${id}`, input) : api.post<WebForm>('/crm/web-forms', input),
+    onSuccess: invalidate,
+  });
+}
+
 // ── CSV exports ───────────────────────────────────────────────────────────────────────
-export async function downloadCrmCsv(kind: 'leads' | 'opportunities', filters: Record<string, string | undefined>) {
-  const res = await fetch(`${API_BASE_URL}/crm/${kind}/export.csv${toQueryString(filters)}`, { headers: getAuthHeaders(), credentials: 'include' });
+export async function downloadCrmCsv(kind: 'leads' | 'opportunities' | 'complaints', filters: Record<string, string | undefined>) {
+  const path = kind === 'complaints' ? `/crm/complaints/export.csv` : `/crm/${kind}/export.csv`;
+  const res = await fetch(`${API_BASE_URL}${path}${toQueryString(filters)}`, { headers: getAuthHeaders(), credentials: 'include' });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Export failed (${res.status})`);
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');

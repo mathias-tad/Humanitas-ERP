@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Archive, ArrowRightLeft, Loader2, RotateCcw, ThumbsDown } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { AlertTriangle, Archive, ArrowRightLeft, Loader2, RotateCcw, ThumbsDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,7 +17,8 @@ import { CompanyBranchSelect } from '@/components/platform/CompanyBranchSelect';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
 import type { EntityFormProps } from '@/components/platform/entityRegistry';
 import {
-  LEAD_STATUS_LABEL, MANUAL_LEAD_STATUSES, useLead, useLeadAction, useSaveLead, type Lead, type LeadInput, type LeadStatus,
+  LEAD_STATUS_LABEL, MANUAL_LEAD_STATUSES, useDuplicateCheck, useLead, useLeadAction, useSaveLead,
+  type DuplicateMatch, type Lead, type LeadInput, type LeadStatus,
 } from '@/hooks/useCrm';
 import { CrmListSelect, LoseDialog, UserSelect } from './CrmCommon';
 import { ActivitiesPanel } from './ActivitiesPanel';
@@ -147,6 +148,9 @@ export function LeadForm({ mode, id, initial, onSaved, onCancel }: EntityFormPro
   const [converting, setConverting] = useState(false);
   const [losing, setLosing] = useState(false);
   const [following, setFollowing] = useState(false);
+  const [duplicates, setDuplicates] = useState<DuplicateMatch[]>([]);
+  const dupCheck = useDuplicateCheck();
+  const dupTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lead = q.data;
   useEffect(() => {
     if (mode === 'edit' && lead) {
@@ -155,6 +159,23 @@ export function LeadForm({ mode, id, initial, onSaved, onCancel }: EntityFormPro
       setBranchId(lead.branch_id ?? null);
     }
   }, [mode, lead]);
+
+  // Debounced duplicate check on phone/email/company changes (create mode only).
+  const checkDups = useCallback(() => {
+    if (mode !== 'create') return;
+    const body: { phone?: string; email?: string; company_name?: string } = {};
+    if (f.phone.trim()) body.phone = f.phone.trim();
+    if (f.email.trim()) body.email = f.email.trim();
+    if (f.company_name.trim()) body.company_name = f.company_name.trim();
+    if (!body.phone && !body.email && !body.company_name) { setDuplicates([]); return; }
+    dupCheck.mutate(body, { onSuccess: (d) => setDuplicates(d ?? []) });
+  }, [mode, f.phone, f.email, f.company_name]);
+
+  useEffect(() => {
+    clearTimeout(dupTimer.current);
+    dupTimer.current = setTimeout(checkDups, 600);
+    return () => clearTimeout(dupTimer.current);
+  }, [checkDups]);
 
   if (mode === 'edit' && q.isLoading) return <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
   if (mode === 'edit' && q.isError) return <p className="py-8 text-sm text-destructive">{errorMessage(q.error)}</p>;
@@ -211,6 +232,19 @@ export function LeadForm({ mode, id, initial, onSaved, onCancel }: EntityFormPro
           <div className="space-y-1.5"><Label htmlFor="l-source">Source</Label><CrmListSelect id="l-source" kind="sources" value={f.source_id} onChange={(v) => set('source_id', v)} placeholder="Not set" /></div>
           <div className="space-y-1.5"><Label htmlFor="l-owner">Owner</Label><UserSelect id="l-owner" value={f.owner_id} onChange={(v) => set('owner_id', v)} placeholder="Nobody yet" /></div>
         </div>
+        {mode === 'create' && duplicates.length > 0 && (
+          <div className="rounded-md border border-warning/40 bg-warning-surface px-3 py-2" role="alert">
+            <div className="mb-1 flex items-center gap-1.5 text-sm font-medium text-warning-foreground"><AlertTriangle className="h-4 w-4" /> Possible duplicates found</div>
+            <ul className="space-y-0.5 text-xs text-warning-foreground/80">
+              {duplicates.map((d) => (
+                <li key={d.id}>
+                  <button type="button" className="font-medium underline" onClick={() => drawer.open({ type: 'crm_lead', mode: 'edit', id: d.id, title: 'Lead' })}>{d.code}: {d.title}</button>
+                  {' '}<span className="text-muted-foreground">({d.reason})</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <section className="space-y-3 rounded-md border p-3" aria-label="Qualification">
           <h3 className="text-sm font-medium">Qualification</h3>
           <div className="space-y-1.5"><Label htmlFor="l-need">Need</Label><Textarea id="l-need" rows={2} value={f.need} onChange={(e) => set('need', e.target.value)} placeholder="What problem are they solving?" /></div>

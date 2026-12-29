@@ -9,6 +9,7 @@ import { ContactsService } from '../contacts/contacts.service';
 import { CrmBase, ENTITY, blankToNull, ownSql, ownsCrmRow, setClause } from './crm.base';
 import { leadStatusProblem, type LeadStatus } from './crm.rules';
 import { CrmOpportunitiesService } from './crm-opportunities.service';
+import { CrmRoutingService } from './crm-routing.service';
 import type { ConvertLeadDto, CreateLeadDto, ListLeadsQueryDto, LoseDto, UpdateLeadDto } from './dto/crm.dto';
 
 const LEAD_SQL = `
@@ -44,8 +45,15 @@ export class CrmLeadsService extends CrmBase {
     protected readonly timeline: ActivityTimelineService,
     private readonly opportunities: CrmOpportunitiesService,
     private readonly contacts: ContactsService,
+    private readonly routing: CrmRoutingService,
   ) {
     super();
+  }
+
+  /** Checks for duplicate leads by normalised phone, email or company name. Returns matches for the UI to show. */
+  async checkDuplicates(ctx: CatalogContext, lead: { phone?: string | null; mobile?: string | null; email?: string | null; company_name?: string | null }) {
+    const { conn, scope } = await this.open(ctx);
+    return this.routing.checkDuplicates(conn, scope, lead);
   }
 
   async list(ctx: CatalogContext, q: ListLeadsQueryDto) {
@@ -78,14 +86,28 @@ export class CrmLeadsService extends CrmBase {
     assertCompanyAssignable(scope, companyId);
     const branchId = dto.branch_id !== undefined ? dto.branch_id : defaultRecordBranch(scope);
     assertBranchAssignable(scope, branchId);
-    // No branch picked: the database puts the lead in its creator's branch.
-    const row = this.clean({ ...dto, owner_id: dto.owner_id === undefined ? ctx.user?.sub ?? null : dto.owner_id, company_id: companyId ?? null, ...(branchId ? { branch_id: branchId } : {}) });
+
+    // Auto-assign via routing rules when no owner is specified.
+    let ownerId: string | null = dto.owner_id === undefined ? ctx.user?.sub ?? null : dto.owner_id;
+    if (!dto.owner_id) {
+      const routed = await this.routing.routeLead(conn, scope, { source_id: dto.source_id, city: dto.city, tags: dto.tags });
+      if (routed) ownerId = routed;
+    }
+
+    // Calculate lead score (BANT).
+    const leadScore = this.routing.calculateLeadScore(dto);
+
+    const row = this.clean({ ...dto, owner_id: ownerId, company_id: companyId ?? null, ...(branchId ? { branch_id: branchId } : {}) });
     await this.checkLinks(conn, row);
     const cols = COLUMNS.filter((c) => row[c] !== undefined);
     const [created] = await conn
-      .query(`INSERT INTO crm_leads (${cols.join(', ')}, created_by, updated_by) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}, $${cols.length + 1}, $${cols.length + 1}) RETURNING id`,
-        [...cols.map((c) => row[c]), ctx.user?.sub ?? null])
+      .query(`INSERT INTO crm_leads (${cols.join(', ')}, lead_score, created_by, updated_by) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')}, $${cols.length + 1}, $${cols.length + 2}, $${cols.length + 2}) RETURNING id`,
+        [...cols.map((c) => row[c]), leadScore, ctx.user?.sub ?? null])
       .catch((e: unknown) => this.rethrow(e));
+
+    // Set SLA timers.
+    await this.routing.setSlaTimers(conn, scope, created.id).catch(() => {/* SLA is best-effort */});
+
     await this.record(ctx, ENTITY.lead, created.id, 'created', `Lead "${row.title}" created`);
     return this.get(ctx, created.id);
   }

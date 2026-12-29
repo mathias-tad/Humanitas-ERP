@@ -309,7 +309,9 @@ describe('Invoicing rules', () => {
     const withholding = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261218000001_ai_knowledge_withholding_certificates.sql'), 'utf8');
     const messages = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261229000202_ai_knowledge_customer_messages.sql'), 'utf8');
     const morBulk = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261230000110_ai_knowledge_mor_bulk_verify.sql'), 'utf8');
-    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims + eimsManual + withholding + messages + morBulk).includes(`"${p}"`))).toEqual([]);
+    const register = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20270109000103_ai_knowledge_eims_register_systems.sql'), 'utf8');
+    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims + eimsManual + withholding + messages + morBulk + register).includes(`"${p}"`))).toEqual([]);
+    expect(register.split('"mobile": [').length - 1).toBe(5);
     expect(morBulk).toContain('"mobile": [');
     expect(messages).toContain('"mobile": [');
     expect(sql.split('"mobile": [').length - 1).toBe(3);

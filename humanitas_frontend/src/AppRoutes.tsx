@@ -195,6 +195,11 @@ const QuotationTemplatePage = lazy(() => import("./pages/sales/QuotationTemplate
 const SalesReturnsPage = lazy(() => import("./pages/sales/SalesReturnsPage"));
 const SalesReturnPage = lazy(() => import("./pages/sales/SalesReturnPage"));
 const SalesSettingsPage = lazy(() => import("./pages/sales/SalesSettingsPage"));
+const SalesTaxRulesPage = lazy(() => import("./pages/sales/SalesTaxRulesPage"));
+const SalesCarriersPage = lazy(() => import("./pages/sales/SalesCarriersPage"));
+const SalesPhoneOrdersPage = lazy(() => import("./pages/sales/SalesPhoneOrdersPage"));
+const SalesExchangeRatesPage = lazy(() => import("./pages/sales/SalesExchangeRatesPage"));
+const CustomerPortalPage = lazy(() => import("./pages/sales/CustomerPortalPage"));
 const SubscriptionsPage = lazy(() => import("./pages/sales/SubscriptionsPage"));
 const SubscriptionPage = lazy(() => import("./pages/sales/SubscriptionPage"));
 const PurchaseOrdersPage = lazy(() => import("./pages/purchasing/PurchaseOrdersPage"));
@@ -224,6 +229,7 @@ const CustomerPaymentsPage = lazy(() => import("./pages/invoicing/CustomerPaymen
 const PaymentBatchPage = lazy(() => import("./pages/invoicing/PaymentBatchPage"));
 const CashTransfersPage = lazy(() => import("./pages/accounting/CashTransfersPage"));
 const EInvoicingLogPage = lazy(() => import("./pages/accounting/EInvoicingLogPage"));
+const EInvoiceRegisterPage = lazy(() => import("./pages/accounting/EInvoiceRegisterPage"));
 const PublicDocumentPage = lazy(() => import("./pages/public/PublicDocumentPage"));
 const SmsSettingsPage = lazy(() => import("./pages/settings/SmsSettingsPage"));
 const CustomerMessagesPage = lazy(() => import("./pages/settings/CustomerMessagesPage"));
@@ -238,6 +244,11 @@ const CrmOpportunitiesPage = lazy(() => import("./pages/crm/OpportunitiesPage"))
 const CrmActivitiesPage = lazy(() => import("./pages/crm/ActivitiesPage"));
 const CrmForecastPage = lazy(() => import("./pages/crm/ForecastPage"));
 const CrmSetupPage = lazy(() => import("./pages/crm/CrmSetupPage"));
+const CrmTeamsPage = lazy(() => import("./pages/crm/CrmTeamsPage"));
+const CrmComplaintsPage = lazy(() => import("./pages/crm/CrmComplaintsPage"));
+const CrmDashboardPage = lazy(() => import("./pages/crm/CrmDashboardPage"));
+const CrmReportsPage = lazy(() => import("./pages/crm/CrmReportsPage"));
+const CrmWebFormsPage = lazy(() => import("./pages/crm/CrmWebFormsPage"));
 const ContactsPage = lazy(() => import("./pages/contacts/ContactsPage"));
 const CustomersPage = lazy(() => import("./pages/contacts/ContactsPage").then((m) => ({ default: m.CustomersPage })));
 const ContactCategoriesPage = lazy(() => import("./pages/contacts/ContactCategoriesPage"));
@@ -310,6 +321,8 @@ function AppRoutes() {
       <Route path="/apply/:token" element={<Apply />} />
       {/* A customer's document from an email or SMS link: no sign-in, no layout. */}
       <Route path="/d/:tenant/:token" element={<PublicDocumentPage />} />
+      {/* Customer portal: public quote view and acceptance with digital signature. */}
+      <Route path="/portal/:tenantSlug/quote/:token" element={<Suspense fallback={<div />}><CustomerPortalPage /></Suspense>} />
 
       {/* POS terminal: full screen, outside the ERP layout (no top bar, menus or dock). */}
       <Route path="/pos" element={<ProtectedRoute><ModuleProvider><PermissionRoute module="pos" permission="create_pos_orders"><POSTerminal /></PermissionRoute></ModuleProvider></ProtectedRoute>} />
@@ -776,6 +789,11 @@ function AppRoutes() {
         <Route path="/crm/activities" element={<PermissionRoute module="crm" permission="view_crm_activities"><CrmActivitiesPage /></PermissionRoute>} />
         <Route path="/crm/forecast" element={<PermissionRoute module="crm" permission="view_crm_opportunities"><CrmForecastPage /></PermissionRoute>} />
         <Route path="/crm/setup" element={<PermissionRoute module="crm" permission="view_crm_setup"><CrmSetupPage /></PermissionRoute>} />
+        <Route path="/crm/teams" element={<PermissionRoute module="crm" permission="view_crm_teams"><CrmTeamsPage /></PermissionRoute>} />
+        <Route path="/crm/complaints" element={<PermissionRoute module="crm" permission="view_crm_complaints"><CrmComplaintsPage /></PermissionRoute>} />
+        <Route path="/crm/dashboard" element={<PermissionRoute module="crm" permission="view_crm_reports"><CrmDashboardPage /></PermissionRoute>} />
+        <Route path="/crm/reports" element={<PermissionRoute module="crm" permission="view_crm_reports"><CrmReportsPage /></PermissionRoute>} />
+        <Route path="/crm/web-forms" element={<PermissionRoute module="crm" permission="view_crm_web_forms"><CrmWebFormsPage /></PermissionRoute>} />
         <Route path="/products/*" element={<ComingSoonModulePage moduleKey="products" />} />
 
         <Route path="/inventory" element={<PermissionRoute module="inventory" permission="view_stock"><InventoryStockPage /></PermissionRoute>} />
@@ -832,6 +850,10 @@ function AppRoutes() {
         <Route path="/sales/returns" element={<PermissionRoute module="sales" permission="view_returns"><SalesReturnsPage /></PermissionRoute>} />
         <Route path="/sales/returns/:id" element={<PermissionRoute module="sales" permission="view_returns"><SalesReturnPage /></PermissionRoute>} />
         <Route path="/sales/settings" element={<PermissionRoute module="sales" permission="view_sales_settings"><SalesSettingsPage /></PermissionRoute>} />
+        <Route path="/sales/tax-rules" element={<PermissionRoute module="sales" permission="view_tax_rules"><SalesTaxRulesPage /></PermissionRoute>} />
+        <Route path="/sales/carriers" element={<PermissionRoute module="sales" permission="view_sales_carriers"><SalesCarriersPage /></PermissionRoute>} />
+        <Route path="/sales/phone-orders" element={<PermissionRoute module="sales" permission="view_phone_orders"><SalesPhoneOrdersPage /></PermissionRoute>} />
+        <Route path="/sales/exchange-rates" element={<PermissionRoute module="sales" permission="view_exchange_rates"><SalesExchangeRatesPage /></PermissionRoute>} />
         <Route path="/sales/invoices" element={<Navigate to="/invoicing/invoices" replace />} />
         <Route path="/sales/*" element={<ComingSoonModulePage moduleKey="sales" />} />
         {/* Invoicing (featureslist §4 and §39): Sales builds on it. */}
@@ -926,6 +948,7 @@ function AppRoutes() {
         <Route path="/accounting/receivables" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><ReceivablesPage /></PermissionRoute>} />
         <Route path="/accounting/cash" element={<PermissionRoute module="accounting" permission="view_accounting"><CashTransfersPage /></PermissionRoute>} />
         <Route path="/accounting/e-invoicing-log" element={<PermissionRoute module="einvoicing" permission="view_einvoicing_audit"><EInvoicingLogPage /></PermissionRoute>} />
+        <Route path="/accounting/e-invoice-register" element={<PermissionRoute module="einvoicing" permission="view_einvoice_reports"><EInvoiceRegisterPage /></PermissionRoute>} />
         <Route path="/accounting/statements/:partnerId" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><PartnerStatementPage /></PermissionRoute>} />
         <Route path="/accounting/assets" element={<PermissionRoute module="accounting" permission="view_accounting"><FixedAssetsPage /></PermissionRoute>} />
         <Route path="/accounting/assets/:id" element={<PermissionRoute module="accounting" permission="view_accounting"><FixedAssetPage /></PermissionRoute>} />

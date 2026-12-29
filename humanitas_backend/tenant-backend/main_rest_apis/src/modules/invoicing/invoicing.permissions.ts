@@ -80,6 +80,10 @@ export const EIMS_PERMISSIONS = {
   /** Ask MoR what it holds for a document's IRN and compare it with ours. */
   verify: 'verify_einvoices',
   audit: 'view_einvoicing_audit',
+  /** The e-invoice register and the daily X/Z summary per source system. */
+  reports: 'view_einvoice_reports',
+  /** Download the register (CSV/Excel). */
+  exportReports: 'export_einvoice_reports',
 } as const;
 
 /** Withholding tax certificates (B2B 3% income withholding; EIMS_REFERENCE.md §3). */

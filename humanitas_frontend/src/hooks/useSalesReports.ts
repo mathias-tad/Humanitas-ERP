@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getAuthHeaders } from '@/context/AuthContext';
 import API_BASE_URL, { api } from '@/lib/api';
 
-export type SalesReportTab = 'trends' | 'funnel' | 'aged-receivables' | 'top';
+export type SalesReportTab = 'trends' | 'funnel' | 'aged-receivables' | 'top' | 'quote-conversion' | 'order-to-delivery' | 'order-to-cash';
 export type TrendGranularity = 'day' | 'week' | 'month';
 
 export interface SalesReportFilters {
@@ -83,11 +83,44 @@ export interface SalesTopReport {
   regions: { region: string; city: string; order_count: number; revenue: number }[];
 }
 
+export interface QuoteConversionReport {
+  from: string;
+  to: string;
+  total_quotes: number;
+  confirmed_quotes: number;
+  conversion_rate: number;
+  avg_days_to_confirm: number | null;
+  by_salesperson: { salesperson_id: string; salesperson_name: string; total: number; confirmed: number; rate: number; avg_days: number | null }[];
+}
+
+export interface OrderToDeliveryReport {
+  from: string;
+  to: string;
+  total_orders: number;
+  fully_delivered: number;
+  avg_days: number | null;
+  median_days: number | null;
+  by_month: { period: string; avg_days: number; order_count: number }[];
+}
+
+export interface OrderToCashReport {
+  from: string;
+  to: string;
+  total_orders: number;
+  fully_paid: number;
+  avg_days: number | null;
+  median_days: number | null;
+  by_month: { period: string; avg_days: number; order_count: number }[];
+}
+
 export const SALES_REPORT_LABELS: Record<SalesReportTab, string> = {
   trends: 'Revenue Trends',
   funnel: 'Sales Funnel',
   'aged-receivables': 'Aged Receivables',
-  top: 'Top Customers, Products & Regions',
+  top: 'Top Performers',
+  'quote-conversion': 'Quote Conversion',
+  'order-to-delivery': 'Order to Delivery',
+  'order-to-cash': 'Order to Cash',
 };
 
 const scopeKey = () => [localStorage.getItem('active_company_id') ?? '', localStorage.getItem('active_branch_id') ?? ''];
@@ -137,6 +170,30 @@ export function useSalesTop(filters: SalesReportFilters, enabled = true) {
   return useQuery({
     queryKey: ['sales', 'reports', 'top', ...scopeKey(), filters],
     queryFn: () => api.get<SalesTopReport>(`/sales/reports/top${buildSalesReportQuery(filters)}`),
+    enabled,
+  });
+}
+
+export function useQuoteConversion(filters: SalesReportFilters, enabled = true) {
+  return useQuery({
+    queryKey: ['sales', 'reports', 'quote-conversion', ...scopeKey(), filters],
+    queryFn: () => api.get<QuoteConversionReport>(`/sales/reports/quote-conversion${buildSalesReportQuery(filters)}`),
+    enabled,
+  });
+}
+
+export function useOrderToDelivery(filters: SalesReportFilters, enabled = true) {
+  return useQuery({
+    queryKey: ['sales', 'reports', 'order-to-delivery', ...scopeKey(), filters],
+    queryFn: () => api.get<OrderToDeliveryReport>(`/sales/reports/order-to-delivery${buildSalesReportQuery(filters)}`),
+    enabled,
+  });
+}
+
+export function useOrderToCash(filters: SalesReportFilters, enabled = true) {
+  return useQuery({
+    queryKey: ['sales', 'reports', 'order-to-cash', ...scopeKey(), filters],
+    queryFn: () => api.get<OrderToCashReport>(`/sales/reports/order-to-cash${buildSalesReportQuery(filters)}`),
     enabled,
   });
 }

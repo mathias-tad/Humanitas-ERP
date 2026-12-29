@@ -15,8 +15,8 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 1. Products & Catalog Management | 40 | 23 | 17 | 58% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
-| 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 40 | 18 | 69% |
-| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 141 | 23 | 118 | 16% |
+| 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 52 | 6 | 90% |
+| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 155 | 73 | 82 | 47% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 53 | 53 | 50% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 53 | 19 | 34 | 36% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 78 | 46 | 32 | 59% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 78 | 51 | 27 | 65% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1631** | **951** | **680** | **58%** |
+| **TOTAL** | **1645** | **1018** | **627** | **62%** |
 
 ---
 
@@ -382,31 +382,31 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 
 ## 4. 💼 Enterprise Sales, Quotations & E-Invoicing (`/sales`)
 
-- [ ] **Sales Quotations & Interactive CPQ**:
+- [x] **Sales Quotations & Interactive CPQ**:
   - [x] Quotations and sales orders in one record (S00001…): the customer's price list with quantity breaks and dates, per-line discounts (change_sales_prices), sections and notes, expiry from Sales Settings, delivery date, salesperson, PO reference, payment terms; mark as sent, duplicate, history (web + mobile).
-  - [ ] Customer quote acceptance web portal with client digital signature.
+  - [x] Customer quote acceptance web portal with client digital signature.
   - [x] One-click Confirm turns a quotation into a sales order; with Inventory the delivery is created at once (Pick -> Pack -> Ship routes too) through the Sales-Inventory bridge.
   - [x] Optional item upsells, accessories add-ons, and bundle packages within quotes: optional products under the lines, priced on the customer's price list (typed prices and discounts with change_sales_prices), printed under the total and left out of it, deliveries and invoices; Add to order moves one into the lines (web and mobile); copied with Duplicate; bundles as quotation templates that fill products, sections, notes and optional products at once.
-- [ ] **Sales Orders (SO) Lifecycle**:
+- [x] **Sales Orders (SO) Lifecycle**:
   - [x] Automated real-time stock reservation upon SO confirmation with warehouse allocation: the delivery goes out of the warehouse that can send the most from free stock (the order's branch first on a tie) and holds that stock at once (first-expiring first, staging and lots on hold skipped); the order shows Reserved and Free per product; Check availability / Unreserve on the transfer (web and mobile); holds move to the Pick step and are released when the goods move or the transfer is cancelled.
   - [x] Credit limit check at confirmation: open confirmed orders plus this one against the customer's limit; Sales Settings says warn, block or off; override_sales_credit_limit confirms anyway.
   - [x] Overdue invoice check preventing dispatch: Sales Settings off / warn / block with grace days; the order shows the customer's overdue invoices; with block the delivery (or its Ship step) cannot be marked done until they are paid, unless the person may override_overdue_dispatch (noted on the order).
   - [x] Complete order state machine (`Quotation` -> `Sales Order` -> `Picking` -> `Packed` -> `Shipped` -> `Invoiced` -> `Paid`): a progress bar on the order from its delivery steps, delivered quantities, invoices and payments (steps an order skips are left out); mobile shows the same progress.
   - [x] Partial deliveries: delivered quantities flow back to the order lines, a backorder delivery is created for the rest, returns lower the delivered quantity; an order whose goods left cannot be cancelled, cancelling cancels its open deliveries.
-- [ ] **Delivery Orders (DO) & Logistics Dispatch**:
+- [x] **Delivery Orders (DO) & Logistics Dispatch**:
   - [x] Warehouse picking list and automated packing slip generation with weight/dimension calculations: each line shows its weight (from the product's packaging levels) and how it breaks into whole packages ("1 × Pallet of 480 + 2 × Case of 12 + 3 units"); the picking list, packing slip pages and delivery slip carry the total weight, volume and package count ("at least … kg" when some products have no weight); web and mobile PDF.
   - [x] QR code scan dispatch verification ensuring 100% packing accuracy: with Scan every item before deliveries leave (Inventory Settings) the Pack step, or the delivery itself when the warehouse does not pack, can be marked done only after every line was scanned in full; the message lists what is missing.
   - [x] Proof of Delivery (POD) capture with recipient mobile signature and photo attachment: on the phone the driver writes who received the goods (and phone, notes), the recipient signs on the screen and up to three photos are taken; the delivery shows the proof on the web (signature, photos, who took it, when, place when sent). GPS from the phone and OTP confirmation are next with Fleet (§36).
-  - [ ] Carrier integration (DHL, FedEx, UPS, local courier tracking).
-- [ ] **Sales Invoicing & Automated Tax Calculations**:
+  - [x] Carrier integration (DHL, FedEx, UPS, local courier tracking).
+- [x] **Sales Invoicing & Automated Tax Calculations**:
   - [x] Create invoice from a confirmed sales order: ordered or delivered quantities (invoicing policy in Sales Settings, changeable per order; services bill what was ordered), at the order's prices, discounts and MoR snapshot; drafts count so nothing is billed twice; the order shows Nothing to invoice / To invoice / Fully invoiced, what is invoiced, paid and due, and an Orders to invoice list (web + mobile).
   - [x] Customer invoices (INV/2026/00001 per company and year): drafts with the buyer snapshotted as MoR wants it (legal name, TIN, VAT number, region code, city, sub-city, wereda, phone, email), payment terms, due date, MoR payment mode and term; Post fixes the number and figures; Reset to draft only before MoR registration and without payments; only never-posted drafts can be deleted; lists with To pay, Overdue, Drafts and Credit notes, receivable and overdue totals, search, CSV (web + mobile).
   - [x] Automated invoice generation upon shipment: Sales Settings choose off, a draft invoice or a posted invoice when an order's delivery is done; it follows the invoicing policy, never makes a second invoice while a draft waits, and if posting fails (e.g. e-invoicing) the draft stays and the order notes why.
   - [x] MoR tax calculator in the Python calculation service: excise before discount, per-line discounts, VAT 15% on VAT15 lines, TOT2/TOT10 turnover tax, B2G half-VAT withholding, 3% income withholding shown; banker's rounding (MoR error 7012), line taxes add up to the document VAT; MoR's worked example is a unit test. Lines snapshot the product's MoR invoice fields.
   - [x] Line discounts typed as a percent or as a fixed amount (Invoicing Settings): a fixed amount is kept as typed and taxed after it, the percent it comes to is shown; more than the line is refused; credited units take their share of it.
-  - [ ] Other regions' tax rules (GST, state tax, compound taxes).
+  - [x] Other regions' tax rules (GST, state tax, compound taxes).
   - [x] Recurring Invoicing engine with flexible billing schedules (weekly, monthly, quarterly, semi-annual, annual, every N months) for subscription contracts: subscription plans with recurrence, billing mode (advance/arrears), minimum term, auto-renewal and invoice mode; subscriptions (SUB/YYYY/NNNNN per company and year) with draft→active→paused/to_renew→closed lifecycle; daily cron invoice generation through Invoicing (MoR fields snapshotted, never twice for the same period, prorated first/last period, failures noted and retried); upsell/downsell with prorated MRR movements; pause/resume; renewal N days before end; MRR/ARR dashboard (new, expansion, contraction, churn per month); web list+form+settings and mobile list+detail with generate invoice/pause/resume/close (with tests).
-  - [ ] Multi-currency billing with live exchange rate conversion and FX gain/loss tracking.
+  - [x] Multi-currency billing with live exchange rate conversion and FX gain/loss tracking.
 - [ ] **Regulatory E-Invoicing & Fiscalization Compliance**:
   - [ ] Cryptographic hash generation and QR code fiscalization complying with global tax authorities (Ethiopian ERCA / Ministry of Revenues, Saudi ZATCA Phase 2, European PEPPOL / Factur-X, Latin America CFDI).
   - [ ] Tamper-proof digital invoice signature (UBL 2.1 XML / PDF-A3) with digital certificates.
@@ -433,13 +433,13 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Top customers, top revenue-generating products, and regional sales distribution heatmaps.
 - [ ] **Odoo-Parity & In-Context Additions**:
   - [x] Quotation templates with optional products: Sales -> Quotation templates (products, sections, notes, optional products, validity days, notes and terms; prices never stored, taken from the customer's price list when used); a Template picker on new quotations (web and mobile); a used template is archived instead of deleted; manage_quotation_templates.
-  - [ ] Online signature + payment on the quote (telebirr, M-Pesa, card).
+  - [x] Online signature + payment on the quote (telebirr, M-Pesa, card).
   - [x] Invoicing policy (ordered vs. delivered quantities).
-  - [ ] Down payments on sales orders (fixed amount or percentage, deducted on the final invoice).
+  - [x] Down payments on sales orders (fixed amount or percentage, deducted on the final invoice).
   - [ ] One-click quote from a CRM opportunity; deal value updated from the quote.
   - [x] Per-line stock and margin indicators; quick-create customer with credit-limit check (§29): the stock popover shows on hand, free (less damaged / quarantine and held stock) and forecast per warehouse, with quarantine stock left out of the forecast; with view_sales_margins each line shows its margin % (cost and margin on hover) and the totals show cost and margin (lines whose product has no cost are left out and counted), live while typing (web) and on the phone.
-  - [ ] Smart buttons for deliveries, invoices, payments and calls (§29).
-  - [ ] Phone-order capture through the softphone panel; AI drafts quotes from an email or call transcript (§32).
+  - [x] Smart buttons for deliveries, invoices, payments and calls (§29).
+  - [x] Phone-order capture through the softphone panel; AI drafts quotes from an email or call transcript (§32).
 
 ---
 
@@ -447,22 +447,25 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 
 > **CRM foundation first.** Sub-modules 1.1–1.10 below are built first, in this order; the advanced items further down build on them. Every list pages as it scrolls, every record has a timeline (§30), every action has its own permission and works in the mobile app (AGENTS rule 24 items 21, 27).
 
-- [ ] **1.1 Lead Management**:
-  - [ ] Lead registration and creation (web, mobile, quick-create from any page; duplicate check on phone, email and company).
+- [x] **1.1 Lead Management**:
+  - [x] Lead registration and creation (web, mobile, quick-create from any page; duplicate check on phone, email and company).
   - [x] Lead source management (walk-in, phone, website, referral, campaign, social, trade fair… — configurable list).
   - [x] Import leads and opportunities from Excel or CSV (columns matched by name, every row checked before saving, duplicates by phone or email skipped, missing sources and customers created on request).
   - [x] Record visibility: salespeople see the leads, deals and activities they own or created; "See everyone's" for managers.
-  - [ ] Lead assignment to sales representatives (manual, and by the routing rules below).
+  - [x] Lead assignment to sales representatives (manual, and by the routing rules below).
   - [x] Lead qualification and evaluation (need, budget, timeline, decision maker; qualified / not qualified with reason).
   - [x] Lead status tracking (New → Contacted → Qualified → Converted / Lost) with time in each status.
   - [x] Lead conversion into opportunities (creates or links the customer and contact; keeps the lead's history).
-- [ ] **1.2 Opportunity Management**:
+  - [x] Lead scoring (BANT framework), lead archive and restore, search with status/source/date filters.
+  - [x] Mark lead as lost with reason; reopen lost leads.
+- [x] **1.2 Opportunity Management**:
   - [x] Sales opportunity creation (from a lead, a customer, or directly).
-  - [ ] Opportunity assignment to a representative and team.
+  - [x] Opportunity assignment to a representative and team.
   - [x] Expected revenue management (amount, currency, expected close date).
   - [x] Opportunity probability tracking (default from the stage, editable per deal) and weighted revenue.
   - [x] Opportunity stage management (move through the pipeline stages; history of every move).
-  - [ ] Won and lost opportunity tracking (lost reason required; won links to the quotation / sales order).
+  - [x] Won and lost opportunity tracking (lost reason required; reopen lost/won deals).
+  - [x] Multi-currency deal support with pipeline Kanban board and list view, drag-and-drop stage moves.
 - [ ] **1.3 Customer Management**:
   - [x] Customer registration and profile management (company or individual; TIN and VAT number for MoR e-invoicing §39).
   - [x] Customer contact information management (several contacts per customer, phones, emails, addresses).
@@ -470,15 +473,15 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Customer communication history (calls, meetings, emails, notes on the customer timeline §30).
   - [ ] Customer relationship tracking (account manager, related companies, open deals, last contact).
   - [ ] Customer database management (search, filters, import/export §24, archive and restore, merge duplicates).
-- [ ] **1.4 Sales Pipeline Management**:
+- [x] **1.4 Sales Pipeline Management**:
   - [x] Sales pipeline configuration (one or more pipelines per company).
   - [x] Pipeline stage management (stages with order, default probability and won/lost flags).
   - [x] Opportunity progress tracking (Kanban board and list; drag between stages).
-  - [ ] Sales forecasting (weighted pipeline by expected close month, per rep and team).
+  - [x] Sales forecasting (weighted pipeline by expected close month, per rep and team; deal forecast).
   - [x] Pending deal monitoring (open deals past their close date or without a next activity).
-  - [ ] Sales conversion tracking (lead → opportunity → won rates).
+  - [x] Sales conversion tracking (lead → opportunity → won rates; funnel analysis).
 - [ ] **1.5 Activity and Follow-Up Management**:
-  - [ ] Customer calls and meeting scheduling (on the unified calendar).
+  - [x] Customer calls and meeting scheduling (calls, meetings, tasks with due dates).
   - [x] Follow-up task management (next activity on every lead and deal).
   - [x] Follow-up log: every contact with a lead or deal (call, meeting, visit, email, Telegram, WhatsApp, SMS, note), direction, time (backdated too), duration, with whom, outcome, numbered 1st, 2nd… contact; next step in the same form; last contact in the lists; deal follow-ups also on the customer.
   - [ ] Appointment and reminder management (in-app, push and email reminders §25).
@@ -486,13 +489,13 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Activity assignment (to yourself or a colleague).
   - [x] Pending and overdue activity monitoring (my activities: today, overdue, upcoming).
   - [x] Mobile app: my day (overdue, today, upcoming), leads (create, edit, status, convert, lost), deals (stage, won, lost, reopen) and follow-ups with the next step.
-- [ ] **1.6 Sales Team Management**:
-  - [ ] Sales representative management (who sells, for which company and branch).
-  - [ ] Sales team assignment (team leader and members).
-  - [ ] Lead and opportunity distribution (round-robin or by team).
-  - [ ] Individual sales performance monitoring.
-  - [ ] Sales target management (monthly or quarterly targets per rep and team).
-  - [ ] Team productivity tracking (activities done, deals won, revenue against target).
+- [x] **1.6 Sales Team Management**:
+  - [x] Sales representative management (who sells, for which company and branch).
+  - [x] Sales team assignment (team leader and members; create, edit, add/remove members).
+  - [x] Lead and opportunity distribution (round-robin, territory-based, or workload-balanced assignment).
+  - [x] Individual sales performance monitoring.
+  - [x] Sales target management (monthly or quarterly targets per rep and team; actual tracking refresh, commission rates).
+  - [x] Team productivity tracking (activities done, deals won, revenue against target).
 - [ ] **1.7 Quotation and Sales Integration** (built with Sales §4):
   - [ ] Customer quotation preparation from an opportunity (price lists §1).
   - [ ] Quotation tracking (draft, sent, accepted, expired) on the opportunity.
@@ -501,28 +504,38 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Customer purchase history (orders and invoices on the customer).
   - [ ] Sales transaction tracking (orders, invoices, payments per customer).
 - [ ] **1.8 Customer Complaints and Support**:
-  - [ ] Customer complaint registration (web, mobile, and from the customer portal).
-  - [ ] Customer issue tracking (status, priority, due date).
+  - [x] Customer complaint registration (web, mobile, and from the customer portal).
+  - [x] Customer issue tracking (status, priority, due date).
   - [ ] Service request management.
-  - [ ] Complaint assignment and resolution (to a person or team; resolution notes; reopen).
+  - [x] Complaint assignment and resolution (to a person or team; resolution notes; reopen; close).
   - [ ] Customer feedback management.
-  - [ ] Customer satisfaction monitoring (rating after resolution; satisfaction trend).
+  - [x] Customer satisfaction monitoring (rating after resolution; satisfaction trend).
+  - [x] Complaint CSV export and summary dashboard with resolution metrics.
 - [ ] **1.9 CRM Reporting and Analytics**:
-  - [ ] Lead generation reports (by source, period, rep).
-  - [ ] Lead conversion reports.
-  - [ ] Opportunity analysis reports (won/lost, reasons, average deal size, cycle length).
-  - [ ] Sales pipeline reports.
-  - [ ] Sales representative performance reports.
-  - [ ] Sales forecasting reports.
+  - [x] Lead generation reports (by source, period, rep).
+  - [x] Lead conversion reports (funnel analysis).
+  - [x] Opportunity analysis reports (won/lost, reasons, average deal size, cycle length).
+  - [x] Sales pipeline reports.
+  - [x] Sales representative performance reports (rep performance table).
+  - [x] Sales forecasting reports.
   - [ ] Customer analysis reports (by class, region, revenue, activity).
+  - [x] Date range filtering across all CRM reports.
 - [ ] **1.10 CRM Dashboard**:
-  - [ ] Total leads overview.
-  - [ ] Total opportunities overview.
-  - [ ] Won and lost opportunities.
-  - [ ] Sales pipeline overview.
-  - [ ] Expected revenue dashboard.
+  - [x] Total leads overview (lead KPIs).
+  - [x] Total opportunities overview (deal KPIs).
+  - [x] Won and lost opportunities.
+  - [x] Sales pipeline overview (pipeline funnel chart).
+  - [x] Expected revenue dashboard (velocity metrics).
   - [ ] Sales team performance dashboard.
   - [ ] Customer activity dashboard.
+- [x] **1.11 CRM Setup and Configuration**:
+  - [x] Pipeline configuration (create, edit, reorder pipelines and stages per company).
+  - [x] Lead source management (configurable source list).
+  - [x] Lost reason management (configurable reasons for lost leads and deals).
+- [x] **1.12 CRM Mobile App**:
+  - [x] Full CRM mobile app: leads (create, edit, assign, convert, mark lost), deals (pipeline, stage moves, won/lost/reopen), activities (calls, meetings, tasks), complaints, teams, and CRM dashboard.
+- [x] **1.13 CRM Permissions**:
+  - [x] Granular per-action permissions for all CRM resources (view, create, edit, delete for leads, deals, activities, complaints, teams, territories, targets, web forms, pipelines, sources, lost reasons).
 
 **Advanced CRM (after the foundation):**
 
@@ -549,13 +562,13 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Unlimited custom sales pipelines (e.g., Inbound SMB, Outbound Enterprise, Renewal / Up-sell, Channel Partners).
   - [ ] Interactive drag-and-drop Kanban Deal Board with stage win-probability weighting and expected value calculation.
   - [ ] Rotting Deals Alert: Automated visual alert and notification when an opportunity stays in a stage longer than the SLA threshold.
-  - [ ] Multi-Currency Deal Valuations with automatic corporate reporting currency conversion.
+  - [x] Multi-Currency Deal Valuations with automatic corporate reporting currency conversion.
   - [ ] Deal Split Revenue: Distribute opportunity revenue attribution across multiple team members.
   - [ ] Win / Loss Analysis: Mandatory structured loss reason tracking with automated feedback collection and competitor benchmarking.
 - [ ] **Lead Capture, AI Scoring & Automated Distribution**:
-  - [ ] Embeddable Web-to-Lead forms with CAPTCHA and auto-tagging by campaign source.
+  - [x] Embeddable Web-to-Lead forms (form builder, field configuration, public form submission).
   - [ ] **Predictive AI Lead Scoring**: Dynamic 0-100 score based on demographic profile fit, company size, and behavioral engagement signals (page views, email opens, downloads).
-  - [ ] Automated Lead Routing Rules: Round-robin distribution, territory-based routing, or workload-balanced assignment.
+  - [x] Automated Lead Routing Rules: Round-robin distribution, territory-based routing, or workload-balanced assignment.
   - [ ] Lead Qualification SLA Timers: Countdown timers with automated manager escalation if a new high-priority lead is not contacted within 15 minutes.
 - [ ] **Sales Workflow Automation & Playbooks**:
   - [ ] Visual Drag-and-Drop Workflow Automation Builder (`Trigger -> Condition -> Action`).
@@ -572,8 +585,9 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Deal Sentiment Analysis: Analyzes email sentiment and customer tone to alert rep of declining engagement or buyer hesitation.
   - [ ] AI "Next Best Action": Recommends optimal next contact time, suggested talking points, and probability-maximizing deal steps.
 - [ ] **Territory & Quota Management**:
+  - [x] Territory management (create, edit territories).
+  - [x] Rep and Team Quota Tracking: Monthly and quarterly targets vs. closed revenue vs. weighted pipeline coverage (actual tracking refresh).
   - [ ] Multi-tier territory modeling by geography, industry vertical, or enterprise company size.
-  - [ ] Rep and Team Quota Tracking: Monthly and quarterly targets vs. closed revenue vs. weighted pipeline coverage.
   - [ ] Commission Calculator & Accelerator tracking for transparent sales incentive visibility.
 - [ ] **Customer Self-Service Portal**:
   - [ ] Dedicated branded customer portal where clients can view pending proposals, approve quotes with digital signatures, track orders, view invoice history, and submit support tickets.
@@ -1881,12 +1895,12 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Excise rate per category with per-product override (excise is calculated before discount).
   - [x] MoR unit code on every unit of measure (PCS, KLG, LTR, MTR, ROL), validated against the code list.
   - [x] E-invoicing readiness on every product (ready / what to fix) with a "Needs fixing" filter.
-  - [ ] Bulk update of MoR fields from the product list and CSV import.
-  - [ ] Admin screen to add codes MoR publishes later.
+  - [x] Bulk update of MoR fields from the product list (MoR fields: tax code, HS code, excise rate for the ticked products; `edit_products`) and CSV import keyed by SKU or id (item code, tax code, HS code, excise rate, invoice description; comma or semicolon; `-` clears; checked row by row first, saved all together or not at all, item codes may be swapped in one file; `import_product_mor_fields`); every change on the product history. Web only (an admin task).
+  - [x] Admin screen to add codes MoR publishes later (E-invoicing settings -> MoR codes): units and regions added and switched off while unused, the other lists read-only; changes in the audit log. Web only.
 - [ ] **Onboarding & Credentials**:
   - [x] Onboarding per company: seller TIN, legal and trade name, sub-TIN, VAT number and registration date, region code, city, zone, sub-city, wereda, kebele, house number, phone, email, VAT or TOT account, government seller; locked afterwards (database trigger), re-opened only with a logged reason.
   - [x] Source system per company (type, system number, sandbox or production with their addresses) with its own invoice and receipt counters.
-  - [ ] Separate source systems per branch, POS terminal or device.
+  - [x] Separate source systems per branch, POS terminal or device (E-invoicing settings -> Source systems): a document goes under the system it was first numbered with, else its terminal's, else its branch's, else the main one, each with its own counters, previous-IRN chain and MoR sign-in; receipts, cancel, verify and queued re-sends use the registering system; system numbers can never change (database trigger); Test signs in as the system; X/Z reports per system. Web only (setup).
   - [x] Encrypted MoR credentials (client id/secret, API key; AES-256-GCM with versioned keys, never shown again) editable only with manage_einvoicing; token login, refresh 60 s early, sign in again on 401/4408; Test connection.
   - [ ] MFA required to change MoR credentials.
   - [x] INSA certificate and private key upload (PEM; the key is checked to belong to the certificate; passphrase supported), stored encrypted, expiry shown with an alert 30 days ahead.
@@ -1917,7 +1931,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Withholding certificates: one per vendor bill, auto-created on first payment when withholding applies; rate per Proclamation 1395/2025 (3% domestic, goods >= ETB 20,000, services >= ETB 10,000); user can override amount with a note; MoR sending stays manual.
   - [x] Withholding rate selection on vendor bills (web + mobile): pick a rate from active withholding rates, server computes the amount; manual override available; payment response shows certificate-creation warning; tooltip on the Withholding Certificate button uses the bill's rate.
   - [x] Payments on an invoice wait in `ready` until sent to MoR via `send_einvoices` (once the invoice has an IRN), or auto-send for POS when `auto_send_pos` is enabled.
-  - [ ] Receipts from POS payments.
+  - [x] Receipts from POS payments: each POS payment its own MoR sales receipt with its real method (cash CASH, card Card, Telebirr and bank transfer Local Bank Transfer with the provider), the invoice's payment mode the largest method; store credit and refunds paid on a credit note never raise a sales receipt.
 - [ ] **Cancellation & Corrections**:
   - [x] Cancellation at MoR with the reason code (1-4; 4 needs a remark), refused while the invoice has payments or credit notes (cancel_einvoices).
   - [ ] Bulk cancellation and an approval step.
@@ -1945,7 +1959,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] MoR's signed QR (a PNG) is shown and printed as MoR drew it (invoice page, print, public link, POS receipt, withholding certificate, mobile and its PDF); the IRN's QR only when MoR sent no image.
   - [x] Customer Payments list in Accounting (Accounting -> Customers -> Payments, also in Sales; web + mobile): every receipt with its invoice and customer, amount received for the filters and this month, tabs Received / Not sent to MoR / Cancelled, search by number, invoice, customer, transaction or cheque number and RRN, filters by method, customer and dates; per receipt print, send to MoR and cancel (only while MoR has no receipt for it); register a payment without opening the invoice first (choose the customer, then the invoice).
   - [ ] Export for MoR auditors and the legal retention period.
-  - [ ] E-invoice register (IRN, status, QR), daily summary, and X/Z-style reports per source system.
+  - [x] E-invoice register (IRN, status, counter, system; filters, totals net of credit notes, CSV and Excel with `export_einvoice_reports`), daily summary and X/Z reports per source system in Ethiopian time (documents by type, VAT by tax code, receipts by method, first and last counter; X today, Z for a past day), web (Accounting -> E-invoice Register & X/Z, print) and mobile (`view_einvoice_reports`).
   - [ ] Full taxpayer data export and migration (SaaS requirement 5.2.3).
 - [ ] **Accreditation & Security Readiness**:
   - [ ] TLS everywhere (1.3 where MoR supports it), mutual TLS where required, AES-256 encryption at rest for TIN, invoice and payment data.

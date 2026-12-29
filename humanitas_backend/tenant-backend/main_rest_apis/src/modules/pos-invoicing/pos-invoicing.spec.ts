@@ -3,7 +3,8 @@ import type { DatabaseService } from '../database/database.service';
 import type { InvoicesService } from '../invoicing/invoices.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import type { HookConnection, HookEvents } from '../../common/modules/module-hooks.service';
-import { PosInvoicingBridgeService } from './pos-invoicing.service';
+import { POS_PAYMENT_TO_INVOICING, PosInvoicingBridgeService, posInvoicePaymentMode } from './pos-invoicing.service';
+import { PAYMENT_MODES } from '../invoicing/invoicing.rules';
 
 type Route = [RegExp, (params: unknown[]) => unknown];
 
@@ -116,8 +117,20 @@ describe('PosInvoicingBridgeService', () => {
     await bridge.onPaid(payload);
 
     expect(invoicesService.registerPayment).toHaveBeenCalledTimes(2);
-    expect((invoicesService.registerPayment as jest.Mock).mock.calls[0][2].payment_mode).toBe('CARD');
+    // 'CARD' was not an Invoicing payment mode, so MoR got the card payment as CASH.
+    expect((invoicesService.registerPayment as jest.Mock).mock.calls[0][2].payment_mode).toBe('Card');
     expect((invoicesService.registerPayment as jest.Mock).mock.calls[1][2].payment_mode).toBe('Telebirr');
+    // The invoice's payment mode (MoR PaymentDetails.Mode) is the method that paid most.
+    expect((invoicesService.createFromSource as jest.Mock).mock.calls[0][1].payment_mode).toBe('Telebirr');
+  });
+
+  it('maps every POS method to an Invoicing payment mode MoR knows', () => {
+    for (const mode of Object.values(POS_PAYMENT_TO_INVOICING)) expect(PAYMENT_MODES).toContain(mode);
+    expect(POS_PAYMENT_TO_INVOICING.bank_transfer).toBe('Local Bank Transfer');
+    expect(POS_PAYMENT_TO_INVOICING.other).toBe('CASH');
+    expect(posInvoicePaymentMode([{ type: 'cash', amount: 10 }, { type: 'card', amount: 90 }])).toBe('Card');
+    expect(posInvoicePaymentMode([{ type: 'customer_account', amount: 100 }])).toBe('CASH');
+    expect(posInvoicePaymentMode([])).toBe('CASH');
   });
 
   it('customer_account maps to Store Credit (no MoR receipt)', async () => {

@@ -80,6 +80,13 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<string, string> = {
   manufacturing_quality_failed:     'Quality Check Failed',
   manufacturing_material_shortage:  'Material Shortage Alert',
   manufacturing_work_order_assigned: 'Work Order Assigned',
+  crm_lead_assigned:                 'CRM Lead Assigned',
+  crm_lead_converted:                'CRM Lead Converted',
+  crm_deal_stage_changed:            'CRM Deal Stage Changed',
+  crm_deal_won:                      'CRM Deal Won',
+  crm_activity_reminder:             'CRM Activity Reminder',
+  crm_complaint_assigned:            'CRM Complaint Assigned',
+  crm_complaint_resolved:            'CRM Complaint Resolved',
 };
 
 export const NOTIFICATION_CATEGORY_DESCRIPTIONS: Record<string, string> = {
@@ -137,6 +144,13 @@ export const NOTIFICATION_CATEGORY_DESCRIPTIONS: Record<string, string> = {
   manufacturing_quality_failed:     'When a quality check on a manufacturing order fails inspection',
   manufacturing_material_shortage:  'When raw materials are insufficient to fulfil a confirmed manufacturing order',
   manufacturing_work_order_assigned: 'When a work order at a work center is assigned to you',
+  crm_lead_assigned:                 'When a CRM lead is assigned to you or your team',
+  crm_lead_converted:                'When a CRM lead is converted into a contact or opportunity',
+  crm_deal_stage_changed:            'When a CRM deal moves to a different pipeline stage',
+  crm_deal_won:                      'When a CRM deal is marked as won',
+  crm_activity_reminder:             'Reminder when a scheduled CRM activity is due',
+  crm_complaint_assigned:            'When a CRM complaint is assigned to you',
+  crm_complaint_resolved:            'When a CRM complaint you filed or manage is resolved',
 };
 
 export const CATEGORY_GROUPS: Record<string, string[]> = {
@@ -151,6 +165,7 @@ export const CATEGORY_GROUPS: Record<string, string[]> = {
     'attendance_missed_clock_in_alarm', 'attendance_clock_out_reminder',
     'attendance_vet_shift_reminder', 'attendance_day_close_warning',
     'attendance_correction_status',
+    'crm_activity_reminder',
   ],
   'Approvals & Management': [
     'leave_approval_requests', 'expense_approval_requests',
@@ -165,6 +180,9 @@ export const CATEGORY_GROUPS: Record<string, string[]> = {
     'manufacturing_order_ready', 'manufacturing_order_completed',
     'manufacturing_quality_failed', 'manufacturing_material_shortage',
     'manufacturing_work_order_assigned',
+    'crm_lead_assigned', 'crm_lead_converted',
+    'crm_deal_stage_changed', 'crm_deal_won',
+    'crm_complaint_assigned', 'crm_complaint_resolved',
   ],
   'Admin & System': [
     'payroll_run_completed', 'device_offline_alert',
@@ -205,6 +223,15 @@ export const NOTIFICATION_CATEGORY_PERMISSION_MAP: Record<string, string | null>
   pms_sprint_completed:            'view_sprints',
   pms_milestone_due:               'view_projects',
   pms_project_status_update:       'view_projects',
+
+  // CRM
+  crm_lead_assigned:       'view_crm_leads',
+  crm_lead_converted:      'view_crm_leads',
+  crm_deal_stage_changed:  'view_crm_opportunities',
+  crm_deal_won:            'view_crm_opportunities',
+  crm_activity_reminder:   'view_crm_activities',
+  crm_complaint_assigned:  'view_crm_complaints',
+  crm_complaint_resolved:  'view_crm_complaints',
 
   // Admin level
   payroll_run_completed:   'run_payroll',
@@ -258,6 +285,15 @@ export const NOTIFICATION_CATEGORY_MODULE_MAP: Record<string, string> = {
   pms_sprint_completed:      'pms',
   pms_milestone_due:         'pms',
   pms_project_status_update: 'pms',
+
+  // CRM
+  crm_lead_assigned:       'crm',
+  crm_lead_converted:      'crm',
+  crm_deal_stage_changed:  'crm',
+  crm_deal_won:            'crm',
+  crm_activity_reminder:   'crm',
+  crm_complaint_assigned:  'crm',
+  crm_complaint_resolved:  'crm',
 };
 
 async function fetcher<T>(url: string): Promise<T> {

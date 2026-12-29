@@ -288,6 +288,33 @@ export function templateToOrder(lines: TemplateLine[]): {
   return out;
 }
 
+// ── Down payments (featureslist §4 Odoo-parity) ─────────────────────────────────
+
+export interface DownPaymentInput {
+  dp_type: 'fixed' | 'percentage';
+  dp_value: number;
+  order_total: number;
+}
+
+/** The down payment amount for the invoice, or null with a reason. */
+export function downPaymentAmount(input: DownPaymentInput): { amount: number } | { error: string } {
+  const { dp_type, dp_value, order_total } = input;
+  if (dp_value <= 0) return { error: 'The down payment amount must be more than zero' };
+  if (dp_type === 'percentage') {
+    if (dp_value > 100) return { error: 'A percentage down payment is at most 100%' };
+    const amount = r2((order_total * dp_value) / 100);
+    if (amount <= 0) return { error: 'The down payment comes to zero on this order' };
+    return { amount };
+  }
+  if (dp_value > order_total) return { error: `The down payment (${r2(dp_value)}) is more than the order total (${r2(order_total)})` };
+  return { amount: r2(dp_value) };
+}
+
+/** What to deduct on the final invoice: total of down payment invoices that are posted and not cancelled. */
+export function downPaymentDeduction(downPayments: { dp_amount: number; invoice_state: string }[]): number {
+  return r2(downPayments.filter((dp) => dp.invoice_state === 'posted').reduce((s, dp) => s + Number(dp.dp_amount), 0));
+}
+
 /** A template's lines: products need a product, sections and notes a text; at most 200. */
 export function templateLinesProblem(lines: Partial<TemplateLine>[]): string | null {
   if (lines.length > 200) return 'A template has at most 200 lines';

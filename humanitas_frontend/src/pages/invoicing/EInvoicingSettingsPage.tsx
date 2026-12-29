@@ -15,6 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/context/AuthContext';
 import { EimsCertificatesPanel } from '@/components/invoicing/EimsCertificatesPanel';
+import { EimsCodesPanel } from '@/components/invoicing/EimsCodesPanel';
+import { EimsSystemsPanel } from '@/components/invoicing/EimsSystemsPanel';
 import { PemFileInput } from '@/components/invoicing/PemFileInput';
 import { errorMessage } from '@/lib/errors';
 import { money } from '@/lib/printFormat';
@@ -111,6 +113,8 @@ export default function EInvoicingSettingsPage() {
           <TabsTrigger value="connection">Connection</TabsTrigger>
           <TabsTrigger value="certificates">Certificates{s.certificate_expired ? ' (expired)' : s.certificate_expiring ? ' (expiring)' : ''}</TabsTrigger>
           <TabsTrigger value="queue">Queue{queue.data ? ` (${queue.data.counts.queued + queue.data.counts.failed})` : ''}</TabsTrigger>
+          <TabsTrigger value="systems">Source systems</TabsTrigger>
+          <TabsTrigger value="codes">MoR codes</TabsTrigger>
           {hasPermission('view_einvoicing_audit') && <TabsTrigger value="log">Exchange log</TabsTrigger>}
         </TabsList>
 
@@ -279,6 +283,14 @@ export default function EInvoicingSettingsPage() {
               <Button variant="ghost" size="sm" onClick={() => { void queue.refetch(); }}><RefreshCw className="mr-1 h-4 w-4" /> Refresh</Button>
             </>
           )}
+        </TabsContent>
+
+        <TabsContent value="systems" className="pt-3">
+          <EimsSystemsPanel />
+        </TabsContent>
+
+        <TabsContent value="codes" className="pt-3">
+          <EimsCodesPanel />
         </TabsContent>
 
         <TabsContent value="log" className="space-y-2 pt-3">

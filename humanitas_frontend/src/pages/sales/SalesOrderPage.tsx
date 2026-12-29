@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Check, Copy, Heading, ListPlus, Loader2, Lock, LockOpen, Plus, Printer, RotateCcw, Save, Send, StickyNote, Trash2, Undo2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Banknote, Check, ClipboardCopy, Copy, CreditCard, ExternalLink, FileText, Heading, ListPlus, Loader2, Lock, LockOpen, Package, Plus, Printer, Receipt, RotateCcw, Save, Send, Share2, StickyNote, Trash2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,9 +25,10 @@ import { OrderStateBadge } from './SalesOrdersPage';
 import {
   INVOICE_POLICY_LABELS, ORDER_STATE_LABELS, PROGRESS_LABELS, TRANSACTION_TYPES, TRANSACTION_TYPE_LABELS, deliveredText, isQuotation, money, orderActions, orderProgress,
   previewOrder, toLineInputs, useDeleteOrder, useOrder, useOrderAction, useOrderDeliveries, useOrderPaymentSummary, useSaveOrder,
-  fetchQuotationTemplate, marginText, optionAmount, toOptionInputs, useQuotationTemplates,
+  fetchQuotationTemplate, marginText, optionAmount, toOptionInputs, useQuotationTemplates, useCreateDownPayment,
+  useGeneratePortalLink, usePortalTokens,
   type InvoicePolicy, type OrderAction, type OrderDetail, type OrderLine, type OrderMargin, type OrderOption, type OrderState, type OrderTotals,
-  type QuotationTemplate, type TransactionType,
+  type QuotationTemplate, type SmartButtons, type TransactionType,
 } from '@/hooks/useSales';
 import { DateInput } from '@/components/ui/date-input';
 
@@ -110,6 +111,14 @@ export default function SalesOrderPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [overrideOpen, setOverrideOpen] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [dpOpen, setDpOpen] = useState(false);
+  const [dpType, setDpType] = useState<'fixed' | 'percentage'>('percentage');
+  const [dpValue, setDpValue] = useState('');
+  const createDp = useCreateDownPayment();
+  const [portalOpen, setPortalOpen] = useState(false);
+  const [portalDays, setPortalDays] = useState('30');
+  const generatePortal = useGeneratePortalLink();
+  const portalTokens = usePortalTokens(isNew ? undefined : id);
 
   // Load the saved order into the form (again after every save or action).
   useEffect(() => {
@@ -291,7 +300,10 @@ export default function SalesOrderPage() {
             <Link to={state === 'sale' || state === 'done' ? '/sales/orders' : '/sales/quotations'}><ArrowLeft className="h-4 w-4" /></Link>
           </Button>
           <div>
-            <h1 className="text-xl font-semibold">{isNew ? 'New quotation' : o?.name}</h1>
+            <h1 className="text-xl font-semibold">
+              {isNew ? 'New quotation' : o?.name}
+              {o && (o.revision ?? 0) > 0 && <Badge variant="outline" className="ml-2 align-middle text-xs">Rev. {o.revision}</Badge>}
+            </h1>
             <p className="text-xs text-muted-foreground">{isNew ? 'Pick the customer, then add products' : `${o?.customer_name} · ${ORDER_STATE_LABELS[state]}`}</p>
           </div>
         </div>
@@ -338,10 +350,22 @@ export default function SalesOrderPage() {
             <Link to={`/sales/returns?sale_order_id=${o.id}&customer_id=${o.customer_id}`}><RotateCcw className="mr-1 h-4 w-4" /> Returns</Link>
           </Button>
         )}
+        {o && confirmed && hasPermission('create_invoices') && (
+          <Button variant="outline" onClick={() => { setDpOpen(true); setDpType('percentage'); setDpValue(''); }} disabled={busy}>
+            <Banknote className="mr-1 h-4 w-4" /> Down payment
+          </Button>
+        )}
+        {o && isQuotation(state) && hasPermission('generate_portal_link') && (
+          <Button variant="outline" onClick={() => { setPortalOpen(true); setPortalDays('30'); }} disabled={busy}>
+            <Share2 className="mr-1 h-4 w-4" /> Portal link
+          </Button>
+        )}
         {o && (state === 'draft' || state === 'cancel') && !o.confirmed_at && hasPermission('delete_sales_orders') && (
           <Button variant="ghost" className="text-destructive" onClick={() => setDeleteOpen(true)} disabled={busy}><Trash2 className="mr-1 h-4 w-4" /> Delete</Button>
         )}
       </div>
+
+      {o && confirmed && o.smart_buttons && <SmartButtonsBar buttons={o.smart_buttons} orderId={o.id} customerId={o.customer_id} currency={currency} />}
 
       {stale && (
         <div className="flex items-center gap-2 rounded-md border border-warning bg-warning-surface px-3 py-2 text-sm text-warning-foreground">
@@ -692,6 +716,119 @@ export default function SalesOrderPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={dpOpen} onOpenChange={setDpOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Register a down payment</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Type</Label>
+              <Select value={dpType} onValueChange={(v) => setDpType(v as 'fixed' | 'percentage')}>
+                <SelectTrigger aria-label="Down payment type"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="percentage">Percentage of the order total</SelectItem>
+                  <SelectItem value="fixed">Fixed amount</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="dp-value">{dpType === 'percentage' ? 'Percentage (%)' : `Amount (${currency})`}</Label>
+              <Input id="dp-value" type="number" min={0} max={dpType === 'percentage' ? 100 : undefined} step="0.01" value={dpValue}
+                onChange={(e) => setDpValue(e.target.value)} placeholder={dpType === 'percentage' ? 'e.g. 30' : 'e.g. 5000'} />
+            </div>
+            {dpType === 'percentage' && o && dpValue && Number(dpValue) > 0 && (
+              <p className="text-xs text-muted-foreground">
+                ≈ {money(String(Math.round(Number(o.amount_total) * Number(dpValue) / 100 * 100) / 100), currency)} of {money(o.amount_total, currency)}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDpOpen(false)}>Cancel</Button>
+            <Button disabled={!dpValue || Number(dpValue) <= 0 || createDp.isPending} onClick={() => {
+              if (!o) return;
+              createDp.mutateAsync({ orderId: o.id, dp_type: dpType, dp_value: Number(dpValue) })
+                .then((res) => { toast.success(`Down payment invoice ${res.invoice_name} created`); setDpOpen(false); })
+                .catch((e) => toast.error(errorMessage(e)));
+            }}>
+              {createDp.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Banknote className="mr-1 h-4 w-4" />}
+              Create down payment invoice
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={portalOpen} onOpenChange={setPortalOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>Generate customer portal link</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Create a secure link for the customer to view and accept this quotation online, with an optional digital signature.
+            </p>
+            <div className="space-y-1.5">
+              <Label htmlFor="portal-days">Link expires in (days)</Label>
+              <Input id="portal-days" type="number" min={1} max={90} value={portalDays} onChange={(e) => setPortalDays(e.target.value)} />
+            </div>
+            {(portalTokens.data ?? []).length > 0 && (
+              <div className="space-y-2">
+                <Label className="text-xs text-muted-foreground">Existing links</Label>
+                <div className="max-h-32 overflow-y-auto space-y-1">
+                  {(portalTokens.data ?? []).map((t) => (
+                    <div key={t.id} className="flex items-center gap-2 text-xs rounded border px-2 py-1">
+                      <span className={`${t.used_at ? 'text-success-foreground' : new Date(t.expires_at) < new Date() ? 'text-destructive' : 'text-muted-foreground'}`}>
+                        {t.used_at ? `Accepted by ${t.signer_name}` : new Date(t.expires_at) < new Date() ? 'Expired' : `Expires ${new Date(t.expires_at).toLocaleDateString()}`}
+                      </span>
+                      {t.portal_url && !t.used_at && new Date(t.expires_at) > new Date() && (
+                        <Button variant="ghost" size="icon-sm" aria-label="Copy portal link" onClick={() => {
+                          void navigator.clipboard.writeText(t.portal_url!);
+                          toast.success('Link copied');
+                        }}><ClipboardCopy className="h-3 w-3" /></Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPortalOpen(false)}>Close</Button>
+            <Button disabled={!portalDays || Number(portalDays) < 1 || generatePortal.isPending} onClick={() => {
+              if (!o) return;
+              generatePortal.mutateAsync({ orderId: o.id, expiry_days: Number(portalDays) })
+                .then((t) => {
+                  if (t.portal_url) void navigator.clipboard.writeText(t.portal_url);
+                  toast.success(t.portal_url ? 'Portal link created and copied' : 'Portal link created');
+                  setPortalOpen(false);
+                })
+                .catch((e) => toast.error(errorMessage(e)));
+            }}>
+              {generatePortal.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-1 h-4 w-4" />}
+              Generate link
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function SmartButtonsBar({ buttons, orderId, customerId }: { buttons: SmartButtons; orderId: string; customerId: string; currency: string }) {
+  const { hasPermission } = useAuth();
+  const items: { icon: React.ReactNode; label: string; count: number; to: string; perm: string }[] = [
+    { icon: <Package className="h-4 w-4" />, label: 'Deliveries', count: buttons.deliveries, to: `/inventory/transfers?sale_order_id=${orderId}`, perm: 'view_inventory_transfers' },
+    { icon: <FileText className="h-4 w-4" />, label: 'Invoices', count: buttons.invoices, to: `/invoicing/invoices?sale_order_id=${orderId}`, perm: 'view_invoices' },
+    { icon: <Receipt className="h-4 w-4" />, label: 'Credit notes', count: buttons.credit_notes, to: `/invoicing/credit-notes?sale_order_id=${orderId}`, perm: 'view_invoices' },
+    { icon: <CreditCard className="h-4 w-4" />, label: 'Payments', count: buttons.payments, to: `/invoicing/payments?customer_id=${customerId}&sale_order_id=${orderId}`, perm: 'view_payments' },
+    { icon: <Banknote className="h-4 w-4" />, label: 'Down payments', count: buttons.down_payments, to: `/invoicing/invoices?sale_order_id=${orderId}&is_downpayment=1`, perm: 'view_invoices' },
+  ];
+  const visible = items.filter((i) => i.count > 0 && hasPermission(i.perm));
+  if (!visible.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {visible.map((i) => (
+        <Link key={i.label} to={i.to} className="flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm hover:bg-muted transition-colors">
+          {i.icon} <span className="font-medium">{i.count}</span> <span className="text-muted-foreground">{i.label}</span>
+        </Link>
+      ))}
     </div>
   );
 }

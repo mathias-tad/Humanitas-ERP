@@ -124,6 +124,11 @@ export class MorClient {
     this.tokens.delete(key);
   }
 
+  /** Drop every token whose key starts with `prefix` (all source systems of a company). */
+  forgetStartingWith(prefix: string): void {
+    for (const k of [...this.tokens.keys()]) if (k.startsWith(prefix)) this.tokens.delete(k);
+  }
+
   private async send(c: MorConnection, path: string, body: unknown, token?: string): Promise<MorResponse> {
     const started = Date.now();
     try {

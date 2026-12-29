@@ -225,6 +225,25 @@ export class OrderInvoiceLineDto {
 export class CreateOrderInvoiceDto {
   @IsOptional() @ValidateNested({ each: true }) @Type(() => OrderInvoiceLineDto) @ArrayMaxSize(999)
   lines?: OrderInvoiceLineDto[];
+
+  /** When true, deduct already-paid down payments as negative lines on this invoice. */
+  @IsOptional() @IsBoolean()
+  deduct_down_payments?: boolean;
+}
+
+/** Create a down payment invoice for a confirmed order. */
+export class CreateDownPaymentDto {
+  /** 'fixed' = an exact amount; 'percentage' = a share of the order total. */
+  @IsIn(['fixed', 'percentage'])
+  dp_type!: 'fixed' | 'percentage';
+
+  /** The fixed amount (in the order's currency) or the percentage (0–100). */
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 4 }) @Min(0.01) @Max(999_999_999_999)
+  dp_value!: number;
+
+  /** A product that represents the down payment on the invoice line (optional). */
+  @IsOptional() @IsUUID()
+  product_id?: string;
 }
 
 export class TemplateLineDto {

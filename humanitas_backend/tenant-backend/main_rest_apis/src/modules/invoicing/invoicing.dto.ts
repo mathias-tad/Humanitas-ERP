@@ -269,6 +269,8 @@ export interface DraftFromSource {
   source_model: string;
   source_id: string;
   origin: string;
+  /** How it is paid (one of PAYMENT_MODES; MoR PaymentDetails.Mode); the invoicing default when absent. */
+  payment_mode?: string | null;
   /** Lines with their stored figures source (snapshot taken from the source document's lines). */
   lines: {
     display_type: 'section' | 'note' | null;

@@ -50,6 +50,24 @@ export class SalesReportsController {
     return this.reports.top(catalogContext(req), q);
   }
 
+  @Get('quote-conversion')
+  @RequirePermissions(P.view)
+  quoteConversion(@Request() req: AuthenticatedRequest, @Query() q: SalesReportQuery) {
+    return this.reports.quoteConversionRate(catalogContext(req), q);
+  }
+
+  @Get('order-to-delivery')
+  @RequirePermissions(P.view)
+  orderToDelivery(@Request() req: AuthenticatedRequest, @Query() q: SalesReportQuery) {
+    return this.reports.orderToDeliveryTime(catalogContext(req), q);
+  }
+
+  @Get('order-to-cash')
+  @RequirePermissions(P.view)
+  orderToCash(@Request() req: AuthenticatedRequest, @Query() q: SalesReportQuery) {
+    return this.reports.orderToCashTime(catalogContext(req), q);
+  }
+
   @Get(':kind/export.csv')
   @RequirePermissions(P.export)
   @Header('Content-Type', 'text/csv; charset=utf-8')

@@ -70,6 +70,10 @@ const SCOPE_MIGRATIONS = [
   '20261227000201_cash_transfers_scope.sql',
   // Humanitas-ERP only (E-invoicing: INSA certificates).
   '20261228000101_eims_certificates_scope.sql',
+  // Humanitas-ERP only (E-invoicing: MoR source systems per branch or POS terminal).
+  '20270109000104_eims_source_systems_scope.sql',
+  // Humanitas-ERP only (Sales: down payments, portal, carriers, FX rates, tax rules, phone orders).
+  '20270106000101_sales_enhancements_scope.sql',
   // Humanitas-ERP only (SMS gateway and customer messages).
   '20261229000101_sms_scope.sql',
   '20261229000201_customer_messages_scope.sql',

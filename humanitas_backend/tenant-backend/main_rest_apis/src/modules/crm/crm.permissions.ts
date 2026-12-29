@@ -35,6 +35,38 @@ export const CRM_SETUP_PERMISSIONS = {
   delete: 'delete_crm_setup',
 } as const;
 
+export const TEAM_PERMISSIONS = {
+  view: 'view_crm_teams',
+  create: 'create_crm_teams',
+  edit: 'edit_crm_teams',
+  delete: 'delete_crm_teams',
+} as const;
+
+export const TARGET_PERMISSIONS = {
+  view: 'view_crm_targets',
+  create: 'create_crm_targets',
+  edit: 'edit_crm_targets',
+} as const;
+
+export const COMPLAINT_PERMISSIONS = {
+  view: 'view_crm_complaints',
+  create: 'create_crm_complaints',
+  edit: 'edit_crm_complaints',
+  delete: 'delete_crm_complaints',
+  export: 'export_crm_complaints',
+} as const;
+
+export const CRM_REPORT_PERMISSIONS = {
+  view: 'view_crm_reports',
+} as const;
+
+export const WEB_FORM_PERMISSIONS = {
+  view: 'view_crm_web_forms',
+  create: 'create_crm_web_forms',
+  edit: 'edit_crm_web_forms',
+  delete: 'delete_crm_web_forms',
+} as const;
+
 /**
  * Record visibility: without this a person sees only the leads and deals they own or created, and the
  * activities assigned to them, created by them or on their own leads and deals. Owners and Administrators
@@ -46,13 +78,17 @@ export const CRM_SCOPE_PERMISSIONS: string[] = [VIEW_ALL_CRM_RECORDS];
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 export const ALL_CRM_PERMISSIONS: string[] = [
-  ...values(LEAD_PERMISSIONS), ...values(OPPORTUNITY_PERMISSIONS), ...values(ACTIVITY_PERMISSIONS), ...values(CRM_SETUP_PERMISSIONS),
+  ...values(LEAD_PERMISSIONS), ...values(OPPORTUNITY_PERMISSIONS), ...values(ACTIVITY_PERMISSIONS),
+  ...values(CRM_SETUP_PERMISSIONS), ...values(TEAM_PERMISSIONS), ...values(TARGET_PERMISSIONS),
+  ...values(COMPLAINT_PERMISSIONS), ...values(CRM_REPORT_PERMISSIONS), ...values(WEB_FORM_PERMISSIONS),
 ];
 
 /** Destructive and set-up actions kept for Administrators by default. */
 export const CRM_ADMIN_ONLY_PERMISSIONS: string[] = [
   LEAD_PERMISSIONS.delete, LEAD_PERMISSIONS.restore, OPPORTUNITY_PERMISSIONS.delete, OPPORTUNITY_PERMISSIONS.restore,
   CRM_SETUP_PERMISSIONS.create, CRM_SETUP_PERMISSIONS.edit, CRM_SETUP_PERMISSIONS.delete,
+  TEAM_PERMISSIONS.delete, TARGET_PERMISSIONS.create, TARGET_PERMISSIONS.edit,
+  WEB_FORM_PERMISSIONS.create, WEB_FORM_PERMISSIONS.edit, WEB_FORM_PERMISSIONS.delete,
 ];
 
 export const CRM_MANAGER_PERMISSIONS: string[] = ALL_CRM_PERMISSIONS.filter((p) => !CRM_ADMIN_ONLY_PERMISSIONS.includes(p));
@@ -63,4 +99,7 @@ export const CRM_EMPLOYEE_PERMISSIONS: string[] = [
   OPPORTUNITY_PERMISSIONS.view, OPPORTUNITY_PERMISSIONS.create, OPPORTUNITY_PERMISSIONS.edit,
   ACTIVITY_PERMISSIONS.view, ACTIVITY_PERMISSIONS.create, ACTIVITY_PERMISSIONS.edit,
   CRM_SETUP_PERMISSIONS.view,
+  TEAM_PERMISSIONS.view, TARGET_PERMISSIONS.view,
+  COMPLAINT_PERMISSIONS.view, COMPLAINT_PERMISSIONS.create, COMPLAINT_PERMISSIONS.edit,
+  CRM_REPORT_PERMISSIONS.view,
 ];

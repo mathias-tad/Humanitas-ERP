@@ -7,14 +7,27 @@ import type { HookConnection, HookEvents } from '../../common/modules/module-hoo
 
 type Row = Record<string, any>;
 
-const POS_PAYMENT_TO_INVOICING: Record<string, string> = {
+/**
+ * POS payment methods as Invoicing payment modes (PAYMENT_MODES), which MoR's receipt and invoice
+ * payment details are built from. They were 'CARD', 'Bank Transfer' and 'OTHER', which are not
+ * payment modes, so card and bank payments reached MoR as CASH.
+ */
+export const POS_PAYMENT_TO_INVOICING: Record<string, string> = {
   cash: 'CASH',
-  card: 'CARD',
+  card: 'Card',
   telebirr: 'Telebirr',
-  bank_transfer: 'Bank Transfer',
+  bank_transfer: 'Local Bank Transfer',
   customer_account: 'Store Credit',
-  other: 'OTHER',
+  other: 'CASH',
 };
+
+/** The invoice's payment mode (MoR PaymentDetails.Mode): the method that paid most of the order. */
+export function posInvoicePaymentMode(payments: { type: string; amount: number | string }[]): string {
+  const paid = payments.filter((p) => Number(p.amount) > 0 && p.type !== 'customer_account');
+  if (!paid.length) return 'CASH';
+  const top = paid.reduce((a, b) => (Number(b.amount) > Number(a.amount) ? b : a));
+  return POS_PAYMENT_TO_INVOICING[top.type] ?? 'CASH';
+}
 
 @Injectable()
 export class PosInvoicingBridgeService {
@@ -96,6 +109,7 @@ export class PosInvoicingBridgeService {
         source_model: 'pos_order',
         source_id: order.id,
         origin: order.name,
+        payment_mode: posInvoicePaymentMode(payments),
         lines: invoiceLines,
       };
 
@@ -110,11 +124,11 @@ export class PosInvoicingBridgeService {
       );
 
       for (const p of payments) {
-        const mode = POS_PAYMENT_TO_INVOICING[p.type] ?? 'OTHER';
+        const mode = POS_PAYMENT_TO_INVOICING[p.type] ?? 'CASH';
         await this.invoices.registerPayment(ctx, invoiceId, {
           amount: p.amount,
           payment_mode: mode,
-          memo: `POS ${order.name}`,
+          memo: p.type === 'other' ? `POS ${order.name} (other method)` : `POS ${order.name}`,
         });
       }
 
@@ -176,7 +190,7 @@ export class PosInvoicingBridgeService {
       for (const op of payments) {
         if (remaining <= 0) break;
         const refundAmt = Math.min(remaining, Number(op.amount));
-        const mode = POS_PAYMENT_TO_INVOICING[op.type] ?? 'OTHER';
+        const mode = POS_PAYMENT_TO_INVOICING[op.type] ?? 'CASH';
         await this.invoices.registerPayment(ctx, noteId, {
           amount: refundAmt,
           payment_mode: mode,

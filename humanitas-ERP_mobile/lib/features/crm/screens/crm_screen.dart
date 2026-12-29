@@ -7,7 +7,10 @@ import '../../../core/providers/auth_provider.dart';
 import '../models/crm_models.dart';
 import '../providers/crm_providers.dart';
 import '../widgets/crm_common.dart';
+import 'complaints_screen.dart';
+import 'crm_dashboard_screen.dart';
 import 'deal_detail_screen.dart';
+import 'teams_screen.dart';
 import 'deal_form_screen.dart';
 import 'lead_detail_screen.dart';
 import 'lead_form_screen.dart';
@@ -26,6 +29,11 @@ abstract final class CrmPerm {
   static const createActivities = 'create_crm_activities';
   static const editActivities = 'edit_crm_activities';
   static const viewSetup = 'view_crm_setup';
+  static const viewComplaints = 'view_crm_complaints';
+  static const createComplaints = 'create_crm_complaints';
+  static const editComplaints = 'edit_crm_complaints';
+  static const viewTeams = 'view_crm_teams';
+  static const viewReports = 'view_crm_reports';
 }
 
 /// CRM on mobile (Home -> Quick Actions -> CRM): my day (activities), leads and deals.
@@ -38,6 +46,7 @@ class CrmScreen extends ConsumerWidget {
     final canActivities = auth.hasPermission(CrmPerm.viewActivities);
     final canLeads = auth.hasPermission(CrmPerm.viewLeads);
     final canDeals = auth.hasPermission(CrmPerm.viewDeals);
+    final canComplaints = auth.hasPermission(CrmPerm.viewComplaints);
     if (!auth.isModuleSubscribed('crm') || !(canActivities || canLeads || canDeals)) {
       return Scaffold(appBar: AppBar(title: const Text('CRM')), body: const Center(child: Text('Access denied')));
     }
@@ -45,11 +54,33 @@ class CrmScreen extends ConsumerWidget {
       if (canActivities) (const Tab(text: 'My day'), const _MyDay()),
       if (canLeads) (const Tab(text: 'Leads'), const _Leads()),
       if (canDeals) (const Tab(text: 'Deals'), const _Deals()),
+      if (canComplaints) (const Tab(text: 'Complaints'), const _ComplaintsTab()),
     ];
     return DefaultTabController(
       length: tabs.length,
       child: Scaffold(
-        appBar: AppBar(title: const Text('CRM'), bottom: TabBar(tabs: [for (final t in tabs) t.$1])),
+        appBar: AppBar(
+          title: const Text('CRM'),
+          bottom: TabBar(isScrollable: tabs.length > 3, tabs: [for (final t in tabs) t.$1]),
+          actions: [
+            if (auth.hasPermission(CrmPerm.viewTeams))
+              IconButton(
+                tooltip: 'Teams',
+                icon: const Icon(Icons.groups),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const TeamsScreen()),
+                ),
+              ),
+            if (auth.hasPermission(CrmPerm.viewReports))
+              IconButton(
+                tooltip: 'Dashboard',
+                icon: const Icon(Icons.bar_chart),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const CrmDashboardScreen()),
+                ),
+              ),
+          ],
+        ),
         body: TabBarView(children: [for (final t in tabs) t.$2]),
       ),
     );
@@ -417,6 +448,76 @@ class _DealsState extends ConsumerState<_Deals> {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ── Complaints tab ─────────────────────────────────────────────────────────
+
+class _ComplaintsTab extends ConsumerWidget {
+  const _ComplaintsTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authProvider);
+    final pager = ref.watch(complaintPagesProvider((status: null, priority: null, q: null)));
+    final notifier = ref.read(complaintPagesProvider((status: null, priority: null, q: null)).notifier);
+    return pager.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => CrmErrorView(error: e, onRetry: () => notifier.refresh()),
+      data: (page) {
+        if (page.items.isEmpty) {
+          return Center(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.support_agent, size: 48, color: Theme.of(context).colorScheme.outline),
+              const SizedBox(height: 8),
+              const Text('No complaints'),
+              if (auth.hasPermission(CrmPerm.createComplaints))
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.add),
+                    label: const Text('New complaint'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const ComplaintsScreen()),
+                    ),
+                  ),
+                ),
+            ],
+          ));
+        }
+        return RefreshIndicator(
+          onRefresh: () => notifier.refresh(),
+          child: ListView.builder(
+            itemCount: page.items.length + (page.hasMore ? 1 : 0),
+            itemBuilder: (context, i) {
+              if (i >= page.items.length) {
+                return CrmListFooter(
+                  hasMore: page.hasMore,
+                  shown: page.items.length,
+                  total: page.total,
+                  noun: 'complaint',
+                  onLoadMore: () => notifier.loadMore(),
+                );
+              }
+              final c = page.items[i];
+              return ListTile(
+                leading: Icon(
+                  c.priority == 'urgent' ? Icons.priority_high : c.priority == 'high' ? Icons.arrow_upward : Icons.circle_outlined,
+                  color: c.priority == 'urgent' ? Colors.red : c.priority == 'high' ? Colors.orange : null,
+                ),
+                title: Text(c.subject, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text('${c.code} · ${complaintStatusLabel[c.status] ?? c.status}'),
+                trailing: Text(c.assignedToName ?? '—', style: Theme.of(context).textTheme.bodySmall),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const ComplaintsScreen()),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

@@ -188,4 +188,63 @@ class CrmRepository {
         final res = await _dio.get('/crm/setup/lost-reasons');
         return _list(res.data).map(CrmListItem.fromJson).toList();
       }, 'Could not load the lost reasons');
+
+  // ── Complaints ────────────────────────────────────────────────────────────
+  Future<CrmPage<CrmComplaint>> complaints({String? status, String? priority, String? q, int page = 1, int limit = 40}) => _call(() async {
+        final res = await _dio.get('/crm/complaints', queryParameters: {
+          'page': page, 'limit': limit,
+          if (status != null) 'status': status,
+          if (priority != null) 'priority': priority,
+          if (q != null && q.isNotEmpty) 'q': q,
+        });
+        return CrmPage.fromJson(_map(res.data), CrmComplaint.fromJson);
+      }, 'Could not load complaints');
+
+  Future<CrmComplaintSummary> complaintSummary() => _call(() async {
+        final res = await _dio.get('/crm/complaints/summary');
+        return CrmComplaintSummary.fromJson(_map(res.data));
+      }, 'Could not load complaint summary');
+
+  Future<CrmComplaint> complaint(String id) => _call(() async {
+        final res = await _dio.get('/crm/complaints/$id');
+        return CrmComplaint.fromJson(_map(res.data));
+      }, 'Could not load the complaint');
+
+  Future<CrmComplaint> createComplaint(Map<String, dynamic> body) => _call(() async {
+        final res = await _dio.post('/crm/complaints', data: body);
+        return CrmComplaint.fromJson(_map(res.data));
+      }, 'Could not create the complaint');
+
+  Future<CrmComplaint> updateComplaint(String id, Map<String, dynamic> body) => _call(() async {
+        final res = await _dio.patch('/crm/complaints/$id', data: body);
+        return CrmComplaint.fromJson(_map(res.data));
+      }, 'Could not update the complaint');
+
+  Future<void> resolveComplaint(String id, {String? resolutionNotes}) => _call(() async {
+        await _dio.post('/crm/complaints/$id/resolve', data: {'resolution_notes': resolutionNotes});
+      }, 'Could not resolve the complaint');
+
+  Future<void> closeComplaint(String id) => _call(() async {
+        await _dio.post('/crm/complaints/$id/close');
+      }, 'Could not close the complaint');
+
+  Future<void> reopenComplaint(String id) => _call(() async {
+        await _dio.post('/crm/complaints/$id/reopen');
+      }, 'Could not reopen the complaint');
+
+  Future<void> rateComplaint(String id, {required int rating, String? comment}) => _call(() async {
+        await _dio.post('/crm/complaints/$id/rate', data: {'rating': rating, 'comment': comment});
+      }, 'Could not submit the rating');
+
+  // ── Teams ─────────────────────────────────────────────────────────────────
+  Future<List<CrmTeam>> teams() => _call(() async {
+        final res = await _dio.get('/crm/teams');
+        return _list(res.data).map(CrmTeam.fromJson).toList();
+      }, 'Could not load teams');
+
+  // ── Reports / Dashboard ──────────────────────────────────────────────────
+  Future<CrmDashboardData> dashboard() => _call(() async {
+        final res = await _dio.get('/crm/reports/dashboard');
+        return CrmDashboardData.fromJson(_map(res.data));
+      }, 'Could not load the CRM dashboard');
 }

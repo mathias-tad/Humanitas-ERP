@@ -16,12 +16,12 @@ import { useCompanyScope } from '@/hooks/useCompanyScope';
 import { errorMessage } from '@/lib/errors';
 import {
   SALES_REPORT_LABELS, downloadSalesReportCsv, growthTone, useSalesAgedReceivables,
-  useSalesFunnel, useSalesTop, useSalesTrends,
+  useSalesFunnel, useSalesTop, useSalesTrends, useQuoteConversion, useOrderToDelivery, useOrderToCash,
   type SalesReportFilters, type SalesReportTab, type TrendGranularity,
 } from '@/hooks/useSalesReports';
 
 const ALL = '__all__';
-const TABS: SalesReportTab[] = ['trends', 'funnel', 'aged-receivables', 'top'];
+const TABS: SalesReportTab[] = ['trends', 'funnel', 'aged-receivables', 'top', 'quote-conversion', 'order-to-delivery', 'order-to-cash'];
 const money = (n: number) => Number(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Sales Intelligence & Executive Reports (featureslist §4). */
@@ -51,8 +51,12 @@ export default function SalesReportsPage() {
   const funnel = useSalesFunnel(filters, tab === 'funnel');
   const aged = useSalesAgedReceivables(filters, tab === 'aged-receivables');
   const top = useSalesTop(filters, tab === 'top');
+  const quoteConv = useQuoteConversion(filters, tab === 'quote-conversion');
+  const o2d = useOrderToDelivery(filters, tab === 'order-to-delivery');
+  const o2c = useOrderToCash(filters, tab === 'order-to-cash');
 
-  const activeError = tab === 'trends' ? trends.error : tab === 'funnel' ? funnel.error : tab === 'aged-receivables' ? aged.error : top.error;
+  const activeError = tab === 'trends' ? trends.error : tab === 'funnel' ? funnel.error : tab === 'aged-receivables' ? aged.error
+    : tab === 'top' ? top.error : tab === 'quote-conversion' ? quoteConv.error : tab === 'order-to-delivery' ? o2d.error : o2c.error;
 
   return (
     <div className="space-y-4 p-6">
@@ -317,6 +321,82 @@ export default function SalesReportsPage() {
               </TableBody>
             </Table>
           </section>
+        </div>
+      )}
+
+      {tab === 'quote-conversion' && quoteConv.data && (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <KpiTile label="Total Quotations" value={String(quoteConv.data.total_quotes)} />
+            <KpiTile label="Confirmed" value={String(quoteConv.data.confirmed_quotes)} />
+            <KpiTile label="Conversion Rate" value={`${quoteConv.data.conversion_rate}%`} tone={quoteConv.data.conversion_rate >= 30 ? 'positive' : quoteConv.data.conversion_rate < 10 ? 'negative' : 'neutral'} />
+            <KpiTile label="Avg Days to Confirm" value={quoteConv.data.avg_days_to_confirm !== null ? `${quoteConv.data.avg_days_to_confirm} d` : '—'} />
+          </div>
+          {quoteConv.data.by_salesperson.length > 0 && (
+            <div className="rounded-lg border">
+              <div className="border-b px-4 py-2 font-semibold text-sm">Conversion by Salesperson</div>
+              <Table>
+                <TableHeader className="erp-table-header">
+                  <TableRow>
+                    <TableHead>Salesperson</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="text-right">Confirmed</TableHead>
+                    <TableHead className="text-right">Rate</TableHead>
+                    <TableHead className="text-right">Avg Days</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {quoteConv.data.by_salesperson.map((s) => (
+                    <TableRow key={s.salesperson_id} className="erp-table-row">
+                      <TableCell className="font-medium">{s.salesperson_name}</TableCell>
+                      <TableCell className="text-right tabular-nums">{s.total}</TableCell>
+                      <TableCell className="text-right tabular-nums">{s.confirmed}</TableCell>
+                      <TableCell className="text-right tabular-nums">{s.rate}%</TableCell>
+                      <TableCell className="text-right tabular-nums">{s.avg_days !== null ? `${s.avg_days} d` : '—'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'order-to-delivery' && o2d.data && (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <KpiTile label="Total Orders" value={String(o2d.data.total_orders)} />
+            <KpiTile label="Fully Delivered" value={String(o2d.data.fully_delivered)} />
+            <KpiTile label="Avg Days" value={o2d.data.avg_days !== null ? `${o2d.data.avg_days} d` : '—'} />
+            <KpiTile label="Median Days" value={o2d.data.median_days !== null ? `${o2d.data.median_days} d` : '—'} />
+          </div>
+          {o2d.data.by_month.length > 0 && (
+            <MetricTrendChart
+              title="Order to Delivery Time"
+              subtitle={`${o2d.data.from} to ${o2d.data.to}`}
+              data={o2d.data.by_month.map((r) => ({ date: r.period, value: r.avg_days }))}
+              dataLabel="Avg Days"
+            />
+          )}
+        </div>
+      )}
+
+      {tab === 'order-to-cash' && o2c.data && (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <KpiTile label="Total Orders" value={String(o2c.data.total_orders)} />
+            <KpiTile label="Fully Paid" value={String(o2c.data.fully_paid)} />
+            <KpiTile label="Avg Days" value={o2c.data.avg_days !== null ? `${o2c.data.avg_days} d` : '—'} />
+            <KpiTile label="Median Days" value={o2c.data.median_days !== null ? `${o2c.data.median_days} d` : '—'} />
+          </div>
+          {o2c.data.by_month.length > 0 && (
+            <MetricTrendChart
+              title="Order to Cash Time"
+              subtitle={`${o2c.data.from} to ${o2c.data.to}`}
+              data={o2c.data.by_month.map((r) => ({ date: r.period, value: r.avg_days }))}
+              dataLabel="Avg Days"
+            />
+          )}
         </div>
       )}
     </div>

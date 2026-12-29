@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BadgeCheck, Camera, Download, Package, Plus, Printer, Search, Settings2, TriangleAlert } from 'lucide-react';
+import { BadgeCheck, Camera, Download, FileSpreadsheet, Package, Plus, Printer, Search, Settings2, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,8 @@ import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import '@/components/products/registerProductEntities';
 import { LoadMore } from '@/components/platform/InfiniteList';
 import { mediaUrl } from '@/hooks/useProductExtras';
+import { ProductMorFieldsDialog } from '@/components/products/ProductMorFieldsDialog';
+import { useERPModules } from '@/context/ModuleContext';
 
 /** Gaps opened from Product Reports (?issue=…). */
 const ISSUE_LABEL: Record<NonNullable<ProductFilters['issue']>, string> = {
@@ -38,6 +40,9 @@ export default function ProductsPage() {
   const navigate = useNavigate();
   const [scanOpen, setScanOpen] = useState(false);
   const [scannerSettingsOpen, setScannerSettingsOpen] = useState(false);
+  const [morOpen, setMorOpen] = useState(false);
+  const { isModuleEnabled } = useERPModules();
+  const canMorBulk = isModuleEnabled('einvoicing') && (hasPermission('edit_products') || hasPermission('import_product_mor_fields'));
   const searchRef = useRef<HTMLInputElement>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
@@ -110,6 +115,11 @@ export default function ProductsPage() {
                 <Printer className="mr-2 h-4 w-4" /> Print labels
               </Button>
             )}
+            {canMorBulk && (
+              <Button variant="outline" onClick={() => setMorOpen(true)} title="Set MoR tax codes, HS codes and excise rates for many products, or import them from a CSV">
+                <FileSpreadsheet className="mr-2 h-4 w-4" /> MoR fields
+              </Button>
+            )}
             {hasPermission('export_products') && (
               <Button variant="outline" onClick={() => downloadProductsCsv(filters).catch((e) => toast.error(errorMessage(e)))} title={shortcutHint('Export to CSV', 'e')}>
                 <Download className="mr-2 h-4 w-4" /> Export CSV
@@ -137,6 +147,7 @@ export default function ProductsPage() {
           <Settings2 className="h-4 w-4" />
         </Button>
         <ScannerSettingsDialog open={scannerSettingsOpen} onOpenChange={setScannerSettingsOpen} />
+        {canMorBulk && <ProductMorFieldsDialog open={morOpen} onOpenChange={setMorOpen} />}
         <Select value={filters.category_id ?? ALL} onValueChange={(v) => setFilters((f) => ({ ...f, category_id: v === ALL ? undefined : v, page: 1 }))}>
           <SelectTrigger className="w-56" aria-label="Category"><SelectValue placeholder="All categories" /></SelectTrigger>
           <SelectContent>

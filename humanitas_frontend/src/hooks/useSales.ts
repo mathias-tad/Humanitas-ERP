@@ -135,6 +135,26 @@ export function marginText(m: { margin_percent: number | null } | null | undefin
   return m && m.margin_percent !== null ? `${m.margin_percent.toFixed(1)}%` : '—';
 }
 
+export interface SmartButtons {
+  deliveries: number;
+  invoices: number;
+  credit_notes: number;
+  payments: number;
+  down_payments: number;
+}
+
+export interface DownPaymentInfo {
+  id: string;
+  invoice_id: string;
+  invoice_name: string;
+  dp_type: 'fixed' | 'percentage';
+  dp_value: number;
+  dp_amount: number;
+  invoice_state: string;
+  payment_state: string;
+  amount_paid: number;
+}
+
 export interface OrderDetail extends OrderRow {
   customer_tin: string | null;
   customer_vat_number: string | null;
@@ -165,6 +185,11 @@ export interface OrderDetail extends OrderRow {
   warnings?: string[];
   /** The customer's overdue invoices when Sales Settings warn or block (null when none or off). */
   overdue?: { count: number; amount: number; oldest_due_date: string | null; days: number; check: 'warn' | 'block' } | null;
+  /** Smart button counts. */
+  smart_buttons?: SmartButtons;
+  /** Revision counter (incremented on changes after confirmation). */
+  revision?: number;
+  revised_at?: string | null;
 }
 
 /** What the form sends for a line: empty price = the price list's. */
@@ -619,3 +644,303 @@ export function useCreateDelivery() {
     },
   });
 }
+
+// --- Down payments ---
+
+export interface CreateDownPaymentInput {
+  dp_type: 'fixed' | 'percentage';
+  dp_value: number;
+  product_id?: string;
+}
+
+export function useCreateDownPayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId, ...body }: CreateDownPaymentInput & { orderId: string }) =>
+      api.post<{ invoice_id: string; invoice_name: string }>(`/sales/orders/${orderId}/down-payments`, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sales'] });
+      qc.invalidateQueries({ queryKey: ['invoices'] });
+    },
+  });
+}
+
+// --- Tax rules (regional tax configuration) ---
+
+export type TaxType = 'vat' | 'gst' | 'state' | 'excise' | 'service' | 'withholding' | 'compound' | 'group';
+export const TAX_TYPE_LABELS: Record<TaxType, string> = {
+  vat: 'VAT', gst: 'GST', state: 'State tax', excise: 'Excise', service: 'Service tax', withholding: 'Withholding', compound: 'Compound', group: 'Tax group',
+};
+
+export interface TaxRule {
+  id: string;
+  name: string;
+  code: string;
+  tax_type: TaxType;
+  rate: number;
+  region: string | null;
+  country_code: string | null;
+  applies_to: 'sale' | 'purchase' | 'both';
+  is_compound: boolean;
+  is_group: boolean;
+  sequence: number;
+  active: boolean;
+  components?: TaxRuleComponent[];
+}
+
+export interface TaxRuleComponent {
+  id: string;
+  child_tax_id: string;
+  child_name: string;
+  child_code: string;
+  child_rate: number;
+  sequence: number;
+}
+
+export interface TaxRuleInput {
+  name: string;
+  code: string;
+  tax_type: TaxType;
+  rate: number;
+  region?: string;
+  country_code?: string;
+  applies_to?: string;
+  is_compound?: boolean;
+  is_group?: boolean;
+  sequence?: number;
+  active?: boolean;
+  child_tax_ids?: string[];
+}
+
+export function useTaxRules(filters?: { country_code?: string; region?: string; tax_type?: string; applies_to?: string; search?: string }) {
+  const params = new URLSearchParams();
+  if (filters?.country_code) params.set('country_code', filters.country_code);
+  if (filters?.region) params.set('region', filters.region);
+  if (filters?.tax_type) params.set('tax_type', filters.tax_type);
+  if (filters?.applies_to) params.set('applies_to', filters.applies_to);
+  if (filters?.search) params.set('search', filters.search);
+  const qs = params.toString();
+  return useQuery({
+    queryKey: ['sales', 'tax-rules', ...scopeKey(), qs],
+    queryFn: () => api.get<{ data: TaxRule[]; meta: { total: number; page: number; limit: number } }>(`/sales/tax-rules${qs ? `?${qs}` : ''}`),
+  });
+}
+
+export function useTaxRule(id: string | undefined) {
+  return useQuery({
+    queryKey: ['sales', 'tax-rules', ...scopeKey(), id],
+    queryFn: () => api.get<TaxRule>(`/sales/tax-rules/${id}`),
+    enabled: !!id,
+  });
+}
+
+export function useSaveTaxRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: TaxRuleInput & { id?: string }) =>
+      id ? api.patch<TaxRule>(`/sales/tax-rules/${id}`, body) : api.post<TaxRule>('/sales/tax-rules', body),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['sales', 'tax-rules'] }); },
+  });
+}
+
+export function useDeleteTaxRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/sales/tax-rules/${id}`),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['sales', 'tax-rules'] }); },
+  });
+}
+
+// ── Customer portal ─────────────────────────────────────────────────────────────
+
+export interface PortalToken {
+  id: string;
+  token: string;
+  expires_at: string;
+  used_at: string | null;
+  signer_name: string | null;
+  created_at: string;
+  portal_url?: string;
+}
+
+export function useGeneratePortalLink() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId, expiry_days }: { orderId: string; expiry_days?: number }) =>
+      api.post<PortalToken>(`/sales/orders/${orderId}/portal-link`, expiry_days ? { expiry_days } : {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sales'] }),
+  });
+}
+
+export function usePortalTokens(orderId: string | undefined) {
+  return useQuery({
+    queryKey: ['sales', 'portal-tokens', ...scopeKey(), orderId],
+    queryFn: () => api.get<PortalToken[]>(`/sales/orders/${orderId}/portal-tokens`),
+    enabled: !!orderId,
+  });
+}
+
+// ── Carriers ────────────────────────────────────────────────────────────────────
+
+export interface CarrierRow {
+  id: string;
+  name: string;
+  code: string;
+  carrier_type: string;
+  tracking_url_template: string | null;
+  is_default: boolean;
+  active: boolean;
+}
+
+export function useCarriers() {
+  return useQuery({
+    queryKey: ['sales', 'carriers', ...scopeKey()],
+    queryFn: () => api.get<{ data: CarrierRow[]; meta: { total: number } }>('/sales/carriers'),
+  });
+}
+
+export function useSaveCarrier() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: Partial<CarrierRow> & { id?: string }) =>
+      id ? api.patch<CarrierRow>(`/sales/carriers/${id}`, body) : api.post<CarrierRow>('/sales/carriers', body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sales', 'carriers'] }),
+  });
+}
+
+export function useDeleteCarrier() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/sales/carriers/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sales', 'carriers'] }),
+  });
+}
+
+// ── Phone orders ────────────────────────────────────────────────────────────────
+
+export type PhoneOrderState = 'draft' | 'confirmed' | 'converted' | 'cancelled';
+
+export interface PhoneOrderRow {
+  id: string;
+  call_id: string | null;
+  order_id: string | null;
+  order_name: string | null;
+  transcript: string | null;
+  ai_draft: Record<string, unknown> | null;
+  state: PhoneOrderState;
+  notes: string | null;
+  created_by_name: string | null;
+  created_at: string;
+}
+
+export interface PhoneOrderFilters {
+  page?: number;
+  limit?: number;
+  state?: PhoneOrderState;
+  date_from?: string;
+  date_to?: string;
+  search?: string;
+}
+
+export function usePhoneOrders(filters: PhoneOrderFilters = {}) {
+  return useQuery({
+    queryKey: ['sales', 'phone-orders', ...scopeKey(), filters],
+    queryFn: () => api.get<{ data: PhoneOrderRow[]; meta: { total: number; page: number; limit: number } }>(
+      `/sales/phone-orders${toQueryString({ ...filters })}`),
+  });
+}
+
+export function usePhoneOrder(id: string | undefined) {
+  return useQuery({
+    queryKey: ['sales', 'phone-order', ...scopeKey(), id],
+    queryFn: () => api.get<PhoneOrderRow>(`/sales/phone-orders/${id}`),
+    enabled: !!id,
+  });
+}
+
+export function useSavePhoneOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id?: string; call_id?: string; transcript?: string; notes?: string; state?: PhoneOrderState }) =>
+      id ? api.patch<PhoneOrderRow>(`/sales/phone-orders/${id}`, body) : api.post<PhoneOrderRow>('/sales/phone-orders', body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sales', 'phone-orders'] }),
+  });
+}
+
+export function useLinkPhoneOrderToSO() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, order_id }: { id: string; order_id: string }) =>
+      api.post<{ linked: boolean; order_name: string }>(`/sales/phone-orders/${id}/link-order`, { order_id }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sales'] }),
+  });
+}
+
+export function useRequestAiDraft() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post<{ requested: boolean }>(`/sales/phone-orders/${id}/ai-draft`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sales', 'phone-orders'] }),
+  });
+}
+
+// ── Exchange rates ──────────────────────────────────────────────────────────────
+
+export interface ExchangeRateRow {
+  id: string;
+  from_currency: string;
+  to_currency: string;
+  rate: number;
+  rate_date: string;
+  source: string;
+}
+
+export function useExchangeRates(filters: { from_currency?: string; to_currency?: string; page?: number; limit?: number } = {}) {
+  return useQuery({
+    queryKey: ['sales', 'exchange-rates', ...scopeKey(), filters],
+    queryFn: () => api.get<{ data: ExchangeRateRow[]; meta: { total: number; page: number; limit: number } }>(
+      `/sales/exchange-rates${toQueryString(filters)}`),
+  });
+}
+
+export function useSetExchangeRate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { from_currency: string; to_currency: string; rate: number; rate_date: string }) =>
+      api.post<ExchangeRateRow>('/sales/exchange-rates', body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['sales', 'exchange-rates'] }),
+  });
+}
+
+// ── Enhanced reports ────────────────────────────────────────────────────────────
+
+export interface QuoteConversionReport {
+  from: string;
+  to: string;
+  total_quotes: number;
+  confirmed: number;
+  conversion_rate_pct: number;
+  by_salesperson: { name: string; quotes: number; confirmed: number; rate: number }[];
+  by_month: { month: string; quotes: number; confirmed: number; rate: number }[];
+}
+
+export interface OrderToDeliveryReport {
+  from: string;
+  to: string;
+  avg_days: number | null;
+  median_days: number | null;
+  by_salesperson: { name: string; avg_days: number; order_count: number }[];
+  by_month: { month: string; avg_days: number }[];
+}
+
+export interface OrderToCashReport {
+  from: string;
+  to: string;
+  avg_days: number | null;
+  median_days: number | null;
+  by_salesperson: { name: string; avg_days: number }[];
+  by_month: { month: string; avg_days: number }[];
+}
+
+
+

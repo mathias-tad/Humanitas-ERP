@@ -65,7 +65,7 @@ import {
   Radio,
   BarChart,
   type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent, HandCoins, Wallet, ArrowLeftRight, ScrollText, MessageSquare, FilePlus2,
-  Factory, Hammer, Trash2, Undo2,
+  Factory, Hammer, Trash2, Undo2, Globe,
 } from "lucide-react";
 
 export interface NavItem {
@@ -284,9 +284,19 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       ],
     },
     {
+      title: "Teams & Support",
+      items: [
+        { title: "Teams", url: "/crm/teams", icon: Users, permissions: ["view_crm_teams"] },
+        { title: "Complaints", url: "/crm/complaints", icon: AlertTriangle, permissions: ["view_crm_complaints"] },
+      ],
+    },
+    {
       title: "Insights & Set-up",
       items: [
+        { title: "Dashboard", url: "/crm/dashboard", icon: BarChart3, permissions: ["view_crm_reports"] },
+        { title: "Reports", url: "/crm/reports", icon: FileText, permissions: ["view_crm_reports"] },
         { title: "Forecast", url: "/crm/forecast", icon: TrendingUp, permissions: ["view_crm_opportunities"] },
+        { title: "Web Forms", url: "/crm/web-forms", icon: Globe, permissions: ["view_crm_web_forms"] },
         { title: "CRM Set-up", url: "/crm/setup", icon: Settings, permissions: ["view_crm_setup"] },
       ],
     },
@@ -319,6 +329,10 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       items: [
         { title: "Sales Reports", url: "/sales/reports", icon: PieChart, permissions: ["view_sales_reports"] },
         { title: "Commissions", url: "/sales/commissions", icon: Award, permissions: ["view_commissions"] },
+        { title: "Tax Rules", url: "/sales/tax-rules", icon: Settings, permissions: ["view_tax_rules"] },
+        { title: "Carriers", url: "/sales/carriers", icon: Truck, permissions: ["view_sales_carriers"] },
+        { title: "Phone Orders", url: "/sales/phone-orders", icon: PhoneCall, permissions: ["view_phone_orders"] },
+        { title: "Exchange Rates", url: "/sales/exchange-rates", icon: ArrowLeftRight, permissions: ["view_exchange_rates"] },
         { title: "Sales Settings", url: "/sales/settings", icon: Settings, permissions: ["view_sales_settings"] },
         { title: "Invoicing Settings", url: "/invoicing/settings", icon: Settings, permissions: ["view_invoicing_settings"] },
         { title: "E-invoicing (MoR)", url: "/settings/e-invoicing", icon: Shield, permissions: ["view_einvoicing"], module: "einvoicing" },
@@ -389,6 +403,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Receivables & Payables", url: "/accounting/receivables", icon: HandCoins, permissions: ["view_accounting_reports"] },
         { title: "Tax Declarations", url: "/accounting/tax-declarations", icon: Percent, permissions: ["view_accounting_reports"] },
         { title: "E-invoicing Log", url: "/accounting/e-invoicing-log", icon: ScrollText, permissions: ["view_einvoicing_audit"], module: "einvoicing" },
+        { title: "E-invoice Register & X/Z", url: "/accounting/e-invoice-register", icon: FileSpreadsheet, permissions: ["view_einvoice_reports"], module: "einvoicing" },
         { title: "E-invoicing Settings (MoR)", url: "/settings/e-invoicing", icon: Shield, permissions: ["view_einvoicing"], module: "einvoicing" },
         { title: "Accounting Settings", url: "/accounting/settings", icon: Settings, permissions: ["view_accounting"] },
       ],

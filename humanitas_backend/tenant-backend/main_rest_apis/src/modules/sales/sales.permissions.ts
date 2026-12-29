@@ -60,6 +60,42 @@ export const SUBSCRIPTION_PERMISSIONS = {
   export: 'export_subscriptions',
 } as const;
 
+export const CARRIER_PERMISSIONS = {
+  view: 'view_sales_carriers',
+  create: 'create_sales_carriers',
+  edit: 'edit_sales_carriers',
+  delete: 'delete_sales_carriers',
+  assign: 'assign_sales_carrier',
+} as const;
+
+export const DOWN_PAYMENT_PERMISSIONS = {
+  create: 'create_down_payments',
+} as const;
+
+export const PORTAL_PERMISSIONS = {
+  view: 'view_customer_portal',
+  generateLink: 'generate_sales_portal_link',
+  send: 'send_portal_link',
+} as const;
+
+export const TAX_RULE_PERMISSIONS = {
+  view: 'view_tax_rules',
+  create: 'create_tax_rules',
+  edit: 'edit_tax_rules',
+  delete: 'delete_tax_rules',
+} as const;
+
+export const PHONE_ORDER_PERMISSIONS = {
+  view: 'view_phone_orders',
+  create: 'create_phone_orders',
+  edit: 'edit_phone_orders',
+} as const;
+
+export const EXCHANGE_RATE_PERMISSIONS = {
+  view: 'view_exchange_rates',
+  create: 'create_exchange_rates',
+} as const;
+
 export const RETURN_PERMISSIONS = {
   view: 'view_returns',
   create: 'create_returns',
@@ -80,6 +116,12 @@ export const ALL_SALES_PERMISSIONS: string[] = [
   ...values(QUOTATION_TEMPLATE_PERMISSIONS),
   VIEW_SALES_MARGINS,
   ...values(SUBSCRIPTION_PERMISSIONS),
+  ...values(CARRIER_PERMISSIONS),
+  ...values(DOWN_PAYMENT_PERMISSIONS),
+  ...values(PORTAL_PERMISSIONS),
+  ...values(TAX_RULE_PERMISSIONS),
+  ...values(PHONE_ORDER_PERMISSIONS),
+  ...values(EXCHANGE_RATE_PERMISSIONS),
   ...values(RETURN_PERMISSIONS),
 ];
 
@@ -94,6 +136,13 @@ export const SALES_ADMIN_ONLY_PERMISSIONS: string[] = [
   SUBSCRIPTION_PERMISSIONS.close,
   RETURN_PERMISSIONS.approve,
   RETURN_PERMISSIONS.refund,
+  CARRIER_PERMISSIONS.create,
+  CARRIER_PERMISSIONS.edit,
+  CARRIER_PERMISSIONS.delete,
+  TAX_RULE_PERMISSIONS.create,
+  TAX_RULE_PERMISSIONS.edit,
+  TAX_RULE_PERMISSIONS.delete,
+  EXCHANGE_RATE_PERMISSIONS.create,
 ];
 
 /** Sales managers: everything except the admin-only list. */
@@ -110,6 +159,15 @@ export const SALES_EMPLOYEE_PERMISSIONS: string[] = [
   SALES_SETTINGS_PERMISSIONS.view,
   COMMISSION_PERMISSIONS.view,
   SUBSCRIPTION_PERMISSIONS.view,
+  CARRIER_PERMISSIONS.view,
+  CARRIER_PERMISSIONS.assign,
+  DOWN_PAYMENT_PERMISSIONS.create,
+  PORTAL_PERMISSIONS.view,
+  PORTAL_PERMISSIONS.send,
+  PORTAL_PERMISSIONS.generateLink,
+  TAX_RULE_PERMISSIONS.view,
+  PHONE_ORDER_PERMISSIONS.view,
+  PHONE_ORDER_PERMISSIONS.create,
   RETURN_PERMISSIONS.view,
   RETURN_PERMISSIONS.create,
   RETURN_PERMISSIONS.export,
