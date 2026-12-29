@@ -39,8 +39,27 @@ export class UpdateVoipSettingsDto {
   enabled?: boolean;
 
   @IsOptional()
-  @IsIn(['sip_webrtc', 'twilio', 'africas_talking'])
-  provider?: 'sip_webrtc' | 'twilio' | 'africas_talking';
+  @IsIn([
+    'sip_webrtc',
+    'twilio',
+    'africas_talking',
+    'telnyx',
+    'vonage',
+    'gsm_gateway',
+    'ethio_telecom_sip',
+    'safaricom_sip',
+    'pbx_connector',
+  ])
+  provider?:
+    | 'sip_webrtc'
+    | 'twilio'
+    | 'africas_talking'
+    | 'telnyx'
+    | 'vonage'
+    | 'gsm_gateway'
+    | 'ethio_telecom_sip'
+    | 'safaricom_sip'
+    | 'pbx_connector';
 
   @IsOptional()
   @IsString()
@@ -138,8 +157,27 @@ export class CreateVoipNumberDto {
   label?: string | null;
 
   @IsOptional()
-  @IsIn(['sip_webrtc', 'twilio', 'africas_talking'])
-  provider?: 'sip_webrtc' | 'twilio' | 'africas_talking';
+  @IsIn([
+    'sip_webrtc',
+    'twilio',
+    'africas_talking',
+    'telnyx',
+    'vonage',
+    'gsm_gateway',
+    'ethio_telecom_sip',
+    'safaricom_sip',
+    'pbx_connector',
+  ])
+  provider?:
+    | 'sip_webrtc'
+    | 'twilio'
+    | 'africas_talking'
+    | 'telnyx'
+    | 'vonage'
+    | 'gsm_gateway'
+    | 'ethio_telecom_sip'
+    | 'safaricom_sip'
+    | 'pbx_connector';
 
   @IsOptional()
   @IsUUID()
@@ -152,6 +190,22 @@ export class CreateVoipNumberDto {
   @IsOptional()
   @IsUUID()
   assigned_user_id?: string | null;
+
+  @IsOptional()
+  @IsIn(['did', 'toll_free', 'short_code'])
+  number_type?: 'did' | 'toll_free' | 'short_code';
+
+  @IsOptional()
+  @IsUUID()
+  team_id?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  sms_enabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  whatsapp_enabled?: boolean;
 
   @IsOptional()
   @IsBoolean()
@@ -199,6 +253,30 @@ export class UpsertVoipExtensionDto {
   phone_companion_enabled?: boolean;
 
   @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  skills?: string[];
+
+  @IsOptional()
+  @IsIn(['off', 'always', 'busy', 'no_answer', 'follow_me'])
+  forward_mode?: 'off' | 'always' | 'busy' | 'no_answer' | 'follow_me';
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  follow_me_numbers?: string[];
+
+  @IsOptional()
+  @IsInt()
+  @Min(5)
+  @Max(120)
+  ring_seconds?: number;
+
+  @IsOptional()
+  @IsIn(['inherit', 'off', 'all', 'on_demand'])
+  recording_policy?: 'inherit' | 'off' | 'all' | 'on_demand';
+
+  @IsOptional()
   @IsBoolean()
   is_active?: boolean;
 }
@@ -240,8 +318,17 @@ export class CreateQueueDto {
   extension?: string | null;
 
   @IsOptional()
-  @IsIn(['longest_idle', 'round_robin', 'ring_all'])
-  strategy?: 'longest_idle' | 'round_robin' | 'ring_all';
+  @IsIn(['longest_idle', 'round_robin', 'ring_all', 'skills_based'])
+  strategy?: 'longest_idle' | 'round_robin' | 'ring_all' | 'skills_based';
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  required_skills?: string[];
+
+  @IsOptional()
+  @IsIn(['inherit', 'off', 'all', 'on_demand'])
+  recording_policy?: 'inherit' | 'off' | 'all' | 'on_demand';
 
   @IsOptional()
   @IsInt()
@@ -479,4 +566,480 @@ export class UpdateCallbackDto {
   @IsOptional()
   @IsUUID()
   assigned_user_id?: string | null;
+}
+
+export class CreateLcrRouteDto {
+  @IsString()
+  @MaxLength(120)
+  name!: string;
+
+  @IsString()
+  @MaxLength(32)
+  destination_prefix!: string;
+
+  @IsIn([
+    'sip_webrtc',
+    'twilio',
+    'africas_talking',
+    'telnyx',
+    'vonage',
+    'gsm_gateway',
+    'ethio_telecom_sip',
+    'safaricom_sip',
+    'pbx_connector',
+  ])
+  primary_provider!: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  failover_providers?: string[];
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  cost_per_minute?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  priority?: number;
+}
+
+export class SendVoipMessageDto {
+  @IsIn(['sms', 'whatsapp'])
+  channel!: 'sms' | 'whatsapp';
+
+  @IsString()
+  @MaxLength(64)
+  to_number!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  from_number?: string;
+
+  @IsString()
+  @MaxLength(1600)
+  message!: string;
+
+  @IsOptional()
+  @IsUUID()
+  contact_id?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  source_model?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  source_id?: string | null;
+}
+
+// ── Contact Center: Monitor, Campaigns, DNC, Wrap-up Codes (Stage 5) ─────────
+
+export class MonitorCallDto {
+  @IsIn(['listen', 'whisper', 'barge'])
+  mode!: 'listen' | 'whisper' | 'barge';
+}
+
+export class CreateWrapUpCodeDto {
+  @IsString()
+  @MaxLength(48)
+  code!: string;
+
+  @IsString()
+  @MaxLength(120)
+  label!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(48)
+  category?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  requires_callback?: boolean;
+}
+
+export class AddDncDto {
+  @IsString()
+  @MaxLength(64)
+  phone_number!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string | null;
+}
+
+export class CampaignLeadInputDto {
+  @IsString()
+  @MaxLength(64)
+  phone_number!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  contact_name?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  contact_id?: string | null;
+}
+
+export class CreateCampaignDto {
+  @IsString()
+  @MaxLength(160)
+  name!: string;
+
+  @IsOptional()
+  @IsIn(['preview', 'power'])
+  mode?: 'preview' | 'power';
+
+  @IsOptional()
+  @IsUUID()
+  queue_id?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  script?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CampaignLeadInputDto)
+  leads?: CampaignLeadInputDto[];
+}
+
+export class UpdateCampaignDto {
+  @IsOptional()
+  @IsIn(['draft', 'running', 'paused', 'completed'])
+  status?: 'draft' | 'running' | 'paused' | 'completed';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  script?: string | null;
+}
+
+export class MaskedDeliveryCallDto {
+  @IsUUID()
+  delivery_id!: string;
+
+  @IsString()
+  @MaxLength(64)
+  driver_phone!: string;
+
+  @IsString()
+  @MaxLength(64)
+  customer_phone!: string;
+}
+
+export class SaveAiInsightsDto {
+  @IsString()
+  @MaxLength(20000)
+  transcript!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  summary?: string;
+
+  @IsOptional()
+  @IsIn(['positive', 'neutral', 'negative'])
+  sentiment?: 'positive' | 'neutral' | 'negative';
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  action_items?: string[];
+}
+
+export class CopilotGuidanceDto {
+  @IsString()
+  @MaxLength(2000)
+  utterance!: string;
+}
+
+export class CreateIvrDto {
+  @IsString()
+  @MaxLength(120)
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  default_language?: string;
+
+  @IsOptional()
+  prompts?: Record<string, string>;
+
+  @IsOptional()
+  @IsArray()
+  nodes?: Array<Record<string, unknown>>;
+
+  @IsOptional()
+  business_hours?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsBoolean()
+  respect_ethiopian_holidays?: boolean;
+
+  @IsOptional()
+  after_hours_action?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsBoolean()
+  is_active?: boolean;
+}
+
+export class UpdateIvrDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  default_language?: string;
+
+  @IsOptional()
+  prompts?: Record<string, string>;
+
+  @IsOptional()
+  @IsArray()
+  nodes?: Array<Record<string, unknown>>;
+
+  @IsOptional()
+  business_hours?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsBoolean()
+  respect_ethiopian_holidays?: boolean;
+
+  @IsOptional()
+  after_hours_action?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsBoolean()
+  is_active?: boolean;
+}
+
+export class IvrEvaluateDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  dtmf?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  language?: string;
+
+  @IsOptional()
+  @IsString()
+  at?: string;
+}
+
+export class CreateVoicemailDto {
+  @IsOptional()
+  @IsUUID()
+  call_id?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  user_id?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  extension_id?: string | null;
+
+  @IsString()
+  @MaxLength(64)
+  from_number!: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  duration_seconds?: number;
+
+  @IsOptional()
+  @IsUUID()
+  recording_id?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  transcript?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  language?: string | null;
+}
+
+export class ConfirmPairingDto {
+  @IsString()
+  @MaxLength(64)
+  pairing_code!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  device_name?: string;
+
+  @IsOptional()
+  @IsIn(['android', 'ios'])
+  platform?: 'android' | 'ios';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  device_token?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  wifi_only_upload?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  battery_saver_upload?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  default_phone_app?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  auto_import_recordings?: boolean;
+}
+
+export class UpdatePairingPrefsDto {
+  @IsOptional()
+  @IsBoolean()
+  wifi_only_upload?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  battery_saver_upload?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  default_phone_app?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  auto_import_recordings?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  device_token?: string | null;
+}
+
+export class CompanionCallEventDto {
+  @IsString()
+  @MaxLength(64)
+  phone_number!: string;
+
+  @IsIn(['inbound', 'outbound'])
+  direction!: 'inbound' | 'outbound';
+
+  @IsIn(['ringing', 'in_progress', 'answered', 'missed', 'abandoned', 'voicemail', 'failed'])
+  status!: 'ringing' | 'in_progress' | 'answered' | 'missed' | 'abandoned' | 'voicemail' | 'failed';
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  duration_seconds?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  client_ref?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  notes?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  device_id?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  contact_id?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  source_model?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  source_id?: string | null;
+}
+
+export class CompanionDialDto {
+  @IsString()
+  @MaxLength(64)
+  phone_number!: string;
+
+  @IsOptional()
+  @IsUUID()
+  contact_id?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  source_model?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  source_id?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  device_id?: string | null;
+}
+
+export class ImportCompanionRecordingDto {
+  @IsString()
+  @MaxLength(64)
+  phone_number!: string;
+
+  @IsString()
+  started_at!: string;
+
+  @IsString()
+  audio_base64!: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  duration_seconds?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  mime_type?: string;
+
+  @IsOptional()
+  @IsIn(['android_recorder', 'ios_voice_note', 'ios_share_sheet', 'voip'])
+  source?: 'android_recorder' | 'ios_voice_note' | 'ios_share_sheet' | 'voip';
+
+  @IsOptional()
+  @IsUUID()
+  call_id?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  notes?: string | null;
 }

@@ -80,6 +80,7 @@ const LISTS = [
   '20261220000401_pos_v10_scope.sql',
   // Humanitas-ERP only (VoIP & Contact Center).
   '20270102000101_voip_scope.sql',
+  '20270104000700_voip_v2_scope.sql',
   // Humanitas-ERP only (Manufacturing / MRP).
   '20270101000101_manufacturing_branch_scope.sql',
 ];

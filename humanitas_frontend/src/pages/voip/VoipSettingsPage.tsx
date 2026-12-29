@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Plus, Settings2, Trash2 } from 'lucide-react';
+import { CheckCircle2, Plus, QrCode, Settings2, Smartphone, Trash2 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,12 +11,19 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import {
+  useCompanionPairings,
+  useCreateVoipIvr,
   useCreateVoipNumber,
   useCreateVoipQueue,
+  useDeleteVoipIvr,
   useDeleteVoipNumber,
+  useGsmSetupSteps,
+  useRemoveCompanionPairing,
+  useStartCompanionPairing,
   useTestVoipConnection,
   useUpdateVoipSettings,
   useVoipExtensions,
+  useVoipIvrs,
   useVoipNumbers,
   useVoipQueues,
   useVoipSettings,
@@ -36,10 +44,33 @@ export const VoipSettingsPage: React.FC = () => {
   const createNumber = useCreateVoipNumber();
   const deleteNumber = useDeleteVoipNumber();
   const createQueue = useCreateVoipQueue();
+  const { data: pairings = [] } = useCompanionPairings();
+  const startPairing = useStartCompanionPairing();
+  const removePairing = useRemoveCompanionPairing();
+  const { data: ivrs = [] } = useVoipIvrs();
+  const createIvr = useCreateVoipIvr();
+  const deleteIvr = useDeleteVoipIvr();
+  const [pairingQr, setPairingQr] = useState<{ pairing_code: string; qr_payload: string; expires_at: string } | null>(null);
+  const [ivrName, setIvrName] = useState('');
+  const [ivrPromptAm, setIvrPromptAm] = useState('እንኳን ደህና መጡ። ለሽያጭ 1ን ይጫኑ።');
+  const [ivrPromptEn, setIvrPromptEn] = useState('Welcome. Press 1 for Sales.');
+  const [ivrNodes, setIvrNodes] = useState<Array<{ dtmf: string; label: string; action: string; target: string }>>([
+    { dtmf: '1', label: 'Sales Queue', action: 'queue', target: 'sales' },
+    { dtmf: '2', label: 'Support Queue', action: 'queue', target: 'support' },
+  ]);
 
   const [form, setForm] = useState({
     enabled: false,
-    provider: 'sip_webrtc' as 'sip_webrtc' | 'twilio' | 'africas_talking',
+    provider: 'sip_webrtc' as
+      | 'sip_webrtc'
+      | 'twilio'
+      | 'africas_talking'
+      | 'telnyx'
+      | 'vonage'
+      | 'gsm_gateway'
+      | 'ethio_telecom_sip'
+      | 'safaricom_sip'
+      | 'pbx_connector',
     wss_url: '',
     sip_domain: '',
     outbound_proxy: '',
@@ -52,6 +83,7 @@ export const VoipSettingsPage: React.FC = () => {
     consent_announcement: true,
     recording_retention_days: 90,
   });
+  const { data: gsmSetup } = useGsmSetupSteps(form.provider === 'gsm_gateway');
 
   const [newNumber, setNewNumber] = useState('');
   const [newNumberLabel, setNewNumberLabel] = useState('');
@@ -160,9 +192,15 @@ export const VoipSettingsPage: React.FC = () => {
                 >
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="sip_webrtc">Generic SIP / WebRTC (Asterisk / 3CX / Ethio Telecom)</SelectItem>
+                    <SelectItem value="sip_webrtc">Generic SIP / WebRTC (Asterisk / 3CX / FreePBX)</SelectItem>
+                    <SelectItem value="ethio_telecom_sip">Ethio Telecom SIP Trunk / Hosted PBX</SelectItem>
+                    <SelectItem value="safaricom_sip">Safaricom SIP Trunk (ET / KE)</SelectItem>
+                    <SelectItem value="pbx_connector">Existing PBX (Asterisk AMI/ARI, 3CX, Yeastar, Grandstream)</SelectItem>
+                    <SelectItem value="gsm_gateway">GSM / 4G VoIP Gateway (Yeastar TG, GoIP, Dinstar SIMs)</SelectItem>
                     <SelectItem value="twilio">Twilio Programmable Voice</SelectItem>
                     <SelectItem value="africas_talking">Africa&apos;s Talking Voice</SelectItem>
+                    <SelectItem value="telnyx">Telnyx Call Control</SelectItem>
+                    <SelectItem value="vonage">Vonage Voice API</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -287,6 +325,18 @@ export const VoipSettingsPage: React.FC = () => {
               </div>
             </div>
 
+            {form.provider === 'gsm_gateway' && gsmSetup && (
+              <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs space-y-1.5">
+                <p className="font-semibold text-foreground">
+                  GSM Gateway Setup ({gsmSetup.supported_gateways.join(', ')})
+                </p>
+                <ol className="list-decimal pl-4 space-y-1 text-muted-foreground">
+                  {gsmSetup.steps.map((step, i) => (
+                    <li key={i}>{step}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
             {canEditSettings && (
               <div className="flex justify-end">
                 <Button type="submit" disabled={updateSettings.isPending}>Save Settings</Button>
@@ -378,6 +428,191 @@ export const VoipSettingsPage: React.FC = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Phone Companion Pairing (QR) */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Smartphone className="h-4 w-4 text-primary" />
+            Phone Companion Pairing (Phone ↔ PC)
+          </CardTitle>
+          <CardDescription>
+            Pair your Android or iPhone with this PC session for live screen pops and click-to-call through your SIM.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={startPairing.isPending}
+              onClick={async () => {
+                try {
+                  const res = await startPairing.mutateAsync();
+                  setPairingQr(res);
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : 'Failed to generate pairing QR');
+                }
+              }}
+            >
+              <QrCode className="mr-1.5 h-4 w-4" />
+              Generate Pairing QR
+            </Button>
+          </div>
+          {pairingQr && (
+            <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-muted/30 p-4">
+              <div className="rounded bg-white p-2">
+                <QRCodeSVG value={pairingQr.qr_payload} size={140} />
+              </div>
+              <div className="space-y-1 text-sm">
+                <p className="font-medium">Scan this QR code in the Humanitas mobile app → VoIP Calls → Pair PC</p>
+                <p className="text-xs text-muted-foreground">
+                  Pairing code: <span className="font-mono font-semibold">{pairingQr.pairing_code}</span>
+                </p>
+              </div>
+            </div>
+          )}
+          {pairings.length > 0 && (
+            <div className="divide-y divide-border">
+              {pairings.map((p) => (
+                <div key={p.id} className="flex items-center justify-between py-2 text-sm">
+                  <div>
+                    <span className="font-medium">{p.device_name}</span>
+                    <Badge variant="outline" className="ml-2 text-xs uppercase">{p.platform}</Badge>
+                    {p.wifi_only_upload && <Badge variant="secondary" className="ml-1.5 text-xs">Wi-Fi only</Badge>}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Unpair phone"
+                    title="Unpair phone"
+                    onClick={() => removePairing.mutate(p.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* IVR Builder */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">IVR Builder (Multi-Language & Ethiopian Holidays)</CardTitle>
+          <CardDescription>Build DTMF menus with Amharic/English prompts and automatic holiday/after-hours routing.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {canEditExt && (
+            <div className="space-y-3 rounded-lg border border-border p-3">
+              <div className="grid gap-3 md:grid-cols-3">
+                <Input value={ivrName} onChange={(e) => setIvrName(e.target.value)} placeholder="IVR name (e.g. Main Reception)" />
+                <Input value={ivrPromptAm} onChange={(e) => setIvrPromptAm(e.target.value)} placeholder="Amharic prompt" />
+                <Input value={ivrPromptEn} onChange={(e) => setIvrPromptEn(e.target.value)} placeholder="English prompt" />
+              </div>
+              <div className="space-y-2">
+                {ivrNodes.map((node, idx) => (
+                  <div
+                    key={idx}
+                    draggable
+                    onDragStart={(e) => e.dataTransfer.setData('text/plain', String(idx))}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      const fromIdx = Number(e.dataTransfer.getData('text/plain'));
+                      if (Number.isNaN(fromIdx) || fromIdx === idx) return;
+                      const copy = [...ivrNodes];
+                      const [moved] = copy.splice(fromIdx, 1);
+                      copy.splice(idx, 0, moved);
+                      setIvrNodes(copy);
+                    }}
+                    className="flex flex-wrap items-center gap-2 rounded border border-border bg-muted/20 p-2 text-xs cursor-move"
+                  >
+                    <Badge variant="outline">Key {node.dtmf}</Badge>
+                    <Input
+                      value={node.label}
+                      onChange={(e) => {
+                        const copy = [...ivrNodes];
+                        copy[idx] = { ...node, label: e.target.value };
+                        setIvrNodes(copy);
+                      }}
+                      className="h-8 w-40"
+                    />
+                    <Input
+                      value={node.target}
+                      onChange={(e) => {
+                        const copy = [...ivrNodes];
+                        copy[idx] = { ...node, target: e.target.value };
+                        setIvrNodes(copy);
+                      }}
+                      className="h-8 w-36"
+                      placeholder="Queue / Ext"
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setIvrNodes((n) => [
+                      ...n,
+                      { dtmf: String(n.length + 1), label: `Option ${n.length + 1}`, action: 'queue', target: '' },
+                    ])
+                  }
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  Add Menu Step
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!ivrName.trim() || createIvr.isPending}
+                  onClick={async () => {
+                    await createIvr.mutateAsync({
+                      name: ivrName.trim(),
+                      default_language: 'am',
+                      prompts: { am: ivrPromptAm, en: ivrPromptEn },
+                      nodes: ivrNodes,
+                      respect_ethiopian_holidays: true,
+                    });
+                    setIvrName('');
+                    toast.success('IVR saved');
+                  }}
+                >
+                  Save IVR
+                </Button>
+              </div>
+            </div>
+          )}
+          <div className="divide-y divide-border">
+            {ivrs.map((ivr) => (
+              <div key={ivr.id} className="flex items-center justify-between py-2 text-sm">
+                <div>
+                  <span className="font-medium">{ivr.name}</span>
+                  <Badge variant="outline" className="ml-2 text-xs">{ivr.nodes?.length ?? 0} nodes</Badge>
+                </div>
+                {canEditExt && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Delete IVR"
+                    title="Delete IVR"
+                    onClick={() => deleteIvr.mutate(ivr.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };

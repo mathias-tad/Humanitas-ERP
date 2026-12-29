@@ -99,6 +99,19 @@ Future<void> showPostCallLogSheet(
               maxLines: 2,
               decoration: const InputDecoration(labelText: 'Notes / Outcome', isDense: true),
             ),
+            const SizedBox(height: 8),
+            TextField(
+              onChanged: (v) {
+                if (v.trim().isNotEmpty && notesCtrl.text.trim().isEmpty) {
+                  notesCtrl.text = v;
+                }
+              },
+              decoration: const InputDecoration(
+                labelText: 'Dictated voice note / iOS transcript (optional)',
+                prefixIcon: Icon(Icons.mic_none_rounded),
+                isDense: true,
+              ),
+            ),
             const SizedBox(height: 14),
             FilledButton(
               onPressed: () async {
@@ -185,6 +198,149 @@ class _VoipCallsScreenState extends ConsumerState<VoipCallsScreen> {
     ref.invalidate(voipCompanionOptInProvider);
   }
 
+  Future<void> _showPairPcDialog() async {
+    final codeCtrl = TextEditingController();
+    final nameCtrl = TextEditingController(text: 'Work Phone');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pair Phone with PC'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Paste the QR payload or pairing code from VoIP -> Settings on your PC to enable live screen pops and click-to-call.',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Device name', isDense: true),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: codeCtrl,
+              decoration: const InputDecoration(labelText: 'Pairing code or QR JSON', isDense: true),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () async {
+              if (codeCtrl.text.trim().isEmpty) return;
+              try {
+                await ref.read(voipRepositoryProvider).confirmPairing(
+                      codeCtrl.text.trim(),
+                      deviceName: nameCtrl.text.trim().isEmpty ? 'Mobile Phone' : nameCtrl.text.trim(),
+                      platform: Theme.of(context).platform == TargetPlatform.iOS ? 'ios' : 'android',
+                    );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Phone paired with PC session')),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Pairing failed: $e')),
+                  );
+                }
+              }
+            },
+            child: const Text('Pair'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showCompanionPrefsSheet() async {
+    final repo = ref.read(voipRepositoryProvider);
+    var prefs = await repo.getUploadPrefs();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Phone Companion Preferences',
+                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              SwitchListTile(
+                title: const Text('Wi-Fi-only uploads'),
+                subtitle: const Text('Queue call logs and recordings until connected to Wi-Fi'),
+                value: prefs.wifiOnlyUpload,
+                onChanged: (v) async {
+                  prefs = CompanionUploadPrefs(
+                    wifiOnlyUpload: v,
+                    batterySaverUpload: prefs.batterySaverUpload,
+                    defaultPhoneApp: prefs.defaultPhoneApp,
+                    autoImportRecordings: prefs.autoImportRecordings,
+                  );
+                  await repo.saveUploadPrefs(prefs);
+                  setSheetState(() {});
+                },
+              ),
+              SwitchListTile(
+                title: const Text('Battery-saver upload pause'),
+                subtitle: const Text('Defer background uploads when battery is low'),
+                value: prefs.batterySaverUpload,
+                onChanged: (v) async {
+                  prefs = CompanionUploadPrefs(
+                    wifiOnlyUpload: prefs.wifiOnlyUpload,
+                    batterySaverUpload: v,
+                    defaultPhoneApp: prefs.defaultPhoneApp,
+                    autoImportRecordings: prefs.autoImportRecordings,
+                  );
+                  await repo.saveUploadPrefs(prefs);
+                  setSheetState(() {});
+                },
+              ),
+              SwitchListTile(
+                title: const Text('Android Default Phone App mode'),
+                subtitle: const Text('Opt-in Google Play compliant call activity sync'),
+                value: prefs.defaultPhoneApp,
+                onChanged: (v) async {
+                  prefs = CompanionUploadPrefs(
+                    wifiOnlyUpload: prefs.wifiOnlyUpload,
+                    batterySaverUpload: prefs.batterySaverUpload,
+                    defaultPhoneApp: v,
+                    autoImportRecordings: prefs.autoImportRecordings,
+                  );
+                  await repo.saveUploadPrefs(prefs);
+                  setSheetState(() {});
+                },
+              ),
+              SwitchListTile(
+                title: const Text('Auto-import built-in call recordings'),
+                subtitle: const Text('Match Samsung/Xiaomi/Google recorder files by number & time'),
+                value: prefs.autoImportRecordings,
+                onChanged: (v) async {
+                  prefs = CompanionUploadPrefs(
+                    wifiOnlyUpload: prefs.wifiOnlyUpload,
+                    batterySaverUpload: prefs.batterySaverUpload,
+                    defaultPhoneApp: prefs.defaultPhoneApp,
+                    autoImportRecordings: v,
+                  );
+                  await repo.saveUploadPrefs(prefs);
+                  setSheetState(() {});
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
@@ -215,6 +371,16 @@ class _VoipCallsScreenState extends ConsumerState<VoipCallsScreen> {
               },
               icon: Badge.count(count: offlineCount, child: const Icon(Icons.cloud_upload_outlined)),
             ),
+          IconButton(
+            tooltip: 'Pair PC with QR code',
+            onPressed: _showPairPcDialog,
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+          ),
+          IconButton(
+            tooltip: 'Phone Companion upload preferences',
+            onPressed: _showCompanionPrefsSheet,
+            icon: const Icon(Icons.tune_rounded),
+          ),
           IconButton(
             tooltip: companionOn ? 'Phone Companion enabled' : 'Enable Phone Companion',
             onPressed: () => _toggleCompanion(companionOn),

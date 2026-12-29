@@ -34,16 +34,41 @@ import {
 } from './voip.permissions';
 import { VoipSettingsService } from './voip.settings.service';
 import { VoipCallsService } from './voip.calls.service';
+import { VoipCompanionService } from './voip.companion.service';
+import { VoipPbxService } from './voip.pbx.service';
+import { VoipProvidersService } from './voip.providers.service';
+import { VoipContactCenterService } from './voip.contact-center.service';
+import { VoipBridgesService } from './voip.bridges.service';
+import { VoipAnalyticsAiService } from './voip.analytics-ai.service';
 import {
+  AddDncDto,
   CallControlDto,
+  CompanionCallEventDto,
+  CompanionDialDto,
+  ConfirmPairingDto,
+  CopilotGuidanceDto,
   CreateCallDto,
   CreateCallbackDto,
+  CreateCampaignDto,
+  CreateIvrDto,
+  CreateLcrRouteDto,
   CreateQueueDto,
   CreateRingGroupDto,
+  CreateVoicemailDto,
   CreateVoipNumberDto,
+  CreateWrapUpCodeDto,
+  ImportCompanionRecordingDto,
+  IvrEvaluateDto,
+  MaskedDeliveryCallDto,
+  MonitorCallDto,
+  SaveAiInsightsDto,
+  SendVoipMessageDto,
   SetAgentStateDto,
   UpdateCallDto,
   UpdateCallbackDto,
+  UpdateCampaignDto,
+  UpdateIvrDto,
+  UpdatePairingPrefsDto,
   UpdateVoipSettingsDto,
   UploadRecordingDto,
   UpsertVoipExtensionDto,
@@ -56,6 +81,12 @@ export class VoipController {
   constructor(
     private readonly settings: VoipSettingsService,
     private readonly calls: VoipCallsService,
+    private readonly companion: VoipCompanionService,
+    private readonly pbx: VoipPbxService,
+    private readonly providers: VoipProvidersService,
+    private readonly contactCenter: VoipContactCenterService,
+    private readonly bridges: VoipBridgesService,
+    private readonly analyticsAi: VoipAnalyticsAiService,
   ) {}
 
   // ── Settings & Numbers ───────────────────────────────────────────────────────
@@ -103,6 +134,41 @@ export class VoipController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.settings.deleteNumber(catalogContext(req), id);
+  }
+
+  // ── LCR, Failover & SMS/WhatsApp (Stage 3) ─────────────────────────────────
+
+  @Get('lcr-routes')
+  @RequirePermissions(S.view)
+  listLcrRoutes(@Request() req: AuthenticatedRequest) {
+    return this.providers.listLcrRoutes(catalogContext(req));
+  }
+
+  @Post('lcr-routes')
+  @RequirePermissions(S.edit)
+  createLcrRoute(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: CreateLcrRouteDto,
+  ) {
+    return this.providers.createLcrRoute(catalogContext(req), dto);
+  }
+
+  @Delete('lcr-routes/:id')
+  @RequirePermissions(S.edit)
+  deleteLcrRoute(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.providers.deleteLcrRoute(catalogContext(req), id);
+  }
+
+  @Post('messages/send')
+  @RequirePermissions(C.create)
+  sendMessage(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: SendVoipMessageDto,
+  ) {
+    return this.providers.sendMessage(catalogContext(req), dto);
   }
 
   // ── Extensions, Ring Groups, Queues & Softphone Credentials ──────────────────
@@ -156,6 +222,88 @@ export class VoipController {
     @Body() dto: CreateQueueDto,
   ) {
     return this.settings.createQueue(catalogContext(req), dto);
+  }
+
+  @Get('queues/:id/route')
+  @RequirePermissions(E.view)
+  routeQueue(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.pbx.routeQueueToBestAgent(catalogContext(req), id);
+  }
+
+  // ── IVR Builder, Voicemail & GSM Setup (Stage 2) ────────────────────────────
+
+  @Get('gsm/setup-steps')
+  @RequirePermissions(S.view)
+  getGsmSetupSteps() {
+    return this.pbx.getGsmSetupSteps();
+  }
+
+  @Get('ivrs')
+  @RequirePermissions(E.view)
+  listIvrs(@Request() req: AuthenticatedRequest) {
+    return this.pbx.listIvrs(catalogContext(req));
+  }
+
+  @Post('ivrs')
+  @RequirePermissions(E.edit)
+  createIvr(@Request() req: AuthenticatedRequest, @Body() dto: CreateIvrDto) {
+    return this.pbx.createIvr(catalogContext(req), dto);
+  }
+
+  @Patch('ivrs/:id')
+  @RequirePermissions(E.edit)
+  updateIvr(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateIvrDto,
+  ) {
+    return this.pbx.updateIvr(catalogContext(req), id, dto);
+  }
+
+  @Delete('ivrs/:id')
+  @RequirePermissions(E.edit)
+  deleteIvr(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.pbx.deleteIvr(catalogContext(req), id);
+  }
+
+  @Post('ivrs/:id/evaluate')
+  @RequirePermissions(C.view)
+  evaluateIvr(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: IvrEvaluateDto,
+  ) {
+    return this.pbx.evaluateIvr(catalogContext(req), id, dto);
+  }
+
+  @Get('voicemails')
+  @RequirePermissions(C.view)
+  listVoicemails(@Request() req: AuthenticatedRequest) {
+    return this.pbx.listVoicemails(catalogContext(req));
+  }
+
+  @Post('voicemails')
+  @RequirePermissions(C.create)
+  createVoicemail(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: CreateVoicemailDto,
+  ) {
+    return this.pbx.createVoicemail(catalogContext(req), dto);
+  }
+
+  @Patch('voicemails/:id/read')
+  @RequirePermissions(C.edit)
+  markVoicemailRead(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.pbx.markVoicemailRead(catalogContext(req), id);
   }
 
   // ── Calls & Controls ─────────────────────────────────────────────────────────
@@ -332,6 +480,101 @@ export class VoipController {
     return this.calls.getContactCenterBoard(catalogContext(req));
   }
 
+  @Get('contact-center/wallboard')
+  @RequirePermissions(CC.view)
+  getWallboard(@Request() req: AuthenticatedRequest) {
+    return this.contactCenter.getWallboard(catalogContext(req));
+  }
+
+  @Post('calls/:id/monitor')
+  @RequirePermissions(CC.monitor)
+  monitorCall(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MonitorCallDto,
+  ) {
+    return this.contactCenter.monitorCall(catalogContext(req), id, dto);
+  }
+
+  @Get('wrap-up-codes')
+  @RequirePermissions(C.view)
+  listWrapUpCodes(@Request() req: AuthenticatedRequest) {
+    return this.contactCenter.listWrapUpCodes(catalogContext(req));
+  }
+
+  @Post('wrap-up-codes')
+  @RequirePermissions(E.edit)
+  createWrapUpCode(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: CreateWrapUpCodeDto,
+  ) {
+    return this.contactCenter.createWrapUpCode(catalogContext(req), dto);
+  }
+
+  @Get('dnc')
+  @RequirePermissions(CC.view)
+  listDnc(@Request() req: AuthenticatedRequest) {
+    return this.contactCenter.listDnc(catalogContext(req));
+  }
+
+  @Post('dnc')
+  @RequirePermissions(E.edit)
+  addDnc(@Request() req: AuthenticatedRequest, @Body() dto: AddDncDto) {
+    return this.contactCenter.addDnc(catalogContext(req), dto);
+  }
+
+  @Delete('dnc/:id')
+  @RequirePermissions(E.edit)
+  removeDnc(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.contactCenter.removeDnc(catalogContext(req), id);
+  }
+
+  @Get('campaigns')
+  @RequirePermissions(CC.view)
+  listCampaigns(@Request() req: AuthenticatedRequest) {
+    return this.contactCenter.listCampaigns(catalogContext(req));
+  }
+
+  @Post('campaigns')
+  @RequirePermissions(E.edit)
+  createCampaign(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: CreateCampaignDto,
+  ) {
+    return this.contactCenter.createCampaign(catalogContext(req), dto);
+  }
+
+  @Patch('campaigns/:id')
+  @RequirePermissions(E.edit)
+  updateCampaign(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateCampaignDto,
+  ) {
+    return this.contactCenter.updateCampaign(catalogContext(req), id, dto);
+  }
+
+  @Post('campaigns/:id/dial-next')
+  @RequirePermissions(C.create)
+  dialNextCampaignLead(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.contactCenter.dialNextCampaignLead(catalogContext(req), id);
+  }
+
+  @Post('bridges/masked-call')
+  @RequirePermissions(C.create)
+  maskedDeliveryCall(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: MaskedDeliveryCallDto,
+  ) {
+    return this.bridges.startMaskedDeliveryCall(catalogContext(req), dto);
+  }
+
   @Get('callbacks')
   @RequirePermissions(CC.view)
   listCallbacks(
@@ -360,6 +603,75 @@ export class VoipController {
     return this.calls.updateCallback(catalogContext(req), id, dto);
   }
 
+  // ── Phone Companion Pairing & Sync (Stage 1) ────────────────────────────────
+
+  @Get('companion/pairing')
+  @RequirePermissions(C.view)
+  listPairings(@Request() req: AuthenticatedRequest) {
+    return this.companion.listPairings(catalogContext(req));
+  }
+
+  @Post('companion/pairing/start')
+  @RequirePermissions(C.create)
+  startPairing(@Request() req: AuthenticatedRequest) {
+    return this.companion.startPairing(catalogContext(req));
+  }
+
+  @Post('companion/pairing/confirm')
+  @RequirePermissions(C.create)
+  confirmPairing(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: ConfirmPairingDto,
+  ) {
+    return this.companion.confirmPairing(catalogContext(req), dto);
+  }
+
+  @Patch('companion/pairing/:id')
+  @RequirePermissions(C.edit)
+  updatePairingPrefs(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePairingPrefsDto,
+  ) {
+    return this.companion.updatePairingPrefs(catalogContext(req), id, dto);
+  }
+
+  @Delete('companion/pairing/:id')
+  @RequirePermissions(C.edit)
+  removePairing(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.companion.removePairing(catalogContext(req), id);
+  }
+
+  @Post('companion/call-event')
+  @RequirePermissions(C.create)
+  companionCallEvent(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: CompanionCallEventDto,
+  ) {
+    return this.companion.handleCompanionCallEvent(catalogContext(req), dto);
+  }
+
+  @Post('companion/dial-on-phone')
+  @RequirePermissions(C.create)
+  dialOnPhone(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: CompanionDialDto,
+  ) {
+    return this.companion.dialOnPairedPhone(catalogContext(req), dto);
+  }
+
+  @Post('companion/import-recording')
+  @RequirePermissions(C.edit)
+  importCompanionRecording(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: ImportCompanionRecordingDto,
+  ) {
+    return this.companion.importCompanionRecording(catalogContext(req), dto);
+  }
+
   // ── Reports ──────────────────────────────────────────────────────────────────
 
   @Get('reports')
@@ -370,6 +682,42 @@ export class VoipController {
     @Query('to') to?: string,
   ) {
     return this.calls.getReports(catalogContext(req), from, to);
+  }
+
+  @Get('reports/metering')
+  @RequirePermissions(RP.view)
+  getMetering(
+    @Request() req: AuthenticatedRequest,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.analyticsAi.getMetering(catalogContext(req), from, to);
+  }
+
+  @Get('reports/kpis')
+  @RequirePermissions(RP.view)
+  getExtendedKpis(
+    @Request() req: AuthenticatedRequest,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.analyticsAi.getExtendedKpis(catalogContext(req), from, to);
+  }
+
+  @Post('calls/:id/ai-insights')
+  @RequirePermissions(C.edit)
+  saveAiInsights(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SaveAiInsightsDto,
+  ) {
+    return this.analyticsAi.saveAiInsights(catalogContext(req), id, dto);
+  }
+
+  @Post('copilot/guidance')
+  @RequirePermissions(C.view)
+  getCopilotGuidance(@Body() dto: CopilotGuidanceDto) {
+    return this.analyticsAi.getCopilotGuidance(dto.utterance);
   }
 }
 

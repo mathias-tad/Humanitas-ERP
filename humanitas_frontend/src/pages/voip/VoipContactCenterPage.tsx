@@ -10,11 +10,18 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { toast } from 'sonner';
 import {
   dispatchSoftphoneDial,
+  useAddVoipDnc,
   useContactCenterBoard,
   useCreateCallback,
+  useCreateVoipCampaign,
+  useDialNextCampaignLead,
+  useMonitorCall,
   useSetAgentState,
   useUpdateCallback,
   useVoipCallbacks,
+  useVoipCampaigns,
+  useVoipDnc,
+  useVoipWallboard,
 } from '@/hooks/useVoip';
 
 const AGENT_STATES = [
@@ -28,12 +35,24 @@ export const VoipContactCenterPage: React.FC = () => {
   const { hasPermission } = useAuth();
   const canCreate = hasPermission('create_calls');
   const canEdit = hasPermission('edit_calls');
+  const canMonitor = hasPermission('monitor_calls');
+  const canEditExt = hasPermission('edit_voip_extensions');
 
   const { data: board } = useContactCenterBoard();
+  const { data: wallboard } = useVoipWallboard();
   const { data: callbacks = [] } = useVoipCallbacks();
+  const { data: campaigns = [] } = useVoipCampaigns();
+  const { data: dncList = [] } = useVoipDnc();
   const setAgentState = useSetAgentState();
   const createCallback = useCreateCallback();
   const updateCallback = useUpdateCallback();
+  const monitorCall = useMonitorCall();
+  const createCampaign = useCreateVoipCampaign();
+  const dialNext = useDialNextCampaignLead();
+  const addDnc = useAddVoipDnc();
+
+  const [campaignName, setCampaignName] = useState('');
+  const [dncNumber, setDncNumber] = useState('');
 
   const [cbOpen, setCbOpen] = useState(false);
   const [cbPhone, setCbPhone] = useState('');
@@ -75,8 +94,12 @@ export const VoipContactCenterPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Today's KPIs */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      {/* Today's Wallboard KPIs */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+        <Card>
+          <CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">SLA %</CardTitle></CardHeader>
+          <CardContent className="text-2xl font-bold text-primary">{wallboard?.sla_percent ?? 100}%</CardContent>
+        </Card>
         <Card>
           <CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">Answered Today</CardTitle></CardHeader>
           <CardContent className="text-2xl font-bold">{today.answered_today}</CardContent>
@@ -119,7 +142,16 @@ export const VoipContactCenterPage: React.FC = () => {
                     <p className="text-sm font-medium">{c.contact_name || c.from_number}</p>
                     <p className="text-xs text-muted-foreground">{c.queue_name || 'Direct'} · {c.status}</p>
                   </div>
-                  <Badge>{c.wait_seconds}s</Badge>
+                  <div className="flex items-center gap-1.5">
+                    {canMonitor && (
+                      <>
+                        <Button type="button" size="sm" variant="outline" onClick={() => monitorCall.mutate({ id: c.id, mode: 'listen' })}>Listen</Button>
+                        <Button type="button" size="sm" variant="outline" onClick={() => monitorCall.mutate({ id: c.id, mode: 'whisper' })}>Whisper</Button>
+                        <Button type="button" size="sm" variant="outline" onClick={() => monitorCall.mutate({ id: c.id, mode: 'barge' })}>Barge</Button>
+                      </>
+                    )}
+                    <Badge>{c.wait_seconds}s</Badge>
+                  </div>
                 </div>
               ))
             )}
@@ -148,6 +180,95 @@ export const VoipContactCenterPage: React.FC = () => {
                 </div>
               ))
             )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Outbound Campaigns & Do-Not-Call (DNC) */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Outbound Campaigns ({campaigns.length})</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {canEditExt && (
+              <div className="flex gap-2">
+                <Input value={campaignName} onChange={(e) => setCampaignName(e.target.value)} placeholder="Campaign name (e.g. Q1 Renewals)" />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={async () => {
+                    if (!campaignName.trim()) return;
+                    await createCampaign.mutateAsync({ name: campaignName.trim(), mode: 'preview' });
+                    setCampaignName('');
+                    toast.success('Campaign created');
+                  }}
+                >
+                  Create
+                </Button>
+              </div>
+            )}
+            <div className="divide-y divide-border">
+              {campaigns.map((camp) => (
+                <div key={camp.id} className="flex items-center justify-between py-2 text-sm">
+                  <div>
+                    <p className="font-medium">{camp.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {camp.mode} · {camp.pending_leads ?? 0} pending / {camp.total_leads ?? 0} total
+                    </p>
+                  </div>
+                  {canCreate && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={async () => {
+                        const r = await dialNext.mutateAsync(camp.id);
+                        if (r.done) toast.info('No pending leads in campaign');
+                        else if (r.dnc_skipped) toast.info('Lead skipped (on Do-Not-Call list)');
+                        else toast.success('Dialing next lead');
+                      }}
+                    >
+                      Dial Next
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Do-Not-Call (DNC) List ({dncList.length})</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {canEditExt && (
+              <div className="flex gap-2">
+                <Input value={dncNumber} onChange={(e) => setDncNumber(e.target.value)} placeholder="+251911000000" />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    if (!dncNumber.trim()) return;
+                    await addDnc.mutateAsync({ phone_number: dncNumber.trim() });
+                    setDncNumber('');
+                    toast.success('Added to DNC list');
+                  }}
+                >
+                  Add DNC
+                </Button>
+              </div>
+            )}
+            <div className="divide-y divide-border">
+              {dncList.slice(0, 8).map((d) => (
+                <div key={d.id} className="flex items-center justify-between py-2 text-xs">
+                  <span className="font-mono font-medium">{d.normalized_number || d.phone_number}</span>
+                  <span className="text-muted-foreground">{d.reason || 'Opt-out'}</span>
+                </div>
+              ))}
+            </div>
           </CardContent>
         </Card>
       </div>

@@ -260,8 +260,8 @@ export class VoipSettingsService {
     const [row] = await conn.query(
       `INSERT INTO voip_numbers (
          company_id, branch_id, phone_number, normalized_number, label, provider,
-         queue_id, assigned_user_id, is_active
-       ) VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::uuid, $8::uuid, $9)
+         queue_id, assigned_user_id, number_type, team_id, sms_enabled, whatsapp_enabled, is_active
+       ) VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7::uuid, $8::uuid, $9, $10::uuid, $11, $12, $13)
        RETURNING *`,
       [
         defaultRecordCompany(scope),
@@ -272,6 +272,10 @@ export class VoipSettingsService {
         dto.provider ?? 'sip_webrtc',
         dto.queue_id ?? null,
         dto.assigned_user_id ?? null,
+        dto.number_type ?? 'did',
+        dto.team_id ?? null,
+        dto.sms_enabled ?? false,
+        dto.whatsapp_enabled ?? false,
         dto.is_active ?? true,
       ],
     );
@@ -338,11 +342,16 @@ export class VoipSettingsService {
            forward_to_number = COALESCE($8::varchar, forward_to_number),
            phone_companion_enabled = COALESCE($9::boolean, phone_companion_enabled),
            is_active = COALESCE($10::boolean, is_active),
+           skills = COALESCE($11::jsonb, skills),
+           forward_mode = COALESCE($12::varchar, forward_mode),
+           follow_me_numbers = COALESCE($13::jsonb, follow_me_numbers),
+           ring_seconds = COALESCE($14::integer, ring_seconds),
            updated_at = now()
          WHERE id = $1::uuid
          RETURNING id, company_id, branch_id, user_id, extension, display_name, sip_username,
                    (sip_password_enc IS NOT NULL) AS has_sip_password, caller_id, dnd,
-                   forward_to_number, phone_companion_enabled, is_active`,
+                   forward_to_number, phone_companion_enabled, is_active,
+                   skills, forward_mode, follow_me_numbers, ring_seconds`,
         [
           existing.id,
           dto.extension.trim(),
@@ -354,6 +363,10 @@ export class VoipSettingsService {
           dto.forward_to_number ?? null,
           dto.phone_companion_enabled ?? null,
           dto.is_active ?? null,
+          dto.skills ? JSON.stringify(dto.skills) : null,
+          dto.forward_mode ?? null,
+          dto.follow_me_numbers ? JSON.stringify(dto.follow_me_numbers) : null,
+          dto.ring_seconds ?? null,
         ],
       );
       return updated;
@@ -362,11 +375,13 @@ export class VoipSettingsService {
     const [created] = await conn.query(
       `INSERT INTO voip_extensions (
          company_id, branch_id, user_id, extension, display_name, sip_username,
-         sip_password_enc, caller_id, dnd, forward_to_number, phone_companion_enabled, is_active
-       ) VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         sip_password_enc, caller_id, dnd, forward_to_number, phone_companion_enabled, is_active,
+         skills, forward_mode, follow_me_numbers, ring_seconds
+       ) VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15::jsonb, $16)
        RETURNING id, company_id, branch_id, user_id, extension, display_name, sip_username,
                  (sip_password_enc IS NOT NULL) AS has_sip_password, caller_id, dnd,
-                 forward_to_number, phone_companion_enabled, is_active`,
+                 forward_to_number, phone_companion_enabled, is_active,
+                 skills, forward_mode, follow_me_numbers, ring_seconds`,
       [
         defaultRecordCompany(scope),
         defaultRecordBranch(scope),
@@ -380,6 +395,10 @@ export class VoipSettingsService {
         dto.forward_to_number ?? null,
         dto.phone_companion_enabled ?? false,
         dto.is_active ?? true,
+        JSON.stringify(dto.skills ?? []),
+        dto.forward_mode ?? 'off',
+        JSON.stringify(dto.follow_me_numbers ?? []),
+        dto.ring_seconds ?? 25,
       ],
     );
     return created;
@@ -479,8 +498,8 @@ export class VoipSettingsService {
     const conn = await this.conn(ctx.tenantId);
     const scope = await this.scope(conn, ctx);
     const [row] = await conn.query(
-      `INSERT INTO voip_queues (company_id, branch_id, name, extension, strategy, max_wait_seconds, sla_target_seconds, wrap_up_seconds, member_user_ids)
-       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9::jsonb)
+      `INSERT INTO voip_queues (company_id, branch_id, name, extension, strategy, max_wait_seconds, sla_target_seconds, wrap_up_seconds, member_user_ids, required_skills)
+       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb)
        RETURNING *`,
       [
         defaultRecordCompany(scope),
@@ -492,6 +511,7 @@ export class VoipSettingsService {
         dto.sla_target_seconds ?? 20,
         dto.wrap_up_seconds ?? 15,
         JSON.stringify(dto.member_user_ids ?? []),
+        JSON.stringify(dto.required_skills ?? []),
       ],
     );
     return row;

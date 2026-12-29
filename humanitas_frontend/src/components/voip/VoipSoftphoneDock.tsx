@@ -16,11 +16,14 @@ import { useRecordDrawer } from '@/components/platform/RecordDrawer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
+  useCompanionPairings,
   useCreateCall,
+  useDialOnPairedPhone,
   useSoftphoneCredentials,
   useUpdateCall,
   useVoipCalls,
 } from '@/hooks/useVoip';
+import { Smartphone } from 'lucide-react';
 import {
   INITIAL_SOFTPHONE_STATE,
   formatCallDuration,
@@ -52,7 +55,9 @@ export const VoipSoftphoneDock: React.FC = () => {
 
   const { data: creds } = useSoftphoneCredentials(canUse);
   const { data: recentData } = useVoipCalls(canUse ? { page: 1, limit: 8 } : {});
+  const { data: pairings = [] } = useCompanionPairings(canUse);
   const createCall = useCreateCall();
+  const dialOnPhone = useDialOnPairedPhone();
   const updateCall = useUpdateCall();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const sipSessionRef = useRef<any>(null);
@@ -90,6 +95,65 @@ export const VoipSoftphoneDock: React.FC = () => {
     window.addEventListener('voip:dial', onDial);
     return () => window.removeEventListener('voip:dial', onDial);
   }, [canUse, creds]);
+
+  // Listen for Phone Companion / WebSocket screen pops
+  useEffect(() => {
+    if (!canUse) return;
+    const onScreenPop = (e: Event) => {
+      const detail = (e as CustomEvent).detail as {
+        call?: { id?: string; direction?: 'inbound' | 'outbound'; from_number?: string; to_number?: string };
+        match?: { contact_id?: string | null; contact_name?: string | null; entity_type?: string | null; entity_id?: string | null };
+        phone_number?: string;
+      };
+      const remote =
+        detail?.phone_number ||
+        (detail?.call?.direction === 'inbound' ? detail?.call?.from_number : detail?.call?.to_number) ||
+        '';
+      if (!remote) return;
+      setOpen(true);
+      dispatch({
+        type: 'INCOMING_RING',
+        call: {
+          id: detail?.call?.id,
+          direction: detail?.call?.direction ?? 'inbound',
+          remoteNumber: remote,
+          contactId: detail?.match?.contact_id ?? null,
+          contactName: detail?.match?.contact_name ?? null,
+          entityType: (detail?.match?.entity_type as any) ?? (detail?.match?.contact_id ? 'contact' : null),
+          entityId: detail?.match?.entity_id ?? detail?.match?.contact_id ?? null,
+          startedAt: Date.now(),
+        },
+      });
+    };
+    window.addEventListener('voip:screen_pop', onScreenPop);
+    return () => window.removeEventListener('voip:screen_pop', onScreenPop);
+  }, [canUse]);
+
+  // Connect to /messaging WebSocket for live voip:screen_pop & voip:incoming_call
+  useEffect(() => {
+    if (!canUse || typeof window === 'undefined') return;
+    let active = true;
+    let socket: any = null;
+    (async () => {
+      try {
+        const { io } = await import('socket.io-client');
+        if (!active) return;
+        const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:3002/api/v1').replace(/\/api\/v1\/?$/, '');
+        socket = io(`${apiBase}/messaging`, { withCredentials: true, transports: ['websocket', 'polling'] });
+        const forward = (payload: any) => {
+          window.dispatchEvent(new CustomEvent('voip:screen_pop', { detail: payload }));
+        };
+        socket.on('voip:screen_pop', forward);
+        socket.on('voip:incoming_call', forward);
+      } catch {
+        // Ignore in headless tests
+      }
+    })();
+    return () => {
+      active = false;
+      socket?.disconnect?.();
+    };
+  }, [canUse]);
 
   // Lazy SIP.js registration when WebRTC credentials are ready
   useEffect(() => {
@@ -486,15 +550,35 @@ export const VoipSoftphoneDock: React.FC = () => {
                   </Button>
                 ))}
               </div>
-              <Button
-                type="button"
-                className="w-full gap-2"
-                disabled={!state.dialInput.trim() || createCall.isPending}
-                onClick={() => void startCall(state.dialInput)}
-              >
-                <Phone className="h-4 w-4" />
-                Call
-              </Button>
+              <div className="flex gap-1.5">
+                <Button
+                  type="button"
+                  className="flex-1 gap-2"
+                  disabled={!state.dialInput.trim() || createCall.isPending}
+                  onClick={() => void startCall(state.dialInput)}
+                >
+                  <Phone className="h-4 w-4" />
+                  Call
+                </Button>
+                {pairings.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Dial via paired phone"
+                    title={`Ring out via ${pairings[0].device_name}`}
+                    disabled={!state.dialInput.trim() || dialOnPhone.isPending}
+                    onClick={() => {
+                      void dialOnPhone.mutateAsync({
+                        phone_number: state.dialInput.trim(),
+                        device_id: pairings[0].id,
+                      });
+                    }}
+                  >
+                    <Smartphone className="h-4 w-4 text-primary" />
+                  </Button>
+                )}
+              </div>
             </div>
           ) : (
             <div className="max-h-72 overflow-y-auto divide-y divide-border">

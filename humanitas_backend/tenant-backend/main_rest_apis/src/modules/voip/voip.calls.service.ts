@@ -614,6 +614,21 @@ export class VoipCallsService {
       }
     }
 
+    if (action === 'record' && (dto.recording_action === 'pause' || dto.recording_action === 'resume')) {
+      const paused = dto.recording_action === 'pause';
+      await conn.query(
+        `UPDATE voip_calls SET recording_paused_for_payment = $2::boolean, updated_at = now() WHERE id = $1::uuid`,
+        [id, paused],
+      );
+      if (paused && call.recording_id) {
+        await conn.query(
+          `UPDATE voip_recordings SET payment_pause_count = payment_pause_count + 1 WHERE id = $1::uuid`,
+          [call.recording_id],
+        ).catch(() => {});
+      }
+      return { ok: true, action: dto.recording_action, recording_paused_for_payment: paused };
+    }
+
     if (action === 'hangup') {
       return this.updateCall(ctx, id, {
         status: call.answered_at ? 'answered' : 'missed',
@@ -745,6 +760,35 @@ export class VoipCallsService {
   }
 
   // ── Encrypted Call Recordings & Retention Cleanup ────────────────────────────
+
+  /**
+   * Resolves effective recording policy: user extension override -> queue override -> company default.
+   */
+  async resolveEffectiveRecordingPolicy(
+    conn: Queryable,
+    companyId: string | null,
+    queueId?: string | null,
+    userId?: string | null,
+  ): Promise<'off' | 'all' | 'on_demand'> {
+    if (userId) {
+      const [ext] = await conn
+        .query(`SELECT recording_policy FROM voip_extensions WHERE user_id = $1::uuid LIMIT 1`, [userId])
+        .catch(() => []);
+      if (ext?.recording_policy && ext.recording_policy !== 'inherit') {
+        return ext.recording_policy;
+      }
+    }
+    if (queueId) {
+      const [q] = await conn
+        .query(`SELECT recording_policy FROM voip_queues WHERE id = $1::uuid LIMIT 1`, [queueId])
+        .catch(() => []);
+      if (q?.recording_policy && q.recording_policy !== 'inherit') {
+        return q.recording_policy;
+      }
+    }
+    const settings = await this.settingsService.getRawSettingsForCompany(conn, companyId);
+    return (settings?.recording_policy as 'off' | 'all' | 'on_demand') || 'off';
+  }
 
   async saveRecording(ctx: CatalogContext, callId: string, dto: UploadRecordingDto) {
     const call = await this.getCall(ctx, callId);

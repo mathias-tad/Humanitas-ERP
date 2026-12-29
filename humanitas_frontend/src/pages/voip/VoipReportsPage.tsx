@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DateInput } from '@/components/ui/date-input';
 import { Label } from '@/components/ui/label';
-import { useVoipReports } from '@/hooks/useVoip';
+import { useVoipExtendedKpis, useVoipMetering, useVoipReports } from '@/hooks/useVoip';
 import { toast } from 'sonner';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3002/api/v1';
@@ -17,6 +17,8 @@ export const VoipReportsPage: React.FC = () => {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const { data, isLoading } = useVoipReports(from || undefined, to || undefined);
+  const { data: metering } = useVoipMetering(from || undefined, to || undefined);
+  const { data: kpis } = useVoipExtendedKpis(from || undefined, to || undefined);
 
   const s = data?.summary ?? {
     total_calls: 0,
@@ -86,6 +88,13 @@ export const VoipReportsPage: React.FC = () => {
         <Card><CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">Answered / Missed</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{s.answered_calls} / {s.missed_calls}</CardContent></Card>
         <Card><CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">Inbound / Outbound</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{s.inbound_calls} / {s.outbound_calls}</CardContent></Card>
         <Card><CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">Avg Handle / Wait</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{s.avg_handle_seconds}s / {s.avg_wait_seconds}s</CardContent></Card>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Card><CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">First-Call Resolution (FCR)</CardTitle></CardHeader><CardContent className="text-2xl font-bold text-primary">{kpis?.fcr_percent ?? 100}%</CardContent></Card>
+        <Card><CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">Abandonment Rate</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{kpis?.abandonment_percent ?? 0}%</CardContent></Card>
+        <Card><CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">Total Minutes / AI Min</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{metering?.total_minutes ?? 0} / {metering?.total_ai_minutes ?? 0}</CardContent></Card>
+        <Card><CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">Recording Storage</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{((metering?.recording_bytes ?? 0) / (1024 * 1024)).toFixed(2)} MB</CardContent></Card>
       </div>
 
       {isLoading ? (

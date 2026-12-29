@@ -82,6 +82,7 @@ const SCOPE_MIGRATIONS = [
   '20261219000201_withholding_rates_scope.sql',
   // Humanitas-ERP only (VoIP & Contact Center).
   '20270102000101_voip_scope.sql',
+  '20270104000700_voip_v2_scope.sql',
 ];
 
 /** The hierarchy itself, the migration log and the access table that defines branch access. */

@@ -18,7 +18,16 @@ function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 export interface VoipSettings {
   id: string | null;
   enabled: boolean;
-  provider: 'sip_webrtc' | 'twilio' | 'africas_talking';
+  provider:
+    | 'sip_webrtc'
+    | 'twilio'
+    | 'africas_talking'
+    | 'telnyx'
+    | 'vonage'
+    | 'gsm_gateway'
+    | 'ethio_telecom_sip'
+    | 'safaricom_sip'
+    | 'pbx_connector';
   wss_url: string | null;
   sip_domain: string | null;
   outbound_proxy: string | null;
@@ -303,4 +312,269 @@ export function dispatchSoftphoneDial(input: {
   sourceId?: string;
 }) {
   window.dispatchEvent(new CustomEvent('voip:dial', { detail: input }));
+}
+
+export interface CompanionPairing {
+  id: string;
+  device_name: string;
+  platform: 'android' | 'ios';
+  wifi_only_upload: boolean;
+  battery_saver_upload: boolean;
+  default_phone_app: boolean;
+  auto_import_recordings: boolean;
+  paired_at: string | null;
+  last_seen_at: string | null;
+  is_active: boolean;
+}
+
+export function useCompanionPairings(enabled = true) {
+  return useQuery({
+    queryKey: ['voip', 'companion', 'pairings', ...scopeKey()],
+    queryFn: () => apiFetch<CompanionPairing[]>('/voip/companion/pairing'),
+    enabled,
+  });
+}
+
+export function useStartCompanionPairing() {
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ id: string; pairing_code: string; expires_at: string; qr_payload: string }>(
+        '/voip/companion/pairing/start',
+        { method: 'POST', body: JSON.stringify({}) },
+      ),
+  });
+}
+
+export function useRemoveCompanionPairing() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiFetch(`/voip/companion/pairing/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['voip', 'companion'] }),
+  });
+}
+
+export function useDialOnPairedPhone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      phone_number: string;
+      contact_id?: string | null;
+      source_model?: string | null;
+      source_id?: string | null;
+      device_id?: string | null;
+    }) =>
+      apiFetch<{ ok: boolean; call_id: string; phone_number: string; device_name: string }>(
+        '/voip/companion/dial-on-phone',
+        { method: 'POST', body: JSON.stringify(payload) },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['voip', 'calls'] }),
+  });
+}
+
+// ── PBX: IVRs, Voicemails & GSM Setup (Stage 2) ───────────────────────────────
+
+export interface VoipIvr {
+  id: string;
+  name: string;
+  default_language: string;
+  prompts: Record<string, string>;
+  nodes: Array<{ dtmf: string; label: string; action: string; target?: string }>;
+  respect_ethiopian_holidays: boolean;
+  is_active: boolean;
+}
+
+export function useVoipIvrs() {
+  return useQuery({
+    queryKey: ['voip', 'ivrs', ...scopeKey()],
+    queryFn: () => apiFetch<VoipIvr[]>('/voip/ivrs'),
+  });
+}
+
+export function useCreateVoipIvr() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: Record<string, unknown>) =>
+      apiFetch<VoipIvr>('/voip/ivrs', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['voip', 'ivrs'] }),
+  });
+}
+
+export function useDeleteVoipIvr() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch(`/voip/ivrs/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['voip', 'ivrs'] }),
+  });
+}
+
+export function useVoipVoicemails() {
+  return useQuery({
+    queryKey: ['voip', 'voicemails', ...scopeKey()],
+    queryFn: () => apiFetch<Array<Record<string, any>>>('/voip/voicemails'),
+  });
+}
+
+export function useMarkVoicemailRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch(`/voip/voicemails/${id}/read`, { method: 'PATCH', body: '{}' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['voip', 'voicemails'] }),
+  });
+}
+
+export function useGsmSetupSteps(enabled = true) {
+  return useQuery({
+    queryKey: ['voip', 'gsm-setup'],
+    queryFn: () => apiFetch<{ supported_gateways: string[]; steps: string[] }>('/voip/gsm/setup-steps'),
+    enabled,
+  });
+}
+
+// ── LCR Routes & SMS/WhatsApp (Stage 3) ──────────────────────────────────────
+
+export function useVoipLcrRoutes() {
+  return useQuery({
+    queryKey: ['voip', 'lcr-routes', ...scopeKey()],
+    queryFn: () => apiFetch<Array<Record<string, any>>>('/voip/lcr-routes'),
+  });
+}
+
+export function useCreateVoipLcrRoute() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: Record<string, unknown>) =>
+      apiFetch('/voip/lcr-routes', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['voip', 'lcr-routes'] }),
+  });
+}
+
+export function useDeleteVoipLcrRoute() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch(`/voip/lcr-routes/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['voip', 'lcr-routes'] }),
+  });
+}
+
+export function useSendVoipMessage() {
+  return useMutation({
+    mutationFn: (payload: {
+      channel: 'sms' | 'whatsapp';
+      to_number: string;
+      from_number?: string;
+      message: string;
+      contact_id?: string | null;
+    }) => apiFetch('/voip/messages/send', { method: 'POST', body: JSON.stringify(payload) }),
+  });
+}
+
+// ── Contact Center: Wallboard, Monitor, Campaigns, DNC, Wrap-up (Stage 5) ────
+
+export function useVoipWallboard() {
+  return useQuery({
+    queryKey: ['voip', 'wallboard', ...scopeKey()],
+    queryFn: () =>
+      apiFetch<{
+        sla_percent: number;
+        longest_waiting_seconds: number;
+        agent_counts: Record<string, number>;
+        agents: Array<Record<string, any>>;
+        waiting_calls: VoipCallRow[];
+        today: Record<string, number>;
+      }>('/voip/contact-center/wallboard'),
+  });
+}
+
+export function useMonitorCall() {
+  return useMutation({
+    mutationFn: ({ id, mode }: { id: string; mode: 'listen' | 'whisper' | 'barge' }) =>
+      apiFetch(`/voip/calls/${id}/monitor`, { method: 'POST', body: JSON.stringify({ mode }) }),
+  });
+}
+
+export function useVoipCampaigns() {
+  return useQuery({
+    queryKey: ['voip', 'campaigns', ...scopeKey()],
+    queryFn: () => apiFetch<Array<Record<string, any>>>('/voip/campaigns'),
+  });
+}
+
+export function useCreateVoipCampaign() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: Record<string, unknown>) =>
+      apiFetch('/voip/campaigns', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['voip', 'campaigns'] }),
+  });
+}
+
+export function useDialNextCampaignLead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<{ done: boolean; dnc_skipped?: boolean; call?: VoipCallRow | null }>(
+        `/voip/campaigns/${id}/dial-next`,
+        { method: 'POST', body: '{}' },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['voip'] }),
+  });
+}
+
+export function useVoipDnc() {
+  return useQuery({
+    queryKey: ['voip', 'dnc', ...scopeKey()],
+    queryFn: () => apiFetch<Array<Record<string, any>>>('/voip/dnc'),
+  });
+}
+
+export function useAddVoipDnc() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { phone_number: string; reason?: string }) =>
+      apiFetch('/voip/dnc', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['voip', 'dnc'] }),
+  });
+}
+
+export function useVoipWrapUpCodes() {
+  return useQuery({
+    queryKey: ['voip', 'wrap-up-codes', ...scopeKey()],
+    queryFn: () => apiFetch<Array<Record<string, any>>>('/voip/wrap-up-codes'),
+  });
+}
+
+// ── Analytics & Metering (Stage 7) ────────────────────────────────────────────
+
+export function useVoipMetering(from?: string, to?: string) {
+  const qs = new URLSearchParams();
+  if (from) qs.set('from', from);
+  if (to) qs.set('to', to);
+  const str = qs.toString();
+  return useQuery({
+    queryKey: ['voip', 'metering', str, ...scopeKey()],
+    queryFn: () =>
+      apiFetch<{
+        by_provider: Array<{ provider: string; calls: number; minutes: number; total_cost: number; ai_minutes: number }>;
+        total_minutes: number;
+        total_ai_minutes: number;
+        total_cost: number;
+        recording_count: number;
+        recording_bytes: number;
+      }>(`/voip/reports/metering${str ? `?${str}` : ''}`),
+  });
+}
+
+export function useVoipExtendedKpis(from?: string, to?: string) {
+  const qs = new URLSearchParams();
+  if (from) qs.set('from', from);
+  if (to) qs.set('to', to);
+  const str = qs.toString();
+  return useQuery({
+    queryKey: ['voip', 'kpis', str, ...scopeKey()],
+    queryFn: () =>
+      apiFetch<{ fcr_percent: number; abandonment_percent: number; answered: number; abandoned: number; total: number }>(
+        `/voip/reports/kpis${str ? `?${str}` : ''}`,
+      ),
+  });
 }

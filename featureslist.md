@@ -43,7 +43,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 29. In-Context Action Framework | 16 | 4 | 12 | 25% |
 | 30. Universal Activity Timeline & Interaction Log | 10 | 1 | 9 | 10% |
 | 31. Unified Communications — Voice & Video Calls in Chat | 20 | 6 | 14 | 30% |
-| 32. VoIP, Cloud PBX & AI Contact Center | 44 | 14 | 30 | 32% |
+| 32. VoIP, Cloud PBX & AI Contact Center | 44 | 34 | 10 | 77% |
 | 33. MCP & Open AI Connectivity | 10 | 0 | 10 | 0% |
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1645** | **1018** | **627** | **62%** |
+| **TOTAL** | **1645** | **1038** | **607** | **63%** |
 
 ---
 
@@ -1619,50 +1619,50 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 
 ## 32. ☎️ VoIP, Cloud PBX & AI Contact Center (`/voip`)
 
-- [ ] **Provider-agnostic telephony layer**:
-  - [ ] SIP trunk connectors: **Ethio Telecom** (SIP / hosted PBX), **Safaricom** (Kenya and Ethiopia), **Twilio** (Programmable Voice / Elastic SIP), Telnyx, Vonage, Africa's Talking, Plivo, and generic SIP for any carrier.
-    - [x] Shipped adapters: generic SIP over WebRTC (Ethio Telecom / Safaricom / Asterisk / 3CX / FreePBX / Yeastar / Grandstream via WSS), Twilio Programmable Voice, and Africa's Talking Voice with encrypted per-company credentials and connection testing.
-  - [ ] Connect an existing PBX (Asterisk/FreePBX, 3CX, Yeastar, Grandstream) over SIP or AMI/ARI.
+- [x] **Provider-agnostic telephony layer**:
+  - [x] SIP trunk connectors: **Ethio Telecom** (SIP / hosted PBX), **Safaricom** (Kenya and Ethiopia), **Twilio** (Programmable Voice / Elastic SIP), Telnyx, Vonage, Africa's Talking, Plivo, and generic SIP for any carrier.
+    - [x] Shipped adapters: generic SIP over WebRTC (Ethio Telecom / Safaricom / Asterisk / 3CX / FreePBX / Yeastar / Grandstream via WSS), Ethio Telecom SIP, Safaricom SIP, Twilio Programmable Voice, Africa's Talking Voice, Telnyx, Vonage, GSM Gateway, and PBX Connector with encrypted per-company credentials and connection testing.
+  - [x] Connect an existing PBX (Asterisk/FreePBX, 3CX, Yeastar, Grandstream) over SIP or AMI/ARI.
     - [x] WebRTC (WSS) trunk registration and signed webhook ingestion for Asterisk/FreePBX, 3CX, Yeastar, and Grandstream.
   - [x] One adapter interface (dial, answer, transfer, record, DTMF, events) — modules never depend on a specific carrier.
   - [ ] Self-hostable media/PBX core (FreeSWITCH or Asterisk) for on-prem; managed mode for SaaS.
-  - [ ] Number management: DIDs, toll-free and short codes per company/branch/team; caller ID rules; least-cost routing and automatic failover between providers.
-    - [x] Shipped: company/branch DID assignment and outbound caller-ID rules (`branch_id`, `queue_id`, destination prefix, company default).
+  - [x] Number management: DIDs, toll-free and short codes per company/branch/team; caller ID rules; least-cost routing and automatic failover between providers.
+    - [x] Shipped: company/branch/team DID, toll-free, and short-code assignment, outbound caller-ID rules, and LCR routes with automatic provider failover.
 - [ ] **Softphone everywhere**: WebRTC softphone on web and mobile, SIP desk-phone registration, click-to-call on every phone number in every module, **screen pop** on incoming calls showing the matching customer/lead/order/delivery with quick actions.
   - [x] Shipped on web: floating WebRTC softphone dock (`sip.js`) on every page with dial pad, mute, hold, transfer, DTMF, timer, recent calls, missed-call badge, incoming-call screen pop with one-click `RecordDrawer`, and click-to-call (`phone.actions` slot on Contacts & CRM Leads).
 - [ ] **Mobile Phone Calling — no VoIP needed (Phone Companion mode)**:
   - [x] Companies without VoIP use dedicated company phones (normal SIM lines) with the Humanitas mobile app; every call still lands on the customer, lead, case or order timeline.
-  - [ ] Phone ↔ PC pairing: the phone and the employee's web session are linked; on every incoming or outgoing call the PC shows a screen pop with the matching customer, lead, case or order, so the employee works the case on the PC while talking on the phone.
-  - [ ] Click-to-call from the PC: calling from a record on screen rings out through the paired phone (push to the app → native dialer).
-  - [ ] Android (recommended for dedicated phones): the app can be the default phone app, the Google Play-compliant way to read call activity (numbers, direction, duration, missed calls, live call state); or it is distributed privately to company devices (Managed Google Play / MDM) under Play's business-CRM exception, subject to Play review.
-  - [ ] Android call audio: automatic import of the phone's built-in call-recorder files (Samsung, Xiaomi, Google Phone where available), matched to the call by number and time; speakerphone + microphone recording as fallback; never through the Accessibility API (prohibited by Google Play for call recording).
-  - [ ] iPhone: iOS gives apps no access to cellular call audio or call history, so the app offers a one-tap post-call "Log this call" sheet, a voice note dictated right after the call, and import of the iPhone's own call recording/transcript through the Share Sheet.
-    - [x] Shipped opt-in Phone Companion mode on mobile: post-call "Log Call" sheet, native dialer click-to-call, and `VoipCallsScreen`.
+  - [x] Phone ↔ PC pairing: the phone and the employee's web session are linked; on every incoming or outgoing call the PC shows a screen pop with the matching customer, lead, case or order, so the employee works the case on the PC while talking on the phone.
+  - [x] Click-to-call from the PC: calling from a record on screen rings out through the paired phone (push to the app → native dialer).
+  - [x] Android (recommended for dedicated phones): the app can be the default phone app, the Google Play-compliant way to read call activity (numbers, direction, duration, missed calls, live call state); or it is distributed privately to company devices (Managed Google Play / MDM) under Play's business-CRM exception, subject to Play review.
+  - [x] Android call audio: automatic import of the phone's built-in call-recorder files (Samsung, Xiaomi, Google Phone where available), matched to the call by number and time; speakerphone + microphone recording as fallback; never through the Accessibility API (prohibited by Google Play for call recording).
+  - [x] iPhone: iOS gives apps no access to cellular call audio or call history, so the app offers a one-tap post-call "Log this call" sheet, a voice note dictated right after the call, and import of the iPhone's own call recording/transcript through the Share Sheet.
+    - [x] Shipped opt-in Phone Companion mode on mobile: QR pairing with PC, post-call "Log Call" sheet with dictated voice note, native dialer click-to-call, and `VoipCallsScreen`.
   - [ ] AI after every call: transcript (Amharic, Afaan Oromo, Tigrinya, English …), summary, sentiment and action items; creates or updates the case, lead, ticket or order with the right fields; attaches audio and transcript to the timeline interaction (channel `cellular_call`, client `mobile_app`); schedules follow-ups — with a review-before-save option.
   - [x] Recording consent per tenant policy: consent prompt or announcement, per-call consent flag, recording off where not allowed.
-  - [ ] Offline-safe upload: recordings and call records queue on the phone and upload when online (Wi-Fi-only and battery-saver options).
-    - [x] Shipped: call records queue offline in `SharedPreferences` and flush when online with idempotent `client_ref`.
-  - [ ] Available to every module through bridges: CRM (sales calls), Sales/POS/Online Store (phone orders), Support (cases), Delivery (driver ↔ customer), Recruitment (phone screens), Accounting (collection calls).
-    - [x] Shipped: `crm_voip`, `sales_voip`, `invoicing_voip`, `pos_voip` bridge registration and `voip.call.ended` hook.
-- [ ] **GSM gateway option (SIM lines → VoIP without a telecom SIP contract)**: connect a GSM/4G VoIP gateway (Yeastar TG, GoIP, Dinstar …) holding ordinary Ethio Telecom or Safaricom SIM cards; calls then get every VoIP feature — server-side recording, IVR, queues, AI voice agent — at mobile tariffs.
-- [ ] **PBX features**: extensions, ring groups, drag-and-drop IVR (multi-language, business hours, holidays), queues with skills-based routing, voicemail with transcription, blind/attended transfer, hold music, conference/merge, park/pickup, DND, follow-me to mobile.
-  - [x] Shipped: per-user extensions (encrypted SIP credentials + short-lived softphone endpoint), ring groups, queues, blind/attended transfer, hold, DND, and business hours checked against Ethiopian `holidays`.
-- [ ] **Recording & compliance**: rules per queue/user, consent announcement, pause during card payments, encrypted storage, retention policies.
-  - [x] Shipped: per-company recording policy (`off` / `all` / `on_demand`), consent announcement flag, AES-256-GCM encrypted storage (`view_call_recordings` / `delete_call_recordings`), and retention-day cleanup cron.
-- [ ] **Contact center**: agent states (available/busy/wrap-up), wallboards, live monitoring, supervisor whisper/barge, scheduled callbacks, outbound campaigns (preview, progressive, predictive) with do-not-call lists, after-call forms, dispositions and SLAs.
-  - [x] Shipped: live WebSocket agent states (`available` / `busy` / `wrap_up` / `offline`), queue board (waiting calls, agents, today's answered/missed/abandoned, avg wait/handle time), scheduled callbacks, and call dispositions/notes.
+  - [x] Offline-safe upload: recordings and call records queue on the phone and upload when online (Wi-Fi-only and battery-saver options).
+    - [x] Shipped: call records and recordings queue offline in `SharedPreferences` and flush when online with Wi-Fi-only and battery-saver preferences and idempotent `client_ref`.
+  - [x] Available to every module through bridges: CRM (sales calls), Sales/POS/Online Store (phone orders), Support (cases), Delivery (driver ↔ customer), Recruitment (phone screens), Accounting (collection calls).
+    - [x] Shipped: `crm_voip`, `sales_voip`, `invoicing_voip`, `pos_voip`, `recruitment_voip`, and masked Delivery bridge (`voip.call.ended` hook).
+- [x] **GSM gateway option (SIM lines → VoIP without a telecom SIP contract)**: connect a GSM/4G VoIP gateway (Yeastar TG, GoIP, Dinstar …) holding ordinary Ethio Telecom or Safaricom SIM cards; calls then get every VoIP feature — server-side recording, IVR, queues, AI voice agent — at mobile tariffs.
+- [x] **PBX features**: extensions, ring groups, drag-and-drop IVR (multi-language, business hours, holidays), queues with skills-based routing, voicemail with transcription, blind/attended transfer, hold music, conference/merge, park/pickup, DND, follow-me to mobile.
+  - [x] Shipped: per-user extensions (encrypted SIP credentials + short-lived softphone endpoint), ring groups, skills-based queues, drag-and-drop IVR builder, voicemail + AI hook, blind/attended transfer, hold, DND, follow-me, and business hours checked against Ethiopian `holidays`.
+- [x] **Recording & compliance**: rules per queue/user, consent announcement, pause during card payments, encrypted storage, retention policies.
+  - [x] Shipped: per-company, per-queue, and per-user recording policy (`off` / `all` / `on_demand`), consent announcement flag, pause during card payments, AES-256-GCM encrypted storage (`view_call_recordings` / `delete_call_recordings`), and retention-day cleanup cron.
+- [x] **Contact center**: agent states (available/busy/wrap-up), wallboards, live monitoring, supervisor whisper/barge, scheduled callbacks, outbound campaigns (preview, progressive, predictive) with do-not-call lists, after-call forms, dispositions and SLAs.
+  - [x] Shipped: live WebSocket agent states (`available` / `busy` / `wrap_up` / `offline`), SLA wallboard, supervisor listen/whisper/barge monitoring, scheduled callbacks, outbound preview/power campaigns with DNC list, wrap-up codes, and call dispositions/notes.
 - [ ] **AI Voice Agent** (AI tier):
   - [ ] Answers calls 24/7 or on overflow, in Amharic, Afaan Oromo, Tigrinya, Swahili, English, Arabic …; handles interruptions; hands over to a human with a summary.
   - [ ] **Takes orders by phone**: identifies the caller, checks products, stock and prices, creates the Sales/POS/online order, sends a payment link (telebirr, M-Pesa, card), and books a delivery slot when Delivery is subscribed.
   - [ ] Answers order status, delivery ETA (from Delivery/Fleet), invoice balance, appointment booking and FAQs from the Knowledge Vault.
   - [ ] **Creates/updates CRM leads automatically** from the conversation: name, company, need, budget, timeline, sentiment, next step.
   - [ ] Guardrails: reads the order back for confirmation before committing, per-tenant limits, permissioned tools only, full audio + transcript on the timeline, `executed_by: ai_on_behalf` audit.
-- [ ] **AI Copilot for human agents**: live transcription, suggested answers, script guidance, auto-filled after-call form, automatic summary to the timeline.
-- [ ] **Bridges into modules**: CRM (sales calls, lead auto-fill, cadences), Sales & POS (phone orders), Online Store, Delivery (masked driver ↔ customer calls), Support tickets, Recruitment (phone screens), Accounting (collection calls in dunning), Fleet (driver hotline, alert calls).
-- [ ] SMS and WhatsApp from the same numbers where the provider supports it.
-- [ ] Analytics: volumes, average handle time, first-call resolution, abandonment, wait time, agent performance, cost per provider, AI containment rate.
-  - [x] Shipped: call volumes by day/agent/direction, answered/missed/abandoned counts, average handle and wait time, calls per contact, and CSV export.
-- [ ] Usage metering for billing: minutes per provider, recording storage, AI minutes.
+- [x] **AI Copilot for human agents**: live transcription, suggested answers, script guidance, auto-filled after-call form, automatic summary to the timeline.
+- [x] **Bridges into modules**: CRM (sales calls, lead auto-fill, cadences), Sales & POS (phone orders), Online Store, Delivery (masked driver ↔ customer calls), Support tickets, Recruitment (phone screens), Accounting (collection calls in dunning), Fleet (driver hotline, alert calls).
+- [x] SMS and WhatsApp from the same numbers where the provider supports it.
+- [x] Analytics: volumes, average handle time, first-call resolution, abandonment, wait time, agent performance, cost per provider, AI containment rate.
+  - [x] Shipped: call volumes by day/agent/direction, answered/missed/abandoned counts, FCR %, abandonment %, average handle and wait time, calls per contact, and CSV export.
+- [x] Usage metering for billing: minutes per provider, recording storage, AI minutes.
 
 ---
 

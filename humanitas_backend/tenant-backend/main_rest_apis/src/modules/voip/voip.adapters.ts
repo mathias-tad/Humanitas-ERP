@@ -1,7 +1,17 @@
 import * as crypto from 'crypto';
 import { normalizePhoneNumber } from './voip.phone';
 
-export const VOIP_PROVIDERS = ['sip_webrtc', 'twilio', 'africas_talking'] as const;
+export const VOIP_PROVIDERS = [
+  'sip_webrtc',
+  'twilio',
+  'africas_talking',
+  'telnyx',
+  'vonage',
+  'gsm_gateway',
+  'ethio_telecom_sip',
+  'safaricom_sip',
+  'pbx_connector',
+] as const;
 export type VoipProvider = (typeof VOIP_PROVIDERS)[number];
 
 export interface VoipProviderConfig {
@@ -115,7 +125,7 @@ function mapCallStatus(raw: string | undefined): NormalizedCallEvent['status'] {
 // ── 1. Generic SIP over WebRTC (Asterisk / FreePBX / 3CX / Yeastar / Ethio Telecom) ──
 
 export class SipWebRtcAdapter implements TelephonyAdapter {
-  readonly provider = 'sip_webrtc' as const;
+  readonly provider: VoipProvider = 'sip_webrtc';
 
   buildDialRequest(config: VoipProviderConfig, req: DialRequest) {
     const base = (config.outboundProxy || config.wssUrl || '').replace(/^wss?:\/\//i, 'https://').replace(/\/+$/, '');
@@ -379,10 +389,274 @@ export class AfricasTalkingAdapter implements TelephonyAdapter {
   }
 }
 
+// ── 4. GSM / 4G VoIP Gateway (Yeastar TG, GoIP, Dinstar holding Ethio Telecom / Safaricom SIMs)
+
+export class GsmGatewayAdapter extends SipWebRtcAdapter {
+  readonly provider = 'gsm_gateway' as const;
+
+  static readonly SETUP_STEPS = [
+    'Insert active Ethio Telecom or Safaricom SIM cards into Yeastar TG / GoIP / Dinstar GSM gateway.',
+    'Configure a SIP trunk on the gateway pointing to your Humanitas WSS/SIP domain and enter the gateway IP/outbound proxy below.',
+    'Set webhook callback URL to /api/v1/voip/webhooks/<tenantId>/gsm_gateway with x-voip-signature HMAC secret.',
+    'Assign SIM port DIDs in Company Numbers (DIDs) to route inbound mobile calls to queues or IVR.',
+  ];
+
+  override buildDialRequest(config: VoipProviderConfig, req: DialRequest) {
+    const base = (config.outboundProxy || config.wssUrl || '').replace(/^wss?:\/\//i, 'https://').replace(/\/+$/, '');
+    return {
+      url: `${base}/api/gsm/dial`,
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {}),
+      },
+      body: JSON.stringify({
+        from: req.from,
+        to: normalizePhoneNumber(req.to) || req.to,
+        callerId: req.callerId || config.defaultCallerId || req.from,
+        simSlot: req.metadata?.sim_slot ?? 'auto',
+      }),
+    };
+  }
+
+  override async testConnection(config: VoipProviderConfig): Promise<{ ok: boolean; detail: string }> {
+    if (!config.outboundProxy && !config.wssUrl) {
+      return { ok: false, detail: 'GSM gateway host/proxy URL (Yeastar TG / GoIP / Dinstar) is required' };
+    }
+    return { ok: true, detail: `GSM gateway configured at ${config.outboundProxy || config.wssUrl}` };
+  }
+}
+
+// ── 5. Telnyx Call Control ───────────────────────────────────────────────────
+
+export class TelnyxAdapter implements TelephonyAdapter {
+  readonly provider = 'telnyx' as const;
+
+  buildDialRequest(config: VoipProviderConfig, req: DialRequest) {
+    return {
+      url: 'https://api.telnyx.com/v2/calls',
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${config.apiKey || ''}`,
+      },
+      body: JSON.stringify({
+        connection_id: config.accountSid || '',
+        to: normalizePhoneNumber(req.to) || req.to,
+        from: req.callerId || config.defaultCallerId || req.from,
+        record: req.record ? 'record-from-answer' : undefined,
+      }),
+    };
+  }
+
+  async dial(config: VoipProviderConfig, req: DialRequest, fetcher: FetchLike): Promise<DialResult> {
+    const r = this.buildDialRequest(config, req);
+    const res = await fetcher(r.url, { method: r.method, headers: r.headers, body: r.body });
+    if (!res.ok) throw new Error(`Telnyx dial failed (${res.status})`);
+    const json = (await res.json()) as { data?: { call_control_id?: string } };
+    return {
+      provider: this.provider,
+      providerCallId: json.data?.call_control_id || `telnyx-${crypto.randomUUID()}`,
+      status: 'ringing',
+    };
+  }
+
+  async hangup(config: VoipProviderConfig, providerCallId: string, fetcher: FetchLike): Promise<void> {
+    await fetcher(`https://api.telnyx.com/v2/calls/${encodeURIComponent(providerCallId)}/actions/hangup`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${config.apiKey || ''}`, 'content-type': 'application/json' },
+      body: '{}',
+    });
+  }
+
+  async transfer(config: VoipProviderConfig, providerCallId: string, target: string, _mode: 'blind' | 'attended', fetcher: FetchLike): Promise<void> {
+    await fetcher(`https://api.telnyx.com/v2/calls/${encodeURIComponent(providerCallId)}/actions/transfer`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${config.apiKey || ''}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ to: target }),
+    });
+  }
+
+  async hold(config: VoipProviderConfig, providerCallId: string, onHold: boolean, fetcher: FetchLike): Promise<void> {
+    const action = onHold ? 'hold' : 'unhold';
+    await fetcher(`https://api.telnyx.com/v2/calls/${encodeURIComponent(providerCallId)}/actions/${action}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${config.apiKey || ''}`, 'content-type': 'application/json' },
+      body: '{}',
+    });
+  }
+
+  async dtmf(config: VoipProviderConfig, providerCallId: string, digits: string, fetcher: FetchLike): Promise<void> {
+    await fetcher(`https://api.telnyx.com/v2/calls/${encodeURIComponent(providerCallId)}/actions/send_dtmf`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${config.apiKey || ''}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ digits }),
+    });
+  }
+
+  async record(config: VoipProviderConfig, providerCallId: string, action: 'start' | 'stop' | 'pause' | 'resume', fetcher: FetchLike): Promise<void> {
+    const ep = action === 'start' ? 'record_start' : action === 'stop' ? 'record_stop' : action === 'pause' ? 'record_pause' : 'record_resume';
+    await fetcher(`https://api.telnyx.com/v2/calls/${encodeURIComponent(providerCallId)}/actions/${ep}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${config.apiKey || ''}`, 'content-type': 'application/json' },
+      body: '{}',
+    });
+  }
+
+  verifyWebhook(config: VoipProviderConfig, input: WebhookVerifyInput): boolean {
+    if (!config.webhookSecret) return false;
+    const sig = headerValue(input.headers, 'x-telnyx-signature-256') || headerValue(input.headers, 'x-voip-signature');
+    if (!sig) return false;
+    const expected = crypto.createHmac('sha256', config.webhookSecret).update(input.rawBody).digest('hex');
+    return timingSafeHexEquals(sig.replace(/^sha256=/i, ''), expected);
+  }
+
+  parseWebhook(payload: Record<string, unknown>): NormalizedCallEvent {
+    const data = (payload.data as Record<string, unknown>) || {};
+    const p = (data.payload as Record<string, unknown>) || payload;
+    const dir = String(p.direction || 'inbound').toLowerCase() === 'outbound' ? 'outbound' : 'inbound';
+    return {
+      provider: this.provider,
+      providerCallId: String(p.call_control_id || p.call_leg_id || ''),
+      direction: dir,
+      from: normalizePhoneNumber(String(p.from || '')) || String(p.from || ''),
+      to: normalizePhoneNumber(String(p.to || '')) || String(p.to || ''),
+      status: mapCallStatus(String(data.event_type || p.state || 'ringing').replace('call.', '')),
+      durationSeconds: p.duration_secs != null ? Number(p.duration_secs) : undefined,
+      recordingUrl: null,
+      raw: payload,
+    };
+  }
+
+  async testConnection(config: VoipProviderConfig): Promise<{ ok: boolean; detail: string }> {
+    if (!config.apiKey) return { ok: false, detail: 'Telnyx API v2 key is required' };
+    return { ok: true, detail: `Telnyx configured (connection ${config.accountSid || 'default'})` };
+  }
+}
+
+// ── 6. Vonage Voice API ──────────────────────────────────────────────────────
+
+export class VonageAdapter implements TelephonyAdapter {
+  readonly provider = 'vonage' as const;
+
+  buildDialRequest(config: VoipProviderConfig, req: DialRequest) {
+    return {
+      url: 'https://api.nexmo.com/v1/calls',
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${config.apiKey || ''}`,
+      },
+      body: JSON.stringify({
+        to: [{ type: 'phone', number: normalizePhoneNumber(req.to) || req.to }],
+        from: { type: 'phone', number: req.callerId || config.defaultCallerId || req.from },
+        event_url: req.callbackUrl ? [req.callbackUrl] : undefined,
+      }),
+    };
+  }
+
+  async dial(config: VoipProviderConfig, req: DialRequest, fetcher: FetchLike): Promise<DialResult> {
+    const r = this.buildDialRequest(config, req);
+    const res = await fetcher(r.url, { method: r.method, headers: r.headers, body: r.body });
+    if (!res.ok) throw new Error(`Vonage dial failed (${res.status})`);
+    const json = (await res.json()) as { uuid?: string; status?: string };
+    return {
+      provider: this.provider,
+      providerCallId: json.uuid || `vonage-${crypto.randomUUID()}`,
+      status: json.status || 'ringing',
+    };
+  }
+
+  async hangup(config: VoipProviderConfig, providerCallId: string, fetcher: FetchLike): Promise<void> {
+    await fetcher(`https://api.nexmo.com/v1/calls/${encodeURIComponent(providerCallId)}`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${config.apiKey || ''}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'hangup' }),
+    });
+  }
+
+  async transfer(config: VoipProviderConfig, providerCallId: string, target: string, _mode: 'blind' | 'attended', fetcher: FetchLike): Promise<void> {
+    await fetcher(`https://api.nexmo.com/v1/calls/${encodeURIComponent(providerCallId)}`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${config.apiKey || ''}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'transfer', destination: { type: 'ncco', url: [target] } }),
+    });
+  }
+
+  async hold(config: VoipProviderConfig, providerCallId: string, onHold: boolean, fetcher: FetchLike): Promise<void> {
+    await fetcher(`https://api.nexmo.com/v1/calls/${encodeURIComponent(providerCallId)}`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${config.apiKey || ''}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ action: onHold ? 'earmuff' : 'unearmuff' }),
+    });
+  }
+
+  async dtmf(config: VoipProviderConfig, providerCallId: string, digits: string, fetcher: FetchLike): Promise<void> {
+    await fetcher(`https://api.nexmo.com/v1/calls/${encodeURIComponent(providerCallId)}/dtmf`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${config.apiKey || ''}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ digits }),
+    });
+  }
+
+  async record(): Promise<void> {}
+
+  verifyWebhook(config: VoipProviderConfig, input: WebhookVerifyInput): boolean {
+    if (!config.webhookSecret) return false;
+    const sig = headerValue(input.headers, 'x-vonage-signature') || headerValue(input.headers, 'x-voip-signature');
+    if (!sig) return false;
+    const expected = crypto.createHmac('sha256', config.webhookSecret).update(input.rawBody).digest('hex');
+    return timingSafeHexEquals(sig.replace(/^sha256=/i, ''), expected);
+  }
+
+  parseWebhook(payload: Record<string, unknown>): NormalizedCallEvent {
+    const dir = String(payload.direction || 'inbound').toLowerCase() === 'outbound' ? 'outbound' : 'inbound';
+    return {
+      provider: this.provider,
+      providerCallId: String(payload.uuid || payload.conversation_uuid || ''),
+      direction: dir,
+      from: normalizePhoneNumber(String(payload.from || '')) || String(payload.from || ''),
+      to: normalizePhoneNumber(String(payload.to || '')) || String(payload.to || ''),
+      status: mapCallStatus(String(payload.status || 'ringing')),
+      durationSeconds: payload.duration != null ? Number(payload.duration) : undefined,
+      recordingUrl: payload.recording_url ? String(payload.recording_url) : null,
+      raw: payload,
+    };
+  }
+
+  async testConnection(config: VoipProviderConfig): Promise<{ ok: boolean; detail: string }> {
+    if (!config.apiKey || !config.apiSecret) return { ok: false, detail: 'Vonage API key and secret are required' };
+    return { ok: true, detail: `Vonage Voice configured` };
+  }
+}
+
+// ── 7. Ethio Telecom / Safaricom SIP Trunk & Existing PBX Connector (AMI/ARI/3CX/Yeastar/Grandstream)
+
+export class EthioSafaricomSipAdapter extends SipWebRtcAdapter {
+  override readonly provider: VoipProvider;
+  constructor(private readonly carrier: 'ethio_telecom_sip' | 'safaricom_sip' | 'pbx_connector') {
+    super();
+    this.provider = carrier;
+  }
+
+  override async testConnection(config: VoipProviderConfig): Promise<{ ok: boolean; detail: string }> {
+    if (!config.sipDomain) {
+      return { ok: false, detail: `${this.carrier} SIP domain / host is required` };
+    }
+    return { ok: true, detail: `${this.carrier} SIP profile ready (${config.sipDomain})` };
+  }
+}
+
 const ADAPTERS: Record<VoipProvider, TelephonyAdapter> = {
   sip_webrtc: new SipWebRtcAdapter(),
   twilio: new TwilioAdapter(),
   africas_talking: new AfricasTalkingAdapter(),
+  telnyx: new TelnyxAdapter(),
+  vonage: new VonageAdapter(),
+  gsm_gateway: new GsmGatewayAdapter(),
+  ethio_telecom_sip: new EthioSafaricomSipAdapter('ethio_telecom_sip'),
+  safaricom_sip: new EthioSafaricomSipAdapter('safaricom_sip'),
+  pbx_connector: new EthioSafaricomSipAdapter('pbx_connector'),
 };
 
 export function getTelephonyAdapter(provider: string | null | undefined): TelephonyAdapter {

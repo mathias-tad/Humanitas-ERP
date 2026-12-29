@@ -119,3 +119,70 @@ class PhoneCompanionCallEntry {
     };
   }
 }
+
+class CompanionUploadPrefs {
+  final bool wifiOnlyUpload;
+  final bool batterySaverUpload;
+  final bool defaultPhoneApp;
+  final bool autoImportRecordings;
+
+  const CompanionUploadPrefs({
+    this.wifiOnlyUpload = false,
+    this.batterySaverUpload = false,
+    this.defaultPhoneApp = false,
+    this.autoImportRecordings = false,
+  });
+
+  bool shouldUploadNow({required bool onWifi, required bool batteryLow}) {
+    if (wifiOnlyUpload && !onWifi) return false;
+    if (batterySaverUpload && batteryLow) return false;
+    return true;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'wifi_only_upload': wifiOnlyUpload,
+        'battery_saver_upload': batterySaverUpload,
+        'default_phone_app': defaultPhoneApp,
+        'auto_import_recordings': autoImportRecordings,
+      };
+
+  factory CompanionUploadPrefs.fromJson(Map<String, dynamic> j) => CompanionUploadPrefs(
+        wifiOnlyUpload: j['wifi_only_upload'] == true,
+        batterySaverUpload: j['battery_saver_upload'] == true,
+        defaultPhoneApp: j['default_phone_app'] == true,
+        autoImportRecordings: j['auto_import_recordings'] == true,
+      );
+}
+
+class CompanionPairing {
+  final String id;
+  final String deviceName;
+  final String platform;
+  final bool wifiOnlyUpload;
+  final bool batterySaverUpload;
+  final bool defaultPhoneApp;
+  final bool autoImportRecordings;
+  final DateTime? pairedAt;
+
+  const CompanionPairing({
+    required this.id,
+    required this.deviceName,
+    required this.platform,
+    this.wifiOnlyUpload = false,
+    this.batterySaverUpload = false,
+    this.defaultPhoneApp = false,
+    this.autoImportRecordings = false,
+    this.pairedAt,
+  });
+
+  factory CompanionPairing.fromJson(Map<String, dynamic> j) => CompanionPairing(
+        id: (j['id'] ?? '').toString(),
+        deviceName: (j['device_name'] ?? 'Mobile Phone').toString(),
+        platform: (j['platform'] ?? 'android').toString(),
+        wifiOnlyUpload: j['wifi_only_upload'] == true,
+        batterySaverUpload: j['battery_saver_upload'] == true,
+        defaultPhoneApp: j['default_phone_app'] == true,
+        autoImportRecordings: j['auto_import_recordings'] == true,
+        pairedAt: j['paired_at'] != null ? DateTime.tryParse(j['paired_at'].toString()) : null,
+      );
+}
