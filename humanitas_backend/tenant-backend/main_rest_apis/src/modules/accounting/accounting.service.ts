@@ -6,7 +6,7 @@ import type { HookConnection } from '../../common/modules/module-hooks.service';
 import {
   assertCompanyAssignable, companyFilter, defaultRecordBranch, isVisible, resolveCompanyScope, type CompanyScope, type Queryable,
 } from '../../common/records/record-scope';
-import { ACCOUNT_TYPE_LABELS, advanceDate, entryProblem, normalizeLines, type EntryLine } from './accounting.rules';
+import { ACCOUNT_TYPE_LABELS, advanceDate, entryProblem, firstOfNextMonth, normalizeLines, type EntryLine } from './accounting.rules';
 import { DEFAULT_ACCOUNT_KEYS, DEFAULT_ACCOUNT_KEY_LIST, ET_CHART, ET_JOURNALS, type DefaultAccountKey } from './chart-template';
 import { LedgerService, booksCondition } from './ledger.service';
 import type {
@@ -875,22 +875,26 @@ export class AccountingService {
     if (!lines.length) {
       return { message: 'No gain or loss to record', gain_amount: 0, loss_amount: 0 };
     }
-    const entryId = await conn.transaction((m: Queryable) =>
-      this.ledger.record(m, {
+    const branchId = defaultRecordBranch(scope) ?? null;
+    const reversalDate = firstOfNextMonth(dto.date);
+    const result = await conn.transaction(async (m: Queryable) => {
+      const entryId = await this.ledger.record(m, {
         journalCode: 'MISC', date: dto.date, ref: `FX revaluation as of ${dto.rate_date}`,
-        companyId, branchId: defaultRecordBranch(scope) ?? null, lines,
+        companyId, branchId, lines,
         source: { model: 'fx_revaluation', id: dto.date, version: dto.rate_date },
         userId: ctx.user?.sub ?? null,
-      }),
-    );
-    const [reval] = await conn.query(
-      `INSERT INTO account_fx_revaluations (date, rate_date, state, entry_id, gain_amount, loss_amount, details, company_id, branch_id, created_by)
-       VALUES ($1, $2, 'posted', $3, $4, $5, $6, $7, $8, $9)
-       RETURNING *, date::text AS date, rate_date::text AS rate_date`,
-      [dto.date, dto.rate_date, entryId, totalGain, totalLoss, JSON.stringify(details),
-        companyId, defaultRecordBranch(scope) ?? null, ctx.user?.sub ?? null],
-    );
-    return reval;
+      });
+      const reversalId = await this.ledger.reverse(m, entryId, reversalDate, 'Auto-reversal of unrealised FX revaluation', ctx.user?.sub ?? null);
+      const [reval] = await m.query(
+        `INSERT INTO account_fx_revaluations (date, rate_date, state, entry_id, reversal_entry_id, gain_amount, loss_amount, details, company_id, branch_id, created_by)
+         VALUES ($1, $2, 'posted', $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING *, date::text AS date, rate_date::text AS rate_date`,
+        [dto.date, dto.rate_date, entryId, reversalId, totalGain, totalLoss, JSON.stringify(details),
+          companyId, branchId, ctx.user?.sub ?? null],
+      );
+      return reval;
+    });
+    return result;
   }
 
   // ── Payroll bridge mappings ───────────────────────────────────────────────

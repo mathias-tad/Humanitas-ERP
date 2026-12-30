@@ -27,6 +27,7 @@ function build(conn: ReturnType<typeof fakeConn>) {
   const ledger = {
     defaults: jest.fn().mockResolvedValue({ fx_gain: 'GAIN', fx_loss: 'LOSS', income: 'INC', expense: 'EXP', receivable: 'AR', payable: 'AP' }),
     record: jest.fn().mockResolvedValue('E1'),
+    reverse: jest.fn().mockResolvedValue('REV1'),
   };
   const svc = new AccountingService({ getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService, ledger as unknown as LedgerService);
   return { svc, ledger };
@@ -42,7 +43,7 @@ describe('FX revaluation', () => {
         { account_id: 'AP-USD', currency: 'USD', account_code: '2110', account_name: 'Payable USD', foreign_balance: '-40', book_balance: '-2200' },
       ]],
       [/FROM currency_exchange_rates/, () => [{ rate: '57.25' }]],
-      [/INSERT INTO account_fx_revaluations/, (p) => [{ id: 'R1', gain_amount: p[3], loss_amount: p[4] }]],
+      [/INSERT INTO account_fx_revaluations/, (p) => [{ id: 'R1', gain_amount: p[4], loss_amount: p[5] }]],
     ]);
     const { svc, ledger } = build(conn);
     const r = await svc.runFxRevaluation(ctx, dto);
@@ -74,5 +75,23 @@ describe('FX revaluation', () => {
     const { svc, ledger } = build(conn);
     await expect(svc.runFxRevaluation(ctx, dto)).rejects.toThrow(/already posted/);
     expect(ledger.record).not.toHaveBeenCalled();
+  });
+
+  it('auto-reverses the FX revaluation on the first of next month', async () => {
+    const conn = fakeConn([...scope,
+      [/GROUP BY i.account_id/, () => [
+        { account_id: 'AR-USD', currency: 'USD', account_code: '1210', account_name: 'Receivable USD', foreign_balance: '100', book_balance: '5000' },
+      ]],
+      [/FROM currency_exchange_rates/, () => [{ rate: '57.25' }]],
+      [/INSERT INTO account_fx_revaluations/, (p) => [{ id: 'R1', reversal_entry_id: p[3], gain_amount: p[4], loss_amount: p[5] }]],  // params: date, rate_date, entryId, reversalId, gain, loss, ...
+    ]);
+    const { svc, ledger } = build(conn);
+    await svc.runFxRevaluation(ctx, dto);
+    expect(ledger.reverse).toHaveBeenCalledWith(
+      expect.anything(), 'E1', '2027-01-01', expect.stringMatching(/Auto-reversal/), 'u1',
+    );
+    const insertCall = conn.calls.find((c) => c.sql.includes('INSERT INTO account_fx_revaluations'));
+    expect(insertCall).toBeDefined();
+    expect(insertCall!.params[3]).toBe('REV1');
   });
 });

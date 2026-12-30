@@ -1,8 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import {
-  ACCOUNT_TYPES, advanceDate, cents, entryName, entryProblem, fiscalYearStart, fromCents, isProfitAndLoss, normalizeLines, normalSide,
-  postingDate, reverseLines, signedBalance,
+  ACCOUNT_TYPES, advanceDate, cents, entryName, entryProblem, firstOfNextMonth, fiscalYearStart, fromCents, isProfitAndLoss,
+  normalizeLines, normalSide, postingDate, reverseLines, signedBalance,
 } from './accounting.rules';
 import { DEFAULT_ACCOUNT_KEYS, ET_CHART, ET_JOURNALS } from './chart-template';
 import { ALL_ACCOUNTING_PERMISSIONS, ACCOUNTING_ADMIN_ONLY_PERMISSIONS, ACCOUNTING_MANAGER_PERMISSIONS } from './accounting.permissions';
@@ -97,6 +97,13 @@ describe('Accounting rules', () => {
     expect(advanceDate('2026-01-31', 'monthly')).toBe('2026-03-03');
     expect(advanceDate('2026-10-15', 'quarterly')).toBe('2027-01-15');
     expect(advanceDate('2026-01-15', 'yearly')).toBe('2027-01-15');
+  });
+
+  it('computes the first of next month for FX reversal', () => {
+    expect(firstOfNextMonth('2026-12-31')).toBe('2027-01-01');
+    expect(firstOfNextMonth('2026-01-15')).toBe('2026-02-01');
+    expect(firstOfNextMonth('2026-11-01')).toBe('2026-12-01');
+    expect(firstOfNextMonth('2028-02-29')).toBe('2028-03-01');
   });
 
   it('knows each account type\'s side and statement', () => {

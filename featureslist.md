@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 56 | 2 | 97% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 155 | 73 | 82 | 47% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 105 | 68 | 37 | 65% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 70 | 36 | 66% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1645** | **1092** | **553** | **66%** |
+| **TOTAL** | **1646** | **1094** | **552** | **66%** |
 
 ---
 
@@ -767,7 +767,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] **Fixed Asset Register & Depreciation Report**: Acquisition cost, accumulated depreciation, net book value.
 - [ ] **Fiscal Year & Multi-Currency Controls**:
   - [x] Fiscal year definition, accounting period locks (closing past months to prevent unauthorized edits).
-  - [~] Multi-currency revaluation with automatic Realized and Unrealized Foreign Exchange Gain/Loss journals. Unrealised revaluation is in place (Accounting -> FX Revaluation: foreign balance per account and currency at the Sales exchange rate minus its ETB book value, posted on that account against FX gain/loss; refused without a rate or twice for one day). Still missing: invoices and payments in another currency do not yet record their foreign amount on journal lines, so there is nothing to revalue until they do; realised gain/loss on payment is not booked.
+  - [x] Multi-currency revaluation with automatic Realized and Unrealized Foreign Exchange Gain/Loss journals: invoices, bills and payments in another currency carry their foreign amount on journal lines; payment at another rate books the realised difference (4800 / 6800); Accounting -> FX Revaluation values each account's foreign balance at the Sales exchange rate and books the unrealised difference (4920 / 6920), reversed automatically on the first day of the next month; refused without a rate or twice for one day. Not yet: unrealised revaluation of foreign bank balances not tied to an invoice (they need their currency set on the bank journal).
 - [ ] **Odoo-Parity Additions**:
   - [ ] Bank feeds/statement sync with reconciliation models and AI-suggested matches.
   - [x] AI OCR for vendor bills and receipts into draft entries.
@@ -783,7 +783,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Notes and disclosures: accounting policies, property, plant and equipment roll-forward (IAS 16), intangibles (IAS 38), inventories (IAS 2), revenue by type and timing (IFRS 15), income and deferred tax (IAS 12), related parties (IAS 24), events after the reporting date (IAS 10).
   - [ ] Leases (IFRS 16): right-of-use assets and lease liabilities with interest and depreciation schedules; short-term and low-value exemptions.
   - [ ] Expected credit losses on receivables (IFRS 9) from a provision matrix on the receivables ageing.
-  - [ ] Impairment tests (IAS 36) and the revaluation model for assets (IAS 16) with the revaluation surplus in other comprehensive income.
+  - [x] Impairment tests (IAS 36) and the revaluation model for assets (IAS 16) with the revaluation surplus in other comprehensive income: upward revaluations go to the revaluation surplus (3300, equity/OCI) after reversing earlier losses through profit or loss (IAS 16.39); downward ones use up the surplus first; an impairment test compares the recoverable amount with the carrying amount and books the loss against the surplus first, the rest to Impairment losses (6630).
   - [ ] Foreign currency (IAS 21): functional and presentation currency, translation reserve.
   - [ ] Group consolidation (IFRS 10) with eliminations and non-controlling interests; prior-period restatements (IAS 8).
   - [ ] IFRS adjustments (accruals, provisions, deferred tax) kept apart from the tax books, with a reconciliation between taxable profit and IFRS profit.

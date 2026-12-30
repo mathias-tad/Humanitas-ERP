@@ -769,9 +769,13 @@ export class FixedAssetsService {
     };
   }
 
-  // ── Revaluations and impairment ─────────────────────────────────────────────
+  // ── Revaluations (IAS 16) and impairment (IAS 36) ──────────────────────────
 
-  async revalueAsset(ctx: CatalogContext, id: string, dto: { date: string; new_cost: number; new_salvage?: number | null; kind: 'revaluation' | 'impairment'; reason?: string | null }) {
+  async revalueAsset(ctx: CatalogContext, id: string, dto: {
+    date: string; new_cost: number; new_salvage?: number | null;
+    kind: 'revaluation' | 'impairment'; reason?: string | null;
+    recoverable_amount?: number | null;
+  }) {
     const { conn, scope } = await this.accounting.open(ctx);
     const a = await this.assetRow(conn, scope, id);
     if (!['running', 'closed'].includes(a.state)) throw new BadRequestException('Only a confirmed asset can be revalued');
@@ -781,34 +785,96 @@ export class FixedAssetsService {
     const newSalvage = dto.new_salvage ?? oldSalvage;
     if (newCost <= 0) throw new BadRequestException('The new cost must be more than zero');
     if (newCost === oldCost && newSalvage === oldSalvage) throw new BadRequestException('Nothing changed');
-    const diff = cents(newCost) - cents(oldCost);
+    const diffCents = cents(newCost) - cents(oldCost);
     const defaults = await this.ledger.defaults(conn, a.company_id ?? null);
+    const surplusAccount = defaults.revaluation_surplus;
+    const impairmentAccount = defaults.impairment_loss;
+    if (!surplusAccount || !impairmentAccount) {
+      throw new BadRequestException('Set the Revaluation surplus (3300) and Impairment losses (6630) default accounts first (Accounting -> Settings)');
+    }
+    const existingSurplus = cents(a.revaluation_surplus ?? 0);
     const label = `${a.code} ${dto.kind === 'impairment' ? 'impairment' : 'revaluation'}`;
     const lines: { account_id: string; debit: number; credit: number; label: string }[] = [];
-    if (diff > 0) {
-      lines.push({ account_id: a.asset_account_id, debit: diff / 100, credit: 0, label });
-      lines.push({ account_id: defaults.asset_gain, debit: 0, credit: diff / 100, label });
-    } else if (diff < 0) {
-      lines.push({ account_id: defaults.asset_loss, debit: -diff / 100, credit: 0, label });
-      lines.push({ account_id: a.asset_account_id, debit: 0, credit: -diff / 100, label });
+    let surplusDelta = 0;
+    let pnlDelta = 0;
+
+    if (dto.kind === 'revaluation') {
+      if (diffCents > 0) {
+        // IAS 16.39: increase goes to P&L to the extent it reverses a previous P&L decrease,
+        // then the remainder goes to OCI (revaluation surplus).
+        const [{ unreversed_pl }] = await conn.query(
+          `SELECT COALESCE(-SUM(pnl_delta), 0) AS unreversed_pl FROM account_asset_revaluations WHERE asset_id = $1`,
+          [id],
+        );
+        const unreversedPnlLoss = Math.max(0, cents(unreversed_pl));
+        const toPnl = Math.min(diffCents, unreversedPnlLoss);
+        const toOci = diffCents - toPnl;
+        lines.push({ account_id: a.asset_account_id, debit: diffCents / 100, credit: 0, label });
+        if (toPnl > 0) lines.push({ account_id: defaults.asset_gain, debit: 0, credit: toPnl / 100, label });
+        if (toOci > 0) lines.push({ account_id: surplusAccount, debit: 0, credit: toOci / 100, label });
+        surplusDelta = toOci;
+        pnlDelta = toPnl;
+      } else {
+        const absDiff = -diffCents;
+        const fromSurplus = Math.min(absDiff, existingSurplus);
+        const toPnl = absDiff - fromSurplus;
+        lines.push({ account_id: a.asset_account_id, debit: 0, credit: absDiff / 100, label });
+        if (fromSurplus > 0) lines.push({ account_id: surplusAccount, debit: fromSurplus / 100, credit: 0, label });
+        if (toPnl > 0) lines.push({ account_id: defaults.asset_loss, debit: toPnl / 100, credit: 0, label });
+        surplusDelta = -fromSurplus;
+        pnlDelta = -toPnl;
+      }
+    } else {
+      const absDiff = -diffCents;
+      if (absDiff <= 0) throw new BadRequestException('An impairment must reduce the carrying amount');
+      const fromSurplus = Math.min(absDiff, existingSurplus);
+      const toPnl = absDiff - fromSurplus;
+      lines.push({ account_id: a.asset_account_id, debit: 0, credit: absDiff / 100, label });
+      if (fromSurplus > 0) lines.push({ account_id: surplusAccount, debit: fromSurplus / 100, credit: 0, label });
+      if (toPnl > 0) lines.push({ account_id: impairmentAccount, debit: toPnl / 100, credit: 0, label });
+      surplusDelta = -fromSurplus;
+      pnlDelta = -toPnl;
     }
+
+    const carryingAmount = oldCost - Number(a.opening_depreciation ?? 0) - Number(a.posted_depreciation ?? 0);
     let entryId: string | null = null;
     await conn.transaction(async (m) => {
       if (lines.length) {
         entryId = await this.ledger.record(m, {
           journalCode: a.journal_code ?? 'MISC', date: dto.date, ref: label, partnerId: null,
           companyId: a.company_id ?? null, branchId: a.branch_id ?? null, lines,
-          source: { model: 'asset_revaluation', id, version: `v1|${dto.date}|${newCost}` }, userId: ctx.user?.sub ?? null,
+          source: { model: 'asset_revaluation', id, version: `v2|${dto.date}|${newCost}` }, userId: ctx.user?.sub ?? null,
         });
       }
-      await m.query(`UPDATE account_assets SET cost = $2, salvage_value = $3, updated_at = now() WHERE id = $1`, [id, newCost, newSalvage]);
       await m.query(
-        `INSERT INTO account_asset_revaluations (asset_id, date, old_cost, new_cost, old_salvage, new_salvage, reason, kind, entry_id, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        [id, dto.date, oldCost, newCost, oldSalvage, newSalvage, dto.reason ?? null, dto.kind, entryId, ctx.user?.sub ?? null],
+        `UPDATE account_assets SET cost = $2, salvage_value = $3, revaluation_surplus = revaluation_surplus + $4, updated_at = now() WHERE id = $1`,
+        [id, newCost, newSalvage, surplusDelta / 100],
+      );
+      await m.query(
+        `INSERT INTO account_asset_revaluations (asset_id, date, old_cost, new_cost, old_salvage, new_salvage, reason, kind, entry_id, surplus_delta, pnl_delta, recoverable_amount, carrying_amount, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+        [id, dto.date, oldCost, newCost, oldSalvage, newSalvage, dto.reason ?? null, dto.kind, entryId,
+          surplusDelta / 100, pnlDelta / 100, dto.recoverable_amount ?? null, Math.round(carryingAmount * 100) / 100, ctx.user?.sub ?? null],
       );
     });
     return this.getAsset(ctx, id);
+  }
+
+  async impairmentTest(ctx: CatalogContext, id: string, dto: { date: string; recoverable_amount: number; reason?: string | null }) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const a = await this.assetRow(conn, scope, id);
+    if (!['running', 'closed'].includes(a.state)) throw new BadRequestException('Only a confirmed asset can be tested for impairment');
+    const accumulated = Number(a.opening_depreciation ?? 0) + Number(a.posted_depreciation ?? 0);
+    const carrying = Number(a.cost) - accumulated;
+    if (dto.recoverable_amount >= carrying) {
+      return { impaired: false, carrying_amount: Math.round(carrying * 100) / 100, recoverable_amount: dto.recoverable_amount, impairment_loss: 0 };
+    }
+    const newCost = Number(a.cost) - (carrying - dto.recoverable_amount);
+    return this.revalueAsset(ctx, id, {
+      date: dto.date, new_cost: Math.round(newCost * 100) / 100, kind: 'impairment',
+      reason: dto.reason ?? `IAS 36 impairment test: recoverable amount ${dto.recoverable_amount}`,
+      recoverable_amount: dto.recoverable_amount,
+    });
   }
 
   async listRevaluations(ctx: CatalogContext, id: string) {

@@ -187,6 +187,13 @@ export function advanceDate(date: string, frequency: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** The first day of the month after `date` (for FX revaluation auto-reversal). */
+export function firstOfNextMonth(date: string): string {
+  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + 1, 1);
+  return d.toISOString().slice(0, 10);
+}
+
 /** Balance shown on the account's normal side (positive = normal). */
 export function signedBalance(type: string, debit: number, credit: number): number {
   const net = cents(debit) - cents(credit);

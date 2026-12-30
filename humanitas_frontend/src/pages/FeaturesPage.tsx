@@ -287,6 +287,7 @@ export default function FeaturesPage() {
                 "E-invoice register and daily X/Z reports per MoR system (web and app): every registered document with its IRN, counter and status, totals net of credit notes, CSV and Excel, and a printable day summary by tax code and payment method",
                 "A MoR system number for each till, device or branch: their own counters, chain and sign-in, chosen automatically for every sale and receipt",
                 "E-invoicing set up per company and per branch: every company keeps its own TIN, credentials and certificate, and each branch can send its own address, sub-TIN and contact to MoR",
+                "Foreign-currency invoices and payments book realised exchange differences; month-end FX revaluation is reversed automatically, and fixed assets follow the IAS 16 revaluation model and IAS 36 impairment tests",
                 "POS payments reach MoR with their real method (card, Telebirr, bank transfer), store credit and refunds never raise a sales receipt",
                 "Set MoR tax codes, HS codes and excise rates for many products at once, or import them from a CSV checked row by row before anything is saved; add new MoR units and regions yourself",
                 "INSA certificates without OpenSSL: generate the 2048-bit key and CSR (CN = TIN, serialNumber = system number), checked before it leaves, sent to INSA with the PDF request form from the right email, the returned certificate verified and installed, the previous one kept as a backup, and expiry warnings by app and email",

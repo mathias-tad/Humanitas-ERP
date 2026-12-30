@@ -146,6 +146,132 @@ describe('fixed assets: vendor bills', () => {
   });
 });
 
+describe('fixed assets: IAS 16 revaluation and IAS 36 impairment service', () => {
+  /* These tests use the real FixedAssetsService via fakeConn to verify the journal-entry split
+     between revaluation surplus (OCI / equity) and profit-or-loss. */
+  const { FixedAssetsService } = jest.requireActual('./fixed-assets.service') as typeof import('./fixed-assets.service');
+  type Route = [RegExp, (p: unknown[]) => unknown];
+  function fakeConn(routes: Route[]) {
+    const calls: { sql: string; params: unknown[] }[] = [];
+    const conn = {
+      calls,
+      query: jest.fn(async (sql: string, params: unknown[] = []) => {
+        calls.push({ sql, params });
+        for (const [re, fn] of routes) if (re.test(sql)) return fn(params);
+        return [];
+      }),
+      transaction: jest.fn(async (fn: (m: unknown) => unknown) => fn(conn)),
+    };
+    return conn;
+  }
+  const scopeRoutes: Route[] = [
+    [/FROM users WHERE id = \$1/, () => [{ company_id: 'c1' }]],
+    [/FROM user_company_access WHERE user_id = \$1/, () => [{ company_id: 'c1', is_default: true }]],
+    [/FROM companies WHERE COALESCE\(is_active, true\) LIMIT 2/, () => [{ id: 'c1' }]],
+  ];
+  const ctx = { tenantId: 't', user: { sub: 'u1', permissions: ['manage_fixed_assets'] }, companyHeader: 'c1' } as never;
+  const baseAsset = {
+    id: 'a1', code: 'AST/2026/0001', name: 'Machine', state: 'running',
+    cost: 100000, salvage_value: 10000, opening_depreciation: 0, revaluation_surplus: 0,
+    posted_depreciation: 20000, company_id: 'c1', branch_id: 'b1',
+    asset_account_id: 'PPE', depreciation_account_id: 'ACCDEP', expense_account_id: 'DEPEX',
+    journal_code: 'MISC', category_method: 'linear', category_total_units: null,
+    partner_id: null, bill_name: null, category_name: 'Machinery',
+    sale_amount: null, rate: 20, quantity: 1, acquisition_entry_id: null, disposal_entry_id: null,
+    acquisition_date: '2026-01-01', depreciation_start: '2026-01-01', disposal_date: null, warranty_until: null,
+    chart_id: null, category_id: 'cat1',
+  };
+  const defaults = {
+    fx_gain: 'FXGAIN', fx_loss: 'FXLOSS', asset_gain: 'GAIN', asset_loss: 'LOSS',
+    revaluation_surplus: 'SURPLUS', impairment_loss: 'IMPAIR',
+    income: 'INC', expense: 'EXP', receivable: 'AR', payable: 'AP',
+  };
+  function buildService(conn: ReturnType<typeof fakeConn>) {
+    const ledger = {
+      defaults: jest.fn().mockResolvedValue(defaults),
+      record: jest.fn().mockResolvedValue('E1'),
+      settings: jest.fn().mockResolvedValue(null),
+    };
+    const accounting = { open: jest.fn().mockResolvedValue({ conn, scope: { canSeeAll: true, ownCompanyId: 'c1', companyIds: ['c1'], branchIds: ['b1'] } }) };
+    const svc = new FixedAssetsService(accounting as never, ledger as never, {} as never);
+    return { svc, ledger };
+  }
+
+  it('IAS 16: upward revaluation goes entirely to revaluation surplus (equity)', async () => {
+    const conn = fakeConn([...scopeRoutes,
+      [/FROM account_assets a[\s\S]*WHERE a\.id/, () => [{ ...baseAsset }]],
+      [/FROM account_asset_revaluations WHERE asset_id/, () => [{ unreversed_pl: 0 }]],
+      [/UPDATE account_assets SET cost/, () => []],
+      [/INSERT INTO account_asset_revaluations/, () => []],
+    ]);
+    const { svc, ledger } = buildService(conn);
+    await svc.revalueAsset(ctx, 'a1', { date: '2026-12-31', new_cost: 120000, kind: 'revaluation' });
+    const lines = ledger.record.mock.calls[0][1].lines;
+    expect(lines).toEqual(expect.arrayContaining([
+      expect.objectContaining({ account_id: 'PPE', debit: 20000, credit: 0 }),
+      expect.objectContaining({ account_id: 'SURPLUS', debit: 0, credit: 20000 }),
+    ]));
+    expect(lines.find((l: { account_id: string }) => l.account_id === 'GAIN')).toBeUndefined();
+    const updateCall = conn.calls.find((c) => c.sql.includes('UPDATE account_assets SET cost'));
+    expect(updateCall!.params).toContain(2000000 / 100);
+  });
+
+  it('IAS 16: downward revaluation first reduces surplus, excess to P&L', async () => {
+    const conn = fakeConn([...scopeRoutes,
+      [/FROM account_assets a[\s\S]*WHERE a\.id/, () => [{ ...baseAsset, revaluation_surplus: 15000 }]],
+      [/UPDATE account_assets SET cost/, () => []],
+      [/INSERT INTO account_asset_revaluations/, () => []],
+    ]);
+    const { svc, ledger } = buildService(conn);
+    await svc.revalueAsset(ctx, 'a1', { date: '2026-12-31', new_cost: 80000, kind: 'revaluation' });
+    const lines = ledger.record.mock.calls[0][1].lines;
+    expect(lines).toEqual(expect.arrayContaining([
+      expect.objectContaining({ account_id: 'PPE', debit: 0, credit: 20000 }),
+      expect.objectContaining({ account_id: 'SURPLUS', debit: 15000, credit: 0 }),
+      expect.objectContaining({ account_id: 'LOSS', debit: 5000, credit: 0 }),
+    ]));
+  });
+
+  it('IAS 36: impairment first reduces surplus, excess to impairment loss P&L', async () => {
+    const conn = fakeConn([...scopeRoutes,
+      [/FROM account_assets a[\s\S]*WHERE a\.id/, () => [{ ...baseAsset, revaluation_surplus: 8000 }]],
+      [/UPDATE account_assets SET cost/, () => []],
+      [/INSERT INTO account_asset_revaluations/, () => []],
+    ]);
+    const { svc, ledger } = buildService(conn);
+    await svc.revalueAsset(ctx, 'a1', { date: '2026-12-31', new_cost: 85000, kind: 'impairment' });
+    const lines = ledger.record.mock.calls[0][1].lines;
+    expect(lines).toEqual(expect.arrayContaining([
+      expect.objectContaining({ account_id: 'PPE', debit: 0, credit: 15000 }),
+      expect.objectContaining({ account_id: 'SURPLUS', debit: 8000, credit: 0 }),
+      expect.objectContaining({ account_id: 'IMPAIR', debit: 7000, credit: 0 }),
+    ]));
+  });
+
+  it('IAS 36: impairment that is entirely absorbed by surplus does not touch P&L', async () => {
+    const conn = fakeConn([...scopeRoutes,
+      [/FROM account_assets a[\s\S]*WHERE a\.id/, () => [{ ...baseAsset, revaluation_surplus: 20000 }]],
+      [/UPDATE account_assets SET cost/, () => []],
+      [/INSERT INTO account_asset_revaluations/, () => []],
+    ]);
+    const { svc, ledger } = buildService(conn);
+    await svc.revalueAsset(ctx, 'a1', { date: '2026-12-31', new_cost: 90000, kind: 'impairment' });
+    const lines = ledger.record.mock.calls[0][1].lines;
+    expect(lines.find((l: { account_id: string }) => l.account_id === 'IMPAIR')).toBeUndefined();
+    expect(lines).toEqual(expect.arrayContaining([
+      expect.objectContaining({ account_id: 'SURPLUS', debit: 10000, credit: 0 }),
+    ]));
+  });
+
+  it('impairment refuses an increase', async () => {
+    const conn = fakeConn([...scopeRoutes,
+      [/FROM account_assets a[\s\S]*WHERE a\.id/, () => [{ ...baseAsset }]],
+    ]);
+    const { svc } = buildService(conn);
+    await expect(svc.revalueAsset(ctx, 'a1', { date: '2026-12-31', new_cost: 110000, kind: 'impairment' })).rejects.toThrow(/reduce/);
+  });
+});
+
 describe('fixed assets: units-of-production', () => {
   it('validates units-of-production basis', () => {
     expect(basisProblem({ cost: 100000, method: 'units_of_production', depreciation_start: '2026-01-01', total_units: 10000 })).toBeNull();

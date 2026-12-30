@@ -644,6 +644,13 @@ export class RevalueAssetDto {
   @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999) new_salvage?: number | null;
   @IsIn(['revaluation', 'impairment']) kind!: 'revaluation' | 'impairment';
   @IsOptional() @IsString() @MaxLength(500) reason?: string | null;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999) recoverable_amount?: number | null;
+}
+
+export class ImpairmentTestDto {
+  @IsDateString() date!: string;
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999) recoverable_amount!: number;
+  @IsOptional() @IsString() @MaxLength(500) reason?: string | null;
 }
 
 export class AssetUnitsDto {

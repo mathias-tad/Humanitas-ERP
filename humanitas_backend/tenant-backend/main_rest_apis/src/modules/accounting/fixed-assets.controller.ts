@@ -9,8 +9,8 @@ import { ACCOUNTING_PERMISSIONS as P } from './accounting.permissions';
 import { FixedAssetsService } from './fixed-assets.service';
 import {
   AssetBillLinesQueryDto, AssetCategoryDto, AssetDto, AssetFromBillLineDto, AssetLookupQueryDto, AssetReportQueryDto,
-  AssetUnitsDto, AssetsQueryDto, CreateMaintenanceDto, DisposeAssetDto, MaintenanceQueryDto, PostDepreciationDto,
-  RevalueAssetDto, UpdateAssetCategoryDto, UpdateAssetDto,
+  AssetUnitsDto, AssetsQueryDto, CreateMaintenanceDto, DisposeAssetDto, ImpairmentTestDto, MaintenanceQueryDto,
+  PostDepreciationDto, RevalueAssetDto, UpdateAssetCategoryDto, UpdateAssetDto,
 } from './accounting.dto';
 
 /** Fixed assets (featureslist §6). Reading needs view_accounting; changes need the asset permissions. */
@@ -126,6 +126,12 @@ export class FixedAssetsController {
   @RequirePermissions(P.manage_assets)
   revalue(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RevalueAssetDto) {
     return this.assets.revalueAsset(catalogContext(req), id, dto);
+  }
+
+  @Post(':id/impairment-test')
+  @RequirePermissions(P.manage_assets)
+  impairmentTest(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ImpairmentTestDto) {
+    return this.assets.impairmentTest(catalogContext(req), id, dto);
   }
 
   @Post(':id/record-units')

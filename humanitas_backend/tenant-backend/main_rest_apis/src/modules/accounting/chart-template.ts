@@ -47,6 +47,7 @@ export const ET_CHART: TemplateAccount[] = [
   // Equity
   { code: '3100', name: 'Share capital', type: 'equity' },
   { code: '3200', name: 'Retained earnings', type: 'equity' },
+  { code: '3300', name: 'Revaluation surplus', type: 'equity' },
   { code: '3900', name: 'Current year earnings', type: 'equity_unaffected' },
   // Income
   { code: '4100', name: 'Sales', type: 'income' },
@@ -69,6 +70,7 @@ export const ET_CHART: TemplateAccount[] = [
   { code: '6500', name: 'Vehicle and fuel expenses', type: 'expense' },
   { code: '6600', name: 'Depreciation', type: 'expense_depreciation' },
   { code: '6610', name: 'Amortisation', type: 'expense_depreciation' },
+  { code: '6630', name: 'Impairment losses', type: 'expense' },
   { code: '6700', name: 'Bank charges', type: 'expense' },
   { code: '6800', name: 'Foreign exchange differences', type: 'expense' },
   { code: '6900', name: 'Other expenses', type: 'expense' },
@@ -116,10 +118,13 @@ export const DEFAULT_ACCOUNT_KEYS = {
   // Realised exchange differences when a foreign invoice or bill is paid at another rate.
   fx_realised_gain: '4800',
   fx_realised_loss: '6800',
+  // IAS 16 revaluation surplus (equity / OCI) and IAS 36 impairment losses.
+  revaluation_surplus: '3300',
+  impairment_loss: '6630',
 } as const;
 export type DefaultAccountKey = keyof typeof DEFAULT_ACCOUNT_KEYS;
 /** Defaults a chart may lack (added after charts existed): posting falls back to another account. */
-export const OPTIONAL_DEFAULT_KEYS: readonly DefaultAccountKey[] = ['fx_realised_gain', 'fx_realised_loss'];
+export const OPTIONAL_DEFAULT_KEYS: readonly DefaultAccountKey[] = ['fx_realised_gain', 'fx_realised_loss', 'revaluation_surplus', 'impairment_loss'];
 /** Defaults posting needs; a chart without one of them gets a clear error. */
 export const DEFAULT_ACCOUNT_KEY_LIST = (Object.keys(DEFAULT_ACCOUNT_KEYS) as DefaultAccountKey[]).filter((k) => !OPTIONAL_DEFAULT_KEYS.includes(k));
 
