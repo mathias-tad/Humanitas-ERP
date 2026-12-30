@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 
 from app.config import get_settings
 from app.database import db_manager
-from app.routers import payroll, kpi, health, leave, overtime, pms_kpi, system, inventory, sales, manufacturing
+from app.routers import payroll, kpi, health, leave, overtime, pms_kpi, system, inventory, sales, manufacturing, accounting
 
 
 @asynccontextmanager
@@ -57,3 +57,4 @@ app.include_router(system.router, prefix="/api/system", tags=["System"])
 app.include_router(inventory.router, prefix="/api/inventory", tags=["Inventory"])
 app.include_router(sales.router, prefix="/api/sales", tags=["Sales"])
 app.include_router(manufacturing.router, prefix="/api", tags=["Manufacturing"])
+app.include_router(accounting.router, prefix="/api/accounting", tags=["Accounting"])

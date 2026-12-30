@@ -73,6 +73,14 @@ const LISTS = [
   // Humanitas-ERP only (Products: barcode audit log, specifications).
   '20270107000102_barcode_audit_scope.sql',
   '20270107000104_product_spec_scope.sql',
+  // Humanitas-ERP only (Accounting: chart, assets, multi-currency, analytics, IFRS, OCR).
+  '20270105000101_accounting_coa_scope.sql',
+  '20270105000201_fixed_assets_enhancements_scope.sql',
+  '20270105000301_multi_currency_scope.sql',
+  '20270105000401_analytic_accounting_scope.sql',
+  '20270105000801_ifrs_reporting_scope.sql',
+  '20270105000901_ai_ocr_scope.sql',
+  '20270109000107_accounting_round_scope.sql',
   // Humanitas-ERP only (SMS gateway and customer messages).
   '20261229000101_sms_scope.sql',
   '20261229000201_customer_messages_scope.sql',

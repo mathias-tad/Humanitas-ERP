@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { AlertTriangle, ArrowLeft, Check, Loader2, Printer, RotateCcw, Trash2, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Loader2, Plus, Printer, RotateCcw, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -11,10 +11,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
-import { formatEtb, useAccountingAccounts } from '@/hooks/useAccounting';
+import {
+  formatEtb, useAccountingAccounts, useRevalueAsset, useRecordAssetUnits,
+  useAssetMaintenance, useCreateAssetMaintenance, useAssetRevaluations, type MaintenanceRecord,
+} from '@/hooks/useAccounting';
 import {
   methodLabel, useAsset, useAssetCategories, useAssetMutations, type AssetDetail, type AssetInput, type AssetMethod,
 } from '@/hooks/useFixedAssets';
@@ -62,6 +66,9 @@ export default function FixedAssetPage() {
   const [f, setF] = useState<Form>(emptyForm);
   const [disposeOpen, setDisposeOpen] = useState(false);
   const [tagOpen, setTagOpen] = useState(false);
+  const [revalueOpen, setRevalueOpen] = useState(false);
+  const [unitsOpen, setUnitsOpen] = useState(false);
+  const [maintOpen, setMaintOpen] = useState(false);
   const set = (p: Partial<Form>) => setF((x) => ({ ...x, ...p }));
 
   useEffect(() => { if (a) setF(fromAsset(a)); }, [a]);
@@ -151,6 +158,12 @@ export default function FixedAssetPage() {
               <Button variant="outline" onClick={() => act(() => m.postDepreciation.mutateAsync({ asset_ids: [a.id] }), `${due} month(s) posted`)}>
                 Post {due} month(s) due
               </Button>
+            )}
+            {a && ['running', 'closed'].includes(a.state) && canManage && (
+              <Button variant="outline" onClick={() => setRevalueOpen(true)}>Revalue</Button>
+            )}
+            {a && (a.method as string) === 'units_of_production' && ['running'].includes(a.state) && canManage && (
+              <Button variant="outline" onClick={() => setUnitsOpen(true)}>Record units</Button>
             )}
             {a && ['running', 'closed'].includes(a.state) && canDispose && (
               <Button variant="outline" onClick={() => setDisposeOpen(true)}>Sell or scrap</Button>
@@ -320,8 +333,26 @@ export default function FixedAssetPage() {
         </section>
       )}
 
+      {a && (
+        <Tabs defaultValue="maintenance">
+          <TabsList>
+            <TabsTrigger value="maintenance">Maintenance</TabsTrigger>
+            <TabsTrigger value="revaluations">Revaluations</TabsTrigger>
+          </TabsList>
+          <TabsContent value="maintenance" className="pt-2">
+            <MaintenanceTab assetId={a.id} canManage={canManage} onAdd={() => setMaintOpen(true)} />
+          </TabsContent>
+          <TabsContent value="revaluations" className="pt-2">
+            <RevaluationsTab assetId={a.id} />
+          </TabsContent>
+        </Tabs>
+      )}
+
       {a && disposeOpen && <DisposeDialog asset={a} onClose={() => setDisposeOpen(false)} />}
       {a && tagOpen && <TagDialog asset={a} onClose={() => setTagOpen(false)} />}
+      {a && revalueOpen && <RevalueDialog asset={a} onClose={() => setRevalueOpen(false)} />}
+      {a && unitsOpen && <RecordUnitsDialog asset={a} onClose={() => setUnitsOpen(false)} />}
+      {a && maintOpen && <AddMaintenanceDialog assetId={a.id} onClose={() => setMaintOpen(false)} />}
     </div>
   );
 }
@@ -405,7 +436,190 @@ function DisposeDialog({ asset, onClose }: { asset: AssetDetail; onClose: () => 
   );
 }
 
-/** A printable asset tag: QR code of the asset code (scanned on mobile or with the Scan tag button). */
+function RevalueDialog({ asset, onClose }: { asset: AssetDetail; onClose: () => void }) {
+  const revalue = useRevalueAsset();
+  const [date, setDate] = useState(todayIso());
+  const [newCost, setNewCost] = useState(String(asset.cost));
+  const [newSalvage, setNewSalvage] = useState(String(asset.salvage_value));
+  const [kind, setKind] = useState<'revaluation' | 'impairment'>('revaluation');
+  const [reason, setReason] = useState('');
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>Revalue {asset.code}</DialogTitle></DialogHeader>
+        <div className="grid gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5"><Label htmlFor="rev-date">Date</Label><DateInput id="rev-date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+            <div className="space-y-1.5"><Label htmlFor="rev-kind">Kind</Label>
+              <Select value={kind} onValueChange={(v) => setKind(v as 'revaluation' | 'impairment')}>
+                <SelectTrigger id="rev-kind"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="revaluation">Revaluation</SelectItem><SelectItem value="impairment">Impairment</SelectItem></SelectContent>
+              </Select></div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5"><Label htmlFor="rev-cost">New cost</Label><Input id="rev-cost" type="number" min={0.01} step="0.01" value={newCost} onChange={(e) => setNewCost(e.target.value)} /></div>
+            <div className="space-y-1.5"><Label htmlFor="rev-salvage">New salvage value</Label><Input id="rev-salvage" type="number" min={0} step="0.01" value={newSalvage} onChange={(e) => setNewSalvage(e.target.value)} /></div>
+          </div>
+          <div className="space-y-1.5"><Label htmlFor="rev-reason">Reason</Label><Textarea id="rev-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button disabled={!date || !Number(newCost) || revalue.isPending} onClick={async () => {
+            try {
+              await revalue.mutateAsync({ id: asset.id, body: { date, new_cost: newCost, new_salvage: newSalvage || undefined, kind, reason: reason.trim() || undefined } });
+              toast.success('Asset revalued');
+              onClose();
+            } catch (e) { toast.error(errorMessage(e)); }
+          }}>
+            {revalue.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Revalue
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RecordUnitsDialog({ asset, onClose }: { asset: AssetDetail; onClose: () => void }) {
+  const recordUnits = useRecordAssetUnits();
+  const [units, setUnits] = useState('');
+  const [date, setDate] = useState(todayIso());
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle>Record units for {asset.code}</DialogTitle></DialogHeader>
+        <div className="grid gap-3">
+          <div className="space-y-1.5"><Label htmlFor="units-count">Units produced</Label><Input id="units-count" type="number" min={1} value={units} onChange={(e) => setUnits(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label htmlFor="units-date">Date</Label><DateInput id="units-date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button disabled={!Number(units) || recordUnits.isPending} onClick={async () => {
+            try {
+              await recordUnits.mutateAsync({ id: asset.id, body: { units: Number(units), date } });
+              toast.success('Units recorded');
+              onClose();
+            } catch (e) { toast.error(errorMessage(e)); }
+          }}>
+            {recordUnits.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Save
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AddMaintenanceDialog({ assetId, onClose }: { assetId: string; onClose: () => void }) {
+  const create = useCreateAssetMaintenance();
+  const [mf, setMf] = useState({ date: todayIso(), description: '', cost: '', vendor: '', kind: 'corrective' as 'preventive' | 'corrective' | 'upgrade', next_date: '', notes: '' });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Add maintenance record</DialogTitle></DialogHeader>
+        <div className="grid gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5"><Label htmlFor="mt-date">Date</Label><DateInput id="mt-date" value={mf.date} onChange={(e) => setMf({ ...mf, date: e.target.value })} /></div>
+            <div className="space-y-1.5"><Label htmlFor="mt-kind">Kind</Label>
+              <Select value={mf.kind} onValueChange={(v) => setMf({ ...mf, kind: v as typeof mf.kind })}>
+                <SelectTrigger id="mt-kind"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="preventive">Preventive</SelectItem><SelectItem value="corrective">Corrective</SelectItem><SelectItem value="upgrade">Upgrade</SelectItem></SelectContent>
+              </Select></div>
+          </div>
+          <div className="space-y-1.5"><Label htmlFor="mt-desc">Description</Label><Input id="mt-desc" value={mf.description} onChange={(e) => setMf({ ...mf, description: e.target.value })} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5"><Label htmlFor="mt-cost">Cost</Label><Input id="mt-cost" type="number" step="0.01" value={mf.cost} onChange={(e) => setMf({ ...mf, cost: e.target.value })} /></div>
+            <div className="space-y-1.5"><Label htmlFor="mt-vendor">Vendor</Label><Input id="mt-vendor" value={mf.vendor} onChange={(e) => setMf({ ...mf, vendor: e.target.value })} /></div>
+          </div>
+          <div className="space-y-1.5"><Label htmlFor="mt-next">Next maintenance</Label><DateInput id="mt-next" value={mf.next_date} onChange={(e) => setMf({ ...mf, next_date: e.target.value })} /></div>
+          <div className="space-y-1.5"><Label htmlFor="mt-notes">Notes</Label><Textarea id="mt-notes" rows={2} value={mf.notes} onChange={(e) => setMf({ ...mf, notes: e.target.value })} /></div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button disabled={!mf.date || !mf.description.trim() || create.isPending} onClick={async () => {
+            try {
+              await create.mutateAsync({ assetId, body: { date: mf.date, description: mf.description.trim(), cost: mf.cost || undefined, vendor: mf.vendor.trim() || undefined, kind: mf.kind, next_date: mf.next_date || undefined, notes: mf.notes.trim() || undefined } });
+              toast.success('Maintenance recorded');
+              onClose();
+            } catch (e) { toast.error(errorMessage(e)); }
+          }}>
+            {create.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Save
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function MaintenanceTab({ assetId, canManage, onAdd }: { assetId: string; canManage: boolean; onAdd: () => void }) {
+  const maint = useAssetMaintenance(assetId);
+  const rows = maint.data?.data ?? [];
+  return (
+    <div className="space-y-2">
+      {canManage && (
+        <div className="flex justify-end"><Button size="sm" onClick={onAdd}><Plus className="mr-1 h-3.5 w-3.5" /> Add</Button></div>
+      )}
+      {maint.isLoading && <div className="flex justify-center p-6"><Loader2 className="h-4 w-4 animate-spin" /></div>}
+      {!maint.isLoading && !rows.length && <p className="text-sm text-muted-foreground">No maintenance records.</p>}
+      {rows.length > 0 && (
+        <div className="rounded-lg border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead><TableHead>Kind</TableHead><TableHead>Description</TableHead>
+                <TableHead className="text-right">Cost</TableHead><TableHead>Vendor</TableHead><TableHead>Next</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((r: MaintenanceRecord) => (
+                <TableRow key={r.id}>
+                  <TableCell>{r.date}</TableCell>
+                  <TableCell className="capitalize">{r.kind}</TableCell>
+                  <TableCell>{r.description}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.cost ? formatEtb(r.cost) : '—'}</TableCell>
+                  <TableCell>{r.vendor ?? '—'}</TableCell>
+                  <TableCell>{r.next_date ?? '—'}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RevaluationsTab({ assetId }: { assetId: string }) {
+  const revals = useAssetRevaluations(assetId);
+  return (
+    <div className="space-y-2">
+      {revals.isLoading && <div className="flex justify-center p-6"><Loader2 className="h-4 w-4 animate-spin" /></div>}
+      {!revals.isLoading && !(revals.data ?? []).length && <p className="text-sm text-muted-foreground">No revaluations.</p>}
+      {(revals.data ?? []).length > 0 && (
+        <div className="rounded-lg border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead><TableHead>Kind</TableHead><TableHead className="text-right">Previous cost</TableHead>
+                <TableHead className="text-right">New cost</TableHead><TableHead>Reason</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(revals.data ?? []).map((r) => (
+                <TableRow key={r.id}>
+                  <TableCell>{r.date}</TableCell>
+                  <TableCell className="capitalize">{r.kind}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatEtb(r.previous_cost)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatEtb(r.new_cost)}</TableCell>
+                  <TableCell>{r.reason ?? '—'}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TagDialog({ asset, onClose }: { asset: AssetDetail; onClose: () => void }) {
   const print = () => {
     const svg = document.getElementById('asset-tag-qr')?.outerHTML ?? '';

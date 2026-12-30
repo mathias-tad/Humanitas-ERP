@@ -18,7 +18,7 @@
  */
 import { cents, fromCents, type EntryLine } from './accounting.rules';
 
-export type AssetMethod = 'linear' | 'degressive';
+export type AssetMethod = 'linear' | 'degressive' | 'units_of_production';
 
 export interface DepreciationBasis {
   cost: number | string;
@@ -30,6 +30,8 @@ export interface DepreciationBasis {
   life_months?: number | null;
   /** First day of the first month depreciated (any day of that month is accepted). */
   depreciation_start: string;
+  /** Total expected units for units-of-production method. */
+  total_units?: number | null;
 }
 
 export interface ScheduleLine {
@@ -66,6 +68,11 @@ export function basisProblem(b: DepreciationBasis): string | null {
   if (salvage + opening > cost) return 'Salvage value plus opening depreciation cannot be more than the cost';
   const rate = b.rate === null || b.rate === undefined || b.rate === '' ? null : Number(b.rate);
   const life = b.life_months ?? null;
+  if (b.method === 'units_of_production') {
+    if (!b.total_units || b.total_units <= 0) return 'Units-of-production needs total expected units';
+    if (!/^\d{4}-\d{2}-\d{2}/.test(b.depreciation_start ?? '')) return 'The depreciation start date is missing';
+    return null;
+  }
   if (rate === null && life === null) return 'Give a yearly rate or a useful life';
   if (rate !== null && !(rate > 0 && rate <= 100)) return 'The yearly rate must be between 0 and 100%';
   if (life !== null && !(Number.isInteger(life) && life >= 1 && life <= MAX_MONTHS)) return 'The useful life must be 1 to 1200 months';
@@ -208,6 +215,23 @@ export function nextAssetCode(year: number, used: string[]): string {
   const prefix = `AST/${year}/`;
   const max = used.filter((c) => c.startsWith(prefix)).map((c) => Number(c.slice(prefix.length)) || 0).reduce((m, n) => Math.max(m, n), 0);
   return `${prefix}${String(max + 1).padStart(4, '0')}`;
+}
+
+/**
+ * Depreciation for units-of-production: (cost - salvage) * (units_this_period / total_units).
+ * Returns cents. The last posting takes whatever is left so the total matches exactly.
+ */
+export function unitsDepreciationAmount(
+  cost: number | string, salvage: number | string, totalUnits: number, unitsUsed: number, unitsThisPeriod: number,
+  accumulatedDepreciation: number | string,
+): number {
+  const depreciable = cents(cost) - cents(salvage);
+  const accumulated = cents(accumulatedDepreciation);
+  const remaining = depreciable - accumulated;
+  if (remaining <= 0 || totalUnits <= 0) return 0;
+  const ratePerUnit = depreciable / totalUnits;
+  const raw = Math.round(ratePerUnit * unitsThisPeriod);
+  return Math.min(raw, remaining);
 }
 
 /** Cost on a vendor bill line as the bill posts it to the asset account: before VAT, with any tax that is not recovered. */

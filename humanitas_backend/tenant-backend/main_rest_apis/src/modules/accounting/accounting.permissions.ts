@@ -36,6 +36,36 @@ export const ACCOUNTING_PERMISSIONS = {
   manage_cash: 'manage_cash_transfers',
   /** Cancel a transfer or petty cash expense (reverses its entry). */
   cancel_cash: 'cancel_cash_transfers',
+  /** Create, edit, delete and toggle recurring journal entries. */
+  manage_recurring: 'manage_recurring_entries',
+  /** Create, close and reopen fiscal periods. */
+  manage_fiscal_periods: 'manage_fiscal_periods',
+  /** View the accounting audit log (lock date changes, period closes). */
+  view_audit_log: 'view_accounting_audit_log',
+  /** Manage payment terms (create, edit, deactivate). */
+  manage_payment_terms: 'manage_payment_terms',
+  /** Run FX unrealised gain/loss revaluation. */
+  run_fx_revaluation: 'run_fx_revaluation',
+  /** Create, edit and deactivate analytic plans and their accounts. */
+  manage_analytics: 'manage_analytic_accounting',
+  /** Create, confirm, and manage budgets and budget lines. */
+  manage_budgets: 'manage_accounting_budgets',
+  /** View budget vs actuals comparison report. */
+  view_budget_report: 'view_budget_vs_actual_report',
+  /** Configure payroll journal bridge mappings. */
+  manage_payroll_bridge: 'manage_payroll_bridge',
+  /** Create, edit and delete bank reconciliation rules. */
+  manage_reconciliation_rules: 'manage_reconciliation_rules',
+  /** IFRS reporting: statement lines, account mappings, framework choice, notes. */
+  manage_ifrs: 'manage_ifrs_reporting',
+  /** View OCR scan results. */
+  view_ocr: 'view_ocr_scans',
+  /** Upload and create OCR scans. */
+  create_ocr: 'create_ocr_scans',
+  /** Edit OCR results and confirm scans. */
+  edit_ocr: 'edit_ocr_scans',
+  /** Delete pending/failed OCR scans. */
+  delete_ocr: 'delete_ocr_scans',
 } as const;
 
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
@@ -43,7 +73,7 @@ const P = ACCOUNTING_PERMISSIONS;
 
 export const ALL_ACCOUNTING_PERMISSIONS: string[] = values(P);
 /** Locking periods, changing the setup and deleting drafts stay with administrators. */
-export const ACCOUNTING_ADMIN_ONLY_PERMISSIONS: string[] = [P.settings, P.delete_entries, P.manage_accounts, P.cancel_cash];
+export const ACCOUNTING_ADMIN_ONLY_PERMISSIONS: string[] = [P.settings, P.delete_entries, P.manage_accounts, P.cancel_cash, P.manage_fiscal_periods, P.view_audit_log, P.run_fx_revaluation, P.manage_payroll_bridge, P.manage_ifrs];
 export const ACCOUNTING_MANAGER_PERMISSIONS: string[] = ALL_ACCOUNTING_PERMISSIONS.filter((p) => !ACCOUNTING_ADMIN_ONLY_PERMISSIONS.includes(p));
 /** Employees get nothing in Accounting by default. */
 export const ACCOUNTING_EMPLOYEE_PERMISSIONS: string[] = [];

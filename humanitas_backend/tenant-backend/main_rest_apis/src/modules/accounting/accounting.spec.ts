@@ -1,8 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import {
-  ACCOUNT_TYPES, cents, entryName, entryProblem, fiscalYearStart, fromCents, isProfitAndLoss, normalizeLines, normalSide, postingDate,
-  reverseLines, signedBalance,
+  ACCOUNT_TYPES, advanceDate, cents, entryName, entryProblem, fiscalYearStart, fromCents, isProfitAndLoss, normalizeLines, normalSide,
+  postingDate, reverseLines, signedBalance,
 } from './accounting.rules';
 import { DEFAULT_ACCOUNT_KEYS, ET_CHART, ET_JOURNALS } from './chart-template';
 import { ALL_ACCOUNTING_PERMISSIONS, ACCOUNTING_ADMIN_ONLY_PERMISSIONS, ACCOUNTING_MANAGER_PERMISSIONS } from './accounting.permissions';
@@ -71,6 +71,15 @@ describe('Accounting rules', () => {
     expect(postingDate('2026-12-10', null)).toBe('2026-12-10');
   });
 
+  it('advances a date by frequency', () => {
+    expect(advanceDate('2026-01-15', 'daily')).toBe('2026-01-16');
+    expect(advanceDate('2026-01-15', 'weekly')).toBe('2026-01-22');
+    expect(advanceDate('2026-01-15', 'monthly')).toBe('2026-02-15');
+    expect(advanceDate('2026-01-31', 'monthly')).toBe('2026-03-03');
+    expect(advanceDate('2026-10-15', 'quarterly')).toBe('2027-01-15');
+    expect(advanceDate('2026-01-15', 'yearly')).toBe('2027-01-15');
+  });
+
   it('knows each account type\'s side and statement', () => {
     expect(normalSide('asset_receivable')).toBe('debit');
     expect(normalSide('expense_direct_cost')).toBe('debit');
@@ -120,10 +129,32 @@ describe('Accounting permissions', () => {
   it('keep settings, chart changes and deletions with administrators', () => {
     expect(ACCOUNTING_MANAGER_PERMISSIONS).not.toContain('manage_accounting_settings');
     expect(ACCOUNTING_ADMIN_ONLY_PERMISSIONS).toContain('delete_journal_entries');
+    expect(ACCOUNTING_ADMIN_ONLY_PERMISSIONS).toContain('manage_fiscal_periods');
+    expect(ACCOUNTING_ADMIN_ONLY_PERMISSIONS).toContain('view_accounting_audit_log');
+  });
+
+  it('includes recurring, fiscal period and audit log permissions', () => {
+    expect(ALL_ACCOUNTING_PERMISSIONS).toContain('manage_recurring_entries');
+    expect(ALL_ACCOUNTING_PERMISSIONS).toContain('manage_fiscal_periods');
+    expect(ALL_ACCOUNTING_PERMISSIONS).toContain('view_accounting_audit_log');
+    expect(ACCOUNTING_MANAGER_PERMISSIONS).toContain('manage_recurring_entries');
+  });
+
+  it('includes multi-currency, analytics, budget and bridge permissions', () => {
+    expect(ALL_ACCOUNTING_PERMISSIONS).toContain('manage_payment_terms');
+    expect(ALL_ACCOUNTING_PERMISSIONS).toContain('run_fx_revaluation');
+    expect(ALL_ACCOUNTING_PERMISSIONS).toContain('manage_analytic_accounting');
+    expect(ALL_ACCOUNTING_PERMISSIONS).toContain('manage_accounting_budgets');
+    expect(ALL_ACCOUNTING_PERMISSIONS).toContain('view_budget_vs_actual_report');
+    expect(ALL_ACCOUNTING_PERMISSIONS).toContain('manage_payroll_bridge');
+    expect(ACCOUNTING_ADMIN_ONLY_PERMISSIONS).toContain('run_fx_revaluation');
+    expect(ACCOUNTING_ADMIN_ONLY_PERMISSIONS).toContain('manage_payroll_bridge');
+    expect(ACCOUNTING_MANAGER_PERMISSIONS).toContain('manage_payment_terms');
+    expect(ACCOUNTING_MANAGER_PERMISSIONS).toContain('manage_analytic_accounting');
   });
 
   it('protect every endpoint with an accounting permission and the module', () => {
-    for (const file of ['accounting.controller.ts', '../invoicing-account/invoicing-account.controller.ts']) {
+    for (const file of ['accounting.controller.ts', 'analytic.controller.ts', '../invoicing-account/invoicing-account.controller.ts']) {
       const src = fs.readFileSync(path.join(__dirname, file), 'utf8');
       expect(src).toContain("@RequireModule('accounting')");
       const routes = (src.match(/@(Get|Post|Patch|Put|Delete)\(/g) ?? []).length;

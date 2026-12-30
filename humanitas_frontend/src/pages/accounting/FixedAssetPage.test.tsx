@@ -23,6 +23,11 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ hasPermission: () =>
 vi.mock('@/hooks/useAccounting', () => ({
   formatEtb: (v: string | number | null, withCurrency = true) => `${Number(v ?? 0).toFixed(2)}${withCurrency ? ' ETB' : ''}`,
   useAccountingAccounts: () => ({ data: { data: [] } }),
+  useRevalueAsset: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useRecordAssetUnits: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useCreateAssetMaintenance: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useAssetMaintenance: () => ({ data: [], isLoading: false }),
+  useAssetRevaluations: () => ({ data: [], isLoading: false }),
 }));
 vi.mock('@/hooks/useFixedAssets', async (orig) => ({
   ...(await orig<typeof import('@/hooks/useFixedAssets')>()),

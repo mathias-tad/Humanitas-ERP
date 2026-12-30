@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAuth } from '@/context/AuthContext';
@@ -19,6 +20,7 @@ import { formatEtb, useAccountingAccounts } from '@/hooks/useAccounting';
 import {
   remainderCents, useBankCandidates, useBankStatement, useBankStatementActions, type BankCandidate, type BankStatementLine,
 } from '@/hooks/useBankReconciliation';
+import { useImportOfx, useImportCamt } from '@/hooks/useAccounting';
 
 /**
  * One bank statement (/accounting/bank/statements/:id): its lines and their match with the books.
@@ -36,6 +38,11 @@ export default function BankStatementPage() {
   const [lineOpen, setLineOpen] = useState(false);
   const [balanceEnd, setBalanceEnd] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const importOfx = useImportOfx();
+  const importCamt = useImportCamt();
+  const [ofxOpen, setOfxOpen] = useState(false);
+  const [camtOpen, setCamtOpen] = useState(false);
+  const [importText, setImportText] = useState('');
 
   if (st.isLoading) return <div className="flex justify-center p-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
   if (st.isError || !st.data) return <p className="p-6 text-sm text-destructive">{errorMessage(st.error)}</p>;
@@ -89,6 +96,12 @@ export default function BankStatementPage() {
                 <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
                 <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={a.importCsv.isPending}>
                   {a.importCsv.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Upload className="mr-1.5 h-4 w-4" />} Import CSV
+                </Button>
+                <Button variant="outline" onClick={() => { setImportText(''); setOfxOpen(true); }} disabled={importOfx.isPending}>
+                  <Upload className="mr-1.5 h-4 w-4" /> OFX
+                </Button>
+                <Button variant="outline" onClick={() => { setImportText(''); setCamtOpen(true); }} disabled={importCamt.isPending}>
+                  <Upload className="mr-1.5 h-4 w-4" /> CAMT.053
                 </Button>
                 <Button variant="outline" onClick={() => setLineOpen(true)}><Plus className="mr-1.5 h-4 w-4" /> Add line</Button>
                 <Button variant="outline" disabled={a.auto.isPending} onClick={() => run(async () => {
@@ -234,6 +247,44 @@ export default function BankStatementPage() {
           busy={a.reconcile.isPending}
         />
       )}
+
+      <Dialog open={ofxOpen} onOpenChange={setOfxOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Import OFX</DialogTitle></DialogHeader>
+          <Textarea rows={8} placeholder="Paste the OFX content here" value={importText} onChange={(e) => setImportText(e.target.value)} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOfxOpen(false)}>Cancel</Button>
+            <Button disabled={!importText.trim() || importOfx.isPending} onClick={async () => {
+              try {
+                const r = await importOfx.mutateAsync({ statementId: id, body: { ofx: importText.trim() } });
+                toast.success(`${r.imported} line(s) imported, ${r.skipped} skipped`);
+                setOfxOpen(false);
+              } catch (e) { toast.error(errorMessage(e)); }
+            }}>
+              {importOfx.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Import
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={camtOpen} onOpenChange={setCamtOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Import CAMT.053</DialogTitle></DialogHeader>
+          <Textarea rows={8} placeholder="Paste the CAMT.053 XML content here" value={importText} onChange={(e) => setImportText(e.target.value)} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCamtOpen(false)}>Cancel</Button>
+            <Button disabled={!importText.trim() || importCamt.isPending} onClick={async () => {
+              try {
+                const r = await importCamt.mutateAsync({ statementId: id, body: { xml: importText.trim() } });
+                toast.success(`${r.imported} line(s) imported, ${r.skipped} skipped`);
+                setCamtOpen(false);
+              } catch (e) { toast.error(errorMessage(e)); }
+            }}>
+              {importCamt.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Import
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AddLineDialog
         open={lineOpen}

@@ -173,4 +173,49 @@ class AccountingRepository {
       _fail(e, 'Could not load balance sheet');
     }
   }
+
+  Future<List<FiscalPeriod>> listFiscalPeriods({String? state}) async {
+    try {
+      final res = await _apiClient.dio.get('/accounting/fiscal-periods', queryParameters: {
+        if (state != null && state.isNotEmpty) 'state': state,
+      });
+      final data = res.data is List ? res.data as List : (res.data as Map<String, dynamic>)['data'] as List? ?? const [];
+      return data.whereType<Map<String, dynamic>>().map(FiscalPeriod.fromJson).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load fiscal periods');
+    }
+  }
+
+  Future<List<RecurringEntry>> listRecurringEntries() async {
+    try {
+      final res = await _apiClient.dio.get('/accounting/recurring-entries');
+      final data = res.data is List ? res.data as List : (res.data as Map<String, dynamic>)['data'] as List? ?? const [];
+      return data.whereType<Map<String, dynamic>>().map(RecurringEntry.fromJson).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load recurring entries');
+    }
+  }
+
+  Future<List<AuditLogEntry>> listAuditLog({String? from, String? to}) async {
+    try {
+      final res = await _apiClient.dio.get('/accounting/audit-log', queryParameters: {
+        if (from != null && from.isNotEmpty) 'from': from,
+        if (to != null && to.isNotEmpty) 'to': to,
+      });
+      final data = res.data is List ? res.data as List : (res.data as Map<String, dynamic>)['data'] as List? ?? const [];
+      return data.whereType<Map<String, dynamic>>().map(AuditLogEntry.fromJson).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load audit log');
+    }
+  }
+
+  Future<List<PaymentTerm>> listPaymentTerms() async {
+    try {
+      final res = await _apiClient.dio.get('/accounting/payment-terms');
+      final data = res.data is List ? res.data as List : (res.data as Map<String, dynamic>)['data'] as List? ?? const [];
+      return data.whereType<Map<String, dynamic>>().map(PaymentTerm.fromJson).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load payment terms');
+    }
+  }
 }

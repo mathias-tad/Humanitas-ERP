@@ -39,4 +39,19 @@ class TaxDeclarationsRepository {
         final res = await _apiClient.dio.get('/accounting/tax-declarations/documents', queryParameters: {'key': key, 'from': from, 'to': to});
         return (res.data as List).whereType<Map>().map((m) => TaxDocument.fromJson(Map<String, dynamic>.from(m))).toList();
       }, 'Could not load the documents');
+
+  Future<TotView> tot(String from, String to) => _call(() async {
+        final res = await _apiClient.dio.get('/accounting/tax-declarations/tot', queryParameters: {'from': from, 'to': to});
+        return TotView.fromJson(res.data as Map<String, dynamic>);
+      }, 'Could not load the TOT return');
+
+  Future<ExciseView> excise(String from, String to) => _call(() async {
+        final res = await _apiClient.dio.get('/accounting/tax-declarations/excise', queryParameters: {'from': from, 'to': to});
+        return ExciseView.fromJson(res.data as Map<String, dynamic>);
+      }, 'Could not load the excise return');
+
+  Future<ProfitTaxView> profitTax(String from, String to) => _call(() async {
+        final res = await _apiClient.dio.get('/accounting/tax-declarations/profit-tax', queryParameters: {'from': from, 'to': to});
+        return ProfitTaxView.fromJson(res.data as Map<String, dynamic>);
+      }, 'Could not load the profit tax return');
 }

@@ -51,6 +51,7 @@ export default function ChartOfAccountsPage() {
   const [type, setType] = useState<AccountType>('expense');
   const [reconcile, setReconcile] = useState(false);
   const [note, setNote] = useState('');
+  const [parentId, setParentId] = useState<string>('');
 
   const openNew = () => {
     setEditing('new');
@@ -59,6 +60,7 @@ export default function ChartOfAccountsPage() {
     setType('expense');
     setReconcile(false);
     setNote('');
+    setParentId('');
   };
 
   const openEdit = (a: AccountRow) => {
@@ -68,6 +70,7 @@ export default function ChartOfAccountsPage() {
     setType(a.account_type);
     setReconcile(!!a.reconcile);
     setNote(a.note ?? '');
+    setParentId(a.parent_id ?? '');
   };
 
   const submit = () => {
@@ -81,6 +84,7 @@ export default function ChartOfAccountsPage() {
           account_type: type,
           reconcile,
           note: note.trim() || undefined,
+          parent_id: parentId || null,
         },
       })
       .then(() => {
@@ -99,8 +103,16 @@ export default function ChartOfAccountsPage() {
 
   const grouped = useMemo(() => {
     const rows = accounts.data?.data ?? [];
-    const byType = new Map<string, AccountRow[]>();
-    for (const r of rows) {
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const depthOf = (r: AccountRow): number => {
+      const pid = r.parent_id;
+      if (!pid) return 0;
+      const p = byId.get(pid);
+      return p ? 1 + depthOf(p) : 1;
+    };
+    const withDepth = rows.map((r) => ({ ...r, _depth: depthOf(r) }));
+    const byType = new Map<string, (AccountRow & { _depth: number })[]>();
+    for (const r of withDepth) {
       const list = byType.get(r.account_type) ?? [];
       list.push(r);
       byType.set(r.account_type, list);
@@ -193,7 +205,7 @@ export default function ChartOfAccountsPage() {
                       onClick={() => navigate(`/accounting/reports?tab=gl&accountId=${a.id}`)}
                     >
                       <TableCell className="font-mono text-xs font-medium">{a.code}</TableCell>
-                      <TableCell className="font-medium">
+                      <TableCell className="font-medium" style={a._depth ? { paddingLeft: `${1 + a._depth * 1.25}rem` } : undefined}>
                         {a.name}
                         {!a.is_active && <Badge variant="outline" className="ml-2 text-xs">Archived</Badge>}
                       </TableCell>
@@ -255,6 +267,18 @@ export default function ChartOfAccountsPage() {
             <div className="space-y-1.5">
               <Label htmlFor="coa-name">Name</Label>
               <Input id="coa-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder="Office Supplies" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="coa-parent">Parent account (optional)</Label>
+              <Select value={parentId || '_none'} onValueChange={(v) => setParentId(v === '_none' ? '' : v)}>
+                <SelectTrigger id="coa-parent"><SelectValue placeholder="None (top-level)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="_none">None (top-level)</SelectItem>
+                  {(accounts.data?.data ?? []).filter((a) => editing !== 'new' && editing ? a.id !== editing.id : true).map((a) => (
+                    <SelectItem key={a.id} value={a.id}>{a.code} · {a.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="flex items-center justify-between rounded-md border p-3">
               <div>

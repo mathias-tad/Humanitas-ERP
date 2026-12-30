@@ -14,13 +14,20 @@ import { ReceivablesController } from './receivables.controller';
 import { ReceivablesService } from './receivables.service';
 import { AccountingReportsService } from './accounting-reports.service';
 import { AccountingService } from './accounting.service';
+import { AnalyticController } from './analytic.controller';
+import { AnalyticService } from './analytic.service';
+import { AccountingReportClient } from './accounting-report.client';
+import { IfrsController } from './ifrs.controller';
+import { IfrsService } from './ifrs.service';
+import { OcrController } from './ocr.controller';
+import { OcrService } from './ocr.service';
 import { LedgerService } from './ledger.service';
 
-/** Accounting (featureslist §6): chart, journals, entries, settings, reports, bank reconciliation, fixed assets, tax declarations, receivables and payables follow-up, transfers and petty cash. Bridges use LedgerService. */
+/** Accounting (featureslist §6): chart, journals, entries, settings, reports, bank reconciliation, fixed assets, tax declarations, receivables and payables follow-up, transfers and petty cash, analytic accounting and budgets. Bridges use LedgerService. */
 @Module({
   imports: [DatabaseModule, NotificationsModule],
-  controllers: [AccountingController, BankReconciliationController, FixedAssetsController, TaxDeclarationsController, ReceivablesController, CashMovesController],
-  providers: [AccountingService, AccountingReportsService, LedgerService, BankReconciliationService, FixedAssetsService, TaxDeclarationsService, ReceivablesService, CashMovesService],
-  exports: [LedgerService, AccountingService],
+  controllers: [AccountingController, BankReconciliationController, FixedAssetsController, TaxDeclarationsController, ReceivablesController, CashMovesController, AnalyticController, IfrsController, OcrController],
+  providers: [AccountingService, AccountingReportsService, AccountingReportClient, LedgerService, BankReconciliationService, FixedAssetsService, TaxDeclarationsService, ReceivablesService, CashMovesService, AnalyticService, IfrsService, OcrService],
+  exports: [LedgerService, AccountingService, AnalyticService],
 })
 export class AccountingModule {}

@@ -471,3 +471,168 @@ class FinancialStatement {
     return totals.where((t) => !placed.contains(t.key)).toList();
   }
 }
+
+class FiscalPeriod {
+  final String id, name, dateFrom, dateTo, state;
+  final String? companyId;
+
+  const FiscalPeriod({
+    required this.id,
+    required this.name,
+    required this.dateFrom,
+    required this.dateTo,
+    required this.state,
+    this.companyId,
+  });
+
+  factory FiscalPeriod.fromJson(Map<String, dynamic> j) => FiscalPeriod(
+        id: j['id']?.toString() ?? '',
+        name: j['name']?.toString() ?? '',
+        dateFrom: j['date_from']?.toString() ?? '',
+        dateTo: j['date_to']?.toString() ?? '',
+        state: j['state']?.toString() ?? 'open',
+        companyId: _s(j['company_id']),
+      );
+}
+
+class RecurringEntry {
+  final String id, name, frequency, nextDate;
+  final String? journalCode, journalName, endDate;
+  final int? remaining;
+  final bool isActive;
+
+  const RecurringEntry({
+    required this.id,
+    required this.name,
+    required this.frequency,
+    required this.nextDate,
+    this.journalCode,
+    this.journalName,
+    this.endDate,
+    this.remaining,
+    this.isActive = true,
+  });
+
+  factory RecurringEntry.fromJson(Map<String, dynamic> j) => RecurringEntry(
+        id: j['id']?.toString() ?? '',
+        name: j['name']?.toString() ?? '',
+        frequency: j['frequency']?.toString() ?? 'monthly',
+        nextDate: j['next_date']?.toString() ?? '',
+        journalCode: _s(j['journal_code']),
+        journalName: _s(j['journal_name']),
+        endDate: _s(j['end_date']),
+        remaining: j['remaining'] is num ? (j['remaining'] as num).toInt() : null,
+        isActive: j['is_active'] != false,
+      );
+}
+
+class AuditLogEntry {
+  final String id, action, entityType, createdAt;
+  final String? entityId, userId, userName;
+
+  const AuditLogEntry({
+    required this.id,
+    required this.action,
+    required this.entityType,
+    required this.createdAt,
+    this.entityId,
+    this.userId,
+    this.userName,
+  });
+
+  factory AuditLogEntry.fromJson(Map<String, dynamic> j) => AuditLogEntry(
+        id: j['id']?.toString() ?? '',
+        action: j['action']?.toString() ?? '',
+        entityType: j['entity_type']?.toString() ?? '',
+        createdAt: j['created_at']?.toString() ?? '',
+        entityId: _s(j['entity_id']),
+        userId: _s(j['user_id']),
+        userName: _s(j['user_name']),
+      );
+}
+
+class PaymentTerm {
+  final String id, name;
+  final int dueDays;
+  final int? discountDays;
+  final double? discountPercent;
+  final bool isActive;
+
+  const PaymentTerm({
+    required this.id,
+    required this.name,
+    required this.dueDays,
+    this.discountDays,
+    this.discountPercent,
+    this.isActive = true,
+  });
+
+  factory PaymentTerm.fromJson(Map<String, dynamic> j) => PaymentTerm(
+        id: j['id']?.toString() ?? '',
+        name: j['name']?.toString() ?? '',
+        dueDays: j['due_days'] is num ? (j['due_days'] as num).toInt() : 0,
+        discountDays: j['discount_days'] is num ? (j['discount_days'] as num).toInt() : null,
+        discountPercent: j['discount_percent'] != null ? _d(j['discount_percent']) : null,
+        isActive: j['is_active'] != false,
+      );
+}
+
+class AnalyticPlan {
+  final String id, name;
+  final bool isActive;
+
+  const AnalyticPlan({required this.id, required this.name, this.isActive = true});
+
+  factory AnalyticPlan.fromJson(Map<String, dynamic> j) => AnalyticPlan(
+        id: j['id']?.toString() ?? '',
+        name: j['name']?.toString() ?? '',
+        isActive: j['is_active'] != false,
+      );
+}
+
+class AnalyticAccount {
+  final String id, name, planId;
+  final String? code, partnerId;
+  final bool isActive;
+
+  const AnalyticAccount({
+    required this.id,
+    required this.name,
+    required this.planId,
+    this.code,
+    this.partnerId,
+    this.isActive = true,
+  });
+
+  factory AnalyticAccount.fromJson(Map<String, dynamic> j) => AnalyticAccount(
+        id: j['id']?.toString() ?? '',
+        name: j['name']?.toString() ?? '',
+        planId: j['plan_id']?.toString() ?? '',
+        code: _s(j['code']),
+        partnerId: _s(j['partner_id']),
+        isActive: j['is_active'] != false,
+      );
+}
+
+class Budget {
+  final String id, name, dateFrom, dateTo;
+  final String? analyticId, state;
+
+  const Budget({
+    required this.id,
+    required this.name,
+    required this.dateFrom,
+    required this.dateTo,
+    this.analyticId,
+    this.state,
+  });
+
+  factory Budget.fromJson(Map<String, dynamic> j) => Budget(
+        id: j['id']?.toString() ?? '',
+        name: j['name']?.toString() ?? '',
+        dateFrom: j['date_from']?.toString() ?? '',
+        dateTo: j['date_to']?.toString() ?? '',
+        analyticId: _s(j['analytic_id']),
+        state: _s(j['state']),
+      );
+}

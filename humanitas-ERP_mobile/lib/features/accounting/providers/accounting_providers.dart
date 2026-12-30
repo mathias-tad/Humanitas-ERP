@@ -111,3 +111,31 @@ final followupsProvider = FutureProvider.autoDispose.family<FollowupList, bool>(
 );
 
 final billsToPayProvider = FutureProvider.autoDispose<BillsToPay>((ref) => ref.watch(receivablesRepositoryProvider).billsToPay());
+
+final fiscalPeriodsProvider = FutureProvider.autoDispose<List<FiscalPeriod>>((ref) {
+  return ref.watch(accountingRepositoryProvider).listFiscalPeriods();
+});
+
+final recurringEntriesProvider = FutureProvider.autoDispose<List<RecurringEntry>>((ref) {
+  return ref.watch(accountingRepositoryProvider).listRecurringEntries();
+});
+
+final auditLogProvider = FutureProvider.autoDispose<List<AuditLogEntry>>((ref) {
+  return ref.watch(accountingRepositoryProvider).listAuditLog();
+});
+
+final paymentTermsProvider = FutureProvider.autoDispose<List<PaymentTerm>>((ref) {
+  return ref.watch(accountingRepositoryProvider).listPaymentTerms();
+});
+
+final totReturnProvider = FutureProvider.autoDispose.family<TotView, ({String from, String to})>(
+  (ref, p) => ref.watch(taxDeclarationsRepositoryProvider).tot(p.from, p.to),
+);
+
+final exciseReturnProvider = FutureProvider.autoDispose.family<ExciseView, ({String from, String to})>(
+  (ref, p) => ref.watch(taxDeclarationsRepositoryProvider).excise(p.from, p.to),
+);
+
+final profitTaxReturnProvider = FutureProvider.autoDispose.family<ProfitTaxView, ({String from, String to})>(
+  (ref, p) => ref.watch(taxDeclarationsRepositoryProvider).profitTax(p.from, p.to),
+);

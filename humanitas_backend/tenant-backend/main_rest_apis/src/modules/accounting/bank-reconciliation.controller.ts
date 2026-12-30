@@ -8,8 +8,9 @@ import { catalogContext } from '../../common/records/record-context';
 import { ACCOUNTING_PERMISSIONS as P } from './accounting.permissions';
 import { BankReconciliationService } from './bank-reconciliation.service';
 import {
-  BankCandidatesQueryDto, BankReportQueryDto, BankStatementLineDto, BankStatementsQueryDto, CreateBankStatementDto, ImportBankStatementDto,
-  ReconcileLineDto, UpdateBankStatementDto, UpdateBankStatementLineDto,
+  BankCandidatesQueryDto, BankReportQueryDto, BankStatementLineDto, BankStatementsQueryDto, CreateBankStatementDto,
+  CreateReconciliationRuleDto, ImportBankStatementDto, ImportCamtDto, ImportOfxDto,
+  ReconcileLineDto, ReconciliationRulesQueryDto, UpdateBankStatementDto, UpdateBankStatementLineDto, UpdateReconciliationRuleDto,
 } from './accounting.dto';
 
 /** Bank reconciliation (featureslist §6). Reading needs view_accounting; every change reconcile_bank_statements. */
@@ -119,5 +120,43 @@ export class BankReconciliationController {
   @RequirePermissions(P.reconcile_bank)
   unreconcile(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.bank.unreconcile(catalogContext(req), id);
+  }
+
+  // OFX/CAMT.053 import
+  @Post('statements/:id/import-ofx')
+  @RequirePermissions(P.reconcile_bank)
+  importOfx(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ImportOfxDto) {
+    return this.bank.importOfx(catalogContext(req), id, dto);
+  }
+
+  @Post('statements/:id/import-camt')
+  @RequirePermissions(P.reconcile_bank)
+  importCamt(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ImportCamtDto) {
+    return this.bank.importCamt(catalogContext(req), id, dto);
+  }
+
+  // Reconciliation rules
+  @Get('reconciliation-rules')
+  @RequirePermissions(P.manage_reconciliation_rules)
+  reconciliationRules(@Request() req: AuthenticatedRequest, @Query() q: ReconciliationRulesQueryDto) {
+    return this.bank.listReconciliationRules(catalogContext(req), q);
+  }
+
+  @Post('reconciliation-rules')
+  @RequirePermissions(P.manage_reconciliation_rules)
+  createReconciliationRule(@Request() req: AuthenticatedRequest, @Body() dto: CreateReconciliationRuleDto) {
+    return this.bank.createReconciliationRule(catalogContext(req), dto);
+  }
+
+  @Patch('reconciliation-rules/:id')
+  @RequirePermissions(P.manage_reconciliation_rules)
+  updateReconciliationRule(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateReconciliationRuleDto) {
+    return this.bank.updateReconciliationRule(catalogContext(req), id, dto);
+  }
+
+  @Delete('reconciliation-rules/:id')
+  @RequirePermissions(P.manage_reconciliation_rules)
+  deleteReconciliationRule(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.bank.deleteReconciliationRule(catalogContext(req), id);
   }
 }

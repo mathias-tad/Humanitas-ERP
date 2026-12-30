@@ -31,6 +31,63 @@ const money = (v: unknown, currency?: unknown): string => {
 };
 
 export const EVENT_DETECTORS: EventDetector[] = [
+  // ── Accounting ───────────────────────────────────────────────────────────
+  {
+    name: 'accounting_events',
+    module: 'accounting',
+    async run(conn) {
+      const out: ModuleEvent[] = [];
+      const ev = (e: Omit<ModuleEvent, 'users'> & { users?: ModuleEvent['users'] }): ModuleEvent => ({ users: [], bundle: false, ...e });
+      for (const r of await conn.query(
+        `SELECT id, name, state, company_id, branch_id, closed_by,
+                floor(extract(epoch FROM COALESCE(closed_at, created_at)))::bigint AS at
+           FROM account_fiscal_periods WHERE closed_at > ${RECENT}`,
+      )) {
+        out.push(ev({ category: 'accounting_period_closed', key: `acc_period:${r.id}:${r.state}:${r.at}`, referenceId: r.id,
+          title: `Fiscal period ${r.name} ${r.state === 'closed' ? 'closed' : 'reopened'}`,
+          message: r.state === 'closed' ? 'No more entries can be posted in this period.' : 'Entries can be posted in this period again.',
+          deepLink: '/accounting/fiscal-periods', permission: 'view_accounting', companyId: str(r.company_id), branchId: str(r.branch_id),
+          exclude: [str(r.closed_by)] }));
+      }
+      for (const r of await conn.query(
+        `SELECT id, name, last_entry_id, company_id, branch_id FROM account_recurring_entries
+          WHERE last_posted_at > ${RECENT} AND last_entry_id IS NOT NULL`,
+      )) {
+        out.push(ev({ category: 'accounting_recurring_entry_posted', key: `acc_recurring:${r.last_entry_id}`, referenceId: r.id,
+          title: `Recurring entry posted: ${r.name}`, message: 'The scheduled journal entry was posted.',
+          deepLink: `/accounting/entries/${r.last_entry_id}`, permission: 'manage_recurring_entries', companyId: str(r.company_id), branchId: str(r.branch_id) }));
+      }
+      for (const r of await conn.query(
+        `SELECT id, date::text AS date, gain_amount, loss_amount, company_id, branch_id, created_by FROM account_fx_revaluations
+          WHERE created_at > ${RECENT} AND state = 'posted'`,
+      )) {
+        out.push(ev({ category: 'accounting_fx_revaluation_completed', key: `acc_fx:${r.id}`, referenceId: r.id,
+          title: `FX revaluation posted for ${r.date}`, message: `Gain ${money(r.gain_amount, 'ETB')}, loss ${money(r.loss_amount, 'ETB')}.`,
+          deepLink: '/accounting/fx-revaluation', permission: 'run_fx_revaluation', companyId: str(r.company_id), branchId: str(r.branch_id),
+          exclude: [str(r.created_by)] }));
+      }
+      for (const r of await conn.query(
+        `SELECT id, kind, period_label, amount_payable, company_id, branch_id, filed_by FROM tax_declarations
+          WHERE filed_at > ${RECENT} AND state = 'filed'`,
+      )) {
+        out.push(ev({ category: 'accounting_tax_declaration_filed', key: `acc_taxdecl:${r.id}`, referenceId: r.id,
+          title: `${String(r.kind).toUpperCase()} declaration filed${r.period_label ? ` (${r.period_label})` : ''}`,
+          message: `Payable ${money(r.amount_payable, 'ETB')}.`, deepLink: '/accounting/tax-declarations', permission: 'view_accounting_reports',
+          companyId: str(r.company_id), branchId: str(r.branch_id), exclude: [str(r.filed_by)] }));
+      }
+      for (const r of await conn.query(
+        `SELECT id, file_name, status, vendor_name, error_message, company_id, branch_id, created_by FROM account_ocr_scans
+          WHERE updated_at > ${RECENT} AND status IN ('completed', 'failed')`,
+      )) {
+        const ok = r.status === 'completed';
+        out.push(ev({ category: 'accounting_ocr_scan_completed', key: `acc_ocr:${r.id}:${r.status}`, referenceId: r.id,
+          title: ok ? `Bill read: ${r.vendor_name ?? r.file_name}` : `Bill could not be read: ${r.file_name}`,
+          message: ok ? 'Check the lines and confirm the vendor bill.' : String(r.error_message ?? 'Try a clearer scan.'),
+          deepLink: `/accounting/ocr`, permission: 'view_ocr_scans', companyId: str(r.company_id), branchId: str(r.branch_id), users: [str(r.created_by)] }));
+      }
+      return out;
+    },
+  },
   // ── Fleet ────────────────────────────────────────────────────────────────
   {
     name: 'fleet_alerts',
@@ -489,6 +546,31 @@ export const EVENT_DETECTORS: EventDetector[] = [
 ];
 
 export const DIGEST_DETECTORS: DigestDetector[] = [
+  {
+    name: 'accounting_budget_exceeded',
+    module: 'accounting',
+    category: 'accounting_budget_exceeded',
+    deepLink: '/accounting/budgets',
+    async run(conn, today) {
+      const rows = await conn.query(
+        `SELECT b.name AS budget, a.code, a.name AS account, l.planned_amount, l.company_id, l.branch_id,
+                COALESCE((SELECT SUM(i.debit - i.credit) FROM journal_items i JOIN journal_entries e ON e.id = i.entry_id AND e.state = 'posted'
+                           WHERE i.account_id = l.account_id AND e.entry_date BETWEEN COALESCE(l.date_from, b.date_from) AND COALESCE(l.date_to, b.date_to)
+                             AND (e.company_id IS NOT DISTINCT FROM l.company_id OR l.company_id IS NULL)), 0) AS actual
+           FROM account_budget_lines l JOIN account_budgets b ON b.id = l.budget_id JOIN account_accounts a ON a.id = l.account_id
+          WHERE b.state NOT IN ('draft', 'cancelled') AND $1::date BETWEEN b.date_from AND b.date_to AND l.planned_amount > 0`,
+        [today],
+      );
+      return rows.filter((r: any) => Number(r.actual) > Number(r.planned_amount)).map((r: any): DigestItem => ({
+        category: 'accounting_budget_exceeded',
+        label: `${r.budget}: ${r.code} ${r.account} at ${money(r.actual)} of ${money(r.planned_amount)}`,
+        users: [],
+        permission: 'manage_accounting_budgets',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
   {
     name: 'fleet_maintenance_due',
     module: 'fleet',

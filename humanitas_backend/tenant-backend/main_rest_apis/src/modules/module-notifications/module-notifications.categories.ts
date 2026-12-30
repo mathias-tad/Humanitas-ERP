@@ -82,6 +82,19 @@ export const MODULE_NOTIFICATION_CATEGORIES: ModuleNotificationCategory[] = [
     label: 'Material shortage', description: 'A confirmed manufacturing order cannot start because components are unavailable' },
   { key: 'manufacturing_work_order_assigned', module: 'manufacturing', permission: 'view_work_orders', group: 'Manufacturing',
     label: 'Work orders assigned', description: 'A work order was assigned to you at your work center' },
+  // Accounting
+  { key: 'accounting_period_closed', module: 'accounting', permission: 'view_accounting', group: 'Accounting',
+    label: 'Fiscal period closed', description: 'Notified when a fiscal period is closed or reopened' },
+  { key: 'accounting_recurring_entry_posted', module: 'accounting', permission: 'manage_recurring_entries', group: 'Accounting',
+    label: 'Recurring entry posted', description: 'Notified when a scheduled recurring journal entry is automatically posted' },
+  { key: 'accounting_fx_revaluation_completed', module: 'accounting', permission: 'run_fx_revaluation', group: 'Accounting',
+    label: 'FX revaluation completed', description: 'Notified when a foreign exchange revaluation run finishes' },
+  { key: 'accounting_tax_declaration_filed', module: 'accounting', permission: 'view_accounting_reports', group: 'Accounting',
+    label: 'Tax declaration filed', description: 'Notified when a tax declaration (VAT, withholding, TOT, excise, profit tax) is filed' },
+  { key: 'accounting_ocr_scan_completed', module: 'accounting', permission: 'view_ocr_scans', group: 'Accounting',
+    label: 'OCR scan completed', description: 'Notified when an AI OCR scan of a vendor bill finishes processing' },
+  { key: 'accounting_budget_exceeded', module: 'accounting', permission: 'manage_accounting_budgets', group: 'Accounting',
+    label: 'Budget threshold exceeded', description: 'Notified when actual spending exceeds a budget line threshold' },
 ];
 
 export const MODULE_NOTIFICATION_KEYS: ReadonlySet<string> = new Set(MODULE_NOTIFICATION_CATEGORIES.map((c) => c.key));

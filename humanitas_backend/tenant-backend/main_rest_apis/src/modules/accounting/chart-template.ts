@@ -72,6 +72,8 @@ export const ET_CHART: TemplateAccount[] = [
   { code: '6800', name: 'Foreign exchange differences', type: 'expense' },
   { code: '6900', name: 'Other expenses', type: 'expense' },
   { code: '6910', name: 'Loss on disposal of fixed assets', type: 'expense' },
+  { code: '4920', name: 'Unrealised FX gain', type: 'income' },
+  { code: '6920', name: 'Unrealised FX loss', type: 'expense' },
 ];
 
 /** The accounts the posting rules use, by key (account_defaults). */
@@ -107,6 +109,9 @@ export const DEFAULT_ACCOUNT_KEYS = {
   // Fixed assets: what a disposal gains or loses against the book value.
   asset_gain: '4910',
   asset_loss: '6910',
+  // FX revaluation: unrealised gain and loss on foreign-currency balances.
+  fx_gain: '4920',
+  fx_loss: '6920',
 } as const;
 export type DefaultAccountKey = keyof typeof DEFAULT_ACCOUNT_KEYS;
 export const DEFAULT_ACCOUNT_KEY_LIST = Object.keys(DEFAULT_ACCOUNT_KEYS) as DefaultAccountKey[];

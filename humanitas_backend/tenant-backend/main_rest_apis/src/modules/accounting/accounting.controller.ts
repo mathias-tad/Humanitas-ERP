@@ -9,9 +9,15 @@ import { ACCOUNTING_PERMISSIONS as P } from './accounting.permissions';
 import { AccountingService } from './accounting.service';
 import { AccountingReportsService } from './accounting-reports.service';
 import {
-  CreateAccountDto, CreateEntryDto, CreateJournalDto, ListAccountsQueryDto, ListEntriesQueryDto, PartnerBalancesQueryDto, ReportRangeQueryDto, ProfitLossQueryDto, BalanceSheetQueryDto,
-  ReverseEntryDto, SettingsQueryDto, SetupAccountingDto, UpdateAccountDto, UpdateDefaultsDto, UpdateEntryDto, UpdateJournalDto, UpdateSettingsDto,
+  AuditLogQueryDto, CloseFiscalPeriodDto, ConsolidatedQueryDto, CreateAccountDto, CreateEntryDto, CreateFiscalPeriodDto,
+  CreateJournalDto, CreatePaymentTermDto, CreatePayrollMappingDto, CreateRecurringEntryDto, EbitdaQueryDto,
+  EliminationsQueryDto, FinancialReportQueryDto, FxRevaluationDto, FxRevaluationsQueryDto,
+  ListAccountsQueryDto, ListEntriesQueryDto, ListFiscalPeriodsQueryDto, ListRecurringQueryDto,
+  PartnerBalancesQueryDto, PaymentTermsQueryDto, PayrollMappingsQueryDto, ReportRangeQueryDto, ProfitLossQueryDto, BalanceSheetQueryDto,
+  ReverseEntryDto, SettingsQueryDto, SetupAccountingDto, UpdateAccountDto, UpdateDefaultsDto, UpdateEntryDto,
+  UpdateJournalDto, UpdatePaymentTermDto, UpdatePayrollMappingDto, UpdateRecurringEntryDto, UpdateSettingsDto,
 } from './accounting.dto';
+import { AccountingReportClient } from './accounting-report.client';
 
 /** Accounting (featureslist §6). One permission per endpoint (rule 27). */
 @Controller('accounting')
@@ -21,6 +27,7 @@ export class AccountingController {
   constructor(
     private readonly accounting: AccountingService,
     private readonly reports: AccountingReportsService,
+    private readonly reportClient: AccountingReportClient,
   ) {}
 
   // Settings
@@ -129,6 +136,126 @@ export class AccountingController {
     return this.accounting.reverseEntry(catalogContext(req), id, dto);
   }
 
+  // Fiscal periods
+  @Get('fiscal-periods')
+  @RequirePermissions(P.view)
+  fiscalPeriods(@Request() req: AuthenticatedRequest, @Query() q: ListFiscalPeriodsQueryDto) {
+    return this.accounting.listFiscalPeriods(catalogContext(req), q);
+  }
+
+  @Post('fiscal-periods')
+  @RequirePermissions(P.manage_fiscal_periods)
+  createFiscalPeriod(@Request() req: AuthenticatedRequest, @Body() dto: CreateFiscalPeriodDto) {
+    return this.accounting.createFiscalPeriod(catalogContext(req), dto);
+  }
+
+  @Post('fiscal-periods/:id/close')
+  @RequirePermissions(P.manage_fiscal_periods)
+  closeFiscalPeriod(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.accounting.closeFiscalPeriod(catalogContext(req), id);
+  }
+
+  @Post('fiscal-periods/:id/reopen')
+  @RequirePermissions(P.manage_fiscal_periods)
+  reopenFiscalPeriod(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.accounting.reopenFiscalPeriod(catalogContext(req), id);
+  }
+
+  // Recurring entries
+  @Get('recurring')
+  @RequirePermissions(P.manage_recurring)
+  recurringEntries(@Request() req: AuthenticatedRequest, @Query() q: ListRecurringQueryDto) {
+    return this.accounting.listRecurringEntries(catalogContext(req), q);
+  }
+
+  @Get('recurring/:id')
+  @RequirePermissions(P.manage_recurring)
+  recurringEntry(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.accounting.getRecurringEntry(catalogContext(req), id);
+  }
+
+  @Post('recurring')
+  @RequirePermissions(P.manage_recurring)
+  createRecurringEntry(@Request() req: AuthenticatedRequest, @Body() dto: CreateRecurringEntryDto) {
+    return this.accounting.createRecurringEntry(catalogContext(req), dto);
+  }
+
+  @Patch('recurring/:id')
+  @RequirePermissions(P.manage_recurring)
+  updateRecurringEntry(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateRecurringEntryDto) {
+    return this.accounting.updateRecurringEntry(catalogContext(req), id, dto);
+  }
+
+  @Delete('recurring/:id')
+  @RequirePermissions(P.manage_recurring)
+  deleteRecurringEntry(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.accounting.deleteRecurringEntry(catalogContext(req), id);
+  }
+
+  // Audit log
+  @Get('audit-log')
+  @RequirePermissions(P.view_audit_log)
+  auditLog(@Request() req: AuthenticatedRequest, @Query() q: AuditLogQueryDto) {
+    return this.accounting.auditLog(catalogContext(req), q);
+  }
+
+  // Payment terms
+  @Get('payment-terms')
+  @RequirePermissions(P.manage_payment_terms)
+  paymentTerms(@Request() req: AuthenticatedRequest, @Query() q: PaymentTermsQueryDto) {
+    return this.accounting.listPaymentTerms(catalogContext(req), q);
+  }
+
+  @Post('payment-terms')
+  @RequirePermissions(P.manage_payment_terms)
+  createPaymentTerm(@Request() req: AuthenticatedRequest, @Body() dto: CreatePaymentTermDto) {
+    return this.accounting.createPaymentTerm(catalogContext(req), dto);
+  }
+
+  @Patch('payment-terms/:id')
+  @RequirePermissions(P.manage_payment_terms)
+  updatePaymentTerm(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePaymentTermDto) {
+    return this.accounting.updatePaymentTerm(catalogContext(req), id, dto);
+  }
+
+  // FX revaluation
+  @Get('fx-revaluations')
+  @RequirePermissions(P.run_fx_revaluation)
+  fxRevaluations(@Request() req: AuthenticatedRequest, @Query() q: FxRevaluationsQueryDto) {
+    return this.accounting.listFxRevaluations(catalogContext(req), q);
+  }
+
+  @Post('fx-revaluations')
+  @RequirePermissions(P.run_fx_revaluation)
+  runFxRevaluation(@Request() req: AuthenticatedRequest, @Body() dto: FxRevaluationDto) {
+    return this.accounting.runFxRevaluation(catalogContext(req), dto);
+  }
+
+  // Payroll bridge mappings
+  @Get('payroll-bridge')
+  @RequirePermissions(P.manage_payroll_bridge)
+  payrollMappings(@Request() req: AuthenticatedRequest, @Query() q: PayrollMappingsQueryDto) {
+    return this.accounting.listPayrollMappings(catalogContext(req), q);
+  }
+
+  @Post('payroll-bridge')
+  @RequirePermissions(P.manage_payroll_bridge)
+  createPayrollMapping(@Request() req: AuthenticatedRequest, @Body() dto: CreatePayrollMappingDto) {
+    return this.accounting.createPayrollMapping(catalogContext(req), dto);
+  }
+
+  @Patch('payroll-bridge/:id')
+  @RequirePermissions(P.manage_payroll_bridge)
+  updatePayrollMapping(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePayrollMappingDto) {
+    return this.accounting.updatePayrollMapping(catalogContext(req), id, dto);
+  }
+
+  @Delete('payroll-bridge/:id')
+  @RequirePermissions(P.manage_payroll_bridge)
+  deletePayrollMapping(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.accounting.deletePayrollMapping(catalogContext(req), id);
+  }
+
   // Reports
   @Get('reports/trial-balance')
   @RequirePermissions(P.view_reports)
@@ -190,5 +317,72 @@ export class AccountingController {
   @RequirePermissions(P.view_reports)
   partnerBalances(@Request() req: AuthenticatedRequest, @Query() q: PartnerBalancesQueryDto) {
     return this.reports.partnerBalances(catalogContext(req), q);
+  }
+
+  // ── Financial reports (Python calculation service) ─────────────────────
+
+  private reportScope(req: AuthenticatedRequest) {
+    const ctx = catalogContext(req);
+    const cids = ctx.companyHeader?.split(',').filter(Boolean);
+    const bids = ctx.branchHeader?.split(',').filter(Boolean);
+    return {
+      tenantId: ctx.tenantId,
+      company_ids: cids?.length ? cids : undefined,
+      branch_ids: bids?.length ? bids : undefined,
+    };
+  }
+
+  @Get('reports/financial/trial-balance')
+  @RequirePermissions(P.view_reports)
+  financialTrialBalance(@Request() req: AuthenticatedRequest, @Query() q: FinancialReportQueryDto) {
+    const s = this.reportScope(req);
+    return this.reportClient.trialBalance(s.tenantId, q.date_from ?? null, q.date_to, { company_ids: s.company_ids, branch_ids: s.branch_ids });
+  }
+
+  @Get('reports/financial/profit-and-loss')
+  @RequirePermissions(P.view_reports)
+  financialPnl(@Request() req: AuthenticatedRequest, @Query() q: FinancialReportQueryDto) {
+    const s = this.reportScope(req);
+    return this.reportClient.profitAndLoss(s.tenantId, q.date_from!, q.date_to, { company_ids: s.company_ids, branch_ids: s.branch_ids });
+  }
+
+  @Get('reports/financial/balance-sheet')
+  @RequirePermissions(P.view_reports)
+  financialBalanceSheet(@Request() req: AuthenticatedRequest, @Query() q: FinancialReportQueryDto) {
+    const s = this.reportScope(req);
+    return this.reportClient.balanceSheet(s.tenantId, q.date_to, { company_ids: s.company_ids, branch_ids: s.branch_ids });
+  }
+
+  @Get('reports/financial/ebitda')
+  @RequirePermissions(P.view_reports)
+  financialEbitda(@Request() req: AuthenticatedRequest, @Query() q: EbitdaQueryDto) {
+    const s = this.reportScope(req);
+    return this.reportClient.ebitda(s.tenantId, q.date_from!, q.date_to, { company_ids: s.company_ids, branch_ids: s.branch_ids }, {
+      depreciation_account_codes: q.depreciation_account_codes,
+      amortization_account_codes: q.amortization_account_codes,
+      interest_account_codes: q.interest_account_codes,
+      tax_account_codes: q.tax_account_codes,
+    });
+  }
+
+  @Get('reports/financial/cash-flow')
+  @RequirePermissions(P.view_reports)
+  financialCashFlow(@Request() req: AuthenticatedRequest, @Query() q: FinancialReportQueryDto) {
+    const s = this.reportScope(req);
+    return this.reportClient.cashFlow(s.tenantId, q.date_from!, q.date_to, { company_ids: s.company_ids, branch_ids: s.branch_ids });
+  }
+
+  @Get('reports/financial/consolidated')
+  @RequirePermissions(P.view_reports)
+  financialConsolidated(@Request() req: AuthenticatedRequest, @Query() q: ConsolidatedQueryDto) {
+    const s = this.reportScope(req);
+    return this.reportClient.consolidated(s.tenantId, q.date_to, s.company_ids);
+  }
+
+  @Get('reports/financial/intercompany-eliminations')
+  @RequirePermissions(P.view_reports)
+  financialEliminations(@Request() req: AuthenticatedRequest, @Query() q: EliminationsQueryDto) {
+    const s = this.reportScope(req);
+    return this.reportClient.intercompanyEliminations(s.tenantId, q.date_from ?? null, q.date_to, s.company_ids);
   }
 }

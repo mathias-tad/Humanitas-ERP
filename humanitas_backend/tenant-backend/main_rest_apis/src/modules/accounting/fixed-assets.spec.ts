@@ -1,5 +1,6 @@
 import {
   basisProblem, billLineAssetCost, depreciationEntryLines, depreciationSchedule, disposalEntryLines, monthEnd, nextAssetCode,
+  unitsDepreciationAmount,
 } from './fixed-assets.rules';
 import { cents } from './accounting.rules';
 
@@ -142,5 +143,27 @@ describe('fixed assets: vendor bills', () => {
   it('a bill without assets posts as before', () => {
     const lines = billLines({ ...doc, amount_due: 11200, amount_withholding: 300, amount_total: 11500 }, [{ tax_code: 'VAT15', net: 10000, excise: 0, tax: 1500 }], a);
     expect(lines.map((l) => l.account_id)).toEqual(['exp', 'vat', 'ap', 'wht']);
+  });
+});
+
+describe('fixed assets: units-of-production', () => {
+  it('validates units-of-production basis', () => {
+    expect(basisProblem({ cost: 100000, method: 'units_of_production', depreciation_start: '2026-01-01', total_units: 10000 })).toBeNull();
+    expect(basisProblem({ cost: 100000, method: 'units_of_production', depreciation_start: '2026-01-01' })).toMatch(/total expected units/);
+    expect(basisProblem({ cost: 100000, method: 'units_of_production', depreciation_start: '2026-01-01', total_units: 0 })).toMatch(/total expected units/);
+  });
+
+  it('computes units depreciation proportionally', () => {
+    const amount = unitsDepreciationAmount(100000, 10000, 10000, 0, 1500, 0);
+    expect(amount).toBe(1350000);
+  });
+
+  it('caps at the remaining depreciable amount', () => {
+    const amount = unitsDepreciationAmount(100000, 10000, 10000, 9500, 1000, 85500);
+    expect(amount).toBe(450000);
+  });
+
+  it('returns zero when fully depreciated', () => {
+    expect(unitsDepreciationAmount(100000, 10000, 10000, 10000, 500, 90000)).toBe(0);
   });
 });

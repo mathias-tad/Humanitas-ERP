@@ -230,6 +230,15 @@ const PaymentBatchPage = lazy(() => import("./pages/invoicing/PaymentBatchPage")
 const CashTransfersPage = lazy(() => import("./pages/accounting/CashTransfersPage"));
 const EInvoicingLogPage = lazy(() => import("./pages/accounting/EInvoicingLogPage"));
 const EInvoiceRegisterPage = lazy(() => import("./pages/accounting/EInvoiceRegisterPage"));
+const FiscalPeriodsPage = lazy(() => import("./pages/accounting/FiscalPeriodsPage"));
+const RecurringEntriesPage = lazy(() => import("./pages/accounting/RecurringEntriesPage"));
+const AuditLogPage = lazy(() => import("./pages/accounting/AuditLogPage"));
+const PaymentTermsPage = lazy(() => import("./pages/accounting/PaymentTermsPage"));
+const FxRevaluationPage = lazy(() => import("./pages/accounting/FxRevaluationPage"));
+const AnalyticAccountingPage = lazy(() => import("./pages/accounting/AnalyticAccountingPage"));
+const BudgetsPage = lazy(() => import("./pages/accounting/BudgetsPage"));
+const IfrsReportingPage = lazy(() => import("./pages/accounting/IfrsReportingPage"));
+const OcrScansPage = lazy(() => import("./pages/accounting/OcrScansPage"));
 const PublicDocumentPage = lazy(() => import("./pages/public/PublicDocumentPage"));
 const SmsSettingsPage = lazy(() => import("./pages/settings/SmsSettingsPage"));
 const CustomerMessagesPage = lazy(() => import("./pages/settings/CustomerMessagesPage"));
@@ -952,6 +961,15 @@ function AppRoutes() {
         <Route path="/accounting/statements/:partnerId" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><PartnerStatementPage /></PermissionRoute>} />
         <Route path="/accounting/assets" element={<PermissionRoute module="accounting" permission="view_accounting"><FixedAssetsPage /></PermissionRoute>} />
         <Route path="/accounting/assets/:id" element={<PermissionRoute module="accounting" permission="view_accounting"><FixedAssetPage /></PermissionRoute>} />
+        <Route path="/accounting/fiscal-periods" element={<PermissionRoute module="accounting" permission="view_accounting"><FiscalPeriodsPage /></PermissionRoute>} />
+        <Route path="/accounting/recurring" element={<PermissionRoute module="accounting" permission="manage_recurring_entries"><RecurringEntriesPage /></PermissionRoute>} />
+        <Route path="/accounting/audit-log" element={<PermissionRoute module="accounting" permission="view_accounting_audit_log"><AuditLogPage /></PermissionRoute>} />
+        <Route path="/accounting/payment-terms" element={<PermissionRoute module="accounting" permission="manage_payment_terms"><PaymentTermsPage /></PermissionRoute>} />
+        <Route path="/accounting/fx-revaluation" element={<PermissionRoute module="accounting" permission="run_fx_revaluation"><FxRevaluationPage /></PermissionRoute>} />
+        <Route path="/accounting/analytics" element={<PermissionRoute module="accounting" permission="manage_analytic_accounting"><AnalyticAccountingPage /></PermissionRoute>} />
+        <Route path="/accounting/budgets" element={<PermissionRoute module="accounting" permission="manage_accounting_budgets"><BudgetsPage /></PermissionRoute>} />
+        <Route path="/accounting/ifrs" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><IfrsReportingPage /></PermissionRoute>} />
+        <Route path="/accounting/ocr" element={<PermissionRoute module="accounting" permission="view_ocr_scans"><OcrScansPage /></PermissionRoute>} />
         <Route path="/accounting/*" element={<ComingSoonModulePage moduleKey="accounting" />} />
 
         <Route path="/ai/settings" element={

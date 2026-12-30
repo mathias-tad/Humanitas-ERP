@@ -8,8 +8,9 @@ import { catalogContext } from '../../common/records/record-context';
 import { ACCOUNTING_PERMISSIONS as P } from './accounting.permissions';
 import { FixedAssetsService } from './fixed-assets.service';
 import {
-  AssetBillLinesQueryDto, AssetCategoryDto, AssetDto, AssetFromBillLineDto, AssetLookupQueryDto, AssetReportQueryDto, AssetsQueryDto,
-  DisposeAssetDto, PostDepreciationDto, UpdateAssetCategoryDto, UpdateAssetDto,
+  AssetBillLinesQueryDto, AssetCategoryDto, AssetDto, AssetFromBillLineDto, AssetLookupQueryDto, AssetReportQueryDto,
+  AssetUnitsDto, AssetsQueryDto, CreateMaintenanceDto, DisposeAssetDto, MaintenanceQueryDto, PostDepreciationDto,
+  RevalueAssetDto, UpdateAssetCategoryDto, UpdateAssetDto,
 } from './accounting.dto';
 
 /** Fixed assets (featureslist §6). Reading needs view_accounting; changes need the asset permissions. */
@@ -119,5 +120,35 @@ export class FixedAssetsController {
   @RequirePermissions(P.dispose_assets)
   undoDisposal(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.assets.undoDisposal(catalogContext(req), id);
+  }
+
+  @Post(':id/revalue')
+  @RequirePermissions(P.manage_assets)
+  revalue(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RevalueAssetDto) {
+    return this.assets.revalueAsset(catalogContext(req), id, dto);
+  }
+
+  @Post(':id/record-units')
+  @RequirePermissions(P.post_depreciation)
+  recordUnits(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AssetUnitsDto) {
+    return this.assets.recordUnits(catalogContext(req), id, dto);
+  }
+
+  @Get(':id/maintenance')
+  @RequirePermissions(P.view)
+  listMaintenance(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Query() q: MaintenanceQueryDto) {
+    return this.assets.listMaintenance(catalogContext(req), id);
+  }
+
+  @Post(':id/maintenance')
+  @RequirePermissions(P.manage_assets)
+  addMaintenance(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateMaintenanceDto) {
+    return this.assets.addMaintenance(catalogContext(req), id, dto);
+  }
+
+  @Get(':id/revaluations')
+  @RequirePermissions(P.view)
+  listRevaluations(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.assets.listRevaluations(catalogContext(req), id);
   }
 }

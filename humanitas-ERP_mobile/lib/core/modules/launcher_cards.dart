@@ -455,6 +455,27 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
         keywords: 'bank statement reconcile depreciation asset register',
         builder: (_) => const AccountingScreen(),
       ),
+      LauncherQuickLink(
+        id: 'accounting-analytics',
+        title: 'Analytics & Budgets',
+        permissions: const ['view_accounting_reports'],
+        keywords: 'analytic plan budget cost center',
+        builder: (_) => const AccountingScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'accounting-ifrs',
+        title: 'IFRS Reporting',
+        permissions: const ['view_accounting_reports'],
+        keywords: 'ifrs international financial reporting standards',
+        builder: (_) => const AccountingScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'accounting-ocr',
+        title: 'AI OCR',
+        permissions: const ['view_accounting'],
+        keywords: 'ocr scan invoice receipt extract',
+        builder: (_) => const AccountingScreen(),
+      ),
     ],
   ),
   LauncherModuleSpec(

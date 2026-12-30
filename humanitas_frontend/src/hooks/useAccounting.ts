@@ -105,6 +105,7 @@ export interface AccountRow {
   is_active: boolean;
   note?: string | null;
   company_id?: string | null;
+  parent_id?: string | null;
   debit: string;
   credit: string;
 }
@@ -512,7 +513,7 @@ export function useSaveAccount() {
   return useMutation({
     mutationFn: ({ id, body }: {
       id?: string;
-      body: { code?: string; name?: string; account_type?: AccountType; reconcile?: boolean; note?: string; is_active?: boolean; company_id?: string };
+      body: { code?: string; name?: string; account_type?: AccountType; reconcile?: boolean; note?: string; is_active?: boolean; company_id?: string; parent_id?: string | null };
     }) => (id ? api.patch<AccountRow>(`/accounting/accounts/${id}`, body) : api.post<AccountRow>('/accounting/accounts', body)),
     onSuccess: invalidate,
   });
@@ -740,3 +741,438 @@ export function usePostOpeningStock() {
     onSuccess: invalidate,
   });
 }
+
+// ── Fiscal Periods ──────────────────────────────────────────────────────────────────────
+
+export interface FiscalPeriod {
+  id: string; name: string; date_from: string; date_to: string;
+  state: 'open' | 'closed'; company_id: string | null; created_at: string;
+}
+
+export function useFiscalPeriods(params: { state?: string; company_id?: string } = {}) {
+  return useQuery({
+    queryKey: ['accounting', 'fiscal-periods', ...scopeKey(), params],
+    queryFn: () => api.get<FiscalPeriod[]>(`/accounting/fiscal-periods${toQueryString(params)}`),
+  });
+}
+
+export function useCreateFiscalPeriod() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (body: { name: string; date_from: string; date_to: string; company_id?: string }) =>
+      api.post<FiscalPeriod>('/accounting/fiscal-periods', body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCloseFiscalPeriod() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (id: string) => api.post<FiscalPeriod>(`/accounting/fiscal-periods/${id}/close`, {}),
+    onSuccess: invalidate,
+  });
+}
+
+export function useReopenFiscalPeriod() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (id: string) => api.post<FiscalPeriod>(`/accounting/fiscal-periods/${id}/reopen`, {}),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Recurring Entries ───────────────────────────────────────────────────────────────────
+
+export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+
+export interface RecurringEntryLine {
+  account_id: string; debit?: number; credit?: number; label?: string; partner_id?: string;
+}
+
+export interface RecurringEntry {
+  id: string; name: string; journal_id: string; journal_code?: string; journal_name?: string;
+  ref: string | null; partner_id: string | null; partner_name?: string | null;
+  frequency: RecurringFrequency; next_date: string; end_date: string | null;
+  remaining: number | null; is_active: boolean;
+  lines: RecurringEntryLine[]; company_id: string | null; created_at: string;
+}
+
+export function useInfiniteRecurringEntries(filters: { active?: string; q?: string } = {}) {
+  return useInfiniteList<RecurringEntry>(
+    ['accounting', 'recurring', ...scopeKey(), filters] as const,
+    (page, limit) => api.get(`/accounting/recurring${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+
+export function useRecurringEntry(id: string | undefined) {
+  return useQuery({
+    queryKey: ['accounting', 'recurring', ...scopeKey(), id ?? ''],
+    queryFn: () => api.get<RecurringEntry>(`/accounting/recurring/${id}`),
+    enabled: !!id,
+  });
+}
+
+export function useCreateRecurringEntry() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (body: {
+      name: string; journal_id: string; ref?: string; partner_id?: string;
+      frequency: RecurringFrequency; next_date: string; end_date?: string;
+      remaining?: number; lines: RecurringEntryLine[];
+    }) => api.post<RecurringEntry>('/accounting/recurring', body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateRecurringEntry() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: ({ id, body }: {
+      id: string;
+      body: Partial<{
+        name: string; journal_id: string; ref: string; partner_id: string;
+        frequency: RecurringFrequency; next_date: string; end_date: string | null;
+        remaining: number | null; is_active: boolean; lines: RecurringEntryLine[];
+      }>;
+    }) => api.patch<RecurringEntry>(`/accounting/recurring/${id}`, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteRecurringEntry() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<{ deleted: boolean }>(`/accounting/recurring/${id}`),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Audit Log ───────────────────────────────────────────────────────────────────────────
+
+export interface AuditLogEntry {
+  id: string; action: string; entity_type: string; entity_id: string | null;
+  details: Record<string, unknown> | null; user_id: string | null; user_name: string | null;
+  created_at: string;
+}
+
+export function useInfiniteAuditLog(filters: { from?: string; to?: string; action?: string } = {}) {
+  return useInfiniteList<AuditLogEntry>(
+    ['accounting', 'audit-log', ...scopeKey(), filters] as const,
+    (page, limit) => api.get(`/accounting/audit-log${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+
+// ── Payment Terms ───────────────────────────────────────────────────────────────────────
+
+export interface PaymentTerm {
+  id: string; name: string; due_days: number;
+  discount_days: number | null; discount_percent: number | null;
+  is_active: boolean; company_id: string | null;
+}
+
+export function usePaymentTerms(params: { active?: string; q?: string } = {}) {
+  return useQuery({
+    queryKey: ['accounting', 'payment-terms', ...scopeKey(), params],
+    queryFn: () => api.get<PaymentTerm[]>(`/accounting/payment-terms${toQueryString(params)}`),
+  });
+}
+
+export function useCreatePaymentTerm() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (body: { name: string; due_days: number; discount_days?: number; discount_percent?: number; is_active?: boolean }) =>
+      api.post<PaymentTerm>('/accounting/payment-terms', body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdatePaymentTerm() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: ({ id, body }: {
+      id: string;
+      body: Partial<{ name: string; due_days: number; discount_days: number | null; discount_percent: number | null; is_active: boolean }>;
+    }) => api.patch<PaymentTerm>(`/accounting/payment-terms/${id}`, body),
+    onSuccess: invalidate,
+  });
+}
+
+// ── FX Revaluations ─────────────────────────────────────────────────────────────────────
+
+export interface FxRevaluation {
+  id: string; date: string; rate_date: string; entry_id: string | null;
+  entry_name: string | null; total_gain_loss: string;
+  details: { account_id: string; currency: string; original: string; revalued: string; difference: string }[];
+  created_at: string;
+}
+
+export function useInfiniteFxRevaluations() {
+  return useInfiniteList<FxRevaluation>(
+    ['accounting', 'fx-revaluations', ...scopeKey()] as const,
+    (page, limit) => api.get(`/accounting/fx-revaluations${toQueryString({ page, limit })}`),
+  );
+}
+
+export function useCreateFxRevaluation() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (body: { date: string; rate_date: string }) =>
+      api.post<FxRevaluation>('/accounting/fx-revaluations', body),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Payroll Bridge ──────────────────────────────────────────────────────────────────────
+
+export interface PayrollMapping {
+  id: string; component_key: string; component_label: string;
+  debit_account_id: string; credit_account_id: string; journal_code: string | null;
+  is_active: boolean; company_id: string | null;
+}
+
+export function usePayrollMappings(params: { active?: string } = {}) {
+  return useQuery({
+    queryKey: ['accounting', 'payroll-bridge', ...scopeKey(), params],
+    queryFn: () => api.get<PayrollMapping[]>(`/accounting/payroll-bridge${toQueryString(params)}`),
+  });
+}
+
+export function useCreatePayrollMapping() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (body: {
+      component_key: string; component_label: string;
+      debit_account_id: string; credit_account_id: string; journal_code?: string;
+    }) => api.post<PayrollMapping>('/accounting/payroll-bridge', body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdatePayrollMapping() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: ({ id, body }: {
+      id: string;
+      body: Partial<{
+        component_key: string; component_label: string;
+        debit_account_id: string; credit_account_id: string; journal_code: string | null; is_active: boolean;
+      }>;
+    }) => api.patch<PayrollMapping>(`/accounting/payroll-bridge/${id}`, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeletePayrollMapping() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<{ deleted: boolean }>(`/accounting/payroll-bridge/${id}`),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Financial Reports (Python calculation service) ──────────────────────────────────────
+
+export function useEbitdaReport(params: { date_from: string; date_to: string; depreciation_account_codes?: string }, enabled = true) {
+  return useQuery({
+    queryKey: ['accounting', 'reports', 'ebitda', ...scopeKey(), params],
+    queryFn: () => api.get<Record<string, unknown>>(`/accounting/reports/financial/ebitda${toQueryString(params)}`),
+    enabled: enabled && !validateReportRange(params.date_from, params.date_to),
+  });
+}
+
+export function useCashFlowReport(params: { date_from: string; date_to: string }, enabled = true) {
+  return useQuery({
+    queryKey: ['accounting', 'reports', 'cash-flow', ...scopeKey(), params],
+    queryFn: () => api.get<Record<string, unknown>>(`/accounting/reports/financial/cash-flow${toQueryString(params)}`),
+    enabled: enabled && !validateReportRange(params.date_from, params.date_to),
+  });
+}
+
+export function useConsolidatedReport(params: { date_to: string }, enabled = true) {
+  return useQuery({
+    queryKey: ['accounting', 'reports', 'consolidated', ...scopeKey(), params],
+    queryFn: () => api.get<Record<string, unknown>>(`/accounting/reports/financial/consolidated${toQueryString(params)}`),
+    enabled: enabled && /^\d{4}-\d{2}-\d{2}$/.test(params.date_to),
+  });
+}
+
+export function useIntercompanyEliminations(params: { date_from: string; date_to: string }, enabled = true) {
+  return useQuery({
+    queryKey: ['accounting', 'reports', 'intercompany', ...scopeKey(), params],
+    queryFn: () => api.get<Record<string, unknown>>(`/accounting/reports/financial/intercompany-eliminations${toQueryString(params)}`),
+    enabled: enabled && !validateReportRange(params.date_from, params.date_to),
+  });
+}
+
+// ── Bank Reconciliation Rules ───────────────────────────────────────────────────────────
+
+export interface ReconciliationRule {
+  id: string; name: string; journal_id: string | null;
+  match_label: string | null; match_ref: string | null; match_partner: string | null;
+  match_amount_min: number | null; match_amount_max: number | null;
+  account_id: string; label: string | null; is_write_off: boolean; is_active: boolean;
+}
+
+export function useReconciliationRules(params: { journal_id?: string; active?: string } = {}) {
+  return useQuery({
+    queryKey: ['accounting', 'reconciliation-rules', ...scopeKey(), params],
+    queryFn: () => api.get<ReconciliationRule[]>(`/accounting/bank/reconciliation-rules${toQueryString(params)}`),
+  });
+}
+
+export function useCreateReconciliationRule() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (body: {
+      name: string; journal_id?: string; match_label?: string; match_ref?: string; match_partner?: string;
+      match_amount_min?: number; match_amount_max?: number; account_id: string; label?: string;
+      is_write_off?: boolean;
+    }) => api.post<ReconciliationRule>('/accounting/bank/reconciliation-rules', body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateReconciliationRule() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: ({ id, body }: {
+      id: string;
+      body: Partial<{
+        name: string; journal_id: string | null; match_label: string | null; match_ref: string | null;
+        match_partner: string | null; match_amount_min: number | null; match_amount_max: number | null;
+        account_id: string; label: string | null; is_write_off: boolean; is_active: boolean;
+      }>;
+    }) => api.patch<ReconciliationRule>(`/accounting/bank/reconciliation-rules/${id}`, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteReconciliationRule() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<{ deleted: boolean }>(`/accounting/bank/reconciliation-rules/${id}`),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Bank OFX / CAMT Import ──────────────────────────────────────────────────────────────
+
+export function useImportOfx() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: ({ statementId, body }: { statementId: string; body: { ofx: string; update_end_balance?: boolean } }) =>
+      api.post<{ imported: number; skipped: number }>(`/accounting/bank/statements/${statementId}/import-ofx`, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useImportCamt() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: ({ statementId, body }: { statementId: string; body: { xml: string; update_end_balance?: boolean } }) =>
+      api.post<{ imported: number; skipped: number }>(`/accounting/bank/statements/${statementId}/import-camt`, body),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Fixed Asset Enhancements ────────────────────────────────────────────────────────────
+
+export interface AssetRevaluation {
+  id: string; asset_id: string; date: string; previous_cost: string; new_cost: string;
+  previous_salvage: string | null; new_salvage: string | null;
+  kind: 'revaluation' | 'impairment'; reason: string | null; entry_id: string | null; created_at: string;
+}
+
+export interface MaintenanceRecord {
+  id: string; asset_id: string; date: string; description: string; cost: string | null;
+  vendor: string | null; kind: 'preventive' | 'corrective' | 'upgrade';
+  next_date: string | null; notes: string | null; created_at: string;
+}
+
+export function useRevalueAsset() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: { date: string; new_cost: string; new_salvage?: string; kind?: 'revaluation' | 'impairment'; reason?: string } }) =>
+      api.post<AssetRevaluation>(`/accounting/assets/${id}/revalue`, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRecordAssetUnits() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: { units: number; date?: string } }) =>
+      api.post<Record<string, unknown>>(`/accounting/assets/${id}/record-units`, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useAssetMaintenance(assetId: string | undefined, params: { page?: number; limit?: number } = {}) {
+  return useQuery({
+    queryKey: ['accounting', 'asset-maintenance', ...scopeKey(), assetId ?? '', params],
+    queryFn: () => api.get<{ data: MaintenanceRecord[]; meta: { total: number } }>(
+      `/accounting/assets/${assetId}/maintenance${toQueryString({ page: params.page ?? 1, limit: params.limit ?? 40 })}`,
+    ),
+    enabled: !!assetId,
+  });
+}
+
+export function useCreateAssetMaintenance() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: ({ assetId, body }: {
+      assetId: string;
+      body: { date: string; description: string; cost?: string; vendor?: string; kind: 'preventive' | 'corrective' | 'upgrade'; next_date?: string; notes?: string };
+    }) => api.post<MaintenanceRecord>(`/accounting/assets/${assetId}/maintenance`, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useAssetRevaluations(assetId: string | undefined) {
+  return useQuery({
+    queryKey: ['accounting', 'asset-revaluations', ...scopeKey(), assetId ?? ''],
+    queryFn: () => api.get<AssetRevaluation[]>(`/accounting/assets/${assetId}/revaluations`),
+    enabled: !!assetId,
+  });
+}
+
+// ── Convenience wrappers (pages use combined save pattern) ────────────────────────────────
+
+export function useRecurringEntries(filters: { active?: string; q?: string } = {}) {
+  return useQuery({
+    queryKey: ['accounting', 'recurring', ...scopeKey(), filters],
+    queryFn: () => api.get<RecurringEntry[]>(`/accounting/recurring${toQueryString(filters)}`),
+  });
+}
+
+export function useSaveRecurringEntry() {
+  const create = useCreateRecurringEntry();
+  const update = useUpdateRecurringEntry();
+  return useMutation({
+    mutationFn: ({ id, body }: { id?: string; body: Record<string, unknown> }) =>
+      id
+        ? api.patch<RecurringEntry>(`/accounting/recurring/${id}`, body)
+        : api.post<RecurringEntry>('/accounting/recurring', body),
+    onSuccess: () => { create.reset(); update.reset(); },
+  });
+}
+
+export function useSavePaymentTerm() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: ({ id, body }: { id?: string; body: Record<string, unknown> }) =>
+      id
+        ? api.patch<PaymentTerm>(`/accounting/payment-terms/${id}`, body)
+        : api.post<PaymentTerm>('/accounting/payment-terms', body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useFxRevaluations() {
+  return useQuery({
+    queryKey: ['accounting', 'fx-revaluations', ...scopeKey()],
+    queryFn: () => api.get<FxRevaluation[]>(`/accounting/fx-revaluations`),
+  });
+}
+
+export { useCreateFxRevaluation as useRunFxRevaluation };

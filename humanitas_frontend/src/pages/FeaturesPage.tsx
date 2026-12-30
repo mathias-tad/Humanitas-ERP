@@ -119,7 +119,18 @@ export default function FeaturesPage() {
                 "Cash & transfers: balances of every bank, cash and mobile money account, transfers between them, petty cash expenses with receipt and input VAT; each posts a journal entry, cancelling reverses it",
                 "Ledger protected by the database: balanced entries only, posted entries corrected by reversal, locked periods",
                 "Withholding certificates: auto-created on first vendor bill payment when withholding applies (Proclamation 1395/2025, 3% domestic, goods >= ETB 20,000, services >= ETB 10,000); one certificate per bill, MoR sending manual",
-                "Withholding rate selection on vendor bills: pick from active rates or set amount by hand, server computes from the rate and line totals (goods/services thresholds apply)"
+                "Withholding rate selection on vendor bills: pick from active rates or set amount by hand, server computes from the rate and line totals (goods/services thresholds apply)",
+                "Fiscal periods: define accounting periods, close them to prevent edits, reopen if needed; audit log tracking every accounting action",
+                "Recurring journal entries: template entries posted automatically on a schedule (daily, weekly, monthly, quarterly, yearly) with end date and remaining count",
+                "Payment terms with early-payment discount days and percentage; assigned to invoices and bills for due-date calculation",
+                "Multi-currency FX revaluation: revalue foreign-currency balances at a chosen rate date, posting unrealised gain/loss entries automatically",
+                "Analytic accounting: multiple analytic plans and accounts for project, department or cost-centre tracking; budgets with line items and budget-vs-actual variance reports",
+                "IFRS reporting: framework per company (full IFRS, IFRS for SMEs, IPSAS), statement line definitions, account-to-line mapping, generated statements with comparative periods, and disclosure notes",
+                "EBITDA, cash flow (operating/investing/financing), consolidated multi-company and intercompany elimination reports",
+                "TOT return, excise return and annual profit tax return with tax-to-book reconciliation, alongside VAT and withholding",
+                "Bank reconciliation rules for automatic matching; OFX and CAMT.053 statement import alongside CSV",
+                "Fixed asset revaluations, units-of-production depreciation and maintenance logs with cost tracking",
+                "AI OCR for vendor bills: upload scanned invoices, extract vendor, amounts and line items, review and confirm into draft entries"
             ]
         },
         {

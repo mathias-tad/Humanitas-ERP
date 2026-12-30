@@ -18,7 +18,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useAuth } from '@/context/AuthContext';
 import { formatEtb } from '@/hooks/useAccounting';
 import {
-  downloadTaxCsv, shiftTaxMonth, taxPeriod, useTaxDeclarationMutations, useTaxDeclarations, useTaxDocuments, useVatReturn, useWithholdingReturn,
+  downloadTaxCsv, shiftTaxMonth, taxPeriod, useTaxDeclarationMutations, useTaxDeclarations, useTaxDocuments,
+  useVatReturn, useWithholdingReturn, useTotReturn, useExciseReturn, useProfitTaxReturn,
   type Declaration, type DeclarationKind, type ReturnLine, type VatAdjustments,
 } from '@/hooks/useTaxDeclarations';
 import { useCalendarPreference } from '@/lib/calendarPreference';
@@ -57,10 +58,13 @@ export default function TaxDeclarationsPage() {
   const period = useMemo(() => fixed ? { ...fixed, other: `${fixed.from} – ${fixed.to}` } : taxPeriod(cal, month.year, month.month), [fixed, cal, month]);
   const step = (d: number) => { setFixed(null); setParams({}, { replace: true }); setMonth((m) => shiftTaxMonth(m.year, m.month, d)); };
 
-  const kind: DeclarationKind = tab === 'withholding' ? 'withholding' : 'vat';
+  const kind: DeclarationKind = tab !== 'history' ? tab : 'vat';
   const vat = useVatReturn({ from: period.from, to: period.to });
   const wht = useWithholdingReturn({ from: period.from, to: period.to }, tab === 'withholding');
-  const view = kind === 'vat' ? vat.data : wht.data;
+  const tot = useTotReturn({ from: period.from, to: period.to }, tab === 'tot');
+  const exc = useExciseReturn({ from: period.from, to: period.to }, tab === 'excise');
+  const pt = useProfitTaxReturn({ from: period.from, to: period.to }, tab === 'profit_tax');
+  const view = kind === 'withholding' ? wht.data : kind === 'tot' ? tot.data : kind === 'excise' ? exc.data : kind === 'profit_tax' ? pt.data : vat.data;
   const declaration = view?.declaration ?? null;
   const filed = !!view?.filed;
   const m = useTaxDeclarationMutations();
@@ -120,6 +124,9 @@ export default function TaxDeclarationsPage() {
           <TabsList>
             <TabsTrigger value="vat">VAT return</TabsTrigger>
             <TabsTrigger value="withholding">Withholding</TabsTrigger>
+            <TabsTrigger value="tot">TOT</TabsTrigger>
+            <TabsTrigger value="excise">Excise</TabsTrigger>
+            <TabsTrigger value="profit_tax">Profit tax</TabsTrigger>
             <TabsTrigger value="history">History</TabsTrigger>
           </TabsList>
           {tab !== 'history' && (
@@ -257,6 +264,68 @@ export default function TaxDeclarationsPage() {
           )}
         </TabsContent>
 
+        <TabsContent value="tot" className="space-y-4 pt-3">
+          {tot.isLoading && <Loading />}
+          {tot.error && <ErrorBox error={tot.error} />}
+          {tot.data && (
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+              <Kpi label="Gross revenue" value={formatEtb(tot.data.totals.gross_revenue)} />
+              <Kpi label={`Rate (${tot.data.totals.rate}%)`} value={`${tot.data.totals.rate}%`} />
+              <Kpi label="TOT payable" value={formatEtb(tot.data.totals.payable)} tone="primary" />
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="excise" className="space-y-4 pt-3">
+          {exc.isLoading && <Loading />}
+          {exc.error && <ErrorBox error={exc.error} />}
+          {exc.data && (
+            <>
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+                <Kpi label="Excise base" value={formatEtb(exc.data.totals.excise_base)} />
+                <Kpi label="Total excise" value={formatEtb(exc.data.totals.excise_amount)} />
+                <Kpi label="Excise payable" value={formatEtb(exc.data.totals.payable)} tone="primary" />
+              </div>
+              {exc.data.lines.length > 0 && (
+                <div className="rounded-lg border bg-card">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Rate</TableHead><TableHead className="text-right">Base</TableHead>
+                        <TableHead className="text-right">Excise</TableHead><TableHead className="text-right">Documents</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {exc.data.lines.map((l, i) => (
+                        <TableRow key={i}>
+                          <TableCell>{Number(l.excise_rate)}%</TableCell>
+                          <TableCell className="text-right tabular-nums">{money(l.base)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{money(l.excise_amount)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{l.documents}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="profit_tax" className="space-y-4 pt-3">
+          {pt.isLoading && <Loading />}
+          {pt.error && <ErrorBox error={pt.error} />}
+          {pt.data && (
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+              <Kpi label="Revenue" value={formatEtb(pt.data.totals.revenue)} />
+              <Kpi label="Expenses" value={formatEtb(pt.data.totals.expenses)} />
+              <Kpi label="Taxable profit" value={formatEtb(pt.data.totals.taxable_profit)} />
+              <Kpi label={`Rate (${pt.data.totals.rate}%)`} value={`${pt.data.totals.rate}%`} />
+              <Kpi label="Profit tax payable" value={formatEtb(pt.data.totals.payable)} tone="primary" />
+            </div>
+          )}
+        </TabsContent>
+
         <TabsContent value="history" className="pt-3">
           <History onOpen={(d) => {
             setFixed({ from: d.period_from, to: d.period_to, label: d.period_label ?? `${d.period_from} – ${d.period_to}` });
@@ -266,7 +335,8 @@ export default function TaxDeclarationsPage() {
       </Tabs>
 
       {fileOpen && declaration && (
-        <FileDialog kind={kind} declaration={declaration} payable={kind === 'vat' ? vat.data?.totals.payable ?? 0 : wht.data?.totals.payable ?? 0}
+        <FileDialog kind={kind} declaration={declaration}
+          payable={kind === 'vat' ? vat.data?.totals.payable ?? 0 : kind === 'withholding' ? wht.data?.totals.payable ?? 0 : kind === 'tot' ? tot.data?.totals.payable ?? 0 : kind === 'excise' ? exc.data?.totals.payable ?? 0 : pt.data?.totals.payable ?? 0}
           credit={kind === 'vat' ? vat.data?.totals.credit_carried_forward ?? 0 : 0} onClose={() => setFileOpen(false)} />
       )}
       {docs && <DocumentsDialog line={docs} from={period.from} to={period.to} onClose={() => setDocs(null)} />}
@@ -374,7 +444,7 @@ function History({ onOpen }: { onOpen: (d: Declaration) => void }) {
           {(list.data ?? []).map((d) => (
             <TableRow key={d.id} className="cursor-pointer hover:bg-muted/50" onClick={() => onOpen(d)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(d); }}>
               <TableCell className="font-medium">{d.period_label ?? `${d.period_from} – ${d.period_to}`}<div className="text-xs text-muted-foreground tabular-nums">{d.period_from} – {d.period_to}</div></TableCell>
-              <TableCell>{d.kind === 'vat' ? 'VAT' : 'Withholding'}</TableCell>
+              <TableCell>{{ vat: 'VAT', withholding: 'Withholding', tot: 'TOT', excise: 'Excise', profit_tax: 'Profit tax' }[d.kind]}</TableCell>
               <TableCell>{d.state === 'filed' ? <Badge variant="success-surface">Filed</Badge> : <Badge variant="info-surface">Draft</Badge>}</TableCell>
               <TableCell className="text-right tabular-nums">{money(d.amount_payable)}</TableCell>
               <TableCell className="text-right tabular-nums">{d.kind === 'vat' ? money(d.credit_carried_forward) : ''}</TableCell>

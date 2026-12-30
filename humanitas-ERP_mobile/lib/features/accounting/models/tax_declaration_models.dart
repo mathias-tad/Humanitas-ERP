@@ -221,3 +221,123 @@ class TaxDocument {
         tax: _d(j['tax']),
       );
 }
+
+class TotView {
+  final String from, to;
+  final String? companyName;
+  final bool filed;
+  final double grossRevenue, rate, taxDue, payable;
+
+  const TotView({
+    required this.from,
+    required this.to,
+    this.companyName,
+    required this.filed,
+    required this.grossRevenue,
+    required this.rate,
+    required this.taxDue,
+    required this.payable,
+  });
+
+  factory TotView.fromJson(Map<String, dynamic> j) {
+    final t = (j['totals'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return TotView(
+      from: j['from']?.toString() ?? '',
+      to: j['to']?.toString() ?? '',
+      companyName: _s(j['company_name']),
+      filed: j['filed'] == true,
+      grossRevenue: _d(t['gross_revenue']),
+      rate: _d(t['rate']),
+      taxDue: _d(t['tax_due']),
+      payable: _d(t['payable']),
+    );
+  }
+}
+
+class ExciseLine {
+  final double exciseRate, base, exciseAmount;
+  final int documents;
+
+  const ExciseLine({
+    required this.exciseRate,
+    required this.base,
+    required this.exciseAmount,
+    required this.documents,
+  });
+
+  factory ExciseLine.fromJson(Map<String, dynamic> j) => ExciseLine(
+        exciseRate: _d(j['excise_rate']),
+        base: _d(j['base']),
+        exciseAmount: _d(j['excise_amount']),
+        documents: j['documents'] is num ? (j['documents'] as num).toInt() : 0,
+      );
+}
+
+class ExciseView {
+  final String from, to;
+  final String? companyName;
+  final bool filed;
+  final List<ExciseLine> lines;
+  final double exciseBase, exciseAmount, payable;
+
+  const ExciseView({
+    required this.from,
+    required this.to,
+    this.companyName,
+    required this.filed,
+    required this.lines,
+    required this.exciseBase,
+    required this.exciseAmount,
+    required this.payable,
+  });
+
+  factory ExciseView.fromJson(Map<String, dynamic> j) {
+    final t = (j['totals'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return ExciseView(
+      from: j['from']?.toString() ?? '',
+      to: j['to']?.toString() ?? '',
+      companyName: _s(j['company_name']),
+      filed: j['filed'] == true,
+      lines: _list(j['lines']).map(ExciseLine.fromJson).toList(),
+      exciseBase: _d(t['excise_base']),
+      exciseAmount: _d(t['excise_amount']),
+      payable: _d(t['payable']),
+    );
+  }
+}
+
+class ProfitTaxView {
+  final String from, to;
+  final String? companyName;
+  final bool filed;
+  final double revenue, expenses, taxableProfit, rate, taxDue, payable;
+
+  const ProfitTaxView({
+    required this.from,
+    required this.to,
+    this.companyName,
+    required this.filed,
+    required this.revenue,
+    required this.expenses,
+    required this.taxableProfit,
+    required this.rate,
+    required this.taxDue,
+    required this.payable,
+  });
+
+  factory ProfitTaxView.fromJson(Map<String, dynamic> j) {
+    final t = (j['totals'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return ProfitTaxView(
+      from: j['from']?.toString() ?? '',
+      to: j['to']?.toString() ?? '',
+      companyName: _s(j['company_name']),
+      filed: j['filed'] == true,
+      revenue: _d(t['revenue']),
+      expenses: _d(t['expenses']),
+      taxableProfit: _d(t['taxable_profit']),
+      rate: _d(t['rate']),
+      taxDue: _d(t['tax_due']),
+      payable: _d(t['payable']),
+    );
+  }
+}

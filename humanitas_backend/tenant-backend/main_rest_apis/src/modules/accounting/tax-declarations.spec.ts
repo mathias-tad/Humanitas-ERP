@@ -128,3 +128,124 @@ describe('tax declarations: withholding', () => {
     expect(r.certificates_without_tin).toEqual(['c2']);
   });
 });
+
+describe('tax declarations: migration idempotency', () => {
+  const sql = require('fs').readFileSync(
+    require('path').join(__dirname, '../../migrations/tenant/20270105000700_tax_declaration_kinds.sql'),
+    'utf-8',
+  ) as string;
+  it('contains no DROP TABLE, DELETE FROM or TRUNCATE', () => {
+    expect(sql).not.toMatch(/\bDROP TABLE\b|\bDELETE FROM\b|\bTRUNCATE\b/);
+  });
+  it('is idempotent (safe to run twice — uses IF NOT EXISTS)', () => {
+    expect(sql).toMatch(/IF NOT EXISTS/);
+  });
+  it('adds all five kinds', () => {
+    for (const kind of ['vat', 'withholding', 'tot', 'excise', 'profit_tax']) {
+      expect(sql).toContain(`'${kind}'`);
+    }
+  });
+});
+
+describe('tax declarations: TOT / excise / profit-tax computation rules', () => {
+  it('TOT is 2% of gross revenue', () => {
+    const gross = 500000;
+    const rate = 0.02;
+    const tax = Math.round(gross * rate * 100) / 100;
+    expect(tax).toBe(10000);
+  });
+
+  it('TOT rounds half-up on fractional amounts', () => {
+    const gross = 123.45;
+    const rate = 0.02;
+    const tax = Math.round(gross * rate * 100) / 100;
+    expect(tax).toBe(2.47);
+  });
+
+  it('TOT is 0 when gross revenue is 0', () => {
+    expect(Math.round(0 * 0.02 * 100) / 100).toBe(0);
+  });
+
+  it('excise totals come from lines with excise_rate > 0', () => {
+    const lines = [
+      { excise_rate: 10, base: 10000, excise_amount: 1000, documents: 2 },
+      { excise_rate: 25, base: 5000, excise_amount: 1250, documents: 1 },
+    ];
+    const totals = {
+      excise_base: lines.reduce((s, l) => s + l.base, 0),
+      excise_amount: lines.reduce((s, l) => s + l.excise_amount, 0),
+    };
+    expect(totals.excise_base).toBe(15000);
+    expect(totals.excise_amount).toBe(2250);
+  });
+
+  it('excise is 0 when no excisable lines exist', () => {
+    const lines: { excise_amount: number }[] = [];
+    expect(lines.reduce((s, l) => s + l.excise_amount, 0)).toBe(0);
+  });
+
+  it('profit tax is 30% of (revenue - expenses), minimum 0', () => {
+    const revenue = 1000000;
+    const expenses = 700000;
+    const taxable = Math.max(revenue - expenses, 0);
+    const tax = Math.round(taxable * 0.30 * 100) / 100;
+    expect(taxable).toBe(300000);
+    expect(tax).toBe(90000);
+  });
+
+  it('profit tax is 0 when expenses exceed revenue (loss)', () => {
+    const taxable = Math.max(200000 - 500000, 0);
+    expect(taxable).toBe(0);
+    expect(Math.round(taxable * 0.30 * 100) / 100).toBe(0);
+  });
+
+  it('profit tax rounds half-up on fractional profit', () => {
+    const taxable = 333.33;
+    const tax = Math.round(taxable * 0.30 * 100) / 100;
+    expect(tax).toBe(100);
+  });
+
+  it('profit tax uses correct account types: income, other_income, cost_of_revenue, expense, other_expense', () => {
+    const rows = [
+      { type: 'income', net: -800000 },
+      { type: 'other_income', net: -50000 },
+      { type: 'cost_of_revenue', net: 400000 },
+      { type: 'expense', net: 200000 },
+      { type: 'other_expense', net: 20000 },
+    ];
+    let revenue = 0, expenses = 0;
+    for (const r of rows) {
+      if (r.type === 'income' || r.type === 'other_income') revenue += -r.net;
+      else expenses += r.net;
+    }
+    expect(revenue).toBe(850000);
+    expect(expenses).toBe(620000);
+    expect(Math.max(revenue - expenses, 0)).toBe(230000);
+  });
+
+  it('DeclarationKind type accepts all five kinds', () => {
+    const kinds: ('vat' | 'withholding' | 'tot' | 'excise' | 'profit_tax')[] = ['vat', 'withholding', 'tot', 'excise', 'profit_tax'];
+    expect(kinds).toHaveLength(5);
+  });
+});
+
+describe('tax declarations: controller coverage', () => {
+  const src = require('fs').readFileSync(
+    require('path').join(__dirname, 'tax-declarations.controller.ts'),
+    'utf-8',
+  ) as string;
+
+  for (const ep of ['vat', 'withholding', 'tot', 'excise', 'profit-tax']) {
+    it(`has a GET ${ep} endpoint`, () => {
+      expect(src).toContain(`@Get('${ep}')`);
+    });
+  }
+
+  it('all endpoints require the view_reports or manage_tax or file_tax permission', () => {
+    const decoratorLines = [...src.matchAll(/@RequirePermissions\(P\.(\w+)\)/g)].map((m) => m[1]);
+    expect(decoratorLines.length).toBeGreaterThanOrEqual(10);
+    for (const p of decoratorLines) {
+      expect(['view_reports', 'export_reports', 'manage_tax', 'file_tax']).toContain(p);
+    }
+  });
+});

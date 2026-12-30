@@ -260,3 +260,201 @@ export function statementProblem(s: { balance_start: number | string; balance_en
   }
   return null;
 }
+
+// ── OFX (Open Financial Exchange) import ──────────────────────────────────
+
+export interface OfxTransaction {
+  date: string;
+  amount: number;
+  fitid: string;
+  name: string;
+  memo: string | null;
+  ref: string | null;
+}
+
+export interface OfxParseResult {
+  account_id: string | null;
+  balance: number | null;
+  balance_date: string | null;
+  transactions: OfxTransaction[];
+}
+
+function ofxTag(xml: string, tag: string): string | null {
+  const re = new RegExp(`<${tag}>([^<\\r\\n]+)`, 'i');
+  const m = xml.match(re);
+  return m ? m[1].trim() : null;
+}
+
+function ofxDate(raw: string | null): string | null {
+  if (!raw || raw.length < 8) return null;
+  const y = raw.slice(0, 4), m = raw.slice(4, 6), d = raw.slice(6, 8);
+  const dt = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  if (dt.getUTCFullYear() !== Number(y)) return null;
+  return dt.toISOString().slice(0, 10);
+}
+
+export function parseOfx(text: string): OfxParseResult {
+  const src = text.replace(/\r\n?/g, '\n');
+  const accountId = ofxTag(src, 'ACCTID');
+  const balVal = ofxTag(src, 'BALAMT');
+  const balDate = ofxDate(ofxTag(src, 'DTASOF'));
+  const balance = balVal ? parseAmount(balVal) : null;
+
+  const txBlocks = src.split(/<STMTTRN>/i).slice(1);
+  const transactions: OfxTransaction[] = [];
+  for (const block of txBlocks) {
+    const end = block.indexOf('</STMTTRN>');
+    const inner = end >= 0 ? block.slice(0, end) : block;
+    const dtPosted = ofxDate(ofxTag(inner, 'DTPOSTED'));
+    if (!dtPosted) continue;
+    const trnAmt = parseAmount(ofxTag(inner, 'TRNAMT'));
+    if (Number.isNaN(trnAmt) || trnAmt === 0) continue;
+    transactions.push({
+      date: dtPosted,
+      amount: trnAmt,
+      fitid: ofxTag(inner, 'FITID') ?? '',
+      name: ofxTag(inner, 'NAME') ?? ofxTag(inner, 'MEMO') ?? 'OFX transaction',
+      memo: ofxTag(inner, 'MEMO'),
+      ref: ofxTag(inner, 'CHECKNUM') ?? ofxTag(inner, 'REFNUM') ?? null,
+    });
+  }
+  return { account_id: accountId, balance: Number.isNaN(balance) ? null : balance, balance_date: balDate, transactions };
+}
+
+export function ofxToLines(result: OfxParseResult): ParsedStatementLine[] {
+  return result.transactions.map((t) => ({
+    date: t.date,
+    label: t.name.slice(0, 300),
+    ref: t.ref?.slice(0, 120) ?? null,
+    partner_name: null,
+    amount: t.amount,
+    import_key: `ofx|${t.fitid || `${t.date}|${t.amount}|${t.name}`}`.slice(0, 400),
+  }));
+}
+
+// ── CAMT.053 (ISO 20022) import ───────────────────────────────────────────
+
+export interface CamtTransaction {
+  date: string;
+  amount: number;
+  ref: string | null;
+  name: string;
+  iban: string | null;
+  endToEndId: string | null;
+}
+
+export interface CamtParseResult {
+  iban: string | null;
+  balance_opening: number | null;
+  balance_closing: number | null;
+  transactions: CamtTransaction[];
+}
+
+function xmlVal(xml: string, tag: string): string | null {
+  const re = new RegExp(`<${tag}[^>]*>([^<]+)</${tag}>`, 'i');
+  const m = xml.match(re);
+  return m ? m[1].trim() : null;
+}
+
+function xmlAttr(xml: string, tag: string, attr: string): string | null {
+  const re = new RegExp(`<${tag}[^>]*\\b${attr}="([^"]+)"`, 'i');
+  const m = xml.match(re);
+  return m ? m[1].trim() : null;
+}
+
+function xmlNestedVal(xml: string, outer: string, inner: string): string | null {
+  const outerRe = new RegExp(`<${outer}[^>]*>[\\s\\S]*?</${outer}>`, 'i');
+  const m = xml.match(outerRe);
+  if (!m) return null;
+  return xmlVal(m[0], inner);
+}
+
+export function parseCamt053(xml: string): CamtParseResult {
+  const iban = xmlVal(xml, 'IBAN') ?? xmlNestedVal(xml, 'Othr', 'Id');
+  let balanceOpening: number | null = null;
+  let balanceClosing: number | null = null;
+
+  const balBlocks = xml.split(/<Bal>/i).slice(1);
+  for (const bal of balBlocks) {
+    const tp = xmlVal(bal, 'Cd');
+    const amtRaw = xmlVal(bal, 'Amt');
+    const cdtDbt = xmlVal(bal, 'CdtDbtInd');
+    if (!amtRaw || !tp) continue;
+    let amt = parseAmount(amtRaw);
+    if (cdtDbt === 'DBIT') amt = -amt;
+    if (tp === 'OPBD' || tp === 'PRCD') balanceOpening = amt;
+    else if (tp === 'CLBD' || tp === 'CLAV') balanceClosing = amt;
+  }
+
+  const transactions: CamtTransaction[] = [];
+  const ntryBlocks = xml.split(/<Ntry>/i).slice(1);
+  for (const block of ntryBlocks) {
+    const end = block.indexOf('</Ntry>');
+    const inner = end >= 0 ? block.slice(0, end) : block;
+    const amtRaw = xmlVal(inner, 'Amt');
+    if (!amtRaw) continue;
+    let amt = parseAmount(amtRaw);
+    const cdtDbt = xmlVal(inner, 'CdtDbtInd');
+    if (cdtDbt === 'DBIT') amt = -amt;
+    if (amt === 0 || Number.isNaN(amt)) continue;
+
+    const dateRaw = xmlNestedVal(inner, 'BookgDt', 'Dt') ?? xmlNestedVal(inner, 'ValDt', 'Dt');
+    const date = dateRaw ? parseDate(dateRaw) : null;
+    if (!date) continue;
+
+    const ref = xmlVal(inner, 'AcctSvcrRef') ?? xmlVal(inner, 'EndToEndId') ?? null;
+    const name = xmlVal(inner, 'Ustrd') ?? xmlVal(inner, 'AddtlNtryInf') ?? 'CAMT entry';
+    const counterIban = xmlNestedVal(inner, 'RltdPties', 'IBAN') ?? null;
+    const endToEndId = xmlVal(inner, 'EndToEndId') ?? null;
+
+    transactions.push({ date, amount: amt, ref, name: name.slice(0, 300), iban: counterIban, endToEndId });
+  }
+
+  return { iban, balance_opening: balanceOpening, balance_closing: balanceClosing, transactions };
+}
+
+export function camtToLines(result: CamtParseResult): ParsedStatementLine[] {
+  return result.transactions.map((t) => ({
+    date: t.date,
+    label: t.name.slice(0, 300),
+    ref: t.ref?.slice(0, 120) ?? null,
+    partner_name: null,
+    amount: t.amount,
+    import_key: `camt|${t.endToEndId ?? t.ref ?? `${t.date}|${t.amount}|${t.name}`}`.slice(0, 400),
+  }));
+}
+
+// ── Reconciliation rules (auto-reconcile models) ──────────────────────────
+
+export interface ReconciliationRule {
+  id: string;
+  name: string;
+  match_label?: string | null;
+  match_ref?: string | null;
+  match_partner?: string | null;
+  match_amount_min?: number | null;
+  match_amount_max?: number | null;
+  account_id: string;
+  label: string;
+  is_write_off: boolean;
+}
+
+export function matchesRule(line: { label: string; ref: string | null; partner_name: string | null; amount: number }, rule: ReconciliationRule): boolean {
+  if (rule.match_label) {
+    const pattern = rule.match_label.toLowerCase();
+    if (!line.label.toLowerCase().includes(pattern)) return false;
+  }
+  if (rule.match_ref) {
+    if (!line.ref || !line.ref.toLowerCase().includes(rule.match_ref.toLowerCase())) return false;
+  }
+  if (rule.match_partner) {
+    if (!line.partner_name || !line.partner_name.toLowerCase().includes(rule.match_partner.toLowerCase())) return false;
+  }
+  if (rule.match_amount_min != null && Math.abs(line.amount) < rule.match_amount_min) return false;
+  if (rule.match_amount_max != null && Math.abs(line.amount) > rule.match_amount_max) return false;
+  return true;
+}
+
+export function applyRules(line: { label: string; ref: string | null; partner_name: string | null; amount: number }, rules: ReconciliationRule[]): ReconciliationRule | null {
+  return rules.find((r) => matchesRule(line, r)) ?? null;
+}

@@ -207,6 +207,7 @@ export class FixedAssetsService {
     SELECT a.*, a.acquisition_date::text AS acquisition_date, a.depreciation_start::text AS depreciation_start,
            a.disposal_date::text AS disposal_date, a.warranty_until::text AS warranty_until,
            c.name AS category_name, c.company_id AS chart_id, c.asset_account_id, c.depreciation_account_id, c.expense_account_id, c.journal_id,
+           c.method AS category_method, c.total_units AS category_total_units,
            j.code AS journal_code, p.name AS partner_name, b.name AS bill_name,
            COALESCE((SELECT SUM(l.amount) FROM account_asset_lines l WHERE l.asset_id = a.id AND l.state = 'posted'), 0) AS posted_depreciation,
            (SELECT MIN(l.date)::text FROM account_asset_lines l WHERE l.asset_id = a.id AND l.state = 'planned') AS next_depreciation
@@ -766,5 +767,114 @@ export class FixedAssetsService {
         cost_difference: Number(fromCents(ledgerCost - total.cost_close)), depreciation_difference: Number(fromCents(ledgerDep - total.dep_close)),
       },
     };
+  }
+
+  // ── Revaluations and impairment ─────────────────────────────────────────────
+
+  async revalueAsset(ctx: CatalogContext, id: string, dto: { date: string; new_cost: number; new_salvage?: number | null; kind: 'revaluation' | 'impairment'; reason?: string | null }) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const a = await this.assetRow(conn, scope, id);
+    if (!['running', 'closed'].includes(a.state)) throw new BadRequestException('Only a confirmed asset can be revalued');
+    const oldCost = Number(a.cost);
+    const oldSalvage = Number(a.salvage_value ?? 0);
+    const newCost = dto.new_cost;
+    const newSalvage = dto.new_salvage ?? oldSalvage;
+    if (newCost <= 0) throw new BadRequestException('The new cost must be more than zero');
+    if (newCost === oldCost && newSalvage === oldSalvage) throw new BadRequestException('Nothing changed');
+    const diff = cents(newCost) - cents(oldCost);
+    const defaults = await this.ledger.defaults(conn, a.company_id ?? null);
+    const label = `${a.code} ${dto.kind === 'impairment' ? 'impairment' : 'revaluation'}`;
+    const lines: { account_id: string; debit: number; credit: number; label: string }[] = [];
+    if (diff > 0) {
+      lines.push({ account_id: a.asset_account_id, debit: diff / 100, credit: 0, label });
+      lines.push({ account_id: defaults.asset_gain, debit: 0, credit: diff / 100, label });
+    } else if (diff < 0) {
+      lines.push({ account_id: defaults.asset_loss, debit: -diff / 100, credit: 0, label });
+      lines.push({ account_id: a.asset_account_id, debit: 0, credit: -diff / 100, label });
+    }
+    let entryId: string | null = null;
+    await conn.transaction(async (m) => {
+      if (lines.length) {
+        entryId = await this.ledger.record(m, {
+          journalCode: a.journal_code ?? 'MISC', date: dto.date, ref: label, partnerId: null,
+          companyId: a.company_id ?? null, branchId: a.branch_id ?? null, lines,
+          source: { model: 'asset_revaluation', id, version: `v1|${dto.date}|${newCost}` }, userId: ctx.user?.sub ?? null,
+        });
+      }
+      await m.query(`UPDATE account_assets SET cost = $2, salvage_value = $3, updated_at = now() WHERE id = $1`, [id, newCost, newSalvage]);
+      await m.query(
+        `INSERT INTO account_asset_revaluations (asset_id, date, old_cost, new_cost, old_salvage, new_salvage, reason, kind, entry_id, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [id, dto.date, oldCost, newCost, oldSalvage, newSalvage, dto.reason ?? null, dto.kind, entryId, ctx.user?.sub ?? null],
+      );
+    });
+    return this.getAsset(ctx, id);
+  }
+
+  async listRevaluations(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const a = await this.assetRow(conn, scope, id);
+    return conn.query(
+      `SELECT r.*, r.date::text AS date, u.full_name AS user_name FROM account_asset_revaluations r
+         LEFT JOIN users u ON u.id = r.created_by WHERE r.asset_id = $1 ORDER BY r.date DESC`,
+      [id],
+    );
+  }
+
+  // ── Units-of-production depreciation ────────────────────────────────────────
+
+  async recordUnits(ctx: CatalogContext, id: string, dto: { units: number; date: string }) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const a = await this.assetRow(conn, scope, id);
+    if (a.state !== 'running') throw new BadRequestException('Only a running asset accepts unit recordings');
+    const method = a.method ?? a.category_method;
+    if (method !== 'units_of_production') throw new BadRequestException('This asset does not use units-of-production depreciation');
+    const totalUnits = Number(a.total_units ?? a.category_total_units ?? 0);
+    if (totalUnits <= 0) throw new BadRequestException('Total expected units is not set');
+    const depreciable = cents(a.cost) - cents(a.salvage_value ?? 0);
+    const accumulated = cents(a.opening_depreciation ?? 0) + cents(a.posted_depreciation ?? 0);
+    const remaining = depreciable - accumulated;
+    if (remaining <= 0) throw new BadRequestException('This asset is fully depreciated');
+    const ratePerUnit = depreciable / totalUnits;
+    const raw = Math.round(ratePerUnit * dto.units);
+    const amount = Math.min(raw, remaining);
+    if (amount <= 0) throw new BadRequestException('No depreciation to record');
+    const label = `${a.code} ${a.name} (${dto.units} units)`.slice(0, 250);
+    await conn.transaction(async (m) => {
+      await this.ledger.record(m, {
+        journalCode: a.journal_code ?? 'MISC', date: dto.date, ref: label, partnerId: null,
+        companyId: a.company_id ?? null, branchId: a.branch_id ?? null,
+        lines: [
+          { account_id: a.expense_account_id, debit: amount / 100, credit: 0, label },
+          { account_id: a.depreciation_account_id, debit: 0, credit: amount / 100, label },
+        ],
+        source: { model: 'asset_units_depreciation', id, version: `v1|${dto.date}|${dto.units}` }, userId: ctx.user?.sub ?? null,
+      });
+      await m.query(`UPDATE account_assets SET units_used = units_used + $2, updated_at = now() WHERE id = $1`, [id, dto.units]);
+    });
+    return this.getAsset(ctx, id);
+  }
+
+  // ── Maintenance logs ────────────────────────────────────────────────────────
+
+  async listMaintenance(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    await this.assetRow(conn, scope, id);
+    return conn.query(
+      `SELECT m.*, m.date::text AS date, m.next_date::text AS next_date FROM account_asset_maintenance m
+        WHERE m.asset_id = $1 ORDER BY m.date DESC`,
+      [id],
+    );
+  }
+
+  async addMaintenance(ctx: CatalogContext, id: string, dto: { date: string; description: string; cost?: number; vendor?: string | null; kind: string; next_date?: string | null; notes?: string | null }) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    await this.assetRow(conn, scope, id);
+    const [m] = await conn.query(
+      `INSERT INTO account_asset_maintenance (asset_id, date, description, cost, vendor, kind, next_date, notes, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *, date::text AS date, next_date::text AS next_date`,
+      [id, dto.date, dto.description.trim(), dto.cost ?? 0, dto.vendor ?? null, dto.kind, dto.next_date ?? null, dto.notes ?? null, ctx.user?.sub ?? null],
+    );
+    return m;
   }
 }

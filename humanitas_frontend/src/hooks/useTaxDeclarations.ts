@@ -7,7 +7,7 @@ import { fromEthiopian } from '@/lib/ethiopianDate';
 
 /** VAT and withholding declarations (featureslist §6): /accounting/tax-declarations/*. */
 
-export type DeclarationKind = 'vat' | 'withholding';
+export type DeclarationKind = 'vat' | 'withholding' | 'tot' | 'excise' | 'profit_tax';
 
 export interface ReturnLine {
   key: string;
@@ -167,7 +167,57 @@ export function useTaxDeclarationMutations() {
   return { save, file, reopen, remove };
 }
 
+export interface TotView {
+  from: string; to: string; company_id: string | null; company_name: string | null;
+  filed: boolean; declaration: Declaration | null;
+  totals: { gross_revenue: number; rate: number; tax_due: number; payable: number };
+  warnings: string[];
+}
+
+export interface ExciseView {
+  from: string; to: string; company_id: string | null; company_name: string | null;
+  filed: boolean; declaration: Declaration | null;
+  lines: { excise_rate: number; base: number; excise_amount: number; documents: number }[];
+  totals: { excise_base: number; excise_amount: number; payable: number };
+  warnings: string[];
+}
+
+export interface ProfitTaxView {
+  from: string; to: string; company_id: string | null; company_name: string | null;
+  filed: boolean; declaration: Declaration | null;
+  totals: { revenue: number; expenses: number; taxable_profit: number; rate: number; tax_due: number; payable: number };
+  warnings: string[];
+}
+
+export function useTotReturn(p: { from: string; to: string }, enabled = true) {
+  return useQuery({
+    queryKey: [...KEY, 'tot', p, ...scopeKey()],
+    queryFn: () => api.get<TotView>(`/accounting/tax-declarations/tot${toQueryString(p)}`),
+    enabled,
+  });
+}
+
+export function useExciseReturn(p: { from: string; to: string }, enabled = true) {
+  return useQuery({
+    queryKey: [...KEY, 'excise', p, ...scopeKey()],
+    queryFn: () => api.get<ExciseView>(`/accounting/tax-declarations/excise${toQueryString(p)}`),
+    enabled,
+  });
+}
+
+export function useProfitTaxReturn(p: { from: string; to: string }, enabled = true) {
+  return useQuery({
+    queryKey: [...KEY, 'profit-tax', p, ...scopeKey()],
+    queryFn: () => api.get<ProfitTaxView>(`/accounting/tax-declarations/profit-tax${toQueryString(p)}`),
+    enabled,
+  });
+}
+
+const TAX_CSV_NAMES: Record<DeclarationKind, string> = {
+  vat: 'vat-return', withholding: 'withholding-declaration', tot: 'tot-return', excise: 'excise-return', profit_tax: 'profit-tax-return',
+};
+
 export function downloadTaxCsv(p: { kind: DeclarationKind; from: string; to: string; annex?: 'return' | 'purchases' }) {
-  const name = p.annex === 'purchases' ? 'vat-purchase-list' : p.kind === 'vat' ? 'vat-return' : 'withholding-declaration';
+  const name = p.annex === 'purchases' ? 'vat-purchase-list' : TAX_CSV_NAMES[p.kind];
   return downloadCsv(`/accounting/tax-declarations/export.csv${toQueryString(p)}`, `${name}-${p.from.slice(0, 7)}.csv`);
 }

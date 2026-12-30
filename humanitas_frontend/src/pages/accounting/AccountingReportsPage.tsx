@@ -21,14 +21,18 @@ import {
   validateReportRange,
   useAccountingAccounts,
   useAccountingSettings,
+  useEbitdaReport,
+  useCashFlowReport,
+  useConsolidatedReport,
+  useIntercompanyEliminations,
   useGeneralLedger,
   usePartnerBalances,
   useTrialBalance,
 } from '@/hooks/useAccounting';
 import { BalanceSheetReportView, ProfitLossReportView } from './FinancialStatements';
 
-type ReportTab = 'pl' | 'bs' | 'tb' | 'gl' | 'partners';
-const TABS: ReportTab[] = ['pl', 'bs', 'tb', 'gl', 'partners'];
+type ReportTab = 'pl' | 'bs' | 'tb' | 'gl' | 'partners' | 'ebitda' | 'cashflow' | 'consolidated' | 'eliminations';
+const TABS: ReportTab[] = ['pl', 'bs', 'tb', 'gl', 'partners', 'ebitda', 'cashflow', 'consolidated', 'eliminations'];
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
@@ -89,6 +93,10 @@ export default function AccountingReportsPage() {
     tab === 'gl',
   );
   const partners = usePartnerBalances({ kind: partnerKind, as_of: asOf }, tab === 'partners');
+  const ebitda = useEbitdaReport({ date_from: range.from, date_to: range.to }, tab === 'ebitda');
+  const cashflow = useCashFlowReport({ date_from: range.from, date_to: range.to }, tab === 'cashflow');
+  const consolidated = useConsolidatedReport({ date_to: asOf }, tab === 'consolidated');
+  const eliminations = useIntercompanyEliminations({ date_from: range.from, date_to: range.to }, tab === 'eliminations');
 
   const openGl = (aid: string, pid?: string | null) => {
     setAccountId(aid);
@@ -133,9 +141,13 @@ export default function AccountingReportsPage() {
           <TabsTrigger value="tb">Trial balance</TabsTrigger>
           <TabsTrigger value="gl">General ledger</TabsTrigger>
           <TabsTrigger value="partners">Customer / Vendor balances</TabsTrigger>
+          <TabsTrigger value="ebitda">EBITDA</TabsTrigger>
+          <TabsTrigger value="cashflow">Cash flow</TabsTrigger>
+          <TabsTrigger value="consolidated">Consolidated</TabsTrigger>
+          <TabsTrigger value="eliminations">Eliminations</TabsTrigger>
         </TabsList>
 
-        {(tab === 'pl' || tab === 'tb' || tab === 'gl') && (
+        {['pl', 'tb', 'gl', 'ebitda', 'cashflow', 'eliminations'].includes(tab) && (
           <div className="mt-4 flex flex-wrap items-end gap-3 rounded-lg border p-3">
             <div className="flex gap-1.5">
               <Button size="sm" variant="outline" onClick={() => setRange(presetRange('month'))}>This month</Button>
@@ -414,7 +426,78 @@ export default function AccountingReportsPage() {
             </div>
           )}
         </TabsContent>
+        <TabsContent value="ebitda" className="space-y-3 pt-2">
+          {ebitda.isLoading && <div className="flex justify-center p-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
+          {ebitda.isError && <p className="text-sm text-destructive">{errorMessage(ebitda.error)}</p>}
+          {ebitda.data && <ReportSummary data={ebitda.data} keys={['operating_profit', 'depreciation', 'amortization', 'interest_expense', 'tax_expense', 'ebitda']} />}
+        </TabsContent>
+
+        <TabsContent value="cashflow" className="space-y-3 pt-2">
+          {cashflow.isLoading && <div className="flex justify-center p-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
+          {cashflow.isError && <p className="text-sm text-destructive">{errorMessage(cashflow.error)}</p>}
+          {cashflow.data && <ReportSummary data={cashflow.data} keys={['operating', 'investing', 'financing', 'net_change', 'opening_cash', 'closing_cash']} />}
+        </TabsContent>
+
+        <TabsContent value="consolidated" className="space-y-3 pt-2">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="consol-asof" className="text-xs">As of</Label>
+              <DateInput id="consol-asof" value={asOf} onChange={(e) => setAsOf(e.target.value)} className="w-36" />
+            </div>
+          </div>
+          {consolidated.isLoading && <div className="flex justify-center p-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
+          {consolidated.isError && <p className="text-sm text-destructive">{errorMessage(consolidated.error)}</p>}
+          {consolidated.data && <GenericTable data={consolidated.data} />}
+        </TabsContent>
+
+        <TabsContent value="eliminations" className="space-y-3 pt-2">
+          {eliminations.isLoading && <div className="flex justify-center p-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
+          {eliminations.isError && <p className="text-sm text-destructive">{errorMessage(eliminations.error)}</p>}
+          {eliminations.data && <GenericTable data={eliminations.data} />}
+        </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+function ReportSummary({ data, keys }: { data: Record<string, unknown>; keys: string[] }) {
+  return (
+    <div className="rounded-lg border bg-card p-4 space-y-2">
+      {keys.map((k) => {
+        const v = data[k];
+        if (v === undefined) return null;
+        const label = k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+        return (
+          <div key={k} className="flex items-center justify-between py-1 border-b last:border-0">
+            <span className="text-sm">{label}</span>
+            <span className="font-semibold tabular-nums">{typeof v === 'number' ? formatEtb(v) : String(v ?? '—')}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function GenericTable({ data }: { data: Record<string, unknown> }) {
+  const lines = Array.isArray(data.lines) ? data.lines as Record<string, unknown>[] : [];
+  if (!lines.length) return <p className="text-sm text-muted-foreground">No data for this period.</p>;
+  const cols = Object.keys(lines[0]);
+  return (
+    <div className="rounded-lg border overflow-auto">
+      <Table>
+        <TableHeader className="erp-table-header">
+          <TableRow>
+            {cols.map((c) => <TableHead key={c}>{c.replace(/_/g, ' ')}</TableHead>)}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {lines.map((row, i) => (
+            <TableRow key={i} className="erp-table-row">
+              {cols.map((c) => <TableCell key={c} className="tabular-nums">{row[c] === null ? '—' : String(row[c])}</TableCell>)}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
 }

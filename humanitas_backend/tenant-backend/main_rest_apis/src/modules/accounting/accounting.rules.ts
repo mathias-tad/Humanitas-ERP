@@ -159,6 +159,20 @@ export function postingDate(documentDate: string, lockDate: string | null | unde
   return d;
 }
 
+/** Advances a date by the given frequency (daily, weekly, monthly, quarterly, yearly). */
+export function advanceDate(date: string, frequency: string): string {
+  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  switch (frequency) {
+    case 'daily': d.setUTCDate(d.getUTCDate() + 1); break;
+    case 'weekly': d.setUTCDate(d.getUTCDate() + 7); break;
+    case 'monthly': d.setUTCMonth(d.getUTCMonth() + 1); break;
+    case 'quarterly': d.setUTCMonth(d.getUTCMonth() + 3); break;
+    case 'yearly': d.setUTCFullYear(d.getUTCFullYear() + 1); break;
+    default: d.setUTCMonth(d.getUTCMonth() + 1);
+  }
+  return d.toISOString().slice(0, 10);
+}
+
 /** Balance shown on the account's normal side (positive = normal). */
 export function signedBalance(type: string, debit: number, credit: number): number {
   const net = cents(debit) - cents(credit);

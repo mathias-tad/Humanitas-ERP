@@ -36,6 +36,24 @@ export class TaxDeclarationsController {
     return this.tax.withholding(catalogContext(req), q);
   }
 
+  @Get('tot')
+  @RequirePermissions(P.view_reports)
+  tot(@Request() req: AuthenticatedRequest, @Query() q: TaxPeriodQueryDto) {
+    return this.tax.tot(catalogContext(req), q);
+  }
+
+  @Get('excise')
+  @RequirePermissions(P.view_reports)
+  excise(@Request() req: AuthenticatedRequest, @Query() q: TaxPeriodQueryDto) {
+    return this.tax.excise(catalogContext(req), q);
+  }
+
+  @Get('profit-tax')
+  @RequirePermissions(P.view_reports)
+  profitTax(@Request() req: AuthenticatedRequest, @Query() q: TaxPeriodQueryDto) {
+    return this.tax.profitTax(catalogContext(req), q);
+  }
+
   @Get('documents')
   @RequirePermissions(P.view_reports)
   documents(@Request() req: AuthenticatedRequest, @Query() q: TaxDocumentsQueryDto) {

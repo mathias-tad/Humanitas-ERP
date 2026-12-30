@@ -1,12 +1,14 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { CatalogContext } from '../../common/records/record-context';
-import { companyFilter, isVisible, type CompanyScope, type Queryable } from '../../common/records/record-scope';
+import { companyFilter, defaultRecordBranch, isVisible, type CompanyScope, type Queryable } from '../../common/records/record-scope';
 import { cents, fromCents } from './accounting.rules';
 import { AccountingService } from './accounting.service';
 import { LedgerService } from './ledger.service';
 import {
-  autoMatches, matchRemainder, parseStatementCsv, rankCandidates, statementProblem, writeOffLines, type CsvMapping, type OpenItem,
+  autoMatches, camtToLines, matchRemainder, ofxToLines, parseCamt053, parseOfx, parseStatementCsv, rankCandidates,
+  statementProblem, writeOffLines, type CsvMapping, type OpenItem,
 } from './bank-reconciliation.rules';
+import type { CreateReconciliationRuleDto, ImportCamtDto, ImportOfxDto, ReconciliationRulesQueryDto, UpdateReconciliationRuleDto } from './accounting.dto';
 
 type Row = Record<string, any>;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -491,5 +493,131 @@ export class BankReconciliationService {
       adjusted_book_balance: fromCents(bookC - outC + unC),
       unexplained: bankC === null ? null : fromCents(bankC - (bookC - outC + unC)),
     };
+  }
+
+  // ── OFX import ──────────────────────────────────────────────────────────────
+
+  async importOfx(ctx: CatalogContext, statementId: string, dto: ImportOfxDto) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const s = await this.statementRow(conn, scope, statementId);
+    if (s.state !== 'open') throw new BadRequestException('This statement is confirmed; reopen it first');
+    const result = parseOfx(dto.ofx);
+    const lines = ofxToLines(result);
+    if (!lines.length) throw new BadRequestException('No transactions found in the OFX file');
+    const existing = await this.existingKeys(conn, statementId);
+    let added = 0;
+    for (const l of lines) {
+      if (existing.has(l.import_key)) continue;
+      await conn.query(
+        `INSERT INTO bank_statement_lines (statement_id, date, label, ref, partner_name, amount, import_key) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [statementId, l.date, l.label, l.ref, l.partner_name, l.amount, l.import_key],
+      );
+      added++;
+    }
+    if (dto.update_end_balance !== false && result.balance != null) {
+      await conn.query(`UPDATE bank_statements SET balance_end = $2, updated_at = now() WHERE id = $1`, [statementId, result.balance]);
+    }
+    return { imported: added, skipped_duplicates: lines.length - added, ofx_account: result.account_id, ofx_balance: result.balance };
+  }
+
+  // ── CAMT.053 import ─────────────────────────────────────────────────────────
+
+  async importCamt(ctx: CatalogContext, statementId: string, dto: ImportCamtDto) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const s = await this.statementRow(conn, scope, statementId);
+    if (s.state !== 'open') throw new BadRequestException('This statement is confirmed; reopen it first');
+    const result = parseCamt053(dto.xml);
+    const lines = camtToLines(result);
+    if (!lines.length) throw new BadRequestException('No entries found in the CAMT.053 file');
+    const existing = await this.existingKeys(conn, statementId);
+    let added = 0;
+    for (const l of lines) {
+      if (existing.has(l.import_key)) continue;
+      await conn.query(
+        `INSERT INTO bank_statement_lines (statement_id, date, label, ref, partner_name, amount, import_key) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [statementId, l.date, l.label, l.ref, l.partner_name, l.amount, l.import_key],
+      );
+      added++;
+    }
+    if (dto.update_end_balance !== false && result.balance_closing != null) {
+      await conn.query(`UPDATE bank_statements SET balance_end = $2, updated_at = now() WHERE id = $1`, [statementId, result.balance_closing]);
+    }
+    return { imported: added, skipped_duplicates: lines.length - added, camt_iban: result.iban, camt_balance: result.balance_closing };
+  }
+
+  private async existingKeys(conn: Queryable, statementId: string): Promise<Set<string>> {
+    const rows: Row[] = await conn.query(
+      `SELECT import_key FROM bank_statement_lines WHERE statement_id = $1 AND import_key IS NOT NULL`,
+      [statementId],
+    );
+    return new Set(rows.map((r) => r.import_key));
+  }
+
+  // ── Reconciliation rules ────────────────────────────────────────────────────
+
+  async listReconciliationRules(ctx: CatalogContext, q: ReconciliationRulesQueryDto) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const params: unknown[] = [];
+    const where: string[] = [];
+    const f = companyFilter(scope, 'r', 1);
+    if (f) { where.push(f.sql); params.push(f.param); }
+    if (q.journal_id) { params.push(q.journal_id); where.push(`(r.journal_id = $${params.length} OR r.journal_id IS NULL)`); }
+    if (q.active === 'true') where.push('r.is_active');
+    else if (q.active === 'false') where.push('NOT r.is_active');
+    const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    return conn.query(
+      `SELECT r.*, a.code AS account_code, a.name AS account_name
+         FROM account_reconciliation_rules r JOIN account_accounts a ON a.id = r.account_id ${w}
+        ORDER BY r.sequence, r.name`,
+      params,
+    );
+  }
+
+  async createReconciliationRule(ctx: CatalogContext, dto: CreateReconciliationRuleDto) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const [r] = await conn.query(
+      `INSERT INTO account_reconciliation_rules (name, journal_id, match_label, match_ref, match_partner, match_amount_min, match_amount_max, account_id, label, is_write_off, company_id, branch_id, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
+      [dto.name.trim(), dto.journal_id ?? null, dto.match_label ?? null, dto.match_ref ?? null, dto.match_partner ?? null,
+        dto.match_amount_min ?? null, dto.match_amount_max ?? null, dto.account_id, dto.label ?? 'Auto-reconciled',
+        dto.is_write_off ?? true, scope.ownCompanyId ?? null, defaultRecordBranch(scope) ?? null, ctx.user?.sub ?? null],
+    );
+    return r;
+  }
+
+  async updateReconciliationRule(ctx: CatalogContext, id: string, dto: UpdateReconciliationRuleDto) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const [r] = await conn.query(`SELECT * FROM account_reconciliation_rules WHERE id = $1`, [id]);
+    if (!r || !isVisible(scope, r.company_id, r.branch_id)) throw new NotFoundException('That reconciliation rule was not found');
+    const [u] = await conn.query(
+      `UPDATE account_reconciliation_rules SET
+         name = COALESCE($2, name), journal_id = CASE WHEN $3::boolean THEN $4::uuid ELSE journal_id END,
+         match_label = CASE WHEN $5::boolean THEN $6 ELSE match_label END,
+         match_ref = CASE WHEN $7::boolean THEN $8 ELSE match_ref END,
+         match_partner = CASE WHEN $9::boolean THEN $10 ELSE match_partner END,
+         match_amount_min = CASE WHEN $11::boolean THEN $12::numeric ELSE match_amount_min END,
+         match_amount_max = CASE WHEN $13::boolean THEN $14::numeric ELSE match_amount_max END,
+         account_id = COALESCE($15, account_id), label = COALESCE($16, label),
+         is_write_off = COALESCE($17, is_write_off), is_active = COALESCE($18, is_active), updated_at = now()
+       WHERE id = $1 RETURNING *`,
+      [id, dto.name?.trim() ?? null,
+        dto.journal_id !== undefined, dto.journal_id ?? null,
+        dto.match_label !== undefined, dto.match_label ?? null,
+        dto.match_ref !== undefined, dto.match_ref ?? null,
+        dto.match_partner !== undefined, dto.match_partner ?? null,
+        dto.match_amount_min !== undefined, dto.match_amount_min ?? null,
+        dto.match_amount_max !== undefined, dto.match_amount_max ?? null,
+        dto.account_id ?? null, dto.label ?? null,
+        dto.is_write_off ?? null, dto.is_active ?? null],
+    );
+    return u;
+  }
+
+  async deleteReconciliationRule(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const [r] = await conn.query(`SELECT * FROM account_reconciliation_rules WHERE id = $1`, [id]);
+    if (!r || !isVisible(scope, r.company_id, r.branch_id)) throw new NotFoundException('That reconciliation rule was not found');
+    await conn.query(`DELETE FROM account_reconciliation_rules WHERE id = $1`, [id]);
+    return { deleted: true };
   }
 }

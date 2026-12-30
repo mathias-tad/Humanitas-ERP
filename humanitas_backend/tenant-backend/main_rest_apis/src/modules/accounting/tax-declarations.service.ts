@@ -12,7 +12,7 @@ import {
 } from './tax-declarations.rules';
 
 type Row = Record<string, any>;
-export type DeclarationKind = 'vat' | 'withholding';
+export type DeclarationKind = 'vat' | 'withholding' | 'tot' | 'excise' | 'profit_tax';
 const today = () => new Date().toISOString().slice(0, 10);
 const num = (v: unknown) => Number(fromCents(cents(v as number)));
 const ZERO_RATED_SQL = `ARRAY[${ZERO_RATED_TYPES.map((t) => `'${t}'`).join(', ')}]::text[]`;
@@ -43,6 +43,18 @@ export class TaxDeclarationsService {
     private readonly accounting: AccountingService,
     private readonly ledger: LedgerService,
   ) {}
+
+  private async computeForKind(kind: DeclarationKind, conn: Queryable, scope: CompanyScope, company: string | null, from: string, to: string, saved: Row | null,
+    override?: { adjustments?: unknown; credit_brought_forward?: number | null }) {
+    switch (kind) {
+      case 'vat': return this.computeVat(conn, scope, company, from, to, saved, override as Parameters<typeof this.computeVat>[6]);
+      case 'withholding': return this.computeWithholding(conn, scope, company, from, to);
+      case 'tot': return this.computeTot(conn, scope, company, from, to);
+      case 'excise': return this.computeExcise(conn, scope, company, from, to);
+      case 'profit_tax': return this.computeProfitTax(conn, scope, company, from, to);
+      default: throw new BadRequestException(`Unsupported declaration kind: ${kind}`);
+    }
+  }
 
   /** The company a return is for (a return is per TIN): the switcher's, else the user's, else the default company. */
   private async companyOf(conn: Queryable, scope: CompanyScope): Promise<string | null> {
@@ -238,6 +250,110 @@ export class TaxDeclarationsService {
     return { ...r, warnings };
   }
 
+  // ── TOT (Turnover Tax — 2% on gross revenue for small taxpayers) ──────────────
+
+  async tot(ctx: CatalogContext, q: { from?: string; to?: string }) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const { from, to } = this.period(q.from, q.to);
+    const company = await this.companyOf(conn, scope);
+    const saved = await this.saved(conn, 'tot', company, from, to);
+    const company_name = await this.companyName(conn, company);
+    if (saved?.state === 'filed') return { from, to, company_id: company, company_name, declaration: this.public(saved), ...saved.figures, filed: true };
+    return { from, to, company_id: company, company_name, declaration: saved ? this.public(saved) : null, ...(await this.computeTot(conn, scope, company, from, to)), filed: false };
+  }
+
+  private async computeTot(conn: Queryable, scope: CompanyScope, company: string | null, from: string, to: string) {
+    const f = this.docFilter(scope, company, 'je', 3);
+    const [r] = await conn.query(
+      `SELECT COALESCE(SUM(ji.credit - ji.debit), 0) AS gross_revenue
+         FROM journal_items ji JOIN journal_entries je ON je.id = ji.entry_id
+         JOIN account_accounts a ON a.id = ji.account_id
+        WHERE je.state = 'posted' AND je.entry_date BETWEEN $1::date AND $2::date
+          AND a.type IN ('income', 'other_income') ${f.sql}`,
+      [from, to, ...f.params],
+    );
+    const gross_revenue = num(r.gross_revenue);
+    const rate = 0.02;
+    const tax_due = Math.round(gross_revenue * rate * 100) / 100;
+    return { totals: { gross_revenue, rate, tax_due, payable: tax_due }, warnings: [] as string[] };
+  }
+
+  // ── Excise tax ──────────────────────────────────────────────────────────────
+
+  async excise(ctx: CatalogContext, q: { from?: string; to?: string }) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const { from, to } = this.period(q.from, q.to);
+    const company = await this.companyOf(conn, scope);
+    const saved = await this.saved(conn, 'excise', company, from, to);
+    const company_name = await this.companyName(conn, company);
+    if (saved?.state === 'filed') return { from, to, company_id: company, company_name, declaration: this.public(saved), ...saved.figures, filed: true };
+    return { from, to, company_id: company, company_name, declaration: saved ? this.public(saved) : null, ...(await this.computeExcise(conn, scope, company, from, to)), filed: false };
+  }
+
+  private async computeExcise(conn: Queryable, scope: CompanyScope, company: string | null, from: string, to: string) {
+    const f = this.docFilter(scope, company, 'i', 3);
+    const rows: Row[] = await conn.query(
+      `SELECT COALESCE(l.excise_rate, 0) AS excise_rate,
+              SUM(l.pre_tax_value) AS base,
+              SUM(COALESCE(l.excise_amount, 0)) AS excise_amount,
+              COUNT(DISTINCT i.id)::int AS documents
+         FROM invoices i JOIN invoice_lines l ON l.invoice_id = i.id AND l.display_type IS NULL
+        WHERE i.state = 'posted' AND i.invoice_date BETWEEN $1::date AND $2::date
+          AND COALESCE(l.excise_rate, 0) > 0 ${f.sql}
+        GROUP BY 1`,
+      [from, to, ...f.params],
+    );
+    const lines = rows.map((r) => ({
+      excise_rate: Number(r.excise_rate),
+      base: num(r.base),
+      excise_amount: num(r.excise_amount),
+      documents: r.documents,
+    }));
+    const totals = {
+      excise_base: lines.reduce((s, l) => s + l.base, 0),
+      excise_amount: lines.reduce((s, l) => s + l.excise_amount, 0),
+      payable: lines.reduce((s, l) => s + l.excise_amount, 0),
+    };
+    return { lines, totals, warnings: [] as string[] };
+  }
+
+  // ── Annual profit tax (30% corporate rate) ──────────────────────────────────
+
+  async profitTax(ctx: CatalogContext, q: { from?: string; to?: string }) {
+    const { conn, scope } = await this.accounting.open(ctx);
+    const { from, to } = this.period(q.from, q.to);
+    const company = await this.companyOf(conn, scope);
+    const saved = await this.saved(conn, 'profit_tax', company, from, to);
+    const company_name = await this.companyName(conn, company);
+    if (saved?.state === 'filed') return { from, to, company_id: company, company_name, declaration: this.public(saved), ...saved.figures, filed: true };
+    return { from, to, company_id: company, company_name, declaration: saved ? this.public(saved) : null, ...(await this.computeProfitTax(conn, scope, company, from, to)), filed: false };
+  }
+
+  private async computeProfitTax(conn: Queryable, scope: CompanyScope, company: string | null, from: string, to: string) {
+    const f = this.docFilter(scope, company, 'je', 3);
+    const rows: Row[] = await conn.query(
+      `SELECT a.type,
+              COALESCE(SUM(ji.debit - ji.credit), 0) AS net
+         FROM journal_items ji JOIN journal_entries je ON je.id = ji.entry_id
+         JOIN account_accounts a ON a.id = ji.account_id
+        WHERE je.state = 'posted' AND je.entry_date BETWEEN $1::date AND $2::date
+          AND a.type IN ('income', 'other_income', 'cost_of_revenue', 'expense', 'other_expense') ${f.sql}
+        GROUP BY a.type`,
+      [from, to, ...f.params],
+    );
+    let revenue = 0;
+    let expenses = 0;
+    for (const r of rows) {
+      const n = num(r.net);
+      if (r.type === 'income' || r.type === 'other_income') revenue += -n;
+      else expenses += n;
+    }
+    const taxable_profit = Math.max(revenue - expenses, 0);
+    const rate = 0.30;
+    const tax_due = Math.round(taxable_profit * rate * 100) / 100;
+    return { totals: { revenue, expenses, taxable_profit, rate, tax_due, payable: tax_due }, warnings: [] as string[] };
+  }
+
   // ── Documents behind a line ──────────────────────────────────────────────────────
 
   async documents(ctx: CatalogContext, q: { key: string; from?: string; to?: string }) {
@@ -308,11 +424,30 @@ export class TaxDeclarationsService {
       rows.push(['Result', 'Credits', '', fromCents(cents(r.totals.credits)), '']);
       rows.push(['Result', 'VAT payable', '', fromCents(cents(r.totals.payable)), '']);
       rows.push(['Result', 'Credit carried forward', '', fromCents(cents(r.totals.credit_carried_forward)), '']);
-    } else {
+    } else if (q.kind === 'withholding') {
       const r = await this.withholding(ctx, q);
       rows.push(['Certificate', 'Date', 'Vendor', 'Vendor TIN', 'Type', 'Rate %', 'Value before tax', 'Withheld']);
       for (const c of r.certificates ?? []) rows.push([c.certificate_number, c.certificate_date, c.vendor_name, c.vendor_tin, c.withhold_type, c.withhold_rate ?? '', fromCents(cents(c.pre_tax_amount)), fromCents(cents(c.withholding_amount))]);
       rows.push(['Total', '', '', '', '', '', fromCents(cents(r.totals.base)), fromCents(cents(r.totals.withheld))]);
+    } else if (q.kind === 'tot') {
+      const r = await this.tot(ctx, q);
+      rows.push(['Metric', 'Amount']);
+      rows.push(['Gross revenue', fromCents(cents(r.totals.gross_revenue))]);
+      rows.push(['Rate', `${(r.totals.rate * 100).toFixed(0)}%`]);
+      rows.push(['TOT payable', fromCents(cents(r.totals.tax_due))]);
+    } else if (q.kind === 'excise') {
+      const r = await this.excise(ctx, q);
+      rows.push(['Excise rate %', 'Base', 'Excise amount', 'Documents']);
+      for (const l of r.lines ?? []) rows.push([l.excise_rate, fromCents(cents(l.base)), fromCents(cents(l.excise_amount)), l.documents]);
+      rows.push(['Total', fromCents(cents(r.totals.excise_base)), fromCents(cents(r.totals.excise_amount)), '']);
+    } else if (q.kind === 'profit_tax') {
+      const r = await this.profitTax(ctx, q);
+      rows.push(['Metric', 'Amount']);
+      rows.push(['Revenue', fromCents(cents(r.totals.revenue))]);
+      rows.push(['Expenses', fromCents(cents(r.totals.expenses))]);
+      rows.push(['Taxable profit', fromCents(cents(r.totals.taxable_profit))]);
+      rows.push(['Rate', `${(r.totals.rate * 100).toFixed(0)}%`]);
+      rows.push(['Profit tax payable', fromCents(cents(r.totals.tax_due))]);
     }
     return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   }
@@ -361,12 +496,10 @@ export class TaxDeclarationsService {
     return conn.transaction(async (m) => {
       const existing = await this.saved(m, dto.kind, company, from, to);
       if (existing?.state === 'filed') throw new ConflictException('This return is filed: set it back to draft to change it');
-      const figures = dto.kind === 'vat'
-        ? await this.computeVat(m, scope, company, from, to, existing, { adjustments: dto.adjustments, credit_brought_forward: dto.credit_brought_forward })
-        : await this.computeWithholding(m, scope, company, from, to);
-      const payable = dto.kind === 'vat' ? (figures as Row).totals.payable : (figures as Row).totals.payable;
+      const figures = await this.computeForKind(dto.kind, m, scope, company, from, to, existing, { adjustments: dto.adjustments, credit_brought_forward: dto.credit_brought_forward });
+      const payable = (figures as Row).totals.payable;
       const carried = dto.kind === 'vat' ? (figures as Row).totals.credit_carried_forward : 0;
-      const bf = dto.kind === 'vat' ? (figures as Row).credits.find((c: Row) => c.key === 'credit_brought_forward')?.tax ?? 0 : 0;
+      const bf = dto.kind === 'vat' ? (figures as Row).credits?.find((c: Row) => c.key === 'credit_brought_forward')?.tax ?? 0 : 0;
       const values = [
         dto.period_label ?? existing?.period_label ?? null, JSON.stringify(dto.kind === 'vat' ? (figures as Row).adjustments : {}), bf,
         JSON.stringify(figures), payable, carried, dto.reference ?? existing?.reference ?? null, dto.notes ?? existing?.notes ?? null,
@@ -410,9 +543,7 @@ export class TaxDeclarationsService {
         [d.kind, d.company_id, d.period_to],
       );
       if (later.length && d.kind === 'vat') throw new BadRequestException('A later VAT return is filed: set it back to draft first (its brought-forward credit comes from this one)');
-      const figures: Row = d.kind === 'vat'
-        ? await this.computeVat(m, scope, d.company_id, d.period_from, d.period_to, d)
-        : await this.computeWithholding(m, scope, d.company_id, d.period_from, d.period_to);
+      const figures: Row = await this.computeForKind(d.kind, m, scope, d.company_id, d.period_from, d.period_to, d);
       let entryId: string | null = null;
       if (d.kind === 'vat' && dto.settle) {
         const moves = await this.ledgerMovements(m, d.company_id, d.period_from, d.period_to);

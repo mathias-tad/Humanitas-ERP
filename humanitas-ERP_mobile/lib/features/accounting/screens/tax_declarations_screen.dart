@@ -19,7 +19,17 @@ class TaxTab extends ConsumerStatefulWidget {
 
 class _TaxTabState extends ConsumerState<TaxTab> {
   ({int year, int month})? _month;
-  bool _vat = true;
+  String _kind = 'vat';
+
+  void _invalidateCurrent(({String from, String to}) key) {
+    switch (_kind) {
+      case 'vat': ref.invalidate(vatReturnProvider(key));
+      case 'wht': ref.invalidate(withholdingReturnProvider(key));
+      case 'tot': ref.invalidate(totReturnProvider(key));
+      case 'excise': ref.invalidate(exciseReturnProvider(key));
+      case 'profit': ref.invalidate(profitTaxReturnProvider(key));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,13 +38,7 @@ class _TaxTabState extends ConsumerState<TaxTab> {
     final period = taxPeriod(cal, month.year, month.month);
     final key = (from: period.from, to: period.to);
     return RefreshIndicator(
-      onRefresh: () async {
-        if (_vat) {
-          ref.invalidate(vatReturnProvider(key));
-        } else {
-          ref.invalidate(withholdingReturnProvider(key));
-        }
-      },
+      onRefresh: () async => _invalidateCurrent(key),
       child: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -61,26 +65,48 @@ class _TaxTabState extends ConsumerState<TaxTab> {
             ],
           ),
           const SizedBox(height: 8),
-          SegmentedButton<bool>(
+          SegmentedButton<String>(
+            showSelectedIcon: false,
             segments: const [
-              ButtonSegment(value: true, label: Text('VAT'), icon: Icon(Icons.percent)),
-              ButtonSegment(value: false, label: Text('Withholding'), icon: Icon(Icons.receipt_long_outlined)),
+              ButtonSegment(value: 'vat', label: Text('VAT', style: TextStyle(fontSize: 11))),
+              ButtonSegment(value: 'wht', label: Text('WHT', style: TextStyle(fontSize: 11))),
+              ButtonSegment(value: 'tot', label: Text('TOT', style: TextStyle(fontSize: 11))),
+              ButtonSegment(value: 'excise', label: Text('Excise', style: TextStyle(fontSize: 11))),
+              ButtonSegment(value: 'profit', label: Text('Profit', style: TextStyle(fontSize: 11))),
             ],
-            selected: {_vat},
-            onSelectionChanged: (s) => setState(() => _vat = s.first),
+            selected: {_kind},
+            onSelectionChanged: (s) => setState(() => _kind = s.first),
           ),
           const SizedBox(height: 12),
-          if (_vat)
+          if (_kind == 'vat')
             ref.watch(vatReturnProvider(key)).when(
                   loading: () => const _Loading(),
                   error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(vatReturnProvider(key))),
                   data: (r) => _VatView(r: r, period: period),
                 )
-          else
+          else if (_kind == 'wht')
             ref.watch(withholdingReturnProvider(key)).when(
                   loading: () => const _Loading(),
                   error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(withholdingReturnProvider(key))),
                   data: (w) => _WithholdingView(w: w),
+                )
+          else if (_kind == 'tot')
+            ref.watch(totReturnProvider(key)).when(
+                  loading: () => const _Loading(),
+                  error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(totReturnProvider(key))),
+                  data: (t) => _TotView(t: t),
+                )
+          else if (_kind == 'excise')
+            ref.watch(exciseReturnProvider(key)).when(
+                  loading: () => const _Loading(),
+                  error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(exciseReturnProvider(key))),
+                  data: (x) => _ExciseViewWidget(x: x),
+                )
+          else
+            ref.watch(profitTaxReturnProvider(key)).when(
+                  loading: () => const _Loading(),
+                  error: (e, _) => ProductsErrorView(error: e, onRetry: () => ref.invalidate(profitTaxReturnProvider(key))),
+                  data: (p) => _ProfitTaxViewWidget(p: p),
                 ),
         ],
       ),
@@ -324,6 +350,107 @@ class _WithholdingView extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+        ],
+      );
+}
+
+class _TotView extends StatelessWidget {
+  final TotView t;
+  const _TotView({required this.t});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Status(company: t.companyName, declaration: null, filed: t.filed),
+          _Result(label: 'TOT payable', value: t.payable, color: AppColors.primary),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(children: [
+                _Figure('Gross revenue', t.grossRevenue),
+                _Figure('TOT rate', t.rate),
+                _Figure('Tax due', t.taxDue),
+              ]),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: Text('Filing is done on the web: Accounting -> Tax Declarations -> TOT.', textAlign: TextAlign.center),
+          ),
+        ],
+      );
+}
+
+class _ExciseViewWidget extends StatelessWidget {
+  final ExciseView x;
+  const _ExciseViewWidget({required this.x});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Status(company: x.companyName, declaration: null, filed: x.filed),
+          _Result(label: 'Excise payable', value: x.payable, color: AppColors.primary),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(children: [
+                _Figure('Excise base', x.exciseBase),
+                _Figure('Excise amount', x.exciseAmount),
+              ]),
+            ),
+          ),
+          if (x.lines.isNotEmpty)
+            Card(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('Excise lines', style: TextStyle(fontWeight: FontWeight.w700))),
+                  for (final l in x.lines)
+                    ListTile(
+                      dense: true,
+                      title: Text('Rate ${l.exciseRate}%'),
+                      subtitle: Text('Base ${formatEtb(l.base)} \u00b7 ${l.documents} doc(s)'),
+                      trailing: Text(formatEtb(l.exciseAmount), style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                ],
+              ),
+            ),
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: Text('Filing is done on the web: Accounting -> Tax Declarations -> Excise.', textAlign: TextAlign.center),
+          ),
+        ],
+      );
+}
+
+class _ProfitTaxViewWidget extends StatelessWidget {
+  final ProfitTaxView p;
+  const _ProfitTaxViewWidget({required this.p});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Status(company: p.companyName, declaration: null, filed: p.filed),
+          _Result(label: 'Profit tax payable', value: p.payable, color: AppColors.primary),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(children: [
+                _Figure('Revenue', p.revenue),
+                _Figure('Expenses', p.expenses),
+                _Figure('Taxable profit', p.taxableProfit),
+                _Figure('Tax rate', p.rate),
+                _Figure('Tax due', p.taxDue),
+              ]),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: Text('Filing is done on the web: Accounting -> Tax Declarations -> Profit Tax.', textAlign: TextAlign.center),
           ),
         ],
       );

@@ -9,6 +9,7 @@ import '../../../core/widgets/dual_date_picker.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/accounting_models.dart';
 import '../providers/accounting_providers.dart';
+import 'accounting_more_screen.dart';
 import 'bank_reconciliation_screen.dart';
 import 'fixed_assets_screen.dart';
 import 'receivables_screen.dart';
@@ -40,7 +41,7 @@ class _AccountingScreenState extends ConsumerState<AccountingScreen> {
     final canReports = auth.hasPermission('view_accounting_reports');
 
     return DefaultTabController(
-      length: canReports ? 8 : 5,
+      length: canReports ? 9 : 6,
       initialIndex: _tab,
       child: Scaffold(
         appBar: AppBar(
@@ -57,6 +58,7 @@ class _AccountingScreenState extends ConsumerState<AccountingScreen> {
               if (canReports) const Tab(text: 'Reports'),
               if (canReports) const Tab(text: 'Tax'),
               const Tab(text: 'Settings'),
+              const Tab(text: 'More'),
             ],
           ),
         ),
@@ -70,6 +72,7 @@ class _AccountingScreenState extends ConsumerState<AccountingScreen> {
             if (canReports) const _ReportsTab(),
             if (canReports) const TaxTab(),
             const _SettingsTab(),
+            const MoreTab(),
           ],
         ),
       ),

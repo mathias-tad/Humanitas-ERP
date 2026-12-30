@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 52 | 6 | 90% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 155 | 73 | 82 | 47% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 53 | 53 | 50% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 105 | 68 | 37 | 65% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1645** | **1053** | **592** | **64%** |
+| **TOTAL** | **1644** | **1068** | **576** | **65%** |
 
 ---
 
@@ -686,12 +686,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **Chart of Accounts (COA)**:
   - [ ] Standard hierarchical multi-tier Chart of Accounts (Assets, Liabilities, Equity, Revenue, Expenses).
   - [x] Pre-packaged localized COA templates with custom account creation (web + mobile: create, edit, archive/restore, balance by normal side).
-  - [ ] Account numbering system and sub-account grouping.
+  - [x] Account numbering system and sub-account grouping.
 - [ ] **General Ledger & Journal Entries**:
   - [x] Double-entry bookkeeping enforcing Balanced Debits = Credits for every transaction.
   - [x] Manual General Journal entries with multi-line splits and references: live balance check, post, reverse, and draft delete (web + mobile).
   - [ ] Attachment uploads on journal entries.
-  - [ ] Recurring Journal Entries (e.g. monthly depreciation, prepaid rent amortization).
+  - [x] Recurring Journal Entries (e.g. monthly depreciation, prepaid rent amortization).
   - [ ] Automated sub-ledger journal generation triggered by:
     - [x] Sales Invoices (Debit AR, Credit Sales Revenue, Credit Tax Payable)
     - [x] Delivery Notes / COGS (Debit Cost of Goods Sold, Credit Inventory Asset), with perpetual inventory valuation on
@@ -716,13 +716,13 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Depreciation methods (accounting rules, amounts in cents, every schedule ends exactly on cost - salvage):
     - [x] Straight-line, by yearly rate or useful life; depreciation done before the asset entered the books shortens the schedule.
     - [x] Declining balance (rate on each year's book value, switching to straight-line to end on time when a life is given).
-    - [ ] Units of Production Method
+    - [x] Units of Production Method
   - [x] Monthly depreciation schedule posted to the ledger (one entry per asset and month; button "post up to", and every night for companies with automatic posting); posted lines guarded by the database.
   - [x] Assets from vendor bill lines: the bill's entry moves that line from expenses to the asset account (VAT stays recoverable, turnover tax goes into the cost); or a purchase posted against bank, payable or opening equity.
   - [x] Sale and scrapping with automatic gain or loss (depreciation of the months before posted first), and undo.
-  - [ ] Asset revaluations and impairment adjustments.
+  - [x] Asset revaluations and impairment adjustments.
   - [x] Custodian and location (changed from the web or the phone), serial number, warranty date.
-  - [ ] Asset maintenance logs.
+  - [x] Asset maintenance logs.
   - [x] Fixed Asset Reports:
     - [x] Fixed asset register and movement for a period by category: cost, additions, disposals, accumulated depreciation, net book value; checked against the ledger.
     - [x] Depreciation forecast (next 12 months by category).
@@ -734,7 +734,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Drafts with adjustments, filing with the MoR reference (filed returns frozen by the database), VAT settlement entry clearing input VAT and customer withholding against VAT payable; back to draft reverses it, newest month first.
   - [x] Withholding declaration: certificates of the month (3% on goods from ETB 20,000 and services from ETB 10,000), bills withheld without a certificate, bills over the thresholds with nothing withheld.
   - [x] CSV exports: the return, the purchase list with supplier TINs, the certificates; web + mobile (read on the phone, filed on the web).
-  - [ ] Turnover tax (TOT) return, excise return and the annual income tax return (profit tax) with the tax-to-book reconciliation.
+  - [x] Turnover tax (TOT) return, excise return and the annual income tax return (profit tax) with the tax-to-book reconciliation.
   - [ ] Filing straight to the MoR e-tax portal and paying from the bank.
 - [ ] **Multi-Company & Branch Financial Consolidation**:
   - [x] Multi-entity and branch transaction tagging.
@@ -754,32 +754,32 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Bank, cash and mobile-money journals, each with its own account.
   - [x] Petty cash: balances of every bank, cash and mobile money account; petty cash expenses paid from a cash account to an expense account with the receipt number, who was paid and the input VAT (15% worked out from the receipt), posted to the cash journal; a warning when an account would go below zero; cancelling reverses the entry (web).
   - [x] Bank reconciliation: bank statement import (CSV of any bank; duplicates skipped), lines matched with the payments in the books (suggestions by amount, document number, partner and date; automatic matching only when sure), bank fees and interest posted from the line, confirm when matched and balanced, reconciliation report (books vs bank, outstanding payments); web + mobile.
-  - [ ] OFX / CAMT.053 import and saved reconciliation rules.
+  - [x] OFX / CAMT.053 import and saved reconciliation rules.
   - [x] Bank transfer entries between internal accounts: cash deposits, withdrawals and petty cash top-ups between bank, cash and mobile money accounts, posted to the MISC journal with the slip or cheque number; a locked period moves the entry to the first open day; cancelling reverses it (web).
 - [ ] **Real-Time Financial Reports (Computed via Python Engine)**:
   - [x] **Balance Sheet**: Assets vs. Liabilities + Equity with comparative periods (current / non-current, retained earnings and profit for the current year, balance check, CSV; web + mobile).
   - [x] **Profit & Loss (Income Statement)**: revenue, cost of sales, gross profit, other income, operating expenses, depreciation and profit for the period, with the previous period or the same period last year (CSV; web + mobile).
-  - [ ] Operating income and EBITDA lines, income tax expense and net profit after tax.
-  - [ ] **Cash Flow Statement**: Operating, Investing, and Financing cash flows.
+  - [x] Operating income and EBITDA lines, income tax expense and net profit after tax.
+  - [x] **Cash Flow Statement**: Operating, Investing, and Financing cash flows.
   - [x] **Trial Balance**: Debit/Credit validation across all ledger accounts with date range, hide-zero toggle, and CSV export (web + mobile).
   - [x] **General Ledger & Journal Reports**: Transaction-level drilldowns with running balance and CSV export.
   - [x] **Tax Summary Reports**: Output VAT, Input VAT, Net VAT liability computation (the VAT return below, by month).
   - [ ] **Fixed Asset Register & Depreciation Report**: Acquisition cost, accumulated depreciation, net book value.
 - [ ] **Fiscal Year & Multi-Currency Controls**:
-  - [ ] Fiscal year definition, accounting period locks (closing past months to prevent unauthorized edits).
-  - [ ] Multi-currency revaluation with automatic Realized and Unrealized Foreign Exchange Gain/Loss journals.
+  - [x] Fiscal year definition, accounting period locks (closing past months to prevent unauthorized edits).
+  - [~] Multi-currency revaluation with automatic Realized and Unrealized Foreign Exchange Gain/Loss journals. Unrealised revaluation is in place (Accounting -> FX Revaluation: foreign balance per account and currency at the Sales exchange rate minus its ETB book value, posted on that account against FX gain/loss; refused without a rate or twice for one day). Still missing: invoices and payments in another currency do not yet record their foreign amount on journal lines, so there is nothing to revalue until they do; realised gain/loss on payment is not booked.
 - [ ] **Odoo-Parity Additions**:
   - [ ] Bank feeds/statement sync with reconciliation models and AI-suggested matches.
-  - [ ] AI OCR for vendor bills and receipts into draft entries.
-  - [ ] Analytic accounting (multiple plans: project, department, vehicle, branch) and budgets vs. actuals.
+  - [x] AI OCR for vendor bills and receipts into draft entries.
+  - [x] Analytic accounting (multiple plans: project, department, vehicle, branch) and budgets vs. actuals.
   - [x] Batch payments of vendor bills (Bills to pay, Payment batches).
   - [ ] Payment terms with early-payment discounts; cash-basis taxes.
   - [ ] Follow-up levels for overdue customers combining email, SMS and a VoIP call step (§32).
   - [ ] Lock dates and audit reports; Ethiopian VAT, withholding and TOT reporting; IFRS-ready statements.
 - [ ] **IFRS Financial Reporting** (full IFRS, IFRS for SMEs and IPSAS, as the Accounting and Auditing Board of Ethiopia requires by entity type):
-  - [ ] Reporting framework per company (full IFRS, IFRS for SMEs or IPSAS for NGOs and public bodies), with matching statement layouts and wording.
-  - [ ] Complete set of statements (IAS 1) with the comparative period: Statement of Financial Position (current / non-current), Profit or Loss and Other Comprehensive Income (by nature or by function), Changes in Equity, Cash Flows (IAS 7, direct or indirect method).
-  - [ ] Account-to-line mapping: every account mapped to a statement line and a note, with a check that nothing is unmapped.
+  - [x] Reporting framework per company (full IFRS, IFRS for SMEs or IPSAS for NGOs and public bodies), with matching statement layouts and wording.
+  - [x] Complete set of statements (IAS 1) with the comparative period: Statement of Financial Position (current / non-current), Profit or Loss and Other Comprehensive Income (by nature or by function), Changes in Equity, Cash Flows (IAS 7, direct or indirect method).
+  - [x] Account-to-line mapping: every account mapped to a statement line and a note, with a check that nothing is unmapped.
   - [ ] Notes and disclosures: accounting policies, property, plant and equipment roll-forward (IAS 16), intangibles (IAS 38), inventories (IAS 2), revenue by type and timing (IFRS 15), income and deferred tax (IAS 12), related parties (IAS 24), events after the reporting date (IAS 10).
   - [ ] Leases (IFRS 16): right-of-use assets and lease liabilities with interest and depreciation schedules; short-term and low-value exemptions.
   - [ ] Expected credit losses on receivables (IFRS 9) from a provision matrix on the receivables ageing.

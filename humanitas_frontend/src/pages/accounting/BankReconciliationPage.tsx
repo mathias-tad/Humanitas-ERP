@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Landmark, Loader2, Plus, Wallet } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Edit2, Landmark, Loader2, Plus, Settings2, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -9,11 +9,16 @@ import { DateInput } from '@/components/ui/date-input';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
-import { formatEtb } from '@/hooks/useAccounting';
+import {
+  formatEtb, useReconciliationRules, useCreateReconciliationRule, useUpdateReconciliationRule, useDeleteReconciliationRule,
+  useAccountingAccounts, type ReconciliationRule,
+} from '@/hooks/useAccounting';
 import { useBankJournals, useBankReport, useBankStatements, useCreateBankStatement, type BankJournal } from '@/hooks/useBankReconciliation';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -96,6 +101,7 @@ export default function BankReconciliationPage() {
             <TabsList>
               <TabsTrigger value="statements">Statements</TabsTrigger>
               <TabsTrigger value="report">Reconciliation report</TabsTrigger>
+              <TabsTrigger value="rules"><Settings2 className="mr-1 h-3.5 w-3.5" /> Rules</TabsTrigger>
             </TabsList>
             {canReconcile && (
               <Button onClick={() => { setForm({ date: todayIso(), name: '', balance_end: '' }); setNewOpen(true); }}>
@@ -185,6 +191,10 @@ export default function BankReconciliationPage() {
               </>
             )}
           </TabsContent>
+
+          <TabsContent value="rules" className="pt-2">
+            <ReconciliationRulesTab journalId={current?.id} canManage={canReconcile} />
+          </TabsContent>
         </Tabs>
       )}
 
@@ -223,6 +233,116 @@ function Figure({ label, value }: { label: string; value: string | null }) {
     <div className="rounded-lg border bg-card p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-1 text-lg font-bold tabular-nums">{value === null ? '—' : formatEtb(value)}</p>
+    </div>
+  );
+}
+
+function ReconciliationRulesTab({ journalId, canManage }: { journalId: string | undefined; canManage: boolean }) {
+  const rules = useReconciliationRules({ journal_id: journalId });
+  const accounts = useAccountingAccounts({ active: 'active' });
+  const createRule = useCreateReconciliationRule();
+  const updateRule = useUpdateReconciliationRule();
+  const deleteRule = useDeleteReconciliationRule();
+  const [editing, setEditing] = useState<ReconciliationRule | 'new' | null>(null);
+  const [rf, setRf] = useState({ name: '', match_label: '', match_ref: '', match_partner: '', match_amount_min: '', match_amount_max: '', account_id: '', label: '', is_write_off: false });
+
+  const openNew = () => { setRf({ name: '', match_label: '', match_ref: '', match_partner: '', match_amount_min: '', match_amount_max: '', account_id: '', label: '', is_write_off: false }); setEditing('new'); };
+  const openEdit = (r: ReconciliationRule) => { setRf({ name: r.name, match_label: r.match_label ?? '', match_ref: r.match_ref ?? '', match_partner: r.match_partner ?? '', match_amount_min: r.match_amount_min?.toString() ?? '', match_amount_max: r.match_amount_max?.toString() ?? '', account_id: r.account_id, label: r.label ?? '', is_write_off: r.is_write_off }); setEditing(r); };
+
+  const submit = async () => {
+    const body = {
+      name: rf.name.trim(), match_label: rf.match_label.trim() || undefined, match_ref: rf.match_ref.trim() || undefined,
+      match_partner: rf.match_partner.trim() || undefined, match_amount_min: rf.match_amount_min ? Number(rf.match_amount_min) : undefined,
+      match_amount_max: rf.match_amount_max ? Number(rf.match_amount_max) : undefined,
+      account_id: rf.account_id, label: rf.label.trim() || undefined, is_write_off: rf.is_write_off, journal_id: journalId,
+    };
+    try {
+      if (editing === 'new') await createRule.mutateAsync(body);
+      else if (editing) await updateRule.mutateAsync({ id: editing.id, body });
+      toast.success(editing === 'new' ? 'Rule created' : 'Rule updated');
+      setEditing(null);
+    } catch (e) { toast.error(errorMessage(e)); }
+  };
+
+  const remove = async (id: string) => {
+    try { await deleteRule.mutateAsync(id); toast.success('Rule deleted'); } catch (e) { toast.error(errorMessage(e)); }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">Rules match bank statement lines automatically and post the remainder to an account.</p>
+        {canManage && <Button size="sm" onClick={openNew}><Plus className="mr-1 h-3.5 w-3.5" /> New rule</Button>}
+      </div>
+      <div className="rounded-lg border">
+        <Table>
+          <TableHeader className="erp-table-header">
+            <TableRow>
+              <TableHead>Name</TableHead><TableHead>Match label</TableHead><TableHead>Match ref</TableHead>
+              <TableHead>Amount range</TableHead><TableHead>Post to</TableHead><TableHead className="w-20" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rules.isLoading && <TableRow><TableCell colSpan={6} className="text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></TableCell></TableRow>}
+            {!rules.isLoading && !(rules.data ?? []).length && <TableRow><TableCell colSpan={6} className="text-center text-sm text-muted-foreground">No rules yet.</TableCell></TableRow>}
+            {(rules.data ?? []).map((r) => (
+              <TableRow key={r.id} className="erp-table-row">
+                <TableCell className="font-medium">{r.name}{!r.is_active && <Badge variant="outline" className="ml-2">Inactive</Badge>}</TableCell>
+                <TableCell className="text-xs">{r.match_label ?? '—'}</TableCell>
+                <TableCell className="text-xs">{r.match_ref ?? '—'}</TableCell>
+                <TableCell className="text-xs tabular-nums">{r.match_amount_min !== null || r.match_amount_max !== null ? `${r.match_amount_min ?? '*'} – ${r.match_amount_max ?? '*'}` : '—'}</TableCell>
+                <TableCell className="text-xs">{r.account_id.slice(0, 8)}</TableCell>
+                <TableCell className="text-right">
+                  {canManage && (
+                    <div className="inline-flex gap-1">
+                      <Button variant="ghost" size="icon-sm" aria-label={`Edit rule ${r.name}`} onClick={() => openEdit(r)}><Edit2 className="h-3.5 w-3.5" /></Button>
+                      <Button variant="ghost" size="icon-sm" aria-label={`Delete rule ${r.name}`} onClick={() => remove(r.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                    </div>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{editing === 'new' ? 'New reconciliation rule' : 'Edit rule'}</DialogTitle></DialogHeader>
+          <div className="grid gap-3">
+            <div className="space-y-1.5"><Label htmlFor="rule-name">Name</Label><Input id="rule-name" value={rf.name} onChange={(e) => setRf({ ...rf, name: e.target.value })} /></div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5"><Label htmlFor="rule-label">Match label contains</Label><Input id="rule-label" value={rf.match_label} onChange={(e) => setRf({ ...rf, match_label: e.target.value })} /></div>
+              <div className="space-y-1.5"><Label htmlFor="rule-ref">Match reference contains</Label><Input id="rule-ref" value={rf.match_ref} onChange={(e) => setRf({ ...rf, match_ref: e.target.value })} /></div>
+              <div className="space-y-1.5"><Label htmlFor="rule-partner">Match partner contains</Label><Input id="rule-partner" value={rf.match_partner} onChange={(e) => setRf({ ...rf, match_partner: e.target.value })} /></div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5"><Label htmlFor="rule-min">Amount min</Label><Input id="rule-min" type="number" step="0.01" value={rf.match_amount_min} onChange={(e) => setRf({ ...rf, match_amount_min: e.target.value })} /></div>
+              <div className="space-y-1.5"><Label htmlFor="rule-max">Amount max</Label><Input id="rule-max" type="number" step="0.01" value={rf.match_amount_max} onChange={(e) => setRf({ ...rf, match_amount_max: e.target.value })} /></div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rule-account">Post to account</Label>
+              <Select value={rf.account_id} onValueChange={(v) => setRf({ ...rf, account_id: v })}>
+                <SelectTrigger id="rule-account"><SelectValue placeholder="Choose account" /></SelectTrigger>
+                <SelectContent>
+                  {(accounts.data?.data ?? []).map((a) => <SelectItem key={a.id} value={a.id}>{a.code} · {a.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5"><Label htmlFor="rule-post-label">Entry label</Label><Input id="rule-post-label" value={rf.label} onChange={(e) => setRf({ ...rf, label: e.target.value })} /></div>
+            <div className="flex items-center gap-2">
+              <Switch id="rule-wo" checked={rf.is_write_off} onCheckedChange={(v) => setRf({ ...rf, is_write_off: v === true })} />
+              <Label htmlFor="rule-wo" className="text-sm font-normal">Write-off (post the full amount, not just the remainder)</Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button disabled={!rf.name.trim() || !rf.account_id || createRule.isPending || updateRule.isPending} onClick={submit}>
+              {(createRule.isPending || updateRule.isPending) && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

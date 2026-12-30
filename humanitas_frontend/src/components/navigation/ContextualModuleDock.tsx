@@ -66,6 +66,7 @@ import {
   BarChart,
   type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent, HandCoins, Wallet, ArrowLeftRight, ScrollText, MessageSquare, FilePlus2,
   Factory, Hammer, Trash2, Undo2, Globe,
+  RotateCw, FileSearch, Target, ScanLine,
 } from "lucide-react";
 
 export interface NavItem {
@@ -394,6 +395,10 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Cash & Transfers", url: "/accounting/cash", icon: ArrowLeftRight, permissions: ["view_accounting"] },
         { title: "Bills to Pay", url: "/invoicing/bills-to-pay", icon: Wallet, permissions: ["view_vendor_bills"], module: "invoicing" },
         { title: "Fixed Assets", url: "/accounting/assets", icon: Building2, permissions: ["view_accounting"] },
+        { title: "Recurring Entries", url: "/accounting/recurring", icon: RotateCw, permissions: ["manage_recurring_entries"] },
+        { title: "Fiscal Periods", url: "/accounting/fiscal-periods", icon: Calendar, permissions: ["manage_fiscal_periods"] },
+        { title: "Audit Log", url: "/accounting/audit-log", icon: FileSearch, permissions: ["view_accounting_audit_log"] },
+        { title: "Payment Terms", url: "/accounting/payment-terms", icon: Clock, permissions: ["manage_payment_terms"] },
       ],
     },
     {
@@ -404,6 +409,11 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Tax Declarations", url: "/accounting/tax-declarations", icon: Percent, permissions: ["view_accounting_reports"] },
         { title: "E-invoicing Log", url: "/accounting/e-invoicing-log", icon: ScrollText, permissions: ["view_einvoicing_audit"], module: "einvoicing" },
         { title: "E-invoice Register & X/Z", url: "/accounting/e-invoice-register", icon: FileSpreadsheet, permissions: ["view_einvoice_reports"], module: "einvoicing" },
+        { title: "Analytics", url: "/accounting/analytics", icon: PieChart, permissions: ["manage_analytic_accounting"] },
+        { title: "Budgets", url: "/accounting/budgets", icon: Target, permissions: ["manage_accounting_budgets"] },
+        { title: "IFRS Reporting", url: "/accounting/ifrs", icon: FileSpreadsheet, permissions: ["view_accounting_reports"] },
+        { title: "FX Revaluation", url: "/accounting/fx-revaluation", icon: ArrowLeftRight, permissions: ["run_fx_revaluation"] },
+        { title: "AI OCR Scans", url: "/accounting/ocr", icon: ScanLine, permissions: ["view_ocr_scans"] },
         { title: "E-invoicing Settings (MoR)", url: "/settings/e-invoicing", icon: Shield, permissions: ["view_einvoicing"], module: "einvoicing" },
         { title: "Accounting Settings", url: "/accounting/settings", icon: Settings, permissions: ["view_accounting"] },
       ],

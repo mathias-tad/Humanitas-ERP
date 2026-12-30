@@ -20,6 +20,8 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ hasPermission: () =>
 vi.mock('@/hooks/useAccounting', () => ({
   formatEtb: (v: string | number | null, withCurrency = true) => `${Number(v ?? 0).toFixed(2)}${withCurrency ? ' ETB' : ''}`,
   useAccountingAccounts: () => ({ data: { data: [] } }),
+  useImportOfx: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+  useImportCamt: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('@/hooks/useBankReconciliation', () => ({
   useBankStatement: () => ({ data: statement, isLoading: false, isError: false }),
