@@ -265,3 +265,49 @@ export class UpdateEimsSystemDto {
   @IsOptional() @IsBoolean()
   is_active?: boolean;
 }
+
+/** A branch's own e-invoicing details; an empty value (or null) means the company's. */
+export class EimsBranchSettingsDto {
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @Matches(/^[0-9]{1,15}$/, { message: 'The sub-TIN is up to 15 digits' })
+  seller_sub_tin?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(100)
+  seller_trade_name?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @Matches(/^[0-9]{1,3}$/, { message: 'The region is a MoR region code (1 to 3 digits)' })
+  seller_region?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(50)
+  seller_city?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(100)
+  seller_zone?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(100)
+  seller_subcity?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(50)
+  seller_wereda?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(100)
+  seller_kebele?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(50)
+  seller_house_number?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(100)
+  seller_locality?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @Matches(/^\+?[0-9 ]{6,20}$/, { message: 'The phone is 6 to 20 digits' })
+  seller_phone?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @Matches(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, { message: 'Enter a valid email' }) @MaxLength(100)
+  seller_email?: string | null;
+
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(100)
+  tax_center?: string | null;
+
+  /** null = the company's choice. */
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsBoolean()
+  auto_send_pos?: boolean | null;
+}

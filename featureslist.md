@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 53 | 36 | 17 | 68% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 78 | 51 | 27 | 65% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 79 | 52 | 27 | 66% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1644** | **1085** | **559** | **66%** |
+| **TOTAL** | **1645** | **1086** | **559** | **66%** |
 
 ---
 
@@ -1901,6 +1901,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Onboarding per company: seller TIN, legal and trade name, sub-TIN, VAT number and registration date, region code, city, zone, sub-city, wereda, kebele, house number, phone, email, VAT or TOT account, government seller; locked afterwards (database trigger), re-opened only with a logged reason.
   - [x] Source system per company (type, system number, sandbox or production with their addresses) with its own invoice and receipt counters.
   - [x] Separate source systems per branch, POS terminal or device (E-invoicing settings -> Source systems): a document goes under the system it was first numbered with, else its terminal's, else its branch's, else the main one, each with its own counters, previous-IRN chain and MoR sign-in; receipts, cancel, verify and queued re-sends use the registering system; system numbers can never change (database trigger); Test signs in as the system; X/Z reports per system. Web only (setup).
+  - [x] E-invoicing settings per company and per branch: each company has its own TIN, legal name, VAT number, MoR credentials, certificate and system number, and never uses another company's (the shared row only counts in a single-company tenant); each branch may set its own sub-TIN, trade name, address, phone, email, tax center and POS auto-send (E-invoicing settings -> Branches; empty = the company's), sent to MoR as the seller's details on its documents; changes in the audit log. Web only (setup).
   - [x] Encrypted MoR credentials (client id/secret, API key; AES-256-GCM with versioned keys, never shown again) editable only with manage_einvoicing; token login, refresh 60 s early, sign in again on 401/4408; Test connection.
   - [ ] MFA required to change MoR credentials.
   - [x] INSA certificate and private key upload (PEM; the key is checked to belong to the certificate; passphrase supported), stored encrypted, expiry shown with an alert 30 days ahead.

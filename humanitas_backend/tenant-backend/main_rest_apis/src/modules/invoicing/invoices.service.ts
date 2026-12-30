@@ -9,7 +9,7 @@ import {
   resolveCompanyScope, type CompanyScope, type Queryable,
 } from '../../common/records/record-scope';
 import { TaxClient } from './tax.client';
-import { EimsService, shouldAutoSend } from './eims/eims.service';
+import { EimsService } from './eims/eims.service';
 import {
   CANCEL_REASONS, DOCUMENT_LABELS, PAYMENT_MODES, PAYMENT_STATE_LABELS, STATE_LABELS, buyerSnapshot, cancelProblem, coverage, creditEverything, debitZeroLinesProblem, discountShare, fixedDiscountProblem, fixedDiscountValue, creditNoteProblem, creditableAmounts, creditableQuantities, debitNoteProblem,
   daysOverdue, defaultTransactionType, dueDate, formatNumber, invoiceAmounts, linesProblem, paymentProblem, paymentState, paymentTerm,
@@ -730,7 +730,7 @@ export class InvoicesService {
       await this.settle(m, id);
       // Only POS documents (when auto_send_pos is on) are sent at posting; all other documents wait as 'ready'.
       if (morReady) {
-        if (shouldAutoSend(morReady.s, locked.source_model)) {
+        if (await this.eims!.autoSendFor(m, morReady.s, locked.branch_id, locked.source_model)) {
           await this.eims!.registerNow(conn, m, morReady, id, cashier);
         } else {
           await m.query(

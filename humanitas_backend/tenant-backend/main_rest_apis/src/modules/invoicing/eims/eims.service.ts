@@ -56,6 +56,10 @@ const CONNECTION_FIELDS = ['enabled', 'auto_send_pos', 'environment', 'base_url'
   'insa_email', 'csr_contact_name', 'csr_contact_email', 'csr_contact_phone', 'csr_contact_address', 'csr_department', 'software_supplier'] as const;
 
 /** Only Point of Sale documents (when enabled in settings) are sent to MoR automatically. */
+/** What a branch may set for itself; identity, VAT, credentials and certificate stay the company's. */
+export const BRANCH_FIELDS = ['seller_sub_tin', 'seller_trade_name', 'seller_region', 'seller_city', 'seller_zone', 'seller_subcity',
+  'seller_wereda', 'seller_kebele', 'seller_house_number', 'seller_locality', 'seller_phone', 'seller_email', 'tax_center'] as const;
+
 export const shouldAutoSend = (settings: { auto_send_pos?: boolean } | null | undefined, sourceModel: string | null | undefined): boolean =>
   settings?.auto_send_pos === true && sourceModel === 'pos_order';
 const SECRET_FIELDS = { client_id: 'client_id_enc', client_secret: 'client_secret_enc', api_key: 'api_key_enc', private_key_pem: 'private_key_enc', key_passphrase: 'key_passphrase_enc' } as const;
@@ -101,13 +105,40 @@ export class EimsService {
     return { conn, scope, company: defaultRecordCompany(scope) };
   }
 
-  /** The company's settings row (its own, else the shared one), or null. */
+  /**
+   * The company's settings row, or null. A company only ever uses its own: the shared row (company_id
+   * NULL, made before companies existed) counts only while the tenant has a single company, so a second
+   * company never registers documents under the first company's TIN, credentials and counters.
+   */
   async settingsRow(conn: Queryable, companyId: string | null): Promise<Row | null> {
     const rows: Row[] = await conn.query(
-      `SELECT * FROM eims_settings WHERE company_id IS NOT DISTINCT FROM $1 OR company_id IS NULL ORDER BY (company_id IS NULL) LIMIT 1`,
+      `SELECT * FROM eims_settings WHERE company_id IS NOT DISTINCT FROM $1
+           OR (company_id IS NULL AND (SELECT count(*) FROM companies WHERE COALESCE(is_active, true)) <= 1)
+        ORDER BY (company_id IS NULL) LIMIT 1`,
       [companyId],
     ).catch(() => []);
     return rows[0] ?? null;
+  }
+
+  /** A branch's own e-invoicing details (address, sub-TIN, contact, auto-send), or null. */
+  async branchRow(conn: Queryable, branchId: string | null | undefined): Promise<Row | null> {
+    if (!branchId) return null;
+    const [b] = await conn.query(`SELECT * FROM eims_branch_settings WHERE branch_id = $1`, [branchId]).catch(() => []);
+    return b ?? null;
+  }
+
+  /** The settings a document of this branch goes out with: the company's, with the branch's own details over them. */
+  withBranch(s: Row, b: Row | null): Row {
+    if (!b) return s;
+    const out: Row = { ...s };
+    for (const k of BRANCH_FIELDS) if (b[k] !== null && b[k] !== undefined && b[k] !== '') out[k] = b[k];
+    if (b.auto_send_pos !== null && b.auto_send_pos !== undefined) out.auto_send_pos = b.auto_send_pos;
+    return out;
+  }
+
+  /** Whether a document from this branch is sent at once (POS auto-send, the branch's choice over the company's). */
+  async autoSendFor(conn: Queryable, s: Row, branchId: string | null | undefined, sourceModel: string | null | undefined): Promise<boolean> {
+    return shouldAutoSend(this.withBranch(s, await this.branchRow(conn, branchId)), sourceModel);
   }
 
   private readonly subscriptions = new Map<string, { at: number; on: boolean }>();
@@ -637,7 +668,10 @@ export class EimsService {
   async registerNow(audit: Queryable, m: Queryable, companyReady: Ready, invoiceId: string, cashier: string | null): Promise<RegisterOutcome | null> {
     const [inv] = await m.query(`SELECT * FROM invoices WHERE id = $1 FOR UPDATE`, [invoiceId]);
     if (!inv || inv.state !== 'posted' || inv.irn) return null;
-    const { s, c } = await this.forNumber(m, companyReady, await this.systemNumberFor(m, companyReady.s, inv));
+    const sys = await this.forNumber(m, companyReady, await this.systemNumberFor(m, companyReady.s, inv));
+    // The branch's own address, sub-TIN and contact go to MoR as SellerDetails.
+    const s = this.withBranch(sys.s, await this.branchRow(m, inv.branch_id));
+    const c = sys.c;
     if (cashier && !inv.cashier_name) {
       await m.query(`UPDATE invoices SET cashier_name = $1 WHERE id = $2`, [cashier.slice(0, 100), invoiceId]);
       inv.cashier_name = cashier.slice(0, 100);
@@ -799,7 +833,7 @@ export class EimsService {
    */
   async afterPayment(tenantId: string, conn: Conn, paymentId: string): Promise<void> {
     const [p] = await conn.query(
-      `SELECT p.id, p.company_id, p.payment_mode, i.irn, i.eims_status, i.source_model, i.document_type
+      `SELECT p.id, p.company_id, p.payment_mode, i.irn, i.eims_status, i.source_model, i.document_type, i.branch_id
          FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.id = $1`,
       [paymentId],
     );
@@ -809,7 +843,7 @@ export class EimsService {
     const s = await this.active(conn, p.company_id ?? null);
     if (!s) return;
     if (p.irn && p.eims_status === 'registered') {
-      if (shouldAutoSend(s, p.source_model)) {
+      if (await this.autoSendFor(conn, s, p.branch_id, p.source_model)) {
         await conn.query(`UPDATE invoice_payments SET eims_status = 'pending' WHERE id = $1 AND eims_status = 'not_required' AND payment_mode <> 'Store Credit'`, [paymentId]);
         await this.process(tenantId, conn, p.company_id ?? null);
       } else {
@@ -1132,8 +1166,8 @@ export class EimsService {
         [a.irn, s.company_id ?? null, s.system_number],
       );
       // Payments made while it waited become ready to send (or pending for POS auto-send), except Store Credit.
-      const [invRow] = await conn.query(`SELECT source_model, document_type FROM invoices WHERE id = $1`, [row.invoice_id]);
-      const nextPayStatus = shouldAutoSend(s, invRow?.source_model) ? 'pending' : 'ready';
+      const [invRow] = await conn.query(`SELECT source_model, document_type, branch_id FROM invoices WHERE id = $1`, [row.invoice_id]);
+      const nextPayStatus = (await this.autoSendFor(conn, s, invRow?.branch_id, invRow?.source_model)) ? 'pending' : 'ready';
       // Refunds paid on a credit note get no sales receipt.
       if (invRow?.document_type !== 'CRE') {
         await conn.query(

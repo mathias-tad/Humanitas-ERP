@@ -7,6 +7,7 @@ import type { ActivityTimelineService } from '../activity-timeline/activity-time
 import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import { EimsRefusal } from './eims/eims.service';
+import { shouldAutoSend } from './eims/eims.service';
 import { InvoicesService } from './invoices.service';
 import type { TaxClient } from './tax.client';
 import {
@@ -406,7 +407,7 @@ describe('Invoices service', () => {
     // 1. Normal invoice posts as 'ready' and does not call registerNow
     const connNormal = fakeConn(common(invoiceRow({ source_model: 'sale_order' }), [LINE]));
     const readyNormal = { s: { company_id: 'c1', auto_send_pos: true }, c: {} };
-    const eimsNormal = { beforePost: jest.fn(async () => []), ready: jest.fn(async () => readyNormal), subscribed: jest.fn(async () => true), active: jest.fn(async () => readyNormal.s), registerNow: jest.fn() };
+    const eimsNormal = { beforePost: jest.fn(async () => []), ready: jest.fn(async () => readyNormal), subscribed: jest.fn(async () => true), active: jest.fn(async () => readyNormal.s), autoSendFor: jest.fn(async (_c: unknown, st: { auto_send_pos?: boolean }, _b: unknown, src: string | null) => shouldAutoSend(st, src)), registerNow: jest.fn() };
     const { service: svcNormal } = build(connNormal, { eims: eimsNormal });
     await svcNormal.post(admin, 'i1');
     expect(eimsNormal.beforePost).toHaveBeenCalled();
@@ -422,6 +423,7 @@ describe('Invoices service', () => {
       ready: jest.fn(async () => ready),
       subscribed: jest.fn(async () => true),
       active: jest.fn(async () => ready.s),
+      autoSendFor: jest.fn(async (_c: unknown, st: { auto_send_pos?: boolean }, _b: unknown, src: string | null) => shouldAutoSend(st, src)),
       registerNow: jest.fn(async () => { throw new EimsRefusal('7014', 'MoR error 7014: Item code is invalid — A product has no MoR item code.'); }),
     };
     const { service, hooks, timeline } = build(conn, { eims });
@@ -478,7 +480,7 @@ describe('Invoices service', () => {
 
   it('with e-invoicing not ready, nothing is posted', async () => {
     const conn = fakeConn(common(invoiceRow(), [LINE]));
-    const eims = { beforePost: jest.fn(async () => []), ready: jest.fn(async () => { throw new EimsRefusal('CONFIG', 'E-invoicing is on but not ready'); }), registerNow: jest.fn() };
+    const eims = { beforePost: jest.fn(async () => []), ready: jest.fn(async () => { throw new EimsRefusal('CONFIG', 'E-invoicing is on but not ready'); }), autoSendFor: jest.fn(async (_c: unknown, st: { auto_send_pos?: boolean }, _b: unknown, src: string | null) => shouldAutoSend(st, src)), registerNow: jest.fn() };
     const { service } = build(conn, { eims });
     await expect(service.post(admin, 'i1')).rejects.toBeInstanceOf(EimsRefusal);
     expect(eims.registerNow).not.toHaveBeenCalled();

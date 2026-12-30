@@ -37,6 +37,7 @@ export class EimsCodesService {
       `SELECT c.list_name, c.code, c.name, c.rate, c.sort_order, c.is_active,
               CASE WHEN c.list_name = 'unit' THEN (SELECT count(*)::int FROM uoms u WHERE u.mor_code = c.code)
                    WHEN c.list_name = 'region' THEN (SELECT count(*)::int FROM eims_settings s WHERE s.seller_region = c.code)
+                     + (SELECT count(*)::int FROM eims_branch_settings b WHERE b.seller_region = c.code)
                    ELSE 0 END AS used_by
          FROM eims_codes c ORDER BY c.list_name, c.sort_order, c.code`,
     );
@@ -86,7 +87,9 @@ export class EimsCodesService {
       // A code still in use cannot be switched off: documents would stop being accepted by MoR.
       const users: Row[] = list === 'unit'
         ? await conn.query(`SELECT name FROM uoms WHERE mor_code = $1 ORDER BY name LIMIT 5`, [code])
-        : await conn.query(`SELECT seller_legal_name AS name FROM eims_settings WHERE seller_region = $1 LIMIT 5`, [code]);
+        : await conn.query(
+          `SELECT seller_legal_name AS name FROM eims_settings WHERE seller_region = $1
+           UNION ALL SELECT br.name FROM eims_branch_settings b JOIN branches br ON br.id = b.branch_id WHERE b.seller_region = $1 LIMIT 5`, [code]);
       if (users.length) {
         throw new BadRequestException(`${code} is still used by ${users.map((u) => u.name).join(', ')}: change ${list === 'unit' ? 'those units' : 'the seller region'} first`);
       }

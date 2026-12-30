@@ -17,6 +17,7 @@ import { useAuth } from '@/context/AuthContext';
 import { EimsCertificatesPanel } from '@/components/invoicing/EimsCertificatesPanel';
 import { EimsCodesPanel } from '@/components/invoicing/EimsCodesPanel';
 import { EimsSystemsPanel } from '@/components/invoicing/EimsSystemsPanel';
+import { EimsBranchesPanel } from '@/components/invoicing/EimsBranchesPanel';
 import { PemFileInput } from '@/components/invoicing/PemFileInput';
 import { errorMessage } from '@/lib/errors';
 import { money } from '@/lib/printFormat';
@@ -113,6 +114,7 @@ export default function EInvoicingSettingsPage() {
           <TabsTrigger value="connection">Connection</TabsTrigger>
           <TabsTrigger value="certificates">Certificates{s.certificate_expired ? ' (expired)' : s.certificate_expiring ? ' (expiring)' : ''}</TabsTrigger>
           <TabsTrigger value="queue">Queue{queue.data ? ` (${queue.data.counts.queued + queue.data.counts.failed})` : ''}</TabsTrigger>
+          <TabsTrigger value="branches">Branches</TabsTrigger>
           <TabsTrigger value="systems">Source systems</TabsTrigger>
           <TabsTrigger value="codes">MoR codes</TabsTrigger>
           {hasPermission('view_einvoicing_audit') && <TabsTrigger value="log">Exchange log</TabsTrigger>}
@@ -284,6 +286,13 @@ export default function EInvoicingSettingsPage() {
             </>
           )}
         </TabsContent>
+
+        <TabsContent value="branches" className="pt-3">
+
+          <EimsBranchesPanel />
+
+        </TabsContent>
+
 
         <TabsContent value="systems" className="pt-3">
           <EimsSystemsPanel />

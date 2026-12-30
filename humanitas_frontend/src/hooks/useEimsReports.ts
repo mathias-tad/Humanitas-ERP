@@ -235,3 +235,41 @@ export function useEimsSystemActions() {
     test: useMutation({ mutationFn: (id: string) => api.post<{ ok: boolean; message: string }>(`/invoicing/e-invoicing/systems/${id}/test`, {}) }),
   };
 }
+
+// ── E-invoicing per branch (featureslist §39) ─────────────────────────────────────────────
+export const EIMS_BRANCH_FIELDS = [
+  'seller_sub_tin', 'seller_trade_name', 'seller_region', 'seller_city', 'seller_zone', 'seller_subcity', 'seller_wereda',
+  'seller_kebele', 'seller_house_number', 'seller_locality', 'seller_phone', 'seller_email', 'tax_center',
+] as const;
+export type EimsBranchField = (typeof EIMS_BRANCH_FIELDS)[number];
+export type EimsBranchValues = Record<EimsBranchField, string | null> & { auto_send_pos: boolean | null };
+export interface EimsBranchRow {
+  branch_id: string;
+  branch_name: string;
+  own: EimsBranchValues | null;
+  effective: EimsBranchValues | null;
+  updated_at: string | null;
+}
+export interface EimsBranchesList {
+  company: (EimsBranchValues & { seller_tin: string | null; seller_legal_name: string | null }) | null;
+  branches: EimsBranchRow[];
+}
+
+export function useEimsBranches() {
+  return useQuery({
+    queryKey: ['invoicing', 'eims-branches', ...scopeKey()],
+    queryFn: () => api.get<EimsBranchesList>('/invoicing/e-invoicing/branches'),
+  });
+}
+
+export function useEimsBranchActions() {
+  const qc = useQueryClient();
+  const done = (data: EimsBranchesList) => qc.setQueryData(['invoicing', 'eims-branches', ...scopeKey()], data);
+  return {
+    save: useMutation({
+      mutationFn: ({ branchId, ...b }: Partial<EimsBranchValues> & { branchId: string }) => api.put<EimsBranchesList>(`/invoicing/e-invoicing/branches/${branchId}`, b),
+      onSuccess: done,
+    }),
+    clear: useMutation({ mutationFn: (branchId: string) => api.delete<EimsBranchesList>(`/invoicing/e-invoicing/branches/${branchId}`), onSuccess: done }),
+  };
+}

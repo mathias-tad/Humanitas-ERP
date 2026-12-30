@@ -136,6 +136,7 @@ export const EIMS_ACTION_LABELS: Record<string, string> = {
   csr_generated: 'Key and CSR generated', insa_request: 'Request to INSA', certificate_installed: 'Certificate installed',
   certificate_switched: 'Certificate switched',
   code_added: 'MoR code added', code_changed: 'MoR code changed',
+  system_added: 'Source system added', system_changed: 'Source system changed', branch_settings_changed: 'Branch details changed',
 };
 export const eimsActionLabel = (a: string) => EIMS_ACTION_LABELS[a] ?? a.replace(/_/g, ' ');
 
