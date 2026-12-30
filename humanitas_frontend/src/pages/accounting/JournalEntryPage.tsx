@@ -307,6 +307,7 @@ export default function JournalEntryPage() {
 
   const activeAccounts = accounts.data?.data ?? [];
   const sourceLink = accountingSourceLink(e?.source_model, e?.source_id);
+  const hasFx = !editable && e?.items.some((i) => i.currency) === true;
 
   return (
     <div className="space-y-4 p-6">
@@ -426,6 +427,7 @@ export default function JournalEntryPage() {
               <TableHead>Label</TableHead>
               <TableHead className="w-32 text-right">Debit</TableHead>
               <TableHead className="w-32 text-right">Credit</TableHead>
+              {hasFx && <TableHead className="w-36 text-right">Foreign amount</TableHead>}
               {editable && <TableHead className="w-10" />}
             </TableRow>
           </TableHeader>
@@ -502,6 +504,16 @@ export default function JournalEntryPage() {
                     <span className="tabular-nums">{Number(l.credit || 0) > 0 ? formatEtb(l.credit, false) : ''}</span>
                   )}
                 </TableCell>
+                {hasFx && (
+                  <TableCell className="text-right">
+                    {(() => {
+                      const item = e?.items[idx];
+                      if (!item?.currency) return null;
+                      const n = Number(item.amount_currency ?? 0);
+                      return <span className="tabular-nums">{formatEtb(Math.abs(n), false)} {item.currency}</span>;
+                    })()}
+                  </TableCell>
+                )}
                 {editable && (
                   <TableCell>
                     <Button

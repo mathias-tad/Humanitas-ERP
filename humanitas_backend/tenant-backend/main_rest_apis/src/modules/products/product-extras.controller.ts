@@ -12,7 +12,7 @@ import { ProductStructureService } from './product-structure.service';
 import { ProductMediaService } from './product-media.service';
 import { PriceListCustomersService } from './price-list-customers.service';
 import {
-  ReorderMediaDto, ReportQueryDto, SaveCompositionDto, SavePackagingsDto, SetPriceListCustomersDto, UpdateMediaDto, UpdateProductSettingsDto,
+  LowStockQueryDto, ReorderMediaDto, ReportQueryDto, SaveCompositionDto, SavePackagingsDto, SetPriceListCustomersDto, UpdateMediaDto, UpdateProductSettingsDto,
 } from './dto/product-extras.dto';
 
 /** Product Settings: numbering, defaults for new products, required fields. */
@@ -54,6 +54,20 @@ export class ProductReportsController {
   @Header('Content-Disposition', 'attachment; filename="catalog-gaps.csv"')
   issuesCsv(@Request() req: AuthenticatedRequest, @Query() q: ReportQueryDto) {
     return this.reports.exportCsv(catalogContext(req), q);
+  }
+
+  @Get('low-stock')
+  @RequirePermissions(R.view)
+  lowStock(@Request() req: AuthenticatedRequest, @Query() q: LowStockQueryDto) {
+    return this.reports.lowStock(catalogContext(req), q);
+  }
+
+  @Get('low-stock.csv')
+  @RequirePermissions(R.export)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="low-stock.csv"')
+  lowStockCsv(@Request() req: AuthenticatedRequest, @Query() q: LowStockQueryDto) {
+    return this.reports.lowStockCsv(catalogContext(req), q);
   }
 }
 

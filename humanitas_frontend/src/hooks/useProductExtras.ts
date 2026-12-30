@@ -93,6 +93,7 @@ export interface ProductReport {
     lowest: { id: string; name: string; sku: string | null; sales_price: string; cost_price: string; margin: string }[];
   };
   pricing: { price_lists: number; price_rules: number; customers_on_lists: number; pictures: number; attachments: number; packagings: number };
+  low_stock_count: number | null;
 }
 
 export function useProductReport(categoryId?: string) {
@@ -115,6 +116,37 @@ async function downloadCsv(path: string, filename: string) {
 
 export function downloadGapsCsv(q: { issue?: CatalogIssue; category_id?: string }) {
   return downloadCsv(`/product-reports/issues.csv${toQueryString(q)}`, `catalog-gaps-${new Date().toISOString().slice(0, 10)}.csv`);
+}
+
+// ── Low-stock report (linked to Inventory) ───────────────────────────────────────
+export interface LowStockRow {
+  product_id: string;
+  product_name: string;
+  sku: string | null;
+  warehouse_id: string;
+  warehouse_name: string;
+  on_hand: number;
+  reserved: number;
+  available: number;
+  reorder_point: number;
+  reorder_max: number;
+  deficit: number;
+}
+
+export interface LowStockFilters { warehouse_id?: string; category_id?: string; page?: number; limit?: number }
+
+export function useLowStockReport(filters: LowStockFilters = {}) {
+  return useQuery({
+    queryKey: ['product-reports', 'low-stock', ...scopeKey(), filters],
+    queryFn: () => api.get<{ data: LowStockRow[]; meta: { page: number; limit: number; total: number } } | null>(
+      `/product-reports/low-stock${toQueryString(filters as Record<string, string | number | undefined>)}`,
+    ),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function downloadLowStockCsv(q: LowStockFilters = {}) {
+  return downloadCsv(`/product-reports/low-stock.csv${toQueryString(q as Record<string, string | number | undefined>)}`, `low-stock-${new Date().toISOString().slice(0, 10)}.csv`);
 }
 
 // ── Pictures and attachments ──────────────────────────────────────────────────────────

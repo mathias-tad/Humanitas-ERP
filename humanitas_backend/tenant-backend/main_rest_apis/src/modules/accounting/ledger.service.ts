@@ -147,9 +147,9 @@ export class LedgerService {
     for (const l of lines) {
       seq += 1;
       await m.query(
-        `INSERT INTO journal_items (entry_id, account_id, partner_id, label, debit, credit, tax_code, sequence, company_id, branch_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        [entryId, l.account_id, l.partner_id ?? partnerId, l.label ?? null, l.debit, l.credit, l.tax_code ?? null, seq, companyId, branchId],
+        `INSERT INTO journal_items (entry_id, account_id, partner_id, label, debit, credit, tax_code, sequence, company_id, branch_id, currency, amount_currency)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        [entryId, l.account_id, l.partner_id ?? partnerId, l.label ?? null, l.debit, l.credit, l.tax_code ?? null, seq, companyId, branchId, l.currency ?? null, l.amount_currency ?? null],
       );
     }
   }
@@ -190,10 +190,11 @@ export class LedgerService {
     let seq = 0;
     for (const it of items) {
       seq += 1;
+      const ac = it.amount_currency != null ? -Number(it.amount_currency) : null;
       await m.query(
-        `INSERT INTO journal_items (entry_id, account_id, partner_id, label, debit, credit, tax_code, sequence, company_id, branch_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        [r.id, it.account_id, it.partner_id, it.label, it.credit, it.debit, it.tax_code, seq, e.company_id, e.branch_id],
+        `INSERT INTO journal_items (entry_id, account_id, partner_id, label, debit, credit, tax_code, sequence, company_id, branch_id, currency, amount_currency)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        [r.id, it.account_id, it.partner_id, it.label, it.credit, it.debit, it.tax_code, seq, e.company_id, e.branch_id, it.currency ?? null, ac],
       );
     }
     await this.postDraft(m, r.id, journal, on, userId);

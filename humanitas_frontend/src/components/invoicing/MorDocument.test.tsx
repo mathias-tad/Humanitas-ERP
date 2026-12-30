@@ -17,6 +17,7 @@ const basePrint = (overrides: Partial<InvoicePrint> = {}): InvoicePrint => ({
   source_model: null,
   source_id: null,
   currency: 'ETB',
+  exchange_rate: '1',
   amount_untaxed: '1000',
   amount_tax: '150',
   amount_total: '1150',

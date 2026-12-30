@@ -22,6 +22,7 @@ class BillRow {
   final String? origin;
   final String? sourceModel;
   final String currency;
+  final double exchangeRate;
   final double amountTotal;
   final double amountResidual;
   final String matchState;
@@ -39,6 +40,7 @@ class BillRow {
     this.origin,
     this.sourceModel,
     this.currency = 'ETB',
+    this.exchangeRate = 1,
     this.amountTotal = 0,
     this.amountResidual = 0,
     this.matchState = 'no_order',
@@ -59,6 +61,7 @@ class BillRow {
         origin: _s(j['origin']),
         sourceModel: _s(j['source_model']),
         currency: j['currency']?.toString() ?? 'ETB',
+        exchangeRate: j['exchange_rate'] != null ? _n(j['exchange_rate']) : 1,
         amountTotal: _n(j['amount_total']),
         amountResidual: _n(j['amount_residual']),
         matchState: j['match_state']?.toString() ?? 'no_order',

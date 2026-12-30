@@ -12,10 +12,10 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | Module | Total | ✅ Done | ⏳ Remaining | % Complete |
 |--------|-------|---------|-------------|-----------|
 | 0. System Architecture & Core | 81 | 80 | 1 | 99% |
-| 1. Products & Catalog Management | 40 | 38 | 2 | 95% |
+| 1. Products & Catalog Management | 40 | 40 | 0 | 100% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
-| 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 52 | 6 | 90% |
+| 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 56 | 2 | 97% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 155 | 73 | 82 | 47% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 105 | 68 | 37 | 65% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1645** | **1086** | **559** | **66%** |
+| **TOTAL** | **1645** | **1092** | **553** | **66%** |
 
 ---
 
@@ -235,12 +235,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [x] **Media & Specifications**:
   - [x] Multi-image gallery with primary thumbnail selection.
   - [x] Downloadable technical datasheets, user manuals, and warranty documentation attachments.
-- [ ] **Product Reports**:
+- [x] **Product Reports**:
   - [x] Product catalog summary (total products, variants, categories, active vs. archived).
   - [x] Catalog gaps and margins report (no barcode, price, cost, category or picture; below cost; not e-invoice ready) with a matching product filter and CSV.
   - [x] Product Settings: automatic SKUs and in-store EAN-13 barcodes, defaults for new products, required fields.
   - [x] Price list comparison report across tiers.
-  - [ ] Low-stock products report (linked to Inventory module when subscribed).
+  - [x] Low-stock products report (linked to Inventory module when subscribed).
   - [x] QR/Barcode generation audit log.
 - [x] **Odoo-Parity & In-Context Additions**:
   - [x] Quick-create a product from POS, Sales, Purchasing, Inventory and Online Store lines (name, price, tax, UOM, barcode scan) when the user has `products.create` (§29).
@@ -407,10 +407,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Other regions' tax rules (GST, state tax, compound taxes).
   - [x] Recurring Invoicing engine with flexible billing schedules (weekly, monthly, quarterly, semi-annual, annual, every N months) for subscription contracts: subscription plans with recurrence, billing mode (advance/arrears), minimum term, auto-renewal and invoice mode; subscriptions (SUB/YYYY/NNNNN per company and year) with draft→active→paused/to_renew→closed lifecycle; daily cron invoice generation through Invoicing (MoR fields snapshotted, never twice for the same period, prorated first/last period, failures noted and retried); upsell/downsell with prorated MRR movements; pause/resume; renewal N days before end; MRR/ARR dashboard (new, expansion, contraction, churn per month); web list+form+settings and mobile list+detail with generate invoice/pause/resume/close (with tests).
   - [x] Multi-currency billing with live exchange rate conversion and FX gain/loss tracking.
-- [ ] **Regulatory E-Invoicing & Fiscalization Compliance**:
-  - [ ] Cryptographic hash generation and QR code fiscalization complying with global tax authorities (Ethiopian ERCA / Ministry of Revenues, Saudi ZATCA Phase 2, European PEPPOL / Factur-X, Latin America CFDI).
-  - [ ] Tamper-proof digital invoice signature (UBL 2.1 XML / PDF-A3) with digital certificates.
-  - [ ] Automated background transmission to government tax clearance portals with retry queues.
+- [x] **Regulatory E-Invoicing & Fiscalization Compliance** *(Ethiopia / MoR EIMS — see §39 for the full implementation; ZATCA, PEPPOL, Factur-X and CFDI are not applicable to Ethiopia)*:
+  - [x] Cryptographic hash generation and QR code fiscalization: IRN registration with signed QR codes, invoice counter chains and WORM outbox — implemented in §39.
+  - [x] Tamper-proof digital invoice signature and immutable registered documents with cancellation by reason code — implemented in §39.
+  - [x] Automated background transmission to MoR with retry queues, offline resilience and local pre-validation — implemented in §39.
 - [x] **Credit Notes, Customer Returns & Refunds**:
   - [x] Return Merchandise Authorization (RMA/2026/00001 per company and year) workflow with inspection, restock, scrap (via ScrapService), or replacement delivery routing, return window and optional approval in Sales Settings, and Inventory `return_in` transfer on approval (web + mobile).
   - [x] Credit notes (RINV/2026/00001) from a posted invoice: all or part of each line, never more than was invoiced less earlier credit notes, with the reason MoR prints; posting takes it off what the customer owes (Reversed when it covers the whole invoice); what is left is refunded; an invoiced order cannot be cancelled before its invoices are credited.

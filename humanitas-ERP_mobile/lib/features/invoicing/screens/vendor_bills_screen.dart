@@ -349,6 +349,14 @@ class _VendorBillDetailScreenState extends ConsumerState<VendorBillDetailScreen>
               _Total('Untaxed amount', money(d.amountUntaxed)),
               _Total('Tax', money(d.amountTax)),
               _Total('Total', '${money(b.amountTotal)} ${b.currency}', bold: true),
+              if (b.currency != 'ETB' && b.exchangeRate > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    '1 ${b.currency} = ${b.exchangeRate.toStringAsFixed(b.exchangeRate == b.exchangeRate.roundToDouble() ? 2 : 6)} ETB · ETB ${money(b.amountTotal * b.exchangeRate)}',
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ),
               if (d.amountWithholding > 0) _Total(d.withholdingRate != null ? 'Tax withheld (${d.withholdingRate!.name})' : 'Tax withheld', '− ${money(d.amountWithholding)}'),
               _Total('To pay the vendor', money(d.amountDue)),
               if (b.state == 'posted') _Total('Still to pay', '${money(b.amountResidual)} ${b.currency}', bold: true),

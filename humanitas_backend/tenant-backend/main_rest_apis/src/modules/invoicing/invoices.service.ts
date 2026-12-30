@@ -467,9 +467,17 @@ export class InvoicesService {
       [inv.id],
     );
     const payments = await conn.query(
-      `SELECT id, name, state, payment_date, amount, currency, payment_mode, transaction_number, cheque_number, bank_name, collector_name, memo,
-              balance_before, remaining_amount, coverage, eims_status, rrn, eims_error_code, eims_error_message, cancelled_at, cancel_reason
-         FROM invoice_payments WHERE invoice_id = $1 ORDER BY payment_date, created_at`,
+      `SELECT p.id, p.name, p.state, p.payment_date, p.amount, p.currency, p.payment_mode, p.transaction_number, p.cheque_number, p.bank_name, p.collector_name, p.memo,
+              p.balance_before, p.remaining_amount, p.coverage, p.eims_status, p.rrn, p.eims_error_code, p.eims_error_message, p.cancelled_at, p.cancel_reason,
+              fx.rate AS payment_exchange_rate
+         FROM invoice_payments p
+         LEFT JOIN LATERAL (
+           SELECT r.rate FROM currency_exchange_rates r
+            WHERE r.from_currency = p.currency AND r.to_currency = 'ETB'
+              AND r.rate_date <= p.payment_date
+            ORDER BY r.rate_date DESC LIMIT 1
+         ) fx ON p.currency <> 'ETB'
+        WHERE p.invoice_id = $1 ORDER BY p.payment_date, p.created_at`,
       [inv.id],
     );
     const notes = await conn.query(

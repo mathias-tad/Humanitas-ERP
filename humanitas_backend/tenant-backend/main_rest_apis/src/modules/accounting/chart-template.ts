@@ -53,6 +53,7 @@ export const ET_CHART: TemplateAccount[] = [
   { code: '4200', name: 'Services', type: 'income' },
   { code: '4300', name: 'Rental income', type: 'income' },
   { code: '4900', name: 'Other income', type: 'income_other' },
+  { code: '4800', name: 'Foreign exchange gain', type: 'income_other' },
   { code: '4910', name: 'Gain on disposal of fixed assets', type: 'income_other' },
   // Cost of revenue and expenses
   { code: '5100', name: 'Cost of goods sold', type: 'expense_direct_cost' },
@@ -112,9 +113,15 @@ export const DEFAULT_ACCOUNT_KEYS = {
   // FX revaluation: unrealised gain and loss on foreign-currency balances.
   fx_gain: '4920',
   fx_loss: '6920',
+  // Realised exchange differences when a foreign invoice or bill is paid at another rate.
+  fx_realised_gain: '4800',
+  fx_realised_loss: '6800',
 } as const;
 export type DefaultAccountKey = keyof typeof DEFAULT_ACCOUNT_KEYS;
-export const DEFAULT_ACCOUNT_KEY_LIST = Object.keys(DEFAULT_ACCOUNT_KEYS) as DefaultAccountKey[];
+/** Defaults a chart may lack (added after charts existed): posting falls back to another account. */
+export const OPTIONAL_DEFAULT_KEYS: readonly DefaultAccountKey[] = ['fx_realised_gain', 'fx_realised_loss'];
+/** Defaults posting needs; a chart without one of them gets a clear error. */
+export const DEFAULT_ACCOUNT_KEY_LIST = (Object.keys(DEFAULT_ACCOUNT_KEYS) as DefaultAccountKey[]).filter((k) => !OPTIONAL_DEFAULT_KEYS.includes(k));
 
 export interface TemplateJournal {
   code: string;

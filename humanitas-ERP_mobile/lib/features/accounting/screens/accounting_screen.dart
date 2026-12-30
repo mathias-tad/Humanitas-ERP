@@ -838,9 +838,20 @@ class _JournalEntryDetailScreenState extends ConsumerState<JournalEntryDetailScr
                   child: ListTile(
                     title: Text('${item.accountCode} · ${item.accountName}'),
                     subtitle: Text([?item.partnerName, ?item.label].join(' · ')),
-                    trailing: Text(
-                      item.debit > 0 ? 'Dr ${formatEtb(item.debit)}' : 'Cr ${formatEtb(item.credit)}',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    trailing: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          item.debit > 0 ? 'Dr ${formatEtb(item.debit)}' : 'Cr ${formatEtb(item.credit)}',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        if (item.currency != null && item.amountCurrency != null)
+                          Text(
+                            '${formatEtb(item.amountCurrency!.abs())} ${item.currency}',
+                            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                          ),
+                      ],
                     ),
                   ),
                 ),

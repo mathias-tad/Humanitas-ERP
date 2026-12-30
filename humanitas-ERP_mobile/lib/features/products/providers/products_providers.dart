@@ -56,6 +56,11 @@ final catalogReportProvider = FutureProvider.autoDispose<CatalogReport>((ref) {
   return ref.watch(productsRepositoryProvider).catalogReport();
 });
 
+/// Low-stock products (linked to Inventory module when subscribed).
+final lowStockReportProvider = FutureProvider.autoDispose<List<LowStockRow>>((ref) {
+  return ref.watch(productsRepositoryProvider).lowStockReport();
+});
+
 /// The product list, page after page (40 at a time, more as it scrolls).
 final productPagesProvider =
     StateNotifierProvider.autoDispose.family<ProductPager, AsyncValue<ProductPage>, ProductQuery>((ref, query) {

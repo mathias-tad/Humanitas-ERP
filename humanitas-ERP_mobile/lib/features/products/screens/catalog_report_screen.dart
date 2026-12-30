@@ -32,8 +32,12 @@ class CatalogReportScreen extends ConsumerWidget {
                   _Tile('Complete', '${r.completeness}%', 'with no gap'),
                   _Tile('Average margin', r.avgMargin == null ? '—' : '${r.avgMargin}%', ''),
                   _Tile('Archived', '${r.archived}', ''),
+                  if (r.lowStockCount != null)
+                    _Tile('Low stock', '${r.lowStockCount}', 'below reorder'),
                 ],
               ),
+              if (r.lowStockCount != null && r.lowStockCount! > 0)
+                const _LowStockSection(),
               const ProductsSectionTitle('Gaps to fix', icon: Icons.rule),
               for (final i in r.issues)
                 ListTile(
@@ -61,6 +65,51 @@ class CatalogReportScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _LowStockSection extends ConsumerWidget {
+  const _LowStockSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lowStockAsync = ref.watch(lowStockReportProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const ProductsSectionTitle('Low stock', icon: Icons.warning_amber_rounded),
+        lowStockAsync.when(
+          loading: () => const Center(child: Padding(
+            padding: EdgeInsets.all(16),
+            child: CircularProgressIndicator(),
+          )),
+          error: (e, _) => Text('Could not load low-stock data', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          data: (rows) {
+            if (rows.isEmpty) {
+              return const Text('No low-stock products', style: TextStyle(fontSize: 13));
+            }
+            return Column(
+              children: [
+                for (final r in rows.take(20))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(Icons.inventory_2_outlined, color: AppColors.warning),
+                    title: Text(r.productName),
+                    subtitle: Text('${r.warehouseName} · On hand: ${r.onHand.toStringAsFixed(0)} / Reorder at: ${r.reorderPoint.toStringAsFixed(0)}',
+                        style: const TextStyle(fontSize: 12)),
+                    trailing: Text('-${r.deficit.toStringAsFixed(0)}',
+                        style: TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600)),
+                  ),
+                if (rows.length > 20)
+                  Text('${rows.length - 20} more — open the web report for the full list.',
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }

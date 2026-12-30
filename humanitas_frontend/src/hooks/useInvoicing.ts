@@ -105,6 +105,7 @@ export interface InvoiceRow {
   source_model: string | null;
   source_id: string | null;
   currency: string;
+  exchange_rate: string;
   amount_untaxed: string;
   amount_tax: string;
   amount_total: string;
@@ -167,6 +168,7 @@ export interface InvoicePayment {
   rrn: string | null;
   eims_error_message: string | null;
   cancel_reason: string | null;
+  payment_exchange_rate: string | null;
 }
 
 export interface InvoiceDetail extends InvoiceRow {

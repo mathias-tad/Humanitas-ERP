@@ -43,13 +43,32 @@ describe('Accounting rules', () => {
       { account_id: 'c', debit: 0, credit: 0 },
     ]);
     expect(out).toEqual([
-      { account_id: 'a', partner_id: null, tax_code: null, label: null, debit: 10, credit: 0 },
-      { account_id: 'b', partner_id: null, tax_code: null, label: null, debit: 0, credit: 10 },
+      { account_id: 'a', partner_id: null, tax_code: null, label: null, currency: null, amount_currency: null, debit: 10, credit: 0 },
+      { account_id: 'b', partner_id: null, tax_code: null, label: null, currency: null, amount_currency: null, debit: 0, credit: 10 },
     ]);
   });
 
+  it('carries currency through normalizeLines', () => {
+    const out = normalizeLines([
+      { account_id: 'a', debit: 100, credit: 0, currency: 'USD', amount_currency: 2 },
+      { account_id: 'b', debit: 0, credit: 100, currency: 'USD', amount_currency: -2 },
+    ]);
+    expect(out[0].currency).toBe('USD');
+    expect(out[0].amount_currency).toBe(2);
+    expect(out[1].currency).toBe('USD');
+    expect(out[1].amount_currency).toBe(-2);
+  });
+
   it('reverses by swapping sides', () => {
-    expect(reverseLines([{ account_id: 'a', debit: 3, credit: 0 }])).toEqual([{ account_id: 'a', debit: 0, credit: 3 }]);
+    expect(reverseLines([{ account_id: 'a', debit: 3, credit: 0 }])).toEqual([{ account_id: 'a', debit: 0, credit: 3, amount_currency: null }]);
+  });
+
+  it('reverses foreign-currency lines with negated amount_currency', () => {
+    const reversed = reverseLines([{ account_id: 'a', debit: 56500, credit: 0, currency: 'USD', amount_currency: 1000 }]);
+    expect(reversed[0].debit).toBe(0);
+    expect(reversed[0].credit).toBe(56500);
+    expect(reversed[0].currency).toBe('USD');
+    expect(reversed[0].amount_currency).toBe(-1000);
   });
 
   it('numbers entries per journal and year', () => {
@@ -207,6 +226,68 @@ describe('Invoicing documents in the ledger', () => {
     expect(on(l, 'withholding_payable')).toBe('-60.00');
   });
 
+  it('converts a foreign-currency invoice to ETB and tags the receivable', () => {
+    const fxInv = { name: 'INV/FX1', document_type: 'INV', customer_id: 'c1', amount_total: '1000.00', amount_vat_withheld: '0', amount_due: '1000.00' };
+    const fxGroups = [{ tax_code: 'VATEX', net: '1000.00', excise: '0', tax: '0' }];
+    const fx = { currency: 'USD', rate: 56.5 };
+    const l = invoiceLines(fxInv, fxGroups, A, fx);
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    expect(on(l, 'receivable')).toBe('56500.00');
+    expect(on(l, 'income')).toBe('-56500.00');
+    const rec = l.find((x) => x.account_id === A.receivable)!;
+    expect(rec.currency).toBe('USD');
+    expect(rec.amount_currency).toBe(1000);
+    const inc = l.find((x) => x.account_id === A.income)!;
+    expect(inc.currency).toBeUndefined();
+  });
+
+  it('posts a foreign-currency credit note in the opposite direction', () => {
+    const fxCre = { name: 'CRE/FX1', document_type: 'CRE', customer_id: 'c1', amount_total: '500.00', amount_vat_withheld: '0', amount_due: '500.00' };
+    const fxGroups = [{ tax_code: 'VATEX', net: '500.00', excise: '0', tax: '0' }];
+    const fx = { currency: 'USD', rate: 56.5 };
+    const l = invoiceLines(fxCre, fxGroups, A, fx);
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    const rec = l.find((x) => x.account_id === A.receivable)!;
+    expect(rec.credit).toBe(28250);
+    expect(rec.currency).toBe('USD');
+    expect(rec.amount_currency).toBe(-500);
+  });
+
+  it('posts a realised FX gain when the payment rate is higher than the invoice rate', () => {
+    const p = { name: 'PAY/FX1', amount: '1000', payment_mode: 'Local Bank Transfer', document_type: 'INV', customer_id: 'c1' };
+    const pfx = { currency: 'USD', invoiceRate: 56.5, paymentRate: 57.25 };
+    const l = customerPaymentLines(p, A, pfx);
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    expect(on(l, 'bank')).toBe('57250.00');
+    expect(on(l, 'receivable')).toBe('-56500.00');
+    expect(on(l, 'fx_realised_gain')).toBe('-750.00');
+    const bank = l.find((x) => x.account_id === A.bank)!;
+    expect(bank.currency).toBe('USD');
+    expect(bank.amount_currency).toBe(1000);
+    const rec = l.find((x) => x.account_id === A.receivable)!;
+    expect(rec.currency).toBe('USD');
+    expect(rec.amount_currency).toBe(-1000);
+  });
+
+  it('posts a realised FX loss when the payment rate is lower than the invoice rate', () => {
+    const p = { name: 'PAY/FX2', amount: '1000', payment_mode: 'CASH', document_type: 'INV', customer_id: 'c1' };
+    const pfx = { currency: 'USD', invoiceRate: 57.25, paymentRate: 56.5 };
+    const l = customerPaymentLines(p, A, pfx);
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    expect(on(l, 'cash')).toBe('56500.00');
+    expect(on(l, 'receivable')).toBe('-57250.00');
+    expect(on(l, 'fx_realised_loss')).toBe('750.00');
+  });
+
+  it('posts no FX line when invoice and payment rates are equal', () => {
+    const p = { name: 'PAY/FX3', amount: '1000', payment_mode: 'Local Bank Transfer', document_type: 'INV', customer_id: 'c1' };
+    const pfx = { currency: 'USD', invoiceRate: 56.5, paymentRate: 56.5 };
+    const l = customerPaymentLines(p, A, pfx);
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    expect(l.some((x) => x.account_id === A.fx_realised_gain)).toBe(false);
+    expect(l.some((x) => x.account_id === A.fx_realised_loss)).toBe(false);
+  });
+
   it('posts payments to cash, bank, mobile money or customer credit', () => {
     expect(on(customerPaymentLines({ name: 'P', amount: '10', payment_mode: 'CASH', document_type: 'INV', customer_id: 'c' }, A), 'cash')).toBe('10.00');
     expect(on(customerPaymentLines({ name: 'P', amount: '10', payment_mode: 'Telebirr', document_type: 'INV', customer_id: 'c' }, A), 'mobile_money')).toBe('10.00');
@@ -217,6 +298,123 @@ describe('Invoicing documents in the ledger', () => {
     const v = vendorPaymentLines({ name: 'BP', amount: '2360', payment_mode: 'Local Bank Transfer', vendor_id: 'v' }, A);
     expect(on(v, 'payable')).toBe('2360.00');
     expect(on(v, 'bank')).toBe('-2360.00');
+  });
+
+  it('converts a foreign-currency invoice to ETB and tags the receivable', () => {
+    const fx = { currency: 'USD', rate: 56.5 };
+    const l = invoiceLines(
+      { name: 'INV/2', document_type: 'INV', customer_id: 'c1', amount_total: '1000.00', amount_vat_withheld: '0', amount_due: '1000.00' },
+      [{ tax_code: 'VAT15', net: '869.57', excise: '0', tax: '130.43' }],
+      A, fx,
+    );
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    const rec = l.find((x) => x.account_id === A.receivable)!;
+    expect(rec.currency).toBe('USD');
+    expect(rec.amount_currency).toBe(1000);
+    expect(rec.debit).toBeGreaterThan(56000);
+    const vat = l.find((x) => x.account_id === A.vat_output)!;
+    expect(vat.currency).toBeUndefined();
+  });
+
+  it('posts a foreign credit note with negative foreign amount', () => {
+    const fx = { currency: 'USD', rate: 56.5 };
+    const l = invoiceLines(
+      { name: 'RINV/1', document_type: 'CRE', customer_id: 'c1', amount_total: '500.00', amount_vat_withheld: '0', amount_due: '500.00' },
+      [{ tax_code: 'VAT15', net: '434.78', excise: '0', tax: '65.22' }],
+      A, fx,
+    );
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    const rec = l.find((x) => x.account_id === A.receivable)!;
+    expect(rec.currency).toBe('USD');
+    expect(rec.amount_currency).toBe(-500);
+    expect(rec.credit).toBeGreaterThan(0);
+  });
+
+  it('posts realised FX gain on customer payment (invoice 56.5, payment 57.25)', () => {
+    const fx = { currency: 'USD', invoiceRate: 56.5, paymentRate: 57.25 };
+    const l = customerPaymentLines(
+      { name: 'PAY/1', amount: '1000', payment_mode: 'Local Bank Transfer', document_type: 'INV', customer_id: 'c1' },
+      A, fx,
+    );
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    expect(on(l, 'bank')).toBe('57250.00');
+    expect(on(l, 'receivable')).toBe('-56500.00');
+    expect(on(l, 'fx_realised_gain')).toBe('-750.00');
+    const bankLine = l.find((x) => x.account_id === A.bank)!;
+    expect(bankLine.currency).toBe('USD');
+    expect(bankLine.amount_currency).toBe(1000);
+    const recLine = l.find((x) => x.account_id === A.receivable)!;
+    expect(recLine.currency).toBe('USD');
+    expect(recLine.amount_currency).toBe(-1000);
+  });
+
+  it('a chart without the realised FX accounts posts the difference on the FX gain/loss accounts', () => {
+    const { fx_realised_gain: _g, fx_realised_loss: _l, ...older } = A as unknown as Record<string, string>;
+    const l = customerPaymentLines(
+      { name: 'PAY/9', amount: '1000', payment_mode: 'Local Bank Transfer', document_type: 'INV', customer_id: 'c1' },
+      older as unknown as Accounts, { currency: 'USD', invoiceRate: 56.5, paymentRate: 57.25 },
+    );
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    expect(l.find((x) => x.account_id === A.fx_gain)?.credit).toBe(750);
+  });
+
+  it('posts realised FX loss on customer payment (rate dropped)', () => {
+    const fx = { currency: 'USD', invoiceRate: 56.5, paymentRate: 55.5 };
+    const l = customerPaymentLines(
+      { name: 'PAY/2', amount: '1000', payment_mode: 'CASH', document_type: 'INV', customer_id: 'c1' },
+      A, fx,
+    );
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    expect(on(l, 'cash')).toBe('55500.00');
+    expect(on(l, 'receivable')).toBe('-56500.00');
+    expect(on(l, 'fx_realised_loss')).toBe('1000.00');
+  });
+
+  it('posts realised FX loss on vendor payment (rate went up)', () => {
+    const fx = { currency: 'USD', invoiceRate: 56.5, paymentRate: 57.25 };
+    const l = vendorPaymentLines(
+      { name: 'BP/1', amount: '1000', payment_mode: 'Local Bank Transfer', vendor_id: 'v1' },
+      A, fx,
+    );
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    expect(on(l, 'payable')).toBe('56500.00');
+    expect(on(l, 'bank')).toBe('-57250.00');
+    expect(on(l, 'fx_realised_loss')).toBe('750.00');
+  });
+
+  it('posts realised FX gain on vendor payment (rate dropped)', () => {
+    const fx = { currency: 'USD', invoiceRate: 56.5, paymentRate: 55.5 };
+    const l = vendorPaymentLines(
+      { name: 'BP/2', amount: '1000', payment_mode: 'Local Bank Transfer', vendor_id: 'v1' },
+      A, fx,
+    );
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    expect(on(l, 'payable')).toBe('56500.00');
+    expect(on(l, 'bank')).toBe('-55500.00');
+    expect(on(l, 'fx_realised_gain')).toBe('-1000.00');
+  });
+
+  it('ETB payments have no FX lines or currency tags', () => {
+    const l = customerPaymentLines(
+      { name: 'PAY/3', amount: '500', payment_mode: 'CASH', document_type: 'INV', customer_id: 'c1' },
+      A,
+    );
+    expect(l.every((x) => !x.currency)).toBe(true);
+    expect(l.find((x) => x.account_id === A.fx_realised_gain || x.account_id === A.fx_realised_loss)).toBeUndefined();
+  });
+
+  it('converts a foreign vendor bill to ETB and tags the payable', () => {
+    const fx = { currency: 'USD', rate: 56.5 };
+    const l = billLines(
+      { name: 'BILL/2', vendor_id: 'v1', amount_total: '1150.00', amount_withholding: '0', amount_due: '1150.00' },
+      [{ tax_code: 'VAT15', net: '1000', excise: 0, tax: '150' }],
+      A, fx,
+    );
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    const pay = l.find((x) => x.account_id === A.payable)!;
+    expect(pay.currency).toBe('USD');
+    expect(pay.amount_currency).toBe(-1150);
+    expect(pay.credit).toBeGreaterThan(60000);
   });
 });
 

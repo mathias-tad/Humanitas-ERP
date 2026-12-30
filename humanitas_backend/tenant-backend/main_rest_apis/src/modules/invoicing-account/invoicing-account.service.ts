@@ -11,12 +11,30 @@ import { DatabaseService } from '../database/database.service';
 import { LedgerService, type AccountingSettingsRow } from '../accounting/ledger.service';
 import type { EntryLine } from '../accounting/accounting.rules';
 import {
-  UnbalancedDocument, billLines, customerPaymentLines, invoiceLines, paymentTarget, vendorPaymentLines, type Accounts, type TaxGroup,
+  UnbalancedDocument, billLines, customerPaymentLines, invoiceLines, paymentTarget, vendorPaymentLines,
+  type Accounts, type FxContext, type PaymentFx, type TaxGroup,
 } from './invoicing-account.rules';
 
 type Row = Record<string, any>;
 const today = () => new Date().toISOString().slice(0, 10);
 const day = (v: unknown) => (v ? (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10) : null);
+
+function fxForDoc(row: Row): FxContext | null {
+  const cur = String(row.currency ?? 'ETB').toUpperCase();
+  if (cur === 'ETB') return null;
+  const rate = Number(row.exchange_rate);
+  if (!(rate > 0)) return null;
+  return { currency: cur, rate };
+}
+
+function paymentFxForRow(row: Row): PaymentFx | null {
+  const cur = String(row.currency ?? 'ETB').toUpperCase();
+  if (cur === 'ETB') return null;
+  const invoiceRate = Number(row.invoice_rate);
+  const paymentRate = Number(row.payment_rate);
+  if (!(invoiceRate > 0)) return null;
+  return { currency: cur, invoiceRate, paymentRate: paymentRate > 0 ? paymentRate : invoiceRate };
+}
 
 /** One kind of Invoicing document and how to read it. */
 interface Source {
@@ -36,7 +54,8 @@ const SOURCES: Source[] = [
     model: 'invoice',
     label: 'Customer invoices and credit notes',
     sql: `SELECT i.id, i.name, i.invoice_date::text AS date, ${VERSION('i', 'invoice_date')} AS version, i.company_id, i.branch_id,
-                 i.customer_id AS partner_id, i.document_type, i.customer_id, i.amount_due, i.amount_vat_withheld, i.amount_total
+                 i.customer_id AS partner_id, i.document_type, i.customer_id, i.amount_due, i.amount_vat_withheld, i.amount_total,
+                 i.currency, i.exchange_rate
             FROM invoices i`,
     journal: () => 'SAL',
     async lines(conn, row, a) {
@@ -45,7 +64,8 @@ const SOURCES: Source[] = [
            FROM invoice_lines WHERE invoice_id = $1 AND display_type IS NULL GROUP BY tax_code`,
         [row.id],
       );
-      return invoiceLines(row as any, groups, a);
+      const fx = fxForDoc(row);
+      return invoiceLines(row as any, groups, a, fx);
     },
   },
   {
@@ -54,11 +74,20 @@ const SOURCES: Source[] = [
     sql: `SELECT p.id, COALESCE(p.name, i.name) AS name, p.payment_date::text AS date,
                  CASE WHEN p.state = 'posted' THEN 'v1|' || p.amount::text END AS version,
                  COALESCE(p.company_id, i.company_id) AS company_id, COALESCE(p.branch_id, i.branch_id) AS branch_id,
-                 i.customer_id AS partner_id, i.customer_id, i.document_type, p.amount, p.payment_mode
-            FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id`,
+                 i.customer_id AS partner_id, i.customer_id, i.document_type, p.amount, p.payment_mode,
+                 i.currency, i.exchange_rate AS invoice_rate,
+                 COALESCE(fx.rate, i.exchange_rate) AS payment_rate
+            FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id
+            LEFT JOIN LATERAL (
+              SELECT r.rate FROM currency_exchange_rates r
+               WHERE r.from_currency = i.currency AND r.to_currency = 'ETB'
+                 AND r.rate_date <= p.payment_date
+               ORDER BY r.rate_date DESC LIMIT 1
+            ) fx ON i.currency <> 'ETB'`,
     journal: (row) => paymentTarget(row.payment_mode).journal,
     async lines(_conn, row, a) {
-      return customerPaymentLines(row as any, a);
+      const fx = paymentFxForRow(row);
+      return customerPaymentLines(row as any, a, fx);
     },
   },
   {
@@ -75,15 +104,20 @@ const SOURCES: Source[] = [
                           FROM account_assets x JOIN account_asset_categories c ON c.id = x.category_id
                          WHERE x.vendor_bill_id = b.id AND x.state <> 'cancelled')
                       ELSE ${VERSION('b', 'bill_date')} END AS version,
-                 b.company_id, b.branch_id, b.vendor_id AS partner_id, b.vendor_id, b.amount_due, b.amount_withholding, b.amount_total
-            FROM vendor_bills b`,
+                 b.company_id, b.branch_id, b.vendor_id AS partner_id, b.vendor_id, b.amount_due, b.amount_withholding, b.amount_total,
+                 b.currency,
+                 COALESCE(bfx.rate, 1) AS exchange_rate
+            FROM vendor_bills b
+            LEFT JOIN LATERAL (
+              SELECT r.rate FROM currency_exchange_rates r
+               WHERE r.from_currency = b.currency AND r.to_currency = 'ETB'
+                 AND r.rate_date <= b.bill_date
+               ORDER BY r.rate_date DESC LIMIT 1
+            ) bfx ON b.currency <> 'ETB'`,
     journal: () => 'PUR',
     async lines(conn, row, a, settings) {
-      // Perpetual inventory: storable products were put in stock (and credited to "goods received
-      // not yet billed") when received, so the bill clears that account instead of an expense.
       const perpetual = settings.inventory_valuation === 'perpetual' && !!settings.inventory_valuation_start
         && String(row.date) >= settings.inventory_valuation_start;
-      // Lines made into fixed assets go to their category's asset account (fixed assets).
       const assets = String(row.version ?? '').includes('|assets:');
       const groups: TaxGroup[] = await conn.query(
         `SELECT l.tax_code, ($2::boolean AND COALESCE(p.product_type = 'storable', false)) AND x.asset_account IS NULL AS stock,
@@ -96,7 +130,8 @@ const SOURCES: Source[] = [
           WHERE l.bill_id = $1 AND l.display_type IS NULL GROUP BY 1, 2, 3`,
         [row.id, perpetual, assets],
       );
-      return billLines(row as any, groups, a);
+      const fx = fxForDoc(row);
+      return billLines(row as any, groups, a, fx);
     },
   },
   {
@@ -105,11 +140,27 @@ const SOURCES: Source[] = [
     sql: `SELECT p.id, COALESCE(p.name, b.name) AS name, p.payment_date::text AS date,
                  CASE WHEN p.state = 'posted' THEN 'v1|' || p.amount::text END AS version,
                  COALESCE(p.company_id, b.company_id) AS company_id, COALESCE(p.branch_id, b.branch_id) AS branch_id,
-                 b.vendor_id AS partner_id, b.vendor_id, p.amount, p.payment_mode
-            FROM vendor_bill_payments p JOIN vendor_bills b ON b.id = p.bill_id`,
+                 b.vendor_id AS partner_id, b.vendor_id, p.amount, p.payment_mode,
+                 b.currency,
+                 COALESCE(bfx.rate, 1) AS invoice_rate,
+                 COALESCE(pfx.rate, bfx.rate, 1) AS payment_rate
+            FROM vendor_bill_payments p JOIN vendor_bills b ON b.id = p.bill_id
+            LEFT JOIN LATERAL (
+              SELECT r.rate FROM currency_exchange_rates r
+               WHERE r.from_currency = b.currency AND r.to_currency = 'ETB'
+                 AND r.rate_date <= b.bill_date
+               ORDER BY r.rate_date DESC LIMIT 1
+            ) bfx ON b.currency <> 'ETB'
+            LEFT JOIN LATERAL (
+              SELECT r.rate FROM currency_exchange_rates r
+               WHERE r.from_currency = b.currency AND r.to_currency = 'ETB'
+                 AND r.rate_date <= p.payment_date
+               ORDER BY r.rate_date DESC LIMIT 1
+            ) pfx ON b.currency <> 'ETB'`,
     journal: (row) => paymentTarget(row.payment_mode).journal,
     async lines(_conn, row, a) {
-      return vendorPaymentLines(row as any, a);
+      const fx = paymentFxForRow(row);
+      return vendorPaymentLines(row as any, a, fx);
     },
   },
 ];

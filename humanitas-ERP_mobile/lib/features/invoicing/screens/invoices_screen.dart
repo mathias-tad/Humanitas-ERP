@@ -731,6 +731,14 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                 _Total('Untaxed', money(d.row.amountUntaxed)),
                 _Total('Taxes', money(d.row.amountTax)),
                 _Total('Total', '${money(d.row.amountTotal)} ${d.row.currency}', strong: true),
+                if (d.row.currency != 'ETB' && d.row.exchangeRate > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '1 ${d.row.currency} = ${d.row.exchangeRate.toStringAsFixed(d.row.exchangeRate == d.row.exchangeRate.roundToDouble() ? 2 : 6)} ETB · ETB ${money(d.row.amountTotal * d.row.exchangeRate)}',
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  ),
                 if (d.amountVatWithheld > 0) _Total('B2G VAT withheld', '-${money(d.amountVatWithheld)}'),
                 if (d.amountIncomeWithholding > 0)
                   Text(
@@ -747,13 +755,27 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                     Card(
                       child: ListTile(
                         title: Text('${p.name} · ${p.paymentMode}'),
-                        subtitle: Text([
-                          if (p.paymentDate != null) p.paymentDate!.toIso8601String().split('T').first,
-                          if (p.rrn != null) 'RRN ${p.rrn}',
-                          if (p.eimsStatus == 'ready') 'Waiting for MoR',
-                          if (p.eimsStatus == 'refused' || p.eimsStatus == 'failed')
-                            'MoR refused${p.eimsErrorMessage != null ? ': ${p.eimsErrorMessage}' : ''}',
-                        ].join(' · ')),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text([
+                              if (p.paymentDate != null) p.paymentDate!.toIso8601String().split('T').first,
+                              if (p.rrn != null) 'RRN ${p.rrn}',
+                              if (p.eimsStatus == 'ready') 'Waiting for MoR',
+                              if (p.eimsStatus == 'refused' || p.eimsStatus == 'failed')
+                                'MoR refused${p.eimsErrorMessage != null ? ': ${p.eimsErrorMessage}' : ''}',
+                            ].join(' · ')),
+                            if (d.row.currency != 'ETB' && p.paymentExchangeRate != null && p.state != 'cancelled') ...[
+                              Builder(builder: (_) {
+                                final diff = (p.paymentExchangeRate! - d.row.exchangeRate) * p.amount;
+                                final etb = money(p.paymentExchangeRate! * p.amount);
+                                final parts = <String>['Rate ${p.paymentExchangeRate!.toStringAsFixed(2)} ETB/${d.row.currency} · ETB $etb'];
+                                if (diff.abs() >= 0.01) parts.add('FX ${diff > 0 ? 'gain' : 'loss'} ETB ${money(diff.abs())}');
+                                return Text(parts.join(' · '), style: TextStyle(fontSize: 11, color: diff > 0.01 ? Colors.green : diff < -0.01 ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.onSurfaceVariant));
+                              }),
+                            ],
+                          ],
+                        ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [

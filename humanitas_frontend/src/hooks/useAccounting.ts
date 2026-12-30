@@ -153,6 +153,8 @@ export interface JournalEntryItem {
   label: string | null;
   debit: string;
   credit: string;
+  currency: string | null;
+  amount_currency: string | null;
 }
 
 export interface JournalEntryDetail extends JournalEntryRow {

@@ -447,6 +447,12 @@ export default function InvoicePage() {
                   <Row label="Untaxed amount" value={money(inv.amount_untaxed)} />
                   <Row label="Taxes" value={money(inv.amount_tax)} />
                   <div className="flex justify-between border-t pt-2 text-base font-semibold"><span>Total</span><span className="tabular-nums">{money(inv.amount_total, currency)}</span></div>
+                  {currency !== 'ETB' && Number(inv.exchange_rate) > 0 && (
+                    <div className="text-xs text-muted-foreground tabular-nums">
+                      1 {currency} = {Number(inv.exchange_rate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })} ETB
+                      {' · '}ETB {(Number(inv.amount_total) * Number(inv.exchange_rate)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                  )}
                   {Number(inv.amount_vat_withheld) > 0 && <Row label="VAT withheld by the government buyer" value={`− ${money(inv.amount_vat_withheld)}`} />}
                   {Number(inv.amount_income_withholding) > 0 && (
                     <p className="pt-1 text-xs text-muted-foreground">3% income withholding the buyer may keep: {money(inv.amount_income_withholding)} (shown only, not deducted)</p>
@@ -518,6 +524,21 @@ export default function InvoicePage() {
                     </div>
                     {/* MoR's RRN is 64 characters: on its own line, wrapped, so the buttons stay in the card. */}
                     {p.rrn && <p className="text-xs text-muted-foreground"><span className="font-medium">RRN</span> <span className="break-all font-mono">{p.rrn}</span></p>}
+                    {inv.currency !== 'ETB' && p.payment_exchange_rate && p.state !== 'cancelled' && (() => {
+                      const payRate = parseFloat(p.payment_exchange_rate);
+                      const invRate = parseFloat(inv.exchange_rate);
+                      const amt = parseFloat(p.amount);
+                      const diff = (payRate - invRate) * amt;
+                      const etbAmount = (payRate * amt).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                      return (
+                        <p className="text-xs text-muted-foreground">
+                          Rate {payRate.toFixed(2)} ETB/{inv.currency} · ETB {etbAmount}
+                          {Math.abs(diff) >= 0.01 && (
+                            <span className={diff > 0 ? 'text-success-foreground' : 'text-destructive'}> · FX {diff > 0 ? 'gain' : 'loss'} ETB {Math.abs(diff).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                          )}
+                        </p>
+                      );
+                    })()}
                     {p.state === 'cancelled' && p.cancel_reason && <p className="text-xs">Cancelled: {p.cancel_reason}</p>}
                     {p.eims_status === 'ready' && <p className="text-xs text-primary">Receipt ready to send to MoR</p>}
                     {p.eims_status === 'pending' && <p className="text-xs text-warning-foreground">Receipt waiting for MoR</p>}

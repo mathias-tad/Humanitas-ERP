@@ -81,6 +81,7 @@ class InvoiceRow {
   final DateTime? dueDate;
   final String? origin;
   final String currency;
+  final double exchangeRate;
   final double amountUntaxed;
   final double amountTax;
   final double amountTotal;
@@ -100,6 +101,7 @@ class InvoiceRow {
     this.dueDate,
     this.origin,
     this.currency = 'ETB',
+    this.exchangeRate = 1,
     this.amountUntaxed = 0,
     this.amountTax = 0,
     this.amountTotal = 0,
@@ -120,6 +122,7 @@ class InvoiceRow {
         dueDate: DateTime.tryParse(j['due_date']?.toString() ?? ''),
         origin: _s(j['origin']),
         currency: (j['currency']?.toString().trim().isNotEmpty ?? false) ? j['currency'].toString().trim() : 'ETB',
+        exchangeRate: j['exchange_rate'] != null ? _d(j['exchange_rate']) : 1,
         amountUntaxed: _d(j['amount_untaxed']),
         amountTax: _d(j['amount_tax']),
         amountTotal: _d(j['amount_total']),
@@ -326,6 +329,7 @@ class InvoicePayment {
   final String? rrn;
   final String? eimsStatus;
   final String? eimsErrorMessage;
+  final double? paymentExchangeRate;
 
   const InvoicePayment({
     required this.id,
@@ -341,6 +345,7 @@ class InvoicePayment {
     this.rrn,
     this.eimsStatus,
     this.eimsErrorMessage,
+    this.paymentExchangeRate,
   });
 
   factory InvoicePayment.fromJson(Map<String, dynamic> j) => InvoicePayment(
@@ -357,6 +362,7 @@ class InvoicePayment {
         rrn: _s(j['rrn']),
         eimsStatus: _s(j['eims_status']),
         eimsErrorMessage: _s(j['eims_error_message']),
+        paymentExchangeRate: j['payment_exchange_rate'] != null ? _d(j['payment_exchange_rate']) : null,
       );
 
   bool get canSendEinvoice =>

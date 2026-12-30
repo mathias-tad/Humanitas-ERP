@@ -244,6 +244,8 @@ class JournalEntryItem {
   final String? label;
   final double debit;
   final double credit;
+  final String? currency;
+  final double? amountCurrency;
 
   const JournalEntryItem({
     this.accountCode = '',
@@ -252,6 +254,8 @@ class JournalEntryItem {
     this.label,
     this.debit = 0,
     this.credit = 0,
+    this.currency,
+    this.amountCurrency,
   });
 
   factory JournalEntryItem.fromJson(Map<String, dynamic> j) => JournalEntryItem(
@@ -261,6 +265,8 @@ class JournalEntryItem {
         label: _s(j['label']),
         debit: _d(j['debit']),
         credit: _d(j['credit']),
+        currency: _s(j['currency']),
+        amountCurrency: j['amount_currency'] != null ? _d(j['amount_currency']) : null,
       );
 }
 

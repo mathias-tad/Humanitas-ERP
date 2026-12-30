@@ -32,6 +32,7 @@ export interface BillRow {
   source_model: string | null;
   source_id: string | null;
   currency: string;
+  exchange_rate: string;
   amount_untaxed: string | number;
   amount_tax: string | number;
   amount_total: string | number;

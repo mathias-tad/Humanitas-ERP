@@ -83,3 +83,10 @@ export class ReportQueryDto {
 export class SetPriceListCustomersDto {
   @IsArray() @ArrayMaxSize(2000) @IsUUID('all', { each: true }) contact_ids: string[];
 }
+
+export class LowStockQueryDto {
+  @IsOptional() @IsUUID() warehouse_id?: string;
+  @IsOptional() @IsUUID() category_id?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(500) page?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
+}

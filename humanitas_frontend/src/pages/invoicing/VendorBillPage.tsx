@@ -401,6 +401,12 @@ export default function VendorBillPage() {
               <TotalRow label="Untaxed amount" value={money(totals.untaxed)} />
               <TotalRow label="Tax" value={money(totals.tax)} />
               <div className="flex justify-between border-t pt-2 text-base font-semibold"><span>Total</span><span className="tabular-nums">{money(totals.total, currency)}</span></div>
+              {currency !== 'ETB' && Number(b?.exchange_rate) > 0 && (
+                <div className="text-xs text-muted-foreground tabular-nums">
+                  1 {currency} = {Number(b!.exchange_rate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 })} ETB
+                  {' · '}ETB {(Number(totals.total) * Number(b!.exchange_rate)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+              )}
               {Number(header.amount_withholding || 0) > 0 && <TotalRow label="Tax withheld" value={`− ${money(header.amount_withholding)}`} />}
               <TotalRow label="To pay the vendor" value={money(totals.due)} />
               {b?.state === 'posted' && (

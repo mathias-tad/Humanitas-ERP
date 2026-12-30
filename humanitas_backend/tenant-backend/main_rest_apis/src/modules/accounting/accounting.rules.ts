@@ -61,6 +61,10 @@ export interface EntryLine {
   label?: string | null;
   partner_id?: string | null;
   tax_code?: string | null;
+  /** ISO 4217 code when this line represents a foreign-currency amount (NULL for the functional currency). */
+  currency?: string | null;
+  /** Original amount in `currency` (positive = same side as the debit/credit; NULL when no foreign currency). */
+  amount_currency?: number | null;
 }
 
 /**
@@ -68,7 +72,7 @@ export interface EntryLine {
  * lines on the same account, side, partner, tax and label merged.
  */
 export function normalizeLines(lines: EntryLine[]): EntryLine[] {
-  const out = new Map<string, EntryLine>();
+  const out = new Map<string, EntryLine & { ac: number }>();
   for (const l of lines) {
     let d = cents(l.debit);
     let c = cents(l.credit);
@@ -77,19 +81,26 @@ export function normalizeLines(lines: EntryLine[]): EntryLine[] {
     const net = d - c;
     if (net === 0) continue;
     const side = net > 0 ? 'D' : 'C';
-    const key = [l.account_id, side, l.partner_id ?? '', l.tax_code ?? '', l.label ?? ''].join('|');
+    const cur = l.currency ?? '';
+    const key = [l.account_id, side, l.partner_id ?? '', l.tax_code ?? '', l.label ?? '', cur].join('|');
     const prev = out.get(key);
     const amount = Math.abs(net);
+    const ac = l.amount_currency != null ? cents(l.amount_currency) : 0;
     if (prev) {
       if (side === 'D') prev.debit += amount; else prev.credit += amount;
+      prev.ac += ac;
     } else {
       out.set(key, {
         account_id: l.account_id, partner_id: l.partner_id ?? null, tax_code: l.tax_code ?? null, label: l.label ?? null,
+        currency: l.currency ?? null, amount_currency: null, ac,
         debit: side === 'D' ? amount : 0, credit: side === 'C' ? amount : 0,
       });
     }
   }
-  return [...out.values()].map((l) => ({ ...l, debit: l.debit / 100, credit: l.credit / 100 }));
+  return [...out.values()].map(({ ac, ...l }) => ({
+    ...l, debit: l.debit / 100, credit: l.credit / 100,
+    amount_currency: l.currency ? ac / 100 : null,
+  }));
 }
 
 /** Why the lines cannot be posted, or null. */
@@ -113,7 +124,10 @@ export function entryProblem(lines: EntryLine[]): string | null {
 
 /** The lines of a reversal: every debit becomes a credit and back. */
 export function reverseLines<T extends EntryLine>(lines: T[]): T[] {
-  return lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit }));
+  return lines.map((l) => ({
+    ...l, debit: l.credit, credit: l.debit,
+    amount_currency: l.amount_currency != null ? -l.amount_currency : null,
+  }));
 }
 
 /** SAL/2026/00001 */

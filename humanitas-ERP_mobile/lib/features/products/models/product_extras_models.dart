@@ -234,6 +234,7 @@ class CatalogReport {
   final double? avgMargin;
   final List<CatalogIssueCount> issues;
   final List<({String name, double margin})> lowestMargins;
+  final int? lowStockCount;
 
   const CatalogReport({
     this.products = 0,
@@ -246,6 +247,7 @@ class CatalogReport {
     this.avgMargin,
     this.issues = const [],
     this.lowestMargins = const [],
+    this.lowStockCount,
   });
 
   factory CatalogReport.fromJson(Map<String, dynamic> j) {
@@ -270,6 +272,51 @@ class CatalogReport {
       lowestMargins: lowest is List
           ? lowest.whereType<Map<String, dynamic>>().map((r) => (name: r['name']?.toString() ?? '', margin: _d(r['margin']))).toList()
           : const [],
+      lowStockCount: j['low_stock_count'] == null ? null : _d(j['low_stock_count']).toInt(),
+    );
+  }
+}
+
+class LowStockRow {
+  final String productId;
+  final String productName;
+  final String? sku;
+  final String warehouseId;
+  final String warehouseName;
+  final double onHand;
+  final double reserved;
+  final double available;
+  final double reorderPoint;
+  final double reorderMax;
+  final double deficit;
+
+  const LowStockRow({
+    required this.productId,
+    required this.productName,
+    this.sku,
+    required this.warehouseId,
+    required this.warehouseName,
+    this.onHand = 0,
+    this.reserved = 0,
+    this.available = 0,
+    this.reorderPoint = 0,
+    this.reorderMax = 0,
+    this.deficit = 0,
+  });
+
+  factory LowStockRow.fromJson(Map<String, dynamic> j) {
+    return LowStockRow(
+      productId: j['product_id']?.toString() ?? '',
+      productName: j['product_name']?.toString() ?? '',
+      sku: j['sku']?.toString(),
+      warehouseId: j['warehouse_id']?.toString() ?? '',
+      warehouseName: j['warehouse_name']?.toString() ?? '',
+      onHand: _d(j['on_hand']),
+      reserved: _d(j['reserved']),
+      available: _d(j['available']),
+      reorderPoint: _d(j['reorder_point']),
+      reorderMax: _d(j['reorder_max']),
+      deficit: _d(j['deficit']),
     );
   }
 }

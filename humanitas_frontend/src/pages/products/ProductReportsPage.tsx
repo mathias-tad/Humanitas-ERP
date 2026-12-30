@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, Loader2, PieChart } from 'lucide-react';
+import { AlertTriangle, Download, Loader2, PieChart } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -11,7 +11,7 @@ import { errorMessage } from '@/lib/errors';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
 import '@/components/products/registerProductEntities';
 import { useBarcodeAuditLog, useProductCategories } from '@/hooks/useProducts';
-import { ISSUE_HELP, downloadGapsCsv, useProductReport, type CatalogIssue } from '@/hooks/useProductExtras';
+import { ISSUE_HELP, downloadGapsCsv, downloadLowStockCsv, useLowStockReport, useProductReport, type CatalogIssue } from '@/hooks/useProductExtras';
 
 const ALL = '__all__';
 const TYPE_LABEL: Record<string, string> = { storable: 'Stock items', consumable: 'Consumables', service: 'Services', digital: 'Digital' };
@@ -75,6 +75,7 @@ export default function ProductReportsPage() {
             <Stat label="Archived" value={r.totals.archived} />
             <Stat label="Added in 30 days" value={r.totals.added_30d} hint={`${r.totals.changed_30d} changed`} />
             <Stat label="Complete" value={`${r.completeness}%`} hint="Sold items with no gap" />
+            {r.low_stock_count !== null && <Stat label="Low stock" value={r.low_stock_count} hint="Below reorder point" />}
           </div>
 
           <section aria-label="Catalog gaps" className="space-y-3">
@@ -158,8 +159,74 @@ export default function ProductReportsPage() {
         </>
       )}
 
+      {hasPermission('view_product_reports') && <LowStockSection />}
       {hasPermission('view_product_reports') && <BarcodeAuditSection />}
     </div>
+  );
+}
+
+function LowStockSection() {
+  const { hasPermission } = useAuth();
+  const drawer = useRecordDrawer();
+  const [page, setPage] = useState(1);
+  const lowStock = useLowStockReport({ page, limit: 25 });
+  const result = lowStock.data;
+
+  if (result === null) return null;
+  if (!result?.data?.length && !lowStock.isLoading) return null;
+
+  return (
+    <section aria-label="Low-stock products" className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="flex items-center gap-2 text-base font-semibold"><AlertTriangle className="h-4 w-4 text-warning-foreground" /> Low-stock products</h2>
+        {hasPermission('export_product_reports') && result && result.data.length > 0 && (
+          <Button size="sm" variant="outline" onClick={() => downloadLowStockCsv().catch((e) => toast.error(errorMessage(e)))}>
+            <Download className="mr-2 h-3 w-3" /> CSV
+          </Button>
+        )}
+      </div>
+      {lowStock.isLoading && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</p>}
+      {result && result.data.length > 0 && (
+        <>
+          <Table>
+            <TableHeader className="erp-table-header">
+              <TableRow>
+                <TableHead>Product</TableHead>
+                <TableHead>SKU</TableHead>
+                <TableHead>Warehouse</TableHead>
+                <TableHead className="text-right">On hand</TableHead>
+                <TableHead className="text-right">Reserved</TableHead>
+                <TableHead className="text-right">Reorder at</TableHead>
+                <TableHead className="text-right">Deficit</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {result.data.map((r, i) => (
+                <TableRow key={`${r.product_id}-${r.warehouse_id}-${i}`} className="erp-table-row cursor-pointer"
+                  onClick={() => drawer.open({ type: 'product', mode: 'edit', id: r.product_id, title: 'Product' })}>
+                  <TableCell className="font-medium">{r.product_name}</TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">{r.sku ?? '—'}</TableCell>
+                  <TableCell>{r.warehouse_name}</TableCell>
+                  <TableCell className="text-right tabular-nums">{Number(r.on_hand).toFixed(0)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{Number(r.reserved).toFixed(0)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{Number(r.reorder_point).toFixed(0)}</TableCell>
+                  <TableCell className="text-right tabular-nums text-warning-foreground font-semibold">{Number(r.deficit).toFixed(0)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {result.meta.total > 25 && (
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Showing {result.data.length} of {result.meta.total}</span>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
+                <Button size="sm" variant="outline" disabled={page * 25 >= result.meta.total} onClick={() => setPage((p) => p + 1)}>Next</Button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 

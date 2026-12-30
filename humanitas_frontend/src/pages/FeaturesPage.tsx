@@ -161,6 +161,7 @@ export default function FeaturesPage() {
                 "Vendor prices per product (vendor, currency, MOQ, lead time) used by Purchasing replenishment",
                 "AI-powered product description generation and automatic category suggestion from the product name",
                 "Multi-currency price lists with automatic exchange-rate conversion to the base currency",
+                "Low-stock products report: products below their reorder point per warehouse, with deficit and CSV export (linked to Inventory when subscribed)",
                 "Product settings for numbering, defaults for new products and required fields",
                 "Price comparison report across lists and CSV export of the catalog"
             ]

@@ -201,3 +201,93 @@ describe('Product Reports', () => {
     expect(totals.sql).toContain('p.company_id = ANY($1::uuid[])');
   });
 });
+
+describe('Low-stock report', () => {
+  const WH = 'dddddddd-0000-0000-0000-000000000001';
+
+  it('returns null when Inventory tables do not exist', async () => {
+    const conn = fakeConn([
+      [/SELECT company_id FROM users/, () => [{ company_id: null }]],
+      [/information_schema.tables/, () => [{ ok: false }]],
+    ]);
+    const svc = new ProductReportsService(dbFor(conn));
+    expect(await svc.lowStock(ctx)).toBeNull();
+  });
+
+  it('returns low-stock products from Inventory quants and orderpoints', async () => {
+    const conn = fakeConn([
+      [/SELECT company_id FROM users/, () => [{ company_id: null }]],
+      [/information_schema.tables/, () => [{ ok: true }]],
+      [/count\(\*\)::int AS total/, () => [{ total: 2 }]],
+      [/AS product_name/, () => [
+        { product_id: P1, product_name: 'Teff 1kg', sku: 'TF001', warehouse_id: WH, warehouse_name: 'Main', on_hand: 5, reserved: 2, available: 3, reorder_point: 10, reorder_max: 50, deficit: 5 },
+        { product_id: C1, product_name: 'Coffee 250g', sku: 'CF001', warehouse_id: WH, warehouse_name: 'Main', on_hand: 0, reserved: 0, available: 0, reorder_point: 20, reorder_max: 100, deficit: 20 },
+      ]],
+    ]);
+    const svc = new ProductReportsService(dbFor(conn));
+    const result = await svc.lowStock(ctx);
+    expect(result).not.toBeNull();
+    expect(result!.meta.total).toBe(2);
+    expect(result!.data).toHaveLength(2);
+    expect(result!.data[0].product_name).toBe('Teff 1kg');
+    expect(result!.data[0].deficit).toBe(5);
+  });
+
+  it('filters by warehouse when warehouse_id is given', async () => {
+    const conn = fakeConn([
+      [/SELECT company_id FROM users/, () => [{ company_id: null }]],
+      [/information_schema.tables/, () => [{ ok: true }]],
+      [/count\(\*\)::int AS total/, () => [{ total: 0 }]],
+      [/AS product_name/, () => []],
+    ]);
+    const svc = new ProductReportsService(dbFor(conn));
+    await svc.lowStock(ctx, { warehouse_id: WH });
+    const dataSql = conn.calls.find((c) => /AS product_name/.test(c.sql));
+    expect(dataSql?.sql).toContain('w.id = $');
+    expect(dataSql?.params).toContain(WH);
+  });
+
+  it('generates CSV from low-stock data', async () => {
+    const conn = fakeConn([
+      [/SELECT company_id FROM users/, () => [{ company_id: null }]],
+      [/information_schema.tables/, () => [{ ok: true }]],
+      [/count\(\*\)::int AS total/, () => [{ total: 1 }]],
+      [/AS product_name/, () => [
+        { product_id: P1, product_name: 'Teff 1kg', sku: 'TF001', warehouse_id: WH, warehouse_name: 'Main', on_hand: 3, reserved: 1, available: 2, reorder_point: 10, reorder_max: 50, deficit: 7 },
+      ]],
+    ]);
+    const svc = new ProductReportsService(dbFor(conn));
+    const csv = await svc.lowStockCsv(ctx);
+    expect(csv).toContain('sku,product_name,warehouse_name');
+    expect(csv).toContain('TF001');
+    expect(csv).toContain('Teff 1kg');
+  });
+
+  it('only counts internal locations (rule 24.32)', async () => {
+    const conn = fakeConn([
+      [/SELECT company_id FROM users/, () => [{ company_id: null }]],
+      [/information_schema.tables/, () => [{ ok: true }]],
+      [/count\(\*\)::int AS total/, () => [{ total: 0 }]],
+      [/AS product_name/, () => []],
+    ]);
+    const svc = new ProductReportsService(dbFor(conn));
+    await svc.lowStock(ctx);
+    const sql = conn.calls.find((c) => /AS product_name/.test(c.sql))?.sql ?? '';
+    expect(sql).toContain("l.usage = 'internal'");
+    expect(sql).not.toContain('transit');
+    expect(sql).not.toContain('scrap');
+  });
+
+  it('low-stock count in summary is null without Inventory', async () => {
+    const conn = fakeConn([
+      [/SELECT company_id FROM users/, () => [{ company_id: null }]],
+      [/AS products,/, () => [{ products: 5, variants: 0, sellable: 5, archived: 0 }]],
+      [/count\(\*\) FILTER/, () => [{}]],
+      [/count\(\*\)::int AS ok/, () => [{ ok: 5 }]],
+      [/WITH x AS/, () => []],
+      [/information_schema.tables/, () => [{ ok: false }]],
+    ]);
+    const res = await new ProductReportsService(dbFor(conn)).summary(ctx);
+    expect(res.low_stock_count).toBeNull();
+  });
+});

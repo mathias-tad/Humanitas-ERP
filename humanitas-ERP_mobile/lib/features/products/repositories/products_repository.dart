@@ -149,6 +149,15 @@ class ProductsRepository {
         return CatalogReport.fromJson(_map(res.data));
       }, 'Could not load the catalog report');
 
+  Future<List<LowStockRow>> lowStockReport() => _call(() async {
+        final res = await _dio.get('/product-reports/low-stock', queryParameters: {'limit': 40});
+        final data = res.data;
+        if (data == null) return <LowStockRow>[];
+        final list = data is Map<String, dynamic> ? data['data'] : null;
+        if (list is! List) return <LowStockRow>[];
+        return list.whereType<Map<String, dynamic>>().map(LowStockRow.fromJson).toList();
+      }, 'Could not load the low-stock report');
+
   // ── Categories ──────────────────────────────────────────────────────────────
   Future<List<ProductCategory>> listCategories({bool includeArchived = false}) => _call(() async {
         final res = await _dio.get(

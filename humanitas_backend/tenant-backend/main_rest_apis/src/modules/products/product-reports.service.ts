@@ -3,7 +3,7 @@ import { DatabaseService } from '../database/database.service';
 import type { CatalogContext } from './products.service';
 import { csvCell } from './products.service';
 import { companyFilter, resolveCompanyScope } from './products.scope';
-import type { ReportQueryDto } from './dto/product-extras.dto';
+import type { LowStockQueryDto, ReportQueryDto } from './dto/product-extras.dto';
 import { CATALOG_ISSUES, ISSUE_LABELS, ISSUE_SQL, MARGIN_BANDS, type CatalogIssue } from './product-structure';
 
 /**
@@ -103,7 +103,32 @@ export class ProductReportsService {
         lowest,
       },
       pricing,
+      low_stock_count: await this.lowStockCount(conn, base, params),
     };
+  }
+
+  private async lowStockCount(conn: { query: (s: string, p?: unknown[]) => Promise<any> }, where: string, params: unknown[]): Promise<number | null> {
+    if (!(await inventoryTablesExist(conn))) return null;
+    const [row] = await conn.query(
+      `SELECT count(*)::int AS total
+         FROM products p
+         JOIN LATERAL (
+           SELECT q.product_id, l.warehouse_id, sum(q.quantity) AS on_hand
+             FROM inventory_quants q
+             JOIN inventory_locations l ON l.id = q.location_id
+            WHERE q.product_id = p.id AND l.usage = 'internal'
+            GROUP BY q.product_id, l.warehouse_id
+         ) oh ON true
+         LEFT JOIN inventory_orderpoints op
+           ON op.product_id = p.id AND op.warehouse_id = oh.warehouse_id AND op.is_active
+         LEFT JOIN inventory_product_config ipc ON ipc.product_id = p.id
+        WHERE p.is_active AND NOT p.has_variants AND p.product_type = 'storable'
+          AND oh.on_hand <= COALESCE(op.min_qty, ipc.reorder_point, 0)
+          AND COALESCE(op.min_qty, ipc.reorder_point, 0) > 0
+          ${where}`,
+      params,
+    );
+    return Number(row?.total ?? 0);
   }
 
   /** The products with one catalog gap, as CSV (the Products list shows the same with ?issue=). */
@@ -139,6 +164,59 @@ export class ProductReportsService {
     return lines.join('\r\n') + '\r\n';
   }
 
+  /**
+   * Products whose on-hand stock (internal locations only, rule 24.32) is at or below their
+   * reorder point. Reads Inventory's tables without importing the Inventory module (rule 22/30).
+   * Returns null when Inventory tables don't exist (tenant has no Inventory subscription).
+   */
+  async lowStock(ctx: CatalogContext, q: LowStockQueryDto = {}): Promise<{ data: LowStockRow[]; meta: { page: number; limit: number; total: number } } | null> {
+    const conn = await this.databaseService.getTenantConnectionById(ctx.tenantId);
+    if (!(await inventoryTablesExist(conn))) return null;
+
+    const scope = await resolveCompanyScope(conn, ctx.user, ctx.companyHeader, ctx.branchHeader);
+    const params: unknown[] = [];
+    const where: string[] = [];
+    const f = companyFilter(scope, 'p', 1);
+    if (f) {
+      params.push(f.param);
+      where.push(f.sql);
+    }
+    if (q.warehouse_id) {
+      params.push(q.warehouse_id);
+      where.push(`w.id = $${params.length}`);
+    }
+    if (q.category_id) {
+      params.push(q.category_id);
+      where.push(`p.category_id = $${params.length}`);
+    }
+    const base = where.length ? `AND ${where.join(' AND ')}` : '';
+    const page = Math.max(1, q.page ?? 1);
+    const limit = Math.min(100, Math.max(1, q.limit ?? 40));
+    const offset = (page - 1) * limit;
+
+    const countSql = LOW_STOCK_BASE(base, true);
+    const dataSql = LOW_STOCK_BASE(base, false);
+
+    const [countRow] = await conn.query(countSql, params);
+    const total = Number(countRow?.total ?? 0);
+
+    params.push(limit, offset);
+    const rows: LowStockRow[] = await conn.query(dataSql, params);
+    return { data: rows, meta: { page, limit, total } };
+  }
+
+  async lowStockCsv(ctx: CatalogContext, q: LowStockQueryDto = {}): Promise<string> {
+    const result = await this.lowStock(ctx, { ...q, page: 1, limit: 500 });
+    if (!result || !result.data.length) return 'No low-stock products found.\r\n';
+    const cols: (keyof LowStockRow)[] = ['sku', 'product_name', 'warehouse_name', 'on_hand', 'reserved', 'available', 'reorder_point', 'reorder_max', 'deficit'];
+    const header = cols.join(',');
+    const lines = [header];
+    for (const r of result.data) {
+      lines.push(cols.map((c) => csvCell(r[c])).join(','));
+    }
+    return lines.join('\r\n') + '\r\n';
+  }
+
   private async completeness(conn: { query: (s: string, p?: unknown[]) => Promise<any> }, sellable: string, params: unknown[], total: number) {
     const [row] = await conn.query(
       `SELECT count(*)::int AS ok FROM products p JOIN uoms u ON u.id = p.uom_id
@@ -147,4 +225,69 @@ export class ProductReportsService {
     );
     return Math.round((Number(row?.ok ?? 0) / total) * 1000) / 10;
   }
+}
+
+// ── Low-stock helpers (read-only access to Inventory tables, rule 22/30) ─────────
+
+export interface LowStockRow {
+  product_id: string;
+  product_name: string;
+  sku: string | null;
+  warehouse_id: string;
+  warehouse_name: string;
+  on_hand: number;
+  reserved: number;
+  available: number;
+  reorder_point: number;
+  reorder_max: number;
+  deficit: number;
+}
+
+async function inventoryTablesExist(conn: { query: (s: string, p?: unknown[]) => Promise<any> }): Promise<boolean> {
+  const [row] = await conn.query(
+    `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'inventory_quants') AS ok`,
+  );
+  return !!row?.ok;
+}
+
+/**
+ * Core low-stock SQL: products where on-hand stock in internal locations (rule 24.32) is at or
+ * below the reorder point. Uses either inventory_orderpoints (per-warehouse) or inventory_product_config
+ * (product-level default) for the reorder threshold. Transit and scrap locations are excluded.
+ */
+function LOW_STOCK_BASE(where: string, countOnly: boolean): string {
+  const select = countOnly
+    ? `SELECT count(*)::int AS total`
+    : `SELECT p.id AS product_id, p.name AS product_name, p.sku,
+              w.id AS warehouse_id, w.name AS warehouse_name,
+              round(oh.on_hand::numeric, 4)::float AS on_hand,
+              round(oh.reserved::numeric, 4)::float AS reserved,
+              round((oh.on_hand - oh.reserved)::numeric, 4)::float AS available,
+              round(COALESCE(op.min_qty, ipc.reorder_point, 0)::numeric, 4)::float AS reorder_point,
+              round(COALESCE(op.max_qty, ipc.reorder_max, 0)::numeric, 4)::float AS reorder_max,
+              round((COALESCE(op.min_qty, ipc.reorder_point, 0) - oh.on_hand)::numeric, 4)::float AS deficit`;
+
+  const sql = `${select}
+    FROM products p
+    JOIN LATERAL (
+      SELECT q.product_id, l.warehouse_id,
+             sum(q.quantity) AS on_hand,
+             sum(q.reserved_quantity) AS reserved
+        FROM inventory_quants q
+        JOIN inventory_locations l ON l.id = q.location_id
+       WHERE q.product_id = p.id AND l.usage = 'internal'
+       GROUP BY q.product_id, l.warehouse_id
+    ) oh ON true
+    JOIN inventory_warehouses w ON w.id = oh.warehouse_id
+    LEFT JOIN inventory_orderpoints op
+      ON op.product_id = p.id AND op.warehouse_id = oh.warehouse_id AND op.is_active
+    LEFT JOIN inventory_product_config ipc ON ipc.product_id = p.id
+   WHERE p.is_active AND NOT p.has_variants AND p.product_type = 'storable'
+     AND oh.on_hand <= COALESCE(op.min_qty, ipc.reorder_point, 0)
+     AND COALESCE(op.min_qty, ipc.reorder_point, 0) > 0
+     ${where}`;
+
+  if (countOnly) return sql;
+  const n = (where.match(/\$/g) ?? []).length;
+  return `${sql} ORDER BY (COALESCE(op.min_qty, ipc.reorder_point, 0) - oh.on_hand) DESC, lower(p.name) LIMIT $${n + 1} OFFSET $${n + 2}`;
 }
