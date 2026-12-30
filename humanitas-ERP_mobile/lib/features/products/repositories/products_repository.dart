@@ -186,4 +186,68 @@ class ProductsRepository {
   Future<void> setUnitMorCode(String uomId, String? morCode) => _call(() async {
         await _dio.patch('/uoms/$uomId', data: {'mor_code': morCode});
       }, 'Could not save the MoR unit code');
+
+  // ── Barcode generation ───────────────────────────────────────────────────
+  Future<Map<String, dynamic>> generateBarcode(String productId, String barcodeType) => _call(() async {
+        final res = await _dio.post('/products/$productId/barcodes/generate', data: {'barcode_type': barcodeType});
+        return _map(res.data);
+      }, 'Could not generate the barcode');
+
+  Future<Map<String, dynamic>> generateSignedQr(String productId) => _call(() async {
+        final res = await _dio.post('/products/$productId/qr/generate');
+        return _map(res.data);
+      }, 'Could not generate the QR code');
+
+  Future<Map<String, dynamic>> verifyQr(String payload, String signature) => _call(() async {
+        final res = await _dio.post('/products/qr/verify', data: {'payload': payload, 'signature': signature});
+        return _map(res.data);
+      }, 'Could not verify the QR code');
+
+  // ── Product specifications ───────────────────────────────────────────────
+  Future<List<Map<String, dynamic>>> specDefinitions(String categoryId) => _call(() async {
+        final res = await _dio.get('/products/spec-definitions', queryParameters: {'category_id': categoryId});
+        return _list(res.data);
+      }, 'Could not load specification fields');
+
+  Future<Map<String, dynamic>> productSpecs(String productId) => _call(() async {
+        final res = await _dio.get('/products/$productId/specifications');
+        return _map(res.data);
+      }, 'Could not load specifications');
+
+  Future<Map<String, dynamic>> setProductSpecs(String productId, List<Map<String, dynamic>> specs) => _call(() async {
+        final res = await _dio.post('/products/$productId/specifications', data: {'specs': specs});
+        return _map(res.data);
+      }, 'Could not save specifications');
+
+  // ── UOM conversion ─────────────────────────────────────────────────────
+
+  Future<Map<String, dynamic>> convertUom({required double quantity, required String from, required String to}) => _call(() async {
+        final res = await _dio.get('/uoms/convert', queryParameters: {'quantity': quantity, 'from': from, 'to': to});
+        return _map(res.data);
+      }, 'Could not convert units');
+
+  // ── Vendor prices (read-only) ───────────────────────────────────────────
+
+  Future<List<Map<String, dynamic>>> vendorPricesForProduct(String productId) => _call(() async {
+        final res = await _dio.get('/products/$productId/vendor-prices');
+        return _list(res.data);
+      }, 'Could not load vendor prices');
+
+  // ── AI helpers ──────────────────────────────────────────────────────────
+
+  Future<Map<String, dynamic>> generateDescription(String productId, {String? tone, String? language}) => _call(() async {
+        final res = await _dio.post('/products/$productId/ai/generate-description', data: {
+          if (tone != null) 'tone': tone,
+          if (language != null) 'language': language,
+        });
+        return _map(res.data);
+      }, 'Could not generate description');
+
+  Future<List<Map<String, dynamic>>> suggestCategory({required String name, String? description}) => _call(() async {
+        final res = await _dio.post('/products/ai/suggest-category', data: {
+          'name': name,
+          if (description != null) 'description': description,
+        });
+        return _list(res.data);
+      }, 'Could not suggest category');
 }

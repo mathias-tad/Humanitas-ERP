@@ -145,6 +145,11 @@ export default function FeaturesPage() {
                 "Full change history per product showing who changed what, from the web or the mobile app",
                 "Mobile app: search, scan, create and edit products, see each product's variants and its price on every price list",
                 "Product reports: catalog make-up, completeness, margins and the lowest-margin products, and gaps (no barcode, price, cost, category or picture, below cost, not e-invoice ready) with CSV",
+                "HMAC-SHA256 signed QR codes with version tracking for anti-counterfeiting and authenticity verification",
+                "Per-category specification attributes (colour, material, weight…) that appear on the product form when a category is chosen",
+                "Vendor prices per product (vendor, currency, MOQ, lead time) used by Purchasing replenishment",
+                "AI-powered product description generation and automatic category suggestion from the product name",
+                "Multi-currency price lists with automatic exchange-rate conversion to the base currency",
                 "Product settings for numbering, defaults for new products and required fields",
                 "Price comparison report across lists and CSV export of the catalog"
             ]

@@ -21,7 +21,7 @@ import { CATALOG_ISSUES, type CatalogIssue } from '../product-structure';
 /** A web address, or a picture uploaded to the product's gallery (/uploads/...). */
 export const IMAGE_URL_PATTERN = /^(https?:\/\/\S+|\/uploads\/[A-Za-z0-9._\/-]+)$/;
 
-export const PRODUCT_TYPES = ['storable', 'consumable', 'service'] as const;
+export const PRODUCT_TYPES = ['storable', 'consumable', 'service', 'digital'] as const;
 export type ProductType = (typeof PRODUCT_TYPES)[number];
 export const BARCODE_TYPES = ['ean13', 'ean8', 'upca', 'code128', 'qr', 'other'] as const;
 

@@ -60,8 +60,11 @@ describe('PriceListsService', () => {
     const svc = build(fakeConn(base));
     await expect(svc.addRule(ctx, L1, { applies_to: 'all', compute: 'discount', percent: 150 })).rejects.toThrow(/between 0 and 100/);
     await expect(svc.addRule(ctx, L1, { applies_to: 'product', compute: 'fixed', fixed_price: 5 })).rejects.toThrow(/product/);
-    const usd = build(fakeConn([[/FROM price_lists pl/, () => [list({ currency: 'USD' })]]]));
-    await expect(usd.addRule(ctx, L1, { applies_to: 'all', compute: 'markup', percent: 20 })).rejects.toThrow(/fixed prices/);
+    // Percentage rules on a list in another currency are worked out in ETB and converted (Products round 2).
+    const usdConn = fakeConn([[/FROM price_lists pl/, () => [list({ currency: 'USD' })]], [/INSERT INTO price_list_items/, () => [{ id: "r1" }]], ...base]);
+    // (the fake has no saved row to read back; what matters is that validation let the rule be saved)
+    await build(usdConn).addRule(ctx, L1, { applies_to: 'all', compute: 'markup', percent: 20 }).catch((e: Error) => expect(e.message).toBe('Rule not found'));
+    expect(usdConn.calls.some((c) => /INSERT INTO price_list_items/.test(c.sql))).toBe(true);
   });
 
   it('keeps one default list and never archives it', async () => {
@@ -87,5 +90,16 @@ describe('PriceListsService', () => {
     const m = categoryPaths([{ id: 'teff', parent_id: 'grains' }, { id: 'grains', parent_id: 'food' }, { id: 'food', parent_id: null }, { id: 'loop', parent_id: 'loop' }]);
     expect(m.get('teff')).toEqual(['teff', 'grains', 'food']);
     expect(m.get('loop')).toEqual(['loop']);
+  });
+});
+
+describe('PriceListsService in another currency', () => {
+  it('refuses a price in a foreign-currency list without an exchange rate instead of showing ETB as that currency', async () => {
+    const conn = { query: jest.fn(async (_sql: string, _p: unknown[] = []): Promise<unknown[]> => []) };
+    const svc = Object.create(PriceListsService.prototype) as { rate: (c: unknown, cur: string) => Promise<number | undefined> };
+    await expect(svc.rate(conn, 'USD')).rejects.toThrow(/No USD to ETB exchange rate yet/);
+    await expect(svc.rate(conn, 'ETB')).resolves.toBeUndefined();
+    conn.query.mockImplementation(async (sql: string, p: unknown[]) => (/FROM currency_exchange_rates/.test(sql) && p[0] === 'USD' ? [{ rate: 57.25 }] : []));
+    await expect(svc.rate(conn, 'USD')).resolves.toBe(57.25);
   });
 });

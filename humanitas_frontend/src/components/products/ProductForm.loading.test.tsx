@@ -17,7 +17,11 @@ vi.mock('@/hooks/useProducts', () => ({
   useUoms: () => ({ data: [] }),
   useCreateProduct: () => mutation, useUpdateProduct: () => mutation,
   useArchiveProduct: () => mutation, useRestoreProduct: () => mutation,
+  useGenerateBarcode: () => mutation, useGenerateSignedQr: () => mutation,
+  useGenerateDescription: () => mutation, useSuggestCategory: () => mutation,
 }));
+vi.mock('./SpecificationsPanel', () => ({ SpecificationsPanel: () => null }));
+vi.mock('./VendorPricesPanel', () => ({ VendorPricesPanel: () => null }));
 vi.mock('@/hooks/useProductExtras', () => ({ useProductSettings: () => ({ data: undefined }) }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ hasPermission: () => true }) }));
 vi.mock('@/context/ModuleContext', () => ({ useERPModules: () => ({ isModuleSubscribed: () => true }) }));

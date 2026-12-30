@@ -5,7 +5,7 @@ import { ACTIVE_BRANCH_KEY, ACTIVE_COMPANY_KEY, getAuthHeaders } from '@/context
 import { useInfiniteList } from '@/components/platform/InfiniteList';
 
 // ── Types (mirror the tenant API, featureslist §1) ─────────────────────────────────────
-export type ProductType = 'storable' | 'consumable' | 'service';
+export type ProductType = 'storable' | 'consumable' | 'service' | 'digital';
 
 /** MoR EIMS line tax codes (AGENTS.md rule 28) and their rate in %. */
 export const EIMS_TAX_CODES = { VAT15: 15, VAT0: 0, VATEX: 0, TOT2: 2, TOT10: 10 } as const;
@@ -372,6 +372,13 @@ export function useArchiveUom() {
   return useMutation({ mutationFn: (id: string) => api.delete<Uom>(`/uoms/${id}`), onSuccess: invalidate });
 }
 
+export function useConvertUom() {
+  return useMutation({
+    mutationFn: ({ quantity, from, to }: { quantity: number; from: string; to: string }) =>
+      api.get<{ quantity: number; from: string; to: string; result: number | null }>(`/uoms/convert?quantity=${quantity}&from=${from}&to=${to}`),
+  });
+}
+
 /** MoR unit codes (PCS, KLG, LTR, MTR, ROL…) for the unit form. */
 export function useMorUnitCodes(enabled = true) {
   return useQuery({
@@ -394,3 +401,183 @@ export async function lookupProduct(code: string): Promise<Product | null> {
     throw e;
   }
 }
+
+// ── Barcode generation (§1 Barcodes & QR) ──────────────────────────────────────────────
+export type BarcodeGenType = 'code128' | 'ean13' | 'upca';
+
+export function useGenerateBarcode() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ productId, barcodeType }: { productId: string; barcodeType: BarcodeGenType }) =>
+      api.post<{ barcode: string; barcode_type: string }>(`/products/${productId}/barcodes/generate`, { barcode_type: barcodeType }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useGenerateSignedQr() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (productId: string) =>
+      api.post<{ qr_data: string; signature: string; keyVersion: number }>(`/products/${productId}/qr/generate`),
+    onSuccess: invalidate,
+  });
+}
+
+export function useVerifyQr() {
+  return useMutation({
+    mutationFn: ({ payload, signature }: { payload: string; signature: string }) =>
+      api.post<{ valid: boolean; data: { id: string; sku: string | null; name: string; t: string } | null; keyVersion: number }>('/products/qr/verify', { payload, signature }),
+  });
+}
+
+export interface BarcodeAuditEntry {
+  id: string;
+  product_id: string;
+  product_name: string;
+  product_sku: string | null;
+  barcode: string;
+  barcode_type: string;
+  generation_type: 'manual' | 'auto' | 'qr_signed';
+  qr_payload: string | null;
+  qr_signature: string | null;
+  qr_key_version: number | null;
+  generated_by: string | null;
+  generated_at: string;
+}
+
+export function useBarcodeAuditLog(filters: { product_id?: string; barcode_type?: string; page?: number; limit?: number }) {
+  return useQuery({
+    queryKey: ['products', 'barcode-audit', ...scopeKey(), filters],
+    queryFn: () => api.get<Paged<BarcodeAuditEntry>>(`/products/barcode-audit${toQueryString(filters)}`),
+    placeholderData: (prev) => prev,
+  });
+}
+
+// ── Product specifications (§1 Media & Specifications) ──────────────────────────────────
+export interface SpecDefinition {
+  id: string;
+  category_id: string;
+  category_name: string;
+  name: string;
+  spec_type: 'text' | 'number' | 'boolean' | 'select';
+  unit: string | null;
+  options: string[] | null;
+  is_required: boolean;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface SpecValue {
+  id: string;
+  spec_id: string;
+  value_text: string | null;
+  value_number: number | null;
+  value_boolean: boolean | null;
+}
+
+export function useSpecDefinitions(categoryId: string | undefined) {
+  return useQuery({
+    queryKey: ['products', 'spec-definitions', categoryId],
+    queryFn: () => api.get<SpecDefinition[]>(`/products/spec-definitions${toQueryString({ category_id: categoryId! })}`),
+    enabled: !!categoryId,
+  });
+}
+
+export function useCreateSpecDefinition() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (input: { category_id: string; name: string; spec_type?: string; unit?: string; options?: string[]; is_required?: boolean; sort_order?: number }) =>
+      api.post<SpecDefinition>('/products/spec-definitions', input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateSpecDefinition() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Partial<{ name: string; spec_type: string; unit: string | null; options: string[]; is_required: boolean; sort_order: number; is_active: boolean }> }) =>
+      api.patch<SpecDefinition>(`/products/spec-definitions/${id}`, input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useArchiveSpecDefinition() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<SpecDefinition>(`/products/spec-definitions/${id}`),
+    onSuccess: invalidate,
+  });
+}
+
+export function useProductSpecs(productId: string | undefined) {
+  return useQuery({
+    queryKey: ['products', 'specs', productId],
+    queryFn: () => api.get<{ definitions: SpecDefinition[]; values: SpecValue[] }>(`/products/${productId}/specifications`),
+    enabled: !!productId,
+  });
+}
+
+export function useSetProductSpecs() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ productId, specs }: { productId: string; specs: { spec_id: string; value_text?: string | null; value_number?: number | null; value_boolean?: boolean | null }[] }) =>
+      api.post<{ definitions: SpecDefinition[]; values: SpecValue[] }>(`/products/${productId}/specifications`, { specs }),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Vendor prices (read-only, managed via Purchasing) ───────────────────────
+
+export interface VendorPrice {
+  id: string;
+  vendor_id: string;
+  vendor_name: string;
+  vendor_product_code: string | null;
+  vendor_product_name: string | null;
+  min_quantity: number;
+  price: number;
+  currency: string;
+  lead_days: number;
+  valid_from: string | null;
+  valid_to: string | null;
+  sequence: number;
+}
+
+export function useProductVendorPrices(productId: string | undefined) {
+  return useQuery({
+    queryKey: ['products', 'vendor-prices', productId, ...scopeKey()],
+    queryFn: () => api.get<VendorPrice[]>(`/products/${productId}/vendor-prices`),
+    enabled: !!productId,
+  });
+}
+
+// ── AI helpers ──────────────────────────────────────────────────────────────
+
+export interface AiDescriptionResult {
+  description: string;
+  seo_title: string;
+  seo_description: string;
+}
+
+export interface CategorySuggestion {
+  id: string;
+  name: string;
+  parent_name: string | null;
+  score: number;
+}
+
+export function useGenerateDescription() {
+  return useMutation({
+    mutationFn: (params: { productId: string; tone?: string; language?: string }) =>
+      api.post<AiDescriptionResult>(`/products/${params.productId}/ai/generate-description`, { tone: params.tone, language: params.language }),
+  });
+}
+
+export function useSuggestCategory() {
+  return useMutation({
+    mutationFn: (params: { name: string; description?: string }) =>
+      api.post<CategorySuggestion[]>('/products/ai/suggest-category', params),
+  });
+}
+

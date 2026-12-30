@@ -31,7 +31,7 @@ import {
   EIMS_ISSUE_TEXT, downloadProductsCsv, lookupProduct, useInfiniteProducts, useProductCategories, type ProductFilters, type ProductType,
 } from '@/hooks/useProducts';
 
-const TYPE_LABEL: Record<ProductType, string> = { storable: 'Stock item', consumable: 'Consumable', service: 'Service' };
+const TYPE_LABEL: Record<ProductType, string> = { storable: 'Stock item', consumable: 'Consumable', service: 'Service', digital: 'Digital' };
 const ALL = '__all__';
 
 export default function ProductsPage() {

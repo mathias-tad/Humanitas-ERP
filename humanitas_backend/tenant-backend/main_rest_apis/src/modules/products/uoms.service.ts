@@ -137,6 +137,18 @@ export class UomsService {
     return this.update(ctx, id, { is_active: false });
   }
 
+  /** Convert a quantity from one UOM to another within the same category. Returns null if conversion is impossible. */
+  async convert(ctx: CatalogContext, quantity: number, fromUomId: string, toUomId: string): Promise<number | null> {
+    if (fromUomId === toUomId) return quantity;
+    const conn = await this.conn(ctx);
+    const [from] = await conn.query(`SELECT ratio::float, category_id, rounding::float FROM uoms WHERE id = $1 AND is_active`, [fromUomId]);
+    const [to] = await conn.query(`SELECT ratio::float, category_id, rounding::float FROM uoms WHERE id = $1 AND is_active`, [toUomId]);
+    if (!from || !to || from.category_id !== to.category_id) return null;
+    const result = quantity * (Number(from.ratio) / Number(to.ratio));
+    const rounding = Number(to.rounding) || 0.01;
+    return Math.round(result / rounding) * rounding;
+  }
+
   private async isUsed(conn: Queryable, id: string) {
     const rows = await conn.query(
       `SELECT 1 FROM products WHERE is_active AND (uom_id = $1 OR purchase_uom_id = $1) LIMIT 1`,

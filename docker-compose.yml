@@ -77,6 +77,14 @@ services:
       # TURN_URLS e.g. turn:<server-ip>:3478?transport=udp,turn:<server-ip>:3478?transport=tcp
       - TURN_URLS=${TURN_URLS:-}
       - TURN_SECRET=${TURN_SECRET:-}
+      # E-invoicing (MoR): own encryption key and retired keys; empty = ENCRYPTION_SECRET is used.
+      # Change these only while the MoR queue is empty (queued documents are signed with the current key).
+      - EIMS_ENCRYPTION_KEY=${EIMS_ENCRYPTION_KEY:-}
+      - EIMS_ENCRYPTION_PREVIOUS_KEYS=${EIMS_ENCRYPTION_PREVIOUS_KEYS:-}
+      - EIMS_HMAC_KEY=${EIMS_HMAC_KEY:-}
+      # Signed product QR codes (Products -> generate QR); _PREV = the retired key, still verified.
+      - PRODUCT_QR_HMAC_KEY=${PRODUCT_QR_HMAC_KEY:-}
+      - PRODUCT_QR_HMAC_KEY_PREV=${PRODUCT_QR_HMAC_KEY_PREV:-}
     depends_on:
       - admin-api
 
@@ -110,6 +118,11 @@ services:
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET}
       - MESSAGE_ENCRYPTION_KEY=${MESSAGE_ENCRYPTION_KEY}
       - MESSAGE_ENCRYPTION_PREVIOUS_KEYS=${MESSAGE_ENCRYPTION_PREVIOUS_KEYS:-}
+      # E-invoicing (MoR): own encryption key and retired keys; empty = ENCRYPTION_SECRET is used.
+      # Change these only while the MoR queue is empty (queued documents are signed with the current key).
+      - EIMS_ENCRYPTION_KEY=${EIMS_ENCRYPTION_KEY:-}
+      - EIMS_ENCRYPTION_PREVIOUS_KEYS=${EIMS_ENCRYPTION_PREVIOUS_KEYS:-}
+      - EIMS_HMAC_KEY=${EIMS_HMAC_KEY:-}
     volumes:
       - ./uploads:/app/uploads
     depends_on:

@@ -10,11 +10,11 @@ import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
 import '@/components/products/registerProductEntities';
-import { useProductCategories } from '@/hooks/useProducts';
+import { useBarcodeAuditLog, useProductCategories } from '@/hooks/useProducts';
 import { ISSUE_HELP, downloadGapsCsv, useProductReport, type CatalogIssue } from '@/hooks/useProductExtras';
 
 const ALL = '__all__';
-const TYPE_LABEL: Record<string, string> = { storable: 'Stock items', consumable: 'Consumables', service: 'Services' };
+const TYPE_LABEL: Record<string, string> = { storable: 'Stock items', consumable: 'Consumables', service: 'Services', digital: 'Digital' };
 const BAND_COLOR: Record<string, string> = { negative: 'bg-destructive-surface', low: 'bg-warning-surface', fair: 'bg-warning', good: 'bg-success', high: 'bg-info' };
 
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
@@ -157,6 +157,58 @@ export default function ProductReportsPage() {
           </section>
         </>
       )}
+
+      {hasPermission('view_product_reports') && <BarcodeAuditSection />}
     </div>
+  );
+}
+
+function BarcodeAuditSection() {
+  const [page, setPage] = useState(1);
+  const audit = useBarcodeAuditLog({ page, limit: 25 });
+  const drawer = useRecordDrawer();
+
+  if (!audit.data?.data?.length && !audit.isLoading) return null;
+
+  return (
+    <section aria-label="Barcode audit log" className="space-y-3">
+      <h2 className="text-base font-semibold">Barcode & QR generation log</h2>
+      {audit.isLoading && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</p>}
+      {audit.data && (
+        <>
+          <Table>
+            <TableHeader className="erp-table-header">
+              <TableRow>
+                <TableHead>Product</TableHead>
+                <TableHead>Barcode</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Method</TableHead>
+                <TableHead>Generated</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {audit.data.data.map((e) => (
+                <TableRow key={e.id} className="erp-table-row cursor-pointer" onClick={() => drawer.open({ type: 'product', mode: 'edit', id: e.product_id, title: 'Product' })}>
+                  <TableCell className="font-medium">{e.product_name}</TableCell>
+                  <TableCell className="font-mono text-xs">{e.barcode.length > 40 ? `${e.barcode.slice(0, 40)}…` : e.barcode}</TableCell>
+                  <TableCell>{e.barcode_type.toUpperCase()}</TableCell>
+                  <TableCell>{e.generation_type === 'qr_signed' ? 'Signed QR' : e.generation_type === 'auto' ? 'Auto' : 'Manual'}</TableCell>
+                  <TableCell className="text-muted-foreground">{new Date(e.generated_at).toLocaleDateString()}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {audit.data.meta.total > 25 && (
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Showing {audit.data.data.length} of {audit.data.meta.total}</span>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
+                <Button size="sm" variant="outline" disabled={page * 25 >= audit.data.meta.total} onClick={() => setPage((p) => p + 1)}>Next</Button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
   );
 }

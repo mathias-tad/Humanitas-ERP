@@ -188,7 +188,7 @@ describe('Product Reports', () => {
     const conn = fakeConn([
       [/SELECT company_id FROM users/, () => [{ company_id: 'co-a' }]],
       [/AS products,/, () => [{ products: 10, variants: 4, sellable: 12, archived: 1 }]],
-      [/count\(\*\) FILTER \(WHERE \(p.product_type <> 'service' AND NOT EXISTS/, () => [{ no_barcode: 3, no_price: 1, below_cost: 2 }]],
+      [/count\(\*\) FILTER \(WHERE \(p.product_type NOT IN \('service', 'digital'\) AND NOT EXISTS/, () => [{ no_barcode: 3, no_price: 1, below_cost: 2 }]],
       [/count\(\*\)::int AS ok FROM products/, () => [{ ok: 9 }]],
       [/WITH x AS/, () => [{ key: 'negative', count: 2 }, { key: 'good', count: 6 }]],
     ]);

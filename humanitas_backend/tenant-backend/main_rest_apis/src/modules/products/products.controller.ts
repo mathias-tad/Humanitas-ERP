@@ -10,6 +10,8 @@ import { ProductsService } from './products.service';
 import { catalogContext } from './products.context';
 import { ProductVariantsService } from './product-variants.service';
 import { SaveVariantConfigDto } from './dto/product-variants.dto';
+import { ProductVendorPricesService } from './product-vendor-prices.service';
+import { ApiOperation } from '@nestjs/swagger';
 
 @Controller('products')
 @RequireModule('products')
@@ -18,6 +20,7 @@ export class ProductsController {
   constructor(
     private readonly products: ProductsService,
     private readonly variants: ProductVariantsService,
+    private readonly vendorPrices: ProductVendorPricesService,
   ) {}
 
   @Get()
@@ -103,5 +106,12 @@ export class ProductsController {
   @RequirePermissions(P.restore)
   restore(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.products.restore(catalogContext(req), id);
+  }
+
+  @Get(':id/vendor-prices')
+  @RequirePermissions(P.view)
+  @ApiOperation({ summary: 'Vendor prices for a product (read-only; managed via Purchasing)' })
+  listVendorPrices(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.vendorPrices.listForProduct(catalogContext(req), id);
   }
 }

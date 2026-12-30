@@ -70,13 +70,19 @@ export function inDateRange(rule: Pick<PriceRule, 'date_start' | 'date_end'>, da
   return true;
 }
 
-export function applyRule(rule: PriceRule, p: PricedProduct): number {
+/**
+ * Apply a rule to a product. When exchangeRate is given (base-currency units per 1 foreign unit),
+ * discount/markup results are computed in the base currency then converted. Fixed prices are
+ * already in the list currency and are not converted.
+ */
+export function applyRule(rule: PriceRule, p: PricedProduct, exchangeRate?: number): number {
   const sales = Number(p.sales_price) || 0;
   const cost = Number(p.cost_price) || 0;
   const pct = Number(rule.percent ?? 0);
   if (rule.compute === 'fixed') return roundMoney(Number(rule.fixed_price ?? 0));
-  if (rule.compute === 'discount') return roundMoney(Math.max(0, sales * (1 - pct / 100)));
-  return roundMoney(Math.max(0, cost * (1 + pct / 100)));
+  const rate = exchangeRate && exchangeRate > 0 ? exchangeRate : 1;
+  if (rule.compute === 'discount') return roundMoney(Math.max(0, sales * (1 - pct / 100) / rate));
+  return roundMoney(Math.max(0, cost * (1 + pct / 100) / rate));
 }
 
 export function pickRule(rules: PriceRule[], p: PricedProduct, quantity: number, day: string): PriceRule | null {
@@ -97,11 +103,17 @@ export function pickRule(rules: PriceRule[], p: PricedProduct, quantity: number,
   return best?.r ?? null;
 }
 
-export function priceFor(rules: PriceRule[], p: PricedProduct, quantity = 1, day = new Date().toISOString().slice(0, 10)): PriceResult {
-  const base = roundMoney(Number(p.sales_price) || 0);
+/**
+ * @param exchangeRate  When the list is in a foreign currency, the rate (base-currency units
+ *   per 1 foreign unit). Omit or pass undefined for base-currency lists.
+ */
+export function priceFor(rules: PriceRule[], p: PricedProduct, quantity = 1, day = new Date().toISOString().slice(0, 10), exchangeRate?: number): PriceResult {
+  const salesBase = roundMoney(Number(p.sales_price) || 0);
+  const rate = exchangeRate && exchangeRate > 0 ? exchangeRate : 1;
+  const base = roundMoney(salesBase / rate);
   const rule = pickRule(rules, p, quantity, day);
   if (!rule) return { price: base, rule_id: null, source: 'base', base_price: base };
-  return { price: applyRule(rule, p), rule_id: rule.id, source: 'rule', base_price: base };
+  return { price: applyRule(rule, p, exchangeRate), rule_id: rule.id, source: 'rule', base_price: base };
 }
 
 /** A rule's own consistency (the database checks it again). Returns a message or null. */
@@ -118,8 +130,6 @@ export function ruleProblem(
     if (r.percent === null || r.percent === undefined || Number.isNaN(pct)) return 'Enter a percentage';
     if (r.compute === 'discount' && (pct < 0 || pct > 100)) return 'A discount is between 0 and 100%';
     if (r.compute === 'markup' && (pct < -100 || pct > 1000)) return 'A markup is between -100% and 1000%';
-    // Product prices are in the base currency; other currencies need exchange rates (Accounting).
-    if (listCurrency !== baseCurrency) return `In a ${listCurrency} price list, set fixed prices (exchange rates come with Accounting)`;
   }
   if (r.date_start && r.date_end && String(r.date_end) < String(r.date_start)) return 'The end date is before the start date';
   return null;

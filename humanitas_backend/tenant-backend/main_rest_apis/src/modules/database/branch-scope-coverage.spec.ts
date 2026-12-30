@@ -70,6 +70,9 @@ const LISTS = [
   '20270109000104_eims_source_systems_scope.sql',
   // Humanitas-ERP only (Sales: down payments, portal, carriers, FX rates, tax rules, phone orders).
   '20270106000101_sales_enhancements_scope.sql',
+  // Humanitas-ERP only (Products: barcode audit log, specifications).
+  '20270107000102_barcode_audit_scope.sql',
+  '20270107000104_product_spec_scope.sql',
   // Humanitas-ERP only (SMS gateway and customer messages).
   '20261229000101_sms_scope.sql',
   '20261229000201_customer_messages_scope.sql',

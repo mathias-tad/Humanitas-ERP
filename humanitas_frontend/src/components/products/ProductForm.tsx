@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Archive, BadgeCheck, Camera, Loader2, Plus, ReceiptText, RotateCcw, Trash2, TriangleAlert } from 'lucide-react';
+import { Archive, BadgeCheck, Camera, Loader2, Plus, ReceiptText, RotateCcw, Sparkles, Trash2, TriangleAlert, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,12 +25,16 @@ import { ProductPricesPanel } from './ProductPricesPanel';
 import { ProductMediaPanel } from './ProductMediaPanel';
 import { PackagingPanel } from './PackagingPanel';
 import { CompositionPanel } from './CompositionPanel';
+import { SpecificationsPanel } from './SpecificationsPanel';
+import { VendorPricesPanel } from './VendorPricesPanel';
 import { useProductSettings } from '@/hooks/useProductExtras';
 import {
   EIMS_ISSUE_TEXT, EIMS_TAX_CODE_LABELS, EIMS_TAX_CODES,
-  useArchiveProduct, useCreateProduct, useProduct, useRestoreProduct, useUoms, useUpdateProduct,
-  type EimsTaxCode, type Product, type ProductBarcode, type ProductInput, type ProductType, type UomCategory,
+  useArchiveProduct, useCreateProduct, useGenerateBarcode, useGenerateSignedQr, useGenerateDescription, useSuggestCategory,
+  useProduct, useRestoreProduct, useUoms, useUpdateProduct,
+  type BarcodeGenType, type EimsTaxCode, type Product, type ProductBarcode, type ProductInput, type ProductType, type UomCategory,
 } from '@/hooks/useProducts';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 /** MoR limits (AGENTS.md rule 28; backend products.eims.ts). */
 export const ITEM_CODE_RE = /^[A-Za-z0-9._/-]{1,15}$/;
@@ -41,6 +45,7 @@ const TYPES: { value: ProductType; label: string; hint: string }[] = [
   { value: 'storable', label: 'Stock item', hint: 'Quantities are tracked in inventory' },
   { value: 'consumable', label: 'Consumable', hint: 'Bought and sold, stock not tracked' },
   { value: 'service', label: 'Service', hint: 'Work or time, never stocked' },
+  { value: 'digital', label: 'Digital', hint: 'Downloads, subscriptions or licenses, never stocked' },
 ];
 
 interface FormState {
@@ -201,6 +206,10 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
   const update = useUpdateProduct();
   const archive = useArchiveProduct();
   const restore = useRestoreProduct();
+  const genBarcode = useGenerateBarcode();
+  const genQr = useGenerateSignedQr();
+  const genDesc = useGenerateDescription();
+  const suggestCat = useSuggestCategory();
   const [f, setF] = useState<FormState>(() => emptyProductForm(initial));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [scanOpen, setScanOpen] = useState(false);
@@ -296,6 +305,26 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
   };
   scanRef.current = onScanned;
 
+  const canGenerate = mode === 'edit' && id && !isParent && f.product_type !== 'service' && f.product_type !== 'digital' && canEdit;
+  const handleGenBarcode = async (type: BarcodeGenType) => {
+    if (!id) return;
+    try {
+      const res = await genBarcode.mutateAsync({ productId: id, barcodeType: type });
+      toast.success(`${type.toUpperCase()} barcode generated: ${res.barcode}`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+  const handleGenQr = async () => {
+    if (!id) return;
+    try {
+      await genQr.mutateAsync(id);
+      toast.success('Signed QR code generated');
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
   const fieldError = (k: string) => errors[k] && <p className="text-xs text-destructive" role="alert">{errors[k]}</p>;
 
   const details = (
@@ -324,7 +353,23 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
           </div>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="p-category">Category</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="p-category">Category</Label>
+            {!isVariant && canEdit && f.name.trim() && (
+              <Button type="button" variant="ghost" size="sm" className="h-6 text-xs gap-1" aria-label="Suggest a category with AI"
+                disabled={suggestCat.isPending} onClick={() => {
+                  suggestCat.mutate({ name: f.name, description: f.description || undefined }, {
+                    onSuccess: (sug) => {
+                      if (sug.length) { setF((s) => ({ ...s, category_id: sug[0].id, category_name: sug[0].name })); toast.success(`Category set to ${sug[0].name}`); }
+                      else toast.info('No matching category found');
+                    },
+                    onError: (e) => toast.error(errorMessage(e)),
+                  });
+                }}>
+                {suggestCat.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />} Suggest
+              </Button>
+            )}
+          </div>
           <EntityPicker
             id="p-category"
             type="product_category"
@@ -423,7 +468,7 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
             </div>
             <div className="space-y-1.5">
               <Label>Supply type</Label>
-              <p className="pt-2 text-sm text-muted-foreground">{f.product_type === 'service' ? 'Service' : 'Goods'} (from the product type)</p>
+              <p className="pt-2 text-sm text-muted-foreground">{f.product_type === 'service' || f.product_type === 'digital' ? 'Service' : 'Goods'} (from the product type)</p>
             </div>
           </div>
           <div className="space-y-1.5">
@@ -456,6 +501,22 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
               <Button type="button" variant="ghost" size="sm" onClick={() => set('barcodes', [...f.barcodes, { barcode: '', quantity: 1, is_primary: f.barcodes.length === 0 }])}>
                 <Plus className="mr-1 h-3 w-3" /> Add barcode
               </Button>
+              {canGenerate && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="ghost" size="sm" disabled={genBarcode.isPending || genQr.isPending}>
+                      {(genBarcode.isPending || genQr.isPending) ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <ReceiptText className="mr-1 h-3 w-3" />}
+                      Generate
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="z-[1100]">
+                    <DropdownMenuItem onClick={() => handleGenBarcode('code128')}>Code-128</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleGenBarcode('ean13')}>EAN-13</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleGenBarcode('upca')}>UPC-A</DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleGenQr}>Signed QR code</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           </div>
           <BarcodeScanDialog open={scanOpen} onOpenChange={setScanOpen} onDetected={onScanned} title="Scan the product's barcode" />
@@ -480,7 +541,20 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
           {fieldError('barcodes')}
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="p-desc">Description</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="p-desc">Description</Label>
+            {mode === 'edit' && id && !isVariant && canEdit && (
+              <Button type="button" variant="ghost" size="sm" className="h-6 text-xs gap-1" aria-label="Generate a description with AI"
+                disabled={genDesc.isPending} onClick={() => {
+                  genDesc.mutate({ productId: id }, {
+                    onSuccess: (r) => { set('description', r.description); toast.success('Description generated'); },
+                    onError: (e) => toast.error(errorMessage(e)),
+                  });
+                }}>
+                {genDesc.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />} Generate
+              </Button>
+            )}
+          </div>
           <Textarea id="p-desc" disabled={isVariant} rows={3} value={f.description} onChange={(e) => set('description', e.target.value)} />
         </div>
       </fieldset>
@@ -514,7 +588,9 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
         )}
         {product.data && hasPermission('view_price_lists') && <TabsTrigger value="prices">Prices</TabsTrigger>}
         {product.data && <TabsTrigger value="media">Pictures{product.data.media_count ? ` (${product.data.media_count})` : ''}</TabsTrigger>}
+        {product.data && !isVariant && <TabsTrigger value="specifications">Specifications</TabsTrigger>}
         {product.data && !isParent && <TabsTrigger value="packaging">Packaging</TabsTrigger>}
+        {product.data && !isParent && <TabsTrigger value="vendors">Vendors</TabsTrigger>}
         {product.data && !isParent && !isVariant && (
           <TabsTrigger value="contents">{product.data.composition === 'kit' ? 'Kit' : product.data.composition === 'combo' ? 'Combo' : 'Contents'}</TabsTrigger>
         )}
@@ -559,9 +635,19 @@ export function ProductForm({ mode, id, initial, onSaved, onCancel }: EntityForm
           <ProductMediaPanel productId={product.data.id} readOnly={!product.data.is_active} />
         </TabsContent>
       )}
+      {product.data && !isVariant && (
+        <TabsContent value="specifications" className="pt-4">
+          <SpecificationsPanel productId={product.data.id} categoryId={product.data.category_id} readOnly={!product.data.is_active} />
+        </TabsContent>
+      )}
       {product.data && !isParent && (
         <TabsContent value="packaging" className="pt-4">
           <PackagingPanel product={product.data} />
+        </TabsContent>
+      )}
+      {product.data && !isParent && (
+        <TabsContent value="vendors" className="pt-4">
+          <VendorPricesPanel productId={product.data.id} />
         </TabsContent>
       )}
       {product.data && !isParent && !isVariant && (

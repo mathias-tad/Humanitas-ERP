@@ -18,7 +18,6 @@ import { quantityProblem } from './product-structure';
 import { priceFor, ruleProblem, type PriceRule, type PricedProduct, type PriceResult } from './price-lists.pricing';
 import type { BulkPriceRulesDto, CompareQueryDto, CreatePriceListDto, PriceQueryDto, PriceRuleDto, UpdatePriceListDto, UpdatePriceRuleDto } from './dto/price-lists.dto';
 import { dayText } from '../../common/dates/day-text';
-
 /** The currency product prices are kept in. */
 export const BASE_CURRENCY = 'ETB';
 
@@ -263,8 +262,8 @@ export class PriceListsService {
     const paths = await this.paths(conn);
     const rules = await this.rulesFor(conn, [listId]);
     const quantity = q.quantity ?? 1;
-    const res = priceFor(rules.get(listId) ?? [], this.priced(product, paths), quantity, q.date?.slice(0, 10) ?? today());
-    // Minimum order and "sold in multiples of" (Sales and POS show this and stop the line).
+    const exchangeRate = await this.rate(conn, list.currency, scope.companyIds?.[0]);
+    const res = priceFor(rules.get(listId) ?? [], this.priced(product, paths), quantity, q.date?.slice(0, 10) ?? today(), exchangeRate);
     return { ...res, price_list_id: listId, currency: list.currency, quantity, quantity_problem: quantityProblem(quantity, product.min_sale_qty, product.sale_qty_step) };
   }
 
@@ -279,8 +278,9 @@ export class PriceListsService {
     const rules = (await this.rulesFor(conn, [listId])).get(listId) ?? [];
     const quantity = q.quantity ?? 1;
     const day = today();
+    const exchangeRate = await this.rate(conn, list.currency, scope.companyIds?.[0]);
     const prices: Record<string, number> = {};
-    for (const p of products) if (!p.has_variants) prices[p.id] = priceFor(rules, this.priced(p, paths), quantity, day).price;
+    for (const p of products) if (!p.has_variants) prices[p.id] = priceFor(rules, this.priced(p, paths), quantity, day, exchangeRate).price;
     return { price_list_id: listId, price_list_name: list.name as string, currency: list.currency as string, quantity, prices };
   }
 
@@ -293,6 +293,8 @@ export class PriceListsService {
     const paths = await this.paths(conn);
     const rules = await this.rulesFor(conn, lists.map((l) => l.id));
     const targets = product.has_variants ? await this.products(conn, scope, { parentId: product.id }) : [product];
+    const rateMap = await this.rates(conn, lists.map((l) => l.currency), scope.companyIds?.[0]);
+    const day = today();
     return {
       product_id: product.id,
       quantity,
@@ -301,7 +303,7 @@ export class PriceListsService {
         product_id: t.id,
         name: t.name,
         base_price: Number(t.sales_price),
-        prices: Object.fromEntries(lists.map((l) => [l.id, priceFor(rules.get(l.id) ?? [], this.priced(t, paths), quantity, today())])),
+        prices: Object.fromEntries(lists.map((l) => [l.id, priceFor(rules.get(l.id) ?? [], this.priced(t, paths), quantity, day, rateMap.get(l.currency))])),
       })),
     };
   }
@@ -316,6 +318,8 @@ export class PriceListsService {
     const paths = await this.paths(conn);
     const rules = await this.rulesFor(conn, lists.map((l) => l.id));
     const quantity = q.quantity ?? 1;
+    const rateMap = await this.rates(conn, lists.map((l) => l.currency), scope.companyIds?.[0]);
+    const day = today();
     return {
       quantity,
       lists: lists.map((l) => ({ id: l.id, name: l.name, currency: l.currency, is_default: l.is_default })),
@@ -325,7 +329,7 @@ export class PriceListsService {
         sku: p.sku,
         item_code: p.item_code,
         base_price: Number(p.sales_price),
-        prices: Object.fromEntries(lists.map((l) => [l.id, priceFor(rules.get(l.id) ?? [], this.priced(p, paths), quantity, today()).price])),
+        prices: Object.fromEntries(lists.map((l) => [l.id, priceFor(rules.get(l.id) ?? [], this.priced(p, paths), quantity, day, rateMap.get(l.currency)).price])),
       })),
     };
   }
@@ -338,6 +342,26 @@ export class PriceListsService {
       lines.push([row.item_code, row.sku, row.name, row.base_price.toFixed(2), ...r.lists.map((l) => Number(row.prices[l.id]).toFixed(2))].map(csvCell).join(','));
     }
     return lines.join('\r\n') + '\r\n';
+  }
+
+  /** Exchange rate for a non-base currency (base-currency units per 1 foreign unit), or undefined for base. Reads the Sales-owned currency_exchange_rates table (from_currency / to_currency). */
+  private async rate(conn: Queryable, currency: string, companyId?: string | null): Promise<number | undefined> {
+    if (currency === BASE_CURRENCY) return undefined;
+    const r = await exchangeRate(conn, currency, undefined, companyId);
+    // Without a rate an ETB price would be shown as the list's currency (5,000 ETB as 5,000 USD).
+    if (!r) throw new BadRequestException(`No ${currency} to ${BASE_CURRENCY} exchange rate yet: add one in Sales -> Settings -> Exchange rates`);
+    return r;
+  }
+
+  /** Rates for several currencies, keyed by currency code. */
+  private async rates(conn: Queryable, currencies: string[], companyId?: string | null): Promise<Map<string, number>> {
+    const unique = [...new Set(currencies.filter((c) => c !== BASE_CURRENCY))];
+    const map = new Map<string, number>();
+    for (const c of unique) {
+      const r = await exchangeRate(conn, c, undefined, companyId);
+      if (r) map.set(c, r);
+    }
+    return map;
   }
 
   // ── helpers ──────────────────────────────────────────────────────────────────────
@@ -474,4 +498,26 @@ export class PriceListsService {
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+/** Latest rate (base-currency units per 1 foreign unit) on or before `date`, from the Sales-owned currency_exchange_rates table (from_currency / to_currency pair). */
+async function exchangeRate(conn: Queryable, currency: string, date?: string, companyId?: string | null): Promise<number | null> {
+  if (currency === BASE_CURRENCY) return 1;
+  const d = date ?? today();
+  const [row] = await conn.query(
+    `SELECT rate::float FROM currency_exchange_rates
+     WHERE from_currency = $1 AND to_currency = $2 AND rate_date <= $3
+       AND (company_id IS NULL OR company_id = $4)
+     ORDER BY rate_date DESC, company_id DESC NULLS LAST LIMIT 1`,
+    [currency, BASE_CURRENCY, d, companyId ?? null],
+  );
+  if (row) return Number(row.rate);
+  const [inv] = await conn.query(
+    `SELECT rate::float FROM currency_exchange_rates
+     WHERE from_currency = $1 AND to_currency = $2 AND rate_date <= $3
+       AND (company_id IS NULL OR company_id = $4)
+     ORDER BY rate_date DESC, company_id DESC NULLS LAST LIMIT 1`,
+    [BASE_CURRENCY, currency, d, companyId ?? null],
+  );
+  return inv ? 1 / Number(inv.rate) : null;
 }

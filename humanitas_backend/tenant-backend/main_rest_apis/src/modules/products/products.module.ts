@@ -21,6 +21,13 @@ import { ProductReportsService } from './product-reports.service';
 import { ProductStructureService } from './product-structure.service';
 import { ProductMediaService } from './product-media.service';
 import { PriceListCustomersService } from './price-list-customers.service';
+import { BarcodeGenerationController } from './barcode-generation.controller';
+import { BarcodeGenerationService } from './barcode-generation.service';
+import { ProductSpecificationsController } from './product-specifications.controller';
+import { ProductSpecificationsService } from './product-specifications.service';
+import { ProductVendorPricesService } from './product-vendor-prices.service';
+import { ProductAiHelpersController } from './product-ai-helpers.controller';
+import { ProductAiHelpersService } from './product-ai-helpers.service';
 
 import { ProductEimsBulkController } from './product-eims-bulk.controller';
 import { ProductEimsBulkService } from './product-eims-bulk.service';
@@ -29,9 +36,9 @@ import { ProductEimsBulkService } from './product-eims-bulk.service';
 @Module({
   imports: [DatabaseModule, TypeOrmModule.forFeature([Tenant])],
   controllers: [ProductEimsBulkController, ProductsController, ProductCategoriesController, UomsController, ProductAttributesController, PriceListsController, LabelTemplatesController,
-    ProductSettingsController, ProductReportsController, ProductStructureController, PriceListCustomersController],
+    ProductSettingsController, ProductReportsController, ProductStructureController, PriceListCustomersController, BarcodeGenerationController, ProductSpecificationsController, ProductAiHelpersController],
   providers: [ProductEimsBulkService, ProductsService, ProductCategoriesService, UomsService, ProductAttributesService, ProductVariantsService, PriceListsService, LabelTemplatesService,
-    ProductSettingsService, ProductReportsService, ProductStructureService, ProductMediaService, PriceListCustomersService],
-  exports: [ProductsService, ProductCategoriesService, UomsService, ProductAttributesService, ProductVariantsService, PriceListsService, ProductSettingsService, PriceListCustomersService],
+    ProductSettingsService, ProductReportsService, ProductStructureService, ProductMediaService, PriceListCustomersService, BarcodeGenerationService, ProductSpecificationsService, ProductVendorPricesService, ProductAiHelpersService],
+  exports: [ProductsService, ProductCategoriesService, UomsService, ProductAttributesService, ProductVariantsService, PriceListsService, ProductSettingsService, PriceListCustomersService, BarcodeGenerationService, ProductSpecificationsService],
 })
 export class ProductsModule {}

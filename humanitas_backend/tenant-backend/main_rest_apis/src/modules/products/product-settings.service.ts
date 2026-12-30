@@ -15,7 +15,7 @@ export interface ProductSettings {
   barcode_mode: 'manual' | 'ean13';
   barcode_prefix: string;
   barcode_next: number | string;
-  default_product_type: 'storable' | 'consumable' | 'service';
+  default_product_type: 'storable' | 'consumable' | 'service' | 'digital';
   default_tax_code: string;
   default_uom_id: string | null;
   default_category_id: string | null;
@@ -107,7 +107,7 @@ export class ProductSettingsService {
       category_id: dto.category_id ?? s.default_category_id ?? undefined,
     };
     if (s.require_category && !out.category_id) throw new BadRequestException('Choose a category; Product Settings require one');
-    if (s.require_barcode && out.product_type !== 'service' && !(dto.barcodes ?? []).length && s.barcode_mode !== 'ean13') {
+    if (s.require_barcode && out.product_type !== 'service' && out.product_type !== 'digital' && !(dto.barcodes ?? []).length && s.barcode_mode !== 'ean13') {
       throw new BadRequestException('Add a barcode; Product Settings require one for goods');
     }
     return out;
@@ -118,7 +118,7 @@ export class ProductSettingsService {
     const s = await this.load(conn);
     if (s.require_category && dto.category_id === null) throw new BadRequestException('Product Settings require a category');
     const type = dto.product_type ?? before.product_type;
-    if (s.require_barcode && dto.barcodes && !dto.barcodes.length && type !== 'service' && !before.has_variants) {
+    if (s.require_barcode && dto.barcodes && !dto.barcodes.length && type !== 'service' && type !== 'digital' && !before.has_variants) {
       throw new BadRequestException('Product Settings require a barcode for goods');
     }
   }
@@ -132,7 +132,7 @@ export class ProductSettingsService {
         `SELECT 1 FROM products WHERE lower(sku) = lower($1)`);
       await m.query(`UPDATE products SET sku = $1 WHERE id = $2`, [out.sku, productId]);
     }
-    if (s.barcode_mode === 'ean13' && !opts.hasBarcode && opts.productType !== 'service') {
+    if (s.barcode_mode === 'ean13' && !opts.hasBarcode && opts.productType !== 'service' && opts.productType !== 'digital') {
       out.barcode = (await this.generatedBarcode(m, s)) ?? undefined;
       if (out.barcode) await m.query(
         `INSERT INTO product_barcodes (product_id, barcode, barcode_type, quantity, is_primary, is_generated, created_by)

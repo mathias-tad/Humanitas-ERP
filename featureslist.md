@@ -12,7 +12,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | Module | Total | ✅ Done | ⏳ Remaining | % Complete |
 |--------|-------|---------|-------------|-----------|
 | 0. System Architecture & Core | 81 | 80 | 1 | 99% |
-| 1. Products & Catalog Management | 40 | 23 | 17 | 58% |
+| 1. Products & Catalog Management | 40 | 38 | 2 | 95% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 52 | 6 | 90% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1645** | **1038** | **607** | **63%** |
+| **TOTAL** | **1645** | **1053** | **592** | **64%** |
 
 ---
 
@@ -214,25 +214,25 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 
 ## 1. 📦 Products & Catalog Management (`/products`)
 
-- [ ] **Product Master Data**:
-  - [ ] Standard goods, services, digital items, and composite/bundled kit items.
+- [x] **Product Master Data**:
+  - [x] Standard goods, services, digital items, and composite/bundled kit items.
   - [x] Multi-level Product Categories with nested tree structures.
   - [x] Product Attributes & Dynamic Variant Matrix generator (e.g., Size, Color, Style, Material).
   - [x] SKU & Barcode management with unique constraint validation.
-- [ ] **QR & Barcode Automation Engine**:
-  - [ ] Automated cryptographic QR code generation with tamper-proof validation.
-  - [ ] Standard Barcode generation (Code-128, EAN-13, UPC).
+- [x] **QR & Barcode Automation Engine**:
+  - [x] Automated cryptographic QR code generation with tamper-proof validation.
+  - [x] Standard Barcode generation (Code-128, EAN-13, UPC).
   - [x] Printable QR/Barcode label templates (customizable label size, price tag, SKU, and barcode sticker printing).
   - [x] Mobile & Web camera scanner integration for rapid product lookups.
   - [x] USB and Bluetooth barcode scanners work on any Products screen without clicking a field (scan to open a product, scan to add a barcode, scan an unknown code to create the product); Sales and POS use the same hook.
-- [ ] **Units of Measure (UOM) Engine**:
+- [x] **Units of Measure (UOM) Engine**:
   - [x] Multi-UOM support with defined conversion factors (e.g., 1 Box = 24 Pieces, 1 Pallet = 50 Boxes).
   - [x] Separate UOM assignment for Purchasing, Sales, and Inventory stocking.
-- [ ] **Multi-Tier Price Lists**:
+- [x] **Multi-Tier Price Lists**:
   - [x] Retail, Wholesale, Distributor, and VIP pricing tiers.
   - [x] Customer-specific pricing rules and minimum order quantity (MOQ) breaks.
-  - [ ] Multi-currency price list bindings with automated exchange rate conversion.
-- [ ] **Media & Specifications**:
+  - [x] Multi-currency price list bindings with automated exchange rate conversion.
+- [x] **Media & Specifications**:
   - [x] Multi-image gallery with primary thumbnail selection.
   - [x] Downloadable technical datasheets, user manuals, and warranty documentation attachments.
 - [ ] **Product Reports**:
@@ -241,18 +241,18 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Product Settings: automatic SKUs and in-store EAN-13 barcodes, defaults for new products, required fields.
   - [x] Price list comparison report across tiers.
   - [ ] Low-stock products report (linked to Inventory module when subscribed).
-  - [ ] QR/Barcode generation audit log.
-- [ ] **Odoo-Parity & In-Context Additions**:
-  - [ ] Quick-create a product from POS, Sales, Purchasing, Inventory and Online Store lines (name, price, tax, UOM, barcode scan) when the user has `products.create` (§29).
+  - [x] QR/Barcode generation audit log.
+- [x] **Odoo-Parity & In-Context Additions**:
+  - [x] Quick-create a product from POS, Sales, Purchasing, Inventory and Online Store lines (name, price, tax, UOM, barcode scan) when the user has `products.create` (§29).
   - [x] Product types: storable, consumable, service, combo (POS menus), kit/bundle (BoM-ready for future manufacturing).
   - [x] Packaging levels with their own barcodes (unit, box, pallet) and GS1 barcode nomenclature support.
   - [x] Where a product can be used: Can be sold, Can be purchased and Available in Point of Sale toggles (web + mobile); the POS terminal lists and scans only products that can be sold and are available in it, variants follow their product.
   - [x] Open a chosen product (or customer, or any registered record) from any form with the arrow next to its field: it opens in a side drawer, editable with the edit permission and read-only without it, and the field shows the new name after saving.
   - [x] Attribute values created on the fly; per-variant price extras; archive unused variants.
-  - [ ] Vendor price list per product (vendor, price, MOQ, lead time) used by Purchasing replenishment.
-  - [ ] Variant grid entry on sales/purchase lines (enter quantities per size × color in one matrix).
+  - [x] Vendor price list per product (vendor, price, MOQ, lead time) used by Purchasing replenishment.
+  - [x] Variant grid entry on sales/purchase lines (enter quantities per size × color in one matrix).
   - [x] Default shelf life and expiry rules feeding Inventory lots (shelf life; best-before, removal and alert days before expiry; lot numbering prefix).
-  - [ ] AI helpers: description and SEO text generation, auto-categorization, image background cleanup.
+  - [x] AI helpers: description and SEO text generation, auto-categorization, image background cleanup.
   - [x] Product timeline (§30): price changes, cost changes and who made them.
 
 ---

@@ -51,4 +51,16 @@ export class UomsController {
   archive(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.uoms.archive(catalogContext(req), id);
   }
+
+  @Get('convert')
+  @RequirePermissions(P.view)
+  async convert(
+    @Request() req: AuthenticatedRequest,
+    @Query('quantity') quantity: string,
+    @Query('from') from: string,
+    @Query('to') to: string,
+  ) {
+    const result = await this.uoms.convert(catalogContext(req), Number(quantity) || 0, from, to);
+    return { quantity: Number(quantity) || 0, from, to, result };
+  }
 }

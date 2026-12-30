@@ -195,12 +195,52 @@ class _ProductDetails extends ConsumerWidget {
               if (b.isPrimary) 'Primary',
             ].join(' · ')),
           ),
+        if (p.isActive && !p.hasVariants && p.productType != 'service' && p.productType != 'digital')
+          _GenerateBarcodeButton(productId: p.id),
         ProductStructureSection(product: p),
+        _VendorPricesSection(productId: p.id),
         if (p.description != null && p.description!.isNotEmpty) ...[
           const ProductsSectionTitle('Description'),
           Text(p.description!),
         ],
+        if (p.isActive) _AiHelpersSection(productId: p.id),
       ],
+    );
+  }
+}
+
+class _VendorPricesSection extends ConsumerWidget {
+  final String productId;
+  const _VendorPricesSection({required this.productId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repo = ref.watch(productsRepositoryProvider);
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: repo.vendorPricesForProduct(productId),
+      builder: (ctx, snap) {
+        if (!snap.hasData || snap.data!.isEmpty) return const SizedBox.shrink();
+        final rows = snap.data!;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ProductsSectionTitle('Vendor Prices'),
+            ...rows.map((vp) => ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(vp['vendor_name']?.toString() ?? ''),
+              subtitle: Text([
+                '${num.tryParse(vp['price'].toString())?.toStringAsFixed(2) ?? vp['price']} ${vp['currency'] ?? 'ETB'}',
+                if (vp['min_quantity'] != null && (vp['min_quantity'] as num) > 0) 'Min ${vp['min_quantity']}',
+                if (vp['lead_days'] != null && (vp['lead_days'] as num) > 0) '${vp['lead_days']}d lead',
+              ].join(' · ')),
+              trailing: vp['vendor_product_code'] != null
+                  ? Text(vp['vendor_product_code'].toString(), style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant, fontSize: 12))
+                  : null,
+            )),
+          ],
+        );
+      },
     );
   }
 }
@@ -326,6 +366,148 @@ class _ProductTimelineViewState extends ConsumerState<ProductTimelineView> {
           ),
         );
       },
+    );
+  }
+}
+
+class _GenerateBarcodeButton extends ConsumerStatefulWidget {
+  final String productId;
+  const _GenerateBarcodeButton({required this.productId});
+
+  @override
+  ConsumerState<_GenerateBarcodeButton> createState() => _GenerateBarcodeButtonState();
+}
+
+class _GenerateBarcodeButtonState extends ConsumerState<_GenerateBarcodeButton> {
+  bool _loading = false;
+
+  Future<void> _generate(String type) async {
+    setState(() => _loading = true);
+    try {
+      final repo = ref.read(productsRepositoryProvider);
+      if (type == 'qr') {
+        await repo.generateSignedQr(widget.productId);
+        if (!mounted) return;
+        showProductsSnack(context, 'Signed QR code generated');
+      } else {
+        final res = await repo.generateBarcode(widget.productId, type);
+        if (!mounted) return;
+        showProductsSnack(context, '${type.toUpperCase()} barcode generated: ${res['barcode']}');
+      }
+      invalidateProducts(ref);
+    } on ProductsApiException catch (e) {
+      if (!mounted) return;
+      showProductsSnack(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 8,
+        children: [
+          OutlinedButton.icon(
+            onPressed: _loading ? null : () => _showPicker(context),
+            icon: _loading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add),
+            label: const Text('Generate barcode'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPicker(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.barcode_reader),
+              title: const Text('Code-128'),
+              subtitle: const Text('From the product SKU or item code'),
+              onTap: () { Navigator.pop(ctx); _generate('code128'); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.barcode_reader),
+              title: const Text('EAN-13'),
+              subtitle: const Text('Auto-numbered from Product Settings'),
+              onTap: () { Navigator.pop(ctx); _generate('ean13'); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.barcode_reader),
+              title: const Text('UPC-A'),
+              subtitle: const Text('Auto-numbered from Product Settings'),
+              onTap: () { Navigator.pop(ctx); _generate('upca'); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.qr_code_2),
+              title: const Text('Signed QR code'),
+              subtitle: const Text('Tamper-proof with HMAC signature'),
+              onTap: () { Navigator.pop(ctx); _generate('qr'); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AiHelpersSection extends ConsumerStatefulWidget {
+  final String productId;
+  const _AiHelpersSection({required this.productId});
+
+  @override
+  ConsumerState<_AiHelpersSection> createState() => _AiHelpersState();
+}
+
+class _AiHelpersState extends ConsumerState<_AiHelpersSection> {
+  bool _busy = false;
+  String? _generatedDesc;
+
+  Future<void> _generateDescription() async {
+    setState(() => _busy = true);
+    try {
+      final repo = ref.read(productsRepositoryProvider);
+      final result = await repo.generateDescription(widget.productId);
+      if (!mounted) return;
+      setState(() => _generatedDesc = result['description'] as String?);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Description generated')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const ProductsSectionTitle('AI helpers'),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _generateDescription,
+            icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome, size: 18),
+            label: const Text('Generate description'),
+          ),
+        ]),
+        if (_generatedDesc != null) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+            child: Text(_generatedDesc!, style: Theme.of(context).textTheme.bodyMedium),
+          ),
+        ],
+      ],
     );
   }
 }

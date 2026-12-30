@@ -130,7 +130,7 @@ export class ProductVariantsService {
              RETURNING id`,
             [product.id, sku, name, actor, c.key, c.label],
           );
-          const code = this.settings && product.product_type !== 'service' ? await this.settings.generatedBarcode(m) : null;
+          const code = this.settings && product.product_type !== 'service' && product.product_type !== 'digital' ? await this.settings.generatedBarcode(m) : null;
           if (code) {
             await m.query(
               `INSERT INTO product_barcodes (product_id, barcode, barcode_type, quantity, is_primary, is_generated, created_by)

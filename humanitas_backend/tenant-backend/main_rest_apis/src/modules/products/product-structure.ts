@@ -149,10 +149,10 @@ export function marginPercent(sales: number | string, cost: number | string): nu
  * Used by the Products list filter (?issue=) and Product Reports. Sellable products only.
  */
 export const ISSUE_SQL = {
-  no_barcode: `(p.product_type <> 'service' AND NOT EXISTS (SELECT 1 FROM product_barcodes ib WHERE ib.product_id = p.id)
+  no_barcode: `(p.product_type NOT IN ('service', 'digital') AND NOT EXISTS (SELECT 1 FROM product_barcodes ib WHERE ib.product_id = p.id)
                 AND NOT EXISTS (SELECT 1 FROM product_packagings ipk WHERE ipk.product_id = p.id AND ipk.is_active AND ipk.gtin IS NOT NULL))`,
   no_price: `(p.can_be_sold AND p.sales_price = 0 AND p.composition <> 'combo')`,
-  no_cost: `(p.product_type <> 'service' AND p.cost_price = 0 AND p.composition = 'single')`,
+  no_cost: `(p.product_type NOT IN ('service', 'digital') AND p.cost_price = 0 AND p.composition = 'single')`,
   below_cost: `(p.sales_price > 0 AND p.cost_price > p.sales_price)`,
   no_category: `(p.category_id IS NULL)`,
   no_image: `(p.image_url IS NULL OR btrim(p.image_url) = '')`,

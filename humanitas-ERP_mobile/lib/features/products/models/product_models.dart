@@ -27,6 +27,7 @@ const Map<String, String> kProductTypeLabels = {
   'storable': 'Stock item',
   'consumable': 'Consumable',
   'service': 'Service',
+  'digital': 'Digital',
 };
 
 const int kMorDescriptionMax = 100;

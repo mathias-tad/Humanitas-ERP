@@ -61,8 +61,44 @@ describe('price list pricing', () => {
     expect(ruleProblem({ ...ok, applies_to: 'product' }, 'ETB')).toMatch(/product/);
     expect(ruleProblem({ ...ok, percent: 120 }, 'ETB')).toMatch(/between 0 and 100/);
     expect(ruleProblem({ ...ok, compute: 'fixed' }, 'ETB')).toMatch(/price/);
-    expect(ruleProblem(ok, 'USD')).toMatch(/fixed prices/);
+    expect(ruleProblem(ok, 'USD')).toBeNull();
     expect(ruleProblem({ ...ok, compute: 'fixed', fixed_price: 5 }, 'USD')).toBeNull();
     expect(ruleProblem({ ...ok, date_start: '2026-12-02', date_end: '2026-12-01' }, 'ETB')).toMatch(/end date/);
+  });
+
+  describe('exchange rate conversion', () => {
+    const usdRate = 55.5;
+
+    it('converts the base price to foreign currency when no rule matches', () => {
+      const res = priceFor([], product, 1, '2026-12-01', usdRate);
+      expect(res.source).toBe('base');
+      expect(res.price).toBe(roundMoney(120 / usdRate));
+      expect(res.base_price).toBe(res.price);
+    });
+
+    it('converts a discount result from ETB to foreign currency', () => {
+      const r = rule({ applies_to: 'all', compute: 'discount', percent: 10 });
+      const res = priceFor([r], product, 1, '2026-12-01', usdRate);
+      expect(res.source).toBe('rule');
+      expect(res.price).toBe(roundMoney(108 / usdRate));
+    });
+
+    it('converts a markup result from ETB to foreign currency', () => {
+      const r = rule({ applies_to: 'all', compute: 'markup', percent: 25 });
+      const res = priceFor([r], product, 1, '2026-12-01', usdRate);
+      expect(res.source).toBe('rule');
+      expect(res.price).toBe(roundMoney(100 / usdRate));
+    });
+
+    it('does not convert a fixed price (already in list currency)', () => {
+      const r = rule({ applies_to: 'all', compute: 'fixed', fixed_price: 5.99 });
+      const res = priceFor([r], product, 1, '2026-12-01', usdRate);
+      expect(res.price).toBe(5.99);
+    });
+
+    it('treats undefined or zero exchange rate as 1 (base currency)', () => {
+      expect(priceFor([], product, 1, '2026-12-01', undefined).price).toBe(120);
+      expect(priceFor([], product, 1, '2026-12-01', 0).price).toBe(120);
+    });
   });
 });
