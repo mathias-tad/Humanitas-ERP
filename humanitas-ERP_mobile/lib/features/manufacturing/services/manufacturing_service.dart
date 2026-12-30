@@ -297,6 +297,420 @@ class ManufacturingRepository {
         final res = await _dio.get('/manufacturing/settings');
         return _asMap(res.data);
       }, 'Could not load manufacturing settings');
+
+  // ── Subcontracting ──────────────────────────────────────────────
+
+  Future<GenericPage> listSubcontractingOrders({
+    String? search, String? state, int page = 1,
+  }) => _call(() async {
+        final res = await _dio.get('/manufacturing/subcontracting/orders', queryParameters: {
+          if (search != null && search.isNotEmpty) 'search': search,
+          if (state != null && state.isNotEmpty) 'state': state,
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load subcontracting orders');
+
+  Future<Map<String, dynamic>> createSubcontractingOrder(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/subcontracting/orders', data: data);
+        return _asMap(res.data);
+      }, 'Could not create subcontracting order');
+
+  Future<Map<String, dynamic>> sendSubcontractingOrder(String id) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/subcontracting/orders/$id/send');
+        return _asMap(res.data);
+      }, 'Could not send the order');
+
+  Future<Map<String, dynamic>> receiveSubcontractingOrder(String id, {double? quantity}) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/subcontracting/orders/$id/receive',
+            data: {if (quantity != null) 'received_qty': quantity});
+        return _asMap(res.data);
+      }, 'Could not receive the order');
+
+  Future<Map<String, dynamic>> cancelSubcontractingOrder(String id) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/subcontracting/orders/$id/cancel');
+        return _asMap(res.data);
+      }, 'Could not cancel the order');
+
+  // ── Quality: Non-Conformances ───────────────────────────────────
+
+  Future<GenericPage> listNonConformances({
+    String? search, String? state, String? severity, int page = 1,
+  }) => _call(() async {
+        final res = await _dio.get('/manufacturing/quality/non-conformances', queryParameters: {
+          if (search != null && search.isNotEmpty) 'search': search,
+          if (state != null && state.isNotEmpty) 'state': state,
+          if (severity != null && severity.isNotEmpty) 'severity': severity,
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load non-conformances');
+
+  Future<Map<String, dynamic>> createNonConformance(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/quality/non-conformances', data: data);
+        return _asMap(res.data);
+      }, 'Could not create non-conformance');
+
+  Future<Map<String, dynamic>> updateNonConformance(String id, Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.put('/manufacturing/quality/non-conformances/$id', data: data);
+        return _asMap(res.data);
+      }, 'Could not update non-conformance');
+
+  // ── Quality: CAPA ───────────────────────────────────────────────
+
+  Future<GenericPage> listCapa({
+    String? search, String? state, String? capaType, int page = 1,
+  }) => _call(() async {
+        final res = await _dio.get('/manufacturing/quality/capa', queryParameters: {
+          if (search != null && search.isNotEmpty) 'search': search,
+          if (state != null && state.isNotEmpty) 'state': state,
+          if (capaType != null && capaType.isNotEmpty) 'capa_type': capaType,
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load CAPAs');
+
+  Future<Map<String, dynamic>> createCapa(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/quality/capa', data: data);
+        return _asMap(res.data);
+      }, 'Could not create CAPA');
+
+  Future<Map<String, dynamic>> updateCapa(String id, Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.put('/manufacturing/quality/capa/$id', data: data);
+        return _asMap(res.data);
+      }, 'Could not update CAPA');
+
+  // ── Maintenance: Equipment ──────────────────────────────────────
+
+  Future<GenericPage> listEquipment({
+    String? search, String? status, int page = 1,
+  }) => _call(() async {
+        final res = await _dio.get('/manufacturing/maintenance/equipment', queryParameters: {
+          if (search != null && search.isNotEmpty) 'search': search,
+          if (status != null && status.isNotEmpty) 'status': status,
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load equipment');
+
+  Future<Map<String, dynamic>> createEquipment(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/maintenance/equipment', data: data);
+        return _asMap(res.data);
+      }, 'Could not create equipment');
+
+  Future<Map<String, dynamic>> updateEquipment(String id, Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.put('/manufacturing/maintenance/equipment/$id', data: data);
+        return _asMap(res.data);
+      }, 'Could not update equipment');
+
+  Future<void> deleteEquipment(String id) =>
+      _call(() async {
+        await _dio.delete('/manufacturing/maintenance/equipment/$id');
+      }, 'Could not delete equipment');
+
+  // ── Maintenance: Requests ───────────────────────────────────────
+
+  Future<GenericPage> listMaintenanceRequests({
+    String? search, String? state, String? requestType, String? priority, int page = 1,
+  }) => _call(() async {
+        final res = await _dio.get('/manufacturing/maintenance/requests', queryParameters: {
+          if (search != null && search.isNotEmpty) 'search': search,
+          if (state != null && state.isNotEmpty) 'state': state,
+          if (requestType != null && requestType.isNotEmpty) 'request_type': requestType,
+          if (priority != null && priority.isNotEmpty) 'priority': priority,
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load maintenance requests');
+
+  Future<Map<String, dynamic>> createMaintenanceRequest(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/maintenance/requests', data: data);
+        return _asMap(res.data);
+      }, 'Could not create maintenance request');
+
+  Future<Map<String, dynamic>> updateMaintenanceRequest(String id, Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.put('/manufacturing/maintenance/requests/$id', data: data);
+        return _asMap(res.data);
+      }, 'Could not update maintenance request');
+
+  // ── Maintenance: Preventive Schedules ───────────────────────────
+
+  Future<GenericPage> listPreventiveSchedules({
+    String? search, int page = 1,
+  }) => _call(() async {
+        final res = await _dio.get('/manufacturing/maintenance/preventive-schedules', queryParameters: {
+          if (search != null && search.isNotEmpty) 'search': search,
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load preventive schedules');
+
+  Future<GenericPage> listDueSchedules() => _call(() async {
+        final res = await _dio.get('/manufacturing/maintenance/preventive-schedules/due');
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load due schedules');
+
+  Future<Map<String, dynamic>> createPreventiveSchedule(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/maintenance/preventive-schedules', data: data);
+        return _asMap(res.data);
+      }, 'Could not create preventive schedule');
+
+  Future<Map<String, dynamic>> updatePreventiveSchedule(String id, Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.put('/manufacturing/maintenance/preventive-schedules/$id', data: data);
+        return _asMap(res.data);
+      }, 'Could not update preventive schedule');
+
+  Future<void> deletePreventiveSchedule(String id) =>
+      _call(() async {
+        await _dio.delete('/manufacturing/maintenance/preventive-schedules/$id');
+      }, 'Could not delete preventive schedule');
+
+  // ── Maintenance: OEE ────────────────────────────────────────────
+
+  Future<GenericPage> listOeeSnapshots({int page = 1}) => _call(() async {
+        final res = await _dio.get('/manufacturing/maintenance/oee', queryParameters: {
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load OEE snapshots');
+
+  Future<Map<String, dynamic>> recordOeeSnapshot(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/maintenance/oee', data: data);
+        return _asMap(res.data);
+      }, 'Could not record OEE snapshot');
+
+  // ── PLM: ECOs ───────────────────────────────────────────────────
+
+  Future<GenericPage> listEcos({
+    String? search, String? state, int page = 1,
+  }) => _call(() async {
+        final res = await _dio.get('/manufacturing/plm/ecos', queryParameters: {
+          if (search != null && search.isNotEmpty) 'search': search,
+          if (state != null && state.isNotEmpty) 'state': state,
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load ECOs');
+
+  Future<Map<String, dynamic>> getEco(String id) => _call(() async {
+        final res = await _dio.get('/manufacturing/plm/ecos/$id');
+        return _asMap(res.data);
+      }, 'Could not load ECO');
+
+  Future<Map<String, dynamic>> createEco(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/plm/ecos', data: data);
+        return _asMap(res.data);
+      }, 'Could not create ECO');
+
+  Future<Map<String, dynamic>> updateEco(String id, Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.put('/manufacturing/plm/ecos/$id', data: data);
+        return _asMap(res.data);
+      }, 'Could not update ECO');
+
+  Future<Map<String, dynamic>> addEcoLine(String ecoId, Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/plm/ecos/$ecoId/lines', data: data);
+        return _asMap(res.data);
+      }, 'Could not add ECO line');
+
+  // ── PLM: BoM Versions ──────────────────────────────────────────
+
+  Future<GenericPage> listBomVersions({
+    String? bomId, String? state, int page = 1,
+  }) => _call(() async {
+        final res = await _dio.get('/manufacturing/plm/bom-versions', queryParameters: {
+          if (bomId != null && bomId.isNotEmpty) 'bom_id': bomId,
+          if (state != null && state.isNotEmpty) 'state': state,
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load BoM versions');
+
+  Future<Map<String, dynamic>> createBomVersion(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/plm/bom-versions', data: data);
+        return _asMap(res.data);
+      }, 'Could not create BoM version');
+
+  Future<Map<String, dynamic>> updateBomVersion(String id, Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.put('/manufacturing/plm/bom-versions/$id', data: data);
+        return _asMap(res.data);
+      }, 'Could not update BoM version');
+
+  // ── PLM: Process Recipes ────────────────────────────────────────
+
+  Future<GenericPage> listProcessRecipes({
+    String? search, int page = 1,
+  }) => _call(() async {
+        final res = await _dio.get('/manufacturing/plm/recipes', queryParameters: {
+          if (search != null && search.isNotEmpty) 'search': search,
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load process recipes');
+
+  Future<Map<String, dynamic>> getProcessRecipe(String id) => _call(() async {
+        final res = await _dio.get('/manufacturing/plm/recipes/$id');
+        return _asMap(res.data);
+      }, 'Could not load process recipe');
+
+  Future<Map<String, dynamic>> createProcessRecipe(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/plm/recipes', data: data);
+        return _asMap(res.data);
+      }, 'Could not create process recipe');
+
+  Future<Map<String, dynamic>> updateProcessRecipe(String id, Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.put('/manufacturing/plm/recipes/$id', data: data);
+        return _asMap(res.data);
+      }, 'Could not update process recipe');
+
+  Future<void> deleteProcessRecipe(String id) =>
+      _call(() async {
+        await _dio.delete('/manufacturing/plm/recipes/$id');
+      }, 'Could not delete process recipe');
+
+  // ── Ethiopia: Production Certificates ───────────────────────────
+
+  Future<GenericPage> listProductionCertificates({
+    String? search, String? status, int page = 1,
+  }) => _call(() async {
+        final res = await _dio.get('/manufacturing/ethiopia/certificates', queryParameters: {
+          if (search != null && search.isNotEmpty) 'search': search,
+          if (status != null && status.isNotEmpty) 'status': status,
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load production certificates');
+
+  Future<Map<String, dynamic>> createProductionCertificate(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/ethiopia/certificates', data: data);
+        return _asMap(res.data);
+      }, 'Could not create production certificate');
+
+  Future<Map<String, dynamic>> updateProductionCertificate(String id, Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.put('/manufacturing/ethiopia/certificates/$id', data: data);
+        return _asMap(res.data);
+      }, 'Could not update production certificate');
+
+  // ── Ethiopia: Label Templates ───────────────────────────────────
+
+  Future<GenericPage> listLabelTemplates({
+    String? search, String? labelType, int page = 1,
+  }) => _call(() async {
+        final res = await _dio.get('/manufacturing/ethiopia/label-templates', queryParameters: {
+          if (search != null && search.isNotEmpty) 'search': search,
+          if (labelType != null && labelType.isNotEmpty) 'type': labelType,
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load label templates');
+
+  Future<Map<String, dynamic>> createLabelTemplate(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/ethiopia/label-templates', data: data);
+        return _asMap(res.data);
+      }, 'Could not create label template');
+
+  Future<Map<String, dynamic>> updateLabelTemplate(String id, Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.put('/manufacturing/ethiopia/label-templates/$id', data: data);
+        return _asMap(res.data);
+      }, 'Could not update label template');
+
+  Future<void> deleteLabelTemplate(String id) =>
+      _call(() async {
+        await _dio.delete('/manufacturing/ethiopia/label-templates/$id');
+      }, 'Could not delete label template');
+
+  // ── Ethiopia: Local Units ───────────────────────────────────────
+
+  Future<GenericPage> listLocalUnits({
+    String? search, int page = 1,
+  }) => _call(() async {
+        final res = await _dio.get('/manufacturing/ethiopia/local-units', queryParameters: {
+          if (search != null && search.isNotEmpty) 'search': search,
+          'page': page, 'limit': 40,
+        });
+        return GenericPage.fromJson(_asMap(res.data));
+      }, 'Could not load local units');
+
+  Future<Map<String, dynamic>> createLocalUnit(Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.post('/manufacturing/ethiopia/local-units', data: data);
+        return _asMap(res.data);
+      }, 'Could not create local unit');
+
+  Future<Map<String, dynamic>> updateLocalUnit(String id, Map<String, dynamic> data) =>
+      _call(() async {
+        final res = await _dio.put('/manufacturing/ethiopia/local-units/$id', data: data);
+        return _asMap(res.data);
+      }, 'Could not update local unit');
+
+  Future<void> deleteLocalUnit(String id) =>
+      _call(() async {
+        await _dio.delete('/manufacturing/ethiopia/local-units/$id');
+      }, 'Could not delete local unit');
+
+  // ── Reports (Advanced) ──────────────────────────────────────────
+
+  Future<Map<String, dynamic>> getQualityReport() => _call(() async {
+        final res = await _dio.get('/manufacturing/reports/quality');
+        return _asMap(res.data);
+      }, 'Could not load quality report');
+
+  Future<Map<String, dynamic>> getMaintenanceReport() => _call(() async {
+        final res = await _dio.get('/manufacturing/reports/maintenance');
+        return _asMap(res.data);
+      }, 'Could not load maintenance report');
+
+  Future<Map<String, dynamic>> getOeeTrendReport() => _call(() async {
+        final res = await _dio.get('/manufacturing/reports/oee-trend');
+        return _asMap(res.data);
+      }, 'Could not load OEE trend report');
+}
+
+class GenericPage {
+  final List<Map<String, dynamic>> items;
+  final int total;
+  final int page;
+
+  const GenericPage(this.items, this.total, this.page);
+
+  bool get hasMore => items.isNotEmpty && page * 40 < total;
+
+  factory GenericPage.fromJson(Map<String, dynamic> j) {
+    final data = (j['data'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    final meta = j['meta'] is Map ? j['meta'] as Map : const {};
+    return GenericPage(
+      data,
+      int.tryParse('${meta['total'] ?? data.length}') ?? data.length,
+      int.tryParse('${meta['page'] ?? 1}') ?? 1,
+    );
+  }
 }
 
 String _ymd(DateTime d) =>

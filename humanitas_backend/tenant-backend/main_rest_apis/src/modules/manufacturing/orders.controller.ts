@@ -10,7 +10,10 @@ import { OrdersService } from './orders.service';
 import {
   CreateManufacturingOrderDto,
   ListManufacturingOrdersQueryDto,
+  MarkDoneDto,
+  MergeManufacturingOrdersDto,
   ProduceDto,
+  SplitManufacturingOrderDto,
   UpdateManufacturingOrderDto,
 } from './manufacturing.dto';
 
@@ -64,8 +67,20 @@ export class OrdersController {
 
   @Post(':id/done')
   @RequirePermissions(P.produce)
-  markDone(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
-    return this.orders.markDone(catalogContext(req), id);
+  markDone(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: MarkDoneDto) {
+    return this.orders.markDone(catalogContext(req), id, dto);
+  }
+
+  @Post(':id/split')
+  @RequirePermissions(P.split)
+  split(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SplitManufacturingOrderDto) {
+    return this.orders.split(catalogContext(req), id, dto);
+  }
+
+  @Post('merge')
+  @RequirePermissions(P.merge)
+  merge(@Request() req: AuthenticatedRequest, @Body() dto: MergeManufacturingOrdersDto) {
+    return this.orders.merge(catalogContext(req), dto);
   }
 
   @Post(':id/cancel')

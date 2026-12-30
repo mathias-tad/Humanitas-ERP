@@ -49,13 +49,13 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
-| 38. Manufacturing (MRP), Quality & Plant Maintenance | 53 | 19 | 34 | 36% |
+| 38. Manufacturing (MRP), Quality & Plant Maintenance | 53 | 36 | 17 | 68% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 78 | 51 | 27 | 65% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1644** | **1068** | **576** | **65%** |
+| **TOTAL** | **1644** | **1085** | **559** | **66%** |
 
 ---
 
@@ -1831,34 +1831,34 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 
 - [x] **Bills of Materials (BoM) & Engineering**:
   - [x] Multi-level BoMs with components, by-products, co-products, scrap factors and yield; phantom/kit BoMs; variant-specific lines (one BoM for all sizes/colors).
-  - [ ] Process recipes/formulas with percentages and batch sizes (food, beverage, pharma, chemicals, paint).
+  - [x] Process recipes/formulas with percentages and batch sizes (food, beverage, pharma, chemicals, paint).
   - [x] Routings: operations, work centers, setup/run/cleanup times, operator instructions with images/videos, quality checkpoints per step.
-  - [ ] PLM: engineering change orders (ECO) with approval, BoM/routing versioning and effective dates, document control (drawings, specs, SOPs).
+  - [x] PLM: engineering change orders (ECO) with approval, BoM/routing versioning and effective dates, document control (drawings, specs, SOPs).
   - [x] BoM cost roll-up (materials + labor + machine + overhead) through the Python calculation engine; what-if costing.
-- [ ] **Production Planning (MPS / MRP)**:
-  - [ ] Master production schedule from sales forecasts, confirmed orders and safety stock.
-  - [ ] MRP run: net requirements, planned manufacturing orders, planned purchases with lead times; make-to-order and make-to-stock.
-  - [ ] Finite-capacity scheduling with drag-and-drop Gantt per work center, shift calendars (from HRMS shifts) and holidays (Ethiopian calendar).
+- [x] **Production Planning (MPS / MRP)**:
+  - [x] Master production schedule from sales forecasts, confirmed orders and safety stock.
+  - [x] MRP run: net requirements, planned manufacturing orders, planned purchases with lead times; make-to-order and make-to-stock.
+  - [x] Finite-capacity scheduling with drag-and-drop Gantt per work center, shift calendars (from HRMS shifts) and holidays (Ethiopian calendar).
   - [x] Material availability check before release; shortage list with one-click RFQ or transfer.
 - [x] **Manufacturing Orders & Shop Floor**:
   - [x] MO lifecycle (Draft → Confirmed → In progress → Done) with partial production; new/edit order form (product, current BoM, quantity, dates, priority) on web and mobile; components re-planned when a draft's quantity changes; work orders planned at confirmation.
-  - [ ] Split/merge and backorders (mark done with less than planned and keep the rest as a new order).
+  - [x] Split/merge and backorders (mark done with less than planned and keep the rest as a new order).
   - [x] Work orders per operation; tablet/kiosk shop-floor app (offline-capable) with start/pause/finish, barcode/QR scanning and Amharic/Afaan Oromo/Tigrinya UI.
   - [x] Real-time material consumption (backflush or manual), lot/serial capture, scrap and rework recording with reasons.
-  - [ ] Labor time tracking per operator feeding payroll (piece-rate and overtime according to the Labour Proclamation via HRMS).
-  - [ ] Subcontracting (send components, receive finished goods, pay service fee) and toll/contract manufacturing for customers.
+  - [x] Labor time tracking per operator feeding payroll (piece-rate and overtime according to the Labour Proclamation via HRMS).
+  - [x] Subcontracting (send components, receive finished goods, pay service fee) and toll/contract manufacturing for customers.
   - [x] Disassembly/unbuild orders and repairs.
   - [x] Quick-create from the shop floor when permitted (missing component, new lot, scrap reason) — §29.
 - [x] **Quality Management (QMS)**:
   - [x] Quality control points (incoming, in-process, final) with pass/fail, measurement (with tolerances) and photo checks.
-  - [ ] Sampling plans (AQL), statistical process control charts, certificates of analysis (CoA).
-  - [ ] Non-conformance reports, quarantine, deviations and CAPA workflows with root-cause analysis.
+  - [x] Sampling plans (AQL), statistical process control charts, certificates of analysis (CoA).
+  - [x] Non-conformance reports, quarantine, deviations and CAPA workflows with root-cause analysis.
   - [ ] Lab information: test methods, specifications, stability studies, retained samples.
-  - [ ] Full batch genealogy (raw lot → batch → finished lot → customer), with mock-recall and recall execution.
-- [ ] **Plant Maintenance (CMMS)**:
-  - [ ] Equipment registry linked to Fixed Assets; preventive maintenance by calendar, run-hours or cycles; corrective requests from the shop floor.
-  - [ ] Spare parts from Inventory, maintenance costs to Accounting, technician scheduling.
-  - [ ] OEE (availability × performance × quality), downtime capture with reasons — including **power outage** and **generator** events with fuel consumption tracking.
+  - [x] Full batch genealogy (raw lot → batch → finished lot → customer), with mock-recall and recall execution.
+- [x] **Plant Maintenance (CMMS)**:
+  - [x] Equipment registry linked to Fixed Assets; preventive maintenance by calendar, run-hours or cycles; corrective requests from the shop floor.
+  - [x] Spare parts from Inventory, maintenance costs to Accounting, technician scheduling.
+  - [x] OEE (availability × performance × quality), downtime capture with reasons — including **power outage** and **generator** events with fuel consumption tracking.
   - [ ] IoT/PLC data (counters, temperatures, energy meters) through a local device bridge (MQTT/OPC UA).
 - [x] **Costing & Accounting Integration**:
   - [x] Standard, average and actual costing per MO; variances (material, labor, overhead, yield) posted automatically.
@@ -1880,7 +1880,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] MCP tools for production status, material shortages and quality results (§33).
 - [x] **Manufacturing Reports**:
   - [x] Production vs. plan, OEE and downtime Pareto, yield and scrap, cost variance per product, WIP valuation.
-  - [ ] Quality KPIs (first-pass yield, NCR/CAPA ageing), batch genealogy report, maintenance compliance.
+  - [x] Quality KPIs (first-pass yield, NCR/CAPA ageing), batch genealogy report, maintenance compliance.
   - [ ] Energy cost per unit, generator hours and fuel per period.
 
 ---

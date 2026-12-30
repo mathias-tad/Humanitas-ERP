@@ -16,6 +16,18 @@ import '../../features/manufacturing/screens/manufacturing_reports_screen.dart';
 import '../../features/manufacturing/screens/quality_checks_screen.dart';
 import '../../features/manufacturing/screens/work_centers_screen.dart';
 import '../../features/manufacturing/screens/work_orders_screen.dart';
+import '../../features/manufacturing/screens/subcontracting_screen.dart';
+import '../../features/manufacturing/screens/non_conformances_screen.dart';
+import '../../features/manufacturing/screens/capa_screen.dart';
+import '../../features/manufacturing/screens/equipment_screen.dart';
+import '../../features/manufacturing/screens/maintenance_requests_screen.dart';
+import '../../features/manufacturing/screens/preventive_schedules_screen.dart';
+import '../../features/manufacturing/screens/eco_screen.dart';
+import '../../features/manufacturing/screens/bom_versions_screen.dart';
+import '../../features/manufacturing/screens/process_recipes_screen.dart';
+import '../../features/manufacturing/screens/production_certificates_screen.dart';
+import '../../features/manufacturing/screens/label_templates_screen.dart';
+import '../../features/manufacturing/screens/local_units_screen.dart';
 import '../../features/voip/screens/voip_calls_screen.dart';
 import '../../features/inventory/screens/delivery_orders_screen.dart';
 import '../../features/inventory/screens/inventory_overview_screen.dart';
@@ -577,10 +589,94 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
         builder: (_) => const QualityChecksScreen(),
       ),
       LauncherQuickLink(
+        id: 'subcontracting',
+        title: 'Subcontracting',
+        permissions: const ['view_subcontracting_orders'],
+        keywords: 'subcontract outsource partner vendor',
+        builder: (_) => const SubcontractingScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'non-conformances',
+        title: 'Non-Conformances',
+        permissions: const ['view_non_conformances'],
+        keywords: 'nc defect deviation quality issue',
+        builder: (_) => const NonConformancesScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'capa',
+        title: 'CAPA',
+        permissions: const ['view_capa'],
+        keywords: 'corrective preventive action quality improvement',
+        builder: (_) => const CapaScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'equipment',
+        title: 'Equipment',
+        permissions: const ['view_equipment'],
+        keywords: 'machine asset plant maintenance',
+        builder: (_) => const EquipmentScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'maintenance-requests',
+        title: 'Maintenance Requests',
+        permissions: const ['view_maintenance_requests'],
+        keywords: 'repair fix breakdown corrective preventive',
+        builder: (_) => const MaintenanceRequestsScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'preventive-schedules',
+        title: 'Preventive Schedules',
+        permissions: const ['view_preventive_schedules'],
+        keywords: 'preventive maintenance schedule recurring',
+        builder: (_) => const PreventiveSchedulesScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'ecos',
+        title: 'ECOs',
+        permissions: const ['view_ecos'],
+        keywords: 'engineering change order plm revision',
+        builder: (_) => const EcoScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'bom-versions',
+        title: 'BoM Versions',
+        permissions: const ['view_bom_versions'],
+        keywords: 'version snapshot history bom revision',
+        builder: (_) => const BomVersionsScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'process-recipes',
+        title: 'Process Recipes',
+        permissions: const ['view_process_recipes'],
+        keywords: 'recipe process parameter formula',
+        builder: (_) => const ProcessRecipesScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'production-certificates',
+        title: 'Production Certificates',
+        permissions: const ['view_production_certificates'],
+        keywords: 'certificate batch quality ethiopia compliance',
+        builder: (_) => const ProductionCertificatesScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'label-templates',
+        title: 'Label Templates',
+        permissions: const ['view_label_templates'],
+        keywords: 'label template bilingual amharic ethiopia',
+        builder: (_) => const LabelTemplatesScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'local-units',
+        title: 'Local Units',
+        permissions: const ['view_local_units'],
+        keywords: 'unit conversion local ethiopia amharic',
+        builder: (_) => const LocalUnitsScreen(),
+      ),
+      LauncherQuickLink(
         id: 'manufacturing-reports',
         title: 'Reports',
         permissions: const ['view_manufacturing_reports'],
-        keywords: 'kpi utilization production report',
+        keywords: 'kpi utilization production report oee quality maintenance',
         builder: (_) => const ManufacturingReportsScreen(),
       ),
     ],

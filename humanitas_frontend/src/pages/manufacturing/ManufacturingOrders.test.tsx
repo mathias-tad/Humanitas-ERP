@@ -187,17 +187,22 @@ describe('ManufacturingOrderDetailPage', () => {
     expect(screen.getByText('Cancel')).toBeTruthy();
   });
 
-  it('shows Produce for in-progress orders, and Mark as done once all is produced', () => {
+  it('shows Produce for in-progress orders, and Mark as done once any quantity is produced', () => {
     permSet = new Set(allMoPermissions);
     mockOrderState = 'progress';
     mockOrderData = { ...mockMO, quantity_produced: '2.0000' };
     const { unmount } = render(<ManufacturingOrderDetailPage />);
     expect(screen.getByText('Produce')).toBeTruthy();
-    // 2 of 10: the server would refuse Done.
-    expect(screen.queryByText('Mark as done')).toBeNull();
+    // 2 of 10: "Mark as done" shows (opens backorder dialog for partial production).
+    expect(screen.getByText('Mark as done')).toBeTruthy();
     // Part of the order is produced: it can no longer be cancelled.
     expect(screen.queryByText('Cancel')).toBeNull();
     unmount();
+    // 0 produced: Mark as done should NOT show.
+    mockOrderData = { ...mockMO, quantity_produced: '0.0000' };
+    const { unmount: unmount2 } = render(<ManufacturingOrderDetailPage />);
+    expect(screen.queryByText('Mark as done')).toBeNull();
+    unmount2();
     mockOrderData = { ...mockMO, quantity_produced: '10.0000' };
     render(<ManufacturingOrderDetailPage />);
     expect(screen.getByText('Mark as done')).toBeTruthy();

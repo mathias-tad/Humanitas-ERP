@@ -67,6 +67,7 @@ import {
   type LucideIcon, Ruler, Shapes, ClipboardList, RotateCcw, RefreshCw, FileCheck, Landmark, Percent, HandCoins, Wallet, ArrowLeftRight, ScrollText, MessageSquare, FilePlus2,
   Factory, Hammer, Trash2, Undo2, Globe,
   RotateCw, FileSearch, Target, ScanLine,
+  Gauge, Cog, FlaskConical, Microscope,
 } from "lucide-react";
 
 export interface NavItem {
@@ -477,13 +478,17 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Overview", url: "/manufacturing", icon: Factory, permissions: ["view_manufacturing_orders"] },
         { title: "Manufacturing Orders", url: "/manufacturing/orders", icon: ClipboardList, permissions: ["view_manufacturing_orders"] },
         { title: "Work Orders", url: "/manufacturing/work-orders", icon: Hammer, permissions: ["view_work_orders"] },
+        { title: "Subcontracting", url: "/manufacturing/subcontracting", icon: Truck, permissions: ["view_subcontracting_orders"] },
       ],
     },
     {
       title: "Engineering",
       items: [
         { title: "Bills of Materials", url: "/manufacturing/boms", icon: Layers, permissions: ["view_boms"] },
+        { title: "BoM Versions", url: "/manufacturing/bom-versions", icon: FileStack, permissions: ["view_bom_versions"] },
         { title: "Work Centers", url: "/manufacturing/work-centers", icon: Warehouse, permissions: ["view_work_centers"] },
+        { title: "ECOs", url: "/manufacturing/ecos", icon: FileSearch, permissions: ["view_ecos"] },
+        { title: "Process Recipes", url: "/manufacturing/process-recipes", icon: FlaskConical, permissions: ["view_process_recipes"] },
         { title: "Products", url: "/products", icon: Package, permissions: ["view_products"], module: "products" },
       ],
     },
@@ -492,6 +497,26 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       items: [
         { title: "Quality Checks", url: "/manufacturing/quality", icon: CheckSquare, permissions: ["view_quality_checks"] },
         { title: "Control Points", url: "/manufacturing/quality/control-points", icon: Shield, permissions: ["view_quality_control_points"] },
+        { title: "Non-Conformances", url: "/manufacturing/quality-advanced/non-conformances", icon: AlertTriangle, permissions: ["view_non_conformances"] },
+        { title: "CAPA", url: "/manufacturing/quality-advanced/capa", icon: FileCheck, permissions: ["view_capa"] },
+        { title: "AQL / SPC / Genealogy", url: "/manufacturing/quality-advanced", icon: Microscope, permissions: ["view_aql_plans"] },
+      ],
+    },
+    {
+      title: "Maintenance",
+      items: [
+        { title: "Equipment", url: "/manufacturing/equipment", icon: Cog, permissions: ["view_equipment"] },
+        { title: "Maintenance Requests", url: "/manufacturing/maintenance", icon: Wrench, permissions: ["view_maintenance_requests"] },
+        { title: "Preventive Schedules", url: "/manufacturing/preventive-schedules", icon: RefreshCw, permissions: ["view_preventive_schedules"] },
+        { title: "OEE Dashboard", url: "/manufacturing/oee", icon: Gauge, permissions: ["view_oee_snapshots"] },
+      ],
+    },
+    {
+      title: "Ethiopia",
+      items: [
+        { title: "Certificates", url: "/manufacturing/certificates", icon: Award, permissions: ["view_production_certificates"] },
+        { title: "Label Templates", url: "/manufacturing/label-templates", icon: Tag, permissions: ["view_label_templates"] },
+        { title: "Local Units", url: "/manufacturing/local-units", icon: Ruler, permissions: ["view_local_units"] },
       ],
     },
     {

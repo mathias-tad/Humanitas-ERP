@@ -365,6 +365,123 @@ export class MrpReportsService {
     };
   }
 
+  async qualityAnalytics(ctx: CatalogContext, q: MrpReportQueryDto) {
+    const { conn, scope } = await this.open(ctx);
+    const { from, to } = this.window(q);
+
+    const ncParams: unknown[] = [from, to];
+    const ncWhere = [`nc.created_at >= $1::date`, `nc.created_at < $2::date + interval '1 day'`];
+    const ncF = this.scopeFilter(scope, 'nc', ncParams);
+    if (ncF) { ncParams.push(ncF.param); ncWhere.push(ncF.sql); }
+    const ncW = `WHERE ${ncWhere.join(' AND ')}`;
+
+    const ncByType = await conn.query(
+      `SELECT nc.nc_type, nc.severity, count(*)::int AS count
+         FROM mrp_non_conformances nc ${ncW}
+         GROUP BY nc.nc_type, nc.severity ORDER BY count DESC`,
+      ncParams,
+    );
+
+    const ncByState = await conn.query(
+      `SELECT nc.state, count(*)::int AS count
+         FROM mrp_non_conformances nc ${ncW}
+         GROUP BY nc.state ORDER BY count DESC`,
+      ncParams,
+    );
+
+    const capaParams: unknown[] = [from, to];
+    const capaWhere = [`c.created_at >= $1::date`, `c.created_at < $2::date + interval '1 day'`];
+    const capaF = this.scopeFilter(scope, 'c', capaParams);
+    if (capaF) { capaParams.push(capaF.param); capaWhere.push(capaF.sql); }
+    const capaW = `WHERE ${capaWhere.join(' AND ')}`;
+
+    const capaStats = await conn.query(
+      `SELECT c.capa_type, c.state, count(*)::int AS count
+         FROM mrp_capa c ${capaW}
+         GROUP BY c.capa_type, c.state ORDER BY count DESC`,
+      capaParams,
+    );
+
+    return { from, to, non_conformances: { by_type_severity: ncByType, by_state: ncByState }, capa: capaStats };
+  }
+
+  async maintenanceAnalytics(ctx: CatalogContext, q: MrpReportQueryDto) {
+    const { conn, scope } = await this.open(ctx);
+    const { from, to } = this.window(q);
+
+    const mrParams: unknown[] = [from, to];
+    const mrWhere = [`mr.created_at >= $1::date`, `mr.created_at < $2::date + interval '1 day'`];
+    const mrF = this.scopeFilter(scope, 'mr', mrParams);
+    if (mrF) { mrParams.push(mrF.param); mrWhere.push(mrF.sql); }
+    const mrW = `WHERE ${mrWhere.join(' AND ')}`;
+
+    const byType = await conn.query(
+      `SELECT mr.request_type, mr.state, count(*)::int AS count
+         FROM mrp_maintenance_requests mr ${mrW}
+         GROUP BY mr.request_type, mr.state ORDER BY count DESC`,
+      mrParams,
+    );
+
+    const mttrData = await conn.query(
+      `SELECT e.name AS equipment_name,
+              avg(EXTRACT(EPOCH FROM (mr.completed_at - mr.started_at)) / 3600)::numeric(10,2) AS mttr_hours,
+              count(*)::int AS completed_count
+         FROM mrp_maintenance_requests mr
+         JOIN mrp_equipment e ON e.id = mr.equipment_id
+         ${mrW} AND mr.state = 'done' AND mr.started_at IS NOT NULL AND mr.completed_at IS NOT NULL
+         GROUP BY e.name ORDER BY mttr_hours DESC LIMIT 20`,
+      mrParams,
+    );
+
+    const dueCount = await conn.query(
+      `SELECT count(*)::int AS due_count
+         FROM mrp_preventive_schedules ps
+         WHERE ps.active = true AND ps.next_due <= CURRENT_DATE`,
+    );
+
+    return {
+      from, to,
+      by_type_state: byType,
+      mttr: mttrData,
+      overdue_preventive: n(dueCount[0]?.due_count),
+    };
+  }
+
+  async oeeTrend(ctx: CatalogContext, q: MrpReportQueryDto) {
+    const { conn, scope } = await this.open(ctx);
+    const { from, to } = this.window(q);
+
+    const params: unknown[] = [from, to];
+    const where = [`o.snapshot_date >= $1::date`, `o.snapshot_date <= $2::date`];
+    const f = this.scopeFilter(scope, 'o', params);
+    if (f) { params.push(f.param); where.push(f.sql); }
+    const w = `WHERE ${where.join(' AND ')}`;
+
+    const trend = await conn.query(
+      `SELECT o.snapshot_date, e.name AS equipment_name,
+              o.availability::numeric, o.performance::numeric, o.quality_rate::numeric, o.oee::numeric
+         FROM mrp_oee_snapshots o
+         JOIN mrp_equipment e ON e.id = o.equipment_id
+         ${w} ORDER BY o.snapshot_date, e.name`,
+      params,
+    );
+
+    const avgByEquipment = await conn.query(
+      `SELECT e.name AS equipment_name,
+              avg(o.availability)::numeric(5,4) AS avg_availability,
+              avg(o.performance)::numeric(5,4) AS avg_performance,
+              avg(o.quality_rate)::numeric(5,4) AS avg_quality,
+              avg(o.oee)::numeric(5,4) AS avg_oee,
+              count(*)::int AS data_points
+         FROM mrp_oee_snapshots o
+         JOIN mrp_equipment e ON e.id = o.equipment_id
+         ${w} GROUP BY e.name ORDER BY avg_oee DESC`,
+      params,
+    );
+
+    return { from, to, trend, by_equipment: avgByEquipment };
+  }
+
   private window(q: MrpReportQueryDto) {
     const today = new Date().toISOString().slice(0, 10);
     const to = q.to ?? today;

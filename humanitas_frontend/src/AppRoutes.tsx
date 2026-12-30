@@ -304,6 +304,20 @@ const ManufacturingScrapPage = lazy(() => import("./pages/manufacturing/ScrapPag
 const ManufacturingUnbuildPage = lazy(() => import("./pages/manufacturing/UnbuildPage"));
 const ManufacturingSettingsPage = lazy(() => import("./pages/manufacturing/ManufacturingSettingsPage"));
 const ManufacturingReportsPage = lazy(() => import("./pages/manufacturing/ManufacturingReportsPage"));
+const SubcontractingPage = lazy(() => import("./pages/manufacturing/SubcontractingPage"));
+const NonConformancesPage = lazy(() => import("./pages/manufacturing/NonConformancesPage"));
+const CapaPage = lazy(() => import("./pages/manufacturing/CapaPage"));
+const QualityAdvancedPage = lazy(() => import("./pages/manufacturing/QualityAdvancedPage"));
+const EquipmentPage = lazy(() => import("./pages/manufacturing/EquipmentPage"));
+const MaintenanceRequestsPage = lazy(() => import("./pages/manufacturing/MaintenanceRequestsPage"));
+const PreventiveSchedulesPage = lazy(() => import("./pages/manufacturing/PreventiveSchedulesPage"));
+const OeeDashboardPage = lazy(() => import("./pages/manufacturing/OeeDashboardPage"));
+const EcoPage = lazy(() => import("./pages/manufacturing/EcoPage"));
+const BomVersionsPage = lazy(() => import("./pages/manufacturing/BomVersionsPage"));
+const ProcessRecipesPage = lazy(() => import("./pages/manufacturing/ProcessRecipesPage"));
+const ProductionCertificatesPage = lazy(() => import("./pages/manufacturing/ProductionCertificatesPage"));
+const LabelTemplatesPage = lazy(() => import("./pages/manufacturing/LabelTemplatesPage"));
+const LocalUnitsPage = lazy(() => import("./pages/manufacturing/LocalUnitsPage"));
 
 // Shown only while a page's code is loading for the first time.
 function PageLoader() {
@@ -935,6 +949,20 @@ function AppRoutes() {
         <Route path="/manufacturing/unbuild" element={<PermissionRoute module="manufacturing" permission="view_unbuild_orders"><ManufacturingUnbuildPage /></PermissionRoute>} />
         <Route path="/manufacturing/settings" element={<PermissionRoute module="manufacturing" permission="view_manufacturing_settings"><ManufacturingSettingsPage /></PermissionRoute>} />
         <Route path="/manufacturing/reports" element={<PermissionRoute module="manufacturing" permission="view_manufacturing_reports"><ManufacturingReportsPage /></PermissionRoute>} />
+        <Route path="/manufacturing/subcontracting" element={<PermissionRoute module="manufacturing" permission="view_subcontracting_orders"><SubcontractingPage /></PermissionRoute>} />
+        <Route path="/manufacturing/quality-advanced" element={<PermissionRoute module="manufacturing" permission="view_non_conformances"><QualityAdvancedPage /></PermissionRoute>} />
+        <Route path="/manufacturing/quality-advanced/non-conformances" element={<PermissionRoute module="manufacturing" permission="view_non_conformances"><NonConformancesPage /></PermissionRoute>} />
+        <Route path="/manufacturing/quality-advanced/capa" element={<PermissionRoute module="manufacturing" permission="view_capa"><CapaPage /></PermissionRoute>} />
+        <Route path="/manufacturing/equipment" element={<PermissionRoute module="manufacturing" permission="view_equipment"><EquipmentPage /></PermissionRoute>} />
+        <Route path="/manufacturing/maintenance" element={<PermissionRoute module="manufacturing" permission="view_maintenance_requests"><MaintenanceRequestsPage /></PermissionRoute>} />
+        <Route path="/manufacturing/preventive-schedules" element={<PermissionRoute module="manufacturing" permission="view_preventive_schedules"><PreventiveSchedulesPage /></PermissionRoute>} />
+        <Route path="/manufacturing/oee" element={<PermissionRoute module="manufacturing" permission="view_oee_snapshots"><OeeDashboardPage /></PermissionRoute>} />
+        <Route path="/manufacturing/ecos" element={<PermissionRoute module="manufacturing" permission="view_ecos"><EcoPage /></PermissionRoute>} />
+        <Route path="/manufacturing/bom-versions" element={<PermissionRoute module="manufacturing" permission="view_bom_versions"><BomVersionsPage /></PermissionRoute>} />
+        <Route path="/manufacturing/process-recipes" element={<PermissionRoute module="manufacturing" permission="view_process_recipes"><ProcessRecipesPage /></PermissionRoute>} />
+        <Route path="/manufacturing/certificates" element={<PermissionRoute module="manufacturing" permission="view_production_certificates"><ProductionCertificatesPage /></PermissionRoute>} />
+        <Route path="/manufacturing/label-templates" element={<PermissionRoute module="manufacturing" permission="view_label_templates"><LabelTemplatesPage /></PermissionRoute>} />
+        <Route path="/manufacturing/local-units" element={<PermissionRoute module="manufacturing" permission="view_local_units"><LocalUnitsPage /></PermissionRoute>} />
         <Route path="/manufacturing/*" element={<ComingSoonModulePage moduleKey="manufacturing" />} />
 
         <Route path="/pos/sessions" element={<PermissionRoute module="pos" permission="view_pos_sessions"><POSSessionsPage /></PermissionRoute>} />

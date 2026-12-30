@@ -11,6 +11,14 @@ import { QualityController } from './quality.controller';
 import { MrpScrapController, MrpUnbuildController } from './scrap.controller';
 import { MrpSettingsController } from './settings.controller';
 import { MrpReportsController } from './reports.controller';
+import { PlanningController } from './planning.controller';
+import { SchedulingController } from './scheduling.controller';
+import { LabourController } from './labour.controller';
+import { SubcontractingController } from './subcontracting.controller';
+import { QualityAdvancedController } from './quality-advanced.controller';
+import { MaintenanceController } from './maintenance.controller';
+import { PlmController } from './plm.controller';
+import { EthiopiaController } from './ethiopia.controller';
 import { WorkCentersService } from './work-centers.service';
 import { BomsService } from './boms.service';
 import { OrdersService } from './orders.service';
@@ -19,6 +27,14 @@ import { QualityService } from './quality.service';
 import { ScrapService } from './scrap.service';
 import { MrpSettingsService } from './settings.service';
 import { MrpReportsService } from './reports.service';
+import { PlanningService } from './planning.service';
+import { SchedulingService } from './scheduling.service';
+import { LabourService } from './labour.service';
+import { SubcontractingService } from './subcontracting.service';
+import { QualityAdvancedService } from './quality-advanced.service';
+import { MaintenanceService } from './maintenance.service';
+import { PlmService } from './plm.service';
+import { EthiopiaManufacturingService } from './ethiopia.service';
 import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import { registerManufacturingHooks } from './manufacturing.hooks';
 
@@ -33,13 +49,15 @@ import { registerManufacturingHooks } from './manufacturing.hooks';
   controllers: [
     WorkCentersController, BomsController, OrdersController, WorkOrdersController,
     QualityController, MrpScrapController, MrpUnbuildController,
-    MrpSettingsController, MrpReportsController,
+    MrpSettingsController, MrpReportsController, PlanningController, SchedulingController, LabourController,
+    SubcontractingController, QualityAdvancedController, MaintenanceController, PlmController, EthiopiaController,
   ],
   providers: [
     WorkCentersService, BomsService, OrdersService, WorkOrdersService,
     QualityService, ScrapService, MrpSettingsService, MrpReportsService,
+    PlanningService, SchedulingService, LabourService, SubcontractingService, QualityAdvancedService, MaintenanceService, PlmService, EthiopiaManufacturingService,
   ],
-  exports: [OrdersService, BomsService, WorkCentersService],
+  exports: [OrdersService, BomsService, WorkCentersService, PlanningService, SchedulingService, LabourService, SubcontractingService, QualityAdvancedService, MaintenanceService, PlmService, EthiopiaManufacturingService],
 })
 export class ManufacturingModule implements OnModuleInit {
   constructor(private readonly hooks: ModuleHooksService) {}

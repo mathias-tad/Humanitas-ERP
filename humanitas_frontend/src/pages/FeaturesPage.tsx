@@ -386,14 +386,18 @@ export default function FeaturesPage() {
             description: "World-class discrete, process and batch manufacturing built for Ethiopian plants: agro-processing, food and beverage, pharmaceuticals, textile, leather, cement, plastics, metal works and assembly.",
             features: [
                 "Multi-level Bills of Materials with components, by-products, scrap factors and yield; normal, kit and phantom BoM types; operations/routing with work centers",
-                "Manufacturing Orders with full lifecycle: Draft, Confirmed, In Progress, Done; partial production; new/edit forms for orders and Bills of Materials on web and mobile (backorders are on the roadmap)",
-                "Work Orders per operation at each work center with start/pause/finish, time tracking and operator logging",
+                "Manufacturing Orders with full lifecycle: Draft, Confirmed, In Progress, Done; partial production, split/merge, backorders; new/edit forms on web and mobile",
+                "Work Orders per operation at each work center with start/pause/finish, time tracking, labor time per operator feeding payroll",
                 "Shop-floor view for tablet/kiosk with barcode scanning for lot/serial capture during consumption and production",
-                "Quality Control points (pass/fail, measurement with tolerances, photo checks) that block finishing until passed",
-                "MRP planning run: net requirements, planned manufacturing orders and planned purchases with lead times",
+                "MPS/MRP planning run: master production schedule, net requirements, planned MOs and purchases with lead times; finite-capacity scheduling with Gantt",
+                "Subcontracting: send components to vendors, receive finished goods, track service fees and partial deliveries",
+                "Quality Control points (pass/fail, measurement, photo checks); AQL sampling plans, SPC charts, non-conformance reports, CAPA workflows, batch genealogy with mock-recall",
+                "Plant Maintenance (CMMS): equipment registry, corrective/preventive/predictive maintenance, spare parts, OEE tracking with availability/performance/quality",
+                "PLM: engineering change orders (ECOs) with approval workflow, BoM versioning with immutable snapshots, process recipes with parameters",
+                "Ethiopia-specific: production certificates, bilingual label templates (English/Amharic), local unit conversions",
                 "Scrap recording with reasons and unbuild/disassembly orders to recover components",
                 "Cost roll-up through the Python calculation engine: materials, labor, overhead per work center",
-                "Production vs plan reports, yield/scrap analysis, cost variance per product, WIP valuation, OEE tracking",
+                "Reports: production vs plan, OEE trend, quality analytics (NC/CAPA), maintenance MTTR, yield/scrap analysis, cost variance, WIP valuation",
                 "Notifications: order ready, production completed, quality check failed, material shortage, work order assignment"
             ]
         },

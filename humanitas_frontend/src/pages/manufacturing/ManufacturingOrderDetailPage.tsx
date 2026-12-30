@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CheckCircle2, Package, Pause, Pencil, Play, Square, XCircle } from 'lucide-react';
+import { CheckCircle2, GitBranch, Package, Pause, Pencil, Play, Scissors, Square, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,7 @@ import {
   useStartManufacturingOrder,
   useProduceManufacturingOrder,
   useDoneManufacturingOrder,
+  useSplitManufacturingOrder,
   useCancelManufacturingOrder,
   useStartWorkOrder,
   usePauseWorkOrder,
@@ -76,6 +77,8 @@ export default function ManufacturingOrderDetailPage() {
   const qualityChecks = useQualityChecks({ mo_id: id });
   const [tab, setTab] = useState('components');
   const [producing, setProducing] = useState(false);
+  const [splitting, setSplitting] = useState(false);
+  const [doneOpen, setDoneOpen] = useState(false);
 
   const confirmMO = useConfirmManufacturingOrder();
   const startMO = useStartManufacturingOrder();
@@ -153,13 +156,29 @@ export default function ManufacturingOrderDetailPage() {
                 <Button variant={remaining > 0 ? 'default' : 'outline'} onClick={() => setProducing(true)}>
                   <Package className="mr-2 h-4 w-4" /> Produce
                 </Button>
-                {/* Done needs the full quantity produced (the server refuses less: no backorders yet). */}
-                {num(mo.quantity_produced) >= num(mo.quantity) && (
-                  <Button onClick={() => runAction(doneMO, 'Order done')} disabled={doneMO.isPending}>
+                {num(mo.quantity_produced) > 0 && (
+                  <Button
+                    onClick={() => {
+                      if (num(mo.quantity_produced) < num(mo.quantity)) {
+                        setDoneOpen(true);
+                      } else {
+                        doneMO.mutate({ id: mo.id }, {
+                          onSuccess: () => toast.success('Order done'),
+                          onError: (e) => toast.error(errorMessage(e)),
+                        });
+                      }
+                    }}
+                    disabled={doneMO.isPending}
+                  >
                     <Square className="mr-2 h-4 w-4" /> Mark as done
                   </Button>
                 )}
               </>
+            )}
+            {(mo.state === 'confirmed' || mo.state === 'progress') && hasPermission('split_manufacturing_orders') && remaining > 0 && (
+              <Button variant="outline" onClick={() => setSplitting(true)}>
+                <Scissors className="mr-2 h-4 w-4" /> Split
+              </Button>
             )}
             {mo.state === 'draft' && hasPermission('edit_manufacturing_orders') && (
               <Button variant="outline" onClick={() => navigate(`/manufacturing/orders/${mo.id}/edit`)}>
@@ -194,6 +213,46 @@ export default function ManufacturingOrderDetailPage() {
         {mo.origin && <InfoField label="Source document" value={mo.origin} />}
         {mo.notes && <InfoField label="Notes" value={mo.notes} />}
       </section>
+
+      {(mo.backorder_of_name || mo.split_from_name || (mo.child_backorders && mo.child_backorders.length > 0)) && (
+        <section className="rounded-lg border p-4">
+          <h3 className="mb-2 text-sm font-semibold flex items-center gap-1.5">
+            <GitBranch className="h-4 w-4" /> Lineage
+          </h3>
+          <div className="flex flex-wrap gap-4 text-sm">
+            {mo.backorder_of_name && (
+              <div>
+                <span className="text-muted-foreground">Backorder of </span>
+                <Link className="text-primary hover:underline font-medium" to={`/manufacturing/orders/${mo.backorder_of}`}>
+                  {mo.backorder_of_name}
+                </Link>
+              </div>
+            )}
+            {mo.split_from_name && (
+              <div>
+                <span className="text-muted-foreground">Split from </span>
+                <Link className="text-primary hover:underline font-medium" to={`/manufacturing/orders/${mo.split_from}`}>
+                  {mo.split_from_name}
+                </Link>
+              </div>
+            )}
+            {mo.child_backorders && mo.child_backorders.length > 0 && (
+              <div>
+                <span className="text-muted-foreground">Backorders: </span>
+                {mo.child_backorders.map((bo, i) => (
+                  <span key={bo.id}>
+                    {i > 0 && ', '}
+                    <Link className="text-primary hover:underline font-medium" to={`/manufacturing/orders/${bo.id}`}>
+                      {bo.name}
+                    </Link>
+                    <span className="text-muted-foreground"> ({qty(bo.quantity)})</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
@@ -372,6 +431,25 @@ export default function ManufacturingOrderDetailPage() {
           onClose={() => setProducing(false)}
         />
       )}
+
+      {splitting && id && (
+        <SplitDialog
+          moId={id}
+          maxQty={remaining}
+          unit={mo.uom_name ?? ''}
+          onClose={() => setSplitting(false)}
+        />
+      )}
+
+      {doneOpen && id && (
+        <DoneBackorderDialog
+          moId={id}
+          produced={num(mo.quantity_produced)}
+          planned={num(mo.quantity)}
+          unit={mo.uom_name ?? ''}
+          onClose={() => setDoneOpen(false)}
+        />
+      )}
     </div>
   );
 }
@@ -412,6 +490,107 @@ function ProduceDialog({ moId, remaining, unit, onClose }: { moId: string; remai
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={save} disabled={produceMO.isPending}>{produceMO.isPending ? 'Saving...' : 'Record'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SplitDialog({ moId, maxQty, unit, onClose }: { moId: string; maxQty: number; unit: string; onClose: () => void }) {
+  const splitMO = useSplitManufacturingOrder();
+  const navigate = useNavigate();
+  const [quantity, setQuantity] = useState('');
+
+  const save = () => {
+    const q = Number(quantity);
+    if (!(q > 0) || q >= maxQty) {
+      toast.error(`Enter a quantity between 0 and ${maxQty}`);
+      return;
+    }
+    splitMO.mutate(
+      { id: moId, quantity: q },
+      {
+        onSuccess: (data) => {
+          toast.success('Order split successfully');
+          onClose();
+          navigate(`/manufacturing/orders/${data.split.id}`);
+        },
+        onError: (e) => toast.error(errorMessage(e)),
+      },
+    );
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Split manufacturing order</DialogTitle>
+          <DialogDescription>
+            Move part of the remaining quantity ({maxQty.toLocaleString()} {unit}) to a new order.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="split-qty">Quantity to split off{unit ? ` (${unit})` : ''}</Label>
+            <Input id="split-qty" type="number" min="0" max={maxQty} step="any" value={quantity} autoFocus
+              onChange={(e) => setQuantity(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={save} disabled={splitMO.isPending}>{splitMO.isPending ? 'Splitting...' : 'Split'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DoneBackorderDialog({ moId, produced, planned, unit, onClose }: {
+  moId: string; produced: number; planned: number; unit: string; onClose: () => void;
+}) {
+  const doneMO = useDoneManufacturingOrder();
+  const navigate = useNavigate();
+  const remaining = planned - produced;
+
+  const finish = (createBackorder: boolean) => {
+    doneMO.mutate(
+      { id: moId, create_backorder: createBackorder },
+      {
+        onSuccess: (data) => {
+          if (createBackorder && data.backorderId) {
+            toast.success('Order done — backorder created');
+            navigate(`/manufacturing/orders/${data.backorderId}`);
+          } else {
+            toast.success('Order done');
+          }
+          onClose();
+        },
+        onError: (e) => toast.error(errorMessage(e)),
+      },
+    );
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Partial production</DialogTitle>
+          <DialogDescription>
+            Only {produced.toLocaleString()} of {planned.toLocaleString()} {unit} produced.
+            {remaining > 0 && ` ${remaining.toLocaleString()} ${unit} remaining.`}
+          </DialogDescription>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          Create a backorder for the remaining quantity, or close this order without one?
+        </p>
+        <DialogFooter className="flex-col gap-2 sm:flex-row">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={() => finish(false)} disabled={doneMO.isPending}>
+            Close without backorder
+          </Button>
+          <Button onClick={() => finish(true)} disabled={doneMO.isPending}>
+            Create backorder
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -50,4 +50,22 @@ export class MrpReportsController {
   workCenterLoad(@Request() req: AuthenticatedRequest, @Query() q: MrpReportQueryDto) {
     return this.reports.workCenterLoad(catalogContext(req), q);
   }
+
+  @Get('quality')
+  @RequirePermissions(P.view)
+  qualityAnalytics(@Request() req: AuthenticatedRequest, @Query() q: MrpReportQueryDto) {
+    return this.reports.qualityAnalytics(catalogContext(req), q);
+  }
+
+  @Get('maintenance')
+  @RequirePermissions(P.view)
+  maintenanceAnalytics(@Request() req: AuthenticatedRequest, @Query() q: MrpReportQueryDto) {
+    return this.reports.maintenanceAnalytics(catalogContext(req), q);
+  }
+
+  @Get('oee-trend')
+  @RequirePermissions(P.view)
+  oeeTrend(@Request() req: AuthenticatedRequest, @Query() q: MrpReportQueryDto) {
+    return this.reports.oeeTrend(catalogContext(req), q);
+  }
 }

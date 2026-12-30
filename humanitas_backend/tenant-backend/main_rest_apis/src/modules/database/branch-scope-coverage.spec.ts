@@ -70,6 +70,8 @@ const LISTS = [
   '20270109000104_eims_source_systems_scope.sql',
   // Humanitas-ERP only (Sales: down payments, portal, carriers, FX rates, tax rules, phone orders).
   '20270106000101_sales_enhancements_scope.sql',
+  // Humanitas-ERP only (CRM: teams, territories, complaints, web forms, routing).
+  '20270108000101_crm_completion_scope.sql',
   // Humanitas-ERP only (Products: barcode audit log, specifications).
   '20270107000102_barcode_audit_scope.sql',
   '20270107000104_product_spec_scope.sql',
@@ -94,6 +96,15 @@ const LISTS = [
   '20270104000700_voip_v2_scope.sql',
   // Humanitas-ERP only (Manufacturing / MRP).
   '20270101000101_manufacturing_branch_scope.sql',
+  // Humanitas-ERP only (Manufacturing Phase 2).
+  '20270103000201_mrp_mps_branch_scope.sql',
+  '20270103000301_mrp_scheduling_branch_scope.sql',
+  '20270103000401_mrp_labour_branch_scope.sql',
+  '20270103000501_mrp_subcontracting_branch_scope.sql',
+  '20270103000601_mrp_quality_advanced_branch_scope.sql',
+  '20270103000701_mrp_maintenance_branch_scope.sql',
+  '20270103000801_mrp_plm_branch_scope.sql',
+  '20270103000901_mrp_ethiopia_branch_scope.sql',
 ];
 
 const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();

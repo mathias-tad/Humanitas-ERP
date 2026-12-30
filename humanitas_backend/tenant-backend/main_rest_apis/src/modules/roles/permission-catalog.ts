@@ -764,6 +764,8 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "start_manufacturing_orders", label: "Start Manufacturing Orders", group: "Manufacturing Orders", module: "manufacturing" },
   { id: "cancel_manufacturing_orders", label: "Cancel Manufacturing Orders", group: "Manufacturing Orders", module: "manufacturing" },
   { id: "produce_manufacturing_orders", label: "Produce (Record Output)", group: "Manufacturing Orders", module: "manufacturing" },
+  { id: "split_manufacturing_orders", label: "Split Manufacturing Orders", group: "Manufacturing Orders", module: "manufacturing" },
+  { id: "merge_manufacturing_orders", label: "Merge Manufacturing Orders", group: "Manufacturing Orders", module: "manufacturing" },
   // Scrap Orders
   { id: "view_scrap_orders", label: "View Scrap Orders", group: "Scrap Orders", module: "manufacturing" },
   { id: "create_scrap_orders", label: "Create Scrap Orders", group: "Scrap Orders", module: "manufacturing" },
@@ -788,9 +790,104 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "create_quality_control_points", label: "Create Quality Control Points", group: "Quality Control", module: "manufacturing" },
   { id: "edit_quality_control_points", label: "Edit Quality Control Points", group: "Quality Control", module: "manufacturing" },
   { id: "delete_quality_control_points", label: "Delete Quality Control Points", group: "Quality Control", module: "manufacturing" },
+  // Demand Forecasts
+  { id: "view_demand_forecasts", label: "View Demand Forecasts", group: "Demand Forecasts", module: "manufacturing" },
+  { id: "create_demand_forecasts", label: "Create Demand Forecasts", group: "Demand Forecasts", module: "manufacturing" },
+  { id: "edit_demand_forecasts", label: "Edit Demand Forecasts", group: "Demand Forecasts", module: "manufacturing" },
+  { id: "delete_demand_forecasts", label: "Delete Demand Forecasts", group: "Demand Forecasts", module: "manufacturing" },
+  // MPS (Master Production Schedule)
+  { id: "view_mps", label: "View Master Production Schedule", group: "MPS", module: "manufacturing" },
+  { id: "compute_mps", label: "Compute MPS", group: "MPS", module: "manufacturing" },
   // MRP Planning
   { id: "run_mrp", label: "Run MRP Planning", group: "MRP Planning", module: "manufacturing" },
   { id: "view_mrp_plan", label: "View MRP Plan & Shortages", group: "MRP Planning", module: "manufacturing" },
+  { id: "firm_planned_orders", label: "Firm Planned Orders", group: "MRP Planning", module: "manufacturing" },
+  { id: "release_planned_orders", label: "Release Planned Orders", group: "MRP Planning", module: "manufacturing" },
+  // Subcontracting
+  { id: "view_subcontracting_orders", label: "View Subcontracting Orders", group: "Subcontracting", module: "manufacturing" },
+  { id: "create_subcontracting_orders", label: "Create Subcontracting Orders", group: "Subcontracting", module: "manufacturing" },
+  { id: "send_subcontracting_orders", label: "Send Components to Vendor", group: "Subcontracting", module: "manufacturing" },
+  { id: "receive_subcontracting_orders", label: "Receive Finished Goods", group: "Subcontracting", module: "manufacturing" },
+  { id: "cancel_subcontracting_orders", label: "Cancel Subcontracting Orders", group: "Subcontracting", module: "manufacturing" },
+  // Labour Tracking
+  { id: "view_manufacturing_labour", label: "View Labour Entries", group: "Labour Tracking", module: "manufacturing" },
+  { id: "clock_manufacturing_labour", label: "Clock In/Out on Work Orders", group: "Labour Tracking", module: "manufacturing" },
+  { id: "edit_manufacturing_labour", label: "Edit Labour Entries", group: "Labour Tracking", module: "manufacturing" },
+  { id: "delete_manufacturing_labour", label: "Delete Labour Entries", group: "Labour Tracking", module: "manufacturing" },
+  { id: "view_labour_summary", label: "View Labour Cost Summary", group: "Labour Tracking", module: "manufacturing" },
+  // Scheduling
+  { id: "view_manufacturing_schedule", label: "View Production Schedule", group: "Scheduling", module: "manufacturing" },
+  { id: "schedule_manufacturing_orders", label: "Schedule Manufacturing Orders", group: "Scheduling", module: "manufacturing" },
+  { id: "edit_work_center_calendars", label: "Edit Work Center Calendars", group: "Scheduling", module: "manufacturing" },
+  // Non-Conformance Reports
+  { id: "view_non_conformances", label: "View Non-Conformance Reports", group: "Non-Conformance", module: "manufacturing" },
+  { id: "create_non_conformances", label: "Create Non-Conformance Reports", group: "Non-Conformance", module: "manufacturing" },
+  { id: "edit_non_conformances", label: "Edit Non-Conformance Reports", group: "Non-Conformance", module: "manufacturing" },
+  { id: "close_non_conformances", label: "Close Non-Conformance Reports", group: "Non-Conformance", module: "manufacturing" },
+  // CAPA
+  { id: "view_capa", label: "View CAPA Records", group: "CAPA", module: "manufacturing" },
+  { id: "create_capa", label: "Create CAPA Records", group: "CAPA", module: "manufacturing" },
+  { id: "edit_capa", label: "Edit CAPA Records", group: "CAPA", module: "manufacturing" },
+  { id: "verify_capa", label: "Verify CAPA Completion", group: "CAPA", module: "manufacturing" },
+  { id: "close_capa", label: "Close CAPA Records", group: "CAPA", module: "manufacturing" },
+  // AQL Sampling
+  { id: "view_aql_plans", label: "View AQL Sampling Plans", group: "AQL Sampling", module: "manufacturing" },
+  { id: "create_aql_plans", label: "Create AQL Sampling Plans", group: "AQL Sampling", module: "manufacturing" },
+  { id: "edit_aql_plans", label: "Edit AQL Sampling Plans", group: "AQL Sampling", module: "manufacturing" },
+  { id: "delete_aql_plans", label: "Delete AQL Sampling Plans", group: "AQL Sampling", module: "manufacturing" },
+  // SPC (Statistical Process Control)
+  { id: "view_spc_data", label: "View SPC Data & Charts", group: "SPC", module: "manufacturing" },
+  { id: "record_spc_data", label: "Record SPC Measurements", group: "SPC", module: "manufacturing" },
+  // Batch Genealogy
+  { id: "view_batch_genealogy", label: "View Batch Genealogy", group: "Batch Genealogy", module: "manufacturing" },
+  { id: "create_batch_genealogy", label: "Create Genealogy Links", group: "Batch Genealogy", module: "manufacturing" },
+  // Equipment
+  { id: "view_equipment", label: "View Equipment", group: "Equipment", module: "manufacturing" },
+  { id: "create_equipment", label: "Create Equipment", group: "Equipment", module: "manufacturing" },
+  { id: "edit_equipment", label: "Edit Equipment", group: "Equipment", module: "manufacturing" },
+  { id: "delete_equipment", label: "Delete Equipment", group: "Equipment", module: "manufacturing" },
+  // Maintenance Requests
+  { id: "view_maintenance_requests", label: "View Maintenance Requests", group: "Maintenance", module: "manufacturing" },
+  { id: "create_maintenance_requests", label: "Create Maintenance Requests", group: "Maintenance", module: "manufacturing" },
+  { id: "edit_maintenance_requests", label: "Edit Maintenance Requests", group: "Maintenance", module: "manufacturing" },
+  { id: "complete_maintenance_requests", label: "Complete Maintenance Requests", group: "Maintenance", module: "manufacturing" },
+  // Preventive Schedules
+  { id: "view_preventive_schedules", label: "View Preventive Schedules", group: "Preventive Maintenance", module: "manufacturing" },
+  { id: "create_preventive_schedules", label: "Create Preventive Schedules", group: "Preventive Maintenance", module: "manufacturing" },
+  { id: "edit_preventive_schedules", label: "Edit Preventive Schedules", group: "Preventive Maintenance", module: "manufacturing" },
+  { id: "delete_preventive_schedules", label: "Delete Preventive Schedules", group: "Preventive Maintenance", module: "manufacturing" },
+  // OEE
+  { id: "view_oee_data", label: "View OEE Data", group: "OEE", module: "manufacturing" },
+  { id: "record_oee_data", label: "Record OEE Snapshots", group: "OEE", module: "manufacturing" },
+  // Engineering Change Orders
+  { id: "view_ecos", label: "View ECOs", group: "Engineering Change Orders", module: "manufacturing" },
+  { id: "create_ecos", label: "Create ECOs", group: "Engineering Change Orders", module: "manufacturing" },
+  { id: "edit_ecos", label: "Edit ECOs", group: "Engineering Change Orders", module: "manufacturing" },
+  { id: "approve_ecos", label: "Approve ECOs", group: "Engineering Change Orders", module: "manufacturing" },
+  { id: "apply_ecos", label: "Apply ECOs", group: "Engineering Change Orders", module: "manufacturing" },
+  // BoM Versions
+  { id: "view_bom_versions", label: "View BoM Versions", group: "BoM Versions", module: "manufacturing" },
+  { id: "create_bom_versions", label: "Create BoM Versions", group: "BoM Versions", module: "manufacturing" },
+  { id: "edit_bom_versions", label: "Edit BoM Versions", group: "BoM Versions", module: "manufacturing" },
+  // Process Recipes
+  { id: "view_process_recipes", label: "View Process Recipes", group: "Process Recipes", module: "manufacturing" },
+  { id: "create_process_recipes", label: "Create Process Recipes", group: "Process Recipes", module: "manufacturing" },
+  { id: "edit_process_recipes", label: "Edit Process Recipes", group: "Process Recipes", module: "manufacturing" },
+  { id: "delete_process_recipes", label: "Delete Process Recipes", group: "Process Recipes", module: "manufacturing" },
+  // Production Certificates (Ethiopia)
+  { id: "view_production_certificates", label: "View Production Certificates", group: "Production Certificates", module: "manufacturing" },
+  { id: "create_production_certificates", label: "Create Production Certificates", group: "Production Certificates", module: "manufacturing" },
+  { id: "edit_production_certificates", label: "Edit Production Certificates", group: "Production Certificates", module: "manufacturing" },
+  // Label Templates (Ethiopia)
+  { id: "view_mfg_label_templates", label: "View Mfg Label Templates", group: "Label Templates", module: "manufacturing" },
+  { id: "create_mfg_label_templates", label: "Create Mfg Label Templates", group: "Label Templates", module: "manufacturing" },
+  { id: "edit_mfg_label_templates", label: "Edit Mfg Label Templates", group: "Label Templates", module: "manufacturing" },
+  { id: "delete_mfg_label_templates", label: "Delete Mfg Label Templates", group: "Label Templates", module: "manufacturing" },
+  // Local Units (Ethiopia)
+  { id: "view_local_units", label: "View Local Units", group: "Local Units", module: "manufacturing" },
+  { id: "create_local_units", label: "Create Local Units", group: "Local Units", module: "manufacturing" },
+  { id: "edit_local_units", label: "Edit Local Units", group: "Local Units", module: "manufacturing" },
+  { id: "delete_local_units", label: "Delete Local Units", group: "Local Units", module: "manufacturing" },
   // Manufacturing Reports
   { id: "view_manufacturing_reports", label: "View Manufacturing Reports", group: "Manufacturing Reports", module: "manufacturing" },
   { id: "export_manufacturing_reports", label: "Export Manufacturing Reports", group: "Manufacturing Reports", module: "manufacturing" },

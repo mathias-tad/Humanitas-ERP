@@ -18,7 +18,10 @@ import type { CreateTransferDto } from '../inventory/dto/inventory.dto';
 import type {
   CreateManufacturingOrderDto,
   ListManufacturingOrdersQueryDto,
+  MarkDoneDto,
+  MergeManufacturingOrdersDto,
   ProduceDto,
+  SplitManufacturingOrderDto,
   UpdateManufacturingOrderDto,
 } from './manufacturing.dto';
 
@@ -116,6 +119,17 @@ export class OrdersService {
         WHERE wo.mo_id = $1 ORDER BY wo.sequence, wo.created_at`,
       [id],
     );
+    const [backorderOf] = mo.backorder_of
+      ? await conn.query(`SELECT name FROM mrp_manufacturing_orders WHERE id = $1`, [mo.backorder_of])
+      : [null];
+    const [splitFrom] = mo.split_from
+      ? await conn.query(`SELECT name FROM mrp_manufacturing_orders WHERE id = $1`, [mo.split_from])
+      : [null];
+    const backorders: Row[] = await conn.query(
+      `SELECT id, name, state, quantity FROM mrp_manufacturing_orders WHERE backorder_of = $1 ORDER BY created_at`,
+      [id],
+    );
+
     return {
       ...mo,
       product_name: product?.name,
@@ -124,6 +138,9 @@ export class OrdersService {
       bom_reference: product?.bom_reference ?? null,
       location_src_name: product?.location_src_name ?? null,
       location_dest_name: product?.location_dest_name ?? null,
+      backorder_of_name: backorderOf?.name ?? null,
+      split_from_name: splitFrom?.name ?? null,
+      backorders,
       consume_lines: consumeLines,
       produce_lines: produceLines,
       work_orders: workOrders,
@@ -390,7 +407,7 @@ export class OrdersService {
     return this.get(ctx, id);
   }
 
-  async markDone(ctx: CatalogContext, id: string) {
+  async markDone(ctx: CatalogContext, id: string, dto?: MarkDoneDto) {
     const { conn, scope } = await this.open(ctx);
 
     const hookPayload = await conn.transaction(async (tx: Queryable) => {
@@ -404,10 +421,21 @@ export class OrdersService {
       if (mo.state !== 'progress') {
         throw new BadRequestException('Only in-progress orders can be marked done');
       }
-      if (Number(mo.quantity_produced) < Number(mo.quantity)) {
+      const produced = Number(mo.quantity_produced);
+      const planned = Number(mo.quantity);
+      if (produced <= 0) {
+        throw new BadRequestException('Cannot mark done: no production has been recorded yet');
+      }
+      if (produced < planned && dto?.create_backorder == null) {
         throw new BadRequestException(
-          `Produced ${mo.quantity_produced} of ${mo.quantity}; record more production or reduce the planned quantity first`,
+          `Produced ${mo.quantity_produced} of ${mo.quantity}; record more production, reduce the planned quantity, ` +
+          'or pass create_backorder: true to create a backorder for the remaining quantity',
         );
+      }
+
+      let backorderId: string | undefined;
+      if (produced < planned && dto?.create_backorder) {
+        backorderId = await this.createBackorder(tx, mo, planned - produced, ctx.user?.sub ?? null);
       }
 
       await tx.query(
@@ -425,7 +453,7 @@ export class OrdersService {
       );
       if (!updated) throw new BadRequestException('Order was modified concurrently');
 
-      return { orderId: id, tenantId: ctx.tenantId };
+      return { orderId: id, tenantId: ctx.tenantId, backorderId };
     });
 
     await this.hooks.notify('manufacturing.order.done', hookPayload);
@@ -470,6 +498,149 @@ export class OrdersService {
     }
     await conn.query(`DELETE FROM mrp_manufacturing_orders WHERE id = $1`, [id]);
     return { success: true };
+  }
+
+  async split(ctx: CatalogContext, id: string, dto: SplitManufacturingOrderDto) {
+    const { conn, scope } = await this.open(ctx);
+
+    const newMoId = await conn.transaction(async (tx: Queryable) => {
+      const [mo] = await tx.query(
+        `SELECT * FROM mrp_manufacturing_orders WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      if (!mo || !isVisible(scope, mo.company_id as string | null, mo.branch_id as string | null)) {
+        throw new NotFoundException('That manufacturing order was not found');
+      }
+      if (mo.state !== 'confirmed' && mo.state !== 'progress') {
+        throw new BadRequestException('Only confirmed or in-progress orders can be split');
+      }
+      const remaining = roundQty(Number(mo.quantity) - Number(mo.quantity_produced));
+      if (dto.quantity <= 0 || dto.quantity >= remaining) {
+        throw new BadRequestException(
+          `Split quantity must be between 0 and ${fmtQty(remaining)} (the remaining unproduced quantity)`,
+        );
+      }
+
+      const keepQty = roundQty(remaining - dto.quantity);
+      const newName = await this.nextMoNumber(tx, mo.company_id as string | null);
+
+      const [newMo] = await tx.query(
+        `INSERT INTO mrp_manufacturing_orders
+           (name, state, product_id, bom_id, quantity, uom_id, date_planned, date_deadline, priority,
+            origin, lot_id, location_src_id, location_dest_id, notes, split_from,
+            company_id, branch_id, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18)
+         RETURNING id`,
+        [
+          newName, mo.state, mo.product_id, mo.bom_id ?? null,
+          dto.quantity, mo.uom_id ?? null,
+          mo.date_planned ?? null, mo.date_deadline ?? null, mo.priority,
+          mo.origin ?? null, mo.lot_id ?? null,
+          mo.location_src_id ?? null, mo.location_dest_id ?? null,
+          mo.notes ?? null, id,
+          mo.company_id ?? null, mo.branch_id ?? null, ctx.user?.sub ?? null,
+        ],
+      );
+
+      await tx.query(
+        `UPDATE mrp_manufacturing_orders SET quantity = $2, updated_by = $3, updated_at = now() WHERE id = $1`,
+        [id, roundQty(Number(mo.quantity_produced) + keepQty), ctx.user?.sub ?? null],
+      );
+
+      if (mo.bom_id) {
+        await this.createConsumeLinesFromBom(
+          tx, newMo.id as string, mo.bom_id as string, dto.quantity,
+          mo.company_id as string | null, mo.branch_id as string | null,
+        );
+        await tx.query(`DELETE FROM mrp_consume_lines WHERE mo_id = $1 AND state <> 'done'`, [id]);
+        await this.createConsumeLinesFromBom(
+          tx, id, mo.bom_id as string, keepQty,
+          mo.company_id as string | null, mo.branch_id as string | null,
+        );
+      }
+
+      if (mo.state === 'confirmed') {
+        const settings = await this.settingsFor(tx, mo.company_id as string | null);
+        if (settings.auto_create_work_orders) {
+          await this.createWorkOrdersFromBom(
+            tx, newMo.id as string, mo.bom_id as string, dto.quantity,
+            mo.company_id as string | null, mo.branch_id as string | null,
+          );
+        }
+      }
+
+      return newMo.id as string;
+    });
+
+    return { original: await this.get(ctx, id), split: await this.get(ctx, newMoId) };
+  }
+
+  async merge(ctx: CatalogContext, dto: MergeManufacturingOrdersDto) {
+    if (dto.order_ids.length < 2) {
+      throw new BadRequestException('At least two orders are required to merge');
+    }
+
+    const { conn, scope } = await this.open(ctx);
+
+    const result = await conn.transaction(async (tx: Queryable) => {
+      const orders: Row[] = await tx.query(
+        `SELECT * FROM mrp_manufacturing_orders WHERE id = ANY($1::uuid[]) ORDER BY created_at FOR UPDATE`,
+        [dto.order_ids],
+      );
+
+      if (orders.length !== dto.order_ids.length) {
+        throw new NotFoundException('One or more manufacturing orders were not found');
+      }
+
+      for (const mo of orders) {
+        if (!isVisible(scope, mo.company_id as string | null, mo.branch_id as string | null)) {
+          throw new NotFoundException('One or more manufacturing orders were not found');
+        }
+        if (mo.state !== 'draft' && mo.state !== 'confirmed') {
+          throw new BadRequestException(`Order ${mo.name} is ${mo.state}; only draft or confirmed orders can be merged`);
+        }
+        if (Number(mo.quantity_produced) > 0) {
+          throw new BadRequestException(`Order ${mo.name} already has production recorded and cannot be merged`);
+        }
+      }
+
+      const productIds = new Set(orders.map((mo) => String(mo.product_id)));
+      if (productIds.size > 1) {
+        throw new BadRequestException('All orders must be for the same product to merge');
+      }
+
+      const companyIds = new Set(orders.map((mo) => String(mo.company_id ?? '')));
+      if (companyIds.size > 1) {
+        throw new BadRequestException('All orders must belong to the same company to merge');
+      }
+
+      const survivor = orders[0];
+      const absorbed = orders.slice(1);
+      const totalQty = roundQty(orders.reduce((s, mo) => s + Number(mo.quantity), 0));
+
+      await tx.query(
+        `UPDATE mrp_manufacturing_orders SET quantity = $2, updated_by = $3, updated_at = now() WHERE id = $1`,
+        [survivor.id, totalQty, ctx.user?.sub ?? null],
+      );
+
+      for (const mo of absorbed) {
+        await tx.query(`DELETE FROM mrp_consume_lines WHERE mo_id = $1`, [mo.id]);
+        await tx.query(`DELETE FROM mrp_work_orders WHERE mo_id = $1`, [mo.id]);
+        await tx.query(`DELETE FROM mrp_manufacturing_orders WHERE id = $1`, [mo.id]);
+      }
+
+      if (survivor.bom_id) {
+        await tx.query(`DELETE FROM mrp_consume_lines WHERE mo_id = $1`, [survivor.id]);
+        await this.createConsumeLinesFromBom(
+          tx, survivor.id as string, survivor.bom_id as string, totalQty,
+          survivor.company_id as string | null, survivor.branch_id as string | null,
+        );
+      }
+
+      return survivor.id as string;
+    });
+
+    return this.get(ctx, result);
   }
 
   // ── Stock integration ───────────────────────────────────────────────────
@@ -753,6 +924,48 @@ export class OrdersService {
       [companyId],
     );
     return `${prefix}${String(Number(s?.n ?? 1)).padStart(5, '0')}`;
+  }
+
+  // ── Backorder ─────────────────────────────────────────────────────────
+
+  private async createBackorder(
+    conn: Queryable, mo: Row, remainingQty: number, userId: string | null,
+  ): Promise<string> {
+    const name = await this.nextMoNumber(conn, mo.company_id as string | null);
+    const [newMo] = await conn.query(
+      `INSERT INTO mrp_manufacturing_orders
+         (name, state, product_id, bom_id, quantity, uom_id, date_planned, date_deadline, priority,
+          origin, lot_id, location_src_id, location_dest_id, notes, backorder_of,
+          company_id, branch_id, created_by, updated_by)
+       VALUES ($1, 'confirmed', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)
+       RETURNING id`,
+      [
+        name, mo.product_id, mo.bom_id ?? null,
+        remainingQty, mo.uom_id ?? null,
+        mo.date_planned ?? null, mo.date_deadline ?? null, mo.priority,
+        `Backorder of ${mo.name}`, mo.lot_id ?? null,
+        mo.location_src_id ?? null, mo.location_dest_id ?? null,
+        mo.notes ?? null, mo.id,
+        mo.company_id ?? null, mo.branch_id ?? null, userId,
+      ],
+    );
+
+    if (mo.bom_id) {
+      await this.createConsumeLinesFromBom(
+        conn, newMo.id as string, mo.bom_id as string, remainingQty,
+        mo.company_id as string | null, mo.branch_id as string | null,
+      );
+    }
+
+    const settings = await this.settingsFor(conn, mo.company_id as string | null);
+    if (mo.bom_id && settings.auto_create_work_orders) {
+      await this.createWorkOrdersFromBom(
+        conn, newMo.id as string, mo.bom_id as string, remainingQty,
+        mo.company_id as string | null, mo.branch_id as string | null,
+      );
+    }
+
+    return newMo.id as string;
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────
