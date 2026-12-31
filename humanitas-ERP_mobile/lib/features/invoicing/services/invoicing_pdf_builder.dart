@@ -620,3 +620,177 @@ pw.Widget _td(String text, {pw.TextAlign align = pw.TextAlign.left, bool bold = 
         textAlign: align,
       ),
     );
+
+// ── Thermal roll (80 / 58 mm) ──────────────────────────────────────────────────
+
+/// Paper for printed MoR documents: A4, or a thermal roll.
+enum PrintPaper { a4, roll80, roll58 }
+
+extension PrintPaperLabel on PrintPaper {
+  String get label => switch (this) { PrintPaper.a4 => 'A4', PrintPaper.roll80 => 'Receipt 80 mm', PrintPaper.roll58 => 'Receipt 58 mm' };
+}
+
+/// The page of a roll: its width, as long as the content, 2 mm margins.
+PdfPageFormat thermalPageFormat(PrintPaper paper) {
+  final width = (paper == PrintPaper.roll58 ? 58.0 : 80.0) * PdfPageFormat.mm;
+  return PdfPageFormat(width, double.infinity, marginAll: 2 * PdfPageFormat.mm);
+}
+
+pw.Widget _tRow(String l, String v, {bool bold = false, double size = 7.5}) => pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Expanded(child: pw.Text(l, style: pw.TextStyle(fontSize: size, fontWeight: bold ? pw.FontWeight.bold : null))),
+        pw.SizedBox(width: 4),
+        pw.Text(v, style: pw.TextStyle(fontSize: size, fontWeight: bold ? pw.FontWeight.bold : null)),
+      ],
+    );
+
+pw.Widget _tLine() => pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 2),
+      child: pw.Divider(height: 1, thickness: 0.5),
+    );
+
+List<pw.Widget> _tSeller(InvoiceSeller seller, double size) => [
+      pw.Center(child: pw.Text(seller.legalName.isNotEmpty ? seller.legalName : naOrValue(seller.tradeName),
+          textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: size + 2, fontWeight: pw.FontWeight.bold))),
+      pw.Center(child: pw.Text('TIN: ${naOrValue(seller.tin)}${(seller.vatNumber ?? '').isNotEmpty ? ' · VAT: ${seller.vatNumber}' : ''}',
+          style: pw.TextStyle(fontSize: size))),
+      pw.Center(child: pw.Text([seller.city, seller.subcity, if ((seller.wereda ?? '').isNotEmpty) 'W. ${seller.wereda}']
+          .whereType<String>().where((s) => s.isNotEmpty).join(', '), textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: size))),
+      if ((seller.phone ?? '').isNotEmpty) pw.Center(child: pw.Text('Tel: ${seller.phone}', style: pw.TextStyle(fontSize: size))),
+    ];
+
+/// An invoice or credit note in the MoR layout on a thermal roll (featureslist §39).
+Future<Uint8List> buildInvoiceThermalPdfBytes(
+  InvoicePrintData data, {
+  PrintPaper paper = PrintPaper.roll80,
+  pw.Font? regularFont,
+  pw.Font? boldFont,
+  DateTime? printedAt,
+}) async {
+  final fonts = await _loadFonts(regularFont, boldFont);
+  final theme = pw.ThemeData.withFont(base: pw.Font.helvetica(), bold: pw.Font.helveticaBold(), fontFallback: [fonts.regular, fonts.bold]);
+  final inv = data.invoice;
+  final seller = data.seller;
+  final size = paper == PrintPaper.roll58 ? 6.5 : 7.5;
+  final qr = paper == PrintPaper.roll58 ? 100.0 : 130.0;
+  final invDate = inv.row.invoiceDate ?? inv.postedAt;
+  final title = invoicePdfTitle(inv);
+  final totals = buildInvoiceTotalsRows(inv);
+  final words = amountInWords(inv.row.amountTotal, _toAmountCurrency(inv.row.currency), 'en');
+  final now = printedAt ?? DateTime.now();
+  final b2b = showBuyerTinRows(inv.transactionType);
+  final doc = pw.Document(theme: theme);
+  doc.addPage(pw.Page(
+    pageFormat: thermalPageFormat(paper),
+    build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+      ..._tSeller(seller, size),
+      _tLine(),
+      if (title.amharic.isNotEmpty) pw.Center(child: pw.Text(title.amharic, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold))),
+      pw.Center(child: pw.Text(title.english, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold))),
+      pw.Center(child: pw.Text('Type: ${(inv.transactionType ?? 'B2C').toUpperCase()}', style: pw.TextStyle(fontSize: size))),
+      _tLine(),
+      _tRow('Doc No', inv.row.displayName, size: size),
+      _tRow('Date', formatGregorianDate(invDate), size: size),
+      _tRow('ቀን', invDate != null ? '${ethiopianNumeric(invDate)} ዓ/ም' : 'N/A', size: size),
+      _tRow('Time', formatTimeHms(inv.postedAt ?? invDate), size: size),
+      if (inv.hasIrn) ...[
+        pw.Text('IRN:', style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold)),
+        pw.Text(inv.irn!, style: pw.TextStyle(fontSize: size - 1)),
+      ] else
+        pw.Container(
+          padding: const pw.EdgeInsets.all(2),
+          decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.5)),
+          child: pw.Text('NOT REGISTERED WITH MoR – not a valid tax invoice', textAlign: pw.TextAlign.center,
+              style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold)),
+        ),
+      _tRow('System No.', naOrValue(seller.systemNumber), size: size),
+      if (inv.morQrImage != null)
+        pw.Center(child: pw.Image(pw.MemoryImage(inv.morQrImage!), width: qr, height: qr))
+      else if (inv.qrContent != null)
+        pw.Center(child: pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: inv.qrContent!, width: qr, height: qr)),
+      _tLine(),
+      pw.Text('To: ${naOrValue(inv.row.customerName)}', style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold)),
+      if (b2b) _tRow('TIN', naOrValue(inv.customerTin), size: size),
+      if (b2b && (inv.customerVatNumber ?? '').isNotEmpty) _tRow('VAT No', inv.customerVatNumber!, size: size),
+      if ((inv.customerPhone ?? '').isNotEmpty) _tRow('Phone', inv.customerPhone!, size: size),
+      _tLine(),
+      for (final (n, l) in inv.lines.where((l) => l.isProduct).indexed) ...[
+        pw.Text('${n + 1}. ${l.name.isNotEmpty ? l.name : l.productName}', style: pw.TextStyle(fontSize: size)),
+        _tRow('${l.quantity.toStringAsFixed(2)} ${l.unitCode ?? ''} × ${money(l.unitPrice)} · ${l.taxCode ?? ''}', money(l.lineTotal), size: size),
+        if (l.discountAmount > 0) _tRow('  Discount', '-${money(l.discountAmount)}', size: size),
+        if (l.exciseAmount > 0) _tRow('  Excise', money(l.exciseAmount), size: size),
+      ],
+      _tLine(),
+      for (final t in totals) _tRow(t.label.contains(' / ') ? t.label.split(' / ').last : t.label, t.value, bold: t.bold, size: size),
+      pw.SizedBox(height: 2),
+      pw.Text(words, style: pw.TextStyle(fontSize: size)),
+      _tRow('Payment', (inv.paymentTerm ?? '').toUpperCase() == 'CREDIT' ? 'CREDIT' : naOrValue(inv.paymentMode), size: size),
+      _tLine(),
+      pw.Center(child: pw.Text('Printed ${formatGregorianDate(now)} ${formatTimeHms(now)}', style: pw.TextStyle(fontSize: size - 0.5))),
+    ]),
+  ));
+  return doc.save();
+}
+
+/// A payment as the MoR cash receipt voucher on a thermal roll.
+Future<Uint8List> buildReceiptThermalPdfBytes(
+  PaymentPrintData data, {
+  PrintPaper paper = PrintPaper.roll80,
+  pw.Font? regularFont,
+  pw.Font? boldFont,
+  DateTime? printedAt,
+}) async {
+  final fonts = await _loadFonts(regularFont, boldFont);
+  final theme = pw.ThemeData.withFont(base: pw.Font.helvetica(), bold: pw.Font.helveticaBold(), fontFallback: [fonts.regular, fonts.bold]);
+  final p = data.payment;
+  final inv = data.invoice;
+  final seller = data.seller;
+  final size = paper == PrintPaper.roll58 ? 6.5 : 7.5;
+  final qr = paper == PrintPaper.roll58 ? 100.0 : 130.0;
+  final words = amountInWords(inv.row.amountTotal, _toAmountCurrency(inv.row.currency), 'en');
+  final now = printedAt ?? DateTime.now();
+  final hasRrn = (p.rrn ?? '').trim().isNotEmpty;
+  final doc = pw.Document(theme: theme);
+  doc.addPage(pw.Page(
+    pageFormat: thermalPageFormat(paper),
+    build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+      ..._tSeller(seller, size),
+      _tLine(),
+      pw.Center(child: pw.Text('የገንዘብ መቀበያ ደረሰኝ', style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold))),
+      pw.Center(child: pw.Text('Cash Receipt Voucher', style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold))),
+      _tLine(),
+      _tRow('Doc No', p.name, size: size),
+      _tRow('Date', formatGregorianDate(p.paymentDate), size: size),
+      _tRow('ቀን', p.paymentDate != null ? '${ethiopianNumeric(p.paymentDate!)} ዓ/ም' : 'N/A', size: size),
+      if (hasRrn) ...[
+        pw.Text('Receipt RRN:', style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold)),
+        pw.Text(p.rrn!, style: pw.TextStyle(fontSize: size - 1)),
+      ] else
+        pw.Container(
+          padding: const pw.EdgeInsets.all(2),
+          decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.5)),
+          child: pw.Text('NOT REGISTERED WITH MoR', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold)),
+        ),
+      _tRow('System No.', naOrValue(seller.systemNumber), size: size),
+      if (hasRrn) pw.Center(child: pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: p.rrn!, width: qr, height: qr)),
+      _tLine(),
+      pw.Text('From: ${naOrValue(inv.row.customerName)}', style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold)),
+      if (showBuyerTinRows(inv.transactionType)) _tRow('TIN', naOrValue(inv.customerTin), size: size),
+      pw.Text('Invoice IRN:', style: pw.TextStyle(fontSize: size, fontWeight: pw.FontWeight.bold)),
+      pw.Text(inv.hasIrn ? inv.irn! : 'NOT REGISTERED WITH MoR', style: pw.TextStyle(fontSize: size - 1)),
+      _tLine(),
+      _tRow('Invoice total (${inv.row.currency})', money(inv.row.amountTotal), size: size),
+      _tRow('Previously paid', money(p.previouslyPaid), size: size),
+      _tRow('Remaining', money(p.remainingAmount), size: size),
+      _tRow('Collected', money(p.amount), bold: true, size: size),
+      pw.SizedBox(height: 2),
+      pw.Text(words, style: pw.TextStyle(fontSize: size)),
+      _tRow('Payment', receiptPaymentDescription(p), size: size),
+      _tLine(),
+      pw.Center(child: pw.Text('Printed ${formatGregorianDate(now)} ${formatTimeHms(now)}', style: pw.TextStyle(fontSize: size - 0.5))),
+    ]),
+  ));
+  return doc.save();
+}

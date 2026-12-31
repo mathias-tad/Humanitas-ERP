@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MorInvoice } from './MorDocument';
+import { MorThermalInvoice } from './MorThermal';
 import type { InvoicePrint } from '@/hooks/useInvoicing';
 
 const basePrint = (overrides: Partial<InvoicePrint> = {}): InvoicePrint => ({
@@ -132,5 +133,32 @@ describe('MorInvoice print compliance', () => {
     expect(html).toContain('IRN-999');
     expect(html).toContain('<svg');
     expect(html).not.toContain('not a valid tax invoice');
+  });
+});
+
+describe('MorThermalInvoice (80/58 mm roll)', () => {
+  it('prints the MoR content on a roll: seller TIN, document number, both dates, IRN with QR, totals in words', () => {
+    const html = renderToStaticMarkup(<MorThermalInvoice data={basePrint({ irn: 'IRN-999', eims_status: 'registered', eims_signed_qr: 'QR-PAYLOAD' })} width="80mm" />);
+    expect(html).toContain('Humanitas Trading PLC');
+    expect(html).toContain('TIN: 0011223344');
+    expect(html).toContain('IRN-999');
+    expect(html).toContain('<svg');
+    expect(html).toContain('ዓ/ም');
+    expect(html).toContain('VAT 15%');
+    expect(html).toContain('size: 80mm auto');
+    expect(html).not.toContain('not a valid tax invoice');
+  });
+
+  it('warns when not registered, and fits a 58 mm roll', () => {
+    const html = renderToStaticMarkup(<MorThermalInvoice data={basePrint({ irn: null })} width="58mm" />);
+    expect(html).toContain('Not registered with MoR – not a valid tax invoice');
+    expect(html).not.toContain('<svg');
+    expect(html).toContain('size: 58mm auto');
+    expect(html).toContain('width: 48mm');
+  });
+
+  it('shows the buyer TIN only for B2B sales', () => {
+    expect(renderToStaticMarkup(<MorThermalInvoice data={basePrint({ transaction_type: 'B2B', customer_tin: '0000000001' })} width="80mm" />)).toContain('0000000001');
+    expect(renderToStaticMarkup(<MorThermalInvoice data={basePrint({ transaction_type: 'B2C', customer_tin: '0000000001' })} width="80mm" />)).not.toContain('0000000001');
   });
 });

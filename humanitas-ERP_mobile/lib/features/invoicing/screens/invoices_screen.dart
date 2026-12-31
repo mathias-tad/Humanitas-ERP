@@ -13,6 +13,7 @@ import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/invoicing_models.dart';
 import '../providers/invoicing_providers.dart';
 import '../services/invoicing_pdf_builder.dart';
+import '../widgets/print_paper_picker.dart';
 import '../widgets/customer_requirements_card.dart';
 import '../widgets/einvoicing_certificate_banner.dart';
 import '../widgets/send_to_customer_sheet.dart';
@@ -492,10 +493,12 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
   }
 
   Future<void> _printInvoice() async {
+    final paper = await pickPrintPaper(context);
+    if (paper == null || !mounted) return;
     setState(() => _busy = true);
     try {
       final printData = await ref.read(invoicingRepositoryProvider).getPrintData(widget.id);
-      final bytes = await buildInvoicePdfBytes(printData);
+      final bytes = paper == PrintPaper.a4 ? await buildInvoicePdfBytes(printData) : await buildInvoiceThermalPdfBytes(printData, paper: paper);
       if (!mounted) return;
       await Printing.layoutPdf(onLayout: (_) async => bytes, name: '${printData.invoice.row.displayName}.pdf');
     } catch (e) {
@@ -507,10 +510,12 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
   }
 
   Future<void> _printReceipt(String paymentId) async {
+    final paper = await pickPrintPaper(context);
+    if (paper == null || !mounted) return;
     setState(() => _busy = true);
     try {
       final printData = await ref.read(invoicingRepositoryProvider).getPaymentPrintData(paymentId);
-      final bytes = await buildReceiptPdfBytes(printData);
+      final bytes = paper == PrintPaper.a4 ? await buildReceiptPdfBytes(printData) : await buildReceiptThermalPdfBytes(printData, paper: paper);
       if (!mounted) return;
       await Printing.layoutPdf(onLayout: (_) async => bytes, name: '${printData.payment.name}.pdf');
     } catch (e) {

@@ -10,6 +10,7 @@ import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../models/invoicing_models.dart';
 import '../providers/invoicing_providers.dart';
 import '../services/invoicing_pdf_builder.dart';
+import '../widgets/print_paper_picker.dart';
 import 'invoices_screen.dart' show InvoiceDetailScreen;
 
 const _modeLabels = <String, String>{
@@ -72,10 +73,12 @@ class _CustomerPaymentsScreenState extends ConsumerState<CustomerPaymentsScreen>
   }
 
   Future<void> _print(CustomerPayment p) async {
+    final paper = await pickPrintPaper(context);
+    if (paper == null || !mounted) return;
     setState(() => _busy = true);
     try {
       final data = await ref.read(invoicingRepositoryProvider).getPaymentPrintData(p.id);
-      final bytes = await buildReceiptPdfBytes(data);
+      final bytes = paper == PrintPaper.a4 ? await buildReceiptPdfBytes(data) : await buildReceiptThermalPdfBytes(data, paper: paper);
       if (!mounted) return;
       await Printing.layoutPdf(onLayout: (_) async => bytes, name: '${p.name}.pdf');
     } catch (e) {

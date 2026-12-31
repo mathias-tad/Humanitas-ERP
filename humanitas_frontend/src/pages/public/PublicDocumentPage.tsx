@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { FileX2, Loader2, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MorInvoice, MorReceipt } from '@/components/invoicing/MorDocument';
+import { MorThermalInvoice, MorThermalReceipt } from '@/components/invoicing/MorThermal';
 import { usePublicDocument } from '@/hooks/useCustomerMessages';
 import type { InvoicePrint } from '@/hooks/useInvoicing';
 
@@ -27,6 +28,8 @@ export default function PublicDocumentPage() {
     return () => { meta.remove(); ref.remove(); };
   }, []);
 
+  // Phones start with the receipt size (readable without zooming); the choice is per visit.
+  const [roll, setRoll] = useState(() => typeof window !== 'undefined' && window.innerWidth < 520);
   useEffect(() => {
     const d = q.data?.document as { name?: string; payment?: { name?: string }; seller?: { legal_name?: string } } | undefined;
     if (d) document.title = `${d.payment?.name ?? d.name ?? 'Document'}${d.seller?.legal_name ? ` - ${d.seller.legal_name}` : ''}`;
@@ -43,6 +46,7 @@ export default function PublicDocumentPage() {
     );
   }
   const d = q.data;
+  const inv: InvoicePrint | null = d.kind === 'payment' ? { ...(d.document.invoice as InvoicePrint), seller: d.document.seller, settings: { payment_instructions: null } } : null;
   return (
     <div className="min-h-screen bg-muted/40 p-3 sm:p-6">
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-2">
@@ -50,8 +54,22 @@ export default function PublicDocumentPage() {
           {d.kind === 'payment' ? 'Your receipt and its invoice' : 'Your document'}
           {d.expires_at ? ` · this link works until ${new Date(d.expires_at).toLocaleDateString()}` : ''}
         </p>
-        <Button size="sm" onClick={() => window.print()}><Printer className="mr-1 h-4 w-4" /> Print or save as PDF</Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => setRoll((v) => !v)} aria-pressed={roll}
+            title={roll ? 'Show the full A4 page' : 'Show it as a narrow receipt (easier to read on a phone, prints on a receipt printer)'}>
+            {roll ? 'A4 page' : 'Receipt size'}
+          </Button>
+          <Button size="sm" onClick={() => window.print()}><Printer className="mr-1 h-4 w-4" /> Print or save as PDF</Button>
+        </div>
       </div>
+      {roll ? (
+        <div className="space-y-6">
+          <div className="print-document mx-auto w-[80mm] bg-white p-[2mm] shadow print:p-0 print:shadow-none">
+            {d.kind === 'invoice' ? <MorThermalInvoice data={d.document} width="80mm" /> : <MorThermalReceipt data={d.document} width="80mm" />}
+          </div>
+          {inv && <div className="print-document mx-auto w-[80mm] bg-white p-[2mm] shadow print:break-before-page print:p-0 print:shadow-none"><MorThermalInvoice data={inv} width="80mm" /></div>}
+        </div>
+      ) : (<>
       <style>{'@media print { .fit-page { transform: none !important; height: auto !important; width: auto !important; } }'}</style>
       <FitToWidth>
         <div className="print-document bg-white p-[10mm] shadow print:p-0 print:shadow-none">
@@ -62,11 +80,12 @@ export default function PublicDocumentPage() {
         <div className="mt-6 print:mt-0 print:break-before-page">
           <FitToWidth>
             <div className="print-document bg-white p-[10mm] shadow print:p-0 print:shadow-none">
-              <MorInvoice data={{ ...(d.document.invoice as InvoicePrint), seller: d.document.seller, settings: { payment_instructions: null } }} />
+              <MorInvoice data={inv!} />
             </div>
           </FitToWidth>
         </div>
       )}
+      </>)}
     </div>
   );
 }

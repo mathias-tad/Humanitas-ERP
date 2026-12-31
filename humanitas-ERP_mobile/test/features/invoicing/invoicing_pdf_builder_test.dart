@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/pdf.dart';
 import 'package:humanitas_erp_mobile/features/invoicing/models/invoicing_models.dart';
 import 'package:humanitas_erp_mobile/features/invoicing/services/invoicing_pdf_builder.dart';
 
@@ -86,5 +87,12 @@ void main() {
     expect(formatGregorianDate(DateTime(2026, 11, 29)), '29-11-2026 G.C');
     expect(formatGregorianDate(null), 'N/A');
     expect(formatPrintedAt(DateTime(2026, 11, 29, 9, 5)), '29-11-2026 09:05');
+  });
+
+  test('thermal rolls are 80 or 58 mm wide, as long as the content', () {
+    expect(thermalPageFormat(PrintPaper.roll80).width, closeTo(80 * PdfPageFormat.mm, 0.01));
+    expect(thermalPageFormat(PrintPaper.roll58).width, closeTo(58 * PdfPageFormat.mm, 0.01));
+    expect(thermalPageFormat(PrintPaper.roll80).height, double.infinity);
+    expect(PrintPaper.values.map((p) => p.label), ['A4', 'Receipt 80 mm', 'Receipt 58 mm']);
   });
 }

@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 51 | 36 | 15 | 71% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 81 | 54 | 27 | 67% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 80 | 55 | 25 | 69% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1648** | **1109** | **539** | **67%** |
+| **TOTAL** | **1647** | **1110** | **537** | **67%** |
 
 ---
 
@@ -1947,8 +1947,8 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [ ] POS keeps selling while MoR is unreachable, shows pending documents clearly, and prints the final receipt only after the IRN arrives.
 - [ ] **Printing & Delivery to Buyers**:
   - [x] A4 invoice, credit note and cash receipt voucher in the MoR layout (Amharic and English labels, Gregorian and Ethiopian dates, IRN/RRN, system number, QR code, seller and buyer blocks, 10-column lines, MoR totals block, total in words, payment method; "Not registered with MoR – not a valid tax invoice" and no QR code until registered); print or save as PDF (web).
-  - [ ] Thermal (58/80 mm) layout.
-  - [ ] Registered documents sent to the buyer by email, SMS or WhatsApp, and printed on request.
+  - [x] Thermal (58/80 mm) layout: the invoice, credit/debit note and cash receipt in the MoR content on an 80 or 58 mm roll (seller with TIN and VAT number, document number, Gregorian and Ethiopian dates, IRN/RRN and system number or the "not registered" warning, buyer TIN for B2B, lines with tax codes, the MoR totals, amount in words, payment method, QR). Web: A4 / Receipt 80 mm / Receipt 58 mm on the print page (remembered per device), and "Receipt size" on the customer's public link (the default on phones). Mobile: the same choice before printing an invoice or receipt.
+  - [~] Registered documents sent to the buyer by email, SMS or WhatsApp, and printed on request. Done: email and SMS once MoR registered them, automatically or with Send to customer (Settings -> Customer messages), through the company's or branch's SMS gateway, with a public link the buyer opens, prints or saves as PDF (A4 or receipt size). Not yet: WhatsApp.
 - [ ] **Error Handling**:
   - [x] MoR error codes (44xx, 670xx, 70xx) and statuses shown as plain messages with the fix, on the document and in the queue.
 - [ ] **Audit, Reporting & Data Access**:
