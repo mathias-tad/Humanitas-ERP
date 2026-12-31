@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 51 | 36 | 15 | 71% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 80 | 55 | 25 | 69% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 80 | 56 | 24 | 70% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1647** | **1110** | **537** | **67%** |
+| **TOTAL** | **1647** | **1111** | **536** | **67%** |
 
 ---
 
@@ -1939,7 +1939,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Receipts from POS payments: each POS payment its own MoR sales receipt with its real method (cash CASH, card Card, Telebirr and bank transfer Local Bank Transfer with the provider), the invoice's payment mode the largest method; store credit and refunds paid on a credit note never raise a sales receipt.
 - [ ] **Cancellation & Corrections**:
   - [x] Cancellation at MoR with the reason code (1-4; 4 needs a remark), refused while the invoice has payments or credit notes (cancel_einvoices).
-  - [ ] Bulk cancellation and an approval step.
+  - [x] Bulk cancellation and an approval step: several registered documents are cancelled at MoR in one call (from the invoice list); a company can require a second person (Settings -> E-invoicing -> Cancellations at MoR need approval): a cancellation then becomes a request (CXR/…), nothing goes to MoR, the documents stay registered and show it; someone else with `approve_einvoice_cancellations` approves (cancelled at MoR in one call, MoR's answer per document kept) or rejects, the person who asked can withdraw; approvers are notified; web (Cancellations tab) and mobile (E-invoice Cancellations).
   - [x] Registered documents are immutable (database triggers on invoices, lines and payments); posted lines never change; corrections only by credit memo or cancellation.
 - [ ] **Offline Resilience**:
   - [x] WORM outbox: append-only (no delete, payload never changes — database trigger), HMAC-SHA256 over each queued document with its own key and checked before every send, automatic retry with backoff (1, 2, 4… up to 60 minutes, 10 tries) every minute on the worker, a queue tab with MoR's answers and Retry.

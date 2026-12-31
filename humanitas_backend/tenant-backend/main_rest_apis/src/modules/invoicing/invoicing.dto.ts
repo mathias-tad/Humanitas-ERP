@@ -304,6 +304,16 @@ export class BulkCancelAtMorDto {
   remark?: string;
 }
 
+export class CancelRequestsQueryDto {
+  @IsOptional() @IsIn(['pending', 'approved', 'rejected', 'done', 'partly_done', 'failed', 'withdrawn'])
+  state?: string;
+}
+
+export class DecideCancelRequestDto {
+  @IsOptional() @IsString() @MaxLength(500)
+  note?: string;
+}
+
 export class BulkSendEinvoiceDto {
   @IsArray() @ArrayMaxSize(200) @IsUUID('4', { each: true })
   ids!: string[];

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../features/accounting/screens/accounting_screen.dart';
+import '../../features/invoicing/screens/einvoice_cancel_requests_screen.dart';
 import '../../features/invoicing/screens/einvoice_register_screen.dart';
 import '../../features/ai/screens/ai_chat_screen.dart';
 import '../../features/ai/screens/ai_settings_screen.dart';
@@ -445,6 +446,13 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
         permissions: const ['view_einvoice_reports'],
         keywords: 'mor eims irn register daily z report x report e-invoice',
         builder: (_) => const EinvoiceRegisterScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'accounting-einvoice-cancellations',
+        title: 'E-invoice Cancellations',
+        permissions: const ['approve_einvoice_cancellations', 'cancel_einvoices'],
+        keywords: 'mor cancel cancellation approve approval second person e-invoice',
+        builder: (_) => const EinvoiceCancelRequestsScreen(),
       ),
       LauncherQuickLink(
         id: 'accounting-contacts',

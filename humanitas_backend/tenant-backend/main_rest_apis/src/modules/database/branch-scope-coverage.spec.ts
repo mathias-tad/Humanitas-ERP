@@ -69,6 +69,7 @@ const LISTS = [
   // Humanitas-ERP only (E-invoicing: MoR source systems per branch or POS terminal).
   '20270109000104_eims_source_systems_scope.sql',
   '20270109000109_eims_branch_settings_scope.sql',
+  '20270116000201_eims_cancel_approval_scope.sql',
   // Humanitas-ERP only (Sales: down payments, portal, carriers, FX rates, tax rules, phone orders).
   '20270106000101_sales_enhancements_scope.sql',
   // Humanitas-ERP only (CRM: teams, territories, complaints, web forms, routing).

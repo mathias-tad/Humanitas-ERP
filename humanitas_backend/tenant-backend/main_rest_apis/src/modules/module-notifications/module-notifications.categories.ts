@@ -55,6 +55,8 @@ export const MODULE_NOTIFICATION_CATEGORIES: ModuleNotificationCategory[] = [
     label: 'Invoices overdue', description: 'Daily: customer invoices past their due date and not fully paid' },
   { key: 'einvoice_send_failed', module: 'invoicing', permission: 'manage_einvoicing', group: 'Invoicing',
     label: 'E-invoice not accepted by MoR', description: 'An invoice or receipt was refused or could not be sent to the Ministry of Revenues' },
+  { key: 'einvoice_cancel_approval', module: 'invoicing', permission: 'approve_einvoice_cancellations', group: 'Invoicing',
+    label: 'Cancellation at MoR to approve', description: 'Someone asked to cancel registered documents at MoR; a second person approves or rejects it' },
   // Inventory
   { key: 'inventory_low_stock', module: 'inventory', permission: 'view_stock', group: 'Inventory',
     label: 'Low stock', description: 'Daily: products at or below their reorder minimum, per warehouse' },

@@ -311,7 +311,9 @@ describe('Invoicing rules', () => {
     const messages = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261229000202_ai_knowledge_customer_messages.sql'), 'utf8');
     const morBulk = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261230000110_ai_knowledge_mor_bulk_verify.sql'), 'utf8');
     const register = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20270109000103_ai_knowledge_eims_register_systems.sql'), 'utf8');
-    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims + eimsManual + withholding + messages + morBulk + register).includes(`"${p}"`))).toEqual([]);
+    const cancelApproval = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20270116000202_ai_knowledge_eims_cancel_approval.sql'), 'utf8');
+    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims + eimsManual + withholding + messages + morBulk + register + cancelApproval).includes(`"${p}"`))).toEqual([]);
+    expect(cancelApproval).toContain('"mobile": [');
     expect(register.split('"mobile": [').length - 1).toBe(5);
     expect(morBulk).toContain('"mobile": [');
     expect(messages).toContain('"mobile": [');
@@ -783,6 +785,8 @@ describe('MoR bulk cancel and verify', () => {
   it('cancels at MoR in one call per company and here only what MoR confirmed; skips what cannot be cancelled', async () => {
     const conn = fakeConn(routes());
     const eims = {
+      // The company does not ask for a second person.
+      settingsRow: jest.fn(async () => ({ cancel_approval: false })),
       cancelBulkAtMor: jest.fn(async (_t: string, _c: unknown, _co: string | null, irns: string[]) =>
         new Map(irns.map((irn) => [irn, irn === IRN1 ? { ok: true, message: 'Cancelled at MoR' } : { ok: false, message: 'Cancellation period exceeded' }]))),
     };
@@ -800,10 +804,24 @@ describe('MoR bulk cancel and verify', () => {
     expect(updates.map((u) => u.params[4])).toEqual(['a']);
   });
 
+  it('with a second person required, a cancellation becomes a request and nothing goes to MoR', async () => {
+    const conn = fakeConn([
+      [/FROM eims_cancel_requests WHERE state = 'pending' AND invoice_ids/, () => []],
+      [/count\(\*\)::int \+ 1 AS n FROM eims_cancel_requests/, () => [{ n: 7 }]],
+      [/INSERT INTO eims_cancel_requests/, (p: unknown[]) => [{ id: 'req-1', number: p[0], invoice_ids: p[1], state: 'pending' }]],
+      ...routes(),
+    ]);
+    const eims = { settingsRow: jest.fn(async () => ({ cancel_approval: true })), cancelBulkAtMor: jest.fn() };
+    const res: any = await build(conn, { eims }).service.cancelAtMorBulk(admin, ['a', 'b'], 1);
+    expect(eims.cancelBulkAtMor).not.toHaveBeenCalled();
+    expect(res.requested).toMatchObject({ id: 'req-1', number: `CXR/${new Date().getFullYear()}/00007` });
+    expect(conn.calls.some((c) => /UPDATE invoices SET state = 'cancel'/.test(c.sql))).toBe(false);
+  });
+
   it('needs a remark for reason 4 and refuses nothing silently when MoR is down', async () => {
     const conn = fakeConn(routes());
     await expect(build(conn, { eims: {} }).service.cancelAtMorBulk(admin, ['a'], 4)).rejects.toThrow(/needs a remark/);
-    const down = { cancelBulkAtMor: jest.fn(async () => { throw new Error('MoR did not answer. Nothing was cancelled'); }) };
+    const down = { settingsRow: jest.fn(async () => null), cancelBulkAtMor: jest.fn(async () => { throw new Error('MoR did not answer. Nothing was cancelled'); }) };
     const res = await build(fakeConn(routes()), { eims: down }).service.cancelAtMorBulk(admin, ['a', 'b'], 1);
     expect(res.cancelled).toEqual([]);
     expect(res.failed.every((f) => /Nothing was cancelled/.test(f.message))).toBe(true);

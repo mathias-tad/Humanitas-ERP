@@ -9,6 +9,10 @@ export class UpdateEimsSettingsDto {
   @IsOptional() @IsBoolean()
   auto_send_pos?: boolean;
 
+  /** Cancellations at MoR need a second person's approval. */
+  @IsOptional() @IsBoolean()
+  cancel_approval?: boolean;
+
   @IsOptional() @IsIn(['sandbox', 'production'])
   environment?: 'sandbox' | 'production';
 

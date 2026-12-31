@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import { ModuleHooksService, type HookConnection } from '../../common/modules/module-hooks.service';
@@ -500,8 +500,13 @@ export class InvoicesService {
     // (switched on, onboarding locked): the page offers "Send to MoR" or says why it cannot.
     const einvoicingSubscribed = this.eims ? await this.eims.subscribed(conn) : false;
     const einvoicingActive = einvoicingSubscribed && this.eims ? !!(await this.eims.active(conn, inv.company_id ?? null)) : false;
+    // A cancellation at MoR waiting for a second person's approval.
+    const [pendingCancel] = inv.irn
+      ? await conn.query(`SELECT id, number, created_at FROM eims_cancel_requests WHERE state = 'pending' AND $1 = ANY(invoice_ids) LIMIT 1`, [inv.id]).catch(() => [])
+      : [];
     return {
       ...inv, ...(extra ?? {}), lines, payments, credit_notes: notes,
+      pending_cancel_request: pendingCancel ?? null,
       einvoicing_subscribed: einvoicingSubscribed, einvoicing_active: einvoicingActive,
       state_label: STATE_LABELS[inv.state as InvoiceState], document_label: DOCUMENT_LABELS[inv.document_type as DocumentType],
       payment_state_label: PAYMENT_STATE_LABELS[inv.payment_state as PaymentState],
@@ -1102,6 +1107,11 @@ export class InvoicesService {
     const problem = await this.morCancelProblem(conn, inv);
     if (problem) throw new BadRequestException(problem);
     if (!this.eims) throw new BadRequestException('E-invoicing is not available');
+    // The company asks for a second person: the cancellation waits for approval.
+    if (await this.cancelNeedsApproval(conn, inv.company_id ?? null)) {
+      await this.requestCancellation(ctx, [id], reasonCode, remark);
+      return this.get(ctx, id);
+    }
     await this.eims.cancelAtMor(ctx.tenantId, conn as never, inv, reasonCode, remark ?? null, ctx.user?.sub ?? null);
     await this.markCancelledAtMor(ctx, conn, inv, reasonCode, remark);
     return this.get(ctx, id);
@@ -1112,10 +1122,25 @@ export class InvoicesService {
    * company and MoR system). Documents that cannot be cancelled are skipped with the reason; the rest are
    * cancelled here only when MoR confirms each one.
    */
-  async cancelAtMorBulk(ctx: CatalogContext, ids: string[], reasonCode: number, remark?: string) {
+  async cancelAtMorBulk(ctx: CatalogContext, ids: string[], reasonCode: number, remark?: string, opts: { approved?: boolean } = {}) {
     if (reasonCode === 4 && !String(remark ?? '').trim()) throw new BadRequestException('Reason 4 (other) needs a remark');
     if (!this.eims) throw new BadRequestException('E-invoicing is not available');
     const { conn, scope } = await this.open(ctx);
+    if (!opts.approved) {
+      // Documents of companies that ask for a second person become cancellation requests.
+      const companies = new Set<string | null>();
+      const visible: string[] = [];
+      for (const id of [...new Set(ids)]) {
+        try { const inv = await this.findInvoice(conn, scope, id); companies.add(inv.company_id ?? null); visible.push(id); } catch { /* reported below */ }
+      }
+      const needs = new Map<string | null, boolean>();
+      for (const c of companies) needs.set(c, await this.cancelNeedsApproval(conn, c));
+      if ([...needs.values()].some(Boolean)) {
+        if (companies.size > 1) throw new BadRequestException('Cancel the documents of one company at a time (this company needs approval for cancellations)');
+        const request = await this.requestCancellation(ctx, visible, reasonCode, remark);
+        return { cancelled: [] as string[], failed: [] as { id: string; name: string; message: string }[], requested: request };
+      }
+    }
     const cancelled: string[] = [];
     const failed: { id: string; name: string; message: string }[] = [];
     const byCompany = new Map<string, Row[]>();
@@ -1146,6 +1171,128 @@ export class InvoicesService {
       }
     }
     return { cancelled, failed };
+  }
+
+  // ── Cancellation approval (a second person) ────────────────────────────────────
+
+  /** Whether this company asks a second person to approve cancellations at MoR. */
+  private async cancelNeedsApproval(conn: Queryable, companyId: string | null): Promise<boolean> {
+    const s = this.eims ? await this.eims.settingsRow(conn, companyId) : null;
+    return s?.cancel_approval === true;
+  }
+
+  /**
+   * Asks for one or more registered documents (one company) to be cancelled at MoR. Each must be
+   * cancellable now and not already waiting in another request; a second person approves it.
+   */
+  async requestCancellation(ctx: CatalogContext, ids: string[], reasonCode: number, remark?: string) {
+    if (reasonCode === 4 && !String(remark ?? '').trim()) throw new BadRequestException('Reason 4 (other) needs a remark');
+    const { conn, scope } = await this.open(ctx);
+    const invs: Row[] = [];
+    for (const id of [...new Set(ids)]) {
+      const inv = await this.findInvoice(conn, scope, id);
+      const problem = await this.morCancelProblem(conn, inv);
+      if (problem) throw new BadRequestException(`${inv.name}: ${problem}`);
+      invs.push(inv);
+    }
+    if (!invs.length) throw new BadRequestException('Choose the documents to cancel');
+    if (new Set(invs.map((i) => i.company_id ?? null)).size > 1) throw new BadRequestException('A cancellation request is for the documents of one company');
+    const [busy] = await conn.query(
+      `SELECT number FROM eims_cancel_requests WHERE state = 'pending' AND invoice_ids && $1::uuid[] LIMIT 1`, [invs.map((i) => i.id)],
+    );
+    if (busy) throw new BadRequestException(`Some of these documents are already waiting for approval in ${busy.number}`);
+    const branches = new Set(invs.map((i) => i.branch_id ?? null));
+    const [{ n }] = await conn.query(`SELECT count(*)::int + 1 AS n FROM eims_cancel_requests`);
+    const number = `CXR/${new Date().getFullYear()}/${String(n).padStart(5, '0')}`;
+    const [req] = await conn.query(
+      `INSERT INTO eims_cancel_requests (number, invoice_ids, reason_code, remark, requested_by, company_id, branch_id)
+       VALUES ($1, $2::uuid[], $3, $4, $5, $6, $7) RETURNING *`,
+      [number, invs.map((i) => i.id), reasonCode, blank(remark), ctx.user?.sub ?? null, invs[0].company_id ?? null, branches.size === 1 ? [...branches][0] : null],
+    );
+    for (const inv of invs) await this.record(ctx, inv.id, 'note', `Cancellation at MoR requested (${number}, reason ${reasonCode}: ${CANCEL_REASONS[reasonCode]}); waiting for approval`);
+    return req;
+  }
+
+  /** Cancellation requests the user can see, newest first, with their documents. */
+  async cancellationRequests(ctx: CatalogContext, q: { state?: string } = {}) {
+    const { conn, scope } = await this.open(ctx);
+    const params: unknown[] = [q.state || null];
+    const f = companyFilter(scope, 'r', 2);
+    if (f) params.push(f.param);
+    const rows: Row[] = await conn.query(
+      `SELECT r.*, ru.full_name AS requested_by_name, du.full_name AS decided_by_name,
+              (SELECT json_agg(json_build_object('id', i.id, 'name', i.name, 'customer_name', i.customer_name, 'amount_total', i.amount_total,
+                                                 'currency', i.currency, 'irn', i.irn, 'state', i.state, 'eims_status', i.eims_status) ORDER BY i.name)
+                 FROM invoices i WHERE i.id = ANY(r.invoice_ids)) AS documents
+         FROM eims_cancel_requests r
+         LEFT JOIN users ru ON ru.id = r.requested_by LEFT JOIN users du ON du.id = r.decided_by
+        WHERE ($1::text IS NULL OR r.state = $1)${f ? ` AND ${f.sql}` : ''}
+        ORDER BY (r.state = 'pending') DESC, r.created_at DESC LIMIT 200`,
+      params,
+    );
+    return rows.map((r) => ({ ...r, reason_label: CANCEL_REASONS[Number(r.reason_code)] ?? null }));
+  }
+
+  private async openRequest(conn: Queryable, scope: CompanyScope, id: string): Promise<Row> {
+    const [r] = await conn.query(`SELECT * FROM eims_cancel_requests WHERE id = $1 FOR UPDATE`, [id]);
+    if (!r || !isVisible(scope, r.company_id, r.branch_id)) throw new NotFoundException('That cancellation request was not found');
+    if (r.state !== 'pending') throw new BadRequestException(`This request is already ${r.state}`);
+    return r;
+  }
+
+  /**
+   * A second person approves: the documents are cancelled at MoR now (one bulk call), and the
+   * request keeps MoR's answer per document. The person who asked cannot approve their own request.
+   */
+  async approveCancellation(ctx: CatalogContext, id: string, note?: string) {
+    const { conn, scope } = await this.open(ctx);
+    const actor = ctx.user?.sub ?? null;
+    // Claim the request first, so two approvers never cancel twice.
+    const r = await conn.transaction(async (m: Queryable) => {
+      const row = await this.openRequest(m, scope, id);
+      if (row.requested_by && row.requested_by === actor) throw new ForbiddenException('Another person must approve your own cancellation request');
+      await m.query(`UPDATE eims_cancel_requests SET state = 'approved', decided_by = $2, decided_at = now(), decision_note = $3, updated_at = now() WHERE id = $1`,
+        [id, actor, blank(note)]);
+      return row;
+    });
+    let result: { cancelled: string[]; failed: { id: string; name: string; message: string }[] };
+    try {
+      result = await this.cancelAtMorBulk(ctx, r.invoice_ids as string[], Number(r.reason_code), r.remark ?? undefined, { approved: true });
+    } catch (e) {
+      result = { cancelled: [], failed: (r.invoice_ids as string[]).map((d) => ({ id: d, name: d, message: (e as Error).message })) };
+    }
+    const state = result.failed.length === 0 ? 'done' : result.cancelled.length ? 'partly_done' : 'failed';
+    await conn.query(`UPDATE eims_cancel_requests SET state = $2, result = $3, updated_at = now() WHERE id = $1`, [id, state, JSON.stringify(result)]);
+    for (const d of r.invoice_ids as string[]) await this.record(ctx, d, 'note', `Cancellation request ${r.number} approved`);
+    return { ...result, state, number: r.number };
+  }
+
+  /** The approver says no; the documents stay registered. */
+  async rejectCancellation(ctx: CatalogContext, id: string, note?: string) {
+    const { conn, scope } = await this.open(ctx);
+    const actor = ctx.user?.sub ?? null;
+    const r = await conn.transaction(async (m: Queryable) => {
+      const row = await this.openRequest(m, scope, id);
+      await m.query(`UPDATE eims_cancel_requests SET state = 'rejected', decided_by = $2, decided_at = now(), decision_note = $3, updated_at = now() WHERE id = $1`,
+        [id, actor, blank(note)]);
+      return row;
+    });
+    for (const d of r.invoice_ids as string[]) await this.record(ctx, d, 'note', `Cancellation request ${r.number} rejected${note ? `: ${note}` : ''}`);
+    return { state: 'rejected', number: r.number };
+  }
+
+  /** The person who asked takes it back before it is decided. */
+  async withdrawCancellation(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const actor = ctx.user?.sub ?? null;
+    const r = await conn.transaction(async (m: Queryable) => {
+      const row = await this.openRequest(m, scope, id);
+      if (row.requested_by !== actor) throw new ForbiddenException('Only the person who asked can withdraw this request');
+      await m.query(`UPDATE eims_cancel_requests SET state = 'withdrawn', decided_by = $2, decided_at = now(), updated_at = now() WHERE id = $1`, [id, actor]);
+      return row;
+    });
+    for (const d of r.invoice_ids as string[]) await this.record(ctx, d, 'note', `Cancellation request ${r.number} withdrawn`);
+    return { state: 'withdrawn', number: r.number };
   }
 
   /** What MoR holds for a registered document's IRN, compared with ours. */

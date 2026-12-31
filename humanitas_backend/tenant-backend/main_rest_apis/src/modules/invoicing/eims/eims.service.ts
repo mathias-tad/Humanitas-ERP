@@ -52,7 +52,7 @@ type Conn = Queryable & { transaction: <T>(fn: (m: Queryable) => Promise<T>) => 
 export const SELLER_FIELDS = ['seller_tin', 'seller_legal_name', 'seller_trade_name', 'seller_sub_tin', 'seller_vat_number', 'seller_vat_registered_on',
   'seller_region', 'seller_city', 'seller_zone', 'seller_subcity', 'seller_wereda', 'seller_kebele', 'seller_house_number', 'seller_locality',
   'seller_phone', 'seller_email', 'business_size', 'tax_account', 'seller_is_government', 'system_type', 'system_number', 'tax_center'] as const;
-const CONNECTION_FIELDS = ['enabled', 'auto_send_pos', 'environment', 'base_url', 'sandbox_url', 'api_timeout_seconds',
+const CONNECTION_FIELDS = ['enabled', 'auto_send_pos', 'cancel_approval', 'environment', 'base_url', 'sandbox_url', 'api_timeout_seconds',
   'insa_email', 'csr_contact_name', 'csr_contact_email', 'csr_contact_phone', 'csr_contact_address', 'csr_department', 'software_supplier'] as const;
 
 /** Only Point of Sale documents (when enabled in settings) are sent to MoR automatically. */
@@ -200,7 +200,7 @@ export class EimsService {
 
   /** What the browser may see: never a secret, only whether it is set. */
   view(s: Row | null) {
-    const base = s ?? { enabled: false, auto_send_pos: false, environment: 'sandbox', base_url: 'https://core.mor.gov.et', onboarding_state: 'draft', tax_account: 'VAT', system_type: 'ERP', api_timeout_seconds: 15, seller_is_government: false };
+    const base = s ?? { enabled: false, auto_send_pos: false, cancel_approval: false, environment: 'sandbox', base_url: 'https://core.mor.gov.et', onboarding_state: 'draft', tax_account: 'VAT', system_type: 'ERP', api_timeout_seconds: 15, seller_is_government: false };
     const out: Row = {};
     for (const [k, v] of Object.entries(base)) if (!k.endsWith('_enc')) out[k] = v;
     const days = s?.certificate_expires_at ? Math.floor((Date.parse(s.certificate_expires_at) - Date.now()) / 86_400_000) : null;

@@ -352,6 +352,31 @@ export const EVENT_DETECTORS: EventDetector[] = [
       ];
     },
   },
+  {
+    name: 'einvoice_cancel_approval',
+    module: 'invoicing',
+    async run(conn) {
+      const rows = await conn.query(
+        `SELECT r.id, r.number, r.requested_by, r.company_id, r.branch_id, cardinality(r.invoice_ids) AS n, u.full_name AS requested_by_name
+           FROM eims_cancel_requests r LEFT JOIN users u ON u.id = r.requested_by
+          WHERE r.state = 'pending' AND r.created_at > now() - interval '30 days'`,
+      ).catch(() => []);
+      return rows.map((r: any): ModuleEvent => ({
+        category: 'einvoice_cancel_approval',
+        key: `eims:cancel-request:${r.id}`,
+        referenceId: r.id,
+        title: `Cancellation at MoR to approve: ${r.number}`,
+        message: `${r.requested_by_name ?? 'Someone'} asked to cancel ${r.n} document${Number(r.n) === 1 ? '' : 's'} at MoR`,
+        deepLink: '/settings/e-invoicing?tab=cancellations',
+        users: [],
+        permission: 'approve_einvoice_cancellations',
+        // The person who asked does not approve it.
+        exclude: [r.requested_by],
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+      }));
+    },
+  },
   // ── Inventory ────────────────────────────────────────────────────────────
   {
     name: 'inventory_assigned',

@@ -1,10 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/providers.dart';
+import '../models/cancel_request_models.dart';
 import '../models/invoicing_models.dart';
 import '../repositories/invoicing_repository.dart';
 
 final invoicingRepositoryProvider = Provider<InvoicingRepository>((ref) => InvoicingRepository(ref.watch(apiClientProvider)));
+
+/// Cancellations at MoR: 'pending' or all (null).
+final cancelRequestsProvider = FutureProvider.autoDispose.family<List<CancelRequest>, String?>(
+  (ref, state) => ref.watch(invoicingRepositoryProvider).cancelRequests(state: state),
+);
 
 /// Invoices load 40 at a time; more load as the list is scrolled (AGENTS.md rule 24 item 21).
 class InvoicePager extends StateNotifier<AsyncValue<InvoicePage>> {

@@ -284,6 +284,7 @@ export default function FeaturesPage() {
                 "Withholding receipts from the supplier's IRN: MoR gives the invoice, seller and amounts, the bill is found, and the receipt is registered with MoR in one step — also from purchase orders",
                 "One-click quotation from a CRM deal; confirming it wins the deal with the order total. Public web forms for your website create leads, without duplicates",
                 "MoR invoices and receipts print on A4 or on 80 / 58 mm receipt printers, on the web and the mobile app",
+                "Cancellations at MoR can need a second person's approval; approved requests are cancelled at MoR in one call",
                 "E-invoicing (MoR EIMS) is its own module: take Sales, POS or Accounting without it, and the moment it is added they all register with MoR; invoices posted before can still be sent",
                 "Partial payments registered with MoR one receipt at a time, the last one closing the invoice",
                 "MoR's signed QR printed exactly as MoR issues it on invoices, receipts, the customer's link and withholding certificates",

@@ -176,6 +176,8 @@ export interface InvoiceDetail extends InvoiceRow {
   einvoicing_subscribed?: boolean;
   /** E-invoicing is on for this company now (switched on, onboarding locked). */
   einvoicing_active?: boolean;
+  /** A cancellation at MoR waiting for a second person's approval. */
+  pending_cancel_request?: { id: string; number: string; created_at: string } | null;
   transaction_type: TransactionType;
   customer_tin: string | null;
   customer_vat_number: string | null;
@@ -402,6 +404,8 @@ export interface EimsSettings {
   has_client_id: boolean; has_client_secret: boolean; has_api_key: boolean; has_private_key: boolean; has_certificate: boolean;
   certificate_days_left: number | null; certificate_expiring: boolean; certificate_expired?: boolean; missing_to_lock: string[]; active_url: string | null;
   auto_send_pos?: boolean;
+  /** Cancellations at MoR need a second person's approval. */
+  cancel_approval?: boolean;
 }
 export interface EimsQueue {
   counts: { queued: number; failed: number; registered: number };
@@ -528,7 +532,39 @@ export function morCancellable(r: Pick<InvoiceRow, 'state' | 'eims_status' | 'ir
   return r.state === 'posted' && r.eims_status === 'registered' && !!r.irn && Number(r.amount_paid ?? 0) === 0 && Number(r.amount_credited ?? 0) === 0;
 }
 
-export interface BulkCancelResult { cancelled: string[]; failed: { id: string; name: string; message: string }[] }
+export interface BulkCancelResult {
+  cancelled: string[]; failed: { id: string; name: string; message: string }[];
+  /** The company asks a second person: a cancellation request was made instead. */
+  requested?: { id: string; number: string } | null;
+}
+
+export type CancelRequestState = 'pending' | 'approved' | 'rejected' | 'done' | 'partly_done' | 'failed' | 'withdrawn';
+export interface CancelRequest {
+  id: string; number: string; state: CancelRequestState; reason_code: number; reason_label: string | null; remark: string | null;
+  requested_by: string | null; requested_by_name: string | null; decided_by_name: string | null; decided_at: string | null; decision_note: string | null;
+  created_at: string;
+  documents: { id: string; name: string; customer_name: string | null; amount_total: string; currency: string; irn: string | null; state: string; eims_status: string }[] | null;
+  result: BulkCancelResult | null;
+}
+
+/** Cancellations at MoR waiting for (or decided by) a second person. */
+export function useCancelRequests(state?: CancelRequestState, enabled = true) {
+  return useQuery({
+    queryKey: ['invoicing', 'cancel-requests', ...scopeKey(), state ?? 'all'],
+    enabled,
+    queryFn: () => api.get<CancelRequest[]>(`/invoicing/invoices/einvoice/cancel-requests${state ? `?state=${state}` : ''}`),
+  });
+}
+
+export function useDecideCancelRequest() {
+  const invalidate = useInvalidate();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action, note }: { id: string; action: 'approve' | 'reject' | 'withdraw'; note?: string }) =>
+      api.post<BulkCancelResult & { state: CancelRequestState; number: string }>(`/invoicing/invoices/einvoice/cancel-requests/${id}/${action}`, action === 'withdraw' ? {} : { note }),
+    onSuccess: () => { invalidate(); void qc.invalidateQueries({ queryKey: ['invoicing', 'cancel-requests'] }); },
+  });
+}
 
 export function useCancelAtMorBulk() {
   const invalidate = useInvalidate();

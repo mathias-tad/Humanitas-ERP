@@ -104,6 +104,7 @@ export default function InvoicesPage({ tab: initialTab = 'to_pay' }: { tab?: Tab
   };
   const runBulkCancel = () => {
     bulkCancel.mutateAsync({ ids: toCancel, reason_code: Number(cancelReason), remark: cancelRemark.trim() || undefined }).then((res) => {
+      if (res.requested) toast.success(`Sent for approval as ${res.requested.number}: a second person approves the cancellation (Settings -> E-invoicing -> Cancellations)`, { duration: 9000 });
       if (res.cancelled.length) toast.success(`Cancelled at MoR: ${res.cancelled.join(', ')}`);
       if (res.failed.length) toast.error(`Not cancelled: ${res.failed.map((f) => `${f.name} (${f.message})`).join('; ')}`, { duration: 12000 });
       setCancelOpen(false); setCancelRemark(''); setSelected([]);

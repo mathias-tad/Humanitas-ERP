@@ -169,7 +169,7 @@ export default function InvoicePage() {
         draft: 'Back to draft', cancel: 'Cancelled',
         'einvoice/send': res.eims_status === 'registered' ? 'Registered with MoR' : (res.eims_status === 'failed' || res.eims_status === 'refused') ? 'MoR refused it (see the message)' : 'MoR did not answer; it waits in the WORM queue',
         'einvoice/retry': res.eims_status === 'registered' ? 'Registered with MoR' : (res.eims_status === 'failed' || res.eims_status === 'refused') ? 'MoR refused it again (see the message)' : 'MoR still did not answer; it stays in the WORM queue',
-        'einvoice/cancel': 'Cancelled at MoR',
+        'einvoice/cancel': res.pending_cancel_request ? `Sent for approval as ${res.pending_cancel_request.number}: a second person approves the cancellation` : 'Cancelled at MoR',
       };
       if (res.eims_status === 'failed' || res.eims_status === 'refused') toast.error(done[action]); else if (res.eims_status === 'queued') toast.warning(done[action]); else toast.success(done[action]);
     } catch (e) {
@@ -251,6 +251,15 @@ export default function InvoicePage() {
       {inv?.totals_stale && (
         <div className="flex items-center gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-foreground">
           <AlertTriangle className="h-4 w-4" /> The tax calculator was not reachable, so the taxes and totals are pending. They update by themselves; the invoice cannot be posted until then.
+        </div>
+      )}
+      {inv?.pending_cancel_request && (
+        <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-foreground">
+          <Ban className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Cancellation at MoR waiting for approval ({inv.pending_cancel_request.number}). It stays registered until a second person approves it in{' '}
+            <Link to="/settings/e-invoicing?tab=cancellations" className="underline">E-invoicing → Cancellations</Link>.
+          </span>
         </div>
       )}
       {morError && (

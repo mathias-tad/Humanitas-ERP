@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { EimsCancelRequestsPanel } from '@/components/invoicing/EimsCancelRequestsPanel';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -64,6 +65,7 @@ export default function EInvoicingSettingsPage() {
       system_type: settings.data.system_type, environment: settings.data.environment, base_url: settings.data.base_url, sandbox_url: settings.data.sandbox_url ?? '',
       api_timeout_seconds: settings.data.api_timeout_seconds,
       auto_send_pos: !!settings.data.auto_send_pos,
+      cancel_approval: !!settings.data.cancel_approval,
     });
     setForm(f);
     setSecrets({});
@@ -82,7 +84,7 @@ export default function EInvoicingSettingsPage() {
       Object.assign(body, { seller_vat_registered_on: form.seller_vat_registered_on || null, tax_account: form.tax_account, seller_is_government: form.seller_is_government,
         business_size: form.business_size || null, system_type: form.system_type });
     } else {
-      Object.assign(body, { environment: form.environment, base_url: form.base_url, sandbox_url: form.sandbox_url || null, api_timeout_seconds: Number(form.api_timeout_seconds), auto_send_pos: !!form.auto_send_pos });
+      Object.assign(body, { environment: form.environment, base_url: form.base_url, sandbox_url: form.sandbox_url || null, api_timeout_seconds: Number(form.api_timeout_seconds), auto_send_pos: !!form.auto_send_pos, cancel_approval: !!form.cancel_approval });
       for (const [k, v] of Object.entries(secrets)) if (v !== '' && v !== null) body[k] = v;
     }
     save.mutateAsync(body).then(() => toast.success('Saved')).catch((e) => toast.error(errorMessage(e)));
@@ -117,6 +119,7 @@ export default function EInvoicingSettingsPage() {
           <TabsTrigger value="branches">Branches</TabsTrigger>
           <TabsTrigger value="systems">Source systems</TabsTrigger>
           <TabsTrigger value="codes">MoR codes</TabsTrigger>
+          {(hasPermission('cancel_einvoices') || hasPermission('approve_einvoice_cancellations')) && <TabsTrigger value="cancellations">Cancellations</TabsTrigger>}
           {hasPermission('view_einvoicing_audit') && <TabsTrigger value="log">Exchange log</TabsTrigger>}
         </TabsList>
 
@@ -199,6 +202,13 @@ export default function EInvoicingSettingsPage() {
                 <p className="text-xs text-muted-foreground">When off, POS orders wait like regular invoices until a user clicks Send to MoR. Turn on only for live Point of Sale checkouts.</p>
               </div>
               <Switch id="eims-auto-send-pos" checked={!!form.auto_send_pos} disabled={!canManage} onCheckedChange={(v) => set('auto_send_pos', v)} />
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-md border p-3 md:col-span-2">
+              <div>
+                <Label htmlFor="eims-cancel-approval">Cancellations at MoR need approval</Label>
+                <p className="text-xs text-muted-foreground">A second person (with "Approve cancellations at MoR") approves every cancellation in the Cancellations tab before it goes to MoR.</p>
+              </div>
+              <Switch id="eims-cancel-approval" checked={!!form.cancel_approval} disabled={!canManage} onCheckedChange={(v) => set('cancel_approval', v)} />
             </div>
             <div className="md:col-span-2">
               <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><KeyRound className="h-4 w-4" /> MoR credentials</h3>
@@ -302,6 +312,9 @@ export default function EInvoicingSettingsPage() {
           <EimsCodesPanel />
         </TabsContent>
 
+        <TabsContent value="cancellations" className="pt-3">
+          <EimsCancelRequestsPanel />
+        </TabsContent>
         <TabsContent value="log" className="space-y-2 pt-3">
           <p className="text-xs text-muted-foreground">The latest exchanges. <Link className="text-primary hover:underline" to="/accounting/e-invoicing-log">Open the e-invoicing log</Link> to search them and see the exact payloads sent and received.</p>
           <div className="rounded-lg border">

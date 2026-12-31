@@ -10,7 +10,7 @@ import { EimsService } from './eims/eims.service';
 import { AuditQueryDto, CancelAtMorDto, ReopenOnboardingDto, UpdateEimsSettingsDto, EimsLogQueryDto } from './eims/eims.dto';
 import { InvoicesService } from './invoices.service';
 import {
-  BulkCancelAtMorDto, BulkSendEinvoiceDto, CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateDebitNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, ListPaymentsQueryDto, RegisterPaymentDto,
+  BulkCancelAtMorDto, CancelRequestsQueryDto, DecideCancelRequestDto, BulkSendEinvoiceDto, CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateDebitNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, ListPaymentsQueryDto, RegisterPaymentDto,
   UpdateInvoiceDto, UpdateInvoicingSettingsDto,
 } from './invoicing.dto';
 
@@ -113,6 +113,31 @@ export class InvoicesController {
   @RequirePermissions(E.send)
   sendEinvoice(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.invoices.sendEinvoice(catalogContext(req), id);
+  }
+
+  /** Cancellations waiting for (or decided by) a second person. */
+  @Get('einvoice/cancel-requests')
+  @RequirePermissions(E.cancel, E.approveCancel)
+  cancellationRequests(@Request() req: AuthenticatedRequest, @Query() q: CancelRequestsQueryDto) {
+    return this.invoices.cancellationRequests(catalogContext(req), q);
+  }
+
+  @Post('einvoice/cancel-requests/:requestId/approve')
+  @RequirePermissions(E.approveCancel)
+  approveCancellation(@Request() req: AuthenticatedRequest, @Param('requestId', ParseUUIDPipe) id: string, @Body() dto: DecideCancelRequestDto) {
+    return this.invoices.approveCancellation(catalogContext(req), id, dto.note);
+  }
+
+  @Post('einvoice/cancel-requests/:requestId/reject')
+  @RequirePermissions(E.approveCancel)
+  rejectCancellation(@Request() req: AuthenticatedRequest, @Param('requestId', ParseUUIDPipe) id: string, @Body() dto: DecideCancelRequestDto) {
+    return this.invoices.rejectCancellation(catalogContext(req), id, dto.note);
+  }
+
+  @Post('einvoice/cancel-requests/:requestId/withdraw')
+  @RequirePermissions(E.cancel)
+  withdrawCancellation(@Request() req: AuthenticatedRequest, @Param('requestId', ParseUUIDPipe) id: string) {
+    return this.invoices.withdrawCancellation(catalogContext(req), id);
   }
 
   @Post('einvoice/cancel-bulk')

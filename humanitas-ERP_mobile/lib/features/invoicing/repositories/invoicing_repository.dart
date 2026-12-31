@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/api/api_client.dart';
+import '../models/cancel_request_models.dart';
 import '../models/eims_reports.dart';
 import '../models/invoicing_models.dart';
 
@@ -134,6 +135,27 @@ class InvoicingRepository {
       return InvoicePrintData.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       _fail(e, 'Could not load invoice print data');
+    }
+  }
+
+  /// Cancellations at MoR waiting for (or decided by) a second person.
+  Future<List<CancelRequest>> cancelRequests({String? state}) async {
+    try {
+      final res = await _apiClient.dio.get('/invoicing/invoices/einvoice/cancel-requests', queryParameters: {'state': ?state});
+      return [for (final r in (res.data as List)) CancelRequest.fromJson(Map<String, dynamic>.from(r as Map))];
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the cancellation requests');
+    }
+  }
+
+  /// approve | reject | withdraw. Approving cancels the documents at MoR now.
+  Future<Map<String, dynamic>> decideCancelRequest(String id, String action, {String? note}) async {
+    try {
+      final res = await _apiClient.dio.post('/invoicing/invoices/einvoice/cancel-requests/$id/$action',
+          data: action == 'withdraw' ? const <String, dynamic>{} : {'note': ?note});
+      return Map<String, dynamic>.from(res.data as Map);
+    } on DioException catch (e) {
+      _fail(e, 'Could not save the decision');
     }
   }
 
