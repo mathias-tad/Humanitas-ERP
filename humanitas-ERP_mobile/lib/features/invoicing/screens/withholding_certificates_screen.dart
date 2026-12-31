@@ -9,6 +9,7 @@ import '../../../core/printing/print_format.dart' show money;
 import '../../../core/providers/auth_provider.dart';
 import '../models/withholding_cert_models.dart';
 import '../providers/withholding_certs_providers.dart';
+import 'new_withholding_certificate_screen.dart';
 import 'withholding_certificate_detail_screen.dart';
 
 final _day = DateFormat.yMMMd();
@@ -85,7 +86,10 @@ class _WithholdingCertificatesScreenState extends ConsumerState<WithholdingCerti
       floatingActionButton: auth.hasPermission('create_withholding_certificates')
           ? FloatingActionButton(
               tooltip: 'Create withholding certificate',
-              onPressed: () => _open('new'),
+              onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewWithholdingCertificateScreen()));
+                if (mounted) ref.invalidate(withholdingCertPagesProvider);
+              },
               child: const Icon(Icons.add),
             )
           : null,

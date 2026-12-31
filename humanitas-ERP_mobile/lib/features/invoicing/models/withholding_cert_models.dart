@@ -214,3 +214,103 @@ class CertDetail {
     ];
   }
 }
+
+/// A supplier's invoice as MoR holds it (/v1/verify), for a withholding receipt against it.
+class MorVendorInvoice {
+  final String? irn;
+  final String? documentType;
+  final String? documentNumber;
+  final String? documentDate;
+  final String? sellerTin;
+  final String? sellerName;
+  final String? buyerTin;
+  final List<({String? description, double quantity, double total})> lines;
+  final double total;
+  final double tax;
+  final double preTax;
+  final String currency;
+
+  const MorVendorInvoice({
+    this.irn,
+    this.documentType,
+    this.documentNumber,
+    this.documentDate,
+    this.sellerTin,
+    this.sellerName,
+    this.buyerTin,
+    this.lines = const [],
+    this.total = 0,
+    this.tax = 0,
+    this.preTax = 0,
+    this.currency = 'ETB',
+  });
+
+  factory MorVendorInvoice.fromJson(Map<String, dynamic> j) {
+    final seller = j['seller'] is Map ? Map<String, dynamic>.from(j['seller'] as Map) : const <String, dynamic>{};
+    final lines = j['lines'] is List ? j['lines'] as List : const [];
+    return MorVendorInvoice(
+      irn: _s(j['irn']),
+      documentType: _s(j['document_type']),
+      documentNumber: _s(j['document_number']),
+      documentDate: _s(j['document_date']),
+      sellerTin: _s(seller['tin']),
+      sellerName: _s(seller['legal_name']),
+      buyerTin: _s(j['buyer_tin']),
+      lines: [
+        for (final l in lines)
+          if (l is Map) (description: _s(l['description']), quantity: _n(l['quantity']), total: _n(l['total'])),
+      ],
+      total: _n(j['total']),
+      tax: _n(j['tax']),
+      preTax: _n(j['pre_tax']),
+      currency: _s(j['currency']) ?? 'ETB',
+    );
+  }
+}
+
+/// What MoR holds for an IRN, checked for withholding, with the matching vendor and bill and the suggestion.
+class IrnLookup {
+  final MorVendorInvoice invoice;
+  final String? vendorName;
+  final String? billId;
+  final String? billName;
+  final String? existingId;
+  final String? existingNumber;
+  final String withholdType;
+  final double withholdRate;
+  final double preTaxAmount;
+  final double withholdingAmount;
+
+  const IrnLookup({
+    required this.invoice,
+    this.vendorName,
+    this.billId,
+    this.billName,
+    this.existingId,
+    this.existingNumber,
+    this.withholdType = 'TWHT',
+    this.withholdRate = 3,
+    this.preTaxAmount = 0,
+    this.withholdingAmount = 0,
+  });
+
+  factory IrnLookup.fromJson(Map<String, dynamic> j) {
+    Map<String, dynamic> m(Object? v) => v is Map ? Map<String, dynamic>.from(v) : const <String, dynamic>{};
+    final vendor = m(j['vendor']);
+    final bill = m(j['bill']);
+    final existing = m(j['existing']);
+    final sug = m(j['suggested']);
+    return IrnLookup(
+      invoice: MorVendorInvoice.fromJson(m(j['invoice'])),
+      vendorName: _s(vendor['name']),
+      billId: _s(bill['id']),
+      billName: _s(bill['name']),
+      existingId: _s(existing['id']),
+      existingNumber: _s(existing['certificate_number']),
+      withholdType: _s(sug['withhold_type']) ?? 'TWHT',
+      withholdRate: _n(sug['withhold_rate']),
+      preTaxAmount: _n(sug['pre_tax_amount']),
+      withholdingAmount: _n(sug['withholding_amount']),
+    );
+  }
+}

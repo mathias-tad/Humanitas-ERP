@@ -10,7 +10,7 @@ import { WITHHOLDING_PERMISSIONS as W } from './invoicing.permissions';
 import { WithholdingCertificatesService } from './withholding-certificates.service';
 import {
   CancelCertificateDto, ConfirmCertificateDto, CreateWithholdingCertificateDto,
-  ListWithholdingCertificatesQueryDto, UpdateWithholdingCertificateDto,
+  ListWithholdingCertificatesQueryDto, LookupWithholdingIrnDto, UpdateWithholdingCertificateDto,
 } from './withholding-certificates.dto';
 
 @Controller('invoicing/withholding-certificates')
@@ -23,6 +23,31 @@ export class WithholdingCertificatesController {
   @RequirePermissions(W.view)
   list(@Request() req: AuthenticatedRequest, @Query() q: ListWithholdingCertificatesQueryDto) {
     return this.certs.list(catalogContext(req), q);
+  }
+
+  // Fixed paths come before ':id' (Nest matches routes in order: 'rates' was read as an id).
+  /** Certificates for a specific vendor bill. */
+  @Get('for-bill/:billId')
+  @RequirePermissions(W.view)
+  forBill(@Request() req: AuthenticatedRequest, @Param('billId', ParseUUIDPipe) billId: string) {
+    return this.certs.forBill(catalogContext(req), billId);
+  }
+
+  /** Tenant-configurable withholding tax rates (Ethiopian Proclamation 979/2016 defaults). */
+  @Get('rates')
+  @RequirePermissions(W.view)
+  listRates(@Request() req: AuthenticatedRequest) {
+    return this.certs.listRates(catalogContext(req));
+  }
+
+  /**
+   * What MoR holds for the supplier's invoice IRN (seller, lines, amounts), checked for withholding,
+   * with the matching vendor and bill and the suggested amounts. Declared before ':id'.
+   */
+  @Post('lookup')
+  @RequirePermissions(W.create)
+  lookup(@Request() req: AuthenticatedRequest, @Body() dto: LookupWithholdingIrnDto) {
+    return this.certs.lookupIrn(catalogContext(req), dto.irn);
   }
 
   @Get(':id')
@@ -71,20 +96,6 @@ export class WithholdingCertificatesController {
   @RequirePermissions(W.cancel)
   cancel(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelCertificateDto) {
     return this.certs.cancel(catalogContext(req), id, dto);
-  }
-
-  /** Certificates for a specific vendor bill. */
-  @Get('for-bill/:billId')
-  @RequirePermissions(W.view)
-  forBill(@Request() req: AuthenticatedRequest, @Param('billId', ParseUUIDPipe) billId: string) {
-    return this.certs.forBill(catalogContext(req), billId);
-  }
-
-  /** Tenant-configurable withholding tax rates (Ethiopian Proclamation 979/2016 defaults). */
-  @Get('rates')
-  @RequirePermissions(W.view)
-  listRates(@Request() req: AuthenticatedRequest) {
-    return this.certs.listRates(catalogContext(req));
   }
 
   /** Certificate print data: all fields needed for the vendor PDF, including RRN and QR when registered. */

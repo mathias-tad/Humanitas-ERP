@@ -400,6 +400,67 @@ export function withholdingReceiptPayload(cert: Row, settings: Row): Row {
   };
 }
 
+/** A supplier's invoice as MoR holds it (/v1/verify), for a withholding receipt against it. */
+export interface VendorInvoice {
+  registered: boolean;
+  message: string;
+  irn: string | null;
+  document_type: string | null;
+  document_number: string | null;
+  document_date: string | null;
+  transaction_type: string | null;
+  seller: { tin: string | null; vat_number: string | null; legal_name: string | null; sub_tin: string | null; region: string | null; city: string | null; phone: string | null; email: string | null };
+  buyer_tin: string | null;
+  buyer_name: string | null;
+  lines: { line: number; description: string | null; quantity: number; unit_price: number; pre_tax: number; tax: number; total: number; tax_code: string | null }[];
+  total: number;
+  tax: number;
+  excise: number;
+  /** The base for withholding: the lines' pre-tax values (after discounts), else total less VAT and excise. */
+  pre_tax: number;
+  currency: string;
+  exchange_rate: number | null;
+}
+
+export function readVendorInvoice(res: Row | null | undefined): VendorInvoice {
+  const r = res ?? {};
+  const body: Row = r.body && typeof r.body === 'object' && !Array.isArray(r.body) ? r.body : {};
+  const statusCode = Number(r.statusCode ?? NaN);
+  const registered = !!(body.Irn ?? body.irn) && !(Number.isFinite(statusCode) && statusCode >= 400);
+  const doc: Row = body.DocumentDetails ?? {};
+  const v: Row = body.ValueDetails ?? {};
+  const sel: Row = body.SellerDetails ?? {};
+  const buy: Row = body.BuyerDetails ?? {};
+  const n = (x: unknown) => (Number.isFinite(Number(x)) ? Math.round(Number(x) * 100) / 100 : 0);
+  const t = (x: unknown) => (x === null || x === undefined || String(x).trim() === '' ? null : String(x).trim());
+  const items: Row[] = Array.isArray(body.ItemList) ? body.ItemList : [];
+  const lines = items.map((i, k) => ({
+    line: Number(i.LineNumber ?? k + 1), description: t(i.ProductDescription), quantity: n(i.Quantity), unit_price: n(i.UnitPrice),
+    pre_tax: n(i.PreTaxValue), tax: n(i.TaxAmount), total: n(i.TotalLineAmount), tax_code: t(i.TaxCode),
+  }));
+  const total = n(v.TotalValue);
+  const tax = n(v.TaxValue);
+  const excise = n(v.ExciseValue);
+  const linePreTax = n(lines.reduce((a, l) => a + l.pre_tax, 0));
+  return {
+    registered,
+    message: registered ? 'Registered with MoR' : String(body.message ?? r.message ?? 'MoR does not have this IRN'),
+    irn: t(body.Irn ?? body.irn),
+    document_type: t(doc.Type),
+    document_number: t(doc.DocumentNumber),
+    document_date: t(doc.Date),
+    transaction_type: t(body.TransactionType),
+    seller: { tin: t(sel.Tin), vat_number: t(sel.VatNumber), legal_name: t(sel.LegalName), sub_tin: t(sel.SubTin), region: t(sel.Region), city: t(sel.City), phone: t(sel.Phone), email: t(sel.Email) },
+    buyer_tin: t(buy.Tin),
+    buyer_name: t(buy.LegalName),
+    lines,
+    total, tax, excise,
+    pre_tax: linePreTax > 0 ? linePreTax : n(total - tax - excise),
+    currency: String(t(v.InvoiceCurrency) ?? 'ETB').toUpperCase(),
+    exchange_rate: v.ExchangeRate === null || v.ExchangeRate === undefined || v.ExchangeRate === '' ? null : Number(v.ExchangeRate),
+  };
+}
+
 /** Checks before a withholding receipt is sent to MoR. Empty when fine. */
 export function withholdingProblems(cert: Row, settings: Row): string[] {
   const out: string[] = [];

@@ -51,8 +51,19 @@ class WithholdingCertsRepository {
     }
   }
 
+  /// Ask MoR for the supplier's invoice by its IRN (checked: issued to this company, not withheld yet).
+  Future<IrnLookup> lookup(String irn) async {
+    try {
+      final res = await _apiClient.dio.post('/invoicing/withholding-certificates/lookup', data: {'irn': irn.trim()});
+      return IrnLookup.fromJson(Map<String, dynamic>.from(res.data as Map));
+    } on DioException catch (e) {
+      _fail(e, 'MoR could not be asked for this invoice');
+    }
+  }
+
+  /// From the supplier's IRN (the bill is found at MoR when e-invoicing is on) or from a vendor bill.
   Future<CertDetail> create({
-    required String vendorBillId,
+    String? vendorBillId,
     required String invoiceIrn,
     String? billPaymentId,
     String withholdType = 'TWHT',
@@ -66,7 +77,7 @@ class WithholdingCertsRepository {
   }) async {
     try {
       final res = await _apiClient.dio.post('/invoicing/withholding-certificates', data: {
-        'vendor_bill_id': vendorBillId,
+        'vendor_bill_id': ?vendorBillId,
         'invoice_irn': invoiceIrn,
         'bill_payment_id': ?billPaymentId,
         'withhold_type': withholdType,

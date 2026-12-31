@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, Loader2, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, Loader2, RefreshCw, Search, Send, ShieldCheck, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -18,8 +18,8 @@ import { money } from '@/lib/printFormat';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import {
   CERT_EIMS_LABELS, CERT_STATE_LABELS,
-  certActions, useCancelCert, useCert, useConfirmCert, useCreateCert, useDeleteCert, useRetryCert, useSendCert, useUpdateCert,
-  type CertEimsStatus, type CertInput, type CertState, type CertUpdateInput,
+  certActions, useCancelCert, useCert, useConfirmCert, useCreateCert, useDeleteCert, useLookupIrn, useRetryCert, useSendCert, useUpdateCert,
+  type CertEimsStatus, type CertInput, type CertState, type CertUpdateInput, type IrnLookup, type MorVendorInvoice,
 } from '@/hooks/useWithholdingCertificates';
 import { useBill } from '@/hooks/useVendorBills';
 import { MorQr } from '@/components/invoicing/MorQr';
@@ -43,7 +43,8 @@ export default function WithholdingCertificatePage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
-  const isNew = id === 'new';
+  // The /new route has no :id parameter.
+  const isNew = !id || id === 'new';
 
   const certQ = useCert(isNew ? undefined : id);
   const cert = certQ.data;
@@ -63,6 +64,10 @@ export default function WithholdingCertificatePage() {
   const [certDate, setCertDate] = useState(new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState('');
 
+  // The supplier's invoice from MoR (new certificate by IRN)
+  const lookup = useLookupIrn();
+  const [found, setFound] = useState<IrnLookup | null>(null);
+
   // Cancel dialog
   const [showCancel, setShowCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
@@ -80,6 +85,7 @@ export default function WithholdingCertificatePage() {
       setCertDate(day(cert.certificate_date) || new Date().toISOString().slice(0, 10));
       setNotes(cert.notes ?? '');
     } else if (isNew && bill) {
+      if (bill.vendor_invoice_irn) setInvoiceIrn((v) => v || String(bill.vendor_invoice_irn));
       const pre = r2(num(bill.amount_untaxed ?? bill.amount_total));
       setPreTaxAmount(pre);
       setWithholdingAmount(r2(pre * 0.03));
@@ -104,12 +110,27 @@ export default function WithholdingCertificatePage() {
   const saving = createMutation.isPending || updateMutation.isPending;
   const actions = cert ? certActions(cert, hasPermission) : [];
 
-  async function handleSave() {
+  async function handleLookup() {
+    const irn = invoiceIrn.trim();
+    if (!irn) { toast.error('Enter the IRN printed on the supplier\'s invoice'); return; }
+    try {
+      const r = await lookup.mutateAsync(irn);
+      setFound(r);
+      if (r.existing) { toast.info(`${r.existing.certificate_number ?? 'A certificate'} already exists for this invoice`); return; }
+      setWithholdType(r.suggested.withhold_type);
+      setWithholdRate(num(r.suggested.withhold_rate));
+      setPreTaxAmount(r2(num(r.suggested.pre_tax_amount)));
+      toast.success(`Found ${r.invoice.document_number ?? 'the invoice'} from ${r.invoice.seller.legal_name ?? r.invoice.seller.tin} at MoR`);
+    } catch (e) { setFound(null); toast.error(errorMessage(e)); }
+  }
+
+  async function handleSave(sendAfter = false) {
     if (isNew) {
-      if (!billIdParam) { toast.error('Select a vendor bill'); return; }
       if (!invoiceIrn.trim()) { toast.error('The seller\'s MoR invoice IRN is required'); return; }
+      if (!billIdParam && !found) { toast.error('Get the invoice from MoR first'); return; }
+      if (found?.existing) { toast.error(`${found.existing.certificate_number ?? 'A certificate'} already exists for this invoice`); return; }
       const input: CertInput = {
-        vendor_bill_id: billIdParam,
+        vendor_bill_id: billIdParam ?? found?.bill?.id ?? undefined,
         invoice_irn: invoiceIrn.trim(),
         withhold_type: withholdType,
         withhold_rate: withholdRate,
@@ -122,7 +143,17 @@ export default function WithholdingCertificatePage() {
       };
       try {
         const created = await createMutation.mutateAsync(input);
-        toast.success(`Created ${created.certificate_number}`);
+        if (sendAfter) {
+          // Confirm and ask MoR for the withholding receipt in one go.
+          try {
+            await confirmMutation.mutateAsync({ id: created.id, invoice_irn: undefined });
+            const res = await sendMutation.mutateAsync(created.id);
+            if (res.rrn) toast.success(`${created.certificate_number} registered with MoR (RRN: ${res.rrn})`);
+            else toast.info(res.message || 'Queued for MoR');
+          } catch (e) { toast.error(`${created.certificate_number} was created but not sent: ${errorMessage(e)}`); }
+        } else {
+          toast.success(`Created ${created.certificate_number}`);
+        }
         navigate(`/invoicing/withholding-certificates/${created.id}`, { replace: true });
       } catch (e) { toast.error(errorMessage(e)); }
     } else if (cert && cert.state === 'draft') {
@@ -189,7 +220,7 @@ export default function WithholdingCertificatePage() {
   }
 
   useShortcuts([
-    ...(cert?.state === 'draft' ? [{ keys: 'mod+s', description: 'Save', group: 'Withholding', run: handleSave }] : []),
+    ...(cert?.state === 'draft' ? [{ keys: 'mod+s', description: 'Save', group: 'Withholding', run: () => { void handleSave(); } }] : []),
   ]);
 
   const isEditable = isNew || cert?.state === 'draft';
@@ -210,7 +241,7 @@ export default function WithholdingCertificatePage() {
         </Button>
         <PageHeader
           title={isNew ? 'New Withholding Certificate' : (cert?.certificate_number ?? 'Certificate')}
-          description={isNew ? 'Create a 3% income withholding certificate for a B2B vendor bill' : undefined}
+          description={isNew ? 'Enter the IRN on the supplier\'s invoice: MoR gives the invoice, and the withholding receipt is registered against it' : undefined}
         />
         {cert && (
           <div className="flex gap-2 ml-auto">
@@ -256,6 +287,19 @@ export default function WithholdingCertificatePage() {
         <Card>
           <CardHeader><CardTitle className="text-sm">Vendor & Bill</CardTitle></CardHeader>
           <CardContent className="space-y-3">
+            {isNew && found && <MorInvoiceSummary inv={found.invoice} />}
+            {isNew && found?.existing && (
+              <p className="text-sm text-warning-foreground">
+                Already withheld: <span className="cursor-pointer text-primary hover:underline" onClick={() => navigate(`/invoicing/withholding-certificates/${found.existing!.id}`)}>{found.existing.certificate_number}</span>
+              </p>
+            )}
+            {isNew && found && !billIdParam && (
+              <p className="text-xs text-muted-foreground">
+                {found.bill ? <>Bill: <span className="cursor-pointer text-primary hover:underline" onClick={() => navigate(`/invoicing/bills/${found.bill!.id}`)}>{found.bill.name}</span></> : 'No posted bill in the ERP matches this invoice; the certificate is kept without one.'}
+                {found.vendor ? ` · Vendor: ${found.vendor.name}` : ' · The seller is not a contact yet.'}
+              </p>
+            )}
+            {!isNew && cert?.mor_invoice && <MorInvoiceSummary inv={cert.mor_invoice} checkedAt={cert.invoice_verified_at ?? null} />}
             {(cert || bill) && (
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between"><span className="text-muted-foreground">Vendor</span><span>{cert?.vendor_name ?? bill?.vendor_name}</span></div>
@@ -274,9 +318,9 @@ export default function WithholdingCertificatePage() {
                 </div>
               </div>
             )}
-            {isNew && !billIdParam && (
+            {isNew && !billIdParam && !found && (
               <p className="text-sm text-muted-foreground">
-                Use <code>?bill_id=...</code> in the URL or create from the vendor bill page.
+                Enter the supplier's invoice IRN and click Get from MoR: the seller, the invoice and its amounts come from MoR. You can also start from a vendor bill (Withholding on the bill).
               </p>
             )}
           </CardContent>
@@ -287,9 +331,17 @@ export default function WithholdingCertificatePage() {
           <CardHeader><CardTitle className="text-sm">Withholding Details</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label>Seller's Invoice IRN *</Label>
-              <Input value={invoiceIrn} onChange={(e) => setInvoiceIrn(e.target.value)} disabled={!isEditable}
-                placeholder="The vendor's MoR-registered invoice reference" />
+              <Label htmlFor="wh-irn">Seller's Invoice IRN *</Label>
+              <div className="flex gap-2">
+                <Input id="wh-irn" value={invoiceIrn} onChange={(e) => { setInvoiceIrn(e.target.value); if (isNew) setFound(null); }} disabled={!isEditable}
+                  className="font-mono text-xs" placeholder="The IRN printed on the supplier's invoice"
+                  onKeyDown={(e) => { if (e.key === 'Enter' && isNew) { e.preventDefault(); void handleLookup(); } }} />
+                {isNew && (
+                  <Button type="button" variant="outline" onClick={() => void handleLookup()} disabled={lookup.isPending || !invoiceIrn.trim()}>
+                    {lookup.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Search className="mr-1 h-4 w-4" />} Get from MoR
+                  </Button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -355,9 +407,16 @@ export default function WithholdingCertificatePage() {
       {/* Action buttons */}
       <div className="flex flex-wrap gap-2 justify-end sticky bottom-0 bg-background py-3 border-t">
         {isEditable && (
-          <Button onClick={handleSave} disabled={saving} title={shortcutHint('Save', 'Ctrl+S')}>
+          <Button variant={isNew ? 'outline' : 'default'} onClick={() => void handleSave()} disabled={saving} title={shortcutHint('Save', 'Ctrl+S')}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
-            {isNew ? 'Create' : 'Save'}
+            {isNew ? 'Create draft' : 'Save'}
+          </Button>
+        )}
+        {isNew && hasPermission('send_withholding_certificates') && (
+          <Button onClick={() => void handleSave(true)} disabled={saving || sendMutation.isPending || !found || !!found.existing}
+            title="Create, confirm and register the withholding receipt with MoR">
+            {sendMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+            Create and send to MoR
           </Button>
         )}
         {actions.includes('confirm') && (
@@ -406,6 +465,31 @@ export default function WithholdingCertificatePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** The supplier's invoice as MoR holds it. */
+function MorInvoiceSummary({ inv, checkedAt }: { inv: MorVendorInvoice; checkedAt?: string | null }) {
+  return (
+    <div className="space-y-2 rounded-md border bg-muted/30 p-3 text-sm">
+      <div className="flex items-center gap-2 text-xs font-medium text-success-foreground">
+        <ShieldCheck className="h-4 w-4" /> Registered at MoR{checkedAt ? ` · checked ${new Date(checkedAt).toLocaleString()}` : ''}
+      </div>
+      <div className="flex justify-between"><span className="text-muted-foreground">Seller</span><span className="text-right">{inv.seller.legal_name ?? '—'}</span></div>
+      <div className="flex justify-between"><span className="text-muted-foreground">Seller TIN</span><span className="font-mono">{inv.seller.tin}</span></div>
+      <div className="flex justify-between"><span className="text-muted-foreground">Invoice</span><span>{inv.document_type} {inv.document_number}{inv.document_date ? ` · ${inv.document_date}` : ''}</span></div>
+      <div className="flex justify-between"><span className="text-muted-foreground">Pre-tax</span><span className="tabular-nums">{money(inv.pre_tax)} {inv.currency}</span></div>
+      <div className="flex justify-between"><span className="text-muted-foreground">VAT</span><span className="tabular-nums">{money(inv.tax)}</span></div>
+      <div className="flex justify-between font-medium"><span>Total</span><span className="tabular-nums">{money(inv.total)} {inv.currency}</span></div>
+      {inv.lines.length > 0 && (
+        <ul className="space-y-0.5 border-t pt-2 text-xs text-muted-foreground">
+          {inv.lines.slice(0, 8).map((l) => (
+            <li key={l.line} className="flex justify-between gap-2"><span className="truncate">{l.quantity} × {l.description ?? '—'}</span><span className="tabular-nums">{money(l.total)}</span></li>
+          ))}
+          {inv.lines.length > 8 && <li>… {inv.lines.length - 8} more lines</li>}
+        </ul>
+      )}
     </div>
   );
 }

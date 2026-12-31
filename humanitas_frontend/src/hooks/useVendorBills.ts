@@ -83,6 +83,8 @@ export interface WithholdingRate {
 
 export interface BillDetail extends BillRow {
   vendor_tin: string | null;
+  /** The IRN of the supplier's invoice at MoR, kept once a withholding certificate used it. */
+  vendor_invoice_irn?: string | null;
   vendor_vat_number: string | null;
   payment_terms_days: number;
   amount_withholding: string | number;

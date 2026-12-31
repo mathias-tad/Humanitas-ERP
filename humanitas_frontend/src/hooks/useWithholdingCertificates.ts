@@ -64,6 +64,10 @@ export interface CertDetail extends CertRow {
   created_by: string | null;
   updated_by: string | null;
   updated_at: string;
+  /** What MoR returned for the supplier's invoice, when it was checked there. */
+  mor_invoice?: MorVendorInvoice | null;
+  invoice_verified_at?: string | null;
+  invoice_document_number?: string | null;
   bill: {
     id: string;
     name: string;
@@ -74,7 +78,8 @@ export interface CertDetail extends CertRow {
 }
 
 export interface CertInput {
-  vendor_bill_id: string;
+  /** Optional when e-invoicing is on: the bill is found from the IRN at MoR. */
+  vendor_bill_id?: string;
   invoice_irn: string;
   bill_payment_id?: string;
   withhold_type?: string;
@@ -85,6 +90,23 @@ export interface CertInput {
   manual_receipt_number?: string;
   certificate_date?: string;
   notes?: string;
+}
+
+/** The supplier's invoice as MoR holds it (/v1/verify). */
+export interface MorVendorInvoice {
+  registered: boolean; message: string; irn: string | null;
+  document_type: string | null; document_number: string | null; document_date: string | null; transaction_type: string | null;
+  seller: { tin: string | null; vat_number: string | null; legal_name: string | null; sub_tin: string | null; region: string | null; city: string | null; phone: string | null; email: string | null };
+  buyer_tin: string | null; buyer_name: string | null;
+  lines: { line: number; description: string | null; quantity: number; unit_price: number; pre_tax: number; tax: number; total: number; tax_code: string | null }[];
+  total: number; tax: number; excise: number; pre_tax: number; currency: string; exchange_rate: number | null;
+}
+export interface IrnLookup {
+  invoice: MorVendorInvoice;
+  vendor: { id: string; name: string; tin: string | null } | null;
+  bill: { id: string; name: string; state: string; amount_untaxed: string | number; amount_total: string | number } | null;
+  existing: { id: string; certificate_number: string | null } | null;
+  suggested: { withhold_type: string; withhold_rate: number; pre_tax_amount: number; withholding_amount: number; currency: string; exchange_rate: number | null };
 }
 
 export interface CertUpdateInput {
@@ -148,6 +170,11 @@ export function useCreateCert() {
     mutationFn: (input: CertInput) => api.post<CertDetail>('/invoicing/withholding-certificates', input),
     onSuccess: invalidate,
   });
+}
+
+/** Ask MoR for the supplier's invoice by its IRN (checked: issued to this company, not withheld yet). */
+export function useLookupIrn() {
+  return useMutation({ mutationFn: (irn: string) => api.post<IrnLookup>('/invoicing/withholding-certificates/lookup', { irn }) });
 }
 
 export function useUpdateCert() {

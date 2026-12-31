@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 53 | 36 | 17 | 68% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 79 | 52 | 27 | 66% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 81 | 54 | 27 | 67% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1647** | **1095** | **552** | **66%** |
+| **TOTAL** | **1649** | **1097** | **552** | **67%** |
 
 ---
 
@@ -1932,6 +1932,8 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Sales receipts (CRV) for full and partial payments, several per invoice, rejecting overpayment; every CRV references the IRN and stores MoR's RRN; `Telebirr` and `M-Pesa` map to `MOBILE`; `Store Credit` payments stay `not_required` and never raise a MoR receipt.
   - [x] Withholding certificates: one per vendor bill, auto-created on first payment when withholding applies; rate per Proclamation 1395/2025 (3% domestic, goods >= ETB 20,000, services >= ETB 10,000); user can override amount with a note; MoR sending stays manual.
   - [x] Withholding rate selection on vendor bills (web + mobile): pick a rate from active withholding rates, server computes the amount; manual override available; payment response shows certificate-creation warning; tooltip on the Withholding Certificate button uses the bill's rate.
+  - [x] Withholding receipt from the supplier's IRN (web + mobile): enter the IRN printed on the supplier's invoice, "Get from MoR" asks MoR (/v1/verify, through the company's own MoR connection, in the exchange log) and shows the seller, the invoice, its lines and amounts; it is refused when MoR does not have it, when it was issued to another TIN or to a consumer, when it is a credit note, or when the seller has no 10-digit TIN; one certificate per IRN. The base is MoR's pre-tax value (never more), the rate the default withholding rate; the vendor and the posted bill are found (by the IRN or the vendor's reference = MoR's document number) and linked, and the bill keeps the IRN. "Create and send to MoR" registers the withholding receipt (/v1/receipt/withholding) in one step. From a vendor bill the IRN must be from the bill's vendor. Without e-invoicing a certificate is still made from a bill.
+  - [x] Withholding in Purchase: the Bills panel of a purchase order shows each bill's withholding certificate and whether it is at MoR, or a Withhold link; Withholding Certificates are in the Purchase menu.
   - [x] Payments on an invoice wait in `ready` until sent to MoR via `send_einvoices` (once the invoice has an IRN), or auto-send for POS when `auto_send_pos` is enabled.
   - [x] Receipts from POS payments: each POS payment its own MoR sales receipt with its real method (cash CASH, card Card, Telebirr and bank transfer Local Bank Transfer with the provider), the invoice's payment mode the largest method; store credit and refunds paid on a credit note never raise a sales receipt.
 - [ ] **Cancellation & Corrections**:

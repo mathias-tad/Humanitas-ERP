@@ -1,4 +1,6 @@
-import { withholdingProblems, withholdingReceiptPayload } from './eims/mor.payload';
+import { readVendorInvoice, withholdingProblems, withholdingReceiptPayload } from './eims/mor.payload';
+import { WithholdingCertificatesController } from './withholding-certificates.controller';
+import { WithholdingCertificatesService } from './withholding-certificates.service';
 
 describe('withholdingReceiptPayload', () => {
   const settings = {
@@ -164,5 +166,75 @@ describe('computeWithholding (Proclamation 1395/2025)', () => {
   it('zero rate gives 0 regardless of amount', () => {
     const lines = [{ pre_tax_value: 100000, product_type: 'storable' }];
     expect(computeWithholding({ rate: 0, goods_threshold: 20000, services_threshold: 10000 }, lines)).toBe(0);
+  });
+});
+
+
+describe('Withholding from the supplier\'s IRN (MoR /v1/verify)', () => {
+  const IRN = 'f'.repeat(64);
+  const verified = (buyer: string | null, type = 'INV') => ({
+    statusCode: 200, message: 'SUCCESS',
+    body: {
+      Irn: IRN, TransactionType: 'B2B', DocumentDetails: { Type: type, DocumentNumber: 'S-1', Date: '29-12-2026T10:00:00' },
+      SellerDetails: { Tin: '0000000002', LegalName: 'Test Supplier PLC', VatNumber: '1000000002' },
+      BuyerDetails: buyer ? { Tin: buyer } : {},
+      ItemList: [
+        { LineNumber: 1, ProductDescription: 'Cement', Quantity: 10, UnitPrice: 600, PreTaxValue: 6000, TaxAmount: 900, TotalLineAmount: 6900 },
+        { LineNumber: 2, ProductDescription: 'Sand', Quantity: 1, UnitPrice: 1000, PreTaxValue: 1000, TaxAmount: 150, TotalLineAmount: 1150 },
+      ],
+      ValueDetails: { TotalValue: 8050, TaxValue: 1050, ExciseValue: 0, InvoiceCurrency: 'ETB', ExchangeRate: 1 },
+    },
+  });
+
+  it('reads the seller, lines and the pre-tax base from MoR\'s answer', () => {
+    const v = readVendorInvoice(verified('0000000001'));
+    expect(v).toMatchObject({ registered: true, irn: IRN, document_type: 'INV', document_number: 'S-1', buyer_tin: '0000000001', total: 8050, tax: 1050, pre_tax: 7000, currency: 'ETB' });
+    expect(v.seller).toMatchObject({ tin: '0000000002', legal_name: 'Test Supplier PLC' });
+    expect(v.lines).toHaveLength(2);
+    // Without lines the base is total less VAT and excise.
+    expect(readVendorInvoice({ statusCode: 200, body: { Irn: IRN, ValueDetails: { TotalValue: 1150, TaxValue: 150 } } }).pre_tax).toBe(1000);
+    expect(readVendorInvoice({ statusCode: 400, message: 'VERIFICATION ERROR', body: { message: 'Invoice is not registered' } }))
+      .toMatchObject({ registered: false, message: 'Invoice is not registered' });
+  });
+
+  const make = (answer: Record<string, any>, dup = false) => {
+    const conn = {
+      query: jest.fn(async (sql: string) => {
+        if (sql.includes('FROM withholding_certificates') && sql.includes('invoice_irn = $1')) return dup ? [{ id: 'w1', certificate_number: 'WHC/2026/00001' }] : [];
+        if (sql.includes('FROM withholding_tax_rates')) return [{ id: 'r1', rate: 3, mor_type: 'TWHT' }];
+        if (sql.includes('FROM users WHERE id')) return [{ company_id: null }];
+        return [];
+      }),
+    };
+    const eims = {
+      ready: jest.fn(async () => ({ s: { seller_tin: '0000000001' }, c: {} })),
+      lookupVendorInvoice: jest.fn(async () => readVendorInvoice(answer)),
+    };
+    const svc = new WithholdingCertificatesService({ getTenantConnectionById: async () => conn } as any, { record: async () => undefined } as any, eims as any);
+    return { svc, eims };
+  };
+  const ctx = { tenantId: 't', user: { sub: 'u1', role: 'owner', permissions: [] } } as any;
+
+  it('suggests the withholding from MoR\'s invoice, through the company\'s MoR connection', async () => {
+    const { svc, eims } = make(verified('0000000001'));
+    const r: any = await svc.lookupIrn(ctx, IRN);
+    expect(eims.lookupVendorInvoice).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ s: { seller_tin: '0000000001' } }), IRN, expect.anything());
+    expect(r.suggested).toMatchObject({ withhold_type: 'TWHT', withhold_rate: 3, pre_tax_amount: 7000, withholding_amount: 210 });
+    expect(r.existing).toBeNull();
+  });
+
+  it('refuses an invoice issued to someone else, to a consumer, a credit note, and a second certificate', async () => {
+    await expect(make(verified('0000000009')).svc.lookupIrn(ctx, IRN)).rejects.toThrow(/issued to TIN 0000000009, not to this company/);
+    await expect(make(verified(null)).svc.lookupIrn(ctx, IRN)).rejects.toThrow(/no buyer TIN/);
+    await expect(make(verified('0000000001', 'CRE')).svc.lookupIrn(ctx, IRN)).rejects.toThrow(/is a CRE/);
+    await expect(make({ statusCode: 400, body: { message: 'Invoice is not registered' } }).svc.lookupIrn(ctx, IRN)).rejects.toThrow(/does not have this invoice/);
+    const { svc } = make(verified('0000000001'), true);
+    expect(((await svc.lookupIrn(ctx, IRN)) as any).existing).toMatchObject({ certificate_number: 'WHC/2026/00001' });
+    await expect(svc.create(ctx, { invoice_irn: IRN } as any)).rejects.toThrow(/already exists for this invoice/);
+  });
+
+  it('declares the fixed routes (rates, for-bill, lookup) before :id, so they are not read as an id', () => {
+    const names = Object.getOwnPropertyNames(WithholdingCertificatesController.prototype);
+    for (const m of ['listRates', 'forBill', 'lookup']) expect(names.indexOf(m)).toBeLessThan(names.indexOf('get'));
   });
 });

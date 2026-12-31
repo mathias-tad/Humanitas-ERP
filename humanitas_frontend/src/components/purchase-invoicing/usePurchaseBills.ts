@@ -14,7 +14,11 @@ export interface OrderBills {
   amount_billed: number;
   amount_to_pay: number;
   has_draft: boolean;
-  bills: Pick<BillRow, 'id' | 'name' | 'state' | 'payment_state' | 'vendor_reference' | 'bill_date' | 'amount_total' | 'amount_residual' | 'match_state' | 'currency'>[];
+  bills: (Pick<BillRow, 'id' | 'name' | 'state' | 'payment_state' | 'vendor_reference' | 'bill_date' | 'amount_total' | 'amount_residual' | 'match_state' | 'currency'> & {
+    amount_withholding?: string | number | null; vendor_invoice_irn?: string | null;
+    /** The bill's withholding certificate (MoR withholding receipt), if any. */
+    withholding_id?: string | null; withholding_number?: string | null; withholding_state?: string | null; withholding_eims_status?: string | null;
+  })[];
   lines: { line_id: string; name: string; quantity: number; qty_received: number; qty_billed: number; to_bill: number; product_type: string | null }[];
 }
 

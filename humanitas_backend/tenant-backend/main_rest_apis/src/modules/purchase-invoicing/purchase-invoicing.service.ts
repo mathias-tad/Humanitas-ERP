@@ -128,8 +128,17 @@ export class PurchaseInvoicingService {
     const control = await this.control(conn, orderId);
     const lines = await this.lines(conn, orderId);
     const bills: Row[] = await conn.query(
-      `SELECT id, name, state, payment_state, vendor_reference, bill_date, due_date, amount_total, amount_residual, match_state, currency
-         FROM vendor_bills WHERE source_model = $1 AND source_id = $2 ORDER BY created_at`,
+      `SELECT b.id, b.name, b.state, b.payment_state, b.vendor_reference, b.bill_date, b.due_date, b.amount_total, b.amount_residual, b.match_state, b.currency,
+              b.amount_withholding, b.vendor_invoice_irn,
+              -- The bill's withholding certificate (the MoR withholding receipt), if any.
+              w.id AS withholding_id, w.certificate_number AS withholding_number, w.state AS withholding_state,
+              w.eims_status AS withholding_eims_status, w.withholding_amount AS withholding_certificate_amount
+         FROM vendor_bills b
+         LEFT JOIN LATERAL (
+           SELECT id, certificate_number, state, eims_status, withholding_amount FROM withholding_certificates
+            WHERE vendor_bill_id = b.id AND state <> 'cancelled' ORDER BY created_at DESC LIMIT 1
+         ) w ON true
+        WHERE b.source_model = $1 AND b.source_id = $2 ORDER BY b.created_at`,
       [PURCHASE_ORDER_SOURCE, orderId],
     );
     const status = billingStatus(order.state, lines as Parameters<typeof billingStatus>[1], control);

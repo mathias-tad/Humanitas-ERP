@@ -51,12 +51,23 @@ export function PurchaseBillsPanel({ orderId }: { orderId: string; state: string
           {d.bills.length > 0 && (
             <ul className="space-y-1.5">
               {d.bills.map((b) => (
-                <li key={b.id} className="flex items-center justify-between gap-2">
+                <li key={b.id} className="flex flex-wrap items-center justify-between gap-2">
                   <Link to={`/invoicing/bills/${b.id}`} className="font-medium text-primary hover:underline">{billTitle(b)}</Link>
                   <span className="text-xs text-muted-foreground">
                     {b.state === 'posted' ? BILL_PAYMENT_LABELS[b.payment_state] : BILL_STATE_LABELS[b.state]} · {money(b.amount_total)}
                     {b.match_state === 'exception' ? ' · differences' : ''}
                   </span>
+                  {b.state !== 'draft' && b.state !== 'cancel' && (b.withholding_id ? (
+                    <Link to={`/invoicing/withholding-certificates/${b.withholding_id}`} className="text-xs text-primary hover:underline"
+                      title="The withholding certificate of this bill">
+                      {b.withholding_number ?? 'Withholding'} · {b.withholding_eims_status === 'registered' ? 'at MoR' : b.withholding_state === 'draft' ? 'draft' : 'not sent'}
+                    </Link>
+                  ) : hasPermission('create_withholding_certificates') && (
+                    <Link to={`/invoicing/withholding-certificates/new?bill_id=${b.id}`} className="text-xs text-primary hover:underline"
+                      title="Withhold income tax on this bill and register the withholding receipt with MoR">
+                      Withhold
+                    </Link>
+                  ))}
                 </li>
               ))}
             </ul>

@@ -8,7 +8,7 @@ import {
 } from '../../common/records/record-scope';
 import { formatNumber } from './invoicing.rules';
 import { EimsService, EimsRefusal } from './eims/eims.service';
-import { withholdingProblems, withholdingReceiptPayload } from './eims/mor.payload';
+import { withholdingProblems, withholdingReceiptPayload, type VendorInvoice } from './eims/mor.payload';
 import { morMessage } from './eims/mor.errors';
 import type {
   CancelCertificateDto, ConfirmCertificateDto, CreateWithholdingCertificateDto,
@@ -128,35 +128,135 @@ export class WithholdingCertificatesService {
 
   // ── Create ────────────────────────────────────────────────────────────────────
 
+  // ── From the supplier's IRN (MoR /v1/verify) ─────────────────────────────────
+
+  /**
+   * What MoR holds for a supplier's invoice IRN, checked for a withholding receipt: registered,
+   * issued to this company's TIN by a 10-digit-TIN seller, an invoice or debit note, and not
+   * withheld already. Also finds the vendor and the posted bill it belongs to, and suggests the
+   * type, rate, base and amount.
+   */
+  async lookupIrn(ctx: CatalogContext, irn: string) {
+    const { conn, scope } = await this.open(ctx);
+    const r = await this.fromMor(ctx, conn, scope, defaultRecordCompany(scope), irn, null, false);
+    if (!r) throw new BadRequestException('E-invoicing is not switched on for this company: MoR cannot be asked. Create the certificate from the vendor bill instead.');
+    return r;
+  }
+
+  private async fromMor(ctx: CatalogContext, conn: Queryable, scope: CompanyScope, company: string | null, rawIrn: string, excludeId: string | null, strict: boolean) {
+    const irn = String(rawIrn ?? '').trim();
+    if (!/^[A-Za-z0-9]{16,100}$/.test(irn)) throw new BadRequestException('Enter the IRN printed on the supplier\'s invoice (letters and digits)');
+    const ready = await this.eims.ready(ctx.tenantId, conn, company);
+    if (!ready) return null;
+    const inv: VendorInvoice = await this.eims.lookupVendorInvoice(conn, ready, irn, { companyId: company, userId: ctx.user?.sub ?? null });
+    if (!inv.registered) throw new BadRequestException(`MoR does not have this invoice: ${inv.message}`);
+    const ours = String(ready.s.seller_tin ?? '');
+    if (!inv.buyer_tin) throw new BadRequestException('At MoR this invoice has no buyer TIN (a sale to a consumer): withholding applies only to invoices issued to your TIN');
+    if (inv.buyer_tin !== ours) throw new BadRequestException(`This invoice was issued to TIN ${inv.buyer_tin}, not to this company (TIN ${ours})`);
+    if (inv.document_type && !['INV', 'DEB'].includes(inv.document_type)) {
+      throw new BadRequestException(`This IRN is a ${inv.document_type}, not an invoice or debit note: nothing is withheld on it`);
+    }
+    if (!inv.seller.tin || !/^[0-9]{10}$/.test(inv.seller.tin)) throw new BadRequestException('The seller has no 10-digit TIN at MoR: withholding is for B2B invoices only');
+    const [dup] = await conn.query(
+      `SELECT id, certificate_number FROM withholding_certificates
+        WHERE invoice_irn = $1 AND state <> 'cancelled' AND company_id IS NOT DISTINCT FROM $2 AND ($3::uuid IS NULL OR id <> $3::uuid) LIMIT 1`,
+      [irn, company, excludeId],
+    );
+    if (dup && strict) throw new BadRequestException(`Withholding certificate ${dup.certificate_number} already exists for this invoice; cancel it first to issue another`);
+    const [vendor] = await conn.query(
+      `SELECT id, name, tin, vat_number FROM contacts WHERE tin = $1 AND (company_id IS NULL OR company_id IS NOT DISTINCT FROM $2)
+        ORDER BY COALESCE(is_vendor, false) DESC, created_at LIMIT 1`,
+      [inv.seller.tin, company],
+    ).catch(() => []);
+    const [bill] = await conn.query(
+      `SELECT id, name, state, vendor_id, vendor_reference, vendor_invoice_irn, amount_untaxed, amount_total, company_id, branch_id
+         FROM vendor_bills
+        WHERE state IN ('posted', 'paid') AND company_id IS NOT DISTINCT FROM $4
+          AND (vendor_invoice_irn = $1 OR ($2::uuid IS NOT NULL AND vendor_id = $2::uuid AND vendor_reference = $3))
+        ORDER BY (vendor_invoice_irn = $1) DESC NULLS LAST, created_at DESC LIMIT 1`,
+      [irn, vendor?.id ?? null, inv.document_number, company],
+    );
+    const rate = await this.lookupDefaultRate(conn, company);
+    return {
+      invoice: inv,
+      vendor: vendor ?? null,
+      bill: bill && isVisible(scope, bill.company_id, bill.branch_id) ? bill : null,
+      existing: dup ? { id: dup.id, certificate_number: dup.certificate_number } : null,
+      suggested: {
+        withhold_type: rate.mor_type, withhold_rate: rate.rate, withholding_rate_id: rate.id,
+        pre_tax_amount: inv.pre_tax, withholding_amount: num(inv.pre_tax * rate.rate / 100),
+        currency: inv.currency, exchange_rate: inv.exchange_rate,
+      },
+    };
+  }
+
+  // ── Create ────────────────────────────────────────────────────────────────────
+
+  /**
+   * From the supplier's IRN (MoR is asked for the invoice when e-invoicing is on; its seller,
+   * amounts and currency are used, and the bill is found), or from a vendor bill.
+   */
   async create(ctx: CatalogContext, dto: CreateWithholdingCertificateDto) {
     const { conn, scope } = await this.open(ctx);
+    const irn = String(dto.invoice_irn ?? '').trim();
 
-    const [bill] = await conn.query(
-      `SELECT b.*, c.name AS vendor_name, c.tin AS vendor_tin, c.vat_number AS vendor_vat_number,
-              c.region AS vendor_region, c.city AS vendor_city
-         FROM vendor_bills b
-         LEFT JOIN contacts c ON c.id = b.vendor_id
-        WHERE b.id = $1`,
-      [dto.vendor_bill_id],
-    );
-    if (!bill || !isVisible(scope, bill.company_id, bill.branch_id)) {
-      throw new NotFoundException('That vendor bill was not found');
+    let bill: Row | undefined;
+    if (dto.vendor_bill_id) {
+      [bill] = await conn.query(
+        `SELECT b.*, c.name AS vendor_name, c.tin AS vendor_tin, c.vat_number AS vendor_vat_number,
+                c.region AS vendor_region, c.city AS vendor_city
+           FROM vendor_bills b
+           LEFT JOIN contacts c ON c.id = b.vendor_id
+          WHERE b.id = $1`,
+        [dto.vendor_bill_id],
+      );
+      if (!bill || !isVisible(scope, bill.company_id, bill.branch_id)) {
+        throw new NotFoundException('That vendor bill was not found');
+      }
+      if (bill.state !== 'posted' && bill.state !== 'paid') {
+        throw new BadRequestException('Only a posted or paid vendor bill can have a withholding certificate');
+      }
     }
-    if (bill.state !== 'posted' && bill.state !== 'paid') {
-      throw new BadRequestException('Only a posted or paid vendor bill can have a withholding certificate');
+    const company = bill?.company_id ?? defaultRecordCompany(scope);
+    const mor = await this.fromMor(ctx, conn, scope, company, irn, null, true);
+    if (!mor) {
+      // E-invoicing off: MoR cannot be asked, so the certificate comes from a vendor bill.
+      if (!bill) throw new BadRequestException('E-invoicing is not switched on for this company: create the certificate from the vendor bill');
+      if (!irn) throw new BadRequestException('The seller\'s MoR invoice IRN is required');
+      const [dup] = await conn.query(
+        `SELECT certificate_number FROM withholding_certificates WHERE invoice_irn = $1 AND state <> 'cancelled' AND company_id IS NOT DISTINCT FROM $2 LIMIT 1`,
+        [irn, company],
+      );
+      if (dup) throw new BadRequestException(`Withholding certificate ${dup.certificate_number} already exists for this invoice; cancel it first to issue another`);
+    } else {
+      if (bill && bill.vendor_tin && mor.invoice.seller.tin !== String(bill.vendor_tin)) {
+        throw new BadRequestException(`This IRN is an invoice from TIN ${mor.invoice.seller.tin}, but the bill's vendor has TIN ${bill.vendor_tin}`);
+      }
+      if (!bill && mor.bill) {
+        [bill] = await conn.query(
+          `SELECT b.*, c.name AS vendor_name, c.tin AS vendor_tin, c.vat_number AS vendor_vat_number, c.region AS vendor_region, c.city AS vendor_city
+             FROM vendor_bills b LEFT JOIN contacts c ON c.id = b.vendor_id WHERE b.id = $1`,
+          [mor.bill.id],
+        );
+      }
     }
-    if (!bill.vendor_tin || !/^[0-9]{10}$/.test(String(bill.vendor_tin))) {
+    const seller = mor?.invoice.seller;
+    const vendorTin = seller?.tin ?? bill?.vendor_tin ?? null;
+    if (!vendorTin || !/^[0-9]{10}$/.test(String(vendorTin))) {
       throw new BadRequestException('The vendor must have a 10-digit TIN for withholding (B2B only)');
     }
 
-    const preTax = dto.pre_tax_amount ?? num(Number(bill.amount_untaxed ?? bill.amount_total ?? 0));
+    const preTax = dto.pre_tax_amount ?? mor?.invoice.pre_tax ?? num(Number(bill?.amount_untaxed ?? bill?.amount_total ?? 0));
+    if (mor && preTax > mor.invoice.pre_tax + 0.005) {
+      throw new BadRequestException(`The withholding base cannot be more than the invoice's pre-tax value at MoR (${mor.invoice.pre_tax.toFixed(2)})`);
+    }
 
     // Look up the applicable withholding rate from tenant settings (Proclamation 1395/2025).
     let resolvedRate = dto.withhold_rate;
     let resolvedType = dto.withhold_type;
     let resolvedRateId: string | null = null;
     if (resolvedRate === undefined || resolvedType === undefined) {
-      const defaults = await this.lookupDefaultRate(conn, bill.company_id);
+      const defaults = await this.lookupDefaultRate(conn, company);
       resolvedRate = resolvedRate ?? defaults.rate;
       resolvedType = resolvedType ?? defaults.mor_type;
       resolvedRateId = defaults.id;
@@ -165,10 +265,10 @@ export class WithholdingCertificatesService {
     const withholding = dto.withholding_amount ?? num(preTax * resolvedRate / 100);
 
     const actor = ctx.user?.sub ?? null;
-    const company = defaultRecordCompany(scope) ?? bill.company_id;
-    const branch = defaultRecordBranch(scope) ?? bill.branch_id;
+    const branch = bill?.branch_id ?? defaultRecordBranch(scope);
     const certDate = dto.certificate_date || today();
     const certNumber = await this.nextNumber(conn, company, certDate);
+    const vendorName = seller?.legal_name ?? bill?.vendor_name ?? mor?.vendor?.name ?? null;
 
     const [cert] = await conn.query(
       `INSERT INTO withholding_certificates
@@ -177,22 +277,30 @@ export class WithholdingCertificatesService {
          invoice_irn, withhold_type, withhold_rate, pre_tax_amount, withholding_amount,
          withholding_rate_id,
          currency, reason, manual_receipt_number, certificate_date, notes,
-         company_id, branch_id, created_by, updated_by)
+         company_id, branch_id, created_by, updated_by,
+         exchange_rate, mor_invoice, invoice_verified_at, invoice_document_number, invoice_document_date, invoice_total)
        VALUES ($1, $2, $3, $4,  $5, $6, $7, $8, $9,  $10, $11, $12, $13, $14,
-               $15, $16, $17, $18, $19, $20,  $21, $22, $23, $23)
+               $15, $16, $17, $18, $19, $20,  $21, $22, $23, $23,
+               $24, $25, CASE WHEN $25::jsonb IS NULL THEN NULL ELSE now() END, $26, $27, $28)
        RETURNING *`,
       [
-        certNumber, dto.vendor_bill_id, dto.bill_payment_id ?? null, bill.vendor_id,
-        bill.vendor_name, bill.vendor_tin, bill.vendor_vat_number, bill.vendor_region, bill.vendor_city,
-        dto.invoice_irn, resolvedType, resolvedRate, preTax, withholding,
+        certNumber, bill?.id ?? null, dto.bill_payment_id ?? null, bill?.vendor_id ?? mor?.vendor?.id ?? null,
+        vendorName, vendorTin, seller?.vat_number ?? bill?.vendor_vat_number ?? null, seller?.region ?? bill?.vendor_region ?? null, seller?.city ?? bill?.vendor_city ?? null,
+        irn, resolvedType, resolvedRate, preTax, withholding,
         resolvedRateId,
-        'ETB', dto.reason ?? 'Income tax withholding on vendor payment', dto.manual_receipt_number ?? null,
+        mor?.invoice.currency ?? bill?.currency ?? 'ETB', dto.reason ?? 'Income tax withholding on vendor payment', dto.manual_receipt_number ?? null,
         certDate, dto.notes ?? null,
         company, branch, actor,
+        mor?.invoice.exchange_rate ?? Number(bill?.exchange_rate ?? 1) ?? 1,
+        mor ? JSON.stringify(mor.invoice) : null, mor?.invoice.document_number ?? null, mor?.invoice.document_date ?? null, mor?.invoice.total ?? null,
       ],
     );
+    // The bill keeps the supplier's IRN, so the next certificate and MoR checks find it.
+    if (bill && !bill.vendor_invoice_irn) {
+      await conn.query(`UPDATE vendor_bills SET vendor_invoice_irn = $1 WHERE id = $2 AND vendor_invoice_irn IS NULL`, [irn, bill.id]).catch(() => undefined);
+    }
 
-    this.record(ctx, cert.id, 'created', `Created withholding certificate ${certNumber} for ${bill.vendor_name}`);
+    this.record(ctx, cert.id, 'created', `Created withholding certificate ${certNumber} for ${vendorName ?? vendorTin}${mor ? ' (invoice checked at MoR)' : ''}`);
     return cert;
   }
 
@@ -205,6 +313,22 @@ export class WithholdingCertificatesService {
 
     const fields: Row = {};
     if (dto.invoice_irn !== undefined) fields.invoice_irn = blank(dto.invoice_irn);
+    if (fields.invoice_irn && fields.invoice_irn !== cert.invoice_irn) {
+      // Another IRN: MoR is asked again (when e-invoicing is on), and the vendor must stay the same.
+      const mor = await this.fromMor(ctx, conn, scope, cert.company_id ?? null, String(fields.invoice_irn), id, true);
+      if (mor) {
+        if (cert.vendor_tin && mor.invoice.seller.tin !== cert.vendor_tin) {
+          throw new BadRequestException(`This IRN is an invoice from TIN ${mor.invoice.seller.tin}, not from this certificate's vendor (TIN ${cert.vendor_tin})`);
+        }
+        fields.mor_invoice = JSON.stringify(mor.invoice);
+        fields.invoice_verified_at = new Date();
+        fields.invoice_document_number = mor.invoice.document_number;
+        fields.invoice_document_date = mor.invoice.document_date;
+        fields.invoice_total = mor.invoice.total;
+        fields.currency = mor.invoice.currency;
+        if (mor.invoice.exchange_rate) fields.exchange_rate = mor.invoice.exchange_rate;
+      }
+    }
     if (dto.withhold_type !== undefined) fields.withhold_type = dto.withhold_type;
     if (dto.withhold_rate !== undefined) fields.withhold_rate = dto.withhold_rate;
     if (dto.pre_tax_amount !== undefined) fields.pre_tax_amount = dto.pre_tax_amount;

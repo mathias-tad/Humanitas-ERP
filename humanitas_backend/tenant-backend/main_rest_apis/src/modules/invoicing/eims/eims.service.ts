@@ -10,7 +10,7 @@ import { EimsSecrets } from './eims.secrets';
 import { MorClient, MorRefusedError, MorUnreachableError, type MorConnection } from './mor.client';
 import { morMessage } from './mor.errors';
 import {
-  bulkCancelPayload, cancelPayload, readAnswer, readBulkCancel, readVerify, receiptPayload, registerPayload, registerProblems, verifyPayload,
+  bulkCancelPayload, cancelPayload, readAnswer, readBulkCancel, readVendorInvoice, readVerify, type VendorInvoice, receiptPayload, registerPayload, registerProblems, verifyPayload,
   type VerifyResult,
 } from './mor.payload';
 import type { EimsLogQueryDto, UpdateEimsSettingsDto } from './eims.dto';
@@ -1273,6 +1273,27 @@ export class EimsService {
       const msg = e instanceof MorRefusedError ? morMessage(String(e.body?.code ?? ''), e.body?.status, e.message) : (e as Error).message;
       await this.audit(conn, { ...base, success: false, message: msg });
       throw new BadRequestException(`${msg}. Nothing was cancelled; try again when MoR answers.`);
+    }
+  }
+
+  /**
+   * A supplier's invoice issued to this company, as MoR holds it (/v1/verify), for a withholding
+   * receipt. Goes through the company's own MoR connection; every call is in the exchange log.
+   */
+  async lookupVendorInvoice(conn: Queryable, ready: Ready, irn: string, meta: { companyId: string | null; userId: string | null }): Promise<VendorInvoice> {
+    const payload = verifyPayload(irn);
+    const base = { action: 'verify_vendor', endpoint: '/v1/verify', invoice_id: null, company_id: meta.companyId, request: payload, user_id: meta.userId };
+    try {
+      const res = await this.mor.post(ready.c, '/v1/verify', payload);
+      const v = readVendorInvoice(res.body);
+      await this.audit(conn, { ...base, http_status: res.httpStatus, mor_status: res.body?.statusCode != null ? String(res.body.statusCode) : null, mor_code: null,
+        success: v.registered, message: v.registered ? `Supplier invoice ${v.document_number ?? ''} from ${v.seller.legal_name ?? v.seller.tin ?? '?'}` : v.message,
+        response: res.body, duration_ms: res.durationMs });
+      return v;
+    } catch (e) {
+      const msg = e instanceof MorRefusedError ? morMessage(String(e.body?.code ?? ''), e.body?.status, e.message) : (e as Error).message;
+      await this.audit(conn, { ...base, success: false, message: msg });
+      throw new BadRequestException(`${msg}. MoR could not be asked; try again later.`);
     }
   }
 

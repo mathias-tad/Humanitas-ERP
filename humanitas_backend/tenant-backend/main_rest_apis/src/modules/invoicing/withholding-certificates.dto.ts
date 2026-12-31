@@ -2,8 +2,9 @@ import { Type } from 'class-transformer';
 import { IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 
 export class CreateWithholdingCertificateDto {
-  @IsUUID()
-  vendor_bill_id!: string;
+  /** Optional when e-invoicing is on: the bill is found from the supplier's IRN at MoR. */
+  @IsOptional() @IsUUID()
+  vendor_bill_id?: string;
 
   /** The seller's MoR-registered invoice IRN — required for the MoR withholding receipt. */
   @IsString() @MaxLength(100)
@@ -97,4 +98,10 @@ export class ConfirmCertificateDto {
 export class CancelCertificateDto {
   @IsString() @MaxLength(500)
   reason!: string;
+}
+
+export class LookupWithholdingIrnDto {
+  /** The IRN printed on the supplier's invoice. */
+  @IsString() @MaxLength(100)
+  irn!: string;
 }
