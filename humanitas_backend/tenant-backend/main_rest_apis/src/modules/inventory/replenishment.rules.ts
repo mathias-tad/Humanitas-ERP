@@ -78,7 +78,7 @@ export function arrivalDate(today: string, leadDays: number): string {
 
 /** One transfer per destination warehouse, route and supplier (or source warehouse): the grouping key. */
 export function orderGroup(r: { warehouse_id: string | null; route?: string | null; vendor_name?: string | null; vendor_contact_id?: string | null; source_warehouse_id?: string | null }): string {
-  const route = r.route === 'resupply' ? 'resupply' : 'buy';
+  const route = r.route === 'resupply' ? 'resupply' : (r.route ?? 'buy');
   const from = route === 'resupply' ? `wh:${r.source_warehouse_id ?? ''}` : `v:${r.vendor_contact_id ?? (r.vendor_name ?? '').trim().toLowerCase()}`;
   return `${r.warehouse_id ?? ''}|${route}|${from}`;
 }

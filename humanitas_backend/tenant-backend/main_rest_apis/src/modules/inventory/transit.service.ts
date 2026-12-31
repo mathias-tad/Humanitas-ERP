@@ -61,7 +61,7 @@ export class TransitService extends InventoryBase {
          LEFT JOIN products p ON p.id = m.product_id
          LEFT JOIN LATERAL (
            SELECT unit_cost FROM inventory_quants qq
-            WHERE qq.product_id = m.product_id AND qq.location_id = m.from_location_id AND qq.lot_id IS NOT DISTINCT FROM m.lot_id
+            WHERE qq.product_id = m.product_id AND qq.location_id = m.from_location_id AND qq.lot_id IS NOT DISTINCT FROM m.lot_id AND qq.owner_id IS NULL
             LIMIT 1
          ) q ON true
         WHERE ${tw.join(' AND ')}

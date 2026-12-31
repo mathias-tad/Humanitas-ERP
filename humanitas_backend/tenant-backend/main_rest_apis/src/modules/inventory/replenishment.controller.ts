@@ -73,6 +73,15 @@ export class InventoryReplenishmentController {
     return hideRuleMoney(req, await this.replenishment.list(catalogContext(req), q));
   }
 
+  @Get('reorder-list.csv')
+  @RequirePermissions(R.export)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="reorder-list.csv"')
+  reorderListCsv(@Request() req: AuthenticatedRequest, @Query('warehouse_id') warehouseId?: string) {
+    if (warehouseId && !UUID.test(warehouseId)) throw new BadRequestException('warehouse_id must be a UUID');
+    return this.replenishment.reorderListCsv(catalogContext(req), warehouseId || undefined);
+  }
+
   @Get('export.csv')
   @RequirePermissions(R.export)
   @Header('Content-Type', 'text/csv; charset=utf-8')

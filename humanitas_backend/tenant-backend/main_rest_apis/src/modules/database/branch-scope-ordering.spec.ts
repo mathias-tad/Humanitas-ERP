@@ -98,6 +98,9 @@ const SCOPE_MIGRATIONS = [
   // Humanitas-ERP only (VoIP & Contact Center).
   '20270102000101_voip_scope.sql',
   '20270104000700_voip_v2_scope.sql',
+  '20270104000960_call_v2_scope.sql',
+  // Humanitas-ERP only (Inventory: stock routes and consignment consumptions).
+  '20270113000002_inventory_stock_routes_scope.sql',
 ];
 
 /** The hierarchy itself, the migration log and the access table that defines branch access. */

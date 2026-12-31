@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../providers/overview_providers.dart';
+import 'consignment_screen.dart';
 import 'lots_screen.dart';
 import 'replenishment_screen.dart';
 import 'scrap_screen.dart';
+import 'stock_routes_screen.dart';
 import 'stocktakes_screen.dart';
 
 /// The warehouse at a glance (Home -> Quick Actions -> Warehouse): what each operation has to
@@ -70,6 +72,20 @@ class InventoryOverviewScreen extends ConsumerWidget {
                   title: '${o.counting + o.toApprove} stocktakes open',
                   subtitle: '${o.counting} counting · ${o.toApprove} to approve',
                   onTap: () => open(const StocktakesScreen()),
+                ),
+              if (auth.hasPermission('view_stock_routes'))
+                _Tile(
+                  icon: Icons.alt_route,
+                  title: 'Stock Routes',
+                  subtitle: 'Buy, MTO, dropship, consignment',
+                  onTap: () => open(const StockRoutesScreen()),
+                ),
+              if (auth.hasPermission('view_consignment_stock'))
+                _Tile(
+                  icon: Icons.handshake_outlined,
+                  title: 'Consignment Stock',
+                  subtitle: 'Vendor-owned stock in your warehouses',
+                  onTap: () => open(const ConsignmentScreen()),
                 ),
               if (auth.hasPermission('view_scrap'))
                 _Tile(

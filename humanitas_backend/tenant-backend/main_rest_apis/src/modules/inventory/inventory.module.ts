@@ -36,6 +36,8 @@ import { InventoryRoutesService } from './routes.service';
 import { InventoryPackagesService } from './packages.service';
 import { InventoryPackagesController, InventoryTransferPackagesController } from './packages.controller';
 import { InventoryOperationsController, InventoryPutawayController, InventoryRoutesController } from './routes.controller';
+import { StockRoutesService } from './stock-routes.service';
+import { InventoryStockRoutesController, InventoryConsignmentController } from './stock-routes.controller';
 import { InventoryLotsController, InventoryTrackingController, InventoryTransferLotsController } from './lots.controller';
 import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import { registerInventoryHooks } from './inventory.hooks';
@@ -57,9 +59,10 @@ import { InventoryDeliveryProofsController } from './proofs.controller';
     InventoryReportsController, InventoryRoutesController, InventoryPutawayController, InventoryOperationsController,
     InventoryPackagesController, InventoryTransferPackagesController, InventoryTransitController, InventoryForecastController, InventoryBatchesController, InventoryStockRequestsController,
     InventoryDeliveryProofsController,
+    InventoryStockRoutesController, InventoryConsignmentController,
   ],
   providers: [WarehousesService, StockService, TransfersService, StocktakesService, LotsService, ReplenishmentService, ScrapService, InventorySettingsService,
-    InventoryOverviewService, InventoryReportsService, InventoryRoutesService, InventoryPackagesService, TransitService, ForecastService, BatchesService, StockRequestsService, DeliveryProofsService, ValuationClient],
+    InventoryOverviewService, InventoryReportsService, InventoryRoutesService, InventoryPackagesService, TransitService, ForecastService, BatchesService, StockRequestsService, DeliveryProofsService, ValuationClient, StockRoutesService],
   exports: [WarehousesService, StockService, TransfersService, StocktakesService, LotsService, ReplenishmentService, ScrapService],
 })
 export class InventoryModule implements OnModuleInit {

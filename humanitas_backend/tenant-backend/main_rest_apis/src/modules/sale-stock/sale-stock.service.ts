@@ -3,7 +3,7 @@ import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import type { Queryable } from '../../common/records/record-scope';
-import type { HookConnection } from '../../common/modules/module-hooks.service';
+import { ModuleHooksService, type HookConnection } from '../../common/modules/module-hooks.service';
 import { TransfersService } from '../inventory/transfers.service';
 import { ScrapService } from '../inventory/scrap.service';
 import { SalesOrdersService } from '../sales/sales.service';
@@ -40,6 +40,7 @@ export class SaleStockService {
     private readonly timeline: ActivityTimelineService,
     private readonly transfers: TransfersService,
     private readonly orders: SalesOrdersService,
+    private readonly hooks: ModuleHooksService,
     @Optional() private readonly invoicing?: SalesInvoicingService,
     @Optional() private readonly scrap?: ScrapService,
   ) {}
@@ -104,7 +105,7 @@ export class SaleStockService {
     const free: Row[] = await conn.query(
       `SELECT loc.warehouse_id, q.product_id, COALESCE(sum(q.quantity - q.reserved_quantity), 0) AS free
          FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-        WHERE loc.usage = 'internal' AND NOT COALESCE(loc.is_staging, false) AND loc.warehouse_id = ANY($1::uuid[]) AND q.product_id = ANY($2::uuid[])
+        WHERE loc.usage = 'internal' AND NOT COALESCE(loc.is_staging, false) AND loc.warehouse_id = ANY($1::uuid[]) AND q.product_id = ANY($2::uuid[]) AND q.owner_id IS NULL
         GROUP BY loc.warehouse_id, q.product_id`,
       [warehouses.map((w) => w.id), [...new Set(needs.map((n) => n.product_id))]],
     );
@@ -117,8 +118,8 @@ export class SaleStockService {
   }
 
   /** Create a delivery for what is still to go out. Returns null when nothing ships or there is no warehouse. */
-  async deliver(ctx: CatalogContext, conn: HookConnection, order: Row, opts: { warehouseId?: string | null; backorder?: boolean } = {}) {
-    const moves = remainingMoves(await this.goodsLines(conn, order.id));
+  async deliver(ctx: CatalogContext, conn: HookConnection, order: Row, opts: { warehouseId?: string | null; backorder?: boolean; moves?: { product_id: string; quantity: number }[] } = {}) {
+    const moves = opts.moves ?? remainingMoves(await this.goodsLines(conn, order.id));
     if (!moves.length) return null;
     const wh = opts.warehouseId ? { id: opts.warehouseId } : await this.allocate(conn, order.company_id ?? null, order.branch_id ?? null, moves);
     if (!wh) {
@@ -159,7 +160,16 @@ export class SaleStockService {
 
   async onConfirmed(ctx: CatalogContext, conn: HookConnection, order: Row) {
     if ((await this.links(conn, order.id)).some((l) => isOpenTransfer(l.state))) return;
-    await this.deliver(ctx, conn, order);
+    const routed = await this.routedLines(conn, order.id);
+    const mtoLines = routed.filter((r) => r.route_type === 'make_to_order');
+    const dropLines = routed.filter((r) => r.route_type === 'dropship');
+    if (mtoLines.length) await this.procureMtoLines(ctx, conn, order, mtoLines);
+    if (dropLines.length) await this.dropshipTransfers(ctx, conn, order, dropLines);
+    const specialIds = new Set([...mtoLines.map((l) => l.line_id), ...dropLines.map((l) => l.line_id)]);
+    const standardMoves = routed
+      .filter((r) => !specialIds.has(r.line_id) && r.quantity > 0)
+      .map((r) => ({ product_id: r.product_id, quantity: r.quantity }));
+    if (standardMoves.length) await this.deliver(ctx, conn, order, { moves: standardMoves });
   }
 
   /** A delivery or a return of an order is done: delivered quantities, then a backorder for the rest. */
@@ -191,7 +201,8 @@ export class SaleStockService {
          JOIN inventory_transfers t ON t.id = d.transfer_id
          JOIN inventory_moves m ON m.transfer_id = t.id AND m.state = 'done'
         WHERE d.sale_order_id = $1
-          AND (t.transfer_type = 'return_in' OR (t.transfer_type = 'delivery' AND (t.step IS NULL OR t.step = 'ship')))
+          AND (t.transfer_type = 'return_in' OR t.transfer_type = 'dropship'
+               OR (t.transfer_type = 'delivery' AND (t.step IS NULL OR t.step = 'ship')))
         GROUP BY m.product_id`,
       [orderId],
     );
@@ -204,15 +215,22 @@ export class SaleStockService {
     });
     const [order] = await conn.query(`SELECT * FROM sales_orders WHERE id = $1`, [orderId]);
     if (!order) return;
-    const [t] = await conn.query(`SELECT name, transfer_type FROM inventory_transfers WHERE id = $1`, [transferId]);
-    await this.note(ctx, orderId, `${t?.transfer_type === 'return_in' ? 'Return' : 'Delivery'} ${t?.name ?? ''} done; delivered quantities updated`, { transfer_id: transferId });
+    const [t] = await conn.query(`SELECT name, transfer_type, reason FROM inventory_transfers WHERE id = $1`, [transferId]);
+    const tType = String(t?.transfer_type ?? '');
+    const label = tType === 'return_in' ? 'Return' : tType === 'dropship' ? 'Dropship' : tType === 'receipt' ? 'MTO receipt' : 'Delivery';
+    await this.note(ctx, orderId, `${label} ${t?.name ?? ''} done; delivered quantities updated`, { transfer_id: transferId });
+    // MTO receipt arrived: create the delivery for the goods that just landed.
+    if (tType === 'receipt' && String(t?.reason ?? '') === 'Make to order' && ['sale', 'done'].includes(order.state)) {
+      const openDel = (await this.links(conn, orderId)).some((l) => isOpenTransfer(l.state) && l.transfer_type === 'delivery');
+      if (!openDel) await this.deliver(ctx, conn, order);
+    }
     // Part left behind and nothing else on its way: a backorder for the rest (cancel it to close the order short).
     const open = (await this.links(conn, orderId)).some((l) => isOpenTransfer(l.state));
-    if (!open && ['sale', 'done'].includes(order.state) && t?.transfer_type === 'delivery') {
+    if (!open && ['sale', 'done'].includes(order.state) && (tType === 'delivery' || tType === 'dropship')) {
       await this.deliver(ctx, conn, order, { backorder: true });
     }
     // Invoice on shipment when Sales Settings ask for it (featureslist §4).
-    if (t?.transfer_type === 'delivery' && this.invoicing) {
+    if ((tType === 'delivery' || tType === 'dropship') && this.invoicing) {
       const settings = await this.orders.settingsFor(conn, order.company_id ?? null);
       const mode = String(settings.invoice_on_delivery ?? 'off');
       if (mode === 'draft' || mode === 'post') {
@@ -253,6 +271,104 @@ export class SaleStockService {
     }
   }
 
+  // ── Stock route helpers (MTO / Dropship) ───────────────────────────────────────
+
+  private async routedLines(conn: Queryable, orderId: string): Promise<{ line_id: string; product_id: string; quantity: number; route_type: string | null; route_vendor_id: string | null; route_vendor_name: string | null }[]> {
+    const rows: Row[] = await conn.query(
+      `SELECT l.id AS line_id, l.product_id, l.quantity, l.qty_delivered, sr.route_type, sr.vendor_contact_id AS route_vendor_id, sr.vendor_name AS route_vendor_name
+         FROM sales_order_lines l
+         JOIN products p ON p.id = l.product_id
+         LEFT JOIN inventory_stock_routes sr ON sr.product_id = l.product_id AND sr.is_active AND sr.route_type IN ('make_to_order', 'dropship')
+        WHERE l.order_id = $1 AND l.display_type IS NULL AND COALESCE(p.product_type, 'goods') <> 'service'
+        ORDER BY l.sequence, l.created_at`,
+      [orderId],
+    );
+    return rows.map((r) => ({
+      line_id: String(r.line_id), product_id: String(r.product_id), quantity: Math.max(0, Number(r.quantity) - Number(r.qty_delivered)),
+      route_type: r.route_type ? String(r.route_type) : null, route_vendor_id: r.route_vendor_id ? String(r.route_vendor_id) : null,
+      route_vendor_name: r.route_vendor_name ? String(r.route_vendor_name) : null,
+    }));
+  }
+
+  private async procureMtoLines(
+    ctx: CatalogContext, conn: HookConnection, order: Row,
+    lines: { line_id: string; product_id: string; quantity: number; route_vendor_id: string | null; route_vendor_name: string | null }[],
+  ) {
+    const hasManufacturing = this.hooks.handlers('sale.mto_line').includes('manufacturing');
+    for (const line of lines) {
+      if (line.quantity <= 0) continue;
+      if (hasManufacturing) {
+        const [p] = await conn.query(`SELECT name FROM products WHERE id = $1`, [line.product_id]);
+        await this.hooks.notify('sale.mto_line', {
+          tenantId: ctx.tenantId, ctx, conn,
+          order: { id: order.id, name: order.name, customer_id: order.customer_id, customer_name: order.customer_name, company_id: order.company_id ?? null, branch_id: order.branch_id ?? null },
+          line: { id: line.line_id, product_id: line.product_id, product_name: p?.name ?? '', quantity: line.quantity },
+          route: { vendor_contact_id: line.route_vendor_id, vendor_name: line.route_vendor_name },
+        });
+        await this.note(ctx, order.id, `Manufacturing order requested for ${p?.name ?? line.product_id} (MTO, qty ${line.quantity})`);
+        continue;
+      }
+      await this.createMtoReceipt(ctx, conn, order, line);
+    }
+  }
+
+  private async createMtoReceipt(
+    ctx: CatalogContext, conn: HookConnection, order: Row,
+    line: { product_id: string; quantity: number; route_vendor_id: string | null; route_vendor_name: string | null },
+  ) {
+    const wh = await this.warehouseFor(conn, order.company_id ?? null, order.branch_id ?? null);
+    if (!wh) {
+      await this.note(ctx, order.id, `No warehouse for MTO receipt; add a warehouse in Inventory`);
+      return;
+    }
+    const receipt = await this.transfers.create(ctx, {
+      transfer_type: 'receipt',
+      origin: `MTO: ${order.name}`,
+      partner_contact_id: line.route_vendor_id,
+      partner_name: line.route_vendor_name,
+      to_warehouse_id: wh.id,
+      scheduled_date: order.commitment_date ? dayText(order.commitment_date) : undefined,
+      reason: 'Make to order',
+      company_id: order.company_id ?? undefined,
+      branch_id: order.branch_id ?? undefined,
+      moves: [{ product_id: line.product_id, quantity: line.quantity }],
+    } as never) as Row;
+    await conn.query(
+      `INSERT INTO sale_order_deliveries (sale_order_id, transfer_id, is_backorder, company_id, branch_id, created_by) VALUES ($1, $2, false, $3, $4, $5)`,
+      [order.id, receipt.id, order.company_id ?? null, order.branch_id ?? null, ctx.user?.sub ?? null],
+    );
+    await this.note(ctx, order.id, `MTO receipt ${receipt.name} created from ${line.route_vendor_name ?? 'vendor'}`,
+      { transfer_id: receipt.id });
+  }
+
+  private async dropshipTransfers(ctx: CatalogContext, conn: HookConnection, order: Row, lines: { product_id: string; quantity: number; route_vendor_id: string | null; route_vendor_name: string | null }[]) {
+    const byVendor = new Map<string, typeof lines>();
+    for (const l of lines) {
+      const key = l.route_vendor_id ?? '__no_vendor__';
+      byVendor.set(key, [...(byVendor.get(key) ?? []), l]);
+    }
+    for (const group of byVendor.values()) {
+      const first = group[0];
+      const dropship = await this.transfers.create(ctx, {
+        transfer_type: 'dropship',
+        origin: `Dropship: ${order.name}`,
+        partner_contact_id: order.customer_id ?? null,
+        partner_name: order.customer_name ?? null,
+        reason: `Dropship from ${first.route_vendor_name ?? 'vendor'} to ${order.customer_name ?? 'customer'}`,
+        scheduled_date: order.commitment_date ? dayText(order.commitment_date) : undefined,
+        company_id: order.company_id ?? undefined,
+        branch_id: order.branch_id ?? undefined,
+        moves: group.filter((l) => l.quantity > 0).map((l) => ({ product_id: l.product_id, quantity: l.quantity })),
+      } as never) as Row;
+      await conn.query(
+        `INSERT INTO sale_order_deliveries (sale_order_id, transfer_id, is_backorder, company_id, branch_id, created_by) VALUES ($1, $2, false, $3, $4, $5)`,
+        [order.id, dropship.id, order.company_id ?? null, order.branch_id ?? null, ctx.user?.sub ?? null],
+      );
+      await this.note(ctx, order.id, `Dropship ${dropship.name} created: ${first.route_vendor_name ?? 'vendor'} ships ${group.length} product${group.length === 1 ? '' : 's'} directly to ${order.customer_name ?? 'customer'}`,
+        { transfer_id: dropship.id });
+    }
+  }
+
   // ── Endpoints ──────────────────────────────────────────────────────────────────
 
   /** An order's deliveries, how much is delivered, and what the warehouse has of each product. */
@@ -268,7 +384,7 @@ export class SaleStockService {
       `SELECT q.product_id, COALESCE(sum(q.quantity), 0) AS on_hand,
               COALESCE(sum(q.quantity - q.reserved_quantity) FILTER (WHERE NOT COALESCE(loc.is_staging, false)), 0) AS free
          FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-        WHERE loc.usage = 'internal' AND loc.warehouse_id = $1 AND q.product_id = ANY($2::uuid[])
+        WHERE loc.usage = 'internal' AND loc.warehouse_id = $1 AND q.product_id = ANY($2::uuid[]) AND q.owner_id IS NULL
         GROUP BY q.product_id`,
       [wh.id, productIds],
     ) : [];

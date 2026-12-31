@@ -129,6 +129,17 @@ export interface HookEvents {
     payments: { payment_method_id: string; payment_method_name: string; amount: number; type: string }[];
     config: { warehouse_id: string | null };
   };
+  /**
+   * A sales order line needs a make-to-order procurement (Sales-Inventory bridge). Manufacturing
+   * listens and creates a manufacturing order; if nobody handles it, the bridge creates a draft
+   * receipt from the route's vendor instead.
+   */
+  'sale.mto_line': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    order: { id: string; name: string; customer_id: string; customer_name: string; company_id: string | null; branch_id: string | null };
+    line: { id: string; product_id: string; product_name: string; quantity: number };
+    route: { vendor_contact_id: string | null; vendor_name: string | null };
+  };
   /** A manufacturing order was confirmed (Manufacturing). */
   'manufacturing.order.confirmed': { orderId: string; tenantId: string };
   /** Partial production recorded on a manufacturing order (Manufacturing). */

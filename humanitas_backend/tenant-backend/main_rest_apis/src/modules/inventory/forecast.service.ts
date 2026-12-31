@@ -72,7 +72,7 @@ export class ForecastService extends InventoryBase {
               COALESCE(sum(q.reserved_quantity) FILTER (WHERE NOT loc.is_staging), 0) AS held
          FROM inventory_quants q
          JOIN inventory_locations loc ON loc.id = q.location_id
-        WHERE q.product_id = $1 AND loc.usage = 'internal' AND loc.warehouse_id = ANY($2::uuid[])
+        WHERE q.product_id = $1 AND loc.usage = 'internal' AND loc.warehouse_id = ANY($2::uuid[]) AND q.owner_id IS NULL
         GROUP BY loc.warehouse_id`,
       [productId, whIds],
     )) as Row[];

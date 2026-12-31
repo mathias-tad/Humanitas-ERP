@@ -109,6 +109,21 @@ export const PUTAWAY_PERMISSIONS = {
   delete: 'delete_putaway_rules',
 } as const;
 
+/** Stock routes: per-product procurement routes (buy, make-to-order, dropship, consignment). */
+export const STOCK_ROUTE_PERMISSIONS = {
+  view: 'view_stock_routes',
+  create: 'create_stock_routes',
+  edit: 'edit_stock_routes',
+  delete: 'delete_stock_routes',
+} as const;
+
+/** Consignment stock: vendor-owned goods in the warehouse, excluded from valuation until consumed. */
+export const CONSIGNMENT_PERMISSIONS = {
+  view: 'view_consignment_stock',
+  consume: 'consume_consignment_stock',
+  export: 'export_consignment_stock',
+} as const;
+
 /** Packages and pallets: see them, make them, and pack, unpack or move them. */
 export const PACKAGE_PERMISSIONS = {
   view: 'view_packages',
@@ -157,6 +172,8 @@ export const ALL_INVENTORY_PERMISSIONS: string[] = [
   ...values(PACKAGE_PERMISSIONS),
   ...values(BATCH_PERMISSIONS),
   ...values(STOCK_REQUEST_PERMISSIONS),
+  ...values(STOCK_ROUTE_PERMISSIONS),
+  ...values(CONSIGNMENT_PERMISSIONS),
 ];
 
 /** Destructive or stock-moving actions kept for Administrators by default. */
@@ -171,6 +188,7 @@ export const INVENTORY_ADMIN_ONLY_PERMISSIONS: string[] = [
   REPLENISHMENT_PERMISSIONS.delete,
   SCRAP_PERMISSIONS.reverse,
   INVENTORY_SETTINGS_PERMISSIONS.edit,
+  STOCK_ROUTE_PERMISSIONS.delete,
 ];
 
 /** Managers: everything except the admin-only list. They run the warehouse day to day. */
@@ -200,4 +218,6 @@ export const INVENTORY_EMPLOYEE_PERMISSIONS: string[] = [
   STOCK_REQUEST_PERMISSIONS.view,
   STOCK_REQUEST_PERMISSIONS.create,
   STOCK_REQUEST_PERMISSIONS.edit,
+  STOCK_ROUTE_PERMISSIONS.view,
+  CONSIGNMENT_PERMISSIONS.view,
 ];

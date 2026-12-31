@@ -113,7 +113,7 @@ export class InventoryOverviewService extends InventoryBase {
               count(*) FILTER (WHERE l.quality_state = 'recalled')::int AS recalled
          FROM inventory_lots l
         WHERE EXISTS (SELECT 1 FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-                       WHERE q.lot_id = l.id AND q.quantity > 0 AND loc.usage = 'internal' AND ($1::uuid IS NULL OR loc.warehouse_id = $1))${scoped('l', lotp)}`,
+                       WHERE q.lot_id = l.id AND q.quantity > 0 AND loc.usage = 'internal' AND q.owner_id IS NULL AND ($1::uuid IS NULL OR loc.warehouse_id = $1))${scoped('l', lotp)}`,
       lotp,
     );
 
@@ -123,7 +123,7 @@ export class InventoryOverviewService extends InventoryBase {
       `SELECT count(*)::int AS below_min FROM inventory_orderpoints op
          LEFT JOIN LATERAL (
            SELECT COALESCE(sum(q.quantity), 0) AS on_hand FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-            WHERE q.product_id = op.product_id AND loc.usage = 'internal' AND loc.warehouse_id = op.warehouse_id
+            WHERE q.product_id = op.product_id AND loc.usage = 'internal' AND q.owner_id IS NULL AND loc.warehouse_id = op.warehouse_id
          ) st ON true
          LEFT JOIN LATERAL (
            SELECT COALESCE(sum(m.quantity) FILTER (WHERE t.to_warehouse_id = op.warehouse_id), 0) AS incoming,

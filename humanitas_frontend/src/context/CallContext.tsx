@@ -29,12 +29,22 @@ export interface ActiveCall {
   sharing: boolean;
   /** Who is sharing their screen now. */
   remoteSharing: Record<string, boolean>;
+  /** Users with raised hands. */
+  hands: string[];
+  /** Latest ephemeral reaction. */
+  lastReaction: { userId: string; emoji: string; at: number } | null;
+  /** Call locked by host. */
+  locked: boolean;
+  /** Network quality indicator from WebRTC stats. */
+  networkQuality: 'good' | 'fair' | 'poor';
+  /** External guests waiting in lobby for host admission. */
+  lobbyGuests: Array<{ guestId: string; displayName: string }>;
 }
 
 interface CallContextValue {
   incoming: CallInfo | null;
   call: ActiveCall | null;
-  startCall: (conversationId: string, kind: CallKind) => Promise<void>;
+  startCall: (conversationId: string, kind: CallKind, opts?: { sourceModel?: string; sourceId?: string; e2ee?: boolean }) => Promise<void>;
   accept: (withVideo: boolean) => Promise<void>;
   decline: () => void;
   hangUp: () => void;
@@ -42,6 +52,12 @@ interface CallContextValue {
   toggleCamera: () => Promise<void>;
   /** Share the screen (a window or a tab) in place of the camera, and back. */
   toggleShare: () => Promise<void>;
+  raiseHand: () => void;
+  sendReaction: (emoji: string) => void;
+  hostAction: (action: 'mute_all' | 'remove' | 'lock' | 'unlock', targetUserId?: string) => void;
+  admitGuest: (guestId: string, admit: boolean) => void;
+  switchAudioDevice: (deviceId: string) => Promise<void>;
+  switchVideoDevice: (deviceId: string) => Promise<void>;
 }
 
 const CallContext = createContext<CallContextValue | null>(null);
@@ -80,7 +96,10 @@ function ringer() {
 
 async function getMedia(video: boolean): Promise<MediaStream> {
   try {
-    return await navigator.mediaDevices.getUserMedia({ audio: true, video: video ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false });
+    return await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: video ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false,
+    });
   } catch (e) {
     const name = (e as DOMException)?.name;
     throw new Error(name === 'NotAllowedError'
@@ -139,7 +158,23 @@ export function CallProvider({ children }: { children: ReactNode }) {
         return { ...c, remote };
       }),
     });
-    setCall({ info, phase, startedAt: phase === 'active' ? Date.now() : null, local, remote: {}, remoteMedia: {}, muted: false, cameraOn: info.kind === 'video', sharing: false, remoteSharing: {} });
+    setCall({
+      info,
+      phase,
+      startedAt: phase === 'active' ? Date.now() : null,
+      local,
+      remote: {},
+      remoteMedia: {},
+      muted: false,
+      cameraOn: info.kind === 'video',
+      sharing: false,
+      remoteSharing: {},
+      hands: [],
+      lastReaction: null,
+      locked: false,
+      networkQuality: 'good',
+      lobbyGuests: [],
+    });
   }, [iceServers, socket, update]);
 
   useEffect(() => {
@@ -179,6 +214,40 @@ export function CallProvider({ children }: { children: ReactNode }) {
         update((x) => ({ ...x, remoteMedia: { ...x.remoteMedia, [d.userId]: { audio: d.audio, video: d.video } }, remoteSharing: { ...x.remoteSharing, [d.userId]: !!d.screen } }));
       }
     };
+    const onHand = (d: { callId: string; hands: string[] }) => {
+      if (callRef.current?.info.id === d.callId) update((x) => ({ ...x, hands: d.hands ?? [] }));
+    };
+    const onReaction = (d: { callId: string; userId: string; emoji: string }) => {
+      if (callRef.current?.info.id === d.callId) {
+        update((x) => ({ ...x, lastReaction: { userId: d.userId, emoji: d.emoji, at: Date.now() } }));
+      }
+    };
+    const onHostMute = (d: { callId: string }) => {
+      const c = callRef.current;
+      if (!c || c.info.id !== d.callId || !c.local) return;
+      c.local.getAudioTracks().forEach((t) => { t.enabled = false; });
+      update((x) => ({ ...x, muted: true }));
+      socket.emit('call:media', { callId: c.info.id, audio: false, video: c.cameraOn, screen: c.sharing });
+      toast.info('Host muted everyone');
+    };
+    const onLocked = (d: { callId: string; locked: boolean }) => {
+      if (callRef.current?.info.id === d.callId) update((x) => ({ ...x, locked: !!d.locked }));
+    };
+    const onRemoved = (d: { callId: string }) => {
+      if (callRef.current?.info.id === d.callId) {
+        toast.info('You were removed from the call by the host');
+        cleanup();
+      }
+    };
+    const onLobby = (d: { callId: string | null; guestId: string; displayName: string }) => {
+      const c = callRef.current;
+      if (!c) return;
+      if (d.callId && d.callId !== c.info.id) return;
+      update((x) => ({
+        ...x,
+        lobbyGuests: [...x.lobbyGuests.filter((g) => g.guestId !== d.guestId), { guestId: d.guestId, displayName: d.displayName }],
+      }));
+    };
     socket.on('call:incoming', onIncoming);
     socket.on('call:handled', onHandled);
     socket.on('call:joined', onJoined);
@@ -186,6 +255,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
     socket.on('call:left', onLeft);
     socket.on('call:ended', onEnded);
     socket.on('call:media', onMedia);
+    socket.on('call:hand', onHand);
+    socket.on('call:reaction', onReaction);
+    socket.on('call:host_mute', onHostMute);
+    socket.on('call:locked', onLocked);
+    socket.on('call:removed', onRemoved);
+    socket.on('call:lobby', onLobby);
     return () => {
       socket.off('call:incoming', onIncoming);
       socket.off('call:handled', onHandled);
@@ -194,8 +269,25 @@ export function CallProvider({ children }: { children: ReactNode }) {
       socket.off('call:left', onLeft);
       socket.off('call:ended', onEnded);
       socket.off('call:media', onMedia);
+      socket.off('call:hand', onHand);
+      socket.off('call:reaction', onReaction);
+      socket.off('call:host_mute', onHostMute);
+      socket.off('call:locked', onLocked);
+      socket.off('call:removed', onRemoved);
+      socket.off('call:lobby', onLobby);
     };
   }, [socket, me, update, cleanup]);
+
+  // Periodically sample WebRTC RTT for network quality indicator.
+  useEffect(() => {
+    if (!call) return;
+    const t = setInterval(async () => {
+      if (!mesh.current) return;
+      const q = await mesh.current.getNetworkQuality();
+      update((x) => (x.networkQuality === q ? x : { ...x, networkQuality: q }));
+    }, 5000);
+    return () => clearInterval(t);
+  }, [call?.info.id, update]);
 
   // Closing the tab hangs up.
   useEffect(() => {
@@ -204,12 +296,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('pagehide', bye);
   }, [socket]);
 
-  const startCall = useCallback(async (conversationId: string, kind: CallKind) => {
+  const startCall = useCallback(async (conversationId: string, kind: CallKind, opts?: { sourceModel?: string; sourceId?: string; e2ee?: boolean }) => {
     if (!socket?.connected) { toast.error('Not connected to chat; try again in a moment'); return; }
     if (callRef.current) { toast.error(CALL_ERRORS.busy); return; }
     let local: MediaStream;
     try { local = await getMedia(kind === 'video'); } catch (e) { toast.error((e as Error).message); return; }
-    const res: { ok: boolean; error?: string; call?: CallInfo } = await socket.timeout(8000).emitWithAck('call:start', { conversationId, kind }).catch(() => ({ ok: false, error: 'unavailable' }));
+    const res: { ok: boolean; error?: string; call?: CallInfo } = await socket.timeout(8000).emitWithAck('call:start', { conversationId, kind, ...opts }).catch(() => ({ ok: false, error: 'unavailable' }));
     if (!res.ok || !res.call) {
       local.getTracks().forEach((t) => t.stop());
       toast.error(CALL_ERRORS[res.error ?? ''] ?? 'The call could not start');
@@ -264,21 +356,37 @@ export function CallProvider({ children }: { children: ReactNode }) {
     tell(c, !muted, c.cameraOn);
   }, [update, tell]);
 
-  /** Camera on or off (only in a call that has video; a voice call stays a voice call). */
+  /** Camera on or off — works freely in any call (voice upgrades to video without reconnecting). */
   const toggleCamera = useCallback(async () => {
     const c = callRef.current;
-    const video = c?.local?.getVideoTracks()[0];
-    if (!c || !video) return;
-    video.enabled = !c.cameraOn;
-    update((x) => ({ ...x, cameraOn: !x.cameraOn }));
-    tell(c, !c.muted, !c.cameraOn);
+    if (!c || !c.local) return;
+    let video = c.local.getVideoTracks()[0];
+    if (!video && !c.cameraOn) {
+      try {
+        const camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } } });
+        video = camStream.getVideoTracks()[0];
+        if (!video) return;
+        c.local.addTrack(video);
+        await mesh.current?.addOrReplaceVideo(video);
+        update((x) => ({ ...x, cameraOn: true }));
+        tell(c, !c.muted, true);
+      } catch {
+        toast.error('Camera permission denied or unavailable');
+      }
+      return;
+    }
+    if (!video) return;
+    const nextOn = !c.cameraOn;
+    video.enabled = nextOn;
+    update((x) => ({ ...x, cameraOn: nextOn }));
+    tell(c, !c.muted, nextOn);
   }, [update, tell]);
 
   /** Screen sharing replaces the camera track on every connection (no reconnecting); stopping, or the browser's own "Stop sharing", puts the camera back. */
   const toggleShare = useCallback(async () => {
     const c = callRef.current;
-    const camera = c?.local?.getVideoTracks()[0];
-    if (!c || !camera) return;
+    const camera = c?.local?.getVideoTracks()[0] ?? null;
+    if (!c) return;
     const stop = () => {
       screen.current?.stop();
       screen.current = null;
@@ -294,7 +402,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (!track) return;
       screen.current = track;
       track.onended = stop;
-      mesh.current?.replaceVideo(track);
+      await mesh.current?.addOrReplaceVideo(track);
       update((x) => ({ ...x, sharing: true }));
       tell(c, !c.muted, true, true);
     } catch {
@@ -302,8 +410,74 @@ export function CallProvider({ children }: { children: ReactNode }) {
     }
   }, [update, tell]);
 
+  const raiseHand = useCallback(() => {
+    const c = callRef.current;
+    if (!c || !socket) return;
+    const raised = !c.hands.includes(me);
+    socket.emit('call:hand', { callId: c.info.id, raised });
+  }, [socket, me]);
+
+  const sendReaction = useCallback((emoji: string) => {
+    const c = callRef.current;
+    if (!c || !socket) return;
+    socket.emit('call:reaction', { callId: c.info.id, emoji });
+  }, [socket]);
+
+  const hostAction = useCallback((action: 'mute_all' | 'remove' | 'lock' | 'unlock', targetUserId?: string) => {
+    const c = callRef.current;
+    if (!c || !socket) return;
+    socket.emit('call:host', { callId: c.info.id, action, targetUserId });
+  }, [socket]);
+
+  const admitGuest = useCallback((guestId: string, admit: boolean) => {
+    const c = callRef.current;
+    if (!c || !socket) return;
+    socket.emit('call:lobby_admit', { callId: c.info.id, guestId, admit });
+    update((x) => ({ ...x, lobbyGuests: x.lobbyGuests.filter((g) => g.guestId !== guestId) }));
+  }, [socket, update]);
+
+  const switchAudioDevice = useCallback(async (deviceId: string) => {
+    const c = callRef.current;
+    if (!c?.local) return;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: deviceId }, echoCancellation: true, noiseSuppression: true } });
+    const nextTrack = stream.getAudioTracks()[0];
+    if (!nextTrack) return;
+    nextTrack.enabled = !c.muted;
+    c.local.getAudioTracks().forEach((t) => { c.local?.removeTrack(t); t.stop(); });
+    c.local.addTrack(nextTrack);
+  }, []);
+
+  const switchVideoDevice = useCallback(async (deviceId: string) => {
+    const c = callRef.current;
+    if (!c?.local) return;
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId } } });
+    const nextTrack = stream.getVideoTracks()[0];
+    if (!nextTrack) return;
+    c.local.getVideoTracks().forEach((t) => { c.local?.removeTrack(t); t.stop(); });
+    c.local.addTrack(nextTrack);
+    await mesh.current?.addOrReplaceVideo(nextTrack);
+    update((x) => ({ ...x, cameraOn: true }));
+    tell(c, !c.muted, true);
+  }, [update, tell]);
+
   return (
-    <CallContext.Provider value={{ incoming, call, startCall, accept, decline, hangUp, toggleMute, toggleCamera, toggleShare }}>
+    <CallContext.Provider value={{
+      incoming,
+      call,
+      startCall,
+      accept,
+      decline,
+      hangUp,
+      toggleMute,
+      toggleCamera,
+      toggleShare,
+      raiseHand,
+      sendReaction,
+      hostAction,
+      admitGuest,
+      switchAudioDevice,
+      switchVideoDevice,
+    }}>
       {children}
     </CallContext.Provider>
   );

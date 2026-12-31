@@ -55,7 +55,7 @@ export async function revalueStandardStock(
          FROM inventory_quants q
          JOIN inventory_locations l ON l.id = q.location_id
          LEFT JOIN inventory_warehouses w ON w.id = l.warehouse_id
-        WHERE q.product_id = $1 AND l.usage IN ('internal', 'transit')
+        WHERE q.product_id = $1 AND l.usage IN ('internal', 'transit') AND q.owner_id IS NULL
         GROUP BY l.warehouse_id, w.company_id, w.branch_id
        HAVING sum(q.quantity) <> 0`,
       [productId],
@@ -71,7 +71,7 @@ export async function revalueStandardStock(
       );
       written += 1;
     }
-    await m.query(`UPDATE inventory_quants SET unit_cost = $2 WHERE product_id = $1`, [productId, newCost]);
+    await m.query(`UPDATE inventory_quants SET unit_cost = $2 WHERE product_id = $1 AND owner_id IS NULL`, [productId, newCost]);
     return written;
   });
 }

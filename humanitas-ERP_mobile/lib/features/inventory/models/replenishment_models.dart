@@ -95,8 +95,19 @@ class ReorderRule {
 
   bool get needsOrder => qtyToOrder > 0;
 
-  /// "Buy · Abebe Farms" or "From Central".
-  String get routeLabel => route == 'resupply' ? 'From ${sourceWarehouseName ?? 'another warehouse'}' : (vendorName == null ? 'Buy' : 'Buy · $vendorName');
+  /// "Buy · Abebe Farms", "From Central", "Make to Order" or "Dropship".
+  String get routeLabel {
+    switch (route) {
+      case 'resupply':
+        return 'From ${sourceWarehouseName ?? 'another warehouse'}';
+      case 'make_to_order':
+        return vendorName == null ? 'Make to Order' : 'MTO · $vendorName';
+      case 'dropship':
+        return vendorName == null ? 'Dropship' : 'Dropship · $vendorName';
+      default:
+        return vendorName == null ? 'Buy' : 'Buy · $vendorName';
+    }
+  }
 
   String get ruleLabel => 'min ${qtyText(minQty)} · max ${qtyText(maxQty)}';
 

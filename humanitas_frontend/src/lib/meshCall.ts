@@ -96,12 +96,42 @@ export class MeshCall {
     this.o.onRemoteStream(userId, null);
   }
 
-  /** Swaps the camera track (camera turned on after an audio start, or switched). */
-  replaceVideo(track: MediaStreamTrack | null) {
-    for (const pc of this.peers.values()) {
+  /** Swaps or adds a video track (so an audio call can turn video on without reconnecting). */
+  async addOrReplaceVideo(track: MediaStreamTrack | null) {
+    for (const [userId, pc] of this.peers.entries()) {
       const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
-      if (sender) void sender.replaceTrack(track);
+      if (sender) {
+        await sender.replaceTrack(track);
+      } else if (track) {
+        pc.addTrack(track, this.o.localStream);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        this.o.send(userId, { type: 'offer', sdp: offer.sdp ?? '' });
+      }
     }
+  }
+
+  replaceVideo(track: MediaStreamTrack | null) {
+    void this.addOrReplaceVideo(track);
+  }
+
+  async getNetworkQuality(): Promise<'good' | 'fair' | 'poor'> {
+    for (const pc of this.peers.values()) {
+      try {
+        const stats = await pc.getStats();
+        for (const r of stats.values()) {
+          if (r.type === 'candidate-pair' && (r as any).state === 'succeeded') {
+            const rtt = Number((r as any).currentRoundTripTime ?? 0);
+            if (rtt > 0.35) return 'poor';
+            if (rtt > 0.15) return 'fair';
+            return 'good';
+          }
+        }
+      } catch {
+        // ignore in mock environments
+      }
+    }
+    return 'good';
   }
 
   get people(): string[] {

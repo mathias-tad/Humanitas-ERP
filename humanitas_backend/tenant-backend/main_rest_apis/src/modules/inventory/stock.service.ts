@@ -68,7 +68,7 @@ export class StockService extends InventoryBase {
     const { conn, scope } = await this.open(ctx);
     const params: unknown[] = [q.search ? `%${q.search}%` : null, q.warehouse_id ?? null];
     // On hand: storage locations only; neither goods on the road (Transit) nor scrapped ones (rule 24.32).
-    const where = ["s.usage = 'internal'", '($1::text IS NULL OR s.product_name ILIKE $1 OR s.sku ILIKE $1)', '($2::uuid IS NULL OR s.warehouse_id = $2)'];
+    const where = ["s.usage = 'internal'", 's.owner_id IS NULL', '($1::text IS NULL OR s.product_name ILIKE $1 OR s.sku ILIKE $1)', '($2::uuid IS NULL OR s.warehouse_id = $2)'];
     const f = this.scopeFilter(scope, 's', params);
     if (f) { params.push(...f.param); where.push(f.sql); }
     const data = await conn.query(
@@ -100,8 +100,8 @@ export class StockService extends InventoryBase {
     );
     const [config] = await conn.query(`SELECT * FROM inventory_product_config WHERE product_id = $1`, [productId]);
     const totals = { quantity: 0, reserved: 0, free: 0, value: 0 };
-    // The totals are on hand: storage locations only; the rows still show Transit and scrap (rule 24.32).
-    for (const r of (data as Record<string, unknown>[]).filter((x) => x.usage === undefined || x.usage === 'internal')) {
+    // The totals are on hand: storage locations only, company-owned only; the rows still show Transit and scrap (rule 24.32).
+    for (const r of (data as Record<string, unknown>[]).filter((x) => (x.usage === undefined || x.usage === 'internal') && !x.owner_id)) {
       totals.quantity += Number(r.quantity ?? 0);
       totals.reserved += Number(r.reserved_quantity ?? 0);
       totals.free += Number(r.free_quantity ?? 0);

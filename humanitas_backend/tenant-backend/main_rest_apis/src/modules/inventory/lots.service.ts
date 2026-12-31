@@ -36,7 +36,7 @@ const ON_HAND = `LEFT JOIN LATERAL (
            COALESCE(sum(q.quantity * q.unit_cost), 0) AS stock_value,
            count(*) FILTER (WHERE q.quantity <> 0)::int AS location_count
       FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-     WHERE q.lot_id = l.id AND loc.usage = 'internal'${'$WH'}
+     WHERE q.lot_id = l.id AND loc.usage = 'internal' AND q.owner_id IS NULL${'$WH'}
   ) s ON true`;
 
 const STATUS_SQL: Record<string, string> = {
@@ -309,7 +309,7 @@ export class LotsService extends InventoryBase {
               COALESCE(sum(q.quantity) FILTER (WHERE q.lot_id IS NOT NULL), 0) AS tracked,
               (SELECT count(*)::int FROM inventory_lots WHERE product_id = $1) AS lot_count
          FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-        WHERE q.product_id = $1 AND loc.usage = 'internal'`,
+        WHERE q.product_id = $1 AND loc.usage = 'internal' AND q.owner_id IS NULL`,
       [productId],
     );
     return { ...this.trackingView(config), untracked_on_hand: Number(stock?.untracked ?? 0), tracked_on_hand: Number(stock?.tracked ?? 0), lot_count: Number(stock?.lot_count ?? 0) };
@@ -327,7 +327,7 @@ export class LotsService extends InventoryBase {
     if (dto.tracking && dto.tracking !== before.tracking) {
       const [held] = await conn.query(
         `SELECT COALESCE(sum(q.quantity), 0) AS qty FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-          WHERE q.product_id = $1 AND q.lot_id IS NOT NULL AND loc.usage = 'internal'`,
+          WHERE q.product_id = $1 AND q.lot_id IS NOT NULL AND loc.usage = 'internal' AND q.owner_id IS NULL`,
         [productId],
       );
       if (dto.tracking === 'none' && Number(held?.qty ?? 0) > 0) {
@@ -336,7 +336,7 @@ export class LotsService extends InventoryBase {
       if (dto.tracking === 'serial' && before.tracking === 'lot') {
         const [big] = await conn.query(
           `SELECT count(*)::int AS n FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-            WHERE q.product_id = $1 AND q.lot_id IS NOT NULL AND loc.usage = 'internal' AND q.quantity > 1`,
+            WHERE q.product_id = $1 AND q.lot_id IS NOT NULL AND loc.usage = 'internal' AND q.owner_id IS NULL AND q.quantity > 1`,
           [productId],
         );
         if (Number(big?.n ?? 0) > 0) throw new BadRequestException('Some lots hold more than one item; a serial number is one item, so split them first');
@@ -558,6 +558,7 @@ export class LotsService extends InventoryBase {
     const params: unknown[] = [productId, warehouseId, rootId, lotId];
     const where = [
       'q.product_id = $1', "loc.usage = 'internal'", 'NOT COALESCE(loc.is_staging, false)', 'loc.is_active', '(q.quantity - q.reserved_quantity) > 0',
+      'q.owner_id IS NULL',
       '($2::uuid IS NULL OR loc.warehouse_id = $2)',
       '($3::uuid IS NULL OR loc.id IN (SELECT id FROM tree))',
       '($4::uuid IS NULL OR q.lot_id = $4)',

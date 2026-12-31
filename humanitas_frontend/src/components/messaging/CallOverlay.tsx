@@ -1,9 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageSquare, Mic, MicOff, MonitorUp, MonitorX, Phone, PhoneOff, Send, Video, VideoOff, X } from 'lucide-react';
+import {
+  Hand,
+  Lock,
+  MessageSquare,
+  Mic,
+  MicOff,
+  MonitorUp,
+  MonitorX,
+  Phone,
+  PhoneOff,
+  PictureInPicture2,
+  Send,
+  Smile,
+  Unlock,
+  Users,
+  Video,
+  VideoOff,
+  Wifi,
+  X,
+} from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { parseCallLine, callLineText } from '@/lib/callText';
+import { useAuth } from '@/context/AuthContext';
 import { useMessaging } from '@/context/MessagingContext';
 import { useOptionalCalls, type ActiveCall } from '@/context/CallContext';
 import { callClock } from '@/lib/callText';
@@ -79,22 +100,56 @@ function useClock(start: number | null) {
 
 function CallWindow({ call, name, nameOf }: { call: ActiveCall; name: string; nameOf: (id: string) => string }) {
   const calls = useOptionalCalls()!;
+  const { user } = useAuth();
+  const me = user?.id ? String(user.id) : '';
+  const isHost = call.info.startedBy === me;
   const clock = useClock(call.startedAt);
-  const video = call.info.kind === 'video';
+  const video = call.info.kind === 'video' || call.cameraOn || call.sharing || Object.values(call.remoteSharing).some(Boolean);
   const others = Object.entries(call.remote);
   const hasCamera = !!call.local?.getVideoTracks().length;
   const [chatOpen, setChatOpen] = useState(false);
+  const [rosterOpen, setRosterOpen] = useState(false);
+  const [pip, setPip] = useState(false);
   const sharer = Object.entries(call.remoteSharing).find(([, on]) => on)?.[0];
+  const handRaised = call.hands.includes(me);
   return (
     <div role="dialog" aria-label={`Call with ${name}`}
-      className={`fixed z-[1100] flex flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl ${video ? `bottom-6 right-6 h-[480px] ${chatOpen ? 'w-[900px]' : 'w-[640px]'} max-h-[calc(100vh-48px)] max-w-[calc(100vw-48px)]` : `bottom-6 right-6 ${chatOpen ? 'h-[420px] w-[580px]' : 'w-[320px]'}`}`}>
+      className={`fixed z-[1100] flex flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl ${pip ? 'bottom-6 right-6 h-56 w-80' : video ? `bottom-6 right-6 h-[480px] ${chatOpen ? 'w-[900px]' : 'w-[640px]'} max-h-[calc(100vh-48px)] max-w-[calc(100vw-48px)]` : `bottom-6 right-6 ${chatOpen ? 'h-[420px] w-[580px]' : 'w-[360px]'}`}`}>
       <div className="flex items-center justify-between border-b px-4 py-2.5">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{name}</p>
-          <p className="text-xs text-muted-foreground">{call.phase === 'outgoing' ? 'Calling…' : clock ?? 'Connecting…'}</p>
+          <p className="truncate text-sm font-semibold flex items-center gap-1.5">
+            {name}
+            {call.locked && <Lock className="h-3.5 w-3.5 text-muted-foreground" />}
+          </p>
+          <p className="text-xs text-muted-foreground flex items-center gap-2">
+            <span>{call.phase === 'outgoing' ? 'Calling…' : clock ?? 'Connecting…'}</span>
+            <Badge variant="outline" className="h-4 px-1 text-[10px] gap-1">
+              <Wifi className="h-2.5 w-2.5" />
+              {call.networkQuality}
+            </Badge>
+          </p>
         </div>
-        <span className="text-xs text-muted-foreground">{sharer ? `${nameOf(sharer)} is sharing their screen` : call.sharing ? 'You are sharing your screen' : video ? 'Video call' : 'Voice call'}</span>
+        <div className="flex items-center gap-1.5">
+          {call.lastReaction && Date.now() - call.lastReaction.at < 5000 && (
+            <Badge variant="secondary" className="text-xs">
+              {call.lastReaction.emoji} {nameOf(call.lastReaction.userId)}
+            </Badge>
+          )}
+          <span className="text-xs text-muted-foreground">{sharer ? `${nameOf(sharer)} is sharing their screen` : call.sharing ? 'You are sharing your screen' : video ? 'Video call' : 'Voice call'}</span>
+          <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Picture in picture" title="Picture in picture" onClick={() => setPip((p) => !p)}>
+            <PictureInPicture2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
       </div>
+      {call.lobbyGuests.length > 0 && isHost && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-1.5 text-xs">
+          <span>{call.lobbyGuests[0].displayName} is waiting in the lobby</span>
+          <div className="flex gap-1">
+            <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => calls.admitGuest(call.lobbyGuests[0].guestId, false)}>Decline</Button>
+            <Button size="sm" className="h-6 px-2 text-xs" onClick={() => calls.admitGuest(call.lobbyGuests[0].guestId, true)}>Admit</Button>
+          </div>
+        </div>
+      )}
       <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
       {video ? (
@@ -123,29 +178,62 @@ function CallWindow({ call, name, nameOf }: { call: ActiveCall; name: string; na
       )}
       </div>
       {chatOpen && <InCallChat conversationId={call.info.conversationId} onClose={() => setChatOpen(false)} />}
+      {rosterOpen && (
+        <div className="flex w-56 shrink-0 flex-col border-l bg-card p-2 text-xs space-y-1.5" aria-label="Call participants">
+          <div className="flex items-center justify-between border-b pb-1.5">
+            <span className="font-semibold">Participants ({call.info.members.length})</span>
+            {isHost && (
+              <div className="flex gap-1">
+                <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Mute all" title="Mute all participants" onClick={() => calls.hostAction('mute_all')}>
+                  <MicOff className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={call.locked ? 'Unlock call' : 'Lock call'} title={call.locked ? 'Unlock call' : 'Lock call'} onClick={() => calls.hostAction(call.locked ? 'unlock' : 'lock')}>
+                  {call.locked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                </Button>
+              </div>
+            )}
+          </div>
+          {call.info.members.map((m) => (
+            <div key={m} className="flex items-center justify-between py-0.5">
+              <span className="truncate">{m === me ? 'You' : nameOf(m)}{call.hands.includes(m) ? ' ✋' : ''}</span>
+              {isHost && m !== me && (
+                <Button variant="ghost" size="sm" className="h-5 px-1.5 text-[10px] text-destructive" onClick={() => calls.hostAction('remove', m)}>Remove</Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       </div>
-      <div className="flex items-center justify-center gap-3 border-t px-4 py-3">
-        <Button variant={call.muted ? 'destructive' : 'outline'} size="icon" className="h-10 w-10 rounded-full"
+      <div className="flex flex-wrap items-center justify-center gap-2 border-t px-4 py-3">
+        <Button variant={call.muted ? 'destructive' : 'outline'} size="icon" className="h-9 w-9 rounded-full"
           aria-label={call.muted ? 'Unmute' : 'Mute'} title={call.muted ? 'Unmute your microphone' : 'Mute your microphone'} onClick={calls.toggleMute}>
           {call.muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
         </Button>
-        {hasCamera && (
-          <Button variant={call.cameraOn ? 'outline' : 'destructive'} size="icon" className="h-10 w-10 rounded-full"
-            aria-label={call.cameraOn ? 'Turn camera off' : 'Turn camera on'} title={call.cameraOn ? 'Turn your camera off' : 'Turn your camera on'} onClick={() => void calls.toggleCamera()}>
-            {call.cameraOn ? <Video className="h-4 w-4" /> : <VideoOff className="h-4 w-4" />}
-          </Button>
-        )}
-        {hasCamera && (
-          <Button variant={call.sharing ? 'default' : 'outline'} size="icon" className="h-10 w-10 rounded-full"
-            aria-label={call.sharing ? 'Stop sharing your screen' : 'Share your screen'} title={call.sharing ? 'Stop sharing your screen' : 'Share your screen, a window or a tab'} onClick={() => void calls.toggleShare()}>
-            {call.sharing ? <MonitorX className="h-4 w-4" /> : <MonitorUp className="h-4 w-4" />}
-          </Button>
-        )}
-        <Button variant={chatOpen ? 'default' : 'outline'} size="icon" className="h-10 w-10 rounded-full"
+        <Button variant={call.cameraOn ? 'outline' : 'secondary'} size="icon" className="h-9 w-9 rounded-full"
+          aria-label={call.cameraOn ? 'Turn camera off' : 'Turn camera on'} title={call.cameraOn ? 'Turn your camera off' : 'Turn your camera on'} onClick={() => void calls.toggleCamera()}>
+          {call.cameraOn ? <Video className="h-4 w-4" /> : <VideoOff className="h-4 w-4" />}
+        </Button>
+        <Button variant={call.sharing ? 'default' : 'outline'} size="icon" className="h-9 w-9 rounded-full"
+          aria-label={call.sharing ? 'Stop sharing your screen' : 'Share your screen'} title={call.sharing ? 'Stop sharing your screen' : 'Share your screen, a window or a tab'} onClick={() => void calls.toggleShare()}>
+          {call.sharing ? <MonitorX className="h-4 w-4" /> : <MonitorUp className="h-4 w-4" />}
+        </Button>
+        <Button variant={handRaised ? 'default' : 'outline'} size="icon" className="h-9 w-9 rounded-full"
+          aria-label={handRaised ? 'Lower hand' : 'Raise hand'} title={handRaised ? 'Lower hand' : 'Raise hand'} onClick={calls.raiseHand}>
+          <Hand className="h-4 w-4" />
+        </Button>
+        <Button variant="outline" size="icon" className="h-9 w-9 rounded-full"
+          aria-label="Send reaction" title="Send 👍 reaction" onClick={() => calls.sendReaction('👍')}>
+          <Smile className="h-4 w-4" />
+        </Button>
+        <Button variant={rosterOpen ? 'default' : 'outline'} size="icon" className="h-9 w-9 rounded-full"
+          aria-label="Participants" title="Participants & host controls" onClick={() => setRosterOpen((r) => !r)}>
+          <Users className="h-4 w-4" />
+        </Button>
+        <Button variant={chatOpen ? 'default' : 'outline'} size="icon" className="h-9 w-9 rounded-full"
           aria-label={chatOpen ? 'Hide the chat' : 'Chat in the call'} title={chatOpen ? 'Hide the chat' : 'Chat with the people in the call'} onClick={() => setChatOpen((o) => !o)}>
           <MessageSquare className="h-4 w-4" />
         </Button>
-        <Button variant="destructive" size="icon" className="h-10 w-10 rounded-full" aria-label="Hang up" title="Hang up" onClick={calls.hangUp}>
+        <Button variant="destructive" size="icon" className="h-9 w-9 rounded-full" aria-label="Hang up" title="Hang up" onClick={calls.hangUp}>
           <PhoneOff className="h-4 w-4" />
         </Button>
       </div>

@@ -27,7 +27,7 @@ export const REMOVAL_STRATEGIES = ['fifo', 'fefo', 'lifo', 'closest'] as const;
 export const COSTING_METHODS = ['fifo', 'avco', 'standard'] as const;
 export const TRACKING_MODES = ['none', 'lot', 'serial'] as const;
 
-export const TRANSFER_TYPES = ['receipt', 'delivery', 'internal', 'return_in', 'return_out'] as const;
+export const TRANSFER_TYPES = ['receipt', 'delivery', 'internal', 'return_in', 'return_out', 'dropship'] as const;
 export const TRANSFER_STATES = ['draft', 'waiting', 'ready', 'in_progress', 'done', 'cancelled'] as const;
 
 export const MOVE_TYPES = ['receipt', 'delivery', 'internal', 'scrap', 'adjustment', 'production', 'consumption', 'return'] as const;

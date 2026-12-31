@@ -16,6 +16,8 @@ import { ModuleRef } from '@nestjs/core';
 // Used only when a call ends (never while the classes load), so the import cycle is harmless.
 import { MessagingService } from './messaging.service';
 import { PushNotificationService } from '../notifications/push-notification.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import type { CallPushEvent } from './calls/call-push';
 import { CallRegistry, RING_TIMEOUT_MS, callDuration, callSummary, callView, type Call, type CallEndReason, type CallKind } from './calls/call-registry';
 
@@ -165,7 +167,10 @@ export class MessagingGateway implements OnGatewayConnection, OnGatewayDisconnec
     }
 
     @SubscribeMessage('call:start')
-    async handleCallStart(@ConnectedSocket() client: Socket, @MessageBody() data: { conversationId: string; kind: CallKind }) {
+    async handleCallStart(
+        @ConnectedSocket() client: Socket,
+        @MessageBody() data: { conversationId: string; kind: CallKind; sourceModel?: string; sourceId?: string; e2ee?: boolean },
+    ) {
         const { userId, tenantId } = client.data || {};
         if (!userId || !tenantId || !data?.conversationId) return { ok: false, error: 'unauthorized' };
         const kind: CallKind = data.kind === 'video' ? 'video' : 'audio';
@@ -176,7 +181,17 @@ export class MessagingGateway implements OnGatewayConnection, OnGatewayDisconnec
             if (conv.type === 'channel' || conv.type === 'broadcast') return { ok: false, error: 'not_in_channels' };
             const participants = await this.getParticipantIds(tenantId, data.conversationId);
             if (!participants.includes(String(userId))) return { ok: false, error: 'forbidden' };
-            const res = this.calls.start({ tenantId, conversationId: data.conversationId, kind, userId: String(userId), participants, direct: conv.type === 'direct' });
+            const res = this.calls.start({
+                tenantId,
+                conversationId: data.conversationId,
+                kind,
+                userId: String(userId),
+                participants,
+                direct: conv.type === 'direct',
+                sourceModel: data.sourceModel ?? null,
+                sourceId: data.sourceId ?? null,
+                e2ee: data.e2ee ?? false,
+            });
             if ('error' in res) return { ok: false, error: res.error };
             const call = res.call;
             const view = callView(call);
@@ -190,8 +205,9 @@ export class MessagingGateway implements OnGatewayConnection, OnGatewayDisconnec
                 if (t) this.callEnded(t.call, t.ended);
             }, RING_TIMEOUT_MS).unref?.();
             await ds.query(
-                `INSERT INTO call_sessions (id, conversation_id, started_by, kind, state, participants) VALUES ($1, $2, $3, $4, 'ringing', $5::uuid[])`,
-                [call.id, call.conversationId, call.startedBy, call.kind, [call.startedBy, ...call.invited]],
+                `INSERT INTO call_sessions (id, conversation_id, started_by, kind, state, participants, source_model, source_id, e2ee_enabled)
+                 VALUES ($1, $2, $3, $4, 'ringing', $5::uuid[], $6, $7::uuid, $8)`,
+                [call.id, call.conversationId, call.startedBy, call.kind, [call.startedBy, ...call.invited], call.sourceModel ?? null, call.sourceId ?? null, call.e2ee],
             ).catch(() => undefined);
             return { ok: true, call: view };
         } catch {
@@ -266,6 +282,81 @@ export class MessagingGateway implements OnGatewayConnection, OnGatewayDisconnec
         return { ok: true };
     }
 
+    /** Raise or lower hand inside a call. */
+    @SubscribeMessage('call:hand')
+    handleCallHand(@ConnectedSocket() client: Socket, @MessageBody() data: { callId: string; raised: boolean }) {
+        const { userId, tenantId } = client.data || {};
+        if (!userId || !tenantId || !data?.callId) return { ok: false, error: 'unauthorized' };
+        const res = this.calls.setHand(data.callId, tenantId, String(userId), !!data.raised);
+        if ('error' in res) return { ok: false, error: res.error };
+        this.emitCall(tenantId, [...res.call.members], 'call:hand', { callId: res.call.id, userId: String(userId), raised: !!data.raised, hands: [...res.call.hands] });
+        return { ok: true };
+    }
+
+    /** Ephemeral reaction emoji inside a call. */
+    @SubscribeMessage('call:reaction')
+    handleCallReaction(@ConnectedSocket() client: Socket, @MessageBody() data: { callId: string; emoji: string }) {
+        const { userId, tenantId } = client.data || {};
+        const call = data?.callId ? this.calls.get(data.callId) : undefined;
+        if (!userId || !tenantId || !call || call.tenantId !== tenantId || !call.members.has(String(userId))) return { ok: false };
+        const emoji = String(data.emoji || '').slice(0, 8);
+        if (!emoji) return { ok: false };
+        this.emitCall(tenantId, [...call.members], 'call:reaction', { callId: call.id, userId: String(userId), emoji });
+        return { ok: true };
+    }
+
+    /** Host controls: mute_all, remove, lock, unlock. */
+    @SubscribeMessage('call:host')
+    handleCallHost(
+        @ConnectedSocket() client: Socket,
+        @MessageBody() data: { callId: string; action: 'mute_all' | 'remove' | 'lock' | 'unlock'; targetUserId?: string },
+    ) {
+        const { userId, tenantId } = client.data || {};
+        const call = data?.callId ? this.calls.get(data.callId) : undefined;
+        if (!userId || !tenantId || !call || call.tenantId !== tenantId) return { ok: false, error: 'not_found' };
+        if (call.startedBy !== String(userId)) return { ok: false, error: 'not_host' };
+
+        if (data.action === 'mute_all') {
+            const others = [...call.members].filter((m) => m !== String(userId));
+            this.emitCall(tenantId, others, 'call:host_mute', { callId: call.id, by: String(userId) });
+            return { ok: true };
+        }
+        if (data.action === 'lock' || data.action === 'unlock') {
+            const locked = data.action === 'lock';
+            this.calls.setLocked(call.id, tenantId, String(userId), locked);
+            this.emitCall(tenantId, [...call.members], 'call:locked', { callId: call.id, locked });
+            return { ok: true, locked };
+        }
+        if (data.action === 'remove' && data.targetUserId) {
+            const target = String(data.targetUserId);
+            const res = this.calls.removeMember(call.id, tenantId, String(userId), target);
+            if ('error' in res) return { ok: false, error: res.error };
+            this.emitCall(tenantId, [target], 'call:removed', { callId: call.id, by: String(userId) });
+            if (res.ended) this.callEnded(res.call, res.ended);
+            else this.emitCall(tenantId, [...res.call.members], 'call:left', { callId: call.id, userId: target });
+            return { ok: true };
+        }
+        return { ok: false, error: 'invalid_action' };
+    }
+
+    /** Host admits or rejects an external guest waiting in the lobby. */
+    @SubscribeMessage('call:lobby_admit')
+    handleLobbyAdmit(
+        @ConnectedSocket() client: Socket,
+        @MessageBody() data: { callId: string; guestId: string; admit: boolean },
+    ) {
+        const { userId, tenantId } = client.data || {};
+        const call = data?.callId ? this.calls.get(data.callId) : undefined;
+        if (!userId || !tenantId || !call || call.tenantId !== tenantId) return { ok: false, error: 'not_found' };
+        if (call.startedBy !== String(userId)) return { ok: false, error: 'not_host' };
+        this.emitCall(tenantId, [...call.members], 'call:lobby_decision', {
+            callId: call.id,
+            guestId: data.guestId,
+            admitted: !!data.admit,
+        });
+        return { ok: true };
+    }
+
     /** Push to phones for a call; looked up when needed so the gateway works without notifications. */
     private pushCall(tenantId: string, userIds: string[], event: CallPushEvent) {
         let push: PushNotificationService | undefined;
@@ -292,6 +383,34 @@ export class MessagingGateway implements OnGatewayConnection, OnGatewayDisconnec
                 // Looked up at call time: MessagingService itself depends on this gateway.
                 const messaging = this.moduleRef.get(MessagingService, { strict: false });
                 await messaging.sendMessage(call.tenantId, call.startedBy, { conversationId: call.conversationId, content: callSummary(call), messageType: 'call' } as never);
+
+                if (call.sourceModel && call.sourceId) {
+                    const timeline = this.moduleRef.get(ActivityTimelineService, { strict: false });
+                    await timeline?.record(call.tenantId, {
+                        entityType: call.sourceModel,
+                        entityId: call.sourceId,
+                        eventType: 'interaction',
+                        moduleKey: 'messaging',
+                        actorId: call.startedBy,
+                        summary: `${call.kind === 'video' ? 'Video' : 'Voice'} call in chat (${reason}, ${callDuration(call)}s)`,
+                        payload: { call_id: call.id, kind: call.kind, reason, duration_seconds: callDuration(call), conversation_id: call.conversationId },
+                    }).catch(() => undefined);
+                }
+
+                if (reason === 'missed') {
+                    const notifications = this.moduleRef.get(NotificationsService, { strict: false });
+                    for (const uid of call.invited) {
+                        const channel = await notifications?.getEffectiveChannel(call.tenantId, uid, 'messaging_missed_call').catch(() => 'in_app');
+                        if (channel === 'none') continue;
+                        await notifications?.createNotification(call.tenantId, uid, {
+                            type: 'messaging_missed_call',
+                            referenceId: call.id,
+                            title: `Missed ${call.kind} call`,
+                            message: `You missed a ${call.kind} call in chat.`,
+                            deep_link: `/chat?conversation=${call.conversationId}`,
+                        }).catch(() => undefined);
+                    }
+                }
             } catch {
                 // The call itself is over for everyone; a missing summary line is not worth an error.
             }

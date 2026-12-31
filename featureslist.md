@@ -13,7 +13,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 |--------|-------|---------|-------------|-----------|
 | 0. System Architecture & Core | 81 | 80 | 1 | 99% |
 | 1. Products & Catalog Management | 40 | 40 | 0 | 100% |
-| 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
+| 2. Inventory & Warehouse Management | 53 | 47 | 6 | 89% |
 | 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 57 | 1 | 98% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 156 | 84 | 72 | 54% |
@@ -42,7 +42,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 28. Modular Packaging, Licensing & Deployment | 23 | 1 | 22 | 4% |
 | 29. In-Context Action Framework | 16 | 4 | 12 | 25% |
 | 30. Universal Activity Timeline & Interaction Log | 10 | 1 | 9 | 10% |
-| 31. Unified Communications — Voice & Video Calls in Chat | 20 | 6 | 14 | 30% |
+| 31. Unified Communications — Voice & Video Calls in Chat | 15 | 7 | 8 | 47% |
 | 32. VoIP, Cloud PBX & AI Contact Center | 44 | 34 | 10 | 77% |
 | 33. MCP & Open AI Connectivity | 10 | 0 | 10 | 0% |
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1647** | **1111** | **536** | **67%** |
+| **TOTAL** | **1640** | **1112** | **528** | **68%** |
 
 ---
 
@@ -302,7 +302,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Stocktake variance and adjustment audit report: every posted count with its accuracy and value gained and lost, products off (repeat offenders) and the accuracy of each person who counted; web and mobile.
 - [ ] **Odoo-Parity & In-Context Additions**:
   - [x] Routes: 1/2/3-step receipts (Input, Quality check, Store) and deliveries (Pick, Pack, Ship), each step created when the one before is done with the lots carried on, a delivery that waits for its pick, a steps bar, cancelling a chain as a whole; min/max replenishment (reordering rules); a mobile To do list for pickers.
-  - [ ] Make-to-order, dropship and consignment stock routes.
+  - [~] Make-to-order, dropship and consignment stock routes. Done: stock routes CRUD, consignment owner_id on quants (excluded from valuation/on-hand/reorder/allocation), MTO sale→receipt, dropship sale→transfer. Not yet: MTO→manufacturing bridge, consignment consumption→vendor bill, full dropship auto-completion.
   - [x] Putaway rules (by product, category or anything; the most specific first; a limit per location so a full bin hands over to the next rule; a tester) and removal strategies (FIFO, FEFO, LIFO per location).
   - [x] Packages and pallets: boxes, pallets, crates, bags and containers numbered PACK00001; pack loose stock, move a whole package, unpack; Put in pack and Add package on transfers, route steps keep a package whole; stock taken out without a package uses loose stock first, then packed; the stock view shows each quant's package; scan a package label on web and mobile.
   - [x] Batch and wave picking: batches of open transfers of one warehouse, type and step (BATCH/00001) and waves of the oldest ready ones (WAVE/00001); one pick list per batch added up by location, product and lot (printable); Start and Mark done for all of them, listing the transfers that could not be done and why; remove a transfer or cancel the batch (transfers freed, not cancelled); web and mobile.
@@ -311,8 +311,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] In-context stock popover on Sales order lines (per warehouse on hand & forecast, shortage warning, link to Forecast) on web and mobile.
   - [ ] In-context stock popover on POS and Online Store lines (per warehouse, forecast, alternatives — POS and Online Store not yet implemented).
   - [x] Quick stock adjustment from the product drawer, permission-gated and logged on the timeline.
-  - [ ] Replenishment report with one-click RFQ creation.
-    - [x] Replenishment report with one-click draft receipts (buy) and internal transfers (resupply from another warehouse), grouped per supplier; RFQs come with Purchasing.
+  - [~] Replenishment report with one-click RFQ creation.
+    - [x] Replenishment report with one-click draft receipts (buy) and internal transfers (resupply from another warehouse), grouped per supplier; downloadable reorder list CSV for tenants without Purchasing; RFQ creation comes with the Purchasing bridge module.
   - [ ] Scales and RFID readers through a local device bridge (IoT).
 
 ---
@@ -1601,19 +1601,19 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [x] **Screen sharing** from the web in a video call (screen, window or tab, in place of the camera without reconnecting; the browser's Stop sharing puts the camera back), shown whole to everyone on web and mobile with "… is sharing their screen".
 - [x] **Screen sharing from the mobile app** in a video call: Android asks, then a foreground service ("Sharing your screen" notification) keeps the capture allowed; iPhone shares the app's own screen; the camera comes back when sharing stops.
 - [ ] Sharing the whole iPhone screen (other apps too) through an iOS broadcast extension.
-- [ ] Switch freely during a call: turning the camera on makes it a video call, turning it off makes it voice-only — per participant, without reconnecting.
+- [x] Switch freely during a call: turning the camera on makes it a video call, turning it off makes it voice-only — per participant, without reconnecting.
 - [ ] Screen sharing alongside the camera (both at once) with presenter control.
 - [ ] Media architecture: peer-to-peer for small calls, self-hostable SFU (LiveKit or mediasoup) for groups, TURN relay for restrictive networks, adaptive bitrate and a low-bandwidth audio-only mode.
-- [ ] **External guest links**: secure invite link (expiry, optional PIN, lobby/waiting room, host admits) for people outside the platform, in the browser, no account needed.
-- [ ] Scheduled meetings from Calendar, Chat, CRM, Recruitment (interviews), Projects — link generated automatically.
-- [ ] In-call: mute, raise hand, reactions, chat, participant list, host controls (mute all, remove, lock), background blur, noise suppression, picture-in-picture, device switching, network-quality indicator.
+- [~] **External guest links**: secure invite link (expiry, optional PIN, lobby/waiting room, host admits) for people outside the platform, in the browser, no account needed. Done: the API makes links with an expiry and optional PIN (only for a conversation you are in), checks them without sign-in (rate-limited), and tells the host a guest is waiting; the host's admit control in the call. Not yet: the guest's browser page and the guest joining the call's audio/video.
+- [~] Scheduled meetings from Calendar, Chat, CRM, Recruitment (interviews), Projects — link generated automatically. Done: the API schedules a meeting (optionally about a record) with its join link. Not yet: the buttons in Calendar, Chat, CRM, Recruitment and Projects, and the meeting list page.
+- [~] In-call: mute, raise hand, reactions, chat, participant list, host controls (mute all, remove, lock), background blur, noise suppression, picture-in-picture, device switching, network-quality indicator. Done (web): mute, raise hand, reactions, participant list, host controls (mute all, remove, lock), noise suppression, picture-in-picture, camera/microphone switching, network quality. Not yet: background blur, in-call chat panel, the mobile app's buttons.
 - [ ] Recording with consent notice; AI transcript, summary and action items posted to the linked record's timeline (deal, ticket, project, candidate).
 - [x] **Calls ring with the app closed**: push (Firebase) to everyone rung; Android shows a full-screen incoming-call screen (Answer opens the app straight into the call, Decline tells the caller), which goes away when the call is answered elsewhere, declined or over; iPhone gets a call notification with sound.
 - [x] TURN relay ready to run: a coturn service in docker-compose (off until COMPOSE_PROFILES=turn), per-user short-lived credentials, no relaying into private networks.
 - [ ] Native CallKit screen on iPhone with the app closed (needs an Apple VoIP push certificate and PushKit).
-- [ ] Call history page and missed-call notifications.
+- [~] Call history page and missed-call notifications. Done: missed-call notifications; the call history API (your conversations, company/branch scoped). Not yet: the history page.
 - [ ] Live captions and translation (Amharic, Afaan Oromo, Tigrinya, Swahili, English, Arabic …) — AI tier.
-- [ ] "Start a call about this record" from any record — logged to that record's timeline.
+- [~] "Start a call about this record" from any record — logged to that record's timeline. Done: a call started with a record is logged to its timeline when it ends. Not yet: the Call button on records.
 - [ ] End-to-end encryption option for 1-to-1 calls; recordings encrypted at rest.
 - [ ] Full mobile parity (Flutter).
 

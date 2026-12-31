@@ -116,7 +116,7 @@ export class ProductReportsService {
            SELECT q.product_id, l.warehouse_id, sum(q.quantity) AS on_hand
              FROM inventory_quants q
              JOIN inventory_locations l ON l.id = q.location_id
-            WHERE q.product_id = p.id AND l.usage = 'internal'
+            WHERE q.product_id = p.id AND l.usage = 'internal' AND q.owner_id IS NULL
             GROUP BY q.product_id, l.warehouse_id
          ) oh ON true
          LEFT JOIN inventory_orderpoints op
@@ -275,7 +275,7 @@ function LOW_STOCK_BASE(where: string, countOnly: boolean): string {
              sum(q.reserved_quantity) AS reserved
         FROM inventory_quants q
         JOIN inventory_locations l ON l.id = q.location_id
-       WHERE q.product_id = p.id AND l.usage = 'internal'
+       WHERE q.product_id = p.id AND l.usage = 'internal' AND q.owner_id IS NULL
        GROUP BY q.product_id, l.warehouse_id
     ) oh ON true
     JOIN inventory_warehouses w ON w.id = oh.warehouse_id

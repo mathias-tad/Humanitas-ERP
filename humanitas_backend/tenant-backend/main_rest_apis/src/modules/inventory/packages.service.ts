@@ -118,7 +118,7 @@ export class InventoryPackagesService extends InventoryBase {
       tracking[l.product_id] = String(c?.tracking ?? 'none');
       const [q] = (await conn.query(
         `SELECT COALESCE(sum(quantity), 0) AS qty FROM inventory_quants
-          WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3 AND package_id IS NULL`,
+          WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3 AND package_id IS NULL AND owner_id IS NULL`,
         [l.product_id, dto.location_id, l.lot_id ?? null],
       )) as Row[];
       loose[`${l.product_id}|${l.lot_id ?? ''}`] = Number(q?.qty ?? 0);

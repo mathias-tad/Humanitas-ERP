@@ -359,7 +359,7 @@ export class InventoryReportsService extends InventoryBase {
     const today = isoDay(new Date()) as string;
     const params: unknown[] = [q.warehouse_id ?? null, within, q.product_id ?? null, q.search ? `%${q.search.trim()}%` : null];
     const where = [
-      "loc.usage = 'internal'", 'q.quantity > 0', 'l.expiry_date IS NOT NULL',
+      "loc.usage = 'internal'", 'q.quantity > 0', 'q.owner_id IS NULL', 'l.expiry_date IS NOT NULL',
       "l.expiry_date <= CURRENT_DATE + ($2::int * interval '1 day')",
       '($1::uuid IS NULL OR loc.warehouse_id = $1)', '($3::uuid IS NULL OR l.product_id = $3)',
       '($4::text IS NULL OR l.name ILIKE $4 OR p.name ILIKE $4 OR p.sku ILIKE $4)',

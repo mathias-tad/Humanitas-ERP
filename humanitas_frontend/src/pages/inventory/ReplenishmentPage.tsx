@@ -33,6 +33,7 @@ import {
   useOrderReplenishment, useRuleCounts, useRuleSuggestions, useRunReplenishment, useSnoozeRule, useUpdateRule,
   type OrderResult, type ReorderRule, type RuleFilter, type RuleInput, type RuleRoute, type RuleTrigger,
 } from '@/hooks/useReplenishment';
+import { downloadReorderListCsv } from '@/hooks/useStockRoutes';
 import '@/components/products/registerProductEntities';
 import '@/components/inventory/registerInventoryEntities';
 
@@ -155,6 +156,9 @@ export default function ReplenishmentPage() {
           <div className="flex flex-wrap gap-2">
             {hasPermission('export_reorder_rules') && (
               <Button variant="outline" onClick={() => downloadReplenishmentCsv(filters).catch((e) => toast.error(errorMessage(e)))}><Download className="mr-1 h-4 w-4" /> Export</Button>
+            )}
+            {hasPermission('export_reorder_rules') && (
+              <Button variant="outline" onClick={() => downloadReorderListCsv(warehouseId).catch((e) => toast.error(errorMessage(e)))}><Download className="mr-1 h-4 w-4" /> Reorder list</Button>
             )}
             {canOrder && tab === 'to_order' && (
               <Button variant="outline" disabled={run.isPending || !Number(counts.data?.to_order ?? 0)} onClick={() => void orderAll()}><Zap className="mr-1 h-4 w-4" /> Order all</Button>
@@ -380,7 +384,7 @@ function RuleDialog({ rule, prefill, onClose }: { rule: ReorderRule | null; pref
     const input: RuleInput = {
       min_qty: Number(form.min || 0), max_qty: Number(form.max || 0), multiple_qty: Number(form.multiple || 0),
       route: form.route, source_warehouse_id: form.route === 'resupply' ? form.source || null : null,
-      vendor_name: form.route === 'buy' ? form.vendor.trim() : '', lead_days: form.lead.trim() === '' ? null : Number(form.lead),
+      vendor_name: (form.route === 'buy' || form.route === 'dropship') ? form.vendor.trim() : '', lead_days: form.lead.trim() === '' ? null : Number(form.lead),
       trigger_mode: form.trigger, is_active: form.active, notes: form.notes.trim(),
     };
     if (input.max_qty! < input.min_qty!) return setError('The maximum cannot be below the minimum');
@@ -446,12 +450,12 @@ function RuleDialog({ rule, prefill, onClose }: { rule: ReorderRule | null; pref
                 <SelectContent>
                   <SelectItem value="buy">Buy (draft receipt)</SelectItem>
                   <SelectItem value="resupply">Resupply from a warehouse</SelectItem>
+                  <SelectItem value="make_to_order">Make to Order</SelectItem>
+                  <SelectItem value="dropship">Dropship</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            {form.route === 'buy' ? (
-              <div className="space-y-1.5"><Label htmlFor="rule-vendor">Supplier</Label><Input id="rule-vendor" value={form.vendor} maxLength={255} onChange={(e) => set('vendor', e.target.value)} /></div>
-            ) : (
+            {form.route === 'resupply' ? (
               <div className="space-y-1.5">
                 <Label htmlFor="rule-source">Resupply from *</Label>
                 <Select value={form.source || ALL} onValueChange={(v) => set('source', v === ALL ? '' : v)}>
@@ -462,6 +466,8 @@ function RuleDialog({ rule, prefill, onClose }: { rule: ReorderRule | null; pref
                   </SelectContent>
                 </Select>
               </div>
+            ) : (
+              <div className="space-y-1.5"><Label htmlFor="rule-vendor">Supplier</Label><Input id="rule-vendor" value={form.vendor} maxLength={255} onChange={(e) => set('vendor', e.target.value)} /></div>
             )}
           </div>
           <div className="grid grid-cols-2 gap-3">

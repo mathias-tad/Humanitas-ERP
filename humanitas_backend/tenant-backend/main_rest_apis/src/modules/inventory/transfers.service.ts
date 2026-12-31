@@ -41,6 +41,7 @@ const SIDES: Record<string, ('from' | 'to')[]> = {
   delivery: ['from'],
   return_out: ['from'],
   internal: ['from', 'to'],
+  dropship: [],
 };
 
 const COLUMNS = ['origin', 'partner_contact_id', 'partner_name', 'from_warehouse_id', 'to_warehouse_id',
@@ -396,7 +397,7 @@ export class TransfersService extends InventoryBase {
     const { conn, scope } = await this.open(ctx);
     if (dto.from_warehouse_id) await this.findVisible(conn, scope, 'inventory_warehouses', dto.from_warehouse_id, 'warehouse');
     if (dto.to_warehouse_id) await this.findVisible(conn, scope, 'inventory_warehouses', dto.to_warehouse_id, 'warehouse');
-    if (!dto.from_warehouse_id && !dto.to_warehouse_id) {
+    if (!dto.from_warehouse_id && !dto.to_warehouse_id && dto.transfer_type !== 'dropship') {
       throw new BadRequestException('A transfer needs at least a source or a destination warehouse');
     }
     if (dto.responsible_user_id) await this.checkUser(conn, dto.responsible_user_id);
@@ -630,6 +631,19 @@ export class TransfersService extends InventoryBase {
       }
     }
 
+    // Consignment: a receipt from a vendor with consignment stock routes → vendor-owned quants.
+    const consignmentOwners = new Map<string, string>();
+    if (t.transfer_type === 'receipt' && t.partner_contact_id) {
+      const productIds = [...new Set((moves as Record<string, unknown>[]).map((m) => m.product_id as string))];
+      if (productIds.length) {
+        const cRoutes: { product_id: string }[] = await conn.query(
+          `SELECT product_id FROM inventory_stock_routes WHERE product_id = ANY($1::uuid[]) AND vendor_contact_id = $2 AND route_type = 'consignment' AND is_active`,
+          [productIds, t.partner_contact_id],
+        );
+        for (const r of cRoutes) consignmentOwners.set(r.product_id, String(t.partner_contact_id));
+      }
+    }
+
     const ledger: LedgerMove[] = (moves as Record<string, unknown>[]).map((m) => ({
       id: m.id as string,
       product_id: m.product_id as string,
@@ -637,11 +651,10 @@ export class TransfersService extends InventoryBase {
       from_location_id: (m.from_location_id as string | null) ?? null,
       to_location_id: (m.to_location_id as string | null) ?? null,
       quantity: m.quantity as string | number,
-      // Outbound never changes a quant's cost; inbound carries the given cost or the product's cost_price.
       inbound_cost: Number(m.unit_cost ?? 0) > 0 ? Number(m.unit_cost ?? 0) : Number(m.cost_price ?? 0),
-      // Packages: a line may take a whole package and may put what it moves into one.
       package_id: (m.package_id as string | null) ?? null,
       result_package_id: (m.result_package_id as string | null) ?? null,
+      owner_id: consignmentOwners.get(m.product_id as string) ?? null,
       company_id: (t.company_id as string | null) ?? null,
       branch_id: (t.branch_id as string | null) ?? null,
     }));
@@ -697,7 +710,7 @@ export class TransfersService extends InventoryBase {
           }
         }
         await this.placeMove(m, t as Record<string, unknown>, lm);
-        if (!lm.from_location_id && !lm.to_location_id) {
+        if (!lm.from_location_id && !lm.to_location_id && t.transfer_type !== 'dropship') {
           throw new BadRequestException('A move has neither a source nor a destination; set the warehouses on the transfer');
         }
         // Putaway rules: what arrives in a location may belong in a better one (featureslist §2).
@@ -739,6 +752,7 @@ export class TransfersService extends InventoryBase {
       tenantId: ctx.tenantId, ctx, conn, transferId: id, transferType: String(t.transfer_type), step: (t.step as string | null) ?? null, name: t.name,
     });
     await this.valuation.notify(ctx.tenantId, await this.forValuation(conn, ledger
+      .filter((lm) => !lm.owner_id)
       .map((lm) => ({
         move_id: lm.id, product_id: lm.product_id, lot_id: lm.lot_id, from_location_id: lm.from_location_id,
         to_location_id: lm.to_location_id, quantity: lm.quantity, unit_cost: lm.inbound_cost ?? 0,
@@ -914,6 +928,7 @@ export class TransfersService extends InventoryBase {
   private kindOf(transferType: string): string {
     if (transferType === 'internal') return 'internal';
     if (transferType === 'delivery' || transferType === 'return_out') return 'delivery';
+    if (transferType === 'dropship') return 'dropship';
     return 'receipt';
   }
 

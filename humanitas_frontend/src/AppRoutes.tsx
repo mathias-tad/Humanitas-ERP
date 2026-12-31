@@ -185,6 +185,8 @@ const InventorySettingsPage = lazy(() => import("./pages/inventory/SettingsPage"
 const InventoryReportsPage = lazy(() => import("./pages/inventory/ReportsPage"));
 const InventoryPutawayPage = lazy(() => import("./pages/inventory/PutawayPage"));
 const InventoryPackagesPage = lazy(() => import("./pages/inventory/PackagesPage"));
+const InventoryStockRoutesPage = lazy(() => import("./pages/inventory/StockRoutesPage"));
+const InventoryConsignmentPage = lazy(() => import("./pages/inventory/ConsignmentPage"));
 const SalesOrdersPage = lazy(() => import("./pages/sales/SalesOrdersPage"));
 const SalesOrderPage = lazy(() => import("./pages/sales/SalesOrderPage"));
 const SalesOrderPrintPage = lazy(() => import("./pages/sales/SalesOrderPrintPage"));
@@ -842,6 +844,8 @@ function AppRoutes() {
         <Route path="/inventory/settings" element={<PermissionRoute module="inventory" permission="view_inventory_settings"><InventorySettingsPage /></PermissionRoute>} />
         <Route path="/inventory/packages" element={<PermissionRoute module="inventory" permission="view_packages"><InventoryPackagesPage /></PermissionRoute>} />
         <Route path="/inventory/putaway" element={<PermissionRoute module="inventory" permission="view_putaway_rules"><InventoryPutawayPage /></PermissionRoute>} />
+        <Route path="/inventory/stock-routes" element={<PermissionRoute module="inventory" permission="view_stock_routes"><InventoryStockRoutesPage /></PermissionRoute>} />
+        <Route path="/inventory/consignment" element={<PermissionRoute module="inventory" permission="view_consignment_stock"><InventoryConsignmentPage /></PermissionRoute>} />
         <Route path="/inventory/reports" element={<PermissionRoute module="inventory" permission="view_inventory_reports"><InventoryReportsPage /></PermissionRoute>} />
         <Route path="/inventory/valuation" element={<PermissionRoute module="inventory" permission="view_inventory_reports"><InventoryReportsPage initialTab="valuation" /></PermissionRoute>} />
         <Route path="/inventory/*" element={<ComingSoonModulePage moduleKey="inventory" />} />

@@ -778,7 +778,7 @@ export class OrdersService {
        )
        SELECT q.location_id, q.lot_id, SUM(q.quantity) AS quantity
          FROM inventory_quants q
-        WHERE q.product_id = $1 AND q.location_id IN (SELECT id FROM tree)
+        WHERE q.product_id = $1 AND q.location_id IN (SELECT id FROM tree) AND q.owner_id IS NULL
         GROUP BY q.location_id, q.lot_id
        HAVING SUM(q.quantity) > 0
         ORDER BY (q.location_id = $2) DESC, MIN(q.created_at)`,

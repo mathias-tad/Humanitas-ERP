@@ -48,7 +48,7 @@ export class WarehousesService extends InventoryBase {
               (SELECT count(*)::int FROM inventory_locations l WHERE l.warehouse_id = w.id AND l.is_active) AS location_count,
               (SELECT count(DISTINCT q.product_id)::int FROM inventory_quants q
                  JOIN inventory_locations l2 ON l2.id = q.location_id
-                WHERE l2.warehouse_id = w.id AND q.quantity <> 0) AS product_count
+                WHERE l2.warehouse_id = w.id AND q.quantity <> 0 AND q.owner_id IS NULL) AS product_count
          FROM inventory_warehouses w
          LEFT JOIN users u ON u.id = w.manager_id
          ${w} ORDER BY w.code LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
@@ -200,7 +200,7 @@ export class WarehousesService extends InventoryBase {
     if (f) { params.push(...f.param); where.push(f.sql); }
     const data = await conn.query(
       `SELECT l.*, w.name AS warehouse_name, p.code AS parent_code,
-              (SELECT count(*)::int FROM inventory_quants q WHERE q.location_id = l.id AND q.quantity <> 0) AS product_count
+              (SELECT count(*)::int FROM inventory_quants q WHERE q.location_id = l.id AND q.quantity <> 0 AND q.owner_id IS NULL) AS product_count
          FROM inventory_locations l
          LEFT JOIN inventory_warehouses w ON w.id = l.warehouse_id
          LEFT JOIN inventory_locations p ON p.id = l.parent_id

@@ -38,7 +38,7 @@ const FIGURES = `
   LEFT JOIN LATERAL (
     SELECT COALESCE(sum(q.quantity), 0) AS on_hand
       FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-     WHERE q.product_id = op.product_id AND loc.usage = 'internal' AND NOT COALESCE(loc.is_staging, false) AND (op.warehouse_id IS NULL OR loc.warehouse_id = op.warehouse_id)
+     WHERE q.product_id = op.product_id AND loc.usage = 'internal' AND NOT COALESCE(loc.is_staging, false) AND (op.warehouse_id IS NULL OR loc.warehouse_id = op.warehouse_id) AND q.owner_id IS NULL
   ) st ON true
   LEFT JOIN LATERAL (
     SELECT COALESCE(sum(m.quantity) FILTER (WHERE t.to_warehouse_id = op.warehouse_id), 0) AS incoming,
@@ -161,7 +161,7 @@ export class ReplenishmentService extends InventoryBase {
       `WITH figures AS (
          SELECT q.product_id, loc.warehouse_id, sum(q.quantity) AS on_hand, 0::numeric AS incoming, 0::numeric AS outgoing
            FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-          WHERE loc.usage = 'internal' AND NOT COALESCE(loc.is_staging, false) AND loc.warehouse_id IS NOT NULL GROUP BY q.product_id, loc.warehouse_id
+          WHERE loc.usage = 'internal' AND NOT COALESCE(loc.is_staging, false) AND loc.warehouse_id IS NOT NULL AND q.owner_id IS NULL GROUP BY q.product_id, loc.warehouse_id
          UNION ALL
          SELECT m.product_id, t.to_warehouse_id, 0, sum(m.quantity), 0
            FROM inventory_moves m JOIN inventory_transfers t ON t.id = m.transfer_id
@@ -343,7 +343,7 @@ export class ReplenishmentService extends InventoryBase {
       params,
     )) as Row[];
     const sp: unknown[] = [productId];
-    const sw = ['q.product_id = $1', "loc.usage = 'internal'", 'NOT COALESCE(loc.is_staging, false)', 'loc.warehouse_id IS NOT NULL'];
+    const sw = ['q.product_id = $1', "loc.usage = 'internal'", 'NOT COALESCE(loc.is_staging, false)', 'loc.warehouse_id IS NOT NULL', 'q.owner_id IS NULL'];
     const sf = this.scopeFilter(scope, 'q', sp);
     if (sf) { sp.push(...sf.param); sw.push(sf.sql); }
     const stock = (await conn.query(
@@ -434,6 +434,18 @@ export class ReplenishmentService extends InventoryBase {
     }
   }
 
+  /** Exportable reorder list: what to order, formatted for tenants without Purchasing. */
+  async reorderListCsv(ctx: CatalogContext, warehouseId?: string): Promise<string> {
+    const { data } = await this.list(ctx, { filter: 'to_order', warehouse_id: warehouseId, limit: 200 });
+    const head = ['Product', 'SKU', 'Warehouse', 'Route', 'Vendor / Source', 'Qty to order', 'On hand', 'Forecast', 'Arrival date'];
+    const body = (data as Row[]).map((r) => [
+      r.product_name, r.sku, r.warehouse_name,
+      r.route === 'resupply' ? 'Resupply' : r.route === 'make_to_order' ? 'Make to order' : r.route === 'dropship' ? 'Dropship' : 'Buy',
+      r.route === 'resupply' ? r.source_warehouse_name : r.vendor_name, r.qty_to_order, r.on_hand, r.forecast, r.arrival_date,
+    ].map(csvCell).join(','));
+    return [head.map(csvCell).join(','), ...body].join('\n');
+  }
+
   /** One draft transfer per warehouse, route and supplier; the rules remember what they ordered. */
   private async place(ctx: CatalogContext, conn: Queryable, rules: Row[], automatic = false) {
     const groups = new Map<string, Row[]>();
@@ -448,6 +460,10 @@ export class ReplenishmentService extends InventoryBase {
         const first = group[0];
         const resupply = first.route === 'resupply';
         const type = resupply ? 'internal' : 'receipt';
+        const route = String(first.route ?? 'buy');
+        const origin = automatic
+          ? 'Reorder rule (automatic)'
+          : route === 'dropship' ? 'Dropship' : route === 'make_to_order' ? 'Make to order' : 'Reorder rule';
         const company = (first.company_id as string | null) ?? null;
         const lead = Math.max(...group.map((r) => Number(r.effective_lead_days ?? 0)));
         const name = await this.nextNumber(m, resupply ? 'internal' : 'receipt', company);
@@ -456,7 +472,7 @@ export class ReplenishmentService extends InventoryBase {
              (name, transfer_type, origin, partner_contact_id, partner_name, from_warehouse_id, to_warehouse_id,
               scheduled_date, reason, company_id, branch_id, created_by, updated_by)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12) RETURNING id`,
-          [name, type, automatic ? 'Reorder rule (automatic)' : 'Reorder rule', resupply ? null : first.vendor_contact_id ?? null,
+          [name, type, origin, resupply ? null : first.vendor_contact_id ?? null,
             resupply ? null : first.vendor_name ?? null, resupply ? first.source_warehouse_id : null, first.warehouse_id,
             arrivalDate(day, lead), 'Replenishment', company, (first.branch_id as string | null) ?? null, ctx.user?.sub ?? null],
         );

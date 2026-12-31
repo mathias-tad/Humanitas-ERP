@@ -264,7 +264,7 @@ export class StockRequestsService extends InventoryBase {
       ? ((await conn.query(
         `SELECT q.product_id, loc.warehouse_id, COALESCE(sum(q.quantity), 0) AS on_hand
            FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-          WHERE q.product_id = ANY($1::uuid[]) AND loc.usage = 'internal' AND loc.warehouse_id = ANY($2::uuid[])
+          WHERE q.product_id = ANY($1::uuid[]) AND loc.usage = 'internal' AND loc.warehouse_id = ANY($2::uuid[]) AND q.owner_id IS NULL
           GROUP BY q.product_id, loc.warehouse_id`,
         [ids, [r.requesting_warehouse_id, r.supplying_warehouse_id].filter(Boolean)],
       )) as Row[])

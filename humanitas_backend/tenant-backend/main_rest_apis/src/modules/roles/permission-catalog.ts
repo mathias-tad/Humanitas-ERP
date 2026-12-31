@@ -474,6 +474,15 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "edit_stock_requests", label: "Edit & Submit Stock Requests", group: "Stock Requests", module: "inventory" },
   { id: "approve_stock_requests", label: "Approve or Reject Stock Requests", group: "Stock Requests", module: "inventory" },
   { id: "cancel_stock_requests", label: "Cancel Stock Requests", group: "Stock Requests", module: "inventory" },
+  // Stock routes (Inventory: MTO, dropship, consignment)
+  { id: "view_stock_routes", label: "View Stock Routes", group: "Stock Routes", module: "inventory" },
+  { id: "create_stock_routes", label: "Create Stock Routes", group: "Stock Routes", module: "inventory" },
+  { id: "edit_stock_routes", label: "Edit Stock Routes", group: "Stock Routes", module: "inventory" },
+  { id: "delete_stock_routes", label: "Delete Stock Routes", group: "Stock Routes", module: "inventory" },
+  // Consignment stock (Inventory)
+  { id: "view_consignment_stock", label: "View Consignment Stock", group: "Consignment", module: "inventory" },
+  { id: "consume_consignment_stock", label: "Consume Consignment Stock", group: "Consignment", module: "inventory" },
+  { id: "export_consignment_stock", label: "Export Consignment Stock", group: "Consignment", module: "inventory" },
   // Sales (featureslist §4)
   // Purchasing (featureslist §3)
   { id: "view_purchase_orders", label: "View Requests for Quotation & Purchase Orders", group: "Purchasing", module: "purchasing" },

@@ -52,6 +52,12 @@ class CallState {
   final Map<String, bool> remoteSharing;
   /// This phone is sharing its screen in place of the camera.
   final bool sharing;
+  /// Users with raised hands.
+  final List<String> hands;
+  /// Latest reaction emoji.
+  final String? lastReaction;
+  /// Call locked by host.
+  final bool locked;
   /// A message to show once (declined, no answer, could not start).
   final String? notice;
 
@@ -67,6 +73,9 @@ class CallState {
     this.minimized = false,
     this.remoteSharing = const {},
     this.sharing = false,
+    this.hands = const [],
+    this.lastReaction,
+    this.locked = false,
     this.notice,
   });
 
@@ -84,6 +93,9 @@ class CallState {
     bool? minimized,
     Map<String, bool>? remoteSharing,
     bool? sharing,
+    List<String>? hands,
+    Object? lastReaction = _keep,
+    bool? locked,
     Object? notice = _keep,
   }) =>
       CallState(
@@ -98,6 +110,9 @@ class CallState {
         minimized: minimized ?? this.minimized,
         remoteSharing: remoteSharing ?? this.remoteSharing,
         sharing: sharing ?? this.sharing,
+        hands: hands ?? this.hands,
+        lastReaction: identical(lastReaction, _keep) ? this.lastReaction : lastReaction as String?,
+        locked: locked ?? this.locked,
         notice: identical(notice, _keep) ? this.notice : notice as String?,
       );
 }
@@ -438,6 +453,42 @@ class CallController extends StateNotifier<CallState> {
     }
     state = state.copy(cameraOn: on);
     signal.emit('call:media', {'callId': a.id, 'audio': !state.muted, 'video': on, 'screen': state.sharing});
+  }
+
+  /// Raise or lower hand during a call.
+  void toggleHand() {
+    final a = state.active;
+    if (a == null) return;
+    final raised = !state.hands.contains(me());
+    signal.emit('call:hand', {'callId': a.id, 'raised': raised});
+    final next = List<String>.from(state.hands);
+    if (raised) {
+      if (!next.contains(me())) next.add(me());
+    } else {
+      next.remove(me());
+    }
+    state = state.copy(hands: next);
+  }
+
+  /// Send an ephemeral emoji reaction during a call.
+  void sendReaction(String emoji) {
+    final a = state.active;
+    if (a == null) return;
+    signal.emit('call:reaction', {'callId': a.id, 'emoji': emoji});
+    state = state.copy(lastReaction: emoji);
+  }
+
+  /// Host controls: mute_all, lock, unlock, remove.
+  void hostAction(String action, {String? targetUserId}) {
+    final a = state.active;
+    if (a == null) return;
+    signal.emit('call:host', {
+      'callId': a.id,
+      'action': action,
+      'targetUserId': ?targetUserId,
+    });
+    if (action == 'lock') state = state.copy(locked: true);
+    if (action == 'unlock') state = state.copy(locked: false);
   }
 
   @override

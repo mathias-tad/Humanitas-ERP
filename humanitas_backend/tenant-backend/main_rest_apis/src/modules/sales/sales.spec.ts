@@ -333,7 +333,7 @@ describe('Sales <-> Inventory bridge', () => {
     } as unknown as TransfersService;
     const db = { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService;
     const orders = { get: jest.fn(async () => orderRow({ state: 'sale' })) } as unknown as SalesOrdersService;
-    return { svc: new SaleStockService(db, timeline, transfers, orders), transfers, timeline };
+    return { svc: new SaleStockService(db, timeline, transfers, orders, new ModuleHooksService()), transfers, timeline };
   }
 
   const goods = [{ id: 'l1', product_id: 'p1', quantity: '10', qty_delivered: '0', product_type: 'goods' }];
@@ -341,6 +341,7 @@ describe('Sales <-> Inventory bridge', () => {
   it('creates the delivery of the goods when an order is confirmed', async () => {
     const conn = fakeConn([
       [/FROM sale_order_deliveries d\s+JOIN inventory_transfers/, () => []],
+      [/inventory_stock_routes/, () => goods.map((g) => ({ ...g, line_id: g.id, route_type: null, route_vendor_id: null, route_vendor_name: null }))],
       [/FROM sales_order_lines l JOIN products p/, () => goods],
       [/FROM inventory_warehouses/, () => [{ id: 'w1', name: 'Main', code: 'WH' }]],
     ]);
@@ -354,7 +355,10 @@ describe('Sales <-> Inventory bridge', () => {
   });
 
   it('does nothing without a warehouse (no Inventory set up)', async () => {
-    const conn = fakeConn([[/FROM sales_order_lines l JOIN products p/, () => goods]]);
+    const conn = fakeConn([
+      [/inventory_stock_routes/, () => goods.map((g) => ({ ...g, line_id: g.id, route_type: null, route_vendor_id: null, route_vendor_name: null }))],
+      [/FROM sales_order_lines l JOIN products p/, () => goods],
+    ]);
     const { svc, transfers, timeline } = bridge(conn);
     await svc.onConfirmed(admin, conn as never, orderRow({ state: 'sale' }));
     expect(transfers.create).not.toHaveBeenCalled();
@@ -369,7 +373,7 @@ describe('Sales <-> Inventory bridge', () => {
       [/FROM sale_order_deliveries d\s+JOIN inventory_transfers/, () => links],
       [/FROM sales_order_lines l JOIN products p/, () => goods],
       [/SELECT \* FROM sales_orders WHERE id = \$1/, () => [orderRow({ state: 'sale' })]],
-      [/SELECT name, transfer_type FROM inventory_transfers/, () => [{ name: 'WH/OUT/00001', transfer_type: 'delivery' }]],
+      [/SELECT name, transfer_type, reason FROM inventory_transfers/, () => [{ name: 'WH/OUT/00001', transfer_type: 'delivery', reason: null }]],
       [/FROM inventory_warehouses/, () => [{ id: 'w1' }]],
     ]);
     const { svc, transfers } = bridge(conn);
@@ -481,7 +485,7 @@ describe('Sales order lifecycle: reservation and overdue invoices', () => {
     const conn = fakeConn([[/FROM sale_order_deliveries WHERE transfer_id = \$1/, () => [{ sale_order_id: 'o1' }]]]);
     const timeline = { record: jest.fn() } as unknown as ActivityTimelineService;
     const orders = { dispatchRefusal: jest.fn(async () => 'blocked') } as unknown as SalesOrdersService;
-    const svc = new SaleStockService({} as DatabaseService, timeline, {} as TransfersService, orders);
+    const svc = new SaleStockService({} as DatabaseService, timeline, {} as TransfersService, orders, new ModuleHooksService());
     expect(await svc.dispatchRefusal(admin, conn as never, 't1', 'delivery', null)).toBe('blocked');
     expect(await svc.dispatchRefusal(admin, conn as never, 't1', 'delivery', 'ship')).toBe('blocked');
     expect(await svc.dispatchRefusal(admin, conn as never, 't1', 'delivery', 'pick')).toBeNull();
@@ -493,6 +497,7 @@ describe('Sales order lifecycle: reservation and overdue invoices', () => {
 
   it('creates the delivery from the warehouse with the stock and reserves it at once', async () => {
     const conn = fakeConn([
+      [/inventory_stock_routes/, () => [{ line_id: 'l1', product_id: 'p1', quantity: '10', qty_delivered: '0', product_type: 'goods', route_type: null, route_vendor_id: null, route_vendor_name: null }]],
       [/FROM sales_order_lines l JOIN products p ON p.id = l.product_id/, () => [{ id: 'l1', product_id: 'p1', quantity: '10', qty_delivered: '0', product_type: 'goods' }]],
       [/SELECT id, name, code FROM inventory_warehouses/, () => [{ id: 'w1', name: 'Main', code: 'WH' }]],
       [/SELECT id, name, code, branch_id FROM inventory_warehouses/, () => [{ id: 'w1', name: 'Main', code: 'WH', branch_id: null }, { id: 'w2', name: 'Adama', code: 'AD', branch_id: 'b2' }]],
@@ -503,7 +508,7 @@ describe('Sales order lifecycle: reservation and overdue invoices', () => {
       create: jest.fn(async () => ({ id: 'tr9', name: 'AD/OUT/00001' })),
       reserve: jest.fn(async () => ({ availability: { status: 'available', reserved: 10, quantity: 10 } })),
     } as unknown as TransfersService;
-    const svc = new SaleStockService({} as DatabaseService, timeline, transfers, {} as SalesOrdersService);
+    const svc = new SaleStockService({} as DatabaseService, timeline, transfers, {} as SalesOrdersService, new ModuleHooksService());
     await svc.onConfirmed(admin, conn as never, orderRow({ state: 'sale' }));
     expect((transfers.create as jest.Mock).mock.calls[0][1]).toMatchObject({ from_warehouse_id: 'w2', transfer_type: 'delivery' });
     expect(transfers.reserve).toHaveBeenCalledWith(admin, 'tr9');
@@ -516,14 +521,14 @@ describe('Invoice on shipment', () => {
   const doneRoutes: Route[] = [
     [/SELECT sale_order_id FROM sale_order_deliveries WHERE transfer_id = \$1/, () => [{ sale_order_id: 'o1' }]],
     [/SELECT \* FROM sales_orders WHERE id = \$1/, () => [orderRow({ state: 'sale' })]],
-    [/SELECT name, transfer_type FROM inventory_transfers WHERE id = \$1/, () => [{ name: 'WH/OUT/00001', transfer_type: 'delivery' }]],
+    [/SELECT name, transfer_type, reason FROM inventory_transfers WHERE id = \$1/, () => [{ name: 'WH/OUT/00001', transfer_type: 'delivery', reason: null }]],
     // Another delivery is still on its way, so no backorder is made here.
     [/SELECT d\.transfer_id, d\.is_backorder/, () => [{ transfer_id: 't1', state: 'done' }, { transfer_id: 't2', state: 'ready' }]],
   ];
   const bridge = (mode: string, invoicing: SalesInvoicingService) => {
     const timeline = { record: jest.fn() } as unknown as ActivityTimelineService;
     const orders = { settingsFor: jest.fn(async () => ({ invoice_on_delivery: mode })) } as unknown as SalesOrdersService;
-    return { svc: new SaleStockService({} as DatabaseService, timeline, {} as TransfersService, orders, invoicing), timeline };
+    return { svc: new SaleStockService({} as DatabaseService, timeline, {} as TransfersService, orders, new ModuleHooksService(), invoicing), timeline };
   };
 
   it('makes the invoice after a delivery when Sales Settings ask for it', async () => {

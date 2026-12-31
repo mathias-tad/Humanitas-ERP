@@ -7,7 +7,7 @@ import { useInfiniteList } from '@/components/platform/InfiniteList';
 
 // ── Types (mirror /inventory/replenishment, featureslist §2) ──────────────────────────
 export type RuleFilter = 'to_order' | 'all' | 'snoozed' | 'auto' | 'manual';
-export type RuleRoute = 'buy' | 'resupply';
+export type RuleRoute = 'buy' | 'resupply' | 'make_to_order' | 'dropship';
 export type RuleTrigger = 'auto' | 'manual';
 
 export interface ReorderRule {
@@ -92,6 +92,8 @@ export function coverLabel(days: number | null | undefined): string {
 /** Where a rule orders from: "Buy · Abebe Farms" or "From Main warehouse". */
 export function routeLabel(r: Pick<ReorderRule, 'route' | 'vendor_name' | 'source_warehouse_name'>): string {
   if (r.route === 'resupply') return `From ${r.source_warehouse_name ?? 'another warehouse'}`;
+  if (r.route === 'make_to_order') return r.vendor_name ? `MTO · ${r.vendor_name}` : 'Make to Order';
+  if (r.route === 'dropship') return r.vendor_name ? `Dropship · ${r.vendor_name}` : 'Dropship';
   return r.vendor_name ? `Buy · ${r.vendor_name}` : 'Buy';
 }
 

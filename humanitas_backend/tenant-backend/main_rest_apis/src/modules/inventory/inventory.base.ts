@@ -31,6 +31,8 @@ export const ENTITY = {
   orderpoint: 'inventory_orderpoint',
   putaway: 'inventory_putaway_rule',
   settings: 'inventory_settings',
+  stockRoute: 'inventory_stock_route',
+  consignment: 'inventory_consignment',
 } as const;
 
 /** A trimmed value, or null when it is blank, for text columns that must not store ''. */
@@ -54,6 +56,8 @@ export interface LedgerMove {
   package_id?: string | null;
   /** The package the stock is put into on the receiving side; none = loose. */
   result_package_id?: string | null;
+  /** Consignment: the contact who owns this stock, or null/undefined for company-owned. */
+  owner_id?: string | null;
   company_id: string | null;
   branch_id: string | null;
 }
@@ -240,13 +244,15 @@ export abstract class InventoryBase {
     // checks, valuation, reports) ever counts them, and they never run short (rule 24.32).
     const [where] = await conn.query(`SELECT usage FROM inventory_locations WHERE id = $1`, [locationId]);
     if (NO_QUANT_USAGES.includes(String(where?.usage ?? ''))) return;
-    // A quant is one product, lot and package in one location; loose stock has no package.
+    // A quant is one product, lot, package and owner in one location; loose stock has no package.
     const packageId = (delta < 0 ? move.package_id : move.result_package_id) ?? null;
+    const ownerId = move.owner_id ?? null;
     const [existing] = await conn.query(
       `SELECT id, quantity FROM inventory_quants
-        WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3 AND package_id IS NOT DISTINCT FROM $4
+        WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3
+              AND package_id IS NOT DISTINCT FROM $4 AND owner_id IS NOT DISTINCT FROM $5
         FOR UPDATE`,
-      [move.product_id, locationId, move.lot_id, packageId],
+      [move.product_id, locationId, move.lot_id, packageId, ownerId],
     );
     let next = Number(existing?.quantity ?? 0) + delta;
     if (next < 0 && delta < 0 && !move.package_id) {
@@ -255,9 +261,10 @@ export abstract class InventoryBase {
       let short = -next;
       const packed = await conn.query(
         `SELECT id, quantity, package_id FROM inventory_quants
-          WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3 AND package_id IS NOT NULL AND quantity > 0
+          WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3
+                AND owner_id IS NOT DISTINCT FROM $4 AND package_id IS NOT NULL AND quantity > 0
           ORDER BY created_at, id FOR UPDATE`,
-        [move.product_id, locationId, move.lot_id],
+        [move.product_id, locationId, move.lot_id, ownerId],
       );
       for (const q of packed as { id: string; quantity: string | number }[]) {
         if (short <= 0) break;
@@ -289,9 +296,9 @@ export abstract class InventoryBase {
     // engine owns the authoritative layers).
     const unitCost = delta > 0 && cost != null ? cost : 0;
     await conn.query(
-      `INSERT INTO inventory_quants (product_id, location_id, lot_id, quantity, unit_cost, company_id, branch_id, package_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [move.product_id, locationId, move.lot_id, next, unitCost, move.company_id, move.branch_id, packageId],
+      `INSERT INTO inventory_quants (product_id, location_id, lot_id, quantity, unit_cost, company_id, branch_id, package_id, owner_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [move.product_id, locationId, move.lot_id, next, unitCost, move.company_id, move.branch_id, packageId, ownerId],
     );
   }
 
@@ -364,6 +371,7 @@ export abstract class InventoryBase {
              JOIN inventory_locations loc ON loc.id = q.location_id
              LEFT JOIN inventory_lots l ON l.id = q.lot_id
             WHERE q.product_id = $1 AND loc.warehouse_id = $2 AND loc.usage = 'internal' AND loc.is_active
+              AND q.owner_id IS NULL
               AND NOT COALESCE(loc.is_staging, false)
               AND ($3::uuid IS NULL OR loc.id IN (SELECT id FROM tree))
               AND ($4::uuid IS NULL OR q.lot_id = $4)
@@ -489,7 +497,7 @@ export abstract class InventoryBase {
       if (INBOUND_TYPES.includes(transferType)) {
         const [held] = await conn.query(
           `SELECT COALESCE(sum(q.quantity), 0) AS qty FROM inventory_quants q JOIN inventory_locations loc ON loc.id = q.location_id
-            WHERE q.lot_id = $1 AND loc.usage = 'internal'`,
+            WHERE q.lot_id = $1 AND loc.usage = 'internal' AND q.owner_id IS NULL`,
           [lotId],
         );
         if (Number(held?.qty ?? 0) > 0) problems.push(`Serial ${lot?.name ?? lotId} is already in stock; a serial number is one item`);

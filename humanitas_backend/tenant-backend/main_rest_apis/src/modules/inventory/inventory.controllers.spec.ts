@@ -20,6 +20,7 @@ import { InventoryBatchesController } from './batches.controller';
 import { InventoryForecastController } from './forecast.controller';
 import { InventoryStockRequestsController } from './requests.controller';
 import { InventoryDeliveryProofsController } from './proofs.controller';
+import { InventoryStockRoutesController, InventoryConsignmentController } from './stock-routes.controller';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ALL_INVENTORY_PERMISSIONS } from './inventory.permissions';
@@ -36,6 +37,7 @@ const controllers = [
   InventoryRoutesController, InventoryPutawayController, InventoryOperationsController,
   InventoryPackagesController, InventoryTransferPackagesController, InventoryBatchesController, InventoryForecastController, InventoryTransitController, InventoryStockRequestsController,
   InventoryDeliveryProofsController,
+  InventoryStockRoutesController, InventoryConsignmentController,
 ];
 
 function handlers(cls: new (...args: never[]) => object) {
@@ -56,7 +58,7 @@ describe('Inventory controllers', () => {
     const perms: string[] = Reflect.getMetadata(PERMISSIONS_KEY, fn);
     expect(perms).toHaveLength(1);
     expect(ALL_INVENTORY_PERMISSIONS).toContain(perms[0]);
-    expect(perms[0]).toMatch(/^(view|create|edit|delete|restore|export|adjust|validate|cancel|count|approve|quarantine|recall|order|reverse)_/);
+    expect(perms[0]).toMatch(/^(view|create|edit|delete|restore|export|adjust|validate|cancel|count|approve|quarantine|recall|order|reverse|consume)_/);
   });
 
   it('no endpoint uses a bundled manage_* permission (rule 27)', () => {
@@ -76,7 +78,7 @@ describe('Inventory AI knowledge (rules 20, 24.27)', () => {
     '20261129000001_ai_knowledge_inventory_reports.sql',
     '20261129000002_inventory_routes_putaway.sql', '20261129000003_inventory_packages.sql', '20261209000004_inventory_batches.sql', '20261209000007_inventory_stock_requests.sql',
     '20261210000005_inventory_count_approval.sql', '20261210000020_inventory_cost_variances.sql',
-    '20261210000060_inventory_dispatch.sql']
+    '20261210000060_inventory_dispatch.sql', '20270113000003_ai_knowledge_stock_routes.sql', '20270113000004_stock_on_hand_owner.sql']
     .map((f) => readFileSync(join(dir, f), 'utf8'))].join('\n');
   it.each(ALL_INVENTORY_PERMISSIONS)('mentions the %s permission', (p) => expect(sql).toContain(`"${p}"`));
   it('describes every Inventory page with web and mobile steps', () => {
@@ -94,8 +96,10 @@ describe('Inventory AI knowledge (rules 20, 24.27)', () => {
     expect(sql).toContain("'/inventory/packages'");
     expect(sql).toContain("'/inventory/batch-transfers'");
     expect(sql).toContain("'/inventory/stock-requests'");
+    expect(sql).toContain("'/inventory/stock-routes'");
+    expect(sql).toContain("'/inventory/consignment'");
     expect(base.match(/"mobile": \[/g)).toHaveLength(6);
-    expect(sql.match(/"mobile": \[/g)).toHaveLength(20);
+    expect(sql.match(/"mobile": \[/g)).toHaveLength(22);
     expect(sql).toContain("'Dispatch: weights, scan verification and proof of delivery'");
   });
 

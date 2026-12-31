@@ -4,8 +4,21 @@ import { fireEvent, render, screen } from '@testing-library/react';
 const calls = {
   incoming: null as unknown,
   call: null as unknown,
-  startCall: vi.fn(), accept: vi.fn(), decline: vi.fn(), hangUp: vi.fn(), toggleMute: vi.fn(), toggleCamera: vi.fn(), toggleShare: vi.fn(),
+  startCall: vi.fn(),
+  accept: vi.fn(),
+  decline: vi.fn(),
+  hangUp: vi.fn(),
+  toggleMute: vi.fn(),
+  toggleCamera: vi.fn(),
+  toggleShare: vi.fn(),
+  raiseHand: vi.fn(),
+  sendReaction: vi.fn(),
+  hostAction: vi.fn(),
+  admitGuest: vi.fn(),
+  switchAudioDevice: vi.fn(),
+  switchVideoDevice: vi.fn(),
 };
+vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/context/CallContext', () => ({ useOptionalCalls: () => calls }));
 const sendMessage = vi.fn(async () => {});
 vi.mock('@/context/MessagingContext', () => ({
@@ -41,15 +54,36 @@ describe('Calls in chat', () => {
     expect(calls.decline).toHaveBeenCalled();
   });
 
-  it('a voice call window has mute and hang up, and no camera switch', () => {
-    calls.call = { info: { ...info, kind: 'audio', members: ['u1', 'u2'] }, phase: 'active', startedAt: Date.now(), local: { getVideoTracks: () => [] }, remote: {}, remoteMedia: {}, muted: false, cameraOn: false, sharing: false, remoteSharing: {} };
+  it('a voice call window has mute, camera switch, raise hand, reactions, participants, and hang up', () => {
+    calls.call = {
+      info: { ...info, kind: 'audio', members: ['u1', 'u2'], startedBy: 'u1' },
+      phase: 'active',
+      startedAt: Date.now(),
+      local: { getVideoTracks: () => [] },
+      remote: {},
+      remoteMedia: {},
+      muted: false,
+      cameraOn: false,
+      sharing: false,
+      remoteSharing: {},
+      hands: [],
+      lastReaction: null,
+      locked: false,
+      networkQuality: 'good',
+      lobbyGuests: [],
+    };
     render(<CallOverlay />);
     expect(screen.getByRole('dialog', { name: 'Call with Abebe Kebede' })).toHaveTextContent('Voice call');
     fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
     expect(calls.toggleMute).toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: /camera/ })).not.toBeInTheDocument();
-    // Screen sharing is part of video calls.
-    expect(screen.queryByRole('button', { name: 'Share your screen' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Turn camera on' }));
+    expect(calls.toggleCamera).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Raise hand' }));
+    expect(calls.raiseHand).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Send reaction' }));
+    expect(calls.sendReaction).toHaveBeenCalledWith('👍');
+    fireEvent.click(screen.getByRole('button', { name: 'Participants' }));
+    expect(screen.getByText(/Participants \(2\)/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Hang up' }));
     expect(calls.hangUp).toHaveBeenCalled();
   });
@@ -66,7 +100,23 @@ describe('Calls in chat', () => {
   });
 
   it('a video call shares the screen and chats with the people in it', () => {
-    calls.call = { info: { ...info, members: ['u1', 'u2'] }, phase: 'active', startedAt: Date.now(), local: { getVideoTracks: () => [{}] }, remote: {}, remoteMedia: {}, muted: false, cameraOn: true, sharing: false, remoteSharing: { u2: true } };
+    calls.call = {
+      info: { ...info, members: ['u1', 'u2'], startedBy: 'u2' },
+      phase: 'active',
+      startedAt: Date.now(),
+      local: { getVideoTracks: () => [{}] },
+      remote: {},
+      remoteMedia: {},
+      muted: false,
+      cameraOn: true,
+      sharing: false,
+      remoteSharing: { u2: true },
+      hands: [],
+      lastReaction: null,
+      locked: false,
+      networkQuality: 'good',
+      lobbyGuests: [],
+    };
     render(<CallOverlay />);
     expect(screen.getByText('Abebe Kebede is sharing their screen')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Share your screen' }));

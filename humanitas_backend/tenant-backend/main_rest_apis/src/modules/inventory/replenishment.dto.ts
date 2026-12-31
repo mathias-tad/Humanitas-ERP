@@ -31,7 +31,7 @@ export class CreateReorderRuleDto {
   trigger_mode?: string;
 
   /** buy: a receipt from the supplier; resupply: an internal transfer from another warehouse. */
-  @IsOptional() @IsIn(['buy', 'resupply'])
+  @IsOptional() @IsIn(['buy', 'resupply', 'make_to_order', 'dropship'])
   route?: string;
 
   @IsOptional() @IsUUID()
@@ -70,7 +70,7 @@ export class UpdateReorderRuleDto {
   @IsOptional() @IsIn(['auto', 'manual'])
   trigger_mode?: string;
 
-  @IsOptional() @IsIn(['buy', 'resupply'])
+  @IsOptional() @IsIn(['buy', 'resupply', 'make_to_order', 'dropship'])
   route?: string;
 
   @IsOptional() @IsUUID()

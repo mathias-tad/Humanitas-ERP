@@ -29,6 +29,11 @@ export interface Call {
   invited: string[];
   members: Set<string>;
   declined: Set<string>;
+  hands: Set<string>;
+  locked: boolean;
+  e2ee: boolean;
+  sourceModel?: string | null;
+  sourceId?: string | null;
   state: 'ringing' | 'active' | 'ended';
   createdAt: number;
   answeredAt: number | null;
@@ -45,17 +50,24 @@ export interface CallView {
   direct: boolean;
   invited: string[];
   members: string[];
+  hands: string[];
+  locked: boolean;
+  e2ee: boolean;
+  sourceModel?: string | null;
+  sourceId?: string | null;
   state: Call['state'];
   createdAt: string;
   answeredAt: string | null;
 }
 
-export type CallError = 'busy' | 'not_found' | 'not_invited' | 'ended' | 'too_many' | 'alone';
+export type CallError = 'busy' | 'not_found' | 'not_invited' | 'ended' | 'too_many' | 'alone' | 'locked' | 'not_host';
 
 export function callView(c: Call): CallView {
   return {
     id: c.id, conversationId: c.conversationId, kind: c.kind, startedBy: c.startedBy, direct: c.direct,
-    invited: [...c.invited], members: [...c.members], state: c.state,
+    invited: [...c.invited], members: [...c.members], hands: [...c.hands], locked: c.locked, e2ee: c.e2ee,
+    sourceModel: c.sourceModel ?? null, sourceId: c.sourceId ?? null,
+    state: c.state,
     createdAt: new Date(c.createdAt).toISOString(), answeredAt: c.answeredAt ? new Date(c.answeredAt).toISOString() : null,
   };
 }
@@ -91,7 +103,17 @@ export class CallRegistry {
     return id ? this.calls.get(id) : undefined;
   }
 
-  start(input: { tenantId: string; conversationId: string; kind: CallKind; userId: string; participants: string[]; direct: boolean }): { call: Call } | { error: CallError } {
+  start(input: {
+    tenantId: string;
+    conversationId: string;
+    kind: CallKind;
+    userId: string;
+    participants: string[];
+    direct: boolean;
+    sourceModel?: string | null;
+    sourceId?: string | null;
+    e2ee?: boolean;
+  }): { call: Call } | { error: CallError } {
     const invited = [...new Set(input.participants.map(String))].filter((p) => p !== String(input.userId));
     if (!invited.length) return { error: 'alone' };
     if (invited.length + 1 > MAX_CALL_MEMBERS) return { error: 'too_many' };
@@ -100,8 +122,9 @@ export class CallRegistry {
     if (input.direct && invited.every((p) => this.callOf(input.tenantId, p))) return { error: 'busy' };
     const call: Call = {
       id: this.newId(), tenantId: input.tenantId, conversationId: input.conversationId, kind: input.kind, startedBy: String(input.userId),
-      direct: input.direct, invited, members: new Set([String(input.userId)]), declined: new Set(), state: 'ringing',
-      createdAt: this.now(), answeredAt: null, endedAt: null, reason: null,
+      direct: input.direct, invited, members: new Set([String(input.userId)]), declined: new Set(), hands: new Set(),
+      locked: false, e2ee: Boolean(input.e2ee), sourceModel: input.sourceModel ?? null, sourceId: input.sourceId ?? null,
+      state: 'ringing', createdAt: this.now(), answeredAt: null, endedAt: null, reason: null,
     };
     this.calls.set(call.id, call);
     this.busy.set(this.key(input.tenantId, input.userId), call.id);
@@ -118,6 +141,7 @@ export class CallRegistry {
   accept(callId: string, tenantId: string, userId: string): { call: Call } | { error: CallError } {
     const c = this.open(callId, tenantId);
     if (typeof c === 'string') return { error: c };
+    if (c.locked && c.startedBy !== String(userId)) return { error: 'locked' };
     if (!c.invited.includes(String(userId)) && c.startedBy !== String(userId)) return { error: 'not_invited' };
     const other = this.callOf(tenantId, userId);
     if (other && other.id !== c.id) return { error: 'busy' };
@@ -147,6 +171,38 @@ export class CallRegistry {
     c.members.delete(String(userId));
     this.busy.delete(this.key(tenantId, userId));
     if (c.state === 'ringing') return { call: c, ended: this.finish(c, 'cancelled') };
+    if (c.members.size <= 1) return { call: c, ended: this.finish(c, 'completed') };
+    return { call: c, ended: null };
+  }
+
+  /** Raise or lower hand inside an active call. */
+  setHand(callId: string, tenantId: string, userId: string, raised: boolean): { call: Call } | { error: CallError } {
+    const c = this.open(callId, tenantId);
+    if (typeof c === 'string') return { error: c };
+    if (!c.members.has(String(userId))) return { error: 'not_invited' };
+    if (raised) c.hands.add(String(userId));
+    else c.hands.delete(String(userId));
+    return { call: c };
+  }
+
+  /** Host locks/unlocks the call against new joins. */
+  setLocked(callId: string, tenantId: string, hostId: string, locked: boolean): { call: Call } | { error: CallError } {
+    const c = this.open(callId, tenantId);
+    if (typeof c === 'string') return { error: c };
+    if (c.startedBy !== String(hostId)) return { error: 'not_host' };
+    c.locked = locked;
+    return { call: c };
+  }
+
+  /** Host removes a participant from the call. */
+  removeMember(callId: string, tenantId: string, hostId: string, targetUserId: string): { call: Call; ended: CallEndReason | null } | { error: CallError } {
+    const c = this.open(callId, tenantId);
+    if (typeof c === 'string') return { error: c };
+    if (c.startedBy !== String(hostId)) return { error: 'not_host' };
+    if (String(targetUserId) === String(hostId)) return { error: 'not_invited' };
+    c.members.delete(String(targetUserId));
+    c.hands.delete(String(targetUserId));
+    if (this.busy.get(this.key(tenantId, targetUserId)) === c.id) this.busy.delete(this.key(tenantId, targetUserId));
     if (c.members.size <= 1) return { call: c, ended: this.finish(c, 'completed') };
     return { call: c, ended: null };
   }

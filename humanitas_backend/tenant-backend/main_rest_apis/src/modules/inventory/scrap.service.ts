@@ -116,7 +116,7 @@ export class ScrapService extends InventoryBase {
     const [quant] = await conn.query(
       // Loose and packed stock alike: a scrap takes loose stock first, then packed (featureslist §2).
       `SELECT COALESCE(sum(quantity), 0) AS quantity, max(unit_cost) AS unit_cost
-         FROM (SELECT quantity, unit_cost FROM inventory_quants WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3) q`,
+         FROM (SELECT quantity, unit_cost FROM inventory_quants WHERE product_id = $1 AND location_id = $2 AND lot_id IS NOT DISTINCT FROM $3 AND owner_id IS NULL) q`,
       [dto.product_id, dto.location_id, dto.lot_id ?? null],
     );
     const problem = scrapProblem({
@@ -145,7 +145,7 @@ export class ScrapService extends InventoryBase {
     const wh = await this.findVisible<Row>(conn, scope, 'inventory_warehouses', dto.warehouse_id, 'warehouse');
     const params: unknown[] = [dto.warehouse_id];
     const where = ['loc.warehouse_id = $1', "loc.usage = 'internal'", 'q.quantity > 0', 'q.lot_id IS NOT NULL',
-      "(l.quality_state = 'expired' OR l.expiry_date < CURRENT_DATE)"];
+      "(l.quality_state = 'expired' OR l.expiry_date < CURRENT_DATE)", 'q.owner_id IS NULL'];
     const f = this.scopeFilter(scope, 'q', params);
     if (f) { params.push(...f.param); where.push(f.sql); }
     const quants = (await conn.query(
