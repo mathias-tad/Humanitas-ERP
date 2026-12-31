@@ -99,6 +99,45 @@ export class MrpAccountBridgeService {
     }
   }
 
+  /**
+   * Excise of a production step (Proclamation 1186/2020): Dr Excise tax on production (5190),
+   * Cr Excise tax payable (2220). Once per produce line; reversed with the order's other entries
+   * when it is cancelled. Never blocks production: a failure is logged.
+   */
+  async onExcise(payload: HookEvents['manufacturing.excise.posted']): Promise<void> {
+    const { tenantId, moId, moName, produceLineId, exciseAmount, companyId, branchId, userId } = payload;
+    if (!(exciseAmount > 0) || !(await this.bridgeActive(tenantId))) return;
+    try {
+      const conn = (await this.db.getTenantConnectionById(tenantId)) as unknown as HookConnection;
+      const defaults = await this.ledger.defaults(conn, companyId ?? null);
+      const expense = (defaults as Record<string, string | undefined>).excise_expense;
+      if (!expense || !defaults.excise_payable) {
+        throw new Error('Set the "Excise tax on production" (5190) and "Excise tax payable" (2220) default accounts (Accounting -> Settings)');
+      }
+      const amount = Number(fromCents(cents(exciseAmount)));
+      const ref = `${moName}: excise on production`;
+      await conn.transaction((m) =>
+        this.ledger.record(m, {
+          journalCode: 'STJ',
+          date: today(),
+          ref,
+          companyId: companyId ?? null,
+          branchId: branchId ?? null,
+          lines: [
+            { account_id: expense, debit: amount, credit: 0, label: ref },
+            { account_id: defaults.excise_payable, debit: 0, credit: amount, label: ref },
+          ],
+          // The order is the source (so a cancelled order reverses it); the version keeps one entry per step.
+          source: { model: 'mrp_excise', id: moId, version: `excise|${produceLineId}` },
+          userId,
+        }),
+      );
+      this.logger.log(`MO ${moName}: excise ${amount} posted`);
+    } catch (e) {
+      this.logger.error(`MRP-Account bridge: excise of MO ${moId} not posted: ${errorMessage(e)}`);
+    }
+  }
+
   /** Post remaining unposted labour and clear WIP via production variance when the MO is marked done. */
   async onOrderDone(payload: HookEvents['manufacturing.order.done']): Promise<void> {
     const { orderId, tenantId } = payload;
@@ -230,7 +269,7 @@ export class MrpAccountBridgeService {
 
       const entries: Row[] = await conn.query(
         `SELECT id FROM journal_entries
-          WHERE source_model IN ('mrp_production_step', 'mrp_manufacturing_order', 'mrp_production_variance')
+          WHERE source_model IN ('mrp_production_step', 'mrp_manufacturing_order', 'mrp_production_variance', 'mrp_excise')
             AND source_id = $1
             AND state = 'posted' AND reversed_entry_id IS NULL AND reversed_by_id IS NULL`,
         [orderId],

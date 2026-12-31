@@ -2,6 +2,7 @@ import { Module, type OnModuleInit } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DatabaseModule } from '../database/database.module';
 import { InventoryModule } from '../inventory/inventory.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { Tenant } from '../auth/entities/tenant.entity';
 import { WorkCentersController } from './work-centers.controller';
 import { BomsController } from './boms.controller';
@@ -35,6 +36,7 @@ import { QualityAdvancedService } from './quality-advanced.service';
 import { MaintenanceService } from './maintenance.service';
 import { PlmService } from './plm.service';
 import { EthiopiaManufacturingService } from './ethiopia.service';
+import { ExciseService } from './excise.service';
 import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import { registerManufacturingHooks } from './manufacturing.hooks';
 
@@ -45,7 +47,7 @@ import { registerManufacturingHooks } from './manufacturing.hooks';
  * ModuleHooksService come from global platform modules.
  */
 @Module({
-  imports: [DatabaseModule, TypeOrmModule.forFeature([Tenant]), InventoryModule],
+  imports: [DatabaseModule, TypeOrmModule.forFeature([Tenant]), InventoryModule, NotificationsModule],
   controllers: [
     WorkCentersController, BomsController, OrdersController, WorkOrdersController,
     QualityController, MrpScrapController, MrpUnbuildController,
@@ -55,7 +57,7 @@ import { registerManufacturingHooks } from './manufacturing.hooks';
   providers: [
     WorkCentersService, BomsService, OrdersService, WorkOrdersService,
     QualityService, ScrapService, MrpSettingsService, MrpReportsService,
-    PlanningService, SchedulingService, LabourService, SubcontractingService, QualityAdvancedService, MaintenanceService, PlmService, EthiopiaManufacturingService,
+    PlanningService, SchedulingService, LabourService, SubcontractingService, QualityAdvancedService, MaintenanceService, PlmService, EthiopiaManufacturingService, ExciseService,
   ],
   exports: [OrdersService, BomsService, WorkCentersService, PlanningService, SchedulingService, LabourService, SubcontractingService, QualityAdvancedService, MaintenanceService, PlmService, EthiopiaManufacturingService],
 })

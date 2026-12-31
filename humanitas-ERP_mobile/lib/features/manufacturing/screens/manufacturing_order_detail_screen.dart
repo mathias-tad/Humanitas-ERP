@@ -207,6 +207,12 @@ class _OrderContent extends StatelessWidget {
                   _DetailRow('Source', mo.origin!),
                 if (mo.notes != null && mo.notes!.isNotEmpty)
                   _DetailRow('Notes', mo.notes!),
+                if (mo.exciseAmount != null && mo.exciseAmount! > 0)
+                  _DetailRow(
+                    'Excise Tax',
+                    NumberFormat.currency(symbol: 'ETB ', decimalDigits: 2)
+                        .format(mo.exciseAmount),
+                  ),
 
                 // ── Progress bar ──────────────────────────────────
                 if (mo.progress > 0 && mo.state != 'done') ...[

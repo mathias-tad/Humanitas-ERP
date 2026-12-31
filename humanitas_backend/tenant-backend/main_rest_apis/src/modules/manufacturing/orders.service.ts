@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { DatabaseService } from '../database/database.service';
 import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import { TransfersService } from '../inventory/transfers.service';
+import { ExciseService } from './excise.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import {
   assertBranchAssignable,
@@ -44,6 +45,7 @@ export class OrdersService {
     private readonly db: DatabaseService,
     private readonly hooks: ModuleHooksService,
     private readonly transfers: TransfersService,
+    private readonly excise: ExciseService,
   ) {}
 
   async list(ctx: CatalogContext, q: ListManufacturingOrdersQueryDto) {
@@ -400,10 +402,22 @@ export class OrdersService {
         );
       }
 
-      return { orderId: id, tenantId: ctx.tenantId, quantity: dto.quantity };
+      const exciseRate = await this.excise.effectiveExciseRate(tx, mo.product_id as string);
+      const exciseAmount = this.excise.computeExcise(dto.quantity, unitCost, exciseRate);
+      if (exciseAmount > 0) {
+        await this.excise.recordProduceLineExcise(tx, produceLine.id as string, exciseRate, exciseAmount);
+        await this.excise.updateMoExciseTotal(tx, id);
+      }
+
+      return { orderId: id, tenantId: ctx.tenantId, quantity: dto.quantity, exciseRate, exciseAmount, produceLineId: produceLine.id as string };
     });
 
     await this.hooks.notify('manufacturing.order.produced', hookPayload);
+    if (hookPayload.exciseAmount > 0) {
+      const { conn: c2, scope: s2 } = await this.open(ctx);
+      const moForExcise = await this.findVisible(c2, s2, id);
+      await this.excise.postExciseJournal(ctx, moForExcise, hookPayload.exciseAmount, hookPayload.produceLineId);
+    }
     return this.get(ctx, id);
   }
 

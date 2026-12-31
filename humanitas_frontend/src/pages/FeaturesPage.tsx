@@ -404,7 +404,9 @@ export default function FeaturesPage() {
                 "Scrap recording with reasons and unbuild/disassembly orders to recover components",
                 "Cost roll-up through the Python calculation engine: materials, labor, overhead per work center",
                 "Reports: production vs plan, OEE trend, quality analytics (NC/CAPA), maintenance MTTR, yield/scrap analysis, cost variance, WIP valuation",
-                "Notifications: order ready, production completed, quality check failed, material shortage, work order assignment"
+                "Excise tax (Proclamation 1186/2020) computed automatically at production for excisable goods; rate per product or category, journal entry to liability and expense accounts via Accounting bridge",
+                "Machine-down alerts: report equipment breakdown from the shop floor, automatic corrective maintenance request, app notification and SMS to the maintenance contact on duty",
+                "Notifications: order ready, production completed, quality check failed, material shortage, work order assignment, machine-down alert, excise posted"
             ]
         },
         {

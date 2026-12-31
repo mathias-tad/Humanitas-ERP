@@ -82,6 +82,10 @@ export const MODULE_NOTIFICATION_CATEGORIES: ModuleNotificationCategory[] = [
     label: 'Material shortage', description: 'A confirmed manufacturing order cannot start because components are unavailable' },
   { key: 'manufacturing_work_order_assigned', module: 'manufacturing', permission: 'view_work_orders', group: 'Manufacturing',
     label: 'Work orders assigned', description: 'A work order was assigned to you at your work center' },
+  { key: 'manufacturing_machine_down', module: 'manufacturing', permission: 'view_equipment', group: 'Manufacturing',
+    label: 'Machine down alert', description: 'An equipment breakdown was reported at a work center' },
+  { key: 'manufacturing_excise_posted', module: 'manufacturing', permission: 'view_manufacturing_orders', group: 'Manufacturing',
+    label: 'Excise tax posted', description: 'Excise tax was computed and posted on a production order' },
   // Accounting
   { key: 'accounting_period_closed', module: 'accounting', permission: 'view_accounting', group: 'Accounting',
     label: 'Fiscal period closed', description: 'Notified when a fiscal period is closed or reopened' },

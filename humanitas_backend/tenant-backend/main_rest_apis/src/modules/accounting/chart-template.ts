@@ -61,6 +61,7 @@ export const ET_CHART: TemplateAccount[] = [
   { code: '5150', name: 'Inventory adjustments and scrap', type: 'expense_direct_cost' },
   { code: '5170', name: 'Production cost absorbed', type: 'expense_direct_cost' },
   { code: '5180', name: 'Production variance', type: 'expense_direct_cost' },
+  { code: '5190', name: 'Excise tax on production', type: 'expense_direct_cost' },
   { code: '5160', name: 'Purchase price differences', type: 'expense_direct_cost' },
   { code: '6100', name: 'Purchases and general expenses', type: 'expense' },
   { code: '6200', name: 'Salaries and wages', type: 'expense' },
@@ -121,10 +122,11 @@ export const DEFAULT_ACCOUNT_KEYS = {
   // IAS 16 revaluation surplus (equity / OCI) and IAS 36 impairment losses.
   revaluation_surplus: '3300',
   impairment_loss: '6630',
+  excise_expense: '5190',
 } as const;
 export type DefaultAccountKey = keyof typeof DEFAULT_ACCOUNT_KEYS;
 /** Defaults a chart may lack (added after charts existed): posting falls back to another account. */
-export const OPTIONAL_DEFAULT_KEYS: readonly DefaultAccountKey[] = ['fx_realised_gain', 'fx_realised_loss', 'revaluation_surplus', 'impairment_loss'];
+export const OPTIONAL_DEFAULT_KEYS: readonly DefaultAccountKey[] = ['fx_realised_gain', 'fx_realised_loss', 'revaluation_surplus', 'impairment_loss', 'excise_expense'];
 /** Defaults posting needs; a chart without one of them gets a clear error. */
 export const DEFAULT_ACCOUNT_KEY_LIST = (Object.keys(DEFAULT_ACCOUNT_KEYS) as DefaultAccountKey[]).filter((k) => !OPTIONAL_DEFAULT_KEYS.includes(k));
 

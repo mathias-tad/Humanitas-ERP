@@ -79,6 +79,10 @@ export const NOTIFICATION_CATEGORY_PERMISSION_MAP: Record<string, string | null>
   crm_complaint_assigned:  'view_crm_complaints',
   crm_complaint_resolved:  'view_crm_complaints',
 
+  // Manufacturing (registered via MODULE_NOTIFICATION_CATEGORIES, repeated for the static map)
+  manufacturing_machine_down: 'view_equipment',
+  manufacturing_excise_posted: 'view_manufacturing_orders',
+
   // Admin level
   payroll_run_completed:   'run_payroll',
   device_offline_alert:    'authorize_devices',
@@ -155,6 +159,10 @@ export const NOTIFICATION_CATEGORY_MODULE_MAP: Record<string, string> = {
   crm_activity_reminder:   'crm',
   crm_complaint_assigned:  'crm',
   crm_complaint_resolved:  'crm',
+
+  // Manufacturing
+  manufacturing_machine_down: 'manufacturing',
+  manufacturing_excise_posted: 'manufacturing',
 };
 
 export class UpdateNotificationPreferenceDto {

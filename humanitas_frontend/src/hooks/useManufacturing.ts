@@ -203,6 +203,10 @@ export interface MOProduceLine {
   quantity: string;
   lot_id: string | null;
   is_byproduct: boolean;
+  /** Excise tax rate applied to this produce line (NUMERIC(7,4)). */
+  excise_rate: string | null;
+  /** Excise tax amount for this produce line (NUMERIC(14,2)). */
+  excise_amount: string | null;
   created_at: string;
 }
 
@@ -234,6 +238,8 @@ export interface ManufacturingOrder {
   location_src_name?: string | null;
   location_dest_name?: string | null;
   notes: string | null;
+  /** Total excise tax on this manufacturing order (NUMERIC(14,2)). */
+  excise_amount: string | null;
   /** Lineage (record only). */
   backorder_of?: string | null;
   backorder_of_name?: string | null;
@@ -2383,6 +2389,24 @@ export function useDeleteEquipment() {
   return useMutation({
     mutationFn: (id: string) =>
       api.delete(`/manufacturing/maintenance/equipment/${id}`),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Report Machine Down ──
+
+export type MachineDownPriority = 'low' | 'medium' | 'high' | 'critical';
+
+export interface ReportMachineDownInput {
+  description: string;
+  priority?: MachineDownPriority;
+}
+
+export function useReportMachineDown() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: ReportMachineDownInput }) =>
+      api.post(`/manufacturing/equipment/${id}/report-down`, input),
     onSuccess: invalidate,
   });
 }

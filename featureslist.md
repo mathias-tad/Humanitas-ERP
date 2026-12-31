@@ -49,13 +49,13 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
-| 38. Manufacturing (MRP), Quality & Plant Maintenance | 53 | 36 | 17 | 68% |
+| 38. Manufacturing (MRP), Quality & Plant Maintenance | 51 | 36 | 15 | 71% |
 | 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 81 | 54 | 27 | 67% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1650** | **1099** | **551** | **67%** |
+| **TOTAL** | **1648** | **1099** | **549** | **67%** |
 
 ---
 
@@ -1869,7 +1869,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **Ethiopia-Specific Compliance & Localization**:
   - [ ] **EFDA** regulated plants (food, medicines, cosmetics): GMP, GDP and GSP-ready records — electronic batch records, cleaning/line clearance logs, environmental monitoring, equipment calibration, deviation/CAPA, product registration and marketing-authorization tracking.
   - [ ] **Institute of Ethiopian Standards (IES)**: product standard references (ES numbers) per product, Ethiopian Standards mark authorization and renewal tracking; conformity certificates from **ECAE**; calibration records traceable to the **Ethiopian Metrology Institute**; accredited lab results (EAS).
-  - [ ] **Excise tax** (Proclamation 1186/2020) computed at production/removal for excisable goods (beverages, edible oil, sugar products, tobacco, vehicles …), plus VAT and withholding; excise stamps/marking where required.
+  - [~] **Excise tax** (Proclamation 1186/2020) computed at production/removal for excisable goods (beverages, edible oil, sugar products, tobacco, vehicles …), plus VAT and withholding; excise stamps/marking where required. Done: each production step computes excise from the product's (or category's) excise rate on the production cost, shown on the order and its produce lines, and with Accounting booked Dr Excise tax on production (5190) / Cr Excise tax payable (2220) once per step, reversed if the order is cancelled. Not yet: excise at removal from the factory (delivery), excise stamps/marking.
   - [ ] Imported raw materials: letter-of-credit (LC) and forex allocation tracking, customs declarations and duty, landed cost into material cost (with Purchasing).
   - [ ] Export production: duty-drawback/voucher scheme records, export permits, buyer compliance documents; coffee traceability (ECX grades, washing station, farm geolocation for EU deforestation-regulation due diligence).
   - [ ] Industrial-park operations (e.g. Hawassa, Bole Lemi, Kilinto, Dire Dawa): park-specific reporting, environmental and effluent monitoring logs.
@@ -1878,7 +1878,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **AI & Communications**:
   - [ ] AI production planner (suggests schedule from demand, capacity, power-outage history and material ETAs).
   - [ ] AI quality assistant: anomaly detection on measurements, CAPA drafting, SOP Q&A from the Knowledge Vault.
-  - [ ] Machine-down alerts by app/SMS/VoIP call to maintenance on duty; video call from the shop floor to a remote technician with screen/camera share (§31, §32).
+  - [~] Machine-down alerts by app/SMS/VoIP call to maintenance on duty; video call from the shop floor to a remote technician with screen/camera share (§31, §32). Done: Report machine down (web and mobile) marks the equipment broken, opens a corrective maintenance request for the work center's maintenance contact, and alerts them by app notification and SMS (through the branch's or company's SMS gateway). Not yet: the VoIP call and the video call with screen/camera share.
   - [x] MCP tools for production status, material shortages and quality results (§33).
 - [x] **Manufacturing Reports**:
   - [x] Production vs. plan, OEE and downtime Pareto, yield and scrap, cost variance per product, WIP valuation.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Search, Settings2, Trash2, Wrench } from 'lucide-react';
+import { AlertTriangle, Plus, Search, Settings2, Trash2, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -25,8 +25,10 @@ import {
   useDeleteEquipment,
   useAddSparePart,
   useRemoveSparePart,
+  useReportMachineDown,
   type Equipment,
   type EquipmentInput,
+  type MachineDownPriority,
   type SparePart,
 } from '@/hooks/useManufacturing';
 
@@ -356,6 +358,7 @@ function EquipmentDetailDialog({ id, onClose, onEdit }: { id: string; onClose: (
   const removePart = useRemoveSparePart();
   const [addingPart, setAddingPart] = useState(false);
   const [partForm, setPartForm] = useState({ product_id: '', min_quantity: 1 });
+  const [reportDownOpen, setReportDownOpen] = useState(false);
 
   const handleDelete = async () => {
     if (!confirm('Delete this equipment?')) return;
@@ -394,6 +397,7 @@ function EquipmentDetailDialog({ id, onClose, onEdit }: { id: string; onClose: (
   const badge = STATUS_BADGE[eq.status];
 
   return (
+    <>
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
@@ -472,6 +476,22 @@ function EquipmentDetailDialog({ id, onClose, onEdit }: { id: string; onClose: (
         )}
 
         <DialogFooter className="mt-4">
+          {hasPermission('report_equipment_down') && (
+            <Button
+              variant="outline"
+              className="text-destructive"
+              onClick={() => setReportDownOpen(true)}
+              disabled={eq.status === 'broken' || eq.status === 'maintenance'}
+              aria-label="Report equipment down"
+              title={
+                eq.status === 'broken' ? 'Equipment is already broken' :
+                eq.status === 'maintenance' ? 'Equipment is already in maintenance' :
+                'Report equipment down'
+              }
+            >
+              <AlertTriangle className="mr-2 h-4 w-4" /> Report Down
+            </Button>
+          )}
           {hasPermission('edit_equipment') && (
             <Button variant="outline" onClick={() => onEdit(eq)}>Edit</Button>
           )}
@@ -481,6 +501,103 @@ function EquipmentDetailDialog({ id, onClose, onEdit }: { id: string; onClose: (
             </Button>
           )}
           <Button variant="outline" onClick={onClose}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {reportDownOpen && (
+      <ReportDownDialog
+        equipmentId={eq.id}
+        equipmentName={eq.name}
+        onClose={() => setReportDownOpen(false)}
+      />
+    )}
+    </>
+  );
+}
+
+const PRIORITY_LABELS: Record<MachineDownPriority, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  critical: 'Critical',
+};
+
+function ReportDownDialog({ equipmentId, equipmentName, onClose }: {
+  equipmentId: string;
+  equipmentName: string;
+  onClose: () => void;
+}) {
+  const reportDown = useReportMachineDown();
+  const [description, setDescription] = useState('');
+  const [priority, setPriority] = useState<MachineDownPriority>('high');
+
+  const submit = () => {
+    const trimmed = description.trim();
+    if (!trimmed) {
+      toast.error('Please describe the issue');
+      return;
+    }
+    reportDown.mutate(
+      { id: equipmentId, input: { description: trimmed, priority } },
+      {
+        onSuccess: () => {
+          toast.success('Machine down reported');
+          onClose();
+        },
+        onError: (e) => toast.error(errorMessage(e)),
+      },
+    );
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5 text-destructive" />
+            Report Machine Down
+          </DialogTitle>
+          <DialogDescription>
+            Report that <span className="font-medium">{equipmentName}</span> is down or malfunctioning.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="rd-equipment">Equipment</Label>
+            <Input id="rd-equipment" value={equipmentName} readOnly className="bg-muted" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="rd-description">Description</Label>
+            <Textarea
+              id="rd-description"
+              required
+              maxLength={1000}
+              rows={4}
+              placeholder="Describe the issue..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              autoFocus
+            />
+            <p className="text-xs text-muted-foreground">{description.length}/1000</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="rd-priority">Priority</Label>
+            <Select value={priority} onValueChange={(v) => setPriority(v as MachineDownPriority)}>
+              <SelectTrigger id="rd-priority"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(PRIORITY_LABELS).map(([k, l]) => (
+                  <SelectItem key={k} value={k}>{l}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={submit} disabled={reportDown.isPending}>
+            {reportDown.isPending ? 'Submitting...' : 'Submit Report'}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

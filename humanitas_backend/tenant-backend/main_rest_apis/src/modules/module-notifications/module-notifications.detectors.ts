@@ -543,6 +543,64 @@ export const EVENT_DETECTORS: EventDetector[] = [
       }));
     },
   },
+  // ── Manufacturing machine-down alerts ────────────────────────────────────
+  {
+    name: 'manufacturing_machine_down',
+    module: 'manufacturing',
+    async run(conn) {
+      if (!(await conn.query(`SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename='mrp_machine_down_events' LIMIT 1`)).length) return [];
+      const rows = await conn.query(
+        `SELECT mde.id, mde.equipment_id, mde.work_center_id, mde.reported_by, mde.description,
+                mde.notified_user_id, mde.company_id, mde.branch_id,
+                e.name AS equipment_name, wc.name AS work_center_name
+           FROM mrp_machine_down_events mde
+           JOIN mrp_equipment e ON e.id = mde.equipment_id
+           LEFT JOIN mrp_work_centers wc ON wc.id = mde.work_center_id
+          WHERE mde.created_at > ${RECENT}
+          ORDER BY mde.created_at`,
+      );
+      return rows.map((r: any): ModuleEvent => ({
+        category: 'manufacturing_machine_down',
+        key: `machine_down:${r.id}`,
+        referenceId: r.equipment_id,
+        title: `Machine down: ${r.equipment_name}${r.work_center_name ? ` at ${r.work_center_name}` : ''}`,
+        message: String(r.description ?? '').slice(0, 200),
+        deepLink: `/manufacturing/maintenance/equipment/${r.equipment_id}`,
+        users: r.notified_user_id ? [r.notified_user_id] : [],
+        permission: 'view_equipment',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [str(r.reported_by)],
+      }));
+    },
+  },
+  // ── Manufacturing excise posted ─────────────────────────────────────────
+  {
+    name: 'manufacturing_excise_posted',
+    module: 'manufacturing',
+    async run(conn) {
+      if (!(await conn.query(`SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename='mrp_manufacturing_orders' LIMIT 1`)).length) return [];
+      const rows = await conn.query(
+        `SELECT mo.id, mo.name, mo.excise_amount, mo.company_id, mo.branch_id, mo.updated_by
+           FROM mrp_manufacturing_orders mo
+          WHERE mo.excise_amount > 0 AND mo.updated_at > ${RECENT}
+          ORDER BY mo.updated_at`,
+      );
+      return rows.filter((r: any) => r.excise_amount > 0).map((r: any): ModuleEvent => ({
+        category: 'manufacturing_excise_posted',
+        key: `excise_posted:${r.id}`,
+        referenceId: r.id,
+        title: `Excise tax recorded: ${r.name}`,
+        message: `Excise ${Number(r.excise_amount).toFixed(2)} on ${r.name} (booked to Excise tax payable when Accounting is on)`,
+        deepLink: `/manufacturing/orders/${r.id}`,
+        users: [],
+        permission: 'view_manufacturing_orders',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: r.updated_by ? [str(r.updated_by)] : [],
+      }));
+    },
+  },
 ];
 
 export const DIGEST_DETECTORS: DigestDetector[] = [

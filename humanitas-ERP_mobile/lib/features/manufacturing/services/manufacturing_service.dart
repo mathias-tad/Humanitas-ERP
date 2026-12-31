@@ -418,6 +418,22 @@ class ManufacturingRepository {
         await _dio.delete('/manufacturing/maintenance/equipment/$id');
       }, 'Could not delete equipment');
 
+  /// Report a machine as down. Company/branch headers are sent by the ApiClient.
+  Future<void> reportEquipmentDown(
+    String equipmentId,
+    String description, {
+    String? priority,
+  }) =>
+      _call(() async {
+        await _dio.post(
+          '/manufacturing/equipment/$equipmentId/report-down',
+          data: {
+            'description': description,
+            if (priority != null) 'priority': priority,
+          },
+        );
+      }, 'Could not report machine down');
+
   // ── Maintenance: Requests ───────────────────────────────────────
 
   Future<GenericPage> listMaintenanceRequests({

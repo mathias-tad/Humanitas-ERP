@@ -1,7 +1,10 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { SmsService, type SendSmsInput } from '../notifications/sms/sms.service';
 import {
   companyFilter,
+  isVisible,
   resolveCompanyScope,
 } from '../../common/records/record-scope';
 import type { CatalogContext } from '../../common/records/record-context';
@@ -18,6 +21,7 @@ import type {
   CreateSparePartDto,
   RecordOeeSnapshotDto,
   ListOeeQueryDto,
+  ReportMachineDownDto,
 } from './manufacturing.dto';
 
 type Row = Record<string, unknown>;
@@ -26,7 +30,11 @@ type Row = Record<string, unknown>;
 export class MaintenanceService {
   private readonly logger = new Logger(MaintenanceService.name);
 
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly notifications: NotificationsService,
+    private readonly sms: SmsService,
+  ) {}
 
   // ── Equipment ──────────────────────────────────────────────────────────
 
@@ -434,6 +442,113 @@ export class MaintenanceService {
     );
 
     return snapshot;
+  }
+
+  // ── Machine Down Alert ─────────────────────────────────────────────────
+
+  async reportMachineDown(ctx: CatalogContext, equipmentId: string, dto: ReportMachineDownDto) {
+    const conn = await this.db.getTenantConnectionById(ctx.tenantId);
+    const scope = await resolveCompanyScope(conn, ctx.user, ctx.companyHeader, ctx.branchHeader);
+    const userId = ctx.user?.sub ?? null;
+
+    const [equip] = await conn.query(
+      `SELECT e.*, wc.name AS work_center_name, wc.company_id AS wc_company_id, wc.branch_id AS wc_branch_id,
+              wc.maintenance_contact_id
+         FROM mrp_equipment e
+         LEFT JOIN mrp_work_centers wc ON wc.id = e.work_center_id
+        WHERE e.id = $1`,
+      [equipmentId],
+    );
+    // Only equipment of the user's companies and branches.
+    if (!equip || !isVisible(scope, equip.company_id ?? null, equip.branch_id ?? null)) throw new NotFoundException('Equipment not found');
+
+    await conn.query(
+      `UPDATE mrp_equipment SET status = 'broken', breakdown_reported_at = now(), breakdown_reported_by = $2, updated_at = now()
+       WHERE id = $1`,
+      [equipmentId, userId],
+    );
+
+    const mrName = await this.nextNumber(conn, 'mrp_maintenance_requests', 'MR');
+    const companyId = (equip.company_id as string | null) ?? null;
+    const branchId = (equip.branch_id as string | null) ?? null;
+
+    const [maintenanceReq] = await conn.query(
+      `INSERT INTO mrp_maintenance_requests
+         (name, equipment_id, request_type, priority, state, description,
+          reported_by, assigned_to, company_id, branch_id, created_by, updated_by)
+       VALUES ($1, $2, 'corrective', $3, 'open', $4, $5, $6, $7, $8, $5, $5)
+       RETURNING *`,
+      [
+        mrName, equipmentId, dto.priority ?? 'high', dto.description,
+        userId, equip.maintenance_contact_id ?? null,
+        companyId, branchId,
+      ],
+    );
+
+    const [event] = await conn.query(
+      `INSERT INTO mrp_machine_down_events
+         (equipment_id, work_center_id, maintenance_request_id, reported_by, description,
+          notified_user_id, company_id, branch_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [
+        equipmentId, equip.work_center_id ?? null, maintenanceReq.id, userId,
+        dto.description, equip.maintenance_contact_id ?? null,
+        companyId, branchId,
+      ],
+    );
+
+    const contactId = equip.maintenance_contact_id as string | null;
+    if (contactId) {
+      const title = `Machine down: ${equip.name}${equip.work_center_name ? ` at ${equip.work_center_name}` : ''}`;
+      const message = dto.description.slice(0, 300);
+
+      try {
+        await this.notifications.createNotification(ctx.tenantId, contactId, {
+          type: 'manufacturing_machine_down',
+          title,
+          message,
+          referenceId: equipmentId,
+          deep_link: `/manufacturing/maintenance/equipment/${equipmentId}`,
+        });
+      } catch (err) {
+        this.logger.warn(`Failed to send machine-down notification: ${err}`);
+      }
+
+      const [contact] = await conn.query(
+        `SELECT phone FROM users WHERE id = $1`,
+        [contactId],
+      );
+      if (contact?.phone) {
+        const wcCompanyId = (equip.wc_company_id as string | null) ?? companyId;
+        const wcBranchId = (equip.wc_branch_id as string | null) ?? branchId;
+
+        const smsInput: SendSmsInput = {
+          tenantId: ctx.tenantId,
+          to: contact.phone as string,
+          text: `MACHINE DOWN: ${equip.name}${equip.work_center_name ? ` (${equip.work_center_name})` : ''} - ${dto.description.slice(0, 160)}`,
+          purpose: 'machine_down_alert',
+          referenceType: 'mrp_machine_down_events',
+          referenceId: event.id as string,
+          // The log shows who reported it; the text goes to the contact.
+          userId,
+          companyId: wcCompanyId,
+          branchId: wcBranchId,
+        };
+
+        try {
+          const result = await this.sms.send(smsInput);
+          if (result.status === 'sent') {
+            await conn.query(`UPDATE mrp_machine_down_events SET sms_sent = true WHERE id = $1`, [event.id]);
+          }
+        } catch (err) {
+          this.logger.warn(`Failed to send machine-down SMS: ${err}`);
+        }
+      }
+    }
+
+    this.logger.log(`Machine down reported: ${equip.name} (MR ${mrName})`);
+    return { equipment: equip, maintenance_request: maintenanceReq, event };
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────

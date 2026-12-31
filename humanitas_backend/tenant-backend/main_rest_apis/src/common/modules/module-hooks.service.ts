@@ -132,11 +132,16 @@ export interface HookEvents {
   /** A manufacturing order was confirmed (Manufacturing). */
   'manufacturing.order.confirmed': { orderId: string; tenantId: string };
   /** Partial production recorded on a manufacturing order (Manufacturing). */
-  'manufacturing.order.produced': { orderId: string; tenantId: string; quantity: number };
+  'manufacturing.order.produced': { orderId: string; tenantId: string; quantity: number; exciseRate: number; exciseAmount: number; produceLineId: string };
   /** A manufacturing order was completed (Manufacturing). */
-  'manufacturing.order.done': { orderId: string; tenantId: string };
+  'manufacturing.order.done': { orderId: string; tenantId: string; backorderId?: string };
   /** A manufacturing order was cancelled (Manufacturing). */
   'manufacturing.order.cancelled': { orderId: string; tenantId: string };
+  /** Excise tax computed at a production step (Manufacturing); the mrp_account bridge books it. */
+  'manufacturing.excise.posted': {
+    tenantId: string; moId: string; moName: string; produceLineId: string;
+    exciseAmount: number; companyId: string | null; branchId: string | null; userId: string | null;
+  };
   /** A scrap order was confirmed (Manufacturing). */
   'manufacturing.scrap.confirmed': { scrapId: string; tenantId: string };
   /** An unbuild order was confirmed (Manufacturing). */

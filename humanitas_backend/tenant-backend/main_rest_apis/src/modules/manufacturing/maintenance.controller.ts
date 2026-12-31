@@ -10,6 +10,7 @@ import {
   MAINTENANCE_PERMISSIONS as MR,
   PREVENTIVE_SCHEDULE_PERMISSIONS as PS,
   OEE_PERMISSIONS as OEE,
+  MACHINE_DOWN_PERMISSIONS as MD,
 } from './manufacturing.permissions';
 import { MaintenanceService } from './maintenance.service';
 import {
@@ -25,6 +26,7 @@ import {
   CreateSparePartDto,
   RecordOeeSnapshotDto,
   ListOeeQueryDto,
+  ReportMachineDownDto,
 } from './manufacturing.dto';
 
 @Controller('manufacturing/maintenance')
@@ -143,5 +145,13 @@ export class MaintenanceController {
   @RequirePermissions(OEE.record)
   recordOeeSnapshot(@Request() req: AuthenticatedRequest, @Body() dto: RecordOeeSnapshotDto) {
     return this.maintenance.recordOeeSnapshot(catalogContext(req), dto);
+  }
+
+  // ── Machine Down ──────────────────────────────────────────────────────
+
+  @Post('equipment/:id/report-down')
+  @RequirePermissions(MD.report)
+  reportMachineDown(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReportMachineDownDto) {
+    return this.maintenance.reportMachineDown(catalogContext(req), id, dto);
   }
 }

@@ -16,6 +16,9 @@ import { EthiopiaManufacturingService } from './ethiopia.service';
 import { MrpReportsService } from './reports.service';
 import { MrpAccountBridgeService } from '../mrp-account/mrp-account.service';
 import type { LedgerService } from '../accounting/ledger.service';
+import { ExciseService } from './excise.service';
+import type { NotificationsService } from '../notifications/notifications.service';
+import type { SmsService } from '../notifications/sms/sms.service';
 
 type Route = [RegExp, (params: unknown[]) => unknown];
 
@@ -67,9 +70,17 @@ const fakeTransfers = {
   validate: jest.fn().mockResolvedValue({}),
 } as unknown as TransfersService;
 
+const fakeExcise = {
+  effectiveExciseRate: jest.fn().mockResolvedValue(0),
+  computeExcise: jest.fn().mockReturnValue(0),
+  recordProduceLineExcise: jest.fn().mockResolvedValue(undefined),
+  updateMoExciseTotal: jest.fn().mockResolvedValue(undefined),
+  postExciseJournal: jest.fn().mockResolvedValue(undefined),
+} as unknown as ExciseService;
+
 function ordersService(conn: ReturnType<typeof fakeConn>) {
   const db = { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService;
-  return new OrdersService(db, fakeHooks, fakeTransfers);
+  return new OrdersService(db, fakeHooks, fakeTransfers, fakeExcise);
 }
 
 function scrapService(conn: ReturnType<typeof fakeConn>) {
@@ -808,6 +819,30 @@ describe('ScrapService', () => {
 // ── MrpAccountBridgeService ───────────────────────────────────────────────
 
 describe('MrpAccountBridgeService', () => {
+  it('books the excise of a production step: Dr Excise tax on production / Cr Excise tax payable, once per step', async () => {
+    const recorded: { lines: unknown[]; source: unknown }[] = [];
+    const fakeLedger = {
+      defaults: jest.fn().mockResolvedValue({ excise_expense: 'acct-5190', excise_payable: 'acct-2220' }),
+      record: jest.fn(async (_m: unknown, input: { lines: unknown[]; source: unknown }) => { recorded.push(input); }),
+    } as unknown as LedgerService;
+    const conn = fakeConn([]);
+    const bridge = new MrpAccountBridgeService({ getTenantConnectionById: async () => conn } as any, fakeLedger);
+    await bridge.onExcise({ tenantId: 't1', moId: 'mo1', moName: 'MO00001', produceLineId: 'pl1', exciseAmount: 1234.565, companyId: 'c1', branchId: null, userId: 'u1' });
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0].lines).toEqual([
+      expect.objectContaining({ account_id: 'acct-5190', debit: 1234.57, credit: 0 }),
+      expect.objectContaining({ account_id: 'acct-2220', debit: 0, credit: 1234.57 }),
+    ]);
+    expect(recorded[0].source).toEqual({ model: 'mrp_excise', id: 'mo1', version: 'excise|pl1' });
+  });
+
+  it('does not post excise without the excise accounts, and never throws', async () => {
+    const fakeLedger = { defaults: jest.fn().mockResolvedValue({ excise_payable: 'acct-2220' }), record: jest.fn() } as unknown as LedgerService;
+    const bridge = new MrpAccountBridgeService({ getTenantConnectionById: async () => fakeConn([]) } as any, fakeLedger);
+    await expect(bridge.onExcise({ tenantId: 't1', moId: 'mo1', moName: 'MO1', produceLineId: 'pl1', exciseAmount: 10, companyId: null, branchId: null, userId: null })).resolves.toBeUndefined();
+    expect((fakeLedger as any).record).not.toHaveBeenCalled();
+  });
+
   it('onOrderProduced posts Dr WIP / Cr production_cost_absorbed for labour only', async () => {
     const recordedLines: unknown[] = [];
     const fakeLedger = {
@@ -834,7 +869,7 @@ describe('MrpAccountBridgeService', () => {
     const db = { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService;
     const bridge = new MrpAccountBridgeService(db, fakeLedger);
 
-    await bridge.onOrderProduced({ orderId: 'mo1', tenantId: 't1', quantity: 5 });
+    await bridge.onOrderProduced({ orderId: 'mo1', tenantId: 't1', quantity: 5, exciseRate: 0, exciseAmount: 0, produceLineId: 'pl1' });
 
     expect(fakeLedger.record).toHaveBeenCalledTimes(1);
     expect(recordedLines).toEqual([
@@ -864,7 +899,7 @@ describe('MrpAccountBridgeService', () => {
 
     const db = { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService;
     const bridge = new MrpAccountBridgeService(db, fakeLedger);
-    await bridge.onOrderProduced({ orderId: 'mo1', tenantId: 't1', quantity: 5 });
+    await bridge.onOrderProduced({ orderId: 'mo1', tenantId: 't1', quantity: 5, exciseRate: 0, exciseAmount: 0, produceLineId: 'pl1' });
     expect(fakeLedger.record).not.toHaveBeenCalled();
   });
 
@@ -1830,9 +1865,17 @@ describe('QualityAdvancedService', () => {
 
 // ── MaintenanceService ──────────────────────────────────────────────────────
 
+const fakeNotifications = {
+  createNotification: jest.fn().mockResolvedValue({ id: 'n1' }),
+} as unknown as NotificationsService;
+
+const fakeSms = {
+  send: jest.fn().mockResolvedValue({ success: true }),
+} as unknown as SmsService;
+
 function maintenanceService(conn: ReturnType<typeof fakeConn>) {
   const db = { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService;
-  return new MaintenanceService(db);
+  return new MaintenanceService(db, fakeNotifications, fakeSms);
 }
 
 const baseEquipment = {
@@ -2372,5 +2415,119 @@ describe('MrpReportsService (Stage 10)', () => {
     expect(result.by_equipment).toHaveLength(1);
     expect(result.by_equipment[0].equipment_name).toBe('CNC Mill');
     expect(Number(result.by_equipment[0].avg_oee)).toBeCloseTo(0.775, 3);
+  });
+});
+
+// ── ExciseService ───────────────────────────────────────────────────────────
+
+describe('ExciseService', () => {
+  const fakeDb = {} as unknown as DatabaseService;
+  const excise = new ExciseService(fakeDb, fakeHooks);
+
+  describe('effectiveExciseRate', () => {
+    it('returns product rate when set', async () => {
+      const conn = fakeConn([
+        [/FROM products p[\s\S]*LEFT JOIN product_categories/s, () => [{ product_rate: 5.5, category_rate: 10 }]],
+      ]);
+      const rate = await excise.effectiveExciseRate(conn, 'p1');
+      expect(rate).toBe(5.5);
+    });
+
+    it('falls back to category rate', async () => {
+      const conn = fakeConn([
+        [/FROM products p[\s\S]*LEFT JOIN product_categories/s, () => [{ product_rate: null, category_rate: 10 }]],
+      ]);
+      const rate = await excise.effectiveExciseRate(conn, 'p1');
+      expect(rate).toBe(10);
+    });
+
+    it('returns 0 when neither set', async () => {
+      const conn = fakeConn([
+        [/FROM products p[\s\S]*LEFT JOIN product_categories/s, () => [{ product_rate: null, category_rate: null }]],
+      ]);
+      const rate = await excise.effectiveExciseRate(conn, 'p1');
+      expect(rate).toBe(0);
+    });
+  });
+
+  describe('computeExcise', () => {
+    it('calculates correctly', () => {
+      // 100 * 50 * 10 / 100 = 500.00
+      expect(excise.computeExcise(100, 50, 10)).toBe(500.00);
+    });
+
+    it('rounds half-up', () => {
+      // 1 * 33.33 * 15 / 100 = 4.9995 → 5.00
+      expect(excise.computeExcise(1, 33.33, 15)).toBe(5.00);
+    });
+
+    it('returns 0 for zero rate', () => {
+      expect(excise.computeExcise(100, 50, 0)).toBe(0);
+    });
+  });
+});
+
+// ── MaintenanceService.reportMachineDown ─────────────────────────────────────
+
+describe('MaintenanceService.reportMachineDown', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('creates event and sends notification', async () => {
+    (fakeSms.send as jest.Mock).mockResolvedValueOnce({ status: 'sent' });
+    const conn = fakeConn([
+      [/^SELECT phone FROM users/, () => [{ phone: '+251911000000' }]],
+      ...scopeQueries,
+      [/FROM mrp_equipment e[\s\S]*LEFT JOIN mrp_work_centers wc/s, () => [{
+        id: 'eq1', name: 'CNC Mill', work_center_id: 'wc1', work_center_name: 'Assembly',
+        maintenance_contact_id: 'u-maint', company_id: 'c1', branch_id: null,
+        wc_company_id: 'c1', wc_branch_id: null,
+      }]],
+      [/UPDATE mrp_equipment SET status = 'broken'/, () => []],
+      [/SELECT name FROM mrp_maintenance_requests ORDER BY/, () => [{ name: 'MR00005' }]],
+      [/INSERT INTO mrp_maintenance_requests/, () => [{ id: 'mr-new', name: 'MR00006' }]],
+      [/INSERT INTO mrp_machine_down_events/, () => [{ id: 'mde1' }]],
+      [/UPDATE mrp_machine_down_events SET sms_sent/, () => []],
+    ]);
+    const svc = maintenanceService(conn);
+    const result = await svc.reportMachineDown(adminCtx, 'eq1', { description: 'Motor failure' });
+    expect(result.event).toBeDefined();
+    expect(fakeNotifications.createNotification).toHaveBeenCalledWith(
+      't1', 'u-maint',
+      expect.objectContaining({ type: 'manufacturing_machine_down' }),
+    );
+    expect(fakeSms.send).toHaveBeenCalledWith(
+      expect.objectContaining({ to: '+251911000000', purpose: 'machine_down_alert' }),
+    );
+  });
+
+  it('works without maintenance contact', async () => {
+    const conn = fakeConn([
+      ...scopeQueries,
+      [/FROM mrp_equipment e[\s\S]*LEFT JOIN mrp_work_centers wc/s, () => [{
+        id: 'eq1', name: 'CNC Mill', work_center_id: 'wc1', work_center_name: 'Assembly',
+        maintenance_contact_id: null, company_id: 'c1', branch_id: null,
+      }]],
+      [/UPDATE mrp_equipment SET status = 'broken'/, () => []],
+      [/SELECT name FROM mrp_maintenance_requests ORDER BY/, () => [{ name: 'MR00005' }]],
+      [/INSERT INTO mrp_maintenance_requests/, () => [{ id: 'mr-new', name: 'MR00006' }]],
+      [/INSERT INTO mrp_machine_down_events/, () => [{ id: 'mde1' }]],
+    ]);
+    const svc = maintenanceService(conn);
+    const result = await svc.reportMachineDown(adminCtx, 'eq1', { description: 'Motor failure' });
+    expect(result.event).toBeDefined();
+    expect(fakeNotifications.createNotification).not.toHaveBeenCalled();
+    expect(fakeSms.send).not.toHaveBeenCalled();
+  });
+
+  it('throws when equipment not found', async () => {
+    const conn = fakeConn([
+      ...scopeQueries,
+      [/FROM mrp_equipment e[\s\S]*LEFT JOIN mrp_work_centers wc/s, () => []],
+    ]);
+    const svc = maintenanceService(conn);
+    await expect(svc.reportMachineDown(adminCtx, 'eq-missing', { description: 'Motor failure' }))
+      .rejects.toThrow(/Equipment not found/);
   });
 });

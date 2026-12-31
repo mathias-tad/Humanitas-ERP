@@ -201,6 +201,10 @@ export const LOCAL_UNIT_PERMISSIONS = {
   delete: 'delete_local_units',
 } as const;
 
+export const MACHINE_DOWN_PERMISSIONS = {
+  report: 'report_equipment_down',
+} as const;
+
 export const MRP_REPORT_PERMISSIONS = {
   view: 'view_manufacturing_reports',
   export: 'export_manufacturing_reports',
@@ -243,6 +247,7 @@ export const ALL_MANUFACTURING_PERMISSIONS: string[] = [
   ...values(PRODUCTION_CERT_PERMISSIONS),
   ...values(LABEL_TEMPLATE_PERMISSIONS),
   ...values(LOCAL_UNIT_PERMISSIONS),
+  ...values(MACHINE_DOWN_PERMISSIONS),
   ...values(MRP_REPORT_PERMISSIONS),
   ...values(MRP_SETTINGS_PERMISSIONS),
 ];
@@ -303,6 +308,7 @@ export const MRP_EMPLOYEE_PERMISSIONS: string[] = [
   EQUIPMENT_PERMISSIONS.view,
   MAINTENANCE_PERMISSIONS.view,
   MAINTENANCE_PERMISSIONS.create,
+  MACHINE_DOWN_PERMISSIONS.report,
   PREVENTIVE_SCHEDULE_PERMISSIONS.view,
   OEE_PERMISSIONS.view,
   ECO_PERMISSIONS.view,

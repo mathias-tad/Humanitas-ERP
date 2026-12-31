@@ -106,6 +106,7 @@ const LISTS = [
   '20270103000701_mrp_maintenance_branch_scope.sql',
   '20270103000801_mrp_plm_branch_scope.sql',
   '20270103000901_mrp_ethiopia_branch_scope.sql',
+  '20270115000101_mrp_excise_machine_down_scope.sql',
 ];
 
 const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();

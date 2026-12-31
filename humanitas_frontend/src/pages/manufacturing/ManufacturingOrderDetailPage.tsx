@@ -128,6 +128,7 @@ export default function ManufacturingOrderDetailPage() {
   const workOrders = mo.work_orders ?? [];
   const checks = (qualityChecks.data?.data ?? []) as CheckRow[];
   const remaining = Math.max(0, num(mo.quantity) - num(mo.quantity_produced));
+  const hasExcise = num(mo.excise_amount) > 0 || produce.some((l) => num(l.excise_rate) > 0 || num(l.excise_amount) > 0);
 
   return (
     <div className="space-y-6 p-6">
@@ -210,6 +211,9 @@ export default function ManufacturingOrderDetailPage() {
         <InfoField label="Finished" value={day(mo.date_finished)} />
         <InfoField label="Components location" value={mo.location_src_name ?? 'Default'} />
         <InfoField label="Finished products location" value={mo.location_dest_name ?? 'Default'} />
+        {num(mo.excise_amount) > 0 && (
+          <InfoField label="Excise Tax" value={num(mo.excise_amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} />
+        )}
         {mo.origin && <InfoField label="Source document" value={mo.origin} />}
         {mo.notes && <InfoField label="Notes" value={mo.notes} />}
       </section>
@@ -306,6 +310,8 @@ export default function ManufacturingOrderDetailPage() {
                   <TableHead className="text-right">Quantity</TableHead>
                   <TableHead>Unit</TableHead>
                   <TableHead>Kind</TableHead>
+                  {hasExcise && <TableHead className="text-right">Excise Rate (%)</TableHead>}
+                  {hasExcise && <TableHead className="text-right">Excise Amount</TableHead>}
                   <TableHead>Date</TableHead>
                 </TableRow>
               </TableHeader>
@@ -319,12 +325,14 @@ export default function ManufacturingOrderDetailPage() {
                     <TableCell className="text-right tabular-nums">{qty(line.quantity)}</TableCell>
                     <TableCell>{line.uom_name ?? ''}</TableCell>
                     <TableCell>{line.is_byproduct ? 'By-product' : 'Finished product'}</TableCell>
+                    {hasExcise && <TableCell className="text-right tabular-nums">{num(line.excise_rate) > 0 ? qty(line.excise_rate) : '—'}</TableCell>}
+                    {hasExcise && <TableCell className="text-right tabular-nums">{num(line.excise_amount) > 0 ? num(line.excise_amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</TableCell>}
                     <TableCell className="whitespace-nowrap text-xs">{day(line.created_at)}</TableCell>
                   </TableRow>
                 ))}
                 {!produce.length && (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">Nothing produced yet</TableCell>
+                    <TableCell colSpan={hasExcise ? 7 : 5} className="py-8 text-center text-sm text-muted-foreground">Nothing produced yet</TableCell>
                   </TableRow>
                 )}
               </TableBody>

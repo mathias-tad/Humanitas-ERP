@@ -12,6 +12,14 @@ const _statuses = <String, String>{
   'active': 'Active',
   'inactive': 'Inactive',
   'under_maintenance': 'Maintenance',
+  'broken': 'Broken',
+};
+
+const _reportDownPriorities = <String, String>{
+  'low': 'Low',
+  'medium': 'Medium',
+  'high': 'High',
+  'critical': 'Critical',
 };
 
 Color _statusColor(BuildContext context, String status) {
@@ -20,6 +28,7 @@ Color _statusColor(BuildContext context, String status) {
     'active' => Colors.green,
     'inactive' => cs.outlineVariant,
     'under_maintenance' => Colors.orange,
+    'broken' => cs.error,
     _ => cs.outlineVariant,
   };
 }
@@ -101,6 +110,114 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen> {
     );
   }
 
+  void _showReportDown(Map<String, dynamic> eq) {
+    final eqId = eq['id']?.toString() ?? '';
+    final eqName = eq['name']?.toString() ?? '';
+    final descCtrl = TextEditingController();
+    String priority = 'high';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              24,
+              16,
+              MediaQuery.of(ctx).viewInsets.bottom + 16,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Report Machine Down',
+                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  readOnly: true,
+                  decoration: InputDecoration(
+                    labelText: 'Equipment',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                    hintText: eqName,
+                  ),
+                  controller: TextEditingController(text: eqName),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: descCtrl,
+                  maxLength: 1000,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Description *',
+                    hintText: 'What happened?',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: priority,
+                  decoration: const InputDecoration(
+                    labelText: 'Priority',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: _reportDownPriorities.entries
+                      .map((e) => DropdownMenuItem(
+                            value: e.key,
+                            child: Text(e.value),
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setSheetState(() => priority = v);
+                  },
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.warning_amber_rounded),
+                    label: const Text('Submit Report'),
+                    onPressed: () async {
+                      final desc = descCtrl.text.trim();
+                      if (desc.isEmpty) {
+                        showMfgSnack(ctx, 'Description is required', error: true);
+                        return;
+                      }
+                      Navigator.pop(ctx);
+                      try {
+                        await ref
+                            .read(manufacturingRepositoryProvider)
+                            .reportEquipmentDown(
+                              eqId,
+                              desc,
+                              priority: priority,
+                            );
+                        if (mounted) {
+                          showMfgSnack(context, 'Machine down reported');
+                          _load(reset: true);
+                        }
+                      } on ManufacturingApiException catch (e) {
+                        if (mounted) showMfgSnack(context, e.message, error: true);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
@@ -108,6 +225,7 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen> {
       return Scaffold(appBar: AppBar(title: const Text('Equipment')), body: const Center(child: Text('Access denied')));
     }
     final canCreate = auth.hasPermission('create_equipment');
+    final canReportDown = auth.hasPermission('report_equipment_down');
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -152,14 +270,33 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen> {
                       final eq = _items[i];
                       final status = eq['status']?.toString() ?? 'active';
                       final color = _statusColor(context, status);
+                      final isDownDisabled = status == 'broken' || status == 'under_maintenance';
                       return ListTile(
                         leading: Icon(Icons.settings_outlined, color: cs.onSurfaceVariant),
                         title: Text(eq['name']?.toString() ?? ''),
                         subtitle: Text([eq['code']?.toString(), eq['location']?.toString()].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
-                        trailing: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(6), border: Border.all(color: color.withValues(alpha: 0.4))),
-                          child: Text(_statuses[status] ?? status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (canReportDown)
+                              IconButton(
+                                tooltip: 'Report machine down',
+                                icon: Icon(
+                                  Icons.warning_amber_rounded,
+                                  color: isDownDisabled
+                                      ? cs.outlineVariant
+                                      : cs.error,
+                                ),
+                                onPressed: isDownDisabled
+                                    ? null
+                                    : () => _showReportDown(eq),
+                              ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(6), border: Border.all(color: color.withValues(alpha: 0.4))),
+                              child: Text(_statuses[status] ?? status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color)),
+                            ),
+                          ],
                         ),
                       );
                     },

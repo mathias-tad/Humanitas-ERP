@@ -891,6 +891,8 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   // Manufacturing Reports
   { id: "view_manufacturing_reports", label: "View Manufacturing Reports", group: "Manufacturing Reports", module: "manufacturing" },
   { id: "export_manufacturing_reports", label: "Export Manufacturing Reports", group: "Manufacturing Reports", module: "manufacturing" },
+  // Machine Down
+  { id: "report_equipment_down", label: "Report Equipment Down", group: "Equipment", module: "manufacturing" },
   // Manufacturing Settings
   { id: "view_manufacturing_settings", label: "View Manufacturing Settings", group: "Manufacturing Settings", module: "manufacturing" },
   { id: "edit_manufacturing_settings", label: "Edit Manufacturing Settings", group: "Manufacturing Settings", module: "manufacturing" },

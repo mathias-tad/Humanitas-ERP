@@ -133,6 +133,8 @@ class ManufacturingOrder {
   final String? companyId;
   final String? branchId;
   final String? notes;
+  /// Excise tax amount on the order (null when excise does not apply).
+  final double? exciseAmount;
   final List<ConsumeLine> consumeLines;
   final List<ProduceLine> produceLines;
   final int workOrderCount;
@@ -164,6 +166,7 @@ class ManufacturingOrder {
     this.companyId,
     this.branchId,
     this.notes,
+    this.exciseAmount,
     this.consumeLines = const [],
     this.produceLines = const [],
     this.workOrderCount = 0,
@@ -202,6 +205,7 @@ class ManufacturingOrder {
         companyId: _strN(j['company_id']),
         branchId: _strN(j['branch_id']),
         notes: _strN(j['notes']),
+        exciseAmount: j['excise_amount'] != null ? _num(j['excise_amount']) : null,
         consumeLines: (j['consume_lines'] as List? ?? const [])
             .whereType<Map<String, dynamic>>()
             .map(ConsumeLine.fromJson)

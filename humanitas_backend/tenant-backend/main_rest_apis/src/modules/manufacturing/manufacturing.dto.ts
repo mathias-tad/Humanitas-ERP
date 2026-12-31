@@ -1851,3 +1851,12 @@ export class ListLocalUnitsQueryDto extends PagedQueryDto {
   @IsOptional() @IsString() @MaxLength(200) @Transform(trim)
   declare search?: string;
 }
+
+// ── Machine Down ────────────────────────────────────────────────────────
+export class ReportMachineDownDto {
+  @IsString() @MaxLength(1000)
+  description: string;
+
+  @IsOptional() @IsIn(['low', 'medium', 'high', 'critical'])
+  priority?: string;
+}
