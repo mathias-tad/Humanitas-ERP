@@ -124,10 +124,151 @@ class CrmDashboardScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 24),
+
+              // ── Team Performance (CRM §1.10) ────────────────
+              _TeamPerformanceSection(),
+
+              const SizedBox(height: 24),
+
+              // ── Customer Activity (CRM §1.10) ───────────────
+              _CustomerActivitySection(),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TeamPerformanceSection extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(teamPerformanceProvider);
+    return async.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (data) {
+        if (data.teams.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Team Performance', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+            ...data.teams.map((t) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Expanded(child: Text(t.teamName, style: const TextStyle(fontWeight: FontWeight.w600))),
+                          Text('${t.memberCount} members', style: Theme.of(context).textTheme.bodySmall),
+                        ]),
+                        const SizedBox(height: 8),
+                        Row(children: [
+                          _TeamStat('Won', '${t.dealsWon}'),
+                          _TeamStat('Revenue', _money.format(t.wonRevenue)),
+                          _TeamStat('Open', '${t.openDeals}'),
+                          _TeamStat('Activities', '${t.activitiesDone}'),
+                        ]),
+                      ],
+                    ),
+                  ),
+                )),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TeamStat extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _TeamStat(this.label, this.value);
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Column(children: [
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(label, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ]),
+      );
+}
+
+class _CustomerActivitySection extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(customerActivityProvider);
+    return async.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (data) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Customer Activity', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+            if (data.overdueCount > 0)
+              Card(
+                color: Theme.of(context).colorScheme.errorContainer,
+                margin: const EdgeInsets.only(bottom: 8),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(children: [
+                    Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.error),
+                    const SizedBox(width: 8),
+                    Text('${data.overdueCount} overdue activities', style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.error)),
+                  ]),
+                ),
+              ),
+            if (data.byType.isNotEmpty)
+              Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Activity by Type', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 8),
+                      ...data.byType.map((a) => Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Row(children: [
+                              Expanded(child: Text(a.type, style: Theme.of(context).textTheme.bodySmall)),
+                              Text('${a.total}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                            ]),
+                          )),
+                    ],
+                  ),
+                ),
+              ),
+            if (data.topReps.isNotEmpty)
+              Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Top Reps', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 8),
+                      ...data.topReps.take(5).map((r) => Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Row(children: [
+                              Expanded(child: Text(r.rep, style: Theme.of(context).textTheme.bodySmall)),
+                              Text('${r.totalActivities} activities', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                            ]),
+                          )),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

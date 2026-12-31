@@ -66,6 +66,7 @@ export class VoipSettingsService {
       has_api_key: Boolean(r?.api_key_enc),
       has_api_secret: Boolean(r?.api_secret_enc),
       has_webhook_secret: Boolean(r?.webhook_secret_enc),
+      telnyx_public_key: r?.telnyx_public_key ?? null,
       default_caller_id: r?.default_caller_id ?? null,
       caller_id_rules: r?.caller_id_rules ?? [],
       recording_policy: r?.recording_policy ?? 'off',
@@ -102,6 +103,7 @@ export class VoipSettingsService {
       apiKey: this.secrets.decrypt(r?.api_key_enc),
       apiSecret: this.secrets.decrypt(r?.api_secret_enc),
       webhookSecret: this.secrets.decrypt(r?.webhook_secret_enc),
+      telnyxPublicKey: r?.telnyx_public_key ?? null,
       defaultCallerId: r?.default_caller_id ?? null,
     };
   }
@@ -160,6 +162,7 @@ export class VoipSettingsService {
            consent_audio_url = COALESCE($16::text, consent_audio_url),
            recording_retention_days = COALESCE($17::integer, recording_retention_days),
            business_hours = COALESCE($18::jsonb, business_hours),
+           telnyx_public_key = COALESCE($19::text, telnyx_public_key),
            updated_at = now()
          WHERE id = $1::uuid
          RETURNING *`,
@@ -182,6 +185,7 @@ export class VoipSettingsService {
           dto.consent_audio_url ?? null,
           dto.recording_retention_days ?? null,
           dto.business_hours ? JSON.stringify(dto.business_hours) : null,
+          dto.telnyx_public_key ?? null,
         ],
       );
       return this.maskSettings(updated);
@@ -192,10 +196,10 @@ export class VoipSettingsService {
          company_id, branch_id, enabled, provider, wss_url, sip_domain, outbound_proxy,
          ice_servers, account_sid, api_key_enc, api_secret_enc, webhook_secret_enc,
          default_caller_id, caller_id_rules, recording_policy, consent_announcement,
-         consent_audio_url, recording_retention_days, business_hours, created_by
+         consent_audio_url, recording_retention_days, business_hours, created_by, telnyx_public_key
        ) VALUES (
          $1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13,
-         $14::jsonb, $15, $16, $17, $18, $19::jsonb, $20::uuid
+         $14::jsonb, $15, $16, $17, $18, $19::jsonb, $20::uuid, $21
        ) RETURNING *`,
       [
         companyId,
@@ -218,6 +222,7 @@ export class VoipSettingsService {
         dto.recording_retention_days ?? 90,
         JSON.stringify(dto.business_hours ?? {}),
         ctx.user?.sub ?? null,
+        dto.telnyx_public_key ?? null,
       ],
     );
     return this.maskSettings(created);

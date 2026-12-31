@@ -16,7 +16,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 57 | 1 | 98% |
-| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 156 | 74 | 82 | 47% |
+| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 156 | 84 | 72 | 54% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 70 | 36 | 66% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1648** | **1099** | **549** | **67%** |
+| **TOTAL** | **1648** | **1109** | **539** | **67%** |
 
 ---
 
@@ -497,12 +497,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Sales target management (monthly or quarterly targets per rep and team; actual tracking refresh, commission rates).
   - [x] Team productivity tracking (activities done, deals won, revenue against target).
 - [ ] **1.7 Quotation and Sales Integration** (built with Sales §4):
-  - [ ] Customer quotation preparation from an opportunity (price lists §1).
-  - [ ] Quotation tracking (draft, sent, accepted, expired) on the opportunity.
+  - [x] Customer quotation preparation from an opportunity (price lists §1).
+  - [x] Quotation tracking (draft, sent, accepted, expired) on the opportunity.
   - [ ] Quotation approval and confirmation (discount approvals §9).
-  - [ ] Sales order integration (confirmed quotation becomes a sales order; the deal is won).
-  - [ ] Customer purchase history (orders and invoices on the customer).
-  - [ ] Sales transaction tracking (orders, invoices, payments per customer).
+  - [x] Sales order integration (confirmed quotation becomes a sales order; the deal is won).
+  - [x] Customer purchase history (orders and invoices on the customer).
+  - [x] Sales transaction tracking (orders, invoices, payments per customer).
 - [ ] **1.8 Customer Complaints and Support**:
   - [x] Customer complaint registration (web, mobile, and from the customer portal).
   - [x] Customer issue tracking (status, priority, due date).
@@ -511,23 +511,23 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Customer feedback management.
   - [x] Customer satisfaction monitoring (rating after resolution; satisfaction trend).
   - [x] Complaint CSV export and summary dashboard with resolution metrics.
-- [ ] **1.9 CRM Reporting and Analytics**:
+- [x] **1.9 CRM Reporting and Analytics**:
   - [x] Lead generation reports (by source, period, rep).
   - [x] Lead conversion reports (funnel analysis).
   - [x] Opportunity analysis reports (won/lost, reasons, average deal size, cycle length).
   - [x] Sales pipeline reports.
   - [x] Sales representative performance reports (rep performance table).
   - [x] Sales forecasting reports.
-  - [ ] Customer analysis reports (by class, region, revenue, activity).
+  - [x] Customer analysis reports (by class, region, revenue, activity).
   - [x] Date range filtering across all CRM reports.
-- [ ] **1.10 CRM Dashboard**:
+- [x] **1.10 CRM Dashboard**:
   - [x] Total leads overview (lead KPIs).
   - [x] Total opportunities overview (deal KPIs).
   - [x] Won and lost opportunities.
   - [x] Sales pipeline overview (pipeline funnel chart).
   - [x] Expected revenue dashboard (velocity metrics).
-  - [ ] Sales team performance dashboard.
-  - [ ] Customer activity dashboard.
+  - [x] Sales team performance dashboard.
+  - [x] Customer activity dashboard.
 - [x] **1.11 CRM Setup and Configuration**:
   - [x] Pipeline configuration (create, edit, reorder pipelines and stages per company).
   - [x] Lead source management (configurable source list).
@@ -1623,7 +1623,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 
 - [x] **Provider-agnostic telephony layer**:
   - [x] SIP trunk connectors: **Ethio Telecom** (SIP / hosted PBX), **Safaricom** (Kenya and Ethiopia), **Twilio** (Programmable Voice / Elastic SIP), Telnyx, Vonage, Africa's Talking, Plivo, and generic SIP for any carrier.
-    - [x] Shipped adapters: generic SIP over WebRTC (Ethio Telecom / Safaricom / Asterisk / 3CX / FreePBX / Yeastar / Grandstream via WSS), Ethio Telecom SIP, Safaricom SIP, Twilio Programmable Voice, Africa's Talking Voice, Telnyx, Vonage, GSM Gateway, and PBX Connector with encrypted per-company credentials and connection testing.
+    - [x] Shipped adapters: generic SIP over WebRTC (Ethio Telecom / Safaricom / Asterisk / 3CX / FreePBX / Yeastar / Grandstream via WSS), Ethio Telecom SIP, Safaricom SIP, Twilio Programmable Voice, Africa's Talking Voice, Telnyx (Ed25519 + 5-min replay check), Vonage (HS256 JWT + `payload_hash`), GSM Gateway, and PBX Connector with encrypted per-company credentials and connection testing.
   - [x] Connect an existing PBX (Asterisk/FreePBX, 3CX, Yeastar, Grandstream) over SIP or AMI/ARI.
     - [x] WebRTC (WSS) trunk registration and signed webhook ingestion for Asterisk/FreePBX, 3CX, Yeastar, and Grandstream.
   - [x] One adapter interface (dial, answer, transfer, record, DTMF, events) — modules never depend on a specific carrier.

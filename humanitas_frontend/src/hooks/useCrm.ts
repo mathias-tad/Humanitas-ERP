@@ -402,6 +402,80 @@ export function useLinkedOpportunity(orderId: string | undefined) {
   });
 }
 
+export interface QuotationTracking {
+  order_id: string; order_code: string; state: string; customer_name: string | null;
+  total: number; currency: string; created_at: string; confirmed_at: string | null; expiry_date: string | null;
+}
+
+export function useOpportunityQuotations(opportunityId: string | undefined) {
+  return useQuery({
+    queryKey: ['crm-sales', 'quotations', opportunityId, ...scopeKey()],
+    queryFn: () => api.get<QuotationTracking[]>(`/crm-sales/opportunities/${opportunityId}/quotations`),
+    enabled: !!opportunityId,
+  });
+}
+
+export function useSyncDealValue() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({
+    mutationFn: (opportunityId: string) => api.post<{ expected_revenue: number; currency: string }>(`/crm-sales/opportunities/${opportunityId}/sync-value`, {}),
+    onSuccess: invalidate,
+  });
+}
+
+export interface PurchaseHistoryData {
+  orders: { id: string; code: string; state: string; total: number; currency: string; order_date: string; confirmed_at: string | null }[];
+  invoices: { id: string; number: string; document_type: string; state: string; payment_state: string; total: number; residual: number; currency: string; date: string }[];
+  totals: { order_count: number; total_revenue: number; last_order_date: string | null };
+}
+
+export function useCustomerPurchaseHistory(customerId: string | undefined, page = 1) {
+  return useQuery({
+    queryKey: ['crm-sales', 'purchase-history', customerId, page, ...scopeKey()],
+    queryFn: () => api.get<PurchaseHistoryData>(`/crm-sales/customers/${customerId}/purchase-history?page=${page}&limit=20`),
+    enabled: !!customerId,
+  });
+}
+
+// ── New reports ──────────────────────────────────────────────────────────────────────
+export interface CustomerAnalysisData {
+  by_segment: { segment: string; customers: number; revenue: number; orders: number }[];
+  top_customers: { id: string; name: string; segment: string | null; order_count: number; revenue: number; last_order: string | null; activities: number }[];
+  by_region: { region: string; customers: number; revenue: number }[];
+}
+
+export interface TeamPerformanceData {
+  teams: { id: string; name: string; member_count: number; deals_won: number; won_revenue: number; open_deals: number; pipeline_value: number; activities_done: number }[];
+}
+
+export interface CustomerActivityData {
+  by_type: { type: string; total: number; completed: number }[];
+  by_month: { month: string; total: number; completed: number }[];
+  overdue_count: number;
+  top_reps: { rep: string; total_activities: number; completed: number }[];
+}
+
+export function useCustomerAnalysis(filters?: { from?: string; to?: string }) {
+  return useQuery({
+    queryKey: ['crm', 'report-customer-analysis', ...scopeKey(), filters],
+    queryFn: () => api.get<CustomerAnalysisData>(`/crm/reports/customer-analysis${toQueryString(filters ?? {})}`),
+  });
+}
+
+export function useTeamPerformance(filters?: { from?: string; to?: string }) {
+  return useQuery({
+    queryKey: ['crm', 'report-team-performance', ...scopeKey(), filters],
+    queryFn: () => api.get<TeamPerformanceData>(`/crm/reports/team-performance${toQueryString(filters ?? {})}`),
+  });
+}
+
+export function useCustomerActivity(filters?: { from?: string; to?: string }) {
+  return useQuery({
+    queryKey: ['crm', 'report-customer-activity', ...scopeKey(), filters],
+    queryFn: () => api.get<CustomerActivityData>(`/crm/reports/customer-activity${toQueryString(filters ?? {})}`),
+  });
+}
+
 // ── Activities ────────────────────────────────────────────────────────────────────────
 export interface ActivityFilters {
   assigned_to?: string;

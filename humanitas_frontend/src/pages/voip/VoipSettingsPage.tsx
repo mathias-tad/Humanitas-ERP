@@ -78,6 +78,7 @@ export const VoipSettingsPage: React.FC = () => {
     api_key: '',
     api_secret: '',
     webhook_secret: '',
+    telnyx_public_key: '',
     default_caller_id: '',
     recording_policy: 'off' as 'off' | 'all' | 'on_demand',
     consent_announcement: true,
@@ -99,6 +100,7 @@ export const VoipSettingsPage: React.FC = () => {
       sip_domain: settings.sip_domain ?? '',
       outbound_proxy: settings.outbound_proxy ?? '',
       account_sid: settings.account_sid ?? '',
+      telnyx_public_key: settings.telnyx_public_key ?? '',
       default_caller_id: settings.default_caller_id ?? '',
       recording_policy: settings.recording_policy,
       consent_announcement: settings.consent_announcement,
@@ -119,6 +121,7 @@ export const VoipSettingsPage: React.FC = () => {
         ...(form.api_key ? { api_key: form.api_key } : {}),
         ...(form.api_secret ? { api_secret: form.api_secret } : {}),
         ...(form.webhook_secret ? { webhook_secret: form.webhook_secret } : {}),
+        telnyx_public_key: form.telnyx_public_key || null,
         default_caller_id: form.default_caller_id || null,
         recording_policy: form.recording_policy,
         consent_announcement: form.consent_announcement,
@@ -294,7 +297,10 @@ export const VoipSettingsPage: React.FC = () => {
 
             <div className="grid gap-4 md:grid-cols-3 items-center">
               <div>
-                <Label>Webhook Signing Secret {settings?.has_webhook_secret && <Badge variant="secondary" className="ml-1">Saved</Badge>}</Label>
+                <Label>
+                  {form.provider === 'vonage' ? 'Vonage Signature Secret (HS256)' : 'Webhook Signing Secret'}{' '}
+                  {settings?.has_webhook_secret && <Badge variant="secondary" className="ml-1">Saved</Badge>}
+                </Label>
                 <Input
                   type="password"
                   disabled={!canEditSettings}
@@ -303,6 +309,17 @@ export const VoipSettingsPage: React.FC = () => {
                   placeholder={settings?.has_webhook_secret ? '•••••••• (unchanged)' : 'Enter webhook secret'}
                 />
               </div>
+              {form.provider === 'telnyx' && (
+                <div>
+                  <Label>Telnyx Ed25519 Public Key</Label>
+                  <Input
+                    disabled={!canEditSettings}
+                    value={form.telnyx_public_key}
+                    onChange={(e) => setForm((f) => ({ ...f, telnyx_public_key: e.target.value }))}
+                    placeholder="Base64 or PEM Ed25519 public key"
+                  />
+                </div>
+              )}
               <div>
                 <Label>Recording Retention (days)</Label>
                 <Input

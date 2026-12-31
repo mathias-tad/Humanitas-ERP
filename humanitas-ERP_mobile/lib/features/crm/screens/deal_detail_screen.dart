@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/providers/auth_provider.dart';
 import '../../sales/screens/sales_orders_screen.dart' show SalesOrderDetailScreen;
@@ -34,8 +35,15 @@ class DealDetailScreen extends ConsumerWidget {
     final async = ref.watch(dealDetailProvider(dealId));
     final d = async.asData?.value;
     final canEdit = d != null && d.isActive && auth.hasPermission(CrmPerm.editDeals);
+    final hasSales = auth.isModuleSubscribed('sales') && auth.hasPermission('view_sales_orders');
+    final tabs = <Tab>[
+      const Tab(text: 'Details'),
+      const Tab(text: 'Follow-ups'),
+      if (hasSales) const Tab(text: 'Quotations'),
+      if (hasSales && d != null && d.contactId != null) const Tab(text: 'Purchases'),
+    ];
     return DefaultTabController(
-      length: 2,
+      length: tabs.length,
       child: Scaffold(
         appBar: AppBar(
           title: Text(d?.code ?? 'Deal'),
@@ -50,7 +58,7 @@ class DealDetailScreen extends ConsumerWidget {
                 },
               ),
           ],
-          bottom: const TabBar(tabs: [Tab(text: 'Details'), Tab(text: 'Follow-ups')]),
+          bottom: TabBar(tabs: tabs),
         ),
         floatingActionButton: canEdit
             ? FloatingActionButton.extended(
@@ -70,6 +78,8 @@ class DealDetailScreen extends ConsumerWidget {
           data: (d) => TabBarView(children: [
             _Details(deal: d, canEdit: canEdit, run: (action, done) => _run(context, ref, action, done)),
             FollowUpsView(target: 'opportunity', id: d.id, canEdit: canEdit && auth.hasPermission(CrmPerm.editActivities)),
+            if (hasSales) _QuotationsTab(dealId: d.id, canEdit: canEdit),
+            if (hasSales && d.contactId != null) _PurchasesTab(customerId: d.contactId!),
           ]),
         ),
       ),
@@ -232,4 +242,147 @@ class _LinkedOrderSection extends ConsumerWidget {
       ),
     );
   }
+}
+
+final _money = NumberFormat('#,##0.00', 'en_US');
+
+class _QuotationsTab extends ConsumerWidget {
+  final String dealId;
+  final bool canEdit;
+
+  const _QuotationsTab({required this.dealId, required this.canEdit});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(opportunityQuotationsProvider(dealId));
+    return async.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => CrmErrorView(error: e, onRetry: () => ref.invalidate(opportunityQuotationsProvider(dealId))),
+      data: (quotations) {
+        if (quotations.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.description_outlined, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+                const SizedBox(height: 12),
+                Text('No quotations yet', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              ],
+            ),
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: () async => ref.refresh(opportunityQuotationsProvider(dealId)),
+          child: ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: quotations.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (context, i) {
+              final q = quotations[i];
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.receipt_long_outlined),
+                title: Text(q.orderCode),
+                subtitle: Text('${q.state} · ${_money.format(q.total)} ${q.currency}'),
+                trailing: _stateBadge(context, q.state),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _stateBadge(BuildContext context, String state) {
+    final color = switch (state) {
+      'sale' || 'done' => AppColors.success,
+      'cancel' => Theme.of(context).colorScheme.error,
+      _ => Theme.of(context).colorScheme.primary,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
+      child: Text(state, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color)),
+    );
+  }
+}
+
+class _PurchasesTab extends ConsumerWidget {
+  final String customerId;
+
+  const _PurchasesTab({required this.customerId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(customerPurchaseHistoryProvider((customerId: customerId, page: 1)));
+    return async.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => CrmErrorView(error: e, onRetry: () => ref.invalidate(customerPurchaseHistoryProvider)),
+      data: (data) {
+        if (data.orders.isEmpty && data.invoices.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.shopping_bag_outlined, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+                const SizedBox(height: 12),
+                Text('No purchase history', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              ],
+            ),
+          );
+        }
+        final t = data.totals;
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(children: [
+                  Expanded(child: _PurchaseFigure('Orders', '${t.orderCount}', _money.format(t.totalRevenue))),
+                  if (t.lastOrderDate != null) Expanded(child: _PurchaseFigure('Last Order', '', t.lastOrderDate!)),
+                ]),
+              ),
+            ),
+            if (data.orders.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              const CrmSectionTitle('Orders'),
+              ...data.orders.map((o) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(o.orderCode),
+                    subtitle: Text('${o.state} · ${_money.format(o.total)} ${o.currency}'),
+                    leading: const Icon(Icons.receipt_outlined),
+                  )),
+            ],
+            if (data.invoices.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              const CrmSectionTitle('Invoices'),
+              ...data.invoices.map((inv) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(inv.invoiceCode),
+                    subtitle: Text('${inv.state} · ${_money.format(inv.total)} ${inv.currency}${inv.dueDate != null ? ' · ${inv.dueDate}' : ''}'),
+                    leading: const Icon(Icons.request_page_outlined),
+                  )),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PurchaseFigure extends StatelessWidget {
+  final String label;
+  final String value;
+  final String subtitle;
+
+  const _PurchaseFigure(this.label, this.value, this.subtitle);
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        if (value.isNotEmpty) ...[const SizedBox(height: 2), Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18))],
+        const SizedBox(height: 2),
+        Text(subtitle, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      ]);
 }

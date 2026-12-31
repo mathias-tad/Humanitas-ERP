@@ -149,6 +149,20 @@ class CrmRepository {
         return m['opportunity_id'] == null ? null : LinkedOpportunity.fromJson(m);
       }, 'Could not load the linked opportunity').then<LinkedOpportunity?>((v) => v).catchError((_) => null);
 
+  Future<List<QuotationTracking>> opportunityQuotations(String dealId) => _call(() async {
+        final res = await _dio.get('/crm-sales/opportunities/$dealId/quotations');
+        return _list(res.data).map(QuotationTracking.fromJson).toList();
+      }, 'Could not load quotations');
+
+  Future<void> syncDealValue(String dealId) => _call(() async {
+        await _dio.post('/crm-sales/opportunities/$dealId/sync-value');
+      }, 'Could not sync the deal value');
+
+  Future<PurchaseHistoryData> customerPurchaseHistory(String customerId, {int page = 1, int limit = 20}) => _call(() async {
+        final res = await _dio.get('/crm-sales/customers/$customerId/purchase-history', queryParameters: {'page': page, 'limit': limit});
+        return PurchaseHistoryData.fromJson(_map(res.data));
+      }, 'Could not load purchase history');
+
   // ── Activities ────────────────────────────────────────────────────────────
   Future<CrmPage<CrmActivity>> activities(ActivityQuery query, {int page = 1, int limit = 40}) => _call(() async {
         final res = await _dio.get('/crm/activities', queryParameters: query.toParams(page, limit));
@@ -266,4 +280,14 @@ class CrmRepository {
         final res = await _dio.get('/crm/reports/dashboard');
         return CrmDashboardData.fromJson(_map(res.data));
       }, 'Could not load the CRM dashboard');
+
+  Future<TeamPerformanceData> teamPerformance({String? from, String? to}) => _call(() async {
+        final res = await _dio.get('/crm/reports/team-performance', queryParameters: {if (from != null) 'from': from, if (to != null) 'to': to});
+        return TeamPerformanceData.fromJson(_map(res.data));
+      }, 'Could not load team performance');
+
+  Future<CustomerActivityData> customerActivity({String? from, String? to}) => _call(() async {
+        final res = await _dio.get('/crm/reports/customer-activity', queryParameters: {if (from != null) 'from': from, if (to != null) 'to': to});
+        return CustomerActivityData.fromJson(_map(res.data));
+      }, 'Could not load customer activity');
 }

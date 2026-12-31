@@ -23,6 +23,7 @@ export interface VoipProviderConfig {
   apiKey?: string | null;
   apiSecret?: string | null;
   webhookSecret?: string | null;
+  telnyxPublicKey?: string | null;
   defaultCallerId?: string | null;
 }
 
@@ -504,11 +505,37 @@ export class TelnyxAdapter implements TelephonyAdapter {
   }
 
   verifyWebhook(config: VoipProviderConfig, input: WebhookVerifyInput): boolean {
-    if (!config.webhookSecret) return false;
-    const sig = headerValue(input.headers, 'x-telnyx-signature-256') || headerValue(input.headers, 'x-voip-signature');
-    if (!sig) return false;
-    const expected = crypto.createHmac('sha256', config.webhookSecret).update(input.rawBody).digest('hex');
-    return timingSafeHexEquals(sig.replace(/^sha256=/i, ''), expected);
+    const rawKey = (config.telnyxPublicKey || '').trim();
+    if (!rawKey) return false;
+    const sig = headerValue(input.headers, 'telnyx-signature-ed25519');
+    const tsRaw = headerValue(input.headers, 'telnyx-timestamp');
+    if (!sig || !tsRaw) return false;
+
+    const ts = Number(tsRaw);
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!Number.isFinite(ts) || Math.abs(nowSec - ts) > 300) {
+      return false;
+    }
+
+    try {
+      let publicKey: crypto.KeyObject;
+      if (rawKey.startsWith('-----BEGIN')) {
+        publicKey = crypto.createPublicKey(rawKey);
+      } else {
+        const keyBytes = Buffer.from(rawKey, 'base64');
+        const spkiDer =
+          keyBytes.length === 32
+            ? Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), keyBytes])
+            : keyBytes;
+        publicKey = crypto.createPublicKey({ key: spkiDer, format: 'der', type: 'spki' });
+      }
+      const message = Buffer.from(`${tsRaw}|${input.rawBody}`, 'utf8');
+      const sigBytes = Buffer.from(sig, 'base64');
+      if (sigBytes.length !== 64) return false;
+      return crypto.verify(null, message, publicKey, sigBytes);
+    } catch {
+      return false;
+    }
   }
 
   parseWebhook(payload: Record<string, unknown>): NormalizedCallEvent {
@@ -602,11 +629,44 @@ export class VonageAdapter implements TelephonyAdapter {
   async record(): Promise<void> {}
 
   verifyWebhook(config: VoipProviderConfig, input: WebhookVerifyInput): boolean {
-    if (!config.webhookSecret) return false;
-    const sig = headerValue(input.headers, 'x-vonage-signature') || headerValue(input.headers, 'x-voip-signature');
-    if (!sig) return false;
-    const expected = crypto.createHmac('sha256', config.webhookSecret).update(input.rawBody).digest('hex');
-    return timingSafeHexEquals(sig.replace(/^sha256=/i, ''), expected);
+    const secret = config.webhookSecret || '';
+    if (!secret) return false;
+    const auth = headerValue(input.headers, 'authorization');
+    if (!auth || !auth.toLowerCase().startsWith('bearer ')) return false;
+    const token = auth.slice(7).trim();
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const [headerB64, payloadB64, sigB64] = parts;
+
+    try {
+      const headerJson = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8')) as { alg?: string };
+      if (headerJson.alg !== 'HS256') return false;
+
+      const expectedSig = crypto
+        .createHmac('sha256', secret)
+        .update(`${headerB64}.${payloadB64}`)
+        .digest();
+      const actualSig = Buffer.from(sigB64, 'base64url');
+      if (expectedSig.length !== actualSig.length || !crypto.timingSafeEqual(expectedSig, actualSig)) {
+        return false;
+      }
+
+      const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
+        exp?: number;
+        payload_hash?: string;
+      };
+      if (typeof payload.exp === 'number' && payload.exp < Math.floor(Date.now() / 1000)) {
+        return false;
+      }
+      if (typeof payload.payload_hash !== 'string' || !payload.payload_hash) {
+        return false;
+      }
+
+      const expectedHash = crypto.createHash('sha256').update(input.rawBody, 'utf8').digest('hex');
+      return timingSafeHexEquals(payload.payload_hash.toLowerCase(), expectedHash);
+    } catch {
+      return false;
+    }
   }
 
   parseWebhook(payload: Record<string, unknown>): NormalizedCallEvent {

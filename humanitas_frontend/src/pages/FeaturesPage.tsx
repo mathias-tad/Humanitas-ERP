@@ -375,7 +375,7 @@ export default function FeaturesPage() {
             icon: <PhoneCall className="w-8 h-8 text-indigo-600" />,
             description: "Provider-agnostic SIP/WebRTC trunks (Ethio Telecom, Asterisk, 3CX, Twilio, Africa's Talking), floating softphone with screen pop, Phone Companion for mobile SIM lines, queues, encrypted recordings and analytics.",
             features: [
-                "Generic SIP over WebRTC (WSS), Twilio Programmable Voice, and Africa's Talking behind one adapter interface with signed webhook verification and encrypted credentials",
+                "Generic SIP over WebRTC (WSS), Ethio Telecom/Safaricom SIP, Twilio, Africa's Talking, Telnyx (Ed25519 + 5-min replay check), and Vonage (HS256 JWT + payload_hash) behind one adapter interface with encrypted credentials",
                 "Floating WebRTC softphone on every page: dial pad, mute, hold, blind/attended transfer, DTMF, call timer, recent calls, missed-call badge, and incoming-call screen pop",
                 "Click-to-call on phone numbers in Contacts & CRM Leads via the phone.actions slot; every call lands on the matched record's Activity Timeline",
                 "Mobile Phone Companion mode (opt-in): log cellular calls, native dialer click-to-call, and offline-safe queue upload",

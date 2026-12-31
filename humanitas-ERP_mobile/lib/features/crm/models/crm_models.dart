@@ -798,6 +798,184 @@ class LinkedOpportunity {
       );
 }
 
+// ── Quotation tracking (CRM §1.7) ────────────────────────────────────────
+
+class QuotationTracking {
+  final String orderId;
+  final String orderCode;
+  final String state;
+  final String? customerName;
+  final double total;
+  final String currency;
+  final DateTime? createdAt;
+  final DateTime? confirmedAt;
+  final String? expiryDate;
+
+  const QuotationTracking({required this.orderId, required this.orderCode, required this.state, this.customerName, this.total = 0, this.currency = 'ETB', this.createdAt, this.confirmedAt, this.expiryDate});
+
+  factory QuotationTracking.fromJson(Map<String, dynamic> j) => QuotationTracking(
+        orderId: j['order_id']?.toString() ?? '',
+        orderCode: j['order_code']?.toString() ?? '',
+        state: j['state']?.toString() ?? 'draft',
+        customerName: _str(j['customer_name']),
+        total: _num(j['total']),
+        currency: _str(j['currency']) ?? 'ETB',
+        createdAt: _date(j['created_at']),
+        confirmedAt: _date(j['confirmed_at']),
+        expiryDate: _str(j['expiry_date']),
+      );
+}
+
+// ── Purchase history (CRM §1.7) ──────────────────────────────────────────
+
+class PurchaseHistoryOrder {
+  final String orderId;
+  final String orderCode;
+  final String state;
+  final double total;
+  final String currency;
+  final DateTime? createdAt;
+
+  const PurchaseHistoryOrder({required this.orderId, required this.orderCode, required this.state, this.total = 0, this.currency = 'ETB', this.createdAt});
+
+  factory PurchaseHistoryOrder.fromJson(Map<String, dynamic> j) => PurchaseHistoryOrder(
+        orderId: j['id']?.toString() ?? '',
+        orderCode: j['code']?.toString() ?? '',
+        state: j['state']?.toString() ?? 'draft',
+        total: _num(j['total']),
+        currency: _str(j['currency']) ?? 'ETB',
+        createdAt: _date(j['order_date']),
+      );
+}
+
+class PurchaseHistoryInvoice {
+  final String invoiceId;
+  final String invoiceCode;
+  final String state;
+  final double total;
+  final String currency;
+  final String? dueDate;
+  final double? amountDue;
+
+  const PurchaseHistoryInvoice({required this.invoiceId, required this.invoiceCode, required this.state, this.total = 0, this.currency = 'ETB', this.dueDate, this.amountDue});
+
+  factory PurchaseHistoryInvoice.fromJson(Map<String, dynamic> j) => PurchaseHistoryInvoice(
+        invoiceId: j['id']?.toString() ?? '',
+        invoiceCode: j['number']?.toString() ?? '',
+        state: j['state']?.toString() ?? 'draft',
+        total: _num(j['total']),
+        currency: _str(j['currency']) ?? 'ETB',
+        dueDate: _str(j['date']),
+        amountDue: j['residual'] != null ? _num(j['residual']) : null,
+      );
+}
+
+class PurchaseHistoryTotals {
+  final int orderCount;
+  final double totalRevenue;
+  final String? lastOrderDate;
+
+  const PurchaseHistoryTotals({this.orderCount = 0, this.totalRevenue = 0, this.lastOrderDate});
+
+  factory PurchaseHistoryTotals.fromJson(Map<String, dynamic> j) => PurchaseHistoryTotals(
+        orderCount: (j['order_count'] as num?)?.toInt() ?? 0,
+        totalRevenue: _num(j['total_revenue']),
+        lastOrderDate: _str(j['last_order_date']),
+      );
+}
+
+class PurchaseHistoryData {
+  final List<PurchaseHistoryOrder> orders;
+  final List<PurchaseHistoryInvoice> invoices;
+  final PurchaseHistoryTotals totals;
+
+  const PurchaseHistoryData({this.orders = const [], this.invoices = const [], this.totals = const PurchaseHistoryTotals()});
+
+  factory PurchaseHistoryData.fromJson(Map<String, dynamic> j) => PurchaseHistoryData(
+        orders: (j['orders'] as List?)?.whereType<Map<String, dynamic>>().map(PurchaseHistoryOrder.fromJson).toList() ?? const [],
+        invoices: (j['invoices'] as List?)?.whereType<Map<String, dynamic>>().map(PurchaseHistoryInvoice.fromJson).toList() ?? const [],
+        totals: PurchaseHistoryTotals.fromJson(j['totals'] is Map<String, dynamic> ? j['totals'] : {}),
+      );
+}
+
+// ── Report models (CRM §1.9–1.10) ───────────────────────────────────────
+
+class TeamPerformanceEntry {
+  final String? teamId;
+  final String teamName;
+  final int memberCount;
+  final int dealsWon;
+  final double wonRevenue;
+  final int openDeals;
+  final double pipelineValue;
+  final int activitiesDone;
+
+  const TeamPerformanceEntry({this.teamId, required this.teamName, this.memberCount = 0, this.dealsWon = 0, this.wonRevenue = 0, this.openDeals = 0, this.pipelineValue = 0, this.activitiesDone = 0});
+
+  factory TeamPerformanceEntry.fromJson(Map<String, dynamic> j) => TeamPerformanceEntry(
+        teamId: _str(j['id']),
+        teamName: j['name']?.toString() ?? '—',
+        memberCount: (j['member_count'] as num?)?.toInt() ?? 0,
+        dealsWon: (j['deals_won'] as num?)?.toInt() ?? 0,
+        wonRevenue: _num(j['won_revenue']),
+        openDeals: (j['open_deals'] as num?)?.toInt() ?? 0,
+        pipelineValue: _num(j['pipeline_value']),
+        activitiesDone: (j['activities_done'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class TeamPerformanceData {
+  final List<TeamPerformanceEntry> teams;
+
+  const TeamPerformanceData({this.teams = const []});
+
+  factory TeamPerformanceData.fromJson(Map<String, dynamic> j) => TeamPerformanceData(
+        teams: (j['teams'] as List?)?.whereType<Map<String, dynamic>>().map(TeamPerformanceEntry.fromJson).toList() ?? const [],
+      );
+}
+
+class ActivityTypeCount {
+  final String type;
+  final int total;
+  final int completed;
+
+  const ActivityTypeCount({required this.type, this.total = 0, this.completed = 0});
+
+  factory ActivityTypeCount.fromJson(Map<String, dynamic> j) => ActivityTypeCount(
+        type: j['type']?.toString() ?? '',
+        total: (j['total'] as num?)?.toInt() ?? 0,
+        completed: (j['completed'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class TopRepEntry {
+  final String rep;
+  final int totalActivities;
+  final int completed;
+
+  const TopRepEntry({required this.rep, this.totalActivities = 0, this.completed = 0});
+
+  factory TopRepEntry.fromJson(Map<String, dynamic> j) => TopRepEntry(
+        rep: j['rep']?.toString() ?? '—',
+        totalActivities: (j['total_activities'] as num?)?.toInt() ?? 0,
+        completed: (j['completed'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class CustomerActivityData {
+  final List<ActivityTypeCount> byType;
+  final int overdueCount;
+  final List<TopRepEntry> topReps;
+
+  const CustomerActivityData({this.byType = const [], this.overdueCount = 0, this.topReps = const []});
+
+  factory CustomerActivityData.fromJson(Map<String, dynamic> j) => CustomerActivityData(
+        byType: (j['by_type'] as List?)?.whereType<Map<String, dynamic>>().map(ActivityTypeCount.fromJson).toList() ?? const [],
+        overdueCount: (j['overdue_count'] as num?)?.toInt() ?? 0,
+        topReps: (j['top_reps'] as List?)?.whereType<Map<String, dynamic>>().map(TopRepEntry.fromJson).toList() ?? const [],
+      );
+}
+
 // ── Queries ────────────────────────────────────────────────────────────────
 
 class DealQuery {

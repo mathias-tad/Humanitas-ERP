@@ -21,6 +21,7 @@ const deals = { markWon: jest.fn(async () => ({})) };
 jest.mock('../../common/records/record-scope', () => ({
   resolveCompanyScope: jest.fn().mockResolvedValue({ companies: [], branches: [] }),
   isVisible: jest.fn(() => visible),
+  companyFilter: jest.fn(() => null),
 }));
 
 const ctx = {
@@ -164,5 +165,127 @@ describe('CrmSalesService', () => {
       deals.markWon.mockRejectedValueOnce(new Error('This pipeline has no won stage'));
       await expect(makeService().onSaleConfirmed(ctx, conn as any, 'so-1')).resolves.toBeUndefined();
     });
+  });
+
+  describe('opportunityQuotations', () => {
+    it('returns quotations linked to a deal', async () => {
+      queryResponses = [
+        { pattern: 'FROM crm_opportunities WHERE id', result: [{ id: 'opp-1' }] },
+        { pattern: 'crm_opportunity_id', result: [
+          { id: 'so-1', name: 'S00042', state: 'draft', customer_name: 'Acme', amount_total: '5000', currency: 'ETB', created_at: '2027-01-01', confirmed_at: null, expiry_date: null },
+        ] },
+      ];
+
+      const service = makeService();
+      const result = await service.opportunityQuotations(ctx as any, 'opp-1');
+      expect(result).toHaveLength(1);
+      expect(result[0].order_code).toBe('S00042');
+    });
+
+    it('returns empty array when no quotations exist', async () => {
+      queryResponses = [
+        { pattern: 'FROM crm_opportunities WHERE id', result: [{ id: 'opp-1' }] },
+        { pattern: 'crm_opportunity_id', result: [] },
+      ];
+
+      const service = makeService();
+      const result = await service.opportunityQuotations(ctx as any, 'opp-1');
+      expect(result).toHaveLength(0);
+    });
+
+    it('throws 404 when opportunity not found', async () => {
+      queryResponses = [
+        { pattern: 'FROM crm_opportunities WHERE id', result: [] },
+      ];
+
+      const service = makeService();
+      await expect(service.opportunityQuotations(ctx as any, 'opp-nope')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('syncDealValue', () => {
+    it('syncs the deal expected revenue from the linked order', async () => {
+      queryResponses = [
+        { pattern: 'o.sale_order_id, o.status, o.company_id', result: [{ id: 'opp-1', sale_order_id: 'so-1', status: 'open', company_id: null, branch_id: null }] },
+        { pattern: 'amount_total, currency FROM sales_orders', result: [{ amount_total: '75000', currency: 'ETB' }] },
+        { pattern: 'UPDATE crm_opportunities SET expected_revenue', result: [] },
+      ];
+
+      const service = makeService();
+      const result = await service.syncDealValue(ctx as any, 'opp-1');
+      expect(result).toBeDefined();
+      expect(result.expected_revenue).toBe(75000);
+    });
+
+    it('throws when no linked order exists', async () => {
+      queryResponses = [
+        { pattern: 'o.sale_order_id, o.status, o.company_id', result: [{ id: 'opp-1', sale_order_id: null, status: 'open', company_id: null, branch_id: null }] },
+      ];
+
+      const service = makeService();
+      await expect(service.syncDealValue(ctx as any, 'opp-1')).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('customerPurchaseHistory', () => {
+    it('returns orders, invoices and totals for a customer', async () => {
+      queryResponses = [
+        { pattern: 'FROM contacts WHERE id', result: [{ id: 'c-1' }] },
+        { pattern: 'o.order_date, o.confirmed_at', result: [
+          { id: 'so-1', name: 'S00042', state: 'sale', amount_total: '10000', currency: 'ETB', order_date: '2027-01-01', confirmed_at: null },
+        ] },
+        { pattern: 'FROM invoices', result: [] },
+        { pattern: 'order_count', result: [{ order_count: 1, total_revenue: '10000', last_order_date: '2027-01-01' }] },
+      ];
+
+      const service = makeService();
+      const result = await service.customerPurchaseHistory(ctx as any, 'c-1', { page: 1, limit: 20 });
+      expect(result.orders).toHaveLength(1);
+      expect(result.totals.order_count).toBe(1);
+    });
+
+    it('throws 404 when customer not found', async () => {
+      queryResponses = [
+        { pattern: 'FROM contacts WHERE id', result: [] },
+      ];
+
+      const service = makeService();
+      await expect(service.customerPurchaseHistory(ctx as any, 'c-nope', {})).rejects.toThrow(NotFoundException);
+    });
+  });
+});
+
+describe('CRM-Sales bridge hooks', () => {
+  beforeEach(() => { jest.clearAllMocks(); queryResponses = []; visible = true; });
+
+  it('registers sale.confirmed and sale.cancelled through the module', async () => {
+    // The module class itself pulls in Nest modules; its hook wiring is checked here as data.
+    const src = require('fs').readFileSync(require('path').join(__dirname, 'crm-sales.module.ts'), 'utf8') as string;
+    const on = { mock: { calls: [...src.matchAll(/hooks\.on\('([a-z.]+)'/g)].map((m) => [m[1]]) } };
+    expect(on.mock.calls.map((c) => c[0])).toEqual(['sale.confirmed', 'sale.cancelled']);
+  });
+
+  it('reopens a deal won by the cancelled order, through CRM', async () => {
+    const deals2 = { markWon: jest.fn(), reopen: jest.fn(async () => ({})) };
+    queryResponses = [
+      { pattern: 'FROM sales_orders WHERE id', result: [{ crm_opportunity_id: 'opp-1', name: 'S00042' }] },
+      { pattern: 'FROM crm_opportunities WHERE id', result: [{ id: 'opp-1', status: 'won', sale_order_id: 'so-1' }] },
+    ];
+    await new CrmSalesService(databaseService as any, timeline as any, sales as any, deals2 as any).onSaleCancelled(ctx, conn as any, 'so-1');
+    expect(deals2.reopen).toHaveBeenCalledWith(ctx, 'opp-1');
+    expect(timeline.record).toHaveBeenCalledWith('t1', expect.objectContaining({ summary: 'Reopened: quotation S00042 was cancelled' }));
+  });
+
+  it('does not reopen an open deal, or a deal won by another order', async () => {
+    const deals2 = { markWon: jest.fn(), reopen: jest.fn(async () => ({})) };
+    const svc = new CrmSalesService(databaseService as any, timeline as any, sales as any, deals2 as any);
+    queryResponses = [
+      { pattern: 'FROM sales_orders WHERE id', result: [{ crm_opportunity_id: 'opp-1', name: 'S00042' }] },
+      { pattern: 'FROM crm_opportunities WHERE id', result: [{ id: 'opp-1', status: 'open', sale_order_id: 'so-1' }] },
+    ];
+    await svc.onSaleCancelled(ctx, conn as any, 'so-1');
+    queryResponses[1] = { pattern: 'FROM crm_opportunities WHERE id', result: [{ id: 'opp-1', status: 'won', sale_order_id: 'so-9' }] };
+    await svc.onSaleCancelled(ctx, conn as any, 'so-1');
+    expect(deals2.reopen).not.toHaveBeenCalled();
   });
 });

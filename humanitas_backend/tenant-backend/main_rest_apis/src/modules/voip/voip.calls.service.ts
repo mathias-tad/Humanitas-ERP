@@ -678,11 +678,13 @@ export class VoipCallsService {
     const settings = await this.settingsService.getRawSettingsForCompany(conn, matchedCompanyId);
 
     if (!settings || !settings.enabled || settings.provider !== provider) {
+      this.logger.warn(`Rejected VoIP webhook for tenant=${tenantId} provider=${provider}: provider not configured`);
       throw new UnauthorizedException('Telephony provider is not configured for this tenant');
     }
 
     const cfg = this.settingsService.toProviderConfig(settings);
     if (!adapter.verifyWebhook(cfg, input)) {
+      this.logger.warn(`Rejected VoIP webhook for tenant=${tenantId} provider=${provider}: invalid or missing signature`);
       throw new UnauthorizedException('Invalid telephony webhook signature');
     }
 

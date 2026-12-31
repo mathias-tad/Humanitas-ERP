@@ -114,6 +114,11 @@ export class UpdateVoipSettingsDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(1024)
+  telnyx_public_key?: string | null;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(64)
   default_caller_id?: string | null;
 

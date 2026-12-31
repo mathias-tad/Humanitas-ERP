@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/AuthContext';
 import {
-  useCrmDashboard, useSalesVelocity, useFunnelReport, formatMoney,
+  useCrmDashboard, useSalesVelocity, useFunnelReport, useTeamPerformance, useCustomerActivity, formatMoney,
   type CrmDashboard, type SalesVelocity, type FunnelData,
 } from '@/hooks/useCrm';
 import {
@@ -31,6 +31,8 @@ export default function CrmDashboardPage() {
   const { data: dashboard, isLoading: dashLoading, error: dashError } = useCrmDashboard();
   const { data: velocity, isLoading: velLoading } = useSalesVelocity();
   const { data: funnel, isLoading: funnelLoading } = useFunnelReport();
+  const { data: teamPerf } = useTeamPerformance();
+  const { data: custActivity } = useCustomerActivity();
 
   if (!hasPermission('view_crm_reports')) {
     return <p className="p-6 text-sm text-muted-foreground">You do not have permission to view CRM reports.</p>;
@@ -236,6 +238,80 @@ export default function CrmDashboardPage() {
                   <span className="text-3xl font-bold tabular-nums">{d.deals.avg_cycle_days}</span>
                   <p className="mt-1 text-xs text-muted-foreground">Avg Cycle (days)</p>
                 </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Team Performance & Activity Row */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Sales Team Performance */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <Users className="h-4 w-4 text-primary" /> Team Performance
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {!teamPerf?.teams?.length ? (
+              <p className="py-4 text-sm text-muted-foreground">No team data available.</p>
+            ) : (
+              <div className="space-y-2">
+                {teamPerf.teams.slice(0, 5).map((t) => (
+                  <div key={t.id} className="flex items-center justify-between rounded border px-3 py-2 text-sm">
+                    <div>
+                      <span className="font-medium">{t.name}</span>
+                      <span className="ml-2 text-xs text-muted-foreground">{t.member_count} members</span>
+                    </div>
+                    <div className="flex gap-3 text-xs text-muted-foreground">
+                      <span>Won: <strong className="text-foreground">{t.deals_won}</strong></span>
+                      <span>Revenue: <strong className="text-foreground">{formatMoney(t.won_revenue)}</strong></span>
+                      <span>Pipeline: <strong className="text-foreground">{formatMoney(t.pipeline_value)}</strong></span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Customer Activity */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-primary" /> Customer Activity
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {!custActivity ? (
+              <p className="py-4 text-sm text-muted-foreground">No activity data available.</p>
+            ) : (
+              <div className="space-y-3">
+                {custActivity.overdue_count > 0 && (
+                  <p className="rounded bg-warning-surface px-3 py-1.5 text-xs text-warning-foreground">
+                    {custActivity.overdue_count} overdue activities
+                  </p>
+                )}
+                <div className="space-y-1">
+                  {custActivity.by_type.slice(0, 5).map((a) => (
+                    <div key={a.type} className="flex items-center justify-between text-sm">
+                      <span className="capitalize">{a.type}</span>
+                      <span className="text-xs text-muted-foreground">{a.completed}/{a.total} completed</span>
+                    </div>
+                  ))}
+                </div>
+                {custActivity.top_reps.length > 0 && (
+                  <div>
+                    <h4 className="mb-1 text-xs font-semibold text-muted-foreground uppercase">Top Reps</h4>
+                    {custActivity.top_reps.slice(0, 3).map((r) => (
+                      <div key={r.rep} className="flex items-center justify-between text-sm">
+                        <span>{r.rep}</span>
+                        <span className="text-xs text-muted-foreground">{r.completed} completed</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </CardContent>

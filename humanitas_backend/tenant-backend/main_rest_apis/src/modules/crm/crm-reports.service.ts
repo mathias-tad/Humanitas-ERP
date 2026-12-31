@@ -185,6 +185,130 @@ export class CrmReportsService extends CrmBase {
     return { ...row, velocity };
   }
 
+  /**
+   * One query's parameters: the user's companies (on the alias given) and the date range, numbered
+   * for that query alone (a shared list would leave unused or misnumbered parameters).
+   */
+  private scoped(scope: Parameters<typeof companyFilter>[0], alias: string, q: { from?: string; to?: string }, dateCol?: string) {
+    const params: unknown[] = [];
+    const parts: string[] = [];
+    const f = companyFilter(scope, alias, 1);
+    if (f) { params.push(f.param); parts.push(f.sql); }
+    if (dateCol && q.from) parts.push(`${dateCol} >= $${params.push(q.from)}`);
+    if (dateCol && q.to) parts.push(`${dateCol} <= $${params.push(q.to)}`);
+    return { params, sql: parts.length ? ` AND ${parts.join(' AND ')}` : '' };
+  }
+
+  /** Customer analysis: by segment, region, revenue and activity (1.9). Orders of the user's companies only. */
+  async customerAnalysis(ctx: CatalogContext, q: { from?: string; to?: string }) {
+    const { conn, scope } = await this.open(ctx);
+    // Confirmed orders of the user's companies in the period, per customer.
+    const orders = (p: { params: unknown[]; sql: string }) =>
+      `(SELECT o.customer_id, count(*)::int AS orders, COALESCE(sum(o.amount_total), 0)::float AS revenue, max(o.order_date) AS last_order
+          FROM sales_orders o WHERE o.state IN ('sale', 'done')${p.sql} GROUP BY o.customer_id)`;
+    const o1 = this.scoped(scope, 'o', q, 'o.order_date');
+    const bySegment = await conn.query(
+      `SELECT COALESCE(cc.name, 'Unclassified') AS segment,
+              count(DISTINCT c.id)::int AS customers,
+              COALESCE(sum(x.revenue), 0)::float AS revenue,
+              COALESCE(sum(x.orders), 0)::int AS orders
+         FROM contacts c JOIN ${orders(o1)} x ON x.customer_id = c.id
+         LEFT JOIN contact_categories cc ON cc.id = c.category_id
+        WHERE c.is_active
+        GROUP BY cc.name ORDER BY revenue DESC`, o1.params);
+
+    const o2 = this.scoped(scope, 'o', q, 'o.order_date');
+    const topCustomers = await conn.query(
+      `SELECT c.id, c.name, cc.name AS segment, x.orders AS order_count, x.revenue, x.last_order,
+              (SELECT count(*)::int FROM crm_activities a WHERE a.related_type = 'contact' AND a.related_id = c.id AND a.is_active) AS activities
+         FROM contacts c JOIN ${orders(o2)} x ON x.customer_id = c.id
+         LEFT JOIN contact_categories cc ON cc.id = c.category_id
+        WHERE c.is_active
+        ORDER BY x.revenue DESC LIMIT 20`, o2.params);
+
+    const o3 = this.scoped(scope, 'o', q, 'o.order_date');
+    const byRegion = await conn.query(
+      `SELECT COALESCE(c.region, 'Unknown') AS region, count(DISTINCT c.id)::int AS customers, COALESCE(sum(x.revenue), 0)::float AS revenue
+         FROM contacts c JOIN ${orders(o3)} x ON x.customer_id = c.id
+        WHERE c.is_active
+        GROUP BY c.region ORDER BY revenue DESC`, o3.params);
+
+    return { by_segment: bySegment, top_customers: topCustomers, by_region: byRegion };
+  }
+
+  /** Sales team performance dashboard (1.10). */
+  async teamPerformance(ctx: CatalogContext, q: { from?: string; to?: string }) {
+    const { conn, scope } = await this.open(ctx);
+    const params: unknown[] = [];
+    const where: string[] = ['t.is_active'];
+    const f = companyFilter(scope, 't', params.length + 1);
+    if (f) { params.push(f.param); where.push(f.sql); }
+    const w = `WHERE ${where.join(' AND ')}`;
+
+    const teams = await conn.query(
+      `SELECT t.id, t.name,
+              (SELECT count(*)::int FROM crm_team_members m WHERE m.team_id = t.id) AS member_count,
+              (SELECT count(*)::int FROM crm_opportunities o
+                WHERE o.is_active AND o.team_id = t.id AND o.status = 'won'
+                ${q.from ? `AND o.closed_at >= $${params.push(q.from)}` : ''}
+                ${q.to ? `AND o.closed_at <= $${params.push(q.to)}` : ''}
+              ) AS deals_won,
+              (SELECT COALESCE(sum(o.expected_revenue), 0)::float FROM crm_opportunities o
+                WHERE o.is_active AND o.team_id = t.id AND o.status = 'won'
+                ${q.from ? `AND o.closed_at >= $${params.push(q.from)}` : ''}
+                ${q.to ? `AND o.closed_at <= $${params.push(q.to)}` : ''}
+              ) AS won_revenue,
+              (SELECT count(*)::int FROM crm_opportunities o
+                WHERE o.is_active AND o.team_id = t.id AND o.status = 'open'
+              ) AS open_deals,
+              (SELECT COALESCE(sum(o.expected_revenue), 0)::float FROM crm_opportunities o
+                WHERE o.is_active AND o.team_id = t.id AND o.status = 'open'
+              ) AS pipeline_value,
+              (SELECT count(*)::int FROM crm_activities a
+                JOIN crm_team_members m ON m.user_id = a.assigned_to AND m.team_id = t.id
+                WHERE a.is_active AND a.done_at IS NOT NULL
+                ${q.from ? `AND a.done_at >= $${params.push(q.from)}` : ''}
+                ${q.to ? `AND a.done_at <= $${params.push(q.to)}` : ''}
+              ) AS activities_done
+         FROM crm_teams t ${w} ORDER BY won_revenue DESC`, params);
+
+    return { teams };
+  }
+
+  /** Customer activity dashboard: recent interactions and engagement metrics (1.10). */
+  async customerActivity(ctx: CatalogContext, q: { from?: string; to?: string }) {
+    const { conn, scope } = await this.open(ctx);
+    const p1 = this.scoped(scope, 'a', q, 'a.created_at');
+    const byType = await conn.query(
+      `SELECT a.activity_type AS type, count(*)::int AS total,
+              count(*) FILTER (WHERE a.done_at IS NOT NULL)::int AS completed
+         FROM crm_activities a WHERE a.is_active${p1.sql}
+        GROUP BY a.activity_type ORDER BY total DESC`, p1.params);
+
+    const p2 = this.scoped(scope, 'a', q, 'a.created_at');
+    const byMonth = await conn.query(
+      `SELECT to_char(a.created_at, 'YYYY-MM') AS month, count(*)::int AS total,
+              count(*) FILTER (WHERE a.done_at IS NOT NULL)::int AS completed
+         FROM crm_activities a WHERE a.is_active${p2.sql}
+        GROUP BY 1 ORDER BY 1`, p2.params);
+
+    const p3 = this.scoped(scope, 'a', {});
+    const [overdue] = await conn.query(
+      `SELECT count(*)::int AS total FROM crm_activities a
+        WHERE a.is_active AND a.done_at IS NULL AND a.due_at < now()${p3.sql}`, p3.params);
+
+    const p4 = this.scoped(scope, 'a', q, 'a.created_at');
+    const topReps = await conn.query(
+      `SELECT COALESCE(u.full_name, 'Unassigned') AS rep,
+              count(*)::int AS total_activities,
+              count(*) FILTER (WHERE a.done_at IS NOT NULL)::int AS completed
+         FROM crm_activities a LEFT JOIN users u ON u.id = a.assigned_to
+        WHERE a.is_active${p4.sql}
+        GROUP BY u.full_name ORDER BY completed DESC LIMIT 10`, p4.params);
+
+    return { by_type: byType, by_month: byMonth, overdue_count: overdue?.total ?? 0, top_reps: topReps };
+  }
+
   /** Full-funnel conversion: lead → opportunity → won. */
   async funnelReport(ctx: CatalogContext, q: { from?: string; to?: string }) {
     const { conn, scope } = await this.open(ctx);

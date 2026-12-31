@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseUUIDPipe, Post, Request, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ModuleSubscriptionGuard, RequireModule } from '../auth/guards/module-subscription.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
@@ -9,7 +9,7 @@ import { CrmSalesService } from './crm-sales.service';
 
 /**
  * CRM <-> Sales bridge endpoints (featureslist §28): one-click quotation from an opportunity,
- * and linked-record lookups for both sides.
+ * quotation tracking, customer purchase history, and linked-record lookups for both sides.
  */
 @Controller('crm-sales')
 @RequireModule('crm')
@@ -29,6 +29,32 @@ export class CrmSalesController {
   @RequirePermissions('view_crm_opportunities', 'view_sales_orders')
   linkedOrder(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.bridge.linkedOrder(catalogContext(req), id);
+  }
+
+  @Get('opportunities/:id/quotations')
+  @RequirePermissions('view_crm_opportunities', 'view_sales_orders')
+  opportunityQuotations(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.bridge.opportunityQuotations(catalogContext(req), id);
+  }
+
+  @Post('opportunities/:id/sync-value')
+  @RequirePermissions('edit_crm_opportunities', 'view_sales_orders')
+  syncDealValue(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.bridge.syncDealValue(catalogContext(req), id);
+  }
+
+  @Get('customers/:id/purchase-history')
+  @RequirePermissions('view_crm_opportunities', 'view_sales_orders')
+  customerPurchaseHistory(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.bridge.customerPurchaseHistory(catalogContext(req), id, {
+      page: page ? parseInt(page, 10) : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+    });
   }
 
   @Get('orders/:id/opportunity')

@@ -11,9 +11,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import {
-  useLeadReport, useDealReport, useRepPerformance, useFunnelReport,
+  useLeadReport, useDealReport, useRepPerformance, useFunnelReport, useCustomerAnalysis,
   usePipelines, formatMoney,
-  type LeadReportData, type DealReportData, type RepPerformance, type FunnelData,
+  type LeadReportData, type DealReportData, type RepPerformance, type FunnelData, type CustomerAnalysisData,
 } from '@/hooks/useCrm';
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, XAxis, YAxis, CartesianGrid,
@@ -27,7 +27,7 @@ const CHART_COLORS = [
 
 const ALL = '__all__';
 
-type ReportTab = 'leads' | 'deals' | 'performance' | 'funnel';
+type ReportTab = 'leads' | 'deals' | 'performance' | 'funnel' | 'customers';
 type SortKey = keyof RepPerformance;
 
 interface ReportFilters {
@@ -56,12 +56,13 @@ export default function CrmReportsPage() {
   const { data: dealReport, isLoading: dealLoading, error: dealError } = useDealReport(dealFilters);
   const { data: repPerformance, isLoading: repLoading, error: repError } = useRepPerformance(leadFilters);
   const { data: funnelData, isLoading: funnelLoading, error: funnelError } = useFunnelReport(leadFilters);
+  const { data: customerData, isLoading: customerLoading, error: customerError } = useCustomerAnalysis(leadFilters);
 
   if (!hasPermission('view_crm_reports')) {
     return <p className="p-6 text-sm text-muted-foreground">You do not have permission to view CRM reports.</p>;
   }
 
-  const activeError = tab === 'leads' ? leadError : tab === 'deals' ? dealError : tab === 'performance' ? repError : funnelError;
+  const activeError = tab === 'leads' ? leadError : tab === 'deals' ? dealError : tab === 'performance' ? repError : tab === 'customers' ? customerError : funnelError;
 
   // Export data/columns per tab (for ReportExportMenu multi-format export per rule 22)
   const exportProps = useMemo(() => {
@@ -110,8 +111,19 @@ export default function CrmReportsPage() {
       ];
       return { data: rows, columns: cols, title: 'CRM Sales Funnel', filenamePrefix: 'crm_funnel' };
     }
+    if (tab === 'customers' && customerData) {
+      const cols: ReportExportColumn[] = [
+        { key: 'name', header: 'Customer' },
+        { key: 'segment', header: 'Segment' },
+        { key: 'order_count', header: 'Orders' },
+        { key: 'revenue', header: 'Revenue', accessor: (r) => formatMoney(r.revenue) },
+        { key: 'last_order', header: 'Last Order' },
+        { key: 'activities', header: 'Activities' },
+      ];
+      return { data: customerData.top_customers, columns: cols, title: 'CRM Customer Analysis', filenamePrefix: 'crm_customer_analysis' };
+    }
     return null;
-  }, [tab, leadReport, dealReport, repPerformance, funnelData]);
+  }, [tab, leadReport, dealReport, repPerformance, funnelData, customerData]);
 
   return (
     <div className="space-y-4 p-6">
@@ -129,6 +141,7 @@ export default function CrmReportsPage() {
           <TabsTrigger value="deals">Deals</TabsTrigger>
           <TabsTrigger value="performance">Performance</TabsTrigger>
           <TabsTrigger value="funnel">Funnel</TabsTrigger>
+          <TabsTrigger value="customers">Customers</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -190,6 +203,11 @@ export default function CrmReportsPage() {
       {/* Tab: Funnel */}
       {tab === 'funnel' && (
         <FunnelTab data={funnelData ?? null} loading={funnelLoading} />
+      )}
+
+      {/* Tab: Customers */}
+      {tab === 'customers' && (
+        <CustomersTab data={customerData ?? null} loading={customerLoading} />
       )}
     </div>
   );
@@ -578,6 +596,108 @@ function FunnelTab({ data, loading }: { data: FunnelData | null; loading: boolea
             : '0%'
         } />
       </div>
+    </div>
+  );
+}
+
+// -- Tab: Customers -----------------------------------------------------------
+
+function CustomersTab({ data, loading }: { data: CustomerAnalysisData | null; loading: boolean }) {
+  if (loading) return <TabSkeleton />;
+  if (!data) return <EmptyState message="No customer data available." />;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* By Segment */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold">Revenue by Segment</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {data.by_segment.length === 0 ? (
+              <EmptyState message="No segment data." />
+            ) : (
+              <div className="h-[280px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={data.by_segment} barSize={36}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                    <XAxis dataKey="segment" tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
+                    <YAxis tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" />
+                    <RechartsTooltip formatter={(v) => formatMoney(Number(v))} />
+                    <Legend />
+                    <Bar dataKey="revenue" name="Revenue" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="customers" name="Customers" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* By Region */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold">Customers by Region</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {data.by_region.length === 0 ? (
+              <EmptyState message="No region data." />
+            ) : (
+              <div className="h-[280px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={data.by_region} dataKey="customers" nameKey="region" cx="50%" cy="50%" outerRadius={90}
+                      label={({ name, percent }: { name?: string; percent?: number }) => `${name ?? ''} ${((percent ?? 0) * 100).toFixed(0)}%`}>
+                      {data.by_region.map((_, idx) => <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />)}
+                    </Pie>
+                    <RechartsTooltip />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Top Customers */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-semibold">Top Customers by Revenue</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="rounded-lg border overflow-x-auto">
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Segment</TableHead>
+                  <TableHead className="text-right">Orders</TableHead>
+                  <TableHead className="text-right">Revenue</TableHead>
+                  <TableHead className="text-right">Last Order</TableHead>
+                  <TableHead className="text-right">Activities</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.top_customers.map((c) => (
+                  <TableRow key={c.id} className="erp-table-row">
+                    <TableCell className="font-medium">{c.name}</TableCell>
+                    <TableCell>{c.segment ?? '—'}</TableCell>
+                    <TableCell className="text-right tabular-nums">{c.order_count}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatMoney(c.revenue)}</TableCell>
+                    <TableCell className="text-right">{c.last_order ? String(c.last_order).slice(0, 10) : '—'}</TableCell>
+                    <TableCell className="text-right tabular-nums">{c.activities}</TableCell>
+                  </TableRow>
+                ))}
+                {data.top_customers.length === 0 && (
+                  <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">No customers found.</TableCell></TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

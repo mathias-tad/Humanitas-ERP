@@ -4,7 +4,7 @@ import { ActivityTimelineService } from '../activity-timeline/activity-timeline.
 import { SalesOrdersService } from '../sales/sales.service';
 import { CrmOpportunitiesService } from '../crm/crm-opportunities.service';
 import type { CatalogContext } from '../../common/records/record-context';
-import { isVisible, resolveCompanyScope, type Queryable } from '../../common/records/record-scope';
+import { companyFilter, isVisible, resolveCompanyScope, type Queryable } from '../../common/records/record-scope';
 
 type Row = Record<string, any>;
 const ADMIN_ROLES = ['owner', 'admin', 'administrator', 'super_admin', 'superadmin'];
@@ -151,13 +151,149 @@ export class CrmSalesService {
     });
   }
 
-  /** The quotation was cancelled: the deal stays open and may get a new quotation. */
+  /**
+   * The quotation was cancelled: a deal won by this very order is reopened (through CRM, back to
+   * an open stage); an open deal stays open. Either way a new quotation can be created.
+   */
   async onSaleCancelled(ctx: CatalogContext, conn: Queryable, orderId: string): Promise<void> {
     const [o] = await conn.query(`SELECT crm_opportunity_id, name FROM sales_orders WHERE id = $1`, [orderId]);
     if (!o?.crm_opportunity_id) return;
+    const [deal] = await conn.query(`SELECT id, status, sale_order_id FROM crm_opportunities WHERE id = $1`, [o.crm_opportunity_id]);
+    let reopened = false;
+    if (deal?.status === 'won' && deal.sale_order_id === orderId) {
+      try {
+        await this.deals.reopen(ctx, deal.id);
+        reopened = true;
+      } catch (e) {
+        this.log.warn(`Deal ${deal.id} not reopened after ${o.name} was cancelled: ${(e as Error).message}`);
+      }
+    }
     await this.timeline.record(ctx.tenantId, {
-      entityType: 'crm_opportunity', entityId: o.crm_opportunity_id, eventType: 'updated', moduleKey: 'crm',
-      summary: `Quotation ${o.name} was cancelled; a new quotation can be created`, actorId: ctx.user?.sub ?? null, client: ctx.client,
+      entityType: 'crm_opportunity', entityId: o.crm_opportunity_id, eventType: reopened ? 'stage_changed' : 'updated', moduleKey: 'crm',
+      summary: reopened ? `Reopened: quotation ${o.name} was cancelled` : `Quotation ${o.name} was cancelled; a new quotation can be created`,
+      actorId: ctx.user?.sub ?? null, client: ctx.client,
     });
+  }
+
+  /** All quotations/orders linked to a CRM opportunity (quotation tracking on the deal). */
+  async opportunityQuotations(ctx: CatalogContext, opportunityId: string): Promise<Row[]> {
+    const conn = await this.databaseService.getTenantConnectionById(ctx.tenantId);
+    const scope = await resolveCompanyScope(conn, ctx.user, ctx.companyHeader, ctx.branchHeader);
+    const [deal] = await conn.query(`SELECT id, company_id, branch_id FROM crm_opportunities WHERE id = $1`, [opportunityId]);
+    if (!deal || !isVisible(scope, deal.company_id, deal.branch_id)) throw new NotFoundException('Opportunity not found');
+
+    const params: unknown[] = [opportunityId];
+    const f = companyFilter(scope, 'o', params.length + 1);
+    if (f?.param) params.push(f.param);
+    const orders: Row[] = await conn.query(
+      `SELECT o.id, o.name, o.state, o.customer_name, o.amount_total, o.currency, o.created_at,
+              o.confirmed_at, o.expiry_date
+         FROM sales_orders o
+        WHERE o.crm_opportunity_id = $1 ${f?.sql ? `AND ${f.sql}` : ''}
+        ORDER BY o.created_at DESC`,
+      params,
+    );
+    return orders.map((o) => ({
+      order_id: o.id, order_code: o.name, state: o.state,
+      customer_name: o.customer_name, total: Number(o.amount_total ?? 0),
+      currency: o.currency ?? 'ETB', created_at: o.created_at,
+      confirmed_at: o.confirmed_at ?? null, expiry_date: o.expiry_date ?? null,
+    }));
+  }
+
+  /** Customer purchase history: all sales orders and invoices for a contact (customer). */
+  async customerPurchaseHistory(
+    ctx: CatalogContext, customerId: string, q: { page?: number; limit?: number },
+  ): Promise<{ orders: Row[]; invoices: Row[]; totals: Row }> {
+    const conn = await this.databaseService.getTenantConnectionById(ctx.tenantId);
+    const scope = await resolveCompanyScope(conn, ctx.user, ctx.companyHeader, ctx.branchHeader);
+
+    const [customer] = await conn.query(`SELECT id FROM contacts WHERE id = $1`, [customerId]);
+    if (!customer) throw new NotFoundException('Customer not found');
+
+    const limit = Math.min(q.limit ?? 20, 100);
+    const offset = ((q.page ?? 1) - 1) * limit;
+
+    const orderParams: unknown[] = [customerId, limit, offset];
+    const f = companyFilter(scope, 'o', orderParams.length + 1);
+    if (f?.param) orderParams.push(f.param);
+    const orders: Row[] = await conn.query(
+      `SELECT o.id, o.name, o.state, o.amount_total, o.currency, o.order_date, o.confirmed_at
+         FROM sales_orders o
+        WHERE o.customer_id = $1 AND o.state IN ('sale', 'done') ${f?.sql ? `AND ${f.sql}` : ''}
+        ORDER BY o.order_date DESC LIMIT $2 OFFSET $3`,
+      orderParams,
+    );
+
+    const invParams: unknown[] = [customerId, limit, offset];
+    const fi = companyFilter(scope, 'i', invParams.length + 1);
+    if (fi?.param) invParams.push(fi.param);
+    const invoices: Row[] = await conn.query(
+      `SELECT i.id, i.name, i.document_type, i.state, i.payment_state,
+              i.amount_total, i.amount_residual, i.currency, i.invoice_date
+         FROM invoices i
+        WHERE i.customer_id = $1 AND i.state <> 'cancel' AND i.document_type = 'INV'
+              ${fi?.sql ? `AND ${fi.sql}` : ''}
+        ORDER BY i.invoice_date DESC LIMIT $2 OFFSET $3`,
+      invParams,
+    );
+
+    const totParams: unknown[] = [customerId];
+    const ft = companyFilter(scope, 'o', totParams.length + 1);
+    if (ft?.param) totParams.push(ft.param);
+    const [totals] = await conn.query(
+      `SELECT count(*)::int AS order_count,
+              COALESCE(sum(o.amount_total), 0) AS total_revenue,
+              COALESCE(max(o.order_date), null) AS last_order_date
+         FROM sales_orders o
+        WHERE o.customer_id = $1 AND o.state IN ('sale', 'done') ${ft?.sql ? `AND ${ft.sql}` : ''}`,
+      totParams,
+    );
+
+    return {
+      orders: orders.map((o) => ({
+        id: o.id, code: o.name, state: o.state,
+        total: Number(o.amount_total ?? 0), currency: o.currency ?? 'ETB',
+        order_date: o.order_date, confirmed_at: o.confirmed_at,
+      })),
+      invoices: invoices.map((i) => ({
+        id: i.id, number: i.name, document_type: i.document_type,
+        state: i.state, payment_state: i.payment_state,
+        total: Number(i.amount_total ?? 0), residual: Number(i.amount_residual ?? 0),
+        currency: i.currency ?? 'ETB', date: i.invoice_date,
+      })),
+      totals: {
+        order_count: totals?.order_count ?? 0,
+        total_revenue: Number(totals?.total_revenue ?? 0),
+        last_order_date: totals?.last_order_date ?? null,
+      },
+    };
+  }
+
+  /** Sync a deal's expected revenue from the linked quotation total. */
+  async syncDealValue(ctx: CatalogContext, opportunityId: string): Promise<Row> {
+    const conn = await this.databaseService.getTenantConnectionById(ctx.tenantId);
+    const scope = await resolveCompanyScope(conn, ctx.user, ctx.companyHeader, ctx.branchHeader);
+    const [deal] = await conn.query(
+      `SELECT o.id, o.sale_order_id, o.status, o.company_id, o.branch_id FROM crm_opportunities o WHERE o.id = $1`, [opportunityId],
+    );
+    if (!deal || !isVisible(scope, deal.company_id, deal.branch_id)) throw new NotFoundException('Opportunity not found');
+    if (!deal.sale_order_id) throw new BadRequestException('No linked quotation to sync from');
+
+    const [order] = await conn.query(
+      `SELECT amount_total, currency FROM sales_orders WHERE id = $1`, [deal.sale_order_id],
+    );
+    if (!order) throw new BadRequestException('Linked quotation not found');
+
+    const newRevenue = Number(order.amount_total ?? 0);
+    await conn.query(
+      `UPDATE crm_opportunities SET expected_revenue = $1, currency = $2, updated_at = now() WHERE id = $3`,
+      [newRevenue, order.currency ?? 'ETB', deal.id],
+    );
+    await this.timeline.record(ctx.tenantId, {
+      entityType: 'crm_opportunity', entityId: deal.id, eventType: 'updated', moduleKey: 'crm',
+      summary: `Deal value synced from quotation: ${newRevenue}`, actorId: ctx.user?.sub ?? null, client: ctx.client,
+    });
+    return { expected_revenue: newRevenue, currency: order.currency ?? 'ETB' };
   }
 }

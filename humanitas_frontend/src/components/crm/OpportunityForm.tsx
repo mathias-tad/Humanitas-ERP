@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, FileText, Loader2, RotateCcw, ThumbsDown, Trophy, Undo2 } from 'lucide-react';
+import { Archive, FileText, Loader2, RefreshCw, RotateCcw, ShoppingCart, ThumbsDown, Trophy, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,7 +17,7 @@ import { CompanyBranchSelect } from '@/components/platform/CompanyBranchSelect';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
 import type { EntityFormProps } from '@/components/platform/entityRegistry';
 import { useERPModules } from '@/context/ModuleContext';
-import { formatMoney, isOverdue, useCreateQuotation, useDeal, useDealAction, useLinkedOrder, usePipelines, useSaveDeal, type Deal, type DealInput } from '@/hooks/useCrm';
+import { formatMoney, isOverdue, useCreateQuotation, useCustomerPurchaseHistory, useDeal, useDealAction, useLinkedOrder, useOpportunityQuotations, usePipelines, useSaveDeal, useSyncDealValue, type Deal, type DealInput, type QuotationTracking } from '@/hooks/useCrm';
 import { CrmListSelect, LoseDialog, UserSelect } from './CrmCommon';
 import { ActivitiesPanel } from './ActivitiesPanel';
 import { FollowUpDialog, FollowUpsPanel, lastContactText } from './FollowUps';
@@ -65,7 +65,10 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
   const action = useDealAction();
   const createQuote = useCreateQuotation();
   // Only with Sales and its view permission (the bridge answers 403 otherwise).
-  const linkedOrder = useLinkedOrder(mode === 'edit' && modules?.isModuleSubscribed('sales') && hasPermission('view_sales_orders') ? id : undefined);
+  const withSales = mode === 'edit' && !!modules?.isModuleSubscribed('sales') && hasPermission('view_sales_orders');
+  const linkedOrder = useLinkedOrder(withSales ? id : undefined);
+  const quotations = useOpportunityQuotations(withSales ? id : undefined);
+  const syncValue = useSyncDealValue();
   const drawer = useRecordDrawer();
   const [f, setF] = useState<DealFormState>(() => emptyDealForm(initial, user?.id));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -247,14 +250,25 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
         </p>
       )}
       {linkedOrder.data && (
-        <p className="text-xs text-muted-foreground">
-          Quotation{' '}
-          <button type="button" className="font-medium text-primary underline"
-            onClick={() => navigate(`/sales/orders/${linkedOrder.data!.order_id}`)}>
-            {linkedOrder.data.order_code}
-          </button>
-          {' · '}{linkedOrder.data.state}{' · '}{formatMoney(linkedOrder.data.total)} {linkedOrder.data.currency}
-        </p>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <p>
+            Quotation{' '}
+            <button type="button" className="font-medium text-primary underline"
+              onClick={() => navigate(`/sales/orders/${linkedOrder.data!.order_id}`)}>
+              {linkedOrder.data.order_code}
+            </button>
+            {' · '}{linkedOrder.data.state}{' · '}{formatMoney(linkedOrder.data.total)} {linkedOrder.data.currency}
+          </p>
+          {canAct && hasPermission('view_sales_orders') && linkedOrder.data.total !== Number(deal.expected_revenue) && (
+            <Button size="icon-sm" variant="ghost" disabled={syncValue.isPending} aria-label="Sync deal value from quotation total"
+              onClick={() => syncValue.mutate(deal.id, {
+                onSuccess: (r) => toast.success(`Deal value updated to ${formatMoney(r.expected_revenue)}`),
+                onError: (e) => toast.error(errorMessage(e)),
+              })}>
+              <RefreshCw className="h-3 w-3" />
+            </Button>
+          )}
+        </div>
       )}
       {deal.status === 'lost' && (
         <p className="rounded-md border border-warning/40 bg-warning-surface px-3 py-2 text-xs text-warning-foreground">Lost: {deal.lost_reason_name ?? '—'}{deal.lost_note ? ` · ${deal.lost_note}` : ''}</p>
@@ -264,6 +278,8 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="followups">Follow-ups{deal.contact_count ? ` (${deal.contact_count})` : ''}</TabsTrigger>
           {hasPermission('view_crm_activities') && <TabsTrigger value="activities">Activities</TabsTrigger>}
+          {modules?.isModuleSubscribed('sales') && hasPermission('view_sales_orders') && <TabsTrigger value="quotations">Quotations</TabsTrigger>}
+          {modules?.isModuleSubscribed('sales') && deal.contact_id && hasPermission('view_sales_orders') && <TabsTrigger value="purchases">Purchases</TabsTrigger>}
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
         <TabsContent value="details" className="pt-4">
@@ -276,6 +292,12 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
         {hasPermission('view_crm_activities') && (
           <TabsContent value="activities" className="pt-4"><ActivitiesPanel related={{ type: 'opportunity', id: deal.id, name: deal.name }} /></TabsContent>
         )}
+        {modules?.isModuleSubscribed('sales') && hasPermission('view_sales_orders') && (
+          <TabsContent value="quotations" className="pt-4"><QuotationList quotations={quotations.data ?? []} navigate={navigate} /></TabsContent>
+        )}
+        {modules?.isModuleSubscribed('sales') && deal.contact_id && hasPermission('view_sales_orders') && (
+          <TabsContent value="purchases" className="pt-4"><PurchaseHistory customerId={deal.contact_id} navigate={navigate} /></TabsContent>
+        )}
         <TabsContent value="history" className="pt-4"><TimelinePanel path={`/crm/opportunities/${deal.id}/timeline`} /></TabsContent>
       </Tabs>
       {following && <FollowUpDialog target="opportunity" id={deal.id} name={deal.name} open onClose={() => setFollowing(false)} />}
@@ -284,6 +306,79 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
           onSuccess: () => { toast.success('Deal marked as lost'); setLosing(false); },
           onError: (e) => toast.error(errorMessage(e)),
         })} />
+    </div>
+  );
+}
+
+const STATE_LABEL: Record<string, string> = { draft: 'Quotation', sent: 'Sent', sale: 'Sales order', done: 'Locked', cancel: 'Cancelled' };
+
+function QuotationList({ quotations, navigate }: { quotations: QuotationTracking[]; navigate: (path: string) => void }) {
+  if (!quotations.length) return <p className="py-4 text-sm text-muted-foreground">No quotations linked to this deal yet.</p>;
+  return (
+    <div className="space-y-2">
+      {quotations.map((q) => (
+        <div key={q.order_id} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
+          <div className="flex items-center gap-2">
+            <FileText className="h-4 w-4 text-muted-foreground" />
+            <button type="button" className="font-medium text-primary underline" onClick={() => navigate(`/sales/orders/${q.order_id}`)}>{q.order_code}</button>
+            <Badge variant={q.state === 'sale' || q.state === 'done' ? 'default' : q.state === 'cancel' ? 'destructive' : 'secondary'}>
+              {STATE_LABEL[q.state] ?? q.state}
+            </Badge>
+          </div>
+          <span className="text-muted-foreground">{formatMoney(q.total)} {q.currency}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PurchaseHistory({ customerId, navigate }: { customerId: string; navigate: (path: string) => void }) {
+  const { data, isLoading } = useCustomerPurchaseHistory(customerId);
+  if (isLoading) return <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
+  if (!data) return null;
+  const { orders, invoices, totals } = data;
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-4 text-sm">
+        <span className="font-medium">{totals.order_count} orders</span>
+        <span className="text-muted-foreground">Total revenue: {formatMoney(totals.total_revenue)}</span>
+        {totals.last_order_date && <span className="text-muted-foreground">Last: {totals.last_order_date}</span>}
+      </div>
+      {orders.length > 0 && (
+        <div>
+          <h4 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Orders</h4>
+          <div className="space-y-1">
+            {orders.map((o) => (
+              <div key={o.id} className="flex items-center justify-between rounded border px-2 py-1.5 text-sm">
+                <div className="flex items-center gap-2">
+                  <ShoppingCart className="h-3.5 w-3.5 text-muted-foreground" />
+                  <button type="button" className="font-medium text-primary underline" onClick={() => navigate(`/sales/orders/${o.id}`)}>{o.code}</button>
+                  <Badge variant="secondary">{STATE_LABEL[o.state] ?? o.state}</Badge>
+                </div>
+                <span className="text-muted-foreground">{formatMoney(o.total)} {o.currency}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {invoices.length > 0 && (
+        <div>
+          <h4 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Invoices</h4>
+          <div className="space-y-1">
+            {invoices.map((i) => (
+              <div key={i.id} className="flex items-center justify-between rounded border px-2 py-1.5 text-sm">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                  <button type="button" className="font-medium text-primary underline" onClick={() => navigate(`/accounting/invoices/${i.id}`)}>{i.number ?? '—'}</button>
+                  <Badge variant={i.payment_state === 'paid' ? 'default' : i.state === 'cancel' ? 'destructive' : 'secondary'}>{i.payment_state}</Badge>
+                </div>
+                <span className="text-muted-foreground">{formatMoney(i.total)} {i.currency}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {!orders.length && !invoices.length && <p className="text-sm text-muted-foreground">No purchase history for this customer.</p>}
     </div>
   );
 }

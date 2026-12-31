@@ -36,6 +36,7 @@ export interface VoipSettings {
   has_api_key: boolean;
   has_api_secret: boolean;
   has_webhook_secret: boolean;
+  telnyx_public_key?: string | null;
   default_caller_id: string | null;
   caller_id_rules: Array<{ branch_id?: string | null; queue_id?: string | null; prefix?: string | null; caller_id: string }>;
   recording_policy: 'off' | 'all' | 'on_demand';

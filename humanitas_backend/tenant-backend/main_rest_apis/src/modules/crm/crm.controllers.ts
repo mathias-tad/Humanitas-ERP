@@ -659,6 +659,24 @@ export class CrmReportsController {
   funnel(@Request() req: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string) {
     return this.reports.funnelReport(catalogContext(req), { from, to });
   }
+
+  @Get('customer-analysis')
+  @RequirePermissions(R.view)
+  customerAnalysis(@Request() req: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.reports.customerAnalysis(catalogContext(req), { from, to });
+  }
+
+  @Get('team-performance')
+  @RequirePermissions(R.view)
+  teamPerformance(@Request() req: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.reports.teamPerformance(catalogContext(req), { from, to });
+  }
+
+  @Get('customer-activity')
+  @RequirePermissions(R.view)
+  customerActivity(@Request() req: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.reports.customerActivity(catalogContext(req), { from, to });
+  }
 }
 
 /** Web-to-lead forms (CRM 1.1 — set-up endpoints; submission is public in a separate controller). */

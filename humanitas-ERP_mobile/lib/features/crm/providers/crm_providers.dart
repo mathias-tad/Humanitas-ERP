@@ -63,6 +63,16 @@ final dealDetailProvider = FutureProvider.autoDispose.family<Deal, String>((ref,
 
 final linkedOrderProvider = FutureProvider.autoDispose.family<LinkedOrder?, String>((ref, dealId) => ref.watch(crmRepositoryProvider).linkedOrder(dealId));
 
+final opportunityQuotationsProvider =
+    FutureProvider.autoDispose.family<List<QuotationTracking>, String>((ref, dealId) => ref.watch(crmRepositoryProvider).opportunityQuotations(dealId));
+
+final customerPurchaseHistoryProvider =
+    FutureProvider.autoDispose.family<PurchaseHistoryData, ({String customerId, int page})>((ref, args) => ref.watch(crmRepositoryProvider).customerPurchaseHistory(args.customerId, page: args.page));
+
+final teamPerformanceProvider = FutureProvider.autoDispose<TeamPerformanceData>((ref) => ref.watch(crmRepositoryProvider).teamPerformance());
+
+final customerActivityProvider = FutureProvider.autoDispose<CustomerActivityData>((ref) => ref.watch(crmRepositoryProvider).customerActivity());
+
 final activitySummaryProvider = FutureProvider.autoDispose<ActivitySummary>((ref) => ref.watch(crmRepositoryProvider).activitySummary());
 
 final pipelinesProvider = FutureProvider.autoDispose<List<Pipeline>>((ref) => ref.watch(crmRepositoryProvider).pipelines());
@@ -105,4 +115,7 @@ void invalidateCrm(WidgetRef ref) {
   ref.invalidate(complaintSummaryProvider);
   ref.invalidate(crmTeamsProvider);
   ref.invalidate(crmDashboardProvider);
+  ref.invalidate(opportunityQuotationsProvider);
+  ref.invalidate(teamPerformanceProvider);
+  ref.invalidate(customerActivityProvider);
 }
