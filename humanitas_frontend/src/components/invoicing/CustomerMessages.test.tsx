@@ -14,7 +14,7 @@ const send = vi.fn();
 const makeLink = vi.fn(async (_id: string) => ({ id: 'l1', url: 'https://erp.example.et/d/acme/T', views: 0 }));
 const revoke = vi.fn(async (_id: string) => ({}));
 const saveSettings = vi.fn(async (_b: unknown) => ({}));
-const saveSms = vi.fn(async (b: unknown) => ({ ...sms, ...(b as object) }));
+const saveSms = vi.fn(async (b: unknown, _scope?: unknown) => ({ ...sms, ...(b as object) }));
 const testSms = vi.fn(async (_to: string) => ({ status: 'sent', to: '+251911234567', error: null }));
 let sharing: any;
 let publicDoc: any;
@@ -32,6 +32,20 @@ const events = [
 // Stable objects, as react-query returns them.
 const cmSettings = { data: { auto_send: false, auto_send_since: null, link_days: 365, sms_ready: false, email_ready: true, placeholders: ['company', 'number', 'amount', 'currency', 'link'], events }, isError: false };
 const smsQuery = { data: sms, isError: false };
+const clearSms = vi.fn(async () => ({}));
+const scopes = {
+  default: { provider: 'afromessage', provider_label: 'AfroMessage', sender: 'ACME', enabled: true, ready: true, problem: null }, can_edit_default: true,
+  companies: [
+    { id: 'co-a', name: 'Alpha', own: false, uses: 'default', gateway: null,
+      branches: [{ id: 'br-a1', name: 'Bole', company_id: 'co-a', own: true, uses: 'branch', gateway: { provider: 'geezsms', provider_label: 'GeezSMS', sender: 'BOLE', enabled: false, ready: false, problem: null } }] },
+    { id: 'co-b', name: 'Beta', own: false, uses: 'default', gateway: null, branches: [] },
+  ],
+  branches: [],
+};
+const companyQuery = { data: { ...sms, enabled: false, has_token: false, own: false, scope: { level: 'company', company_id: 'co-a', branch_id: null, company_name: 'Alpha', branch_name: null },
+  uses: { level: 'default', label: 'the default gateway', provider: 'afromessage', provider_label: 'AfroMessage', sender: 'ACME', enabled: true, ready: true, problem: null } }, isError: false };
+const branchQuery = { data: { ...sms, provider: 'geezsms', provider_label: 'GeezSMS', sender: 'BOLE', own: true, uses: null,
+  scope: { level: 'branch', company_id: 'co-a', branch_id: 'br-a1', company_name: 'Alpha', branch_name: 'Bole' } }, isError: false };
 
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ hasPermission: () => true }), getAuthHeaders: () => ({}) }));
 vi.mock('@/hooks/useCustomerMessages', async (orig) => ({
@@ -43,8 +57,10 @@ vi.mock('@/hooks/useCustomerMessages', async (orig) => ({
   useCustomerMessageSettings: () => cmSettings,
   useSaveCustomerMessageSettings: () => ({ mutateAsync: saveSettings, isPending: false }),
   useCustomerMessageLog: () => ({ data: { data: [], meta: { page: 1, limit: 25, total: 0 } } }),
-  useSmsSettings: () => smsQuery,
-  useSaveSmsSettings: () => ({ mutateAsync: saveSms, isPending: false }),
+  useSmsSettings: (scope: { company_id?: string; branch_id?: string } = {}) => (scope.company_id ? companyQuery : scope.branch_id ? branchQuery : smsQuery),
+  useSmsScopes: () => ({ data: scopes }),
+  useClearSmsSettings: () => ({ mutateAsync: clearSms, isPending: false }),
+  useSaveSmsSettings: (scope: unknown) => ({ mutateAsync: (b: unknown) => saveSms(b, scope), isPending: false }),
   useTestSms: () => ({ mutateAsync: testSms, isPending: false, data: undefined }),
   useSmsLog: () => ({ data: { data: [{ id: 's1', created_at: '2026-12-25T10:00:00Z', to_phone: '+251911234567', body: 'Example Trading: invoice INV/1', segments: 1, encoding: 'GSM-7', purpose: 'customer_message', status: 'failed', provider: 'afromessage', provider_message_id: null, http_status: 200, error: 'Low balance', duration_ms: 120, user_name: null }], meta: { page: 1, limit: 25, total: 1 } } }),
   usePublicDocument: () => publicDoc,
@@ -121,6 +137,31 @@ describe('SMS settings', () => {
     fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '0911234567' } });
     fireEvent.click(screen.getByRole('button', { name: /Send test SMS/ }));
     await waitFor(() => expect(testSms).toHaveBeenCalledWith('0911234567'));
+  });
+
+  it('lists which gateway each company and branch uses, and sets up a company\'s own', async () => {
+    saveSms.mockClear();
+    wrap(<SmsSettingsPage />);
+    expect(screen.getByText('Alpha / Bole')).toBeTruthy();
+    expect(screen.getByText('Own gateway')).toBeTruthy();
+    fireEvent.click(screen.getByText('Alpha'));
+    expect(await screen.findByText(/To give it its own provider/)).toBeTruthy();
+    expect(screen.getByText('Alpha: own gateway')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Use the gateway above/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/API token/), { target: { value: 'ALPHA-TOKEN' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+    await waitFor(() => expect(saveSms).toHaveBeenCalled());
+    expect(saveSms.mock.calls[0][1]).toEqual({ company_id: 'co-a' });
+    expect((saveSms.mock.calls[0][0] as any).token).toBe('ALPHA-TOKEN');
+  });
+
+  it('a branch with its own gateway can go back to the one above it', async () => {
+    clearSms.mockClear();
+    wrap(<SmsSettingsPage />);
+    fireEvent.click(screen.getByText('Alpha / Bole'));
+    fireEvent.click(await screen.findByRole('button', { name: /Use the gateway above/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(clearSms).toHaveBeenCalled());
   });
 });
 

@@ -4,7 +4,7 @@ import { API_BASE_URL } from '@/config/api.config';
 import { scopeKey, toQueryString } from '@/hooks/useProducts';
 import type { InvoicePrint, PaymentPrint } from '@/hooks/useInvoicing';
 
-// ── Settings -> SMS (the gateway for the whole system) ────────────────────────────────
+// ── Settings -> SMS (the default gateway, and a company's or branch's own) ─────────────
 export type SmsProvider = 'afromessage' | 'geezsms' | 'twilio' | 'http';
 
 export interface SmsSettings {
@@ -12,29 +12,59 @@ export interface SmsSettings {
   has_token: boolean; sender: string | null; identifier: string | null; account_sid: string | null; api_url: string | null;
   http_method: 'GET' | 'POST' | null; auth_header: string | null; body_template: string | null; callback_url: string | null;
   daily_limit: number; sent_today: number; problem: string | null; ready: boolean; encryption_available: boolean; updated_at: string | null;
+  /** Which gateway this is; `own` false = the company/branch has none yet and uses `uses`. */
+  scope?: { level: SmsLevel; company_id: string | null; branch_id: string | null; company_name: string | null; branch_name: string | null };
+  own?: boolean;
+  uses?: (SmsGatewaySummary & { level: SmsLevel; label: string }) | null;
 }
-export type SaveSms = Partial<Omit<SmsSettings, 'providers' | 'provider_label' | 'has_token' | 'sent_today' | 'problem' | 'ready' | 'encryption_available' | 'updated_at'>> & {
+export type SmsLevel = 'default' | 'company' | 'branch';
+export interface SmsGatewaySummary { provider: SmsProvider; provider_label: string; sender: string | null; enabled: boolean; ready: boolean; problem: string | null }
+/** Which gateway a call is about: none = the default. */
+export interface SmsScopeParam { company_id?: string; branch_id?: string }
+export interface SmsScopeBranch { id: string; name: string; company_id: string | null; own: boolean; uses: SmsLevel; gateway: SmsGatewaySummary | null }
+export interface SmsScopes {
+  default: SmsGatewaySummary | null; can_edit_default: boolean;
+  companies: { id: string; name: string; own: boolean; uses: SmsLevel; gateway: SmsGatewaySummary | null; branches: SmsScopeBranch[] }[];
+  branches: SmsScopeBranch[];
+}
+export type SaveSms = Partial<Omit<SmsSettings, 'providers' | 'provider_label' | 'has_token' | 'sent_today' | 'problem' | 'ready' | 'encryption_available' | 'updated_at' | 'scope' | 'own' | 'uses'>> & {
   token?: string; clear_token?: boolean;
 };
 export interface SmsMessage {
   id: string; created_at: string; to_phone: string; body: string; segments: number; encoding: string | null; purpose: string;
   status: 'sent' | 'failed' | 'skipped'; provider: string | null; provider_message_id: string | null; http_status: number | null; error: string | null;
-  duration_ms: number | null; user_name: string | null;
+  duration_ms: number | null; user_name: string | null; company_name?: string | null; branch_name?: string | null;
 }
 export interface SmsSendResult { status: 'sent' | 'failed' | 'skipped'; to: string | null; error: string | null; messageId: string | null; segments: number }
 
-export function useSmsSettings() {
-  return useQuery({ queryKey: ['settings', 'sms'], queryFn: () => api.get<SmsSettings>('/settings/sms') });
+const smsKey = (scope: SmsScopeParam = {}) => ['settings', 'sms', scope.company_id ?? null, scope.branch_id ?? null];
+export function useSmsSettings(scope: SmsScopeParam = {}) {
+  return useQuery({ queryKey: smsKey(scope), queryFn: () => api.get<SmsSettings>(`/settings/sms${toQueryString({ ...scope })}`) });
 }
-export function useSaveSmsSettings() {
+/** Every company and branch with the gateway it uses. */
+export function useSmsScopes() {
+  return useQuery({ queryKey: ['settings', 'sms-scopes'], queryFn: () => api.get<SmsScopes>('/settings/sms/scopes') });
+}
+export function useSaveSmsSettings(scope: SmsScopeParam = {}) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (b: SaveSms) => api.put<SmsSettings>('/settings/sms', b), onSuccess: (d) => { qc.setQueryData(['settings', 'sms'], d); } });
+  return useMutation({
+    mutationFn: (b: SaveSms) => api.put<SmsSettings>(`/settings/sms${toQueryString({ ...scope })}`, b),
+    onSuccess: (d) => { qc.setQueryData(smsKey(scope), d); void qc.invalidateQueries({ queryKey: ['settings', 'sms-scopes'] }); },
+  });
 }
-export function useTestSms() {
+/** A company or branch goes back to the gateway above it. */
+export function useClearSmsSettings(scope: SmsScopeParam = {}) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (to: string) => api.post<SmsSendResult>('/settings/sms/test', { to }), onSuccess: () => { void qc.invalidateQueries({ queryKey: ['settings', 'sms-log'] }); } });
+  return useMutation({
+    mutationFn: () => api.delete<SmsSettings>(`/settings/sms${toQueryString({ ...scope })}`),
+    onSuccess: (d) => { qc.setQueryData(smsKey(scope), d); void qc.invalidateQueries({ queryKey: ['settings', 'sms-scopes'] }); },
+  });
 }
-export function useSmsLog(f: { status?: string; purpose?: string; search?: string; page?: number }) {
+export function useTestSms(scope: SmsScopeParam = {}) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (to: string) => api.post<SmsSendResult>(`/settings/sms/test${toQueryString({ ...scope })}`, { to }), onSuccess: () => { void qc.invalidateQueries({ queryKey: ['settings', 'sms-log'] }); } });
+}
+export function useSmsLog(f: { status?: string; purpose?: string; search?: string; page?: number; company_id?: string; branch_id?: string }) {
   return useQuery({
     queryKey: ['settings', 'sms-log', f],
     queryFn: () => api.get<{ data: SmsMessage[]; meta: { page: number; limit: number; total: number } }>(`/settings/sms/log${toQueryString({ ...f, limit: 25 })}`),

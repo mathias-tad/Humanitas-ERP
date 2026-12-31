@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 import { SMS_PROVIDERS, type SmsProvider } from './sms.providers';
 
 export class SaveSmsSettingsDto {
@@ -23,7 +23,15 @@ export class TestSmsDto {
   @IsString() @MaxLength(25) to!: string;
 }
 
+/** Which gateway: none = the default; company_id = that company's own; branch_id = that branch's own. */
+export class SmsScopeQueryDto {
+  @IsOptional() @IsUUID() company_id?: string;
+  @IsOptional() @IsUUID() branch_id?: string;
+}
+
 export class SmsLogQueryDto {
+  @IsOptional() @IsUUID() company_id?: string;
+  @IsOptional() @IsUUID() branch_id?: string;
   @IsOptional() @IsIn(['sent', 'failed', 'skipped']) status?: 'sent' | 'failed' | 'skipped';
   @IsOptional() @IsString() @MaxLength(40) purpose?: string;
   @IsOptional() @IsString() @MaxLength(100) search?: string;

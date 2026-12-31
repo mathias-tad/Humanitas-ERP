@@ -105,7 +105,7 @@ describe('SmsService.send', () => {
   const svc = new SmsService({ getTenantConnectionById: async () => conn } as any, secrets);
   beforeEach(() => {
     rows.length = 0;
-    settings = { enabled: true, provider: 'afromessage', token_enc: secrets.encrypt('TOK'), sender: 'ACME', daily_limit: 2 };
+    settings = { id: 'g1', enabled: true, provider: 'afromessage', token_enc: secrets.encrypt('TOK'), sender: 'ACME', daily_limit: 2 };
   });
 
   it('sends, logs and never throws', async () => {
@@ -134,5 +134,116 @@ describe('SmsService.send', () => {
     svc.timeoutMs = 20;
     svc.fetcher = jest.fn((_u: unknown, init: any) => new Promise((_r, rej) => init.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))))) as any;
     expect(await svc.send({ tenantId: 't', to: '0911234567', text: 'x', purpose: 'p' })).toMatchObject({ status: 'failed', error: expect.stringMatching(/did not answer within/) });
+  });
+});
+
+describe('SmsService: a gateway per company and per branch', () => {
+  const secrets = new SmsSecrets({ SMS_ENCRYPTION_KEY: 'k' } as any);
+  const CO_A = '00000000-0000-4000-8000-00000000000a';
+  const CO_B = '00000000-0000-4000-8000-00000000000b';
+  const BR_A1 = '00000000-0000-4000-8000-0000000000a1';
+  const BR_B1 = '00000000-0000-4000-8000-0000000000b1';
+  const branches = [{ id: BR_A1, name: 'Bole', company_id: CO_A }, { id: BR_B1, name: 'Hawassa', company_id: CO_B }];
+  const companies = [{ id: CO_A, name: 'Alpha' }, { id: CO_B, name: 'Beta' }];
+  let gateways: any[];
+  let access: string[];
+  const calls: { sql: string; p?: unknown[] }[] = [];
+  const conn = {
+    query: jest.fn(async (sql: string, p: any[] = []) => {
+      calls.push({ sql, p });
+      if (sql.includes('FROM users WHERE id')) return [{ company_id: access[0] ?? null }];
+      if (sql.includes('FROM user_company_access')) return access.map((c, i) => ({ company_id: c, is_default: i === 0 }));
+      if (sql.includes('FROM companies WHERE COALESCE')) return companies;
+      if (sql.includes('FROM companies WHERE id')) return companies.filter((c) => c.id === p[0]);
+      if (sql.includes('FROM branches WHERE COALESCE')) return branches;
+      if (sql.includes('FROM branches WHERE id')) return branches.filter((b) => b.id === p[0]);
+      if (sql.includes("END AS level")) {
+        const [co, br] = p;
+        const brCo = branches.find((b) => b.id === br)?.company_id ?? co;
+        const hit = gateways.find((g) => br && g.branch_id === br)
+          ?? gateways.find((g) => !g.branch_id && g.company_id && g.company_id === brCo)
+          ?? gateways.find((g) => !g.branch_id && !g.company_id);
+        return hit ? [{ ...hit, level: hit.branch_id ? 'branch' : hit.company_id ? 'company' : 'default' }] : [];
+      }
+      if (sql.includes('FROM sms_settings WHERE branch_id = $1')) return gateways.filter((g) => g.branch_id === p[0]);
+      if (sql.includes('FROM sms_settings WHERE company_id = $1')) return gateways.filter((g) => g.company_id === p[0] && !g.branch_id);
+      if (sql.includes('FROM sms_settings WHERE company_id IS NULL')) return gateways.filter((g) => !g.company_id && !g.branch_id);
+      if (sql.includes('SELECT * FROM sms_settings')) return gateways;
+      if (sql.includes('INSERT INTO sms_settings')) {
+        gateways.push({ id: `g${gateways.length + 1}`, enabled: p[0], provider: p[1], token_enc: p[2], sender: p[3], daily_limit: p[11], company_id: p[13], branch_id: p[14] });
+        return [];
+      }
+      if (sql.includes('DELETE FROM sms_settings')) { gateways = gateways.filter((g) => g.id !== p[0]); return []; }
+      if (sql.includes('count(*)::int AS n')) return [{ n: 0 }];
+      return [];
+    }),
+  };
+  const svc = new SmsService({ getTenantConnectionById: async () => conn } as any, secrets);
+  const admin = { tenantId: 't', user: { sub: 'u1', role: 'owner', permissions: [] } } as any;
+  const alphaOnly = { tenantId: 't', user: { sub: 'u2', role: 'user', permissions: ['edit_general_settings'] } } as any;
+  const ok = () => new Response(JSON.stringify({ acknowledge: 'success', response: { message_id: 'm' } }), { status: 200 });
+
+  beforeEach(() => {
+    calls.length = 0;
+    access = [];
+    gateways = [
+      { id: 'def', enabled: true, provider: 'afromessage', token_enc: secrets.encrypt('DEFAULT-TOKEN'), sender: 'HUMAN', daily_limit: 100, company_id: null, branch_id: null },
+      { id: 'beta', enabled: true, provider: 'geezsms', token_enc: secrets.encrypt('BETA-TOKEN'), sender: 'S1', daily_limit: 100, company_id: CO_B, branch_id: null },
+      { id: 'bole', enabled: false, provider: 'afromessage', token_enc: secrets.encrypt('BOLE-TOKEN'), sender: 'BOLE', daily_limit: 100, company_id: CO_A, branch_id: BR_A1 },
+    ];
+    svc.fetcher = jest.fn(async () => ok()) as any;
+  });
+
+  const logged = () => calls.filter((c) => c.sql.includes('INSERT INTO sms_messages')).map((c) => c.p!);
+
+  it('sends through the branch\'s gateway, else the company\'s, else the default, and records which one', async () => {
+    await svc.send({ tenantId: 't', to: '0911234567', text: 'x', purpose: 'p', companyId: CO_B, branchId: BR_B1 });
+    expect((svc.fetcher as jest.Mock).mock.calls[0][0]).toContain('geezsms');
+    await svc.send({ tenantId: 't', to: '0911234567', text: 'x', purpose: 'p', companyId: CO_A });
+    expect((svc.fetcher as jest.Mock).mock.calls[1][1].headers.Authorization).toBe('Bearer DEFAULT-TOKEN');
+    expect(logged().map((r) => r[16])).toEqual(['beta', 'def']);
+    // Bole has its own gateway, switched off: its texts do not fall back to the company's or the default.
+    expect(await svc.send({ tenantId: 't', to: '0911234567', text: 'x', purpose: 'p', branchId: BR_A1 }))
+      .toMatchObject({ status: 'skipped', error: expect.stringMatching(/switched off for this branch/) });
+    expect(logged()[2][16]).toBe('bole');
+    expect(await svc.ready('t', { companyId: CO_B })).toBe(true);
+    expect(await svc.ready('t', { branchId: BR_A1 })).toBe(false);
+  });
+
+  it('a company\'s own gateway starts empty (the default token is not copied), is audited, and can be removed', async () => {
+    const r = await svc.settings(admin, { companyId: CO_A });
+    expect(r).toMatchObject({ own: false, has_token: false, scope: { level: 'company', company_name: 'Alpha' }, uses: { level: 'default', provider: 'afromessage' } });
+    await expect(svc.save(admin, { enabled: true, sender: 'ALPHA' }, { companyId: CO_A })).rejects.toThrow(/cannot be switched on/);
+    const saved = await svc.save(admin, { provider: 'twilio', token: 'ALPHA-TOKEN', sender: '+15550001', account_sid: 'AC1' }, { companyId: CO_A });
+    expect(saved).toMatchObject({ own: true, has_token: true, provider: 'twilio', scope: { level: 'company' } });
+    const row = gateways.find((g) => g.company_id === CO_A && !g.branch_id);
+    expect(row).toBeTruthy();
+    expect(secrets.decrypt(row.token_enc)).toBe('ALPHA-TOKEN');
+    const audit = calls.find((c) => c.sql.includes('INSERT INTO audit_logs'))!;
+    expect(audit.p![1]).toBe('sms_settings_changed');
+    expect(String(audit.p![3])).not.toContain('ALPHA-TOKEN');
+    expect(audit.p![4]).toBe(CO_A);
+    const back = await svc.clear(admin, { companyId: CO_A });
+    expect(back).toMatchObject({ own: false, uses: { level: 'default' } });
+    await expect(svc.clear(admin, {})).rejects.toThrow(/cannot be removed/);
+  });
+
+  it('a branch belongs to its company; users change only their own companies and branches, and only org-wide users the default', async () => {
+    await expect(svc.settings(admin, { companyId: CO_A, branchId: BR_B1 })).rejects.toThrow(/another company/);
+    access = [CO_A];
+    await expect(svc.save(alphaOnly, { sender: 'X' }, {})).rejects.toThrow(/every company can change the default/);
+    await expect(svc.save(alphaOnly, { sender: 'X' }, { companyId: CO_B })).rejects.toThrow(/your own companies/);
+    await expect(svc.save(alphaOnly, { sender: 'X' }, { branchId: BR_B1 })).rejects.toThrow(/your own companies/);
+    await expect(svc.save(alphaOnly, { sender: 'ALPHA' }, { companyId: CO_A })).resolves.toMatchObject({ own: true, sender: 'ALPHA' });
+    const list = await svc.scopes(alphaOnly);
+    expect(list.can_edit_default).toBe(false);
+    expect(list.companies.map((c: any) => c.name)).toEqual(['Alpha']);
+    expect(list.companies[0].branches[0]).toMatchObject({ name: 'Bole', own: true, uses: 'branch' });
+  });
+
+  it('the test SMS goes through the gateway being set up, even while it is off', async () => {
+    const r = await svc.test(admin, '0911234567', { branchId: BR_A1 });
+    expect(r.status).toBe('sent');
+    expect((svc.fetcher as jest.Mock).mock.calls[0][1].headers.Authorization).toBe('Bearer BOLE-TOKEN');
   });
 });

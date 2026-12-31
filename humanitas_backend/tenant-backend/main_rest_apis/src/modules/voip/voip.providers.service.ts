@@ -172,12 +172,16 @@ export class VoipProvidersService {
 
     let delivery: Record<string, unknown> = { ok: true, channel: dto.channel, queued: true };
     if (dto.channel === 'sms' && this.smsService) {
+      // The gateway of the company/branch the user works in (the switcher's, checked), else the default.
+      const scope = await resolveCompanyScope(conn, ctx.user, ctx.companyHeader, ctx.branchHeader);
       delivery = (await this.smsService.send({
         tenantId: ctx.tenantId,
         to: normalizedTo,
         text: dto.message,
         purpose: 'voip',
         userId: ctx.user?.sub ?? null,
+        companyId: defaultRecordCompany(scope),
+        branchId: defaultRecordBranch(scope),
       })) as unknown as Record<string, unknown>;
     }
 

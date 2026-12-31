@@ -96,9 +96,10 @@ export class CustomerMessagesService {
 
   async settings(ctx: CatalogContext) {
     const { conn, scope } = await this.open(ctx);
-    const r = await this.settingsRow(conn, defaultRecordCompany(scope));
+    const company = defaultRecordCompany(scope);
+    const r = await this.settingsRow(conn, company);
     const sender = await this.email.senderAddress(ctx.user?.tenantSlug ?? '').catch(() => ({ configured: false }));
-    return this.settingsView(r, await this.sms.ready(ctx.tenantId).catch(() => false), !!sender.configured);
+    return this.settingsView(r, await this.sms.ready(ctx.tenantId, { companyId: company }).catch(() => false), !!sender.configured);
   }
 
   async saveSettings(ctx: CatalogContext, dto: SaveCustomerMessageSettings) {

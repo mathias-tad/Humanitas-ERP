@@ -280,6 +280,7 @@ export default function FeaturesPage() {
                 "Ethiopian MoR e-invoicing as an add-on module: onboarding with a locked seller identity, encrypted credentials and INSA certificate, every invoice, credit note and receipt registered (IRN, RRN, QR), a tamper-proof (WORM) queue that retries when MoR is down, cancellation with MoR reason codes and an exchange log",
                 "Customers get their invoices, credit and debit notes and receipts by email and SMS (both when they have both), with a private link to view and print the MoR document without signing in; POS cashiers can type a phone to text the invoice and receipt",
                 "SMS for the whole system with AfroMessage, GeezSMS, Twilio or any gateway: encrypted token, test SMS, daily limit and a log of every message",
+                "A company or a branch can have its own SMS gateway (provider, sender name, token and daily limit); texts go through the branch's, else the company's, else the default gateway",
                 "E-invoicing (MoR EIMS) is its own module: take Sales, POS or Accounting without it, and the moment it is added they all register with MoR; invoices posted before can still be sent",
                 "Partial payments registered with MoR one receipt at a time, the last one closing the invoice",
                 "MoR's signed QR printed exactly as MoR issues it on invoices, receipts, the customer's link and withholding certificates",

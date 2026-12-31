@@ -37,7 +37,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 22. Employee Asset & Equipment Tracking | 19 | 19 | 0 | 100% |
 | 23. Employee Pulse Surveys & Engagement | 19 | 19 | 0 | 100% |
 | 24. Bulk Import/Export Engine | 13 | 13 | 0 | 100% |
-| 25. Notification Engine — Email, In-App & Push | 61 | 59 | 2 | 97% |
+| 25. Notification Engine — Email, In-App & Push | 62 | 60 | 2 | 97% |
 | 26. Multi-Language (i18n) & Localization Support | 19 | 3 | 16 | 16% |
 | 28. Modular Packaging, Licensing & Deployment | 23 | 1 | 22 | 4% |
 | 29. In-Context Action Framework | 16 | 4 | 12 | 25% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1646** | **1094** | **552** | **66%** |
+| **TOTAL** | **1647** | **1095** | **552** | **66%** |
 
 ---
 
@@ -1375,7 +1375,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Apple Push Notification Service (APNs) integration for iOS.
   - [x] Push notification payload with action buttons (Approve/Reject for leave, View for payslips).
 - [x] **SMS for the whole system** (Settings -> SMS, `/settings/sms`):
-  - [x] One gateway per tenant: AfroMessage, GeezSMS, Twilio or any HTTPS gateway (URL, method, token header, JSON body with {to} {message} {sender}).
+  - [x] A default gateway: AfroMessage, GeezSMS, Twilio or any HTTPS gateway (URL, method, token header, JSON body with {to} {message} {sender}).
+  - [x] A gateway per company and per branch: a company, or a branch, may have its own provider, sender name, API token and daily limit; a text goes through its branch's gateway, else its company's, else the default (a branch's own gateway switched off does not fall back). "Gateway for" picks the level; the Gateways table shows what each company and branch uses; a new own gateway starts empty (the token above it is never copied); "Use the gateway above" removes it. Only users with every company change the default; others only their own companies and branches. Every change is in the audit log (never the token); each text records its company, branch and gateway, and each gateway counts its own daily limit.
   - [x] API token encrypted (AES-256-GCM) and write-only; changing provider drops the old token and switches SMS off until the new one is entered.
   - [x] Ethiopian numbers normalised (09…/07… to +2519…/+2517…), landlines refused; GSM-7 and Amharic (UCS-2) length and SMS count.
   - [x] Send test SMS before switching on; daily limit; every message logged (sent, failed with the provider's reason, skipped and why).
