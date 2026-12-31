@@ -754,6 +754,52 @@ class LeadQuery {
   int get hashCode => Object.hash(q, status, mine);
 }
 
+// ── CRM ↔ Sales bridge (featureslist §28) ──────────────────────────────────
+
+class LinkedOrder {
+  final String orderId;
+  final String orderCode;
+  final String? customerName;
+  final String state;
+  final double total;
+  final String currency;
+  final DateTime? createdAt;
+
+  const LinkedOrder({required this.orderId, required this.orderCode, this.customerName, required this.state, this.total = 0, this.currency = 'ETB', this.createdAt});
+
+  factory LinkedOrder.fromJson(Map<String, dynamic> j) => LinkedOrder(
+        orderId: j['order_id']?.toString() ?? '',
+        orderCode: j['order_code']?.toString() ?? '',
+        customerName: _str(j['customer_name']),
+        state: j['state']?.toString() ?? 'draft',
+        total: _num(j['total']),
+        currency: _str(j['currency']) ?? 'ETB',
+        createdAt: _date(j['created_at']),
+      );
+}
+
+class LinkedOpportunity {
+  final String opportunityId;
+  final String opportunityCode;
+  final String opportunityName;
+  final String status;
+  final double expectedRevenue;
+  final String currency;
+
+  const LinkedOpportunity({required this.opportunityId, required this.opportunityCode, required this.opportunityName, required this.status, this.expectedRevenue = 0, this.currency = 'ETB'});
+
+  factory LinkedOpportunity.fromJson(Map<String, dynamic> j) => LinkedOpportunity(
+        opportunityId: j['opportunity_id']?.toString() ?? '',
+        opportunityCode: j['opportunity_code']?.toString() ?? '',
+        opportunityName: j['opportunity_name']?.toString() ?? '',
+        status: j['status']?.toString() ?? 'open',
+        expectedRevenue: _num(j['expected_revenue']),
+        currency: _str(j['currency']) ?? 'ETB',
+      );
+}
+
+// ── Queries ────────────────────────────────────────────────────────────────
+
 class DealQuery {
   final String q;
 

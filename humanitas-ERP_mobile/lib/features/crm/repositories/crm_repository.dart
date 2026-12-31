@@ -130,6 +130,25 @@ class CrmRepository {
         return Deal.fromJson(_map(res.data));
       }, 'Could not reopen the deal');
 
+  // ── CRM ↔ Sales bridge (featureslist §28) ─────────────────────────────────
+  Future<LinkedOrder> createQuotation(String dealId) => _call(() async {
+        final res = await _dio.post('/crm-sales/opportunities/$dealId/quote');
+        return LinkedOrder.fromJson(_map(res.data));
+      }, 'Could not create the quotation');
+
+  Future<LinkedOrder?> linkedOrder(String dealId) => _call<LinkedOrder?>(() async {
+        final res = await _dio.get('/crm-sales/opportunities/$dealId/order');
+        // No quotation yet: the API answers null.
+        final m = _map(res.data);
+        return m['order_id'] == null ? null : LinkedOrder.fromJson(m);
+      }, 'Could not load the linked order').then<LinkedOrder?>((v) => v).catchError((_) => null);
+
+  Future<LinkedOpportunity?> linkedOpportunity(String orderId) => _call<LinkedOpportunity?>(() async {
+        final res = await _dio.get('/crm-sales/orders/$orderId/opportunity');
+        final m = _map(res.data);
+        return m['opportunity_id'] == null ? null : LinkedOpportunity.fromJson(m);
+      }, 'Could not load the linked opportunity').then<LinkedOpportunity?>((v) => v).catchError((_) => null);
+
   // ── Activities ────────────────────────────────────────────────────────────
   Future<CrmPage<CrmActivity>> activities(ActivityQuery query, {int page = 1, int limit = 40}) => _call(() async {
         final res = await _dio.get('/crm/activities', queryParameters: query.toParams(page, limit));

@@ -19,6 +19,7 @@ import "@/components/purchase-stock/registerPurchaseStockSlots";
 import "@/components/purchase-invoicing/registerPurchaseInvoicingSlots";
 import "@/components/sale-invoicing/registerSaleInvoicingSlots";
 import "@/components/invoicing-account/registerInvoicingAccountSlots";
+import "@/components/crm-sales/registerCrmSalesSlots";
 import "@/components/voip/registerVoipEntities";
 import "@/components/voip/registerVoipSlots";
 import { VoipSoftphoneDock } from "@/components/voip/VoipSoftphoneDock";

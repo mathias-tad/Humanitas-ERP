@@ -61,6 +61,8 @@ final leadDetailProvider = FutureProvider.autoDispose.family<Lead, String>((ref,
 
 final dealDetailProvider = FutureProvider.autoDispose.family<Deal, String>((ref, id) => ref.watch(crmRepositoryProvider).deal(id));
 
+final linkedOrderProvider = FutureProvider.autoDispose.family<LinkedOrder?, String>((ref, dealId) => ref.watch(crmRepositoryProvider).linkedOrder(dealId));
+
 final activitySummaryProvider = FutureProvider.autoDispose<ActivitySummary>((ref) => ref.watch(crmRepositoryProvider).activitySummary());
 
 final pipelinesProvider = FutureProvider.autoDispose<List<Pipeline>>((ref) => ref.watch(crmRepositoryProvider).pipelines());

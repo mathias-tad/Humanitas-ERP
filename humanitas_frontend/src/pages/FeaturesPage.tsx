@@ -282,6 +282,7 @@ export default function FeaturesPage() {
                 "SMS for the whole system with AfroMessage, GeezSMS, Twilio or any gateway: encrypted token, test SMS, daily limit and a log of every message",
                 "A company or a branch can have its own SMS gateway (provider, sender name, token and daily limit); texts go through the branch's, else the company's, else the default gateway",
                 "Withholding receipts from the supplier's IRN: MoR gives the invoice, seller and amounts, the bill is found, and the receipt is registered with MoR in one step — also from purchase orders",
+                "One-click quotation from a CRM deal; confirming it wins the deal with the order total. Public web forms for your website create leads, without duplicates",
                 "E-invoicing (MoR EIMS) is its own module: take Sales, POS or Accounting without it, and the moment it is added they all register with MoR; invoices posted before can still be sent",
                 "Partial payments registered with MoR one receipt at a time, the last one closing the invoice",
                 "MoR's signed QR printed exactly as MoR issues it on invoices, receipts, the customer's link and withholding certificates",

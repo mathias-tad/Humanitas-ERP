@@ -56,6 +56,7 @@ import { ActivityTimelineModule } from './modules/activity-timeline/activity-tim
 import { ProductsModule } from './modules/products/products.module';
 import { ContactsModule } from './modules/contacts/contacts.module';
 import { CrmModule } from './modules/crm/crm.module';
+import { CrmSalesModule } from './modules/crm-sales/crm-sales.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { InvoicingModule } from './modules/invoicing/invoicing.module';
 import { SalesModule } from './modules/sales/sales.module';
@@ -209,6 +210,8 @@ dns.setDefaultResultOrder('ipv4first');
     ProductsModule,
     ContactsModule,
     CrmModule,
+    // CRM <-> Sales bridge: one-click quotation from an opportunity (featureslist §28)
+    CrmSalesModule,
     InventoryModule,
     // Invoicing: invoices, credit notes, payments; Sales builds on it (featureslist §4, §39)
     InvoicingModule,

@@ -15,8 +15,8 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 1. Products & Catalog Management | 40 | 40 | 0 | 100% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
-| 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 56 | 2 | 97% |
-| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 155 | 73 | 82 | 47% |
+| 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 57 | 1 | 98% |
+| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 156 | 74 | 82 | 47% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 70 | 36 | 66% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1649** | **1097** | **552** | **67%** |
+| **TOTAL** | **1650** | **1099** | **551** | **67%** |
 
 ---
 
@@ -436,7 +436,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Online signature + payment on the quote (telebirr, M-Pesa, card).
   - [x] Invoicing policy (ordered vs. delivered quantities).
   - [x] Down payments on sales orders (fixed amount or percentage, deducted on the final invoice).
-  - [ ] One-click quote from a CRM opportunity; deal value updated from the quote.
+  - [x] One-click quote from a CRM opportunity; deal value updated from the quote: Create quotation on an open deal (web and mobile) makes the quotation through Sales (the deal's customer, owner as salesperson, company and branch, a note with the deal and its expected revenue; products are added on the quotation); deal and quotation link both ways (the order shows its deal). Confirming the quotation moves the deal to Won with the order's total as its revenue (same currency); a cancelled quotation lets the deal get a new one. Needs both the CRM and the Sales permission.
   - [x] Per-line stock and margin indicators; quick-create customer with credit-limit check (§29): the stock popover shows on hand, free (less damaged / quarantine and held stock) and forecast per warehouse, with quarantine stock left out of the forecast; with view_sales_margins each line shows its margin % (cost and margin on hover) and the totals show cost and margin (lines whose product has no cost are left out and counted), live while typing (web) and on the phone.
   - [x] Smart buttons for deliveries, invoices, payments and calls (§29).
   - [x] Phone-order capture through the softphone panel; AI drafts quotes from an email or call transcript (§32).
@@ -567,6 +567,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Win / Loss Analysis: Mandatory structured loss reason tracking with automated feedback collection and competitor benchmarking.
 - [ ] **Lead Capture, AI Scoring & Automated Distribution**:
   - [x] Embeddable Web-to-Lead forms (form builder, field configuration, public form submission).
+  - [x] Public form page for website visitors (/form/<tenant>/<token>, no sign-in, embeddable in an iframe; copy link and embed code in CRM -> Web Forms): the random token (not the slug) opens it; rate limits, a hidden honeypot field, Turnstile or reCAPTCHA checked with the provider when its secret is set on the server; only the form's own fields are kept; the same email or phone on an open lead adds to that lead instead of a second one; routing rules, BANT score and SLA timers; the owner is notified (CRM assignment notification); tenants without CRM have no public forms.
   - [ ] **Predictive AI Lead Scoring**: Dynamic 0-100 score based on demographic profile fit, company size, and behavioral engagement signals (page views, email opens, downloads).
   - [x] Automated Lead Routing Rules: Round-robin distribution, territory-based routing, or workload-balanced assignment.
   - [ ] Lead Qualification SLA Timers: Countdown timers with automated manager escalation if a new high-priority lead is not contacted within 15 minutes.

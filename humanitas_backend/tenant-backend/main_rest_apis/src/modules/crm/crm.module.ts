@@ -19,6 +19,7 @@ import { CrmTeamsService } from './crm-teams.service';
 import { CrmComplaintsService } from './crm-complaints.service';
 import { CrmReportsService } from './crm-reports.service';
 import { CrmWebFormsService } from './crm-web-forms.service';
+import { CrmPublicController } from './crm-public.controller';
 
 /** CRM (featureslist §4.1): leads, opportunities and pipelines, activities, teams, complaints, reports. Contacts come from ContactsModule. */
 @Module({
@@ -27,6 +28,7 @@ import { CrmWebFormsService } from './crm-web-forms.service';
     CrmLeadsController, CrmOpportunitiesController, CrmActivitiesController, CrmSetupController,
     CrmTeamsController, CrmTerritoriesController, CrmTargetsController,
     CrmComplaintsController, CrmReportsController, CrmWebFormsController,
+    CrmPublicController,
   ],
   providers: [
     CrmLeadsService, CrmOpportunitiesService, CrmActivitiesService, CrmSetupService,

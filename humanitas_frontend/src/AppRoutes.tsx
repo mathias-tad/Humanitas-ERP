@@ -240,6 +240,7 @@ const BudgetsPage = lazy(() => import("./pages/accounting/BudgetsPage"));
 const IfrsReportingPage = lazy(() => import("./pages/accounting/IfrsReportingPage"));
 const OcrScansPage = lazy(() => import("./pages/accounting/OcrScansPage"));
 const PublicDocumentPage = lazy(() => import("./pages/public/PublicDocumentPage"));
+const PublicWebFormPage = lazy(() => import("./pages/public/PublicWebFormPage"));
 const SmsSettingsPage = lazy(() => import("./pages/settings/SmsSettingsPage"));
 const CustomerMessagesPage = lazy(() => import("./pages/settings/CustomerMessagesPage"));
 const VendorBillPage = lazy(() => import("./pages/invoicing/VendorBillPage"));
@@ -344,6 +345,8 @@ function AppRoutes() {
       <Route path="/apply/:token" element={<Apply />} />
       {/* A customer's document from an email or SMS link: no sign-in, no layout. */}
       <Route path="/d/:tenant/:token" element={<PublicDocumentPage />} />
+      {/* CRM web-to-lead form for website visitors (no sign-in; also embedded in an iframe). */}
+      <Route path="/form/:tenantSlug/:token" element={<Suspense fallback={<div />}><PublicWebFormPage /></Suspense>} />
       {/* Customer portal: public quote view and acceptance with digital signature. */}
       <Route path="/portal/:tenantSlug/quote/:token" element={<Suspense fallback={<div />}><CustomerPortalPage /></Suspense>} />
 

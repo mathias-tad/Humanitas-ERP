@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Globe, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Code2, Globe, Link2, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -297,9 +297,16 @@ function FormDialog({ form, onClose }: { form: WebForm | 'new' | null; onClose: 
 
 /* ── Main page ────────────────────────────────────────────────────────────────── */
 
+/** The public page of a form (no sign-in): /form/<tenant>/<token>. */
+const publicLink = (tenantSlug: string, token: string) => `${window.location.origin}/form/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(token)}`;
+
+async function copy(text: string, done: string) {
+  try { await navigator.clipboard.writeText(text); toast.success(done); } catch { toast.error('Could not copy; select and copy it by hand'); }
+}
+
 /** CRM -> Web Forms (CRM 1.1): embeddable web-to-lead capture forms. */
 export default function CrmWebFormsPage() {
-  const { hasPermission } = useAuth();
+  const { hasPermission, tenant } = useAuth();
   const { data: forms, isLoading } = useWebForms();
   const { data: sources } = useCrmList('sources');
   const [editing, setEditing] = useState<WebForm | 'new' | null>(null);
@@ -377,11 +384,24 @@ export default function CrmWebFormsPage() {
                       : <Badge variant="secondary">Inactive</Badge>}
                   </TableCell>
                   {canEdit && (
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {f.form_token && tenant?.slug && (
+                        <>
+                          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Copy the public link of ${f.name}`} title="Copy the public link"
+                            onClick={(e) => { e.stopPropagation(); void copy(publicLink(tenant.slug, f.form_token!), 'Link copied'); }}>
+                            <Link2 className="h-3 w-3" />
+                          </Button>
+                          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Copy the embed code of ${f.name}`} title="Copy the embed code for your website"
+                            onClick={(e) => { e.stopPropagation(); void copy(`<iframe src="${publicLink(tenant.slug, f.form_token!)}" style="width:100%;min-height:560px;border:0" title="${f.name.replace(/"/g, '&quot;')}"></iframe>`, 'Embed code copied'); }}>
+                            <Code2 className="h-3 w-3" />
+                          </Button>
+                        </>
+                      )}
                       <Button
                         size="icon"
                         variant="ghost"
                         className="h-7 w-7"
+                        title="Edit"
                         aria-label={`Edit ${f.name}`}
                         onClick={(e) => { e.stopPropagation(); setEditing(f); }}
                       >

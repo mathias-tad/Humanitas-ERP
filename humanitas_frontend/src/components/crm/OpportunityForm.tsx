@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Archive, Loader2, RotateCcw, ThumbsDown, Trophy, Undo2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Archive, FileText, Loader2, RotateCcw, ThumbsDown, Trophy, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,7 +16,8 @@ import { TimelinePanel } from '@/components/platform/TimelinePanel';
 import { CompanyBranchSelect } from '@/components/platform/CompanyBranchSelect';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
 import type { EntityFormProps } from '@/components/platform/entityRegistry';
-import { formatMoney, isOverdue, useDeal, useDealAction, usePipelines, useSaveDeal, type Deal, type DealInput } from '@/hooks/useCrm';
+import { useERPModules } from '@/context/ModuleContext';
+import { formatMoney, isOverdue, useCreateQuotation, useDeal, useDealAction, useLinkedOrder, usePipelines, useSaveDeal, type Deal, type DealInput } from '@/hooks/useCrm';
 import { CrmListSelect, LoseDialog, UserSelect } from './CrmCommon';
 import { ActivitiesPanel } from './ActivitiesPanel';
 import { FollowUpDialog, FollowUpsPanel, lastContactText } from './FollowUps';
@@ -55,10 +57,15 @@ export function validateDealForm(f: DealFormState): Record<string, string> {
 /** Create/edit a deal in the record drawer (CRM 1.2). The stage is moved with the stage buttons or on the board. */
 export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: EntityFormProps<Deal>) {
   const { hasPermission, user } = useAuth();
+  let modules: ReturnType<typeof useERPModules> | null = null;
+  try { modules = useERPModules(); } catch { modules = null; }
   const q = useDeal(mode === 'edit' ? id : undefined);
   const pipelines = usePipelines().data ?? [];
   const save = useSaveDeal();
   const action = useDealAction();
+  const createQuote = useCreateQuotation();
+  // Only with Sales and its view permission (the bridge answers 403 otherwise).
+  const linkedOrder = useLinkedOrder(mode === 'edit' && modules?.isModuleSubscribed('sales') && hasPermission('view_sales_orders') ? id : undefined);
   const drawer = useRecordDrawer();
   const [f, setF] = useState<DealFormState>(() => emptyDealForm(initial, user?.id));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -66,6 +73,7 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
   const [branchId, setBranchId] = useState<string | null | undefined>(undefined);
   const [losing, setLosing] = useState(false);
   const [following, setFollowing] = useState(false);
+  const navigate = useNavigate();
   const deal = q.data;
   useEffect(() => {
     if (mode === 'edit' && deal) {
@@ -208,6 +216,13 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
         {isOverdue(deal) && <Badge variant="outline" className="border-destructive text-destructive">Past close date</Badge>}
         <div className="ml-auto flex gap-2">
           {canAct && <Button size="sm" variant="outline" onClick={() => setFollowing(true)}>Log follow-up</Button>}
+          {deal.status === 'open' && canAct && modules?.isModuleSubscribed('sales') && hasPermission('create_sales_orders') && (!linkedOrder.data || linkedOrder.data.state === 'cancel') && (
+            <Button size="sm" variant="outline" disabled={createQuote.isPending} aria-label="Create a sales quotation from this deal"
+              onClick={() => createQuote.mutate(deal.id, {
+                onSuccess: (o) => { toast.success(`Quotation ${o.order_code} created`); navigate(`/sales/orders/${o.order_id}`); },
+                onError: (e) => toast.error(errorMessage(e)),
+              })}>{createQuote.isPending ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <FileText className="mr-1 h-3 w-3" />} Create quotation</Button>
+          )}
           {deal.status === 'open' && canAct && <Button size="sm" onClick={() => run(action.mutateAsync({ id: deal.id, action: 'won' }), 'Deal won')}><Trophy className="mr-1 h-3 w-3" /> Won</Button>}
           {deal.status === 'open' && canAct && <Button size="sm" variant="outline" onClick={() => setLosing(true)}><ThumbsDown className="mr-1 h-3 w-3" /> Lost</Button>}
           {deal.status !== 'open' && canAct && <Button size="sm" variant="outline" onClick={() => run(action.mutateAsync({ id: deal.id, action: 'reopen' }), 'Deal reopened')}><Undo2 className="mr-1 h-3 w-3" /> Reopen</Button>}
@@ -229,6 +244,16 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
             onClick={() => drawer.open({ type: 'crm_lead', mode: 'edit', id: deal.lead_id!, title: 'Lead' })}>
             {deal.lead_code}{deal.lead_title ? ` · ${deal.lead_title}` : ''}
           </button>
+        </p>
+      )}
+      {linkedOrder.data && (
+        <p className="text-xs text-muted-foreground">
+          Quotation{' '}
+          <button type="button" className="font-medium text-primary underline"
+            onClick={() => navigate(`/sales/orders/${linkedOrder.data!.order_id}`)}>
+            {linkedOrder.data.order_code}
+          </button>
+          {' · '}{linkedOrder.data.state}{' · '}{formatMoney(linkedOrder.data.total)} {linkedOrder.data.currency}
         </p>
       )}
       {deal.status === 'lost' && (

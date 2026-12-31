@@ -3,6 +3,7 @@ import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/auth_provider.dart';
+import '../../sales/screens/sales_orders_screen.dart' show SalesOrderDetailScreen;
 import '../models/crm_models.dart';
 import '../providers/crm_providers.dart';
 import '../widgets/crm_common.dart';
@@ -167,6 +168,7 @@ class _Details extends ConsumerWidget {
             title: Text('From lead ${d.leadCode ?? ''}'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LeadDetailScreen(leadId: d.leadId!))),
           ),
+        _LinkedOrderSection(deal: d, canEdit: canEdit, run: run),
         if (d.notes != null) ...[const CrmSectionTitle('Notes'), Text(d.notes!)],
       ],
     );
@@ -185,4 +187,49 @@ class _Figure extends StatelessWidget {
         const SizedBox(height: 4),
         Text(value, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
       ]);
+}
+
+class _LinkedOrderSection extends ConsumerWidget {
+  final Deal deal;
+  final bool canEdit;
+  final Future<void> Function(Future<void> Function() action, String done) run;
+
+  const _LinkedOrderSection({required this.deal, required this.canEdit, required this.run});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authProvider);
+    final hasSales = auth.isModuleSubscribed('sales');
+    final linked = ref.watch(linkedOrderProvider(deal.id));
+    final order = linked.asData?.value;
+    // A cancelled quotation lets the deal get a new one.
+    if (order != null && order.state != 'cancel') {
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.description_outlined),
+        title: Text('Quotation ${order.orderCode}'),
+        subtitle: Text('${order.state} · ${crmMoney(order.total, order.currency)}'),
+        trailing: hasSales && auth.hasPermission('view_sales_orders') ? const Icon(Icons.chevron_right) : null,
+        onTap: hasSales && auth.hasPermission('view_sales_orders')
+            ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SalesOrderDetailScreen(id: order.orderId)))
+            : null,
+      );
+    }
+    if (!hasSales || !canEdit || !deal.isOpen || !auth.hasPermission('create_sales_orders')) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: OutlinedButton.icon(
+        icon: const Icon(Icons.description_outlined),
+        label: const Text('Create quotation'),
+        onPressed: () => run(
+          () async {
+            final repo = ref.read(crmRepositoryProvider);
+            await repo.createQuotation(deal.id);
+            ref.invalidate(linkedOrderProvider);
+          },
+          'Quotation created',
+        ),
+      ),
+    );
+  }
 }

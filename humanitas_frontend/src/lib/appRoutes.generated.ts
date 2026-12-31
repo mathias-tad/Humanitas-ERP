@@ -100,6 +100,7 @@ export const APP_ROUTES: string[] = [
   '/fleet/vehicles',
   '/fleet/vehicles/:id',
   '/fleet/vehicles/new',
+  '/form/:tenantSlug/:token',
   '/grievances',
   '/hr/scheduling',
   '/hr/scheduling/opportunities',

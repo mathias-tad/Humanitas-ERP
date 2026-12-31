@@ -371,6 +371,37 @@ export function useDealAction() {
   });
 }
 
+// ── CRM ↔ Sales bridge (featureslist §28) ────────────────────────────────────────────
+export interface LinkedOrder { order_id: string; order_code: string; customer_name: string | null; state: string; total: number; currency: string; created_at: string }
+export interface LinkedOpportunity { opportunity_id: string; opportunity_code: string; opportunity_name: string; status: string; expected_revenue: number; currency: string }
+
+export function useCreateQuotation() {
+  const invalidate = useCrmInvalidate();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (opportunityId: string) => api.post<LinkedOrder>(`/crm-sales/opportunities/${opportunityId}/quote`, {}),
+    onSuccess: () => { invalidate(); qc.invalidateQueries({ queryKey: ['sales'] }); },
+  });
+}
+
+export function useLinkedOrder(opportunityId: string | undefined) {
+  return useQuery({
+    queryKey: ['crm-sales', 'linked-order', opportunityId],
+    queryFn: () => api.get<LinkedOrder>(`/crm-sales/opportunities/${opportunityId}/order`),
+    enabled: !!opportunityId,
+    retry: false,
+  });
+}
+
+export function useLinkedOpportunity(orderId: string | undefined) {
+  return useQuery({
+    queryKey: ['crm-sales', 'linked-opportunity', orderId],
+    queryFn: () => api.get<LinkedOpportunity>(`/crm-sales/orders/${orderId}/opportunity`),
+    enabled: !!orderId,
+    retry: false,
+  });
+}
+
 // ── Activities ────────────────────────────────────────────────────────────────────────
 export interface ActivityFilters {
   assigned_to?: string;
@@ -776,6 +807,9 @@ export interface WebForm {
   id: string;
   name: string;
   slug: string;
+  /** The secret part of the public link (/form/<tenant>/<token>). */
+  form_token?: string;
+  honeypot_field?: string | null;
   fields: WebFormField[];
   campaign_tag: string | null;
   source_id: string | null;
