@@ -7,14 +7,21 @@ import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator';
 import type { AuthenticatedRequest } from '../../common/types/authenticated-request';
 import { catalogContext } from '../../common/records/record-context';
-import { PURCHASE_PERMISSIONS as P, PURCHASE_SETTINGS_PERMISSIONS as S, VENDOR_PRICE_PERMISSIONS as V } from './purchasing.permissions';
+import { PURCHASE_PERMISSIONS as P, PURCHASE_SETTINGS_PERMISSIONS as S, VENDOR_PRICE_PERMISSIONS as V, LANDED_COST_PERMISSIONS as LC, REQUISITION_PERMISSIONS as R } from './purchasing.permissions';
 import { PurchaseOrdersService } from './purchasing.service';
 import { PurchaseAlternativesService } from './purchasing-alternatives.service';
+import { PurchaseRequisitionsService } from './purchase-requisitions.service';
 import { VendorPricesService } from './vendor-prices.service';
+import { LandedCostsService } from './landed-costs.service';
 import {
   CancelPurchaseOrderDto, CreateAlternativeDto, CreatePurchaseOrderDto, ListPurchaseOrdersQueryDto, ListVendorPricesQueryDto, RfqsFromNeedsDto, UpdatePurchaseOrderDto,
   UpdatePurchaseSettingsDto, VendorPriceDto,
 } from './purchasing.dto';
+import { CancelLandedCostDto, CreateLandedCostDto, ListLandedCostsQueryDto, UpdateLandedCostDto } from './landed-costs.dto';
+import {
+  CancelRequisitionDto, ConvertRequisitionDto, CreateRequisitionDto, ListRequisitionsQueryDto,
+  RejectRequisitionDto, UpdateRequisitionDto,
+} from './purchase-requisitions.dto';
 
 export class VendorQuoteQueryDto {
   @IsUUID()
@@ -227,5 +234,137 @@ export class VendorPricesController {
   @RequirePermissions(V.edit)
   remove(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.prices.remove(catalogContext(req), id);
+  }
+}
+
+/** Landed costs allocated across receipts (rule 27: one permission per action). */
+@Controller('purchasing/landed-costs')
+@RequireModule('purchasing')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class LandedCostsController {
+  constructor(private readonly landedCosts: LandedCostsService) {}
+
+  @Get()
+  @RequirePermissions(LC.view)
+  list(@Request() req: AuthenticatedRequest, @Query() q: ListLandedCostsQueryDto) {
+    return this.landedCosts.list(catalogContext(req), q);
+  }
+
+  @Get(':id')
+  @RequirePermissions(LC.view)
+  get(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.landedCosts.get(catalogContext(req), id);
+  }
+
+  @Post()
+  @RequirePermissions(LC.create)
+  create(@Request() req: AuthenticatedRequest, @Body() dto: CreateLandedCostDto) {
+    return this.landedCosts.create(catalogContext(req), dto);
+  }
+
+  @Patch(':id')
+  @RequirePermissions(LC.edit)
+  update(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateLandedCostDto) {
+    return this.landedCosts.update(catalogContext(req), id, dto);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(LC.delete)
+  remove(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.landedCosts.remove(catalogContext(req), id);
+  }
+
+  @Post(':id/post')
+  @RequirePermissions(LC.post)
+  post(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.landedCosts.post(catalogContext(req), id);
+  }
+
+  @Post(':id/cancel')
+  @RequirePermissions(LC.post)
+  cancel(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelLandedCostDto) {
+    return this.landedCosts.cancel(catalogContext(req), id, dto);
+  }
+}
+
+/** Purchase requisitions — internal requests with approval workflow (rule 27: one permission per action). */
+@Controller('purchasing/requisitions')
+@RequireModule('purchasing')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class PurchaseRequisitionsController {
+  constructor(private readonly requisitions: PurchaseRequisitionsService) {}
+
+  @Get()
+  @RequirePermissions(R.view)
+  list(@Request() req: AuthenticatedRequest, @Query() q: ListRequisitionsQueryDto) {
+    return this.requisitions.list(catalogContext(req), q);
+  }
+
+  @Get('export.csv')
+  @RequirePermissions(R.export)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="purchase-requisitions.csv"')
+  exportCsv(@Request() req: AuthenticatedRequest, @Query() q: ListRequisitionsQueryDto) {
+    return this.requisitions.exportCsv(catalogContext(req), q);
+  }
+
+  @Get(':id')
+  @RequirePermissions(R.view)
+  get(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.requisitions.get(catalogContext(req), id);
+  }
+
+  @Get(':id/timeline')
+  @RequirePermissions(R.view)
+  timeline(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Query('limit') limit?: string, @Query('before') before?: string) {
+    return this.requisitions.timelineFor(catalogContext(req), id, { limit: limit ? Number(limit) : undefined, before });
+  }
+
+  @Post()
+  @RequirePermissions(R.create)
+  create(@Request() req: AuthenticatedRequest, @Body() dto: CreateRequisitionDto) {
+    return this.requisitions.create(catalogContext(req), dto);
+  }
+
+  @Patch(':id')
+  @RequirePermissions(R.edit)
+  update(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateRequisitionDto) {
+    return this.requisitions.update(catalogContext(req), id, dto);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(R.delete)
+  remove(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.requisitions.remove(catalogContext(req), id);
+  }
+
+  @Post(':id/submit')
+  @RequirePermissions(R.edit)
+  submit(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.requisitions.submit(catalogContext(req), id);
+  }
+
+  @Post(':id/approve')
+  @RequirePermissions(R.approve)
+  approve(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.requisitions.approve(catalogContext(req), id);
+  }
+
+  @Post(':id/reject')
+  @RequirePermissions(R.approve)
+  reject(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RejectRequisitionDto) {
+    return this.requisitions.reject(catalogContext(req), id, dto);
+  }
+
+  @Post(':id/cancel')
+  @RequirePermissions(R.edit)
+  cancelRequisition(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelRequisitionDto) {
+    return this.requisitions.cancel(catalogContext(req), id, dto);
+  }
+
+  @Post(':id/convert')
+  @RequirePermissions(R.convert)
+  convert(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ConvertRequisitionDto) {
+    return this.requisitions.convertToOrder(catalogContext(req), id, dto.vendor_id);
   }
 }

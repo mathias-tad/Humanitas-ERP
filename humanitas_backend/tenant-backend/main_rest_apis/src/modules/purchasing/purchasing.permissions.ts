@@ -31,6 +31,40 @@ export const PURCHASE_SETTINGS_PERMISSIONS = {
   edit: 'edit_purchase_settings',
 } as const;
 
+/** Purchase requisitions (internal requests that go through the approval workflow). */
+export const REQUISITION_PERMISSIONS = {
+  view: 'view_purchase_requisitions',
+  create: 'create_purchase_requisitions',
+  edit: 'edit_purchase_requisitions',
+  delete: 'delete_purchase_requisitions',
+  approve: 'approve_purchase_requisitions',
+  convert: 'convert_purchase_requisitions',
+  export: 'export_purchase_requisitions',
+} as const;
+
+/** Landed costs spread across receipts. */
+export const LANDED_COST_PERMISSIONS = {
+  view: 'view_landed_costs',
+  create: 'create_landed_costs',
+  edit: 'edit_landed_costs',
+  delete: 'delete_landed_costs',
+  post: 'post_landed_costs',
+  export: 'export_landed_costs',
+} as const;
+
+/** Vendor debit and credit notes (on the vendor bills table). */
+export const VENDOR_NOTE_PERMISSIONS = {
+  create_debit: 'create_vendor_debit_notes',
+  create_credit: 'create_vendor_credit_notes',
+} as const;
+
+/** Purchase returns (return_out transfers). */
+export const PURCHASE_RETURN_PERMISSIONS = {
+  view: 'view_purchase_returns',
+  create: 'create_purchase_returns',
+  export: 'export_purchase_returns',
+} as const;
+
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
 
 export const ALL_PURCHASE_PERMISSIONS: string[] = [
@@ -38,12 +72,18 @@ export const ALL_PURCHASE_PERMISSIONS: string[] = [
   VIEW_ALL_PURCHASE_ORDERS,
   ...values(VENDOR_PRICE_PERMISSIONS),
   ...values(PURCHASE_SETTINGS_PERMISSIONS),
+  ...values(REQUISITION_PERMISSIONS),
+  ...values(LANDED_COST_PERMISSIONS),
+  ...values(VENDOR_NOTE_PERMISSIONS),
+  ...values(PURCHASE_RETURN_PERMISSIONS),
 ];
 
 /** Kept for Administrators by default. */
 export const PURCHASE_ADMIN_ONLY_PERMISSIONS: string[] = [
   PURCHASE_PERMISSIONS.delete,
   PURCHASE_SETTINGS_PERMISSIONS.edit,
+  REQUISITION_PERMISSIONS.delete,
+  LANDED_COST_PERMISSIONS.delete,
 ];
 
 /** Purchasing managers: everything except the admin-only list. */
@@ -59,4 +99,10 @@ export const PURCHASE_EMPLOYEE_PERMISSIONS: string[] = [
   PURCHASE_PERMISSIONS.export,
   VENDOR_PRICE_PERMISSIONS.view,
   PURCHASE_SETTINGS_PERMISSIONS.view,
+  REQUISITION_PERMISSIONS.view,
+  REQUISITION_PERMISSIONS.create,
+  REQUISITION_PERMISSIONS.edit,
+  REQUISITION_PERMISSIONS.export,
+  LANDED_COST_PERMISSIONS.view,
+  PURCHASE_RETURN_PERMISSIONS.view,
 ];

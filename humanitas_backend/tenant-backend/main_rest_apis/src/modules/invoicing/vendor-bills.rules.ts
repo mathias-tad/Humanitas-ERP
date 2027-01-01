@@ -7,6 +7,9 @@ export const BILL_STATES = ['draft', 'posted', 'cancel'] as const;
 export type BillState = (typeof BILL_STATES)[number];
 export const BILL_PAYMENT_STATES = ['not_paid', 'partial', 'paid'] as const;
 export type BillPaymentState = (typeof BILL_PAYMENT_STATES)[number];
+export const BILL_DOCUMENT_TYPES = ['BILL', 'CRE', 'DEB'] as const;
+export type BillDocumentType = (typeof BILL_DOCUMENT_TYPES)[number];
+export const BILL_DOCUMENT_LABELS: Record<BillDocumentType, string> = { BILL: 'Bill', CRE: 'Credit note', DEB: 'Debit note' };
 
 export const BILL_STATE_LABELS: Record<BillState, string> = { draft: 'Draft', posted: 'Posted', cancel: 'Cancelled' };
 export const BILL_PAYMENT_STATE_LABELS: Record<BillPaymentState, string> = { not_paid: 'Not paid', partial: 'Partially paid', paid: 'Paid' };
@@ -160,6 +163,22 @@ export function computeWithholding(rate: WithholdingRateInfo, lines: Withholding
   if (r2(goodsTotal) >= rate.goods_threshold) base += goodsTotal;
   if (r2(servicesTotal) >= rate.services_threshold) base += servicesTotal;
   return r2((base * rate.rate) / 100);
+}
+
+/** Why a credit note cannot be created for a bill. */
+export function billCreditNoteProblem(bill: { state: string; document_type?: string; amount_residual?: number | string }, reason: string | undefined): string | null {
+  if (bill.state !== 'posted') return 'Only a posted bill gets a credit note';
+  if (bill.document_type && bill.document_type !== 'BILL') return 'A credit note is only created from a bill, not from another note';
+  if (!String(reason ?? '').trim()) return 'A reason is required for the credit note';
+  return null;
+}
+
+/** Why a debit note cannot be created for a bill. */
+export function billDebitNoteProblem(bill: { state: string; document_type?: string }, reason: string | undefined): string | null {
+  if (bill.state !== 'posted') return 'Only a posted bill gets a debit note';
+  if (bill.document_type && bill.document_type !== 'BILL') return 'A debit note is only created from a bill, not from another note';
+  if (!String(reason ?? '').trim()) return 'A reason is required for the debit note';
+  return null;
 }
 
 /** Days past the due date (0 when not due yet). */

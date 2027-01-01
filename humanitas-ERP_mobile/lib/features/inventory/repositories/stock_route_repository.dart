@@ -50,6 +50,15 @@ class StockRouteRepository {
         return ConsignmentPage.fromJson(_map(res.data));
       }, 'Could not load consignment stock');
 
+  Future<ConsignmentToBillPage> toBill({String? search, int page = 1, int limit = 40}) => _call(() async {
+        final res = await _dio.get('/inventory/consignment/to-bill', queryParameters: {
+          if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+          'page': page,
+          'limit': limit,
+        });
+        return ConsignmentToBillPage.fromJson(_map(res.data));
+      }, 'Could not load unbilled consignment consumptions');
+
   Future<Map<String, dynamic>> consume({
     required String productId,
     String? lotId,

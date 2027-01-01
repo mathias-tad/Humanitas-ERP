@@ -51,7 +51,10 @@ import '../../features/pos/screens/pos_terminal_screen.dart';
 import '../../features/products/screens/products_screen.dart';
 import '../../features/profile/screens/access_control_screen.dart';
 import '../../features/profile/screens/system_settings_screen.dart';
+import '../../features/purchasing/screens/landed_costs_screen.dart';
 import '../../features/purchasing/screens/purchase_orders_screen.dart';
+import '../../features/purchasing/screens/purchase_requisitions_screen.dart';
+import '../../features/purchasing/screens/purchase_returns_screen.dart';
 import '../../features/purchasing/screens/vendor_prices_screen.dart';
 import '../../features/sales/screens/returns_screen.dart';
 import '../../features/sales/screens/sales_orders_screen.dart';
@@ -290,7 +293,7 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
   LauncherModuleSpec(
     key: 'purchasing',
     label: 'Purchasing',
-    description: 'Purchase orders, vendor bills, and supplier prices',
+    description: 'Purchase orders, vendor bills, supplier prices, landed costs, requisitions, and returns',
     area: 'Operations',
     requiredPermissions: const ['view_purchase_orders', 'view_vendor_bills'],
     defaultBuilder: (_) => const PurchaseOrdersScreen(),
@@ -315,6 +318,27 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
         permissions: const ['view_vendor_prices'],
         keywords: 'supplier price list cost',
         builder: (_) => const VendorPricesScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'landed-costs',
+        title: 'Landed Costs',
+        permissions: const ['view_landed_costs'],
+        keywords: 'landed cost freight shipping allocation',
+        builder: (_) => const LandedCostsScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'purchase-requisitions',
+        title: 'Requisitions',
+        permissions: const ['view_purchase_requisitions'],
+        keywords: 'requisition request approval procurement',
+        builder: (_) => const PurchaseRequisitionsScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'purchase-returns',
+        title: 'Purchase Returns',
+        permissions: const ['view_purchase_returns'],
+        keywords: 'vendor return defective goods',
+        builder: (_) => const PurchaseReturnsScreen(),
       ),
     ],
   ),

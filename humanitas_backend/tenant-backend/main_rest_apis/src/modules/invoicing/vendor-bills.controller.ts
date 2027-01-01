@@ -8,7 +8,8 @@ import { catalogContext } from '../../common/records/record-context';
 import { BILL_PAYMENT_PERMISSIONS as P, VENDOR_BILL_PERMISSIONS as B } from './invoicing.permissions';
 import { VendorBillsService } from './vendor-bills.service';
 import {
-  CancelBillPaymentDto, CancelVendorBillDto, CreateVendorBillDto, ListVendorBillsQueryDto, PostVendorBillDto, RegisterBillPaymentDto, UpdateVendorBillDto,
+  CancelBillPaymentDto, CancelVendorBillDto, CreateVendorBillDto, CreateVendorCreditNoteDto, CreateVendorDebitNoteDto,
+  ListVendorBillsQueryDto, PostVendorBillDto, RegisterBillPaymentDto, UpdateVendorBillDto,
 } from './vendor-bills.dto';
 
 /** Vendor bills (Invoicing -> Vendors -> Bills). One permission per endpoint (rule 27). */
@@ -85,6 +86,20 @@ export class VendorBillsController {
   @RequirePermissions(B.edit)
   setDraft(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.bills.setDraft(catalogContext(req), id);
+  }
+
+  /** Create a vendor credit note against a posted bill (return / price correction). */
+  @Post(':id/credit-note')
+  @RequirePermissions(B.credit)
+  creditNote(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateVendorCreditNoteDto) {
+    return this.bills.creditNote(catalogContext(req), id, dto);
+  }
+
+  /** Create a vendor debit note against a posted bill (additional charges). */
+  @Post(':id/debit-note')
+  @RequirePermissions(B.debit)
+  debitNote(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateVendorDebitNoteDto) {
+    return this.bills.debitNote(catalogContext(req), id, dto);
   }
 
   @Post(':id/payments')

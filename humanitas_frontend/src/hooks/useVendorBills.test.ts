@@ -14,8 +14,10 @@ describe('vendor bill helpers', () => {
     const all = () => true;
     expect(billActions({ state: 'draft', amount_paid: 0, payment_state: 'not_paid', name: null }, all)).toEqual(['post', 'cancel', 'delete']);
     expect(billActions({ state: 'draft', amount_paid: 0, payment_state: 'not_paid', name: 'BILL/2026/00001' }, all)).toEqual(['post', 'cancel']);
-    expect(billActions({ state: 'posted', amount_paid: 10, payment_state: 'partial', name: 'B' }, all)).toEqual(['pay']);
-    expect(billActions({ state: 'posted', amount_paid: 0, payment_state: 'not_paid', name: 'B' }, (p) => p !== 'reset_vendor_bills')).toEqual(['pay', 'cancel']);
+    expect(billActions({ state: 'posted', amount_paid: 10, payment_state: 'partial', name: 'B' }, all)).toEqual(['pay', 'credit_note', 'debit_note']);
+    // A posted vendor credit note: not paid to the vendor, no notes of its own, cancelled (not reset).
+    expect(billActions({ state: 'posted', amount_paid: 0, payment_state: 'partial', name: 'BCRE/1', document_type: 'CRE' }, all)).toEqual(['cancel']);
+    expect(billActions({ state: 'posted', amount_paid: 0, payment_state: 'not_paid', name: 'B' }, (p) => p !== 'reset_vendor_bills')).toEqual(['pay', 'credit_note', 'debit_note', 'cancel']);
     expect(billActions({ state: 'cancel', amount_paid: 0, payment_state: 'not_paid', name: 'B' }, all)).toEqual(['set_draft']);
   });
 

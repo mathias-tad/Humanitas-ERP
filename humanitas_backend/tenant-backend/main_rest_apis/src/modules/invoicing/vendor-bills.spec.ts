@@ -58,9 +58,10 @@ describe('vendor bills', () => {
   it('lists every vendor bill permission in Access Control and in the AI knowledge base, with mobile steps', () => {
     const catalog = new Map(PERMISSION_CATALOG.map((p) => [p.id, p.module]));
     expect(ALL_VENDOR_BILL_PERMISSIONS.filter((p) => catalog.get(p) !== 'invoicing')).toEqual([]);
-    const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261213000601_ai_knowledge_vendor_bills.sql'), 'utf8');
-    expect(ALL_VENDOR_BILL_PERMISSIONS.filter((p) => !sql.includes(`"${p}"`))).toEqual([]);
-    expect(sql.split('"mobile": [').length - 1).toBe(2);
+    const billKb = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261213000601_ai_knowledge_vendor_bills.sql'), 'utf8');
+    const allKb = billKb + fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20270117000102_ai_knowledge_purchasing_round3.sql'), 'utf8');
+    expect(ALL_VENDOR_BILL_PERMISSIONS.filter((p) => !allKb.includes(`"${p}"`))).toEqual([]);
+    expect(billKb.split('"mobile": [').length - 1).toBe(2);
   });
 
   describe('withholding thresholds (Proclamation 1395/2025)', () => {

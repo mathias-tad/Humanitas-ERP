@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
-import { BILL_PAYMENT_MODES, BILL_PAYMENT_STATES, BILL_STATES, BILL_TAX_CODES } from './vendor-bills.rules';
+import { BILL_DOCUMENT_TYPES, BILL_PAYMENT_MODES, BILL_PAYMENT_STATES, BILL_STATES, BILL_TAX_CODES } from './vendor-bills.rules';
 
 export class VendorBillLineDto {
   @IsOptional() @IsUUID()
@@ -148,6 +148,9 @@ export class ListVendorBillsQueryDto {
   @IsOptional() @IsIn(BILL_STATES)
   state?: string;
 
+  @IsOptional() @IsIn(BILL_DOCUMENT_TYPES)
+  document_type?: string;
+
   @IsOptional() @IsIn(BILL_PAYMENT_STATES)
   payment_state?: string;
 
@@ -178,6 +181,22 @@ export class ListVendorBillsQueryDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200)
   limit?: number;
+}
+
+export class CreateVendorCreditNoteDto {
+  /** Printed on the note and explains the reversal (return / price correction). */
+  @IsString() @MaxLength(500)
+  reason!: string;
+}
+
+export class CreateVendorDebitNoteDto {
+  /** Printed on the note and explains the extra charge. */
+  @IsString() @MaxLength(500)
+  reason!: string;
+
+  /** Start from the bill's lines (edit quantities and prices on the draft); else an empty draft. */
+  @IsOptional() @IsBoolean()
+  copy_lines?: boolean;
 }
 
 /** A draft a module built on Invoicing makes from its own document (Purchasing: an order). */

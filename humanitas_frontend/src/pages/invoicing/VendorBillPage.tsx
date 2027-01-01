@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Banknote, Check, FileCheck, Heading, Loader2, Plus, Save, StickyNote, Trash2, Undo2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Banknote, Check, FileCheck, FileMinus, FilePlus, Heading, Loader2, Plus, Save, StickyNote, Trash2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,8 +20,8 @@ import { useSlot } from '@/lib/moduleSlots';
 import { money } from '@/lib/printFormat';
 import { BillStateBadge, billPaymentTone } from './VendorBillsPage';
 import {
-  BILL_PAYMENT_LABELS, BILL_PAYMENT_MODES, BILL_TAX_CODES, BILL_TAX_LABELS, MATCH_LABELS, billActions, billFormTotals, billLineAmounts, billTitle,
-  defaultBillTax, useBill, useBillAction, useCancelBillPayment, useDeleteBill, useRegisterBillPayment, useSaveBill, useWithholdingRates,
+  BILL_DOCUMENT_LABELS, BILL_PAYMENT_LABELS, BILL_PAYMENT_MODES, BILL_TAX_CODES, BILL_TAX_LABELS, MATCH_LABELS, billActions, billFormTotals, billLineAmounts, billTitle,
+  defaultBillTax, useBill, useBillAction, useCancelBillPayment, useCreateVendorCreditNote, useCreateVendorDebitNote, useDeleteBill, useRegisterBillPayment, useSaveBill, useWithholdingRates,
   type BillDetail, type BillInput, type BillLine,
 } from '@/hooks/useVendorBills';
 
@@ -113,6 +113,11 @@ export default function VendorBillPage() {
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [paying, setPaying] = useState(false);
+  const [noteDialog, setNoteDialog] = useState<'credit' | 'debit' | null>(null);
+  const [noteReason, setNoteReason] = useState('');
+  const [noteCopyLines, setNoteCopyLines] = useState(true);
+  const creditNote = useCreateVendorCreditNote();
+  const debitNote = useCreateVendorDebitNote();
 
   const canSeeRates = hasPermission('view_withholding_certificates');
   const ratesQuery = useWithholdingRates(canSeeRates);
@@ -206,6 +211,7 @@ export default function VendorBillPage() {
         </Button>
         <h1 className="text-2xl font-semibold">{b ? billTitle(b) : 'New vendor bill'}</h1>
         {b && <BillStateBadge state={b.state} />}
+        {b && b.document_type && b.document_type !== 'BILL' && <Badge variant="outline">{BILL_DOCUMENT_LABELS[b.document_type]}</Badge>}
         {b?.state === 'posted' && <Badge variant="outline" className={billPaymentTone(b.payment_state, b.days_overdue)}>{BILL_PAYMENT_LABELS[b.payment_state]}</Badge>}
         {b && b.match_state !== 'no_order' && (
           <Badge variant="outline" className={b.match_state === 'exception' ? 'gap-1 text-warning-foreground' : 'text-emerald-700'}>
@@ -224,6 +230,8 @@ export default function VendorBillPage() {
               <FileCheck className="mr-2 h-4 w-4" /> Withholding Certificate
             </Button>
           )}
+          {actions.includes('credit_note') && <Button variant="outline" onClick={() => { setNoteReason(''); setNoteDialog('credit'); }} disabled={busy}><FileMinus className="mr-2 h-4 w-4" /> Credit note</Button>}
+          {actions.includes('debit_note') && <Button variant="outline" onClick={() => { setNoteReason(''); setNoteCopyLines(true); setNoteDialog('debit'); }} disabled={busy}><FilePlus className="mr-2 h-4 w-4" /> Debit note</Button>}
           {actions.includes('draft') && <Button variant="outline" onClick={() => void run('draft')} disabled={busy}><Undo2 className="mr-2 h-4 w-4" /> Reset to draft</Button>}
           {actions.includes('set_draft') && <Button variant="outline" onClick={() => void run('set-draft')} disabled={busy}><Undo2 className="mr-2 h-4 w-4" /> Back to draft</Button>}
           {actions.includes('cancel') && <Button variant="outline" onClick={() => setCancelling(true)} disabled={busy}><X className="mr-2 h-4 w-4" /> Cancel bill</Button>}
@@ -231,6 +239,19 @@ export default function VendorBillPage() {
         </div>
       </div>
 
+      {b?.reversed_bill_id && b.reversed_bill_name && (
+        <p className="text-sm text-muted-foreground">Reversal of <Link to={`/invoicing/bills/${b.reversed_bill_id}`} className="text-primary hover:underline">{b.reversed_bill_name}</Link>{b.reason ? ` — ${b.reason}` : ''}</p>
+      )}
+      {b?.linked_notes && b.linked_notes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Linked notes:</span>
+          {b.linked_notes.map((n) => (
+            <Link key={n.id} to={`/invoicing/bills/${n.id}`} className="text-primary hover:underline">
+              {n.name} ({BILL_DOCUMENT_LABELS[n.document_type]}{n.state === 'posted' ? `, ${money(Number(n.amount_total), b.currency)}` : `, ${n.state}`})
+            </Link>
+          ))}
+        </div>
+      )}
       {b?.state === 'cancel' && b.cancel_reason && <p className="text-sm text-destructive">Cancelled: {b.cancel_reason}</p>}
       {b?.match_state === 'exception' && b.match_note && (
         <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">
@@ -462,6 +483,33 @@ export default function VendorBillPage() {
       </Dialog>
 
       {b && paying && <PaymentDialog bill={b} onClose={() => setPaying(false)} />}
+
+      <Dialog open={noteDialog !== null} onOpenChange={(o) => !o && setNoteDialog(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>{noteDialog === 'credit' ? 'Create vendor credit note' : 'Create vendor debit note'}</DialogTitle></DialogHeader>
+          <Label htmlFor="note-reason">Reason</Label>
+          <Textarea id="note-reason" rows={3} maxLength={500} value={noteReason} onChange={(e) => setNoteReason(e.target.value)} placeholder={noteDialog === 'credit' ? 'Return of goods, price correction…' : 'Additional charges…'} />
+          {noteDialog === 'debit' && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={noteCopyLines} onChange={(e) => setNoteCopyLines(e.target.checked)} className="rounded border" />
+              Copy lines from the bill
+            </label>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setNoteDialog(null)}>Cancel</Button>
+            <Button disabled={!noteReason.trim() || creditNote.isPending || debitNote.isPending} onClick={async () => {
+              try {
+                const result = noteDialog === 'credit'
+                  ? await creditNote.mutateAsync({ billId: id!, reason: noteReason })
+                  : await debitNote.mutateAsync({ billId: id!, reason: noteReason, copy_lines: noteCopyLines });
+                setNoteDialog(null);
+                toast.success(`${noteDialog === 'credit' ? 'Credit' : 'Debit'} note created`);
+                navigate(`/invoicing/bills/${result.id}`);
+              } catch (e) { toast.error(errorMessage(e)); }
+            }}>{(creditNote.isPending || debitNote.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Create {noteDialog === 'credit' ? 'credit' : 'debit'} note</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

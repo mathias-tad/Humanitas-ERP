@@ -105,7 +105,7 @@ const SOURCES: Source[] = [
                          WHERE x.vendor_bill_id = b.id AND x.state <> 'cancelled')
                       ELSE ${VERSION('b', 'bill_date')} END AS version,
                  b.company_id, b.branch_id, b.vendor_id AS partner_id, b.vendor_id, b.amount_due, b.amount_withholding, b.amount_total,
-                 b.currency,
+                 COALESCE(b.document_type, 'BILL') AS document_type, b.currency,
                  COALESCE(bfx.rate, 1) AS exchange_rate
             FROM vendor_bills b
             LEFT JOIN LATERAL (

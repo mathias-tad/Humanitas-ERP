@@ -474,3 +474,265 @@ export function useAlternativeAction() {
     onSuccess: invalidate,
   });
 }
+
+// ── Landed costs ─────────────────────────────────────────────────────────────────
+export const ALLOCATION_METHODS = ['by_value', 'by_quantity', 'by_weight', 'by_volume', 'equal'] as const;
+export type AllocationMethod = (typeof ALLOCATION_METHODS)[number];
+export const ALLOCATION_METHOD_LABELS: Record<AllocationMethod, string> = {
+  by_value: 'By value', by_quantity: 'By quantity', by_weight: 'By weight', by_volume: 'By volume', equal: 'Equal',
+};
+export const COST_TYPES = ['freight', 'insurance', 'customs_duty', 'clearing', 'other'] as const;
+export type CostType = (typeof COST_TYPES)[number];
+export const COST_TYPE_LABELS: Record<CostType, string> = {
+  freight: 'Freight', insurance: 'Insurance', customs_duty: 'Customs duty', clearing: 'Clearing', other: 'Other',
+};
+
+export type LandedCostState = 'draft' | 'posted' | 'cancelled';
+export const LANDED_COST_STATE_LABELS: Record<LandedCostState, string> = {
+  draft: 'Draft', posted: 'Posted', cancelled: 'Cancelled',
+};
+
+export interface LandedCostRow {
+  id: string;
+  name: string | null;
+  state: LandedCostState;
+  vendor_bill_id: string | null;
+  date: string;
+  allocation_method: AllocationMethod;
+  amount_total: string | number;
+  company_id: string | null;
+  branch_id: string | null;
+  posted_at: string | null;
+  cancelled_at: string | null;
+  created_at: string;
+}
+
+export interface LandedCostLine {
+  id: string;
+  name: string;
+  cost_type: CostType;
+  amount: string | number;
+  vendor_bill_line_id: string | null;
+}
+
+export interface LandedCostReceipt {
+  id: string;
+  transfer_id: string;
+  transfer_name: string;
+  transfer_state: string;
+}
+
+export interface LandedCostAdjustment {
+  id: string;
+  cost_line_id: string;
+  move_id: string;
+  product_id: string;
+  product_name: string;
+  original_value: string | number;
+  additional_cost: string | number;
+  new_cost: string | number;
+}
+
+export interface LandedCostDetail extends LandedCostRow {
+  notes: string | null;
+  cancel_reason: string | null;
+  lines: LandedCostLine[];
+  receipts: LandedCostReceipt[];
+  adjustments: LandedCostAdjustment[];
+}
+
+export interface LandedCostLineInput {
+  id?: string;
+  name: string;
+  cost_type: string;
+  amount: number;
+  vendor_bill_line_id?: string;
+}
+
+export interface LandedCostInput {
+  vendor_bill_id?: string;
+  date?: string;
+  allocation_method?: string;
+  notes?: string;
+  company_id?: string;
+  branch_id?: string;
+  lines?: LandedCostLineInput[];
+  receipt_ids?: string[];
+}
+
+export interface LandedCostFilters {
+  state?: string;
+  search?: string;
+}
+
+const lcKeys = {
+  all: ['purchasing', 'landed-costs'] as const,
+  list: (f: LandedCostFilters) => ['purchasing', 'landed-costs', ...scopeKey(), f] as const,
+  one: (id: string) => ['purchasing', 'landed-cost', ...scopeKey(), id] as const,
+};
+
+export function useInfiniteLandedCosts(filters: LandedCostFilters) {
+  return useInfiniteList<LandedCostRow>(lcKeys.list(filters), (page, limit) =>
+    api.get(`/purchasing/landed-costs${toQueryString({ ...filters, page, limit })}`));
+}
+
+export function useLandedCost(id: string | undefined) {
+  return useQuery({ queryKey: lcKeys.one(id ?? ''), queryFn: () => api.get<LandedCostDetail>(`/purchasing/landed-costs/${id}`), enabled: !!id });
+}
+
+export function useSaveLandedCost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: LandedCostInput }) =>
+      id ? api.patch<LandedCostDetail>(`/purchasing/landed-costs/${id}`, input) : api.post<LandedCostDetail>('/purchasing/landed-costs', input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: lcKeys.all }),
+  });
+}
+
+export function useLandedCostAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action, body }: { id: string; action: 'post' | 'cancel'; body?: Record<string, unknown> }) =>
+      api.post<LandedCostDetail>(`/purchasing/landed-costs/${id}/${action}`, body ?? {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: lcKeys.all }),
+  });
+}
+
+export function useDeleteLandedCost() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/purchasing/landed-costs/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: lcKeys.all }) });
+}
+
+// ── Purchase requisitions ─────────────────────────────────────────────────────────
+export const REQUISITION_STATES = ['draft', 'to_approve', 'approved', 'rejected', 'done', 'cancel'] as const;
+export type RequisitionState = (typeof REQUISITION_STATES)[number];
+export const REQUISITION_STATE_LABELS: Record<RequisitionState, string> = {
+  draft: 'Draft', to_approve: 'To Approve', approved: 'Approved', rejected: 'Rejected', done: 'Done', cancel: 'Cancelled',
+};
+
+export interface RequisitionRow {
+  id: string;
+  name: string;
+  state: RequisitionState;
+  state_label: string;
+  requester_id: string;
+  requester_name: string;
+  department: string | null;
+  description: string | null;
+  priority: string;
+  required_date: string | null;
+  amount_estimated: string | number;
+  currency: string;
+  approval_request_id: string | null;
+  purchase_order_id: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  rejected_by: string | null;
+  rejected_at: string | null;
+  reject_reason: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  company_id: string | null;
+  branch_id: string | null;
+  created_at: string;
+}
+
+export interface RequisitionLine {
+  id: string;
+  product_id: string | null;
+  product_name: string | null;
+  sku: string | null;
+  name: string;
+  quantity: string | number;
+  uom_id: string | null;
+  uom_name: string | null;
+  estimated_price: string | number;
+  notes: string | null;
+}
+
+export interface RequisitionDetail extends RequisitionRow {
+  notes: string | null;
+  approved_by_name: string | null;
+  rejected_by_name: string | null;
+  lines: RequisitionLine[];
+  approval: { id: string; status: string; current_step_order: number; total_steps: number; workflow_type: string } | null;
+}
+
+export interface RequisitionLineInput {
+  id?: string;
+  product_id?: string;
+  name: string;
+  quantity: number;
+  uom_id?: string;
+  estimated_price?: number;
+  notes?: string;
+}
+
+export interface RequisitionInput {
+  description?: string;
+  department?: string;
+  priority?: string;
+  required_date?: string;
+  notes?: string;
+  company_id?: string;
+  branch_id?: string;
+  lines: RequisitionLineInput[];
+}
+
+export interface RequisitionFilters {
+  state?: string;
+  search?: string;
+  requester_id?: string;
+}
+
+const prKeys = {
+  all: ['purchasing', 'requisitions'] as const,
+  list: (f: RequisitionFilters) => ['purchasing', 'requisitions', ...scopeKey(), f] as const,
+  one: (id: string) => ['purchasing', 'requisition', ...scopeKey(), id] as const,
+};
+
+export function useInfiniteRequisitions(filters: RequisitionFilters) {
+  return useInfiniteList<RequisitionRow>(prKeys.list(filters), (page, limit) =>
+    api.get(`/purchasing/requisitions${toQueryString({ ...filters, page, limit })}`));
+}
+
+export function useRequisition(id: string | undefined) {
+  return useQuery({ queryKey: prKeys.one(id ?? ''), queryFn: () => api.get<RequisitionDetail>(`/purchasing/requisitions/${id}`), enabled: !!id });
+}
+
+export function useSaveRequisition() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: RequisitionInput }) =>
+      id ? api.patch<RequisitionDetail>(`/purchasing/requisitions/${id}`, input) : api.post<RequisitionDetail>('/purchasing/requisitions', input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: prKeys.all }),
+  });
+}
+
+export function useRequisitionAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action, body }: { id: string; action: 'submit' | 'approve' | 'reject' | 'cancel' | 'convert'; body?: Record<string, unknown> }) =>
+      api.post<RequisitionDetail>(`/purchasing/requisitions/${id}/${action}`, body ?? {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: prKeys.all });
+      qc.invalidateQueries({ queryKey: keys.all });
+    },
+  });
+}
+
+export function useDeleteRequisition() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/purchasing/requisitions/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: prKeys.all }) });
+}
+
+export async function downloadRequisitionsCsv(filters: RequisitionFilters): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/purchasing/requisitions/export.csv${toQueryString({ ...filters })}`, { headers: getAuthHeaders(), credentials: 'include' });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Export failed (${res.status})`);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'purchase-requisitions.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}

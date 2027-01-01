@@ -47,6 +47,10 @@ export const VENDOR_BILL_PERMISSIONS = {
   reset: 'reset_vendor_bills',
   cancel: 'cancel_vendor_bills',
   export: 'export_vendor_bills',
+  /** Create a vendor debit note against a posted bill (additional charges). */
+  debit: 'create_vendor_debit_notes',
+  /** Create a vendor credit note against a posted bill (return / price correction). */
+  credit: 'create_vendor_credit_notes',
 } as const;
 
 /** Payments to vendors show on their bill (view_vendor_bills). */

@@ -5,6 +5,7 @@ import '../../../core/providers/auth_provider.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
 import '../providers/overview_providers.dart';
 import 'consignment_screen.dart';
+import 'consignment_to_bill_screen.dart';
 import 'lots_screen.dart';
 import 'replenishment_screen.dart';
 import 'scrap_screen.dart';
@@ -86,6 +87,13 @@ class InventoryOverviewScreen extends ConsumerWidget {
                   title: 'Consignment Stock',
                   subtitle: 'Vendor-owned stock in your warehouses',
                   onTap: () => open(const ConsignmentScreen()),
+                ),
+              if (auth.hasPermission('view_consignment_stock'))
+                _Tile(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Consignment — To Bill',
+                  subtitle: 'Consumed vendor stock not yet billed',
+                  onTap: () => open(const ConsignmentToBillScreen()),
                 ),
               if (auth.hasPermission('view_scrap'))
                 _Tile(

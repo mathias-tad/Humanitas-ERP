@@ -108,6 +108,7 @@ const SCOPE_MIGRATIONS = [
   '20270113000201_accounting_round4_scope.sql',
   // Humanitas-ERP only (POS: payment gateway transactions).
   '20270117000301_pos_gateway_scope.sql',
+  '20270117000101_purchasing_round3_scope.sql',
 ];
 
 /** The hierarchy itself, the migration log and the access table that defines branch access. */

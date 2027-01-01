@@ -154,3 +154,69 @@ class ConsignmentPage {
     );
   }
 }
+
+class ConsignmentToBillRow {
+  final String id;
+  final String? productId;
+  final String productName;
+  final String? sku;
+  final String? ownerId;
+  final String? ownerName;
+  final double quantity;
+  final double unitCost;
+  final String? reason;
+  final String? sourceDocument;
+  final String? createdAt;
+
+  const ConsignmentToBillRow({
+    required this.id,
+    this.productId,
+    required this.productName,
+    this.sku,
+    this.ownerId,
+    this.ownerName,
+    this.quantity = 0,
+    this.unitCost = 0,
+    this.reason,
+    this.sourceDocument,
+    this.createdAt,
+  });
+
+  double get subtotal => quantity * unitCost;
+
+  factory ConsignmentToBillRow.fromJson(Map<String, dynamic> j) => ConsignmentToBillRow(
+        id: j['id'].toString(),
+        productId: _str(j['product_id']),
+        productName: _str(j['product_name']) ?? '',
+        sku: _str(j['sku']),
+        ownerId: _str(j['owner_id']),
+        ownerName: _str(j['owner_name']),
+        quantity: _num(j['quantity']),
+        unitCost: _num(j['unit_cost']),
+        reason: _str(j['reason']),
+        sourceDocument: _str(j['source_document']),
+        createdAt: _str(j['created_at']),
+      );
+}
+
+class ConsignmentToBillPage {
+  final List<ConsignmentToBillRow> rows;
+  final int total;
+  final int page;
+  final int limit;
+
+  const ConsignmentToBillPage({this.rows = const [], this.total = 0, this.page = 1, this.limit = 40});
+
+  factory ConsignmentToBillPage.fromJson(Map<String, dynamic> j) {
+    final data = j['data'];
+    final meta = j['meta'];
+    return ConsignmentToBillPage(
+      rows: data is List ? data.whereType<Map<String, dynamic>>().map(ConsignmentToBillRow.fromJson).toList() : const [],
+      total: meta is Map ? (_intOrNull(meta['total']) ?? 0) : 0,
+      page: meta is Map ? (_intOrNull(meta['page']) ?? 1) : 1,
+      limit: meta is Map ? (_intOrNull(meta['limit']) ?? 40) : 40,
+    );
+  }
+
+  bool get hasMore => rows.length < total;
+}

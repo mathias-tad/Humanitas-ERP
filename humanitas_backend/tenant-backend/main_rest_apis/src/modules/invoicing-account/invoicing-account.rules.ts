@@ -53,6 +53,8 @@ export interface InvoiceDoc {
 export interface BillDoc {
   name: string;
   vendor_id: string | null;
+  /** BILL, or a vendor credit note (CRE, booked the other way round) or debit note (DEB, booked like a bill). */
+  document_type?: string | null;
   amount_due: number | string;
   amount_withholding: number | string;
   amount_total: number | string;
@@ -128,7 +130,17 @@ export function invoiceLines(doc: InvoiceDoc, groups: TaxGroup[], a: Accounts, f
   ].filter((l) => l.debit > 0 || l.credit > 0);
 }
 
+/**
+ * A vendor bill: Dr expense / goods received / assets / VAT input, Cr payable (and withholding).
+ * A vendor credit note reduces what we owe, so it is booked the other way round.
+ */
 export function billLines(doc: BillDoc, groups: TaxGroup[], a: Accounts, fx?: FxContext | null): EntryLine[] {
+  const lines = billLinesAsBill(doc, groups, a, fx);
+  if (doc.document_type !== 'CRE') return lines;
+  return lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit }));
+}
+
+function billLinesAsBill(doc: BillDoc, groups: TaxGroup[], a: Accounts, fx?: FxContext | null): EntryLine[] {
   const p = doc.vendor_id;
   const net = groups.reduce((s, g) => s + cents(g.net), 0);
   const vat = groups.filter((g) => g.tax_code === 'VAT15').reduce((s, g) => s + cents(g.tax), 0);

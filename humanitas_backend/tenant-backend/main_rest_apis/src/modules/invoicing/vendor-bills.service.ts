@@ -11,13 +11,14 @@ import {
 } from '../../common/records/record-scope';
 import { formatNumber } from './invoicing.rules';
 import {
-  BILL_PAYMENT_STATE_LABELS, BILL_STATE_LABELS, MATCH_STATE_LABELS, billCancelProblem, billDaysOverdue, billDueDate, billLineAmounts,
-  billLinesProblem, billPaymentProblem, billPaymentState, billPostProblem, billResetProblem, billResidual, billTotals, computeWithholding, defaultBillTax,
-  type BillPaymentState, type BillState, type WithholdingRateInfo,
+  BILL_DOCUMENT_LABELS, BILL_PAYMENT_STATE_LABELS, BILL_STATE_LABELS, MATCH_STATE_LABELS, billCancelProblem, billCreditNoteProblem,
+  billDaysOverdue, billDebitNoteProblem, billDueDate, billLineAmounts, billLinesProblem, billPaymentProblem, billPaymentState, billPostProblem,
+  billResetProblem, billResidual, billTotals, computeWithholding, defaultBillTax,
+  type BillDocumentType, type BillPaymentState, type BillState, type WithholdingRateInfo,
 } from './vendor-bills.rules';
 import type {
-  BillDraftFromSource, CancelBillPaymentDto, CancelVendorBillDto, CreateVendorBillDto, ListVendorBillsQueryDto, PostVendorBillDto,
-  RegisterBillPaymentDto, UpdateVendorBillDto, VendorBillLineDto,
+  BillDraftFromSource, CancelBillPaymentDto, CancelVendorBillDto, CreateVendorBillDto, CreateVendorCreditNoteDto, CreateVendorDebitNoteDto,
+  ListVendorBillsQueryDto, PostVendorBillDto, RegisterBillPaymentDto, UpdateVendorBillDto, VendorBillLineDto,
 } from './vendor-bills.dto';
 
 type Row = Record<string, any>;
@@ -103,7 +104,7 @@ export class VendorBillsService {
   }
 
   /** The company's next number (BILL/2026/00001, BPAY/2026/00001). */
-  async nextNumber(conn: Queryable, companyId: string | null, kind: 'BILL' | 'BPAY' | 'BBAT', date: string): Promise<string> {
+  async nextNumber(conn: Queryable, companyId: string | null, kind: 'BILL' | 'BPAY' | 'BBAT' | 'BCRE' | 'BDEB', date: string): Promise<string> {
     const year = Number(date.slice(0, 4));
     const [row] = await conn.query(
       `INSERT INTO invoice_sequences (kind, prefix, year, next_number, company_id)
@@ -202,7 +203,7 @@ export class VendorBillsService {
   async list(ctx: CatalogContext, q: ListVendorBillsQueryDto) {
     const { conn, scope } = await this.open(ctx);
     const params: unknown[] = [q.state ?? null, q.payment_state ?? null, q.vendor_id ?? null, q.search ? `%${q.search.trim()}%` : null,
-      q.from ?? null, q.to ?? null, q.source_model ?? null, q.source_id ?? null];
+      q.from ?? null, q.to ?? null, q.source_model ?? null, q.source_id ?? null, q.document_type ?? null];
     const where = [
       '($1::text IS NULL OR b.state = $1)',
       '($2::text IS NULL OR b.payment_state = $2)',
@@ -212,6 +213,7 @@ export class VendorBillsService {
       '($6::date IS NULL OR b.bill_date <= $6)',
       '($7::text IS NULL OR b.source_model = $7)',
       '($8::uuid IS NULL OR b.source_id = $8)',
+      '($9::text IS NULL OR b.document_type = $9)',
     ];
     if (q.filter === 'to_pay' || q.filter === 'overdue') where.push(`b.state = 'posted' AND b.payment_state IN ('not_paid', 'partial')`);
     if (q.filter === 'overdue') where.push('b.due_date < CURRENT_DATE');
@@ -223,9 +225,9 @@ export class VendorBillsService {
     const page = q.page ?? 1;
     const [{ total }] = await conn.query(`SELECT count(*)::int AS total FROM vendor_bills b ${w}`, params);
     const data: Row[] = await conn.query(
-      `SELECT b.id, b.name, b.state, b.payment_state, b.vendor_id, b.vendor_name, b.vendor_reference, b.bill_date, b.due_date, b.origin,
+      `SELECT b.id, b.name, b.document_type, b.state, b.payment_state, b.vendor_id, b.vendor_name, b.vendor_reference, b.bill_date, b.due_date, b.origin,
               b.source_model, b.source_id, b.currency, b.amount_untaxed, b.amount_tax, b.amount_total, b.amount_due, b.amount_residual,
-              b.match_state, b.company_id, b.branch_id
+              b.match_state, b.reversed_bill_id, b.reason, b.company_id, b.branch_id
          FROM vendor_bills b ${w}
         ORDER BY b.bill_date DESC, b.name DESC NULLS FIRST, b.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, limit, (page - 1) * limit],
@@ -268,6 +270,18 @@ export class VendorBillsService {
          FROM vendor_bill_payments WHERE bill_id = $1 ORDER BY payment_date, created_at`,
       [b.id],
     );
+    // Linked credit and debit notes (shown on the original bill's detail page).
+    const linkedNotes: Row[] = await conn.query(
+      `SELECT id, name, document_type, state, bill_date, amount_total, amount_residual, reason, created_at
+         FROM vendor_bills WHERE reversed_bill_id = $1 ORDER BY created_at`,
+      [b.id],
+    );
+    // When this is a note, fetch the original bill's name for display.
+    let reversedBillName: string | null = null;
+    if (b.reversed_bill_id) {
+      const [orig] = await conn.query(`SELECT name FROM vendor_bills WHERE id = $1`, [b.reversed_bill_id]);
+      reversedBillName = orig?.name ?? null;
+    }
     let withholdingRate: Row | null = null;
     if (b.withholding_rate_id) {
       const [r] = await conn.query(`SELECT id, code, name, rate, goods_threshold, services_threshold, mor_type FROM withholding_tax_rates WHERE id = $1`, [b.withholding_rate_id]);
@@ -275,8 +289,9 @@ export class VendorBillsService {
     }
     const open = b.state === 'posted' && b.payment_state !== 'paid';
     return {
-      ...b, lines, payments, withholding_rate: withholdingRate,
+      ...b, lines, payments, linked_notes: linkedNotes, reversed_bill_name: reversedBillName, withholding_rate: withholdingRate,
       state_label: BILL_STATE_LABELS[b.state as BillState] ?? b.state,
+      document_label: BILL_DOCUMENT_LABELS[b.document_type as BillDocumentType] ?? b.document_type,
       payment_state_label: BILL_PAYMENT_STATE_LABELS[b.payment_state as BillPaymentState] ?? b.payment_state,
       match_label: MATCH_STATE_LABELS[b.match_state] ?? b.match_state,
       days_overdue: open ? billDaysOverdue(day(b.due_date), today()) : 0,
@@ -447,11 +462,14 @@ export class VendorBillsService {
     const lines = await this.storedLines(conn, id);
     const problem = billPostProblem(b as Parameters<typeof billPostProblem>[0], lines.filter((l) => !l.display_type).length);
     if (problem) throw new BadRequestException(problem);
-    const [dup] = await conn.query(
-      `SELECT name FROM vendor_bills WHERE vendor_id = $1 AND id <> $2 AND state = 'posted' AND lower(trim(vendor_reference)) = lower(trim($3)) LIMIT 1`,
-      [b.vendor_id, id, b.vendor_reference],
-    );
-    if (dup) throw new BadRequestException(`${b.vendor_name}'s invoice ${b.vendor_reference} is already on ${dup.name}`);
+    // Duplicate vendor reference check applies to regular bills only (credit/debit notes share the reference of their original).
+    if ((b.document_type ?? 'BILL') === 'BILL') {
+      const [dup] = await conn.query(
+        `SELECT name FROM vendor_bills WHERE vendor_id = $1 AND id <> $2 AND state = 'posted' AND document_type = 'BILL' AND lower(trim(vendor_reference)) = lower(trim($3)) LIMIT 1`,
+        [b.vendor_id, id, b.vendor_reference],
+      );
+      if (dup) throw new BadRequestException(`${b.vendor_name}'s invoice ${b.vendor_reference} is already on ${dup.name}`);
+    }
     const check = {
       tenantId: ctx.tenantId, ctx, conn, billId: String(b.id), sourceModel: b.source_model ?? null, sourceId: b.source_id ?? null,
       lines: lines.filter((l) => !l.display_type).map((l) => ({ id: String(l.id), name: String(l.name), product_id: l.product_id ?? null,
@@ -463,9 +481,11 @@ export class VendorBillsService {
     const matchState = !b.source_id ? 'no_order' : check.differences.length ? 'exception' : 'matched';
     const note = check.differences.length ? check.differences.join('\n').slice(0, 1000) : null;
     const billDate = day(b.bill_date) ?? today();
+    const docType = (b.document_type ?? 'BILL') as string;
+    const seqKind: 'BILL' | 'BCRE' | 'BDEB' = docType === 'CRE' ? 'BCRE' : docType === 'DEB' ? 'BDEB' : 'BILL';
     try {
       await conn.transaction(async (m) => {
-        const name = b.name ?? (await this.nextNumber(m, b.company_id ?? null, 'BILL', billDate));
+        const name = b.name ?? (await this.nextNumber(m, b.company_id ?? null, seqKind, billDate));
         await m.query(
           `UPDATE vendor_bills SET name = $2, state = 'posted', posted_at = now(), posted_by = $3, match_state = $4, match_note = $5,
                   due_date = COALESCE(due_date, $6::date), payment_state = $7, amount_residual = $8, updated_by = $3, updated_at = now()
@@ -473,14 +493,33 @@ export class VendorBillsService {
           [id, name, ctx.user?.sub ?? null, matchState, note, billDueDate(billDate, Number(b.payment_terms_days ?? 0)),
             billPaymentState(b.amount_due, b.amount_paid), billResidual(b.amount_due, b.amount_paid)],
         );
+        // A posted credit note settles what is still open on its bill; the rest stays on the note.
+        if (docType === 'CRE' && b.reversed_bill_id) {
+          const [orig] = await m.query(`SELECT id, amount_residual FROM vendor_bills WHERE id = $1 FOR UPDATE`, [b.reversed_bill_id]);
+          const applied = orig
+            ? Math.max(0, Math.min(Math.round(Number(b.amount_due ?? 0) * 100) / 100, Math.round(Number(orig.amount_residual ?? 0) * 100) / 100))
+            : 0;
+          const left = Math.round((Number(b.amount_due ?? 0) - applied) * 100) / 100;
+          await m.query(
+            `UPDATE vendor_bills SET amount_credit_applied = $2, amount_residual = $3, payment_state = $4 WHERE id = $1`,
+            [id, applied, left, left <= 0 ? 'paid' : applied > 0 ? 'partial' : 'not_paid'],
+          );
+          if (orig) await this.refreshPaid(m, orig.id);
+        }
       });
     } catch (e) {
       this.rethrow(e);
     }
     const after = await this.findBill(conn, scope, id);
-    await this.record(ctx, id, 'stage_changed', `${after.name} posted${matchState === 'exception' ? ' with accepted differences' : ''}`,
+    const docLabel = BILL_DOCUMENT_LABELS[(after.document_type ?? 'BILL') as BillDocumentType] ?? 'Bill';
+    await this.record(ctx, id, 'stage_changed', `${docLabel} ${after.name} posted${matchState === 'exception' ? ' with accepted differences' : ''}`,
       note ? { differences: check.differences } : undefined);
     await this.changed(ctx, conn, after, 'posted');
+    // When a note is posted, record it on the original bill's timeline too.
+    if ((docType === 'CRE' || docType === 'DEB') && b.reversed_bill_id) {
+      const kind = docType === 'DEB' ? 'Debit' : 'Credit';
+      await this.record(ctx, b.reversed_bill_id, 'note', `${kind} note ${after.name} posted (${Number(after.amount_total ?? 0).toFixed(2)})`);
+    }
     return this.detail(conn, after);
   }
 
@@ -502,10 +541,22 @@ export class VendorBillsService {
     const b = await this.findBill(conn, scope, id);
     const problem = billCancelProblem(b as Parameters<typeof billCancelProblem>[0]);
     if (problem) throw new BadRequestException(problem);
-    await conn.query(
-      `UPDATE vendor_bills SET state = 'cancel', cancelled_at = now(), cancel_reason = $2, updated_by = $3, updated_at = now() WHERE id = $1`,
-      [id, blank(dto.reason), ctx.user?.sub ?? null],
-    );
+    if (b.state === 'posted' && b.document_type !== 'CRE') {
+      const [n] = await conn.query(
+        `SELECT count(*)::int AS n FROM vendor_bills WHERE reversed_bill_id = $1 AND document_type = 'CRE' AND state = 'posted'`, [id]);
+      if (Number(n?.n ?? 0) > 0) throw new BadRequestException('Cancel the credit notes posted against this bill first');
+    }
+    await conn.transaction(async (m) => {
+      await m.query(
+        `UPDATE vendor_bills SET state = 'cancel', cancelled_at = now(), cancel_reason = $2, updated_by = $3, updated_at = now() WHERE id = $1`,
+        [id, blank(dto.reason), ctx.user?.sub ?? null],
+      );
+      // A cancelled credit note no longer settles its bill.
+      if (b.document_type === 'CRE' && b.reversed_bill_id) {
+        await m.query(`UPDATE vendor_bills SET amount_credit_applied = 0 WHERE id = $1`, [id]);
+        await this.refreshPaid(m, b.reversed_bill_id);
+      }
+    });
     const after = await this.findBill(conn, scope, id);
     await this.record(ctx, id, 'stage_changed', `${this.label(b)} cancelled${dto.reason ? `: ${dto.reason}` : ''}`);
     await this.changed(ctx, conn, after, 'cancelled');
@@ -528,15 +579,128 @@ export class VendorBillsService {
     return this.detail(conn, after);
   }
 
+  // ── Credit & Debit Notes ───────────────────────────────────────────────────────
+
+  /**
+   * Create a draft vendor credit note for a posted bill (return / price correction).
+   * Copies the bill header via INSERT...SELECT with `document_type='CRE'` and
+   * `reversed_bill_id` pointing at the original. Lines are copied in full (the
+   * user edits quantities on the draft). On posting, the credit reduces the
+   * original bill's `amount_residual`.
+   */
+  async creditNote(ctx: CatalogContext, id: string, dto: CreateVendorCreditNoteDto) {
+    const { conn, scope } = await this.open(ctx);
+    const b = await this.findBill(conn, scope, id);
+    const problem = billCreditNoteProblem(b as Parameters<typeof billCreditNoteProblem>[0], dto.reason);
+    if (problem) throw new BadRequestException(problem);
+    const actor = ctx.user?.sub ?? null;
+    const reason = String(dto.reason).trim();
+    const noteId = await conn.transaction(async (m) => {
+      const [note] = await m.query(
+        `INSERT INTO vendor_bills
+           (document_type, vendor_id, vendor_name, vendor_tin, vendor_vat_number, vendor_reference, bill_date, due_date, payment_terms_days,
+            currency, source_model, source_id, origin, reversed_bill_id, reason, match_state, withholding_rate_id,
+            company_id, branch_id, created_by, updated_by)
+         SELECT 'CRE', vendor_id, vendor_name, vendor_tin, vendor_vat_number, vendor_reference, $2::date, $2::date, 0,
+                currency, source_model, source_id, name, id, $3, match_state, withholding_rate_id,
+                company_id, branch_id, $4, $4
+           FROM vendor_bills WHERE id = $1
+         RETURNING id, company_id, branch_id`,
+        [id, today(), reason, actor],
+      );
+      // Copy lines in full (user edits the draft to adjust quantities/prices for the reversal).
+      await m.query(
+        `INSERT INTO vendor_bill_lines
+           (bill_id, sequence, display_type, product_id, name, uom_id, quantity, unit_price, discount_percent,
+            tax_code, pre_tax_value, tax_amount, total, source_line_id, company_id, branch_id)
+         SELECT $2, sequence, display_type, product_id, name, uom_id, quantity, unit_price, discount_percent,
+                tax_code, pre_tax_value, tax_amount, total, source_line_id, company_id, branch_id
+           FROM vendor_bill_lines WHERE bill_id = $1 ORDER BY sequence, created_at`,
+        [id, note.id],
+      );
+      // Copy totals from the original.
+      await m.query(
+        `UPDATE vendor_bills SET amount_untaxed = o.amount_untaxed, amount_tax = o.amount_tax, amount_total = o.amount_total,
+                amount_withholding = o.amount_withholding, amount_due = o.amount_due, amount_residual = o.amount_due
+           FROM vendor_bills o WHERE vendor_bills.id = $1 AND o.id = $2`,
+        [note.id, id],
+      );
+      return String(note.id);
+    });
+    await this.record(ctx, noteId, 'created', `Draft credit note for ${this.label(b)}: ${reason}`);
+    await this.record(ctx, id, 'note', `Credit note drafted: ${reason}`);
+    const noteRow = await this.findBill(conn, scope, noteId);
+    await this.changed(ctx, conn, noteRow, 'created');
+    return this.detail(conn, noteRow);
+  }
+
+  /**
+   * Create a draft vendor debit note for a posted bill (additional charges from the vendor).
+   * Copies the bill header with `document_type='DEB'` and `reversed_bill_id`. Lines are copied
+   * at price 0 when `copy_lines` is set (user fills in the extra charges); otherwise it is empty.
+   */
+  async debitNote(ctx: CatalogContext, id: string, dto: CreateVendorDebitNoteDto) {
+    const { conn, scope } = await this.open(ctx);
+    const b = await this.findBill(conn, scope, id);
+    const problem = billDebitNoteProblem(b as Parameters<typeof billDebitNoteProblem>[0], dto.reason);
+    if (problem) throw new BadRequestException(problem);
+    const actor = ctx.user?.sub ?? null;
+    const reason = String(dto.reason).trim();
+    const billDate = today();
+    const noteId = await conn.transaction(async (m) => {
+      const [note] = await m.query(
+        `INSERT INTO vendor_bills
+           (document_type, vendor_id, vendor_name, vendor_tin, vendor_vat_number, vendor_reference, bill_date, due_date, payment_terms_days,
+            currency, source_model, source_id, origin, reversed_bill_id, reason, match_state, withholding_rate_id,
+            company_id, branch_id, created_by, updated_by)
+         SELECT 'DEB', vendor_id, vendor_name, vendor_tin, vendor_vat_number, vendor_reference, $2::date, $5::date, payment_terms_days,
+                currency, source_model, source_id, name, id, $3, match_state, NULL,
+                company_id, branch_id, $4, $4
+           FROM vendor_bills WHERE id = $1
+         RETURNING id, company_id, branch_id`,
+        [id, billDate, reason, actor, billDueDate(billDate, Number(b.payment_terms_days ?? 0))],
+      );
+      // Copy lines at price 0 when requested (user fills in extra charges on the draft).
+      if (dto.copy_lines) {
+        await m.query(
+          `INSERT INTO vendor_bill_lines
+             (bill_id, sequence, display_type, product_id, name, uom_id, quantity, unit_price, discount_percent,
+              tax_code, pre_tax_value, tax_amount, total, source_line_id, company_id, branch_id)
+           SELECT $2, sequence, display_type, product_id, name, uom_id, quantity, 0, 0,
+                  tax_code, 0, 0, 0, NULL, company_id, branch_id
+             FROM vendor_bill_lines WHERE bill_id = $1 ORDER BY sequence, created_at`,
+          [id, note.id],
+        );
+      }
+      return String(note.id);
+    });
+    await this.record(ctx, noteId, 'created', `Draft debit note for ${this.label(b)}: ${reason}`);
+    await this.record(ctx, id, 'note', `Debit note drafted: ${reason}`);
+    const noteRow = await this.findBill(conn, scope, noteId);
+    await this.changed(ctx, conn, noteRow, 'created');
+    return this.detail(conn, noteRow);
+  }
+
   // ── Payments ───────────────────────────────────────────────────────────────────
 
+  /**
+   * What is still open on a bill: its total less payments and the posted credit notes settled
+   * against it. A credit note's own open amount is what it has not settled (a refund to come, or
+   * credit for another bill), so it is never shown as something to pay.
+   */
   private async refreshPaid(m: Queryable, billId: string) {
-    const [b] = await m.query(`SELECT amount_due FROM vendor_bills WHERE id = $1`, [billId]);
+    const [b] = await m.query(`SELECT amount_due, document_type, reversed_bill_id FROM vendor_bills WHERE id = $1`, [billId]);
     const [p] = await m.query(`SELECT COALESCE(sum(amount), 0) AS paid FROM vendor_bill_payments WHERE bill_id = $1 AND state = 'posted'`, [billId]);
     const paid = Number(p?.paid ?? 0);
+    const [c] = await m.query(
+      `SELECT COALESCE(sum(amount_credit_applied), 0) AS credited FROM vendor_bills
+        WHERE reversed_bill_id = $1 AND document_type = 'CRE' AND state = 'posted'`,
+      [billId],
+    );
+    const settled = paid + Number(c?.credited ?? 0);
     await m.query(
       `UPDATE vendor_bills SET amount_paid = $2, amount_residual = $3, payment_state = $4, updated_at = now() WHERE id = $1`,
-      [billId, paid, billResidual(b.amount_due, paid), billPaymentState(b.amount_due, paid)],
+      [billId, paid, billResidual(b.amount_due, settled), billPaymentState(b.amount_due, settled)],
     );
   }
 

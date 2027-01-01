@@ -87,6 +87,17 @@ describe('Stock accounting rules', () => {
     expect(d).toBe(c);
   });
 
+  it('a vendor credit note is booked the other way round: we owe the vendor less', () => {
+    const note = { name: 'BCRE/1', vendor_id: 'v', amount_due: 230, amount_withholding: 0, amount_total: 230, document_type: 'CRE' };
+    const lines = billLines(note, [{ tax_code: 'VAT15', stock: false, net: 200, excise: 0, tax: 30 }], A);
+    expect(net(lines, 'payable')).toBe(230);
+    expect(net(lines, 'expense')).toBe(-200);
+    expect(net(lines, 'vat_input')).toBe(-30);
+    // A debit note (more to pay) is booked like a bill.
+    const deb = billLines({ ...note, name: 'BDEB/1', document_type: 'DEB' }, [{ tax_code: 'VAT15', stock: false, net: 200, excise: 0, tax: 30 }], A);
+    expect(net(deb, 'payable')).toBe(-230);
+  });
+
   it('the chart template has the inventory accounts, the STJ journal and their defaults', () => {
     const codes = new Set(ET_CHART.map((a) => a.code));
     for (const k of ['stock_valuation', 'stock_input', 'cogs', 'stock_adjustment', 'price_difference', 'wip', 'production_cost_absorbed', 'production_variance'] as const) {

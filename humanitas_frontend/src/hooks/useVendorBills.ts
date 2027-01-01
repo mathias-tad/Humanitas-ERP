@@ -18,11 +18,17 @@ export const BILL_TAX_LABELS: Record<string, string> = { VAT15: 'VAT 15%', VAT0:
 const BILL_TAX_RATES: Record<string, number> = { VAT15: 15, VAT0: 0, VATEX: 0, TOT2: 2, TOT10: 10 };
 export const BILL_PAYMENT_MODES = ['Local Bank Transfer', 'CASH', 'CHEQUE', 'CPO', 'Telebirr', 'M-Pesa', 'SWIFT', 'Wire Transfer', 'Letter of Credit'] as const;
 
+export type BillDocumentType = 'BILL' | 'CRE' | 'DEB';
+export const BILL_DOCUMENT_LABELS: Record<BillDocumentType, string> = { BILL: 'Bill', CRE: 'Credit Note', DEB: 'Debit Note' };
+
 export interface BillRow {
   id: string;
   name: string | null;
   state: BillState;
   payment_state: BillPaymentState;
+  document_type?: BillDocumentType;
+  reversed_bill_id?: string | null;
+  reason?: string | null;
   vendor_id: string;
   vendor_name: string;
   vendor_reference: string | null;
@@ -94,6 +100,12 @@ export interface BillDetail extends BillRow {
   match_note: string | null;
   notes: string | null;
   cancel_reason: string | null;
+  document_type: BillDocumentType;
+  reversed_bill_id: string | null;
+  reversed_bill_name: string | null;
+  reason: string | null;
+  document_label: string;
+  linked_notes: { id: string; name: string; document_type: BillDocumentType; state: BillState; amount_total: string | number }[];
   lines: BillLine[];
   payments: BillPayment[];
   state_label: string;
@@ -154,7 +166,11 @@ export function defaultBillTax(vendorVat: string | null | undefined, productType
 export const billTitle = (b: Pick<BillRow, 'name'>) => b.name ?? 'Draft bill';
 
 /** What the bill's buttons are for its state and the person's permissions. */
-export function billActions(b: Pick<BillDetail, 'state' | 'amount_paid' | 'payment_state' | 'name'>, can: (p: string) => boolean): string[] {
+export function billActions(
+  b: Pick<BillDetail, 'state' | 'amount_paid' | 'payment_state' | 'name'> & { document_type?: string | null },
+  can: (p: string) => boolean,
+): string[] {
+  const note = b.document_type === 'CRE' || b.document_type === 'DEB';
   const out: string[] = [];
   if (b.state === 'draft') {
     if (can('post_vendor_bills')) out.push('post');
@@ -162,8 +178,11 @@ export function billActions(b: Pick<BillDetail, 'state' | 'amount_paid' | 'payme
     if (!b.name && can('delete_vendor_bills')) out.push('delete');
   }
   if (b.state === 'posted') {
-    if (b.payment_state !== 'paid' && can('register_bill_payments')) out.push('pay');
-    if (num(b.amount_paid) === 0 && can('reset_vendor_bills')) out.push('draft');
+    // A credit note is money owed to us, never a payment to make; notes get no notes of their own.
+    if (b.document_type !== 'CRE' && b.payment_state !== 'paid' && can('register_bill_payments')) out.push('pay');
+    if (!note && can('create_vendor_credit_notes')) out.push('credit_note');
+    if (!note && can('create_vendor_debit_notes')) out.push('debit_note');
+    if (b.document_type !== 'CRE' && num(b.amount_paid) === 0 && can('reset_vendor_bills')) out.push('draft');
     if (num(b.amount_paid) === 0 && can('cancel_vendor_bills')) out.push('cancel');
   }
   if (b.state === 'cancel' && can('edit_vendor_bills')) out.push('set_draft');
@@ -253,6 +272,24 @@ export function useWithholdingRates(enabled = true) {
     queryKey: ['withholding-rates', ...scopeKey()],
     queryFn: () => api.get<WithholdingRate[] | { data: WithholdingRate[] }>('/invoicing/withholding-certificates/rates').then((r): WithholdingRate[] => (Array.isArray(r) ? r : r.data ?? [])),
     enabled,
+  });
+}
+
+export function useCreateVendorCreditNote() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ billId, reason }: { billId: string; reason: string }) =>
+      api.post<BillDetail>(`/invoicing/bills/${billId}/credit-note`, { reason }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreateVendorDebitNote() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ billId, reason, copy_lines }: { billId: string; reason: string; copy_lines?: boolean }) =>
+      api.post<BillDetail>(`/invoicing/bills/${billId}/debit-note`, { reason, copy_lines }),
+    onSuccess: invalidate,
   });
 }
 

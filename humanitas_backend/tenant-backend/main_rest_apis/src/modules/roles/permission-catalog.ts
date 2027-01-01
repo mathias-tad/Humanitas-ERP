@@ -505,6 +505,28 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "edit_vendor_prices", label: "Manage Vendor Price Lists", group: "Purchasing", module: "purchasing" },
   { id: "view_purchase_settings", label: "View Purchase Settings", group: "Purchasing", module: "purchasing" },
   { id: "edit_purchase_settings", label: "Change Purchase Settings", group: "Purchasing", module: "purchasing" },
+  // Purchase Requisitions
+  { id: "view_purchase_requisitions", label: "View Purchase Requisitions", group: "Purchase Requisitions", module: "purchasing" },
+  { id: "create_purchase_requisitions", label: "Create Purchase Requisitions", group: "Purchase Requisitions", module: "purchasing" },
+  { id: "edit_purchase_requisitions", label: "Edit Draft Purchase Requisitions", group: "Purchase Requisitions", module: "purchasing" },
+  { id: "delete_purchase_requisitions", label: "Delete Draft Purchase Requisitions", group: "Purchase Requisitions", module: "purchasing" },
+  { id: "approve_purchase_requisitions", label: "Approve or Reject Purchase Requisitions", group: "Purchase Requisitions", module: "purchasing" },
+  { id: "convert_purchase_requisitions", label: "Convert Approved Requisitions to RFQ / PO", group: "Purchase Requisitions", module: "purchasing" },
+  { id: "export_purchase_requisitions", label: "Export Purchase Requisitions", group: "Purchase Requisitions", module: "purchasing" },
+  // Landed Costs
+  { id: "view_landed_costs", label: "View Landed Costs", group: "Landed Costs", module: "purchasing" },
+  { id: "create_landed_costs", label: "Create Landed Costs", group: "Landed Costs", module: "purchasing" },
+  { id: "edit_landed_costs", label: "Edit Draft Landed Costs", group: "Landed Costs", module: "purchasing" },
+  { id: "delete_landed_costs", label: "Delete Draft Landed Costs", group: "Landed Costs", module: "purchasing" },
+  { id: "post_landed_costs", label: "Post Landed Costs (adjusts inventory valuation)", group: "Landed Costs", module: "purchasing" },
+  { id: "export_landed_costs", label: "Export Landed Costs", group: "Landed Costs", module: "purchasing" },
+  // Vendor Debit / Credit Notes
+  { id: "create_vendor_debit_notes", label: "Create Vendor Debit Notes", group: "Vendor Bills", module: "invoicing" },
+  { id: "create_vendor_credit_notes", label: "Create Vendor Credit Notes", group: "Vendor Bills", module: "invoicing" },
+  // Purchase Returns
+  { id: "view_purchase_returns", label: "View Purchase Returns", group: "Purchase Returns", module: "purchasing" },
+  { id: "create_purchase_returns", label: "Create Purchase Returns (return_out transfers)", group: "Purchase Returns", module: "purchasing" },
+  { id: "export_purchase_returns", label: "Export Purchase Returns", group: "Purchase Returns", module: "purchasing" },
   { id: "view_sales_orders", label: "View Quotations & Sales Orders", group: "Sales Orders", module: "sales" },
   { id: "create_sales_orders", label: "Create Quotations (and copy them)", group: "Sales Orders", module: "sales" },
   { id: "edit_sales_orders", label: "Edit Quotations, Mark Sent, Set Back to Quotation", group: "Sales Orders", module: "sales" },

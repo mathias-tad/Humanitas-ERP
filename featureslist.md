@@ -14,7 +14,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 0. System Architecture & Core | 81 | 80 | 1 | 99% |
 | 1. Products & Catalog Management | 40 | 40 | 0 | 100% |
 | 2. Inventory & Warehouse Management | 53 | 47 | 6 | 89% |
-| 3. Purchasing & Vendor Management | 58 | 12 | 46 | 21% |
+| 3. Purchasing & Vendor Management | 57 | 18 | 39 | 32% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 57 | 1 | 98% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 153 | 89 | 64 | 58% |
 | 5. Point of Sale (POS) | 60 | 48 | 12 | 80% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1624** | **1120** | **504** | **69%** |
+| **TOTAL** | **1623** | **1126** | **497** | **69%** |
 
 ---
 
@@ -323,10 +323,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Vendor profiles, tax registration numbers, payment terms, contact directories, and bank accounts.
   - [x] Vendor price lists (Odoo supplierinfo): price per vendor from a minimum quantity, vendor product code and name, lead time, validity dates and priority; requests for quotation are priced from them, else from the product cost (web; vendor marked automatically).
   - [ ] Vendor performance scorecard (on-time delivery rate, price competitiveness, quality pass rate).
-- [ ] **Purchase Requisitions (PR)**:
-  - [ ] Internal employee/department purchase requests.
+- [~] **Purchase Requisitions (PR)**:
+  - [x] Internal employee/department purchase requests with line items (product, quantity, estimated price, notes), priority (low/normal/urgent), department, date needed.
   - [ ] Budget verification against department allocations.
-  - [ ] Multi-level approval hierarchy (Department Manager -> Procurement -> Finance).
+  - [x] Multi-level approval hierarchy via the Dynamic Approvals Engine (`purchase_requisition` workflow type): submit → approve/reject → convert to PO. Web list + detail pages, mobile screen, CSV export.
 - [ ] **Request for Quotation (RFQ)**:
   - [ ] Send RFQs to multiple vendors simultaneously via email.
   - [x] Side-by-side vendor quotation comparison matrix for bid selection (Compare on alternative requests; best price per product, cheapest and earliest offer, Choose).
@@ -344,9 +344,9 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] **3-Way Matching Engine**: Validates quantities and prices across `PO` == `GRN` == `Vendor Bill`. Create bill on a confirmed order bills goods as received (as ordered without Inventory) and services as ordered; posting checks each line's price against the order and its quantity against what arrived and other bills; a bill that differs is posted only when the differences are accepted (listed on the bill, Differences tab).
   - [x] Vendor bills in Invoicing (web + mobile): bill reference (never twice per vendor), VAT or turnover tax per line, tax withheld, BILL numbering, payments to vendors (BPAY) by transfer, cheque, CPO or mobile money, payable and overdue totals, CSV export.
   - [ ] Price variance tolerance flags and invoice approval workflows.
-- [ ] **Landed Cost Distribution**:
-  - [ ] Add shipping freight, customs duties, and insurance to purchase receipts.
-  - [ ] Pro-rata landed cost allocation by item value, weight, or volume to update real inventory cost.
+- [~] **Landed Cost Distribution**:
+  - [x] Add shipping freight, customs duties, insurance and other costs to purchase receipts (landed cost document with cost lines and linked receipts).
+  - [~] Pro-rata landed cost allocation by item value, weight, volume, quantity or equal split to update real inventory cost. Done: the allocation and the new costs (web and mobile). Not yet: the landed cost in the ledger (inventory and stock accounts) under perpetual valuation.
 - [ ] **Import Purchases (foreign vendors)**:
   - [ ] Local or import purchase per order: foreign vendor, order currency (USD, EUR, CNY …) with the rate used, Incoterms (EXW, FOB, CFR, CIF, DAP), port of loading, port of discharge (Djibouti, Berbera) and final destination (Modjo, Kality, Semera dry port or the warehouse).
   - [ ] Proforma invoice from the vendor (number, date, validity, file) on the order, used for the forex request and the LC.
@@ -359,8 +359,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Vendor bill in the order currency matched to the order and receipts, settled against the LC or advance payments.
   - [ ] Reports: import pipeline by stage, forex and LC status, duties paid per period, landed cost analysis per product and shipment, import versus local purchase cost.
   - [ ] Mobile: shipment milestones and photos of documents and containers from the port or dry port.
-- [ ] **Debit Notes & Purchase Returns**:
-  - [ ] RMA and return workflows with auto-generation of Debit Notes against vendor credit.
+- [~] **Debit Notes & Purchase Returns**:
+  - [x] Vendor credit notes and debit notes from a posted vendor bill, on web and mobile. A posted credit note settles what is still open on its bill (later payments keep it), is booked the other way round in the ledger, and cancelling it opens the bill again; a bill with posted credit notes is not cancelled.
+  - [x] Purchase returns list page (web + mobile) showing `return_out` inventory transfers, with state filters, search, and export.
+  - [ ] Full RMA workflow with return reasons, inspection and auto-generation of debit notes against vendor credit.
 - [ ] **Purchasing Reports**:
   - [ ] Purchase order status summary (Draft, Sent, Confirmed, Received, Billed, Closed).
   - [ ] Vendor spend analysis by period, category, and vendor.
@@ -370,7 +372,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **Odoo-Parity & In-Context Additions**:
   - [x] RFQs from replenishment rules: select the products to buy on the Replenishment page and get one request per preferred vendor.
   - [x] RFQs from make-to-order sales: confirming an MTO sale auto-creates an RFQ to the route's vendor, else the product's preferred vendor (or adds a line to an existing draft for the same vendor/company/branch); linked to the sale line and the MTO receipt; cancelling the sale cancels draft RFQ lines; idempotent (unique index); products with no vendor trigger a notification.
-  - [~] Consignment → vendor bill: consuming consignment stock auto-creates/extends a draft vendor bill per owner/company/branch at the consignment cost, taxed like other purchases from that vendor (VAT when VAT-registered, else TOT); never bills the same consumption twice; reversal removes the line if the bill is draft, notes a credit note if posted; "Consignment To Bill" page lists unbilled consumptions. Not yet: the consignment To bill list on the mobile app.
+  - [x] Consignment → vendor bill: consuming consignment stock auto-creates/extends a draft vendor bill per owner/company/branch at the consignment cost, taxed like other purchases from that vendor (VAT when VAT-registered, else TOT); never bills the same consumption twice; reversal removes the line if the bill is draft, notes a credit note if posted; "Consignment To Bill" page lists unbilled consumptions (web + mobile).
   - [x] Alternative RFQs and comparison (web + mobile): Create alternative copies the products to another vendor's request, Compare shows price after discount, subtotal and date per product with the best price, missing products, the cheapest complete and earliest offer marked; Choose confirms one and cancels the others with the reason; Unlink.
   - [ ] Purchase agreements: blanket orders and calls for tender.
   - [ ] Vendor portal: vendors confirm POs, update delivery dates and upload invoices.
