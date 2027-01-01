@@ -24,6 +24,7 @@ import { cents, fromCents, type EntryLine } from '../accounting/accounting.rules
 import type { DefaultAccountKey } from '../accounting/chart-template';
 
 export type StockAccounts = Pick<Record<DefaultAccountKey, string>, 'stock_valuation' | 'stock_input' | 'cogs' | 'stock_adjustment' | 'price_difference' | 'wip'>;
+export type TransitAccounts = Pick<Record<DefaultAccountKey, string>, 'stock_valuation' | 'goods_in_transit'>;
 export type Counterpart = 'stock_input' | 'cogs' | 'stock_adjustment' | 'wip';
 
 /** Location usages that hold stock; every other usage (supplier, customer, inventory, scrap, production, view) is outside it. */
@@ -101,4 +102,39 @@ export function openingLines(value: number | string, inventoryAccount: string, c
 export function valuationCheck(ledgerBalance: number | string, stockValue: number | string) {
   const difference = cents(ledgerBalance) - cents(stockValue);
   return { ledger: fromCents(cents(ledgerBalance)), stock: fromCents(cents(stockValue)), difference: fromCents(difference), matches: difference === 0 };
+}
+
+/**
+ * Goods in transit: when stock goes into a transit location, its value leaves the main inventory
+ * account and sits in Goods in transit until it comes out again.
+ *   Into transit:   Dr Goods in transit,  Cr Inventory
+ *   Out of transit: Dr Inventory,         Cr Goods in transit
+ * `value` is the cost of the goods being transferred (positive = goods shipped out).
+ */
+export function transitLines(value: number | string, direction: 'ship' | 'receive', a: TransitAccounts, label: string): EntryLine[] {
+  const v = cents(value);
+  if (v === 0) return [];
+  if (direction === 'ship') {
+    return [line(a.goods_in_transit, Math.abs(v), label, null), line(a.stock_valuation, -Math.abs(v), label, null)];
+  }
+  return [line(a.stock_valuation, Math.abs(v), label, null), line(a.goods_in_transit, -Math.abs(v), label, null)];
+}
+
+export interface TransitMoveForPosting {
+  from_usage: string | null;
+  to_usage: string | null;
+}
+
+/**
+ * Any move into a transit location moves its value to Goods in transit, and any move out of one
+ * moves it back, whatever the other side is (another warehouse, a vendor shipping an import, a
+ * customer). Together with the usual valuation entry, Goods in transit always equals the value
+ * of the stock sitting in transit locations.
+ */
+export function transitDirection(m: TransitMoveForPosting): 'ship' | 'receive' | null {
+  const into = m.to_usage === 'transit';
+  const outOf = m.from_usage === 'transit';
+  if (into && !outOf) return 'ship';
+  if (outOf && !into) return 'receive';
+  return null;
 }

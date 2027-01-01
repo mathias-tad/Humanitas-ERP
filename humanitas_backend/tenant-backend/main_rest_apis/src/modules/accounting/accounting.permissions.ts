@@ -66,6 +66,10 @@ export const ACCOUNTING_PERMISSIONS = {
   edit_ocr: 'edit_ocr_scans',
   /** Delete pending/failed OCR scans. */
   delete_ocr: 'delete_ocr_scans',
+  /** Configure fleet journal bridge mappings (cost_type → accounts). */
+  manage_fleet_bridge: 'manage_fleet_bridge',
+  /** Upload, view and remove attachments on journal entries. */
+  manage_entry_attachments: 'manage_entry_attachments',
 } as const;
 
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
@@ -73,7 +77,7 @@ const P = ACCOUNTING_PERMISSIONS;
 
 export const ALL_ACCOUNTING_PERMISSIONS: string[] = values(P);
 /** Locking periods, changing the setup and deleting drafts stay with administrators. */
-export const ACCOUNTING_ADMIN_ONLY_PERMISSIONS: string[] = [P.settings, P.delete_entries, P.manage_accounts, P.cancel_cash, P.manage_fiscal_periods, P.view_audit_log, P.run_fx_revaluation, P.manage_payroll_bridge, P.manage_ifrs];
+export const ACCOUNTING_ADMIN_ONLY_PERMISSIONS: string[] = [P.settings, P.delete_entries, P.manage_accounts, P.cancel_cash, P.manage_fiscal_periods, P.view_audit_log, P.run_fx_revaluation, P.manage_payroll_bridge, P.manage_fleet_bridge, P.manage_ifrs];
 export const ACCOUNTING_MANAGER_PERMISSIONS: string[] = ALL_ACCOUNTING_PERMISSIONS.filter((p) => !ACCOUNTING_ADMIN_ONLY_PERMISSIONS.includes(p));
 /** Employees get nothing in Accounting by default. */
 export const ACCOUNTING_EMPLOYEE_PERMISSIONS: string[] = [];

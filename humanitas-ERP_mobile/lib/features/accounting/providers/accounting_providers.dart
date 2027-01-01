@@ -139,3 +139,15 @@ final exciseReturnProvider = FutureProvider.autoDispose.family<ExciseView, ({Str
 final profitTaxReturnProvider = FutureProvider.autoDispose.family<ProfitTaxView, ({String from, String to})>(
   (ref, p) => ref.watch(taxDeclarationsRepositoryProvider).profitTax(p.from, p.to),
 );
+
+final payrollMappingsProvider = FutureProvider.autoDispose<List<PayrollMapping>>((ref) {
+  return ref.watch(accountingRepositoryProvider).listPayrollMappings();
+});
+
+final fleetMappingsProvider = FutureProvider.autoDispose<List<FleetMapping>>((ref) {
+  return ref.watch(accountingRepositoryProvider).listFleetMappings();
+});
+
+final entryAttachmentsProvider = FutureProvider.autoDispose.family<List<EntryAttachment>, String>((ref, entryId) {
+  return ref.watch(accountingRepositoryProvider).listEntryAttachments(entryId);
+});

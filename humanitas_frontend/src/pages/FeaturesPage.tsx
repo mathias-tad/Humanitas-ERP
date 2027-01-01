@@ -130,7 +130,10 @@ export default function FeaturesPage() {
                 "TOT return, excise return and annual profit tax return with tax-to-book reconciliation, alongside VAT and withholding",
                 "Bank reconciliation rules for automatic matching; OFX and CAMT.053 statement import alongside CSV",
                 "Fixed asset revaluations, units-of-production depreciation and maintenance logs with cost tracking",
-                "AI OCR for vendor bills: upload scanned invoices, extract vendor, amounts and line items, review and confirm into draft entries"
+                "AI OCR for vendor bills: upload scanned invoices, extract vendor, amounts and line items, review and confirm into draft entries",
+                "Payroll pay runs are booked at month end from the chart's payroll accounts or your own mappings; POS sales reach the books once through their invoices; fleet costs are booked for the cost types you map",
+                "Goods in transit: stock in transit locations is valued on its own Inventory in Transit account until it arrives",
+                "Journal entry attachments: attach receipts, contracts or bank advice to a draft entry; files are kept privately and checked for what they really are"
             ]
         },
         {

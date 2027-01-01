@@ -972,6 +972,106 @@ export function useDeletePayrollMapping() {
   });
 }
 
+// ── Fleet Bridge ───────────────────────────────────────────────────────────────────────
+
+export interface FleetMapping {
+  id: string; cost_type: string; debit_account_id: string | null; credit_account_id: string | null;
+  is_active: boolean; company_id: string | null;
+}
+
+export function useFleetMappings(params: { active?: string } = {}) {
+  return useQuery({
+    queryKey: ['accounting', 'fleet-bridge', ...scopeKey(), params],
+    queryFn: () => api.get<FleetMapping[]>(`/accounting/fleet-bridge${toQueryString(params)}`),
+  });
+}
+
+export function useCreateFleetMapping() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (body: {
+      cost_type: string; debit_account_id?: string; credit_account_id?: string;
+    }) => api.post<FleetMapping>('/accounting/fleet-bridge', body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateFleetMapping() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: ({ id, body }: {
+      id: string;
+      body: Partial<{
+        cost_type: string; debit_account_id: string | null; credit_account_id: string | null; is_active: boolean;
+      }>;
+    }) => api.patch<FleetMapping>(`/accounting/fleet-bridge/${id}`, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteFleetMapping() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<{ deleted: boolean }>(`/accounting/fleet-bridge/${id}`),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Entry Attachments ──────────────────────────────────────────────────────────────────
+
+export interface EntryAttachment {
+  id: string; entry_id: string; file_name: string;
+  file_size: number; mime_type: string; created_at: string; uploaded_by_name?: string | null;
+}
+
+export function useEntryAttachments(entryId: string | undefined) {
+  return useQuery({
+    queryKey: ['accounting', 'entry-attachments', entryId ?? ''],
+    queryFn: () => api.get<EntryAttachment[]>(`/accounting/entries/${entryId}/attachments`),
+    enabled: !!entryId,
+  });
+}
+
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+/** Uploads a supporting document to a journal entry (multipart; the server checks what the file really is). */
+export function useAddEntryAttachment() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: async ({ entryId, file }: { entryId: string; file: File }) => {
+      if (file.size > MAX_ATTACHMENT_BYTES) throw new Error(`${file.name} is larger than 5 MB`);
+      const form = new FormData();
+      form.append('file', file);
+      const headers = { ...getAuthHeaders() } as Record<string, string>;
+      delete headers['Content-Type'];
+      const res = await fetch(`${API_BASE_URL}/accounting/entries/${entryId}/attachments`, { method: 'POST', credentials: 'include', headers, body: form });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Upload failed (${res.status})`);
+      return (await res.json()) as EntryAttachment;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+/** Downloads an attachment through the API (the files are never served publicly). */
+export async function downloadEntryAttachment(a: Pick<EntryAttachment, 'id' | 'file_name'>): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/accounting/attachments/${a.id}/file`, { headers: getAuthHeaders(), credentials: 'include' });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Download failed (${res.status})`);
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = a.file_name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function useRemoveEntryAttachment() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<{ deleted: boolean }>(`/accounting/attachments/${id}`),
+    onSuccess: invalidate,
+  });
+}
+
 // ── Financial Reports (Python calculation service) ──────────────────────────────────────
 
 export function useEbitdaReport(params: { date_from: string; date_to: string; depreciation_account_codes?: string }, enabled = true) {

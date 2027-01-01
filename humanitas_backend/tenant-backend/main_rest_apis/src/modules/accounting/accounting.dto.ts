@@ -1022,3 +1022,26 @@ export class NotesQueryDto {
   @IsOptional() @IsDateString() period_from?: string;
   @IsOptional() @IsDateString() period_to?: string;
 }
+
+// ── Fleet bridge mappings ───────────────────────────────────────────────
+
+export class FleetMappingsQueryDto {
+  @IsOptional() @IsIn(['true', 'false', 'all']) active?: string;
+}
+
+export class CreateFleetMappingDto {
+  @IsString() @MaxLength(60) cost_type!: string;
+  @IsString() @MaxLength(200) cost_label!: string;
+  @IsUUID() debit_account_id!: string;
+  @IsUUID() credit_account_id!: string;
+  @IsOptional() @IsString() @MaxLength(10) journal_code?: string;
+}
+
+export class UpdateFleetMappingDto {
+  @IsOptional() @IsString() @MaxLength(200) cost_label?: string;
+  @IsOptional() @IsUUID() debit_account_id?: string;
+  @IsOptional() @IsUUID() credit_account_id?: string;
+  @IsOptional() @IsString() @MaxLength(10) journal_code?: string;
+  @IsOptional() @IsBoolean() is_active?: boolean;
+}
+

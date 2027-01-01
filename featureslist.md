@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 57 | 1 | 98% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 153 | 89 | 64 | 58% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 70 | 36 | 66% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 101 | 70 | 31 | 69% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1637** | **1119** | **518** | **68%** |
+| **TOTAL** | **1632** | **1119** | **513** | **69%** |
 
 ---
 
@@ -692,18 +692,18 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **General Ledger & Journal Entries**:
   - [x] Double-entry bookkeeping enforcing Balanced Debits = Credits for every transaction.
   - [x] Manual General Journal entries with multi-line splits and references: live balance check, post, reverse, and draft delete (web + mobile).
-  - [ ] Attachment uploads on journal entries.
+  - [~] Attachment uploads on journal entries. Done: attach receipts, contracts or bank advice (PDF, pictures, Office, CSV; up to 5 MB) to a draft entry on web and mobile; files are checked, kept privately and downloaded only with the accounting view permission; a posted entry keeps its documents. Not yet: opening an attachment from the mobile app.
   - [x] Recurring Journal Entries (e.g. monthly depreciation, prepaid rent amortization).
   - [ ] Automated sub-ledger journal generation triggered by:
     - [x] Sales Invoices (Debit AR, Credit Sales Revenue, Credit Tax Payable)
     - [x] Delivery Notes / COGS (Debit Cost of Goods Sold, Credit Inventory Asset), with perpetual inventory valuation on
     - [x] Vendor Bills (Debit Expense / Asset, Debit Tax Input, Credit AP)
-    - [ ] POS Daily Z-Reports (Debit Cash / Bank / Payment Clearing, Credit POS Revenue)
-    - [ ] Payroll Pay Runs (Debit Salary Expense, Credit Bank, Credit Tax / Pension Payable)
+    - [~] POS Daily Z-Reports (Debit Cash / Bank / Payment Clearing, Credit POS Revenue). Done: every POS sale reaches the books once, through its invoice and payments; a POS order that is never invoiced is posted on its own (cash, bank, mobile money or receivable; VAT, TOT and excise apart). Not yet: one summary entry per day.
+    - [~] Payroll Pay Runs (Debit Salary Expense, Credit Bank, Credit Tax / Pension Payable). Done: each completed pay run is booked on the last day of its month (gross salary and employer pension as expense; net pay, income tax and pension as payables), from the chart's payroll accounts or your own mappings, on web and mobile. Not yet: paying salaries from the bank.
     - [ ] Fixed Asset Depreciation (Debit Depreciation Expense, Credit Accumulated Depreciation)
     - [x] Inventory valuation moves: receipts and returns to vendors (against Goods received not yet billed), returns from customers, stocktake and manual adjustments and scrap (Inventory adjustments and scrap), standard-cost purchase price differences; opening stock entry and a check of the inventory account against the stock value
-    - [ ] Goods in transit on their own account (Inventory in Transit) and landed-cost variances
-    - [ ] Fleet costs and rentals: fuel, charging, maintenance and fines (Vehicle Expense per vehicle as an analytic account), rental invoices and deposits (Rental Revenue, Customer Deposits)
+    - [~] Goods in transit on their own account (Inventory in Transit) and landed-cost variances. Done: stock in transit locations is valued on Goods in transit (1220). Not yet: landed-cost variances.
+    - [~] Fleet costs and rentals: fuel, charging, maintenance and fines (Vehicle Expense per vehicle as an analytic account), rental invoices and deposits (Rental Revenue, Customer Deposits). Done: fleet costs, fuel and service logs are booked for the cost types you map to accounts (others are left to their vendor bills or expense claims). Not yet: a per-vehicle analytic account and rentals.
     - [ ] Agriculture: input and feed consumption per field, herd or flock (Work in Progress / Biological Assets), harvests and milk to stock, biological-asset fair-value changes (IAS 41)
     - [x] Expenses, purchase receipts, manufacturing orders (WIP, overhead absorption) and every future module through the same bridge rule (Part B)
 - [x] **Ledger core and the Invoicing bridge** (server and API; the web and app screens come next):

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:humanitas_erp_mobile/core/constants/app_colors.dart';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -874,10 +875,153 @@ class _JournalEntryDetailScreenState extends ConsumerState<JournalEntryDetailScr
                     OutlinedButton.icon(onPressed: _busy ? null : _reverse, icon: const Icon(Icons.undo), label: const Text('Reverse')),
                 ],
               ),
+              const SizedBox(height: 20),
+              _EntryAttachmentsSection(
+                entryId: widget.id,
+                canManage: auth.hasPermission('manage_entry_attachments'),
+                isDraft: d.row.state == 'draft',
+              ),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+class _EntryAttachmentsSection extends ConsumerStatefulWidget {
+  final String entryId;
+  final bool canManage;
+  /// Documents are attached while the entry is a draft; a posted entry keeps the ones it has.
+  final bool isDraft;
+  const _EntryAttachmentsSection({required this.entryId, required this.canManage, required this.isDraft});
+
+  @override
+  ConsumerState<_EntryAttachmentsSection> createState() => _EntryAttachmentsSectionState();
+}
+
+class _EntryAttachmentsSectionState extends ConsumerState<_EntryAttachmentsSection> {
+  bool _busy = false;
+
+  String _formatSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  Future<void> _add() async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'docx', 'xlsx', 'pptx', 'doc', 'xls', 'csv', 'txt'],
+      withData: true,
+    );
+    final file = picked?.files.single;
+    final bytes = file?.bytes;
+    if (file == null || bytes == null || !mounted) return;
+    if (bytes.length > 5 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${file.name} is larger than 5 MB'), backgroundColor: AppColors.error));
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      await ref.read(accountingRepositoryProvider).addEntryAttachment(widget.entryId, bytes, file.name);
+      if (!mounted) return;
+      ref.invalidate(entryAttachmentsProvider(widget.entryId));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${file.name} attached')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _remove(EntryAttachment att) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove attachment?'),
+        content: Text('Remove "${att.fileName}"?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await ref.read(accountingRepositoryProvider).removeEntryAttachment(att.id);
+      if (!mounted) return;
+      ref.invalidate(entryAttachmentsProvider(widget.entryId));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Attachment removed')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final attachments = ref.watch(entryAttachmentsProvider(widget.entryId));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.attach_file, size: 18, color: Colors.grey),
+            const SizedBox(width: 6),
+            const Text('Attachments', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+            const Spacer(),
+            if (widget.canManage && widget.isDraft)
+              IconButton(
+                icon: const Icon(Icons.attach_file, size: 20),
+                tooltip: 'Attach a file',
+                onPressed: _busy ? null : _add,
+              ),
+          ],
+        ),
+        if (_busy) const LinearProgressIndicator(),
+        attachments.when(
+          loading: () => const Padding(padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+          error: (e, _) => Text(e.toString(), style: const TextStyle(color: AppColors.error, fontSize: 12)),
+          data: (items) {
+            if (items.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('No attachments.', style: TextStyle(color: Colors.grey, fontSize: 13)),
+              );
+            }
+            return Column(
+              children: [
+                for (final att in items)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.description_outlined, size: 20),
+                    title: Text(att.fileName, style: const TextStyle(fontSize: 13)),
+                    subtitle: Text(_formatSize(att.fileSize), style: const TextStyle(fontSize: 11)),
+                    trailing: widget.canManage && widget.isDraft
+                        ? IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            tooltip: 'Remove attachment',
+                            onPressed: _busy ? null : () => _remove(att),
+                          )
+                        : null,
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }

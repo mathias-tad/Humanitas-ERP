@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, Query, Request, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, Query, Request, Res, UseGuards } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ModuleSubscriptionGuard, RequireModule } from '../auth/guards/module-subscription.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
@@ -9,13 +10,14 @@ import { ACCOUNTING_PERMISSIONS as P } from './accounting.permissions';
 import { AccountingService } from './accounting.service';
 import { AccountingReportsService } from './accounting-reports.service';
 import {
-  AuditLogQueryDto, CloseFiscalPeriodDto, ConsolidatedQueryDto, CreateAccountDto, CreateEntryDto, CreateFiscalPeriodDto,
+  AuditLogQueryDto, CloseFiscalPeriodDto, ConsolidatedQueryDto, CreateAccountDto, CreateEntryDto,
+  CreateFiscalPeriodDto, CreateFleetMappingDto,
   CreateJournalDto, CreatePaymentTermDto, CreatePayrollMappingDto, CreateRecurringEntryDto, EbitdaQueryDto,
-  EliminationsQueryDto, FinancialReportQueryDto, FxRevaluationDto, FxRevaluationsQueryDto,
+  EliminationsQueryDto, FinancialReportQueryDto, FleetMappingsQueryDto, FxRevaluationDto, FxRevaluationsQueryDto,
   ListAccountsQueryDto, ListEntriesQueryDto, ListFiscalPeriodsQueryDto, ListRecurringQueryDto,
   PartnerBalancesQueryDto, PaymentTermsQueryDto, PayrollMappingsQueryDto, ReportRangeQueryDto, ProfitLossQueryDto, BalanceSheetQueryDto,
   ReverseEntryDto, SettingsQueryDto, SetupAccountingDto, UpdateAccountDto, UpdateDefaultsDto, UpdateEntryDto,
-  UpdateJournalDto, UpdatePaymentTermDto, UpdatePayrollMappingDto, UpdateRecurringEntryDto, UpdateSettingsDto,
+  UpdateFleetMappingDto, UpdateJournalDto, UpdatePaymentTermDto, UpdatePayrollMappingDto, UpdateRecurringEntryDto, UpdateSettingsDto,
 } from './accounting.dto';
 import { AccountingReportClient } from './accounting-report.client';
 
@@ -384,5 +386,66 @@ export class AccountingController {
   financialEliminations(@Request() req: AuthenticatedRequest, @Query() q: EliminationsQueryDto) {
     const s = this.reportScope(req);
     return this.reportClient.intercompanyEliminations(s.tenantId, q.date_from ?? null, q.date_to, s.company_ids);
+  }
+
+  // Fleet bridge mappings
+  @Get('fleet-bridge')
+  @RequirePermissions(P.manage_fleet_bridge)
+  fleetMappings(@Request() req: AuthenticatedRequest, @Query() q: FleetMappingsQueryDto) {
+    return this.accounting.listFleetMappings(catalogContext(req), q);
+  }
+
+  @Post('fleet-bridge')
+  @RequirePermissions(P.manage_fleet_bridge)
+  createFleetMapping(@Request() req: AuthenticatedRequest, @Body() dto: CreateFleetMappingDto) {
+    return this.accounting.createFleetMapping(catalogContext(req), dto);
+  }
+
+  @Patch('fleet-bridge/:id')
+  @RequirePermissions(P.manage_fleet_bridge)
+  updateFleetMapping(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateFleetMappingDto) {
+    return this.accounting.updateFleetMapping(catalogContext(req), id, dto);
+  }
+
+  @Delete('fleet-bridge/:id')
+  @RequirePermissions(P.manage_fleet_bridge)
+  deleteFleetMapping(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.accounting.deleteFleetMapping(catalogContext(req), id);
+  }
+
+  // Journal entry attachments
+  @Get('entries/:entryId/attachments')
+  @RequirePermissions(P.view)
+  listAttachments(@Request() req: AuthenticatedRequest, @Param('entryId', ParseUUIDPipe) entryId: string) {
+    return this.accounting.listEntryAttachments(catalogContext(req), entryId);
+  }
+
+  @Post('entries/:entryId/attachments')
+  @RequirePermissions(P.manage_entry_attachments)
+  /** multipart/form-data: file (PDF, picture, Office, CSV or text; up to 5 MB). */
+  async addAttachment(@Request() req: AuthenticatedRequest, @Param('entryId', ParseUUIDPipe) entryId: string) {
+    type Part = { toBuffer(): Promise<Buffer>; filename?: string; file?: { truncated?: boolean } };
+    const part = (await (req as unknown as { file?: () => Promise<Part | undefined> }).file?.()) ?? null;
+    const data = part ? await part.toBuffer() : null;
+    if (part?.file?.truncated) throw new BadRequestException('The file is larger than 5 MB');
+    return this.accounting.addEntryAttachment(catalogContext(req), entryId, data ? { data, filename: part?.filename } : null);
+  }
+
+  @Get('attachments/:id/file')
+  @RequirePermissions(P.view)
+  async attachmentFile(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Res() reply: FastifyReply) {
+    const f = await this.accounting.entryAttachmentFile(catalogContext(req), id);
+    reply.header('Content-Type', f.mime);
+    const ascii = f.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+    reply.header('Content-Disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.name)}`);
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Cache-Control', 'private, no-store');
+    return reply.send(f.data);
+  }
+
+  @Delete('attachments/:id')
+  @RequirePermissions(P.manage_entry_attachments)
+  removeAttachment(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.accounting.removeEntryAttachment(catalogContext(req), id);
   }
 }

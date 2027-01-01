@@ -13,7 +13,8 @@ import { LedgerService, booksCondition, type AccountingSettingsRow } from '../ac
 import type { EntryLine } from '../accounting/accounting.rules';
 import { ValuationClient, type ValuationMove } from '../inventory/valuation-client';
 import {
-  STOCK_USAGES, counterpartOf, isValuedMove, moveLines, openingLines, priceDifferenceLines, valuationCheck, type StockAccounts,
+  STOCK_USAGES, counterpartOf, isValuedMove, moveLines, openingLines, priceDifferenceLines, valuationCheck,
+  transitLines, transitDirection, type StockAccounts, type TransitAccounts,
 } from './stock-account.rules';
 
 type Row = Record<string, any>;
@@ -25,7 +26,7 @@ const isStock = (usage: unknown) => (STOCK_USAGES as readonly string[]).includes
 const STOCK = `(${STOCK_USAGES.map((u) => `'${u}'`).join(', ')})`;
 
 interface Source {
-  model: 'stock_move' | 'stock_price_difference';
+  model: 'stock_move' | 'stock_price_difference' | 'stock_transit';
   label: string;
   /** id, name, date, version (NULL = must not be in the ledger), company_id, branch_id, partner_id + what lines() needs. */
   sql: string;
@@ -70,7 +71,10 @@ const SOURCES: Source[] = [
   },
 ];
 
-export const STOCK_ACCOUNT_SOURCES = SOURCES.map((s) => ({ model: s.model, label: s.label }));
+export const STOCK_ACCOUNT_SOURCES = [
+  ...SOURCES.map((s) => ({ model: s.model, label: s.label })),
+  { model: 'stock_transit' as const, label: 'Goods in transit' },
+];
 
 export interface StockSyncResult {
   posted: number;
@@ -284,7 +288,109 @@ export class StockAccountService {
         }
       }
     }
+
+    // Goods in transit: internal↔transit moves posted to the goods_in_transit account.
+    await this.syncTransit(conn, minStart, settingsFor, opts, result);
+
     return result;
+  }
+
+  private async syncTransit(
+    conn: HookConnection, minStart: string,
+    settingsFor: (companyId: string | null) => Promise<AccountingSettingsRow | null>,
+    opts: { auto: boolean; dryRun?: boolean; userId?: string | null },
+    result: StockSyncResult,
+  ): Promise<void> {
+    const transitAccountsCache = new Map<string, TransitAccounts | Error>();
+    const transitAccountsFor = async (companyId: string | null) => {
+      const k = companyId ?? '';
+      if (!transitAccountsCache.has(k)) {
+        try {
+          const all = await this.ledger.defaults(conn, companyId);
+          if (!all.goods_in_transit) throw new Error('goods_in_transit default account not configured');
+          transitAccountsCache.set(k, { stock_valuation: all.stock_valuation, goods_in_transit: all.goods_in_transit });
+        } catch (e) { transitAccountsCache.set(k, e as Error); }
+      }
+      return transitAccountsCache.get(k)!;
+    };
+
+    const transitSql = `SELECT m.id, COALESCE(t.name, m.reference, 'Transfer') AS name,
+                                ${LOCAL_DAY('m.done_at')}::text AS date,
+                                CASE WHEN round(m.unit_cost * m.quantity, 2) <> 0
+                                     THEN 'v1|' || round(m.unit_cost * m.quantity, 2)::text END AS version,
+                                m.company_id, m.branch_id, fl.usage AS from_usage, tl.usage AS to_usage,
+                                round(m.unit_cost * m.quantity, 2) AS value,
+                                COALESCE(p.name, '') AS product_name
+                           FROM inventory_moves m
+                           LEFT JOIN inventory_transfers t ON t.id = m.transfer_id
+                           LEFT JOIN inventory_locations fl ON fl.id = m.from_location_id
+                           LEFT JOIN inventory_locations tl ON tl.id = m.to_location_id
+                           LEFT JOIN products p ON p.id = m.product_id
+                          WHERE m.state = 'done'
+                            AND (fl.usage = 'transit') IS DISTINCT FROM (tl.usage = 'transit')
+                            AND (fl.usage = 'transit' OR tl.usage = 'transit')`;
+    const model = 'stock_transit' as const;
+    const live = `SELECT id, source_id, source_version FROM journal_entries
+                   WHERE source_model = '${model}' AND state = 'posted'
+                     AND reversed_entry_id IS NULL AND reversed_by_id IS NULL`;
+    const toReverse: Row[] = await conn.query(
+      `WITH d AS (${transitSql}), l AS (${live})
+       SELECT l.id, d.name, d.company_id FROM l LEFT JOIN d ON d.id = l.source_id
+        WHERE d.id IS NULL OR d.version IS DISTINCT FROM l.source_version`,
+    );
+    const toPost: Row[] = await conn.query(
+      `WITH d AS (${transitSql}), l AS (${live})
+       SELECT d.* FROM d
+        WHERE d.version IS NOT NULL AND d.date::date >= $1::date
+          AND NOT EXISTS (SELECT 1 FROM l WHERE l.source_id = d.id AND l.source_version = d.version)
+        ORDER BY d.date, d.name`,
+      [minStart],
+    );
+    const due: Row[] = [];
+    for (const row of toPost) {
+      const s = await settingsFor(row.company_id ?? null);
+      const since = perpetualSince(s);
+      if (!since || day(row.date)! < since) continue;
+      if (opts.auto && !s!.auto_post) continue;
+      due.push(row);
+    }
+    const reverseDue: Row[] = [];
+    for (const row of toReverse) {
+      const s = await settingsFor(row.company_id ?? null);
+      if (opts.auto && s && !s.auto_post) continue;
+      reverseDue.push(row);
+    }
+    result.pending[model] = { to_post: due.length, to_reverse: reverseDue.length };
+    if (opts.dryRun) return;
+
+    for (const r of reverseDue) {
+      try {
+        await conn.transaction((m) => this.ledger.reverse(m, r.id, today(), 'transit move changed', opts.userId ?? null));
+        result.reversed += 1;
+      } catch (e: unknown) {
+        result.problems.push({ model, id: r.id, name: r.name ?? null, problem: errorMessage(e) });
+      }
+    }
+    for (const row of due) {
+      try {
+        const accounts = await transitAccountsFor(row.company_id ?? null);
+        if (accounts instanceof Error) throw accounts;
+        const dir = transitDirection(row as any);
+        if (!dir) continue;
+        const label = `${row.name} ${row.product_name ?? ''}`.trim();
+        const lines = transitLines(row.value, dir, accounts, label);
+        if (!lines.length) continue;
+        await conn.transaction((m) => this.ledger.record(m, {
+          journalCode: 'STJ', date: day(row.date)!, ref: row.name, partnerId: null,
+          companyId: row.company_id ?? null, branchId: row.branch_id ?? null,
+          lines, source: { model, id: row.id, version: row.version }, userId: opts.userId ?? null,
+        }));
+        result.posted += 1;
+      } catch (e: any) {
+        if (e?.code === '23505') continue;
+        result.problems.push({ model, id: row.id, name: row.name ?? null, problem: errorMessage(e) });
+      }
+    }
   }
 
   /**

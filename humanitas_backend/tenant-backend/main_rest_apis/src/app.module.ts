@@ -85,6 +85,9 @@ import { VoipModule } from './modules/voip/voip.module';
 import { ManufacturingModule } from './modules/manufacturing/manufacturing.module';
 import { MrpAccountModule } from './modules/mrp-account/mrp-account.module';
 import { MrpPurchaseModule } from './modules/mrp-purchase/mrp-purchase.module';
+import { PayrollAccountModule } from './modules/payroll-account/payroll-account.module';
+import { PosAccountModule } from './modules/pos-account/pos-account.module';
+import { FleetAccountModule } from './modules/fleet-account/fleet-account.module';
 import { ModuleSubscriptionGuard } from './modules/auth/guards/module-subscription.guard';
 import * as dns from 'dns';
 
@@ -257,6 +260,12 @@ dns.setDefaultResultOrder('ipv4first');
     MrpAccountModule,
     // Manufacturing <-> Purchasing bridge: MO confirmation checks material availability (featureslist §28)
     MrpPurchaseModule,
+    // Payroll <-> Accounting bridge: completed payroll runs posted to the ledger (featureslist §6)
+    PayrollAccountModule,
+    // POS <-> Accounting bridge: POS orders posted directly, without double revenue (featureslist §6)
+    PosAccountModule,
+    // Fleet <-> Accounting bridge: fleet costs, fuel and service posted to the ledger (featureslist §6)
+    FleetAccountModule,
   ],
   providers: [
     // Activate ThrottlerGuard globally — every route gets rate limiting automatically.

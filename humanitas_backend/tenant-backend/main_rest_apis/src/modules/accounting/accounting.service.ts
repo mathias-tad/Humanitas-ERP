@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
+import { sniffFile } from '../products/product-structure';
+import { getUploadsDir, randomUploadName } from '../messaging/upload-utils';
+import { BadRequestException, ConflictException, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DatabaseService } from '../database/database.service';
 import type { CatalogContext } from '../../common/records/record-context';
@@ -10,11 +14,12 @@ import { ACCOUNT_TYPE_LABELS, advanceDate, entryProblem, firstOfNextMonth, norma
 import { DEFAULT_ACCOUNT_KEYS, DEFAULT_ACCOUNT_KEY_LIST, ET_CHART, ET_JOURNALS, type DefaultAccountKey } from './chart-template';
 import { LedgerService, booksCondition } from './ledger.service';
 import type {
-  AuditLogQueryDto, CloseFiscalPeriodDto, CreateAccountDto, CreateEntryDto, CreateJournalDto, CreateFiscalPeriodDto,
-  CreatePaymentTermDto, CreatePayrollMappingDto, CreateRecurringEntryDto, FxRevaluationDto, FxRevaluationsQueryDto,
+  AuditLogQueryDto, CloseFiscalPeriodDto, CreateAccountDto, CreateEntryDto, CreateFleetMappingDto,
+  CreateJournalDto, CreateFiscalPeriodDto,
+  CreatePaymentTermDto, CreatePayrollMappingDto, CreateRecurringEntryDto, FleetMappingsQueryDto, FxRevaluationDto, FxRevaluationsQueryDto,
   ListAccountsQueryDto, ListEntriesQueryDto, ListFiscalPeriodsQueryDto, ListRecurringQueryDto,
   PaymentTermsQueryDto, PayrollMappingsQueryDto,
-  ReverseEntryDto, SetupAccountingDto, UpdateAccountDto, UpdateDefaultsDto, UpdateEntryDto, UpdateJournalDto,
+  ReverseEntryDto, SetupAccountingDto, UpdateAccountDto, UpdateDefaultsDto, UpdateEntryDto, UpdateFleetMappingDto, UpdateJournalDto,
   UpdatePaymentTermDto, UpdatePayrollMappingDto, UpdateRecurringEntryDto, UpdateSettingsDto,
 } from './accounting.dto';
 
@@ -984,5 +989,149 @@ export class AccountingService {
     } finally {
       this.recurringRunning = false;
     }
+  }
+
+  // ── Fleet bridge mappings (same pattern as payroll bridge) ──────────────────
+
+  async listFleetMappings(ctx: CatalogContext, q: FleetMappingsQueryDto) {
+    const { conn, scope } = await this.open(ctx);
+    const where: string[] = [];
+    const params: unknown[] = [];
+    const f = companyFilter(scope, 'm', params.length + 1);
+    if (f) { where.push(f.sql); params.push(f.param); }
+    if (q.active === 'true') where.push('m.is_active');
+    else if (q.active === 'false') where.push('NOT m.is_active');
+    const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    return conn.query(
+      `SELECT m.*, da.code AS debit_account_code, da.name AS debit_account_name,
+              ca.code AS credit_account_code, ca.name AS credit_account_name
+         FROM account_fleet_bridge_mappings m
+         JOIN account_accounts da ON da.id = m.debit_account_id
+         JOIN account_accounts ca ON ca.id = m.credit_account_id ${w}
+        ORDER BY m.cost_type`,
+      params,
+    );
+  }
+
+  async createFleetMapping(ctx: CatalogContext, dto: CreateFleetMappingDto) {
+    const { conn, scope } = await this.open(ctx);
+    try {
+      const [m] = await conn.query(
+        `INSERT INTO account_fleet_bridge_mappings (cost_type, cost_label, debit_account_id, credit_account_id, journal_code, company_id, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        [dto.cost_type.trim(), dto.cost_label.trim(), dto.debit_account_id, dto.credit_account_id,
+          dto.journal_code ?? 'FLT', scope.ownCompanyId ?? null, defaultRecordBranch(scope) ?? null],
+      );
+      return m;
+    } catch (e: any) {
+      if (e?.code === '23505') throw new ConflictException(`A mapping for cost type "${dto.cost_type}" already exists`);
+      throw e;
+    }
+  }
+
+  async updateFleetMapping(ctx: CatalogContext, id: string, dto: UpdateFleetMappingDto) {
+    const { conn, scope } = await this.open(ctx);
+    const [m] = await conn.query(`SELECT * FROM account_fleet_bridge_mappings WHERE id = $1`, [id]);
+    if (!m || !isVisible(scope, m.company_id, m.branch_id)) throw new NotFoundException('That fleet mapping was not found');
+    const [u] = await conn.query(
+      `UPDATE account_fleet_bridge_mappings SET
+         cost_label = COALESCE($2, cost_label),
+         debit_account_id = COALESCE($3, debit_account_id),
+         credit_account_id = COALESCE($4, credit_account_id),
+         journal_code = COALESCE($5, journal_code),
+         is_active = COALESCE($6, is_active), updated_at = now()
+       WHERE id = $1 RETURNING *`,
+      [id, dto.cost_label?.trim() ?? null, dto.debit_account_id ?? null, dto.credit_account_id ?? null,
+        dto.journal_code ?? null, dto.is_active ?? null],
+    );
+    return u;
+  }
+
+  async deleteFleetMapping(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const [m] = await conn.query(`SELECT * FROM account_fleet_bridge_mappings WHERE id = $1`, [id]);
+    if (!m || !isVisible(scope, m.company_id, m.branch_id)) throw new NotFoundException('That fleet mapping was not found');
+    await conn.query(`DELETE FROM account_fleet_bridge_mappings WHERE id = $1`, [id]);
+    return { deleted: true };
+  }
+
+  // ── Journal entry attachments ──────────────────────────────────────────────
+
+  /** The entry, if it exists and this user's company scope can see it. */
+  private async visibleEntry(conn: Queryable, scope: CompanyScope, entryId: string) {
+    const [entry] = await conn.query(`SELECT id, name, state, company_id, branch_id FROM journal_entries WHERE id = $1`, [entryId]);
+    if (!entry || !isVisible(scope, entry.company_id, entry.branch_id)) throw new NotFoundException('Journal entry not found');
+    return entry as { id: string; name: string | null; state: string; company_id: string | null; branch_id: string | null };
+  }
+
+  async listEntryAttachments(ctx: CatalogContext, entryId: string) {
+    const { conn, scope } = await this.open(ctx);
+    await this.visibleEntry(conn, scope, entryId);
+    return conn.query(
+      `SELECT a.id, a.entry_id, a.file_name, a.file_size, a.mime_type, a.uploaded_by, u.full_name AS uploaded_by_name, a.created_at
+         FROM account_entry_attachments a LEFT JOIN users u ON u.id = a.uploaded_by
+        WHERE a.entry_id = $1 ORDER BY a.created_at`,
+      [entryId],
+    );
+  }
+
+  /**
+   * Keeps a supporting document (receipt, contract, bank advice) on a draft entry. The file is checked
+   * by its first bytes and stored under a random name in a folder the web server never serves;
+   * it is read back only through the download route, with the same permission and company scope.
+   */
+  async addEntryAttachment(ctx: CatalogContext, entryId: string, file: { data: Buffer; filename?: string } | null) {
+    const { conn, scope } = await this.open(ctx);
+    const entry = await this.visibleEntry(conn, scope, entryId);
+    // A posted entry is part of the books: its documents are fixed with it (a trigger enforces this too).
+    if (entry.state !== 'draft') throw new BadRequestException('Attach documents before posting; a posted entry keeps the ones it has');
+    if (!file?.data?.length) throw new BadRequestException('Choose a file to attach');
+    const original = path.basename(String(file.filename ?? 'attachment')).slice(0, 200) || 'attachment';
+    const ext = path.extname(original).toLowerCase();
+    const kind = sniffFile(file.data, ext);
+    if (!kind) throw new BadRequestException('Attach a PDF, a picture (JPEG, PNG, GIF, WebP), an Office file, or a CSV or text file');
+    const [{ n }] = await conn.query(`SELECT count(*)::int AS n FROM account_entry_attachments WHERE entry_id = $1`, [entryId]);
+    if (n >= 20) throw new BadRequestException('An entry can have at most 20 attachments');
+    const tenantDir = ctx.tenantId.replace(/[^a-zA-Z0-9-]/g, '');
+    const stored = randomUploadName('je', ext || '.bin');
+    const rel = path.join('.private', 'accounting', tenantDir, stored);
+    try {
+      const dir = path.join(getUploadsDir(), '.private', 'accounting', tenantDir);
+      await fs.promises.mkdir(dir, { recursive: true });
+      await fs.promises.writeFile(path.join(dir, stored), file.data);
+    } catch (err) {
+      throw new InternalServerErrorException(`The file could not be saved: ${(err as Error)?.message ?? 'storage error'}`);
+    }
+    const [a] = await conn.query(
+      `INSERT INTO account_entry_attachments (entry_id, file_name, file_path, file_size, mime_type, uploaded_by, company_id, branch_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, entry_id, file_name, file_size, mime_type, uploaded_by, created_at`,
+      [entryId, original, rel, file.data.length, kind.mime, ctx.user?.sub ?? null, entry.company_id, entry.branch_id],
+    );
+    return a;
+  }
+
+  async entryAttachmentFile(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const [a] = await conn.query(`SELECT * FROM account_entry_attachments WHERE id = $1`, [id]);
+    if (!a) throw new NotFoundException('Attachment not found');
+    await this.visibleEntry(conn, scope, a.entry_id);
+    const root = path.resolve(getUploadsDir(), '.private', 'accounting');
+    const full = path.resolve(getUploadsDir(), String(a.file_path));
+    if (!full.startsWith(root + path.sep)) throw new NotFoundException('Attachment not found');
+    const data = await fs.promises.readFile(full).catch(() => null);
+    if (!data) throw new NotFoundException('The attached file is missing from storage');
+    return { data, name: String(a.file_name), mime: String(a.mime_type || 'application/octet-stream') };
+  }
+
+  /** Removes an attachment from a draft entry; a posted entry keeps its supporting documents. */
+  async removeEntryAttachment(ctx: CatalogContext, id: string) {
+    const { conn, scope } = await this.open(ctx);
+    const [a] = await conn.query(`SELECT id, entry_id, file_name FROM account_entry_attachments WHERE id = $1`, [id]);
+    if (!a) throw new NotFoundException('Attachment not found');
+    const entry = await this.visibleEntry(conn, scope, a.entry_id);
+    if (entry.state !== 'draft') throw new BadRequestException('A posted entry keeps its supporting documents');
+    await conn.query(`DELETE FROM account_entry_attachments WHERE id = $1`, [id]);
+    return { deleted: true };
   }
 }

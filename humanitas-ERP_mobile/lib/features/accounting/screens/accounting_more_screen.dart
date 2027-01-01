@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/widgets/erp_status_badge.dart';
 import '../../products/widgets/products_common.dart' show ProductsErrorView;
-import '../models/accounting_models.dart';
 import '../providers/accounting_providers.dart';
+import 'sub_ledger_bridges_screen.dart';
 
 /// Accounting -> More tab: a list of tiles linking to secondary accounting features.
 class MoreTab extends StatelessWidget {
@@ -22,7 +22,7 @@ class MoreTab extends StatelessWidget {
       _Tile(icon: Icons.assessment_outlined, title: 'IFRS Reporting', subtitle: 'International financial reporting standards', builder: null),
       _Tile(icon: Icons.document_scanner_outlined, title: 'AI OCR Scans', subtitle: 'Scan and extract invoice data', builder: null),
       _Tile(icon: Icons.currency_exchange_outlined, title: 'FX Revaluation', subtitle: 'Foreign exchange gains and losses', builder: null),
-      _Tile(icon: Icons.link_outlined, title: 'Payroll Bridge', subtitle: 'Payroll journal entries sync', builder: null),
+      _Tile(icon: Icons.link_outlined, title: 'Sub-Ledger Bridges', subtitle: 'Payroll & Fleet journal entry mappings', builder: (_) => const SubLedgerBridgesScreen()),
     ];
 
     return ListView.separated(

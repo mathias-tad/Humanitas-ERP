@@ -242,6 +242,7 @@ const AnalyticAccountingPage = lazy(() => import("./pages/accounting/AnalyticAcc
 const BudgetsPage = lazy(() => import("./pages/accounting/BudgetsPage"));
 const IfrsReportingPage = lazy(() => import("./pages/accounting/IfrsReportingPage"));
 const OcrScansPage = lazy(() => import("./pages/accounting/OcrScansPage"));
+const SubLedgerBridgesPage = lazy(() => import("./pages/accounting/SubLedgerBridgesPage"));
 const PublicDocumentPage = lazy(() => import("./pages/public/PublicDocumentPage"));
 const PublicWebFormPage = lazy(() => import("./pages/public/PublicWebFormPage"));
 const SmsSettingsPage = lazy(() => import("./pages/settings/SmsSettingsPage"));
@@ -1011,6 +1012,7 @@ function AppRoutes() {
         <Route path="/accounting/fx-revaluation" element={<PermissionRoute module="accounting" permission="run_fx_revaluation"><FxRevaluationPage /></PermissionRoute>} />
         <Route path="/accounting/analytics" element={<PermissionRoute module="accounting" permission="manage_analytic_accounting"><AnalyticAccountingPage /></PermissionRoute>} />
         <Route path="/accounting/budgets" element={<PermissionRoute module="accounting" permission="manage_accounting_budgets"><BudgetsPage /></PermissionRoute>} />
+        <Route path="/accounting/sub-ledger-bridges" element={<PermissionRoute module="accounting" permission="manage_payroll_bridge"><SubLedgerBridgesPage /></PermissionRoute>} />
         <Route path="/accounting/ifrs" element={<PermissionRoute module="accounting" permission="view_accounting_reports"><IfrsReportingPage /></PermissionRoute>} />
         <Route path="/accounting/ocr" element={<PermissionRoute module="accounting" permission="view_ocr_scans"><OcrScansPage /></PermissionRoute>} />
         <Route path="/accounting/*" element={<ComingSoonModulePage moduleKey="accounting" />} />

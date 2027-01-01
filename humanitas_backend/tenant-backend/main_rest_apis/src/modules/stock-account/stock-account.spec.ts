@@ -2,7 +2,8 @@ import { cents } from '../accounting/accounting.rules';
 import { DEFAULT_ACCOUNT_KEYS, ET_CHART, ET_JOURNALS } from '../accounting/chart-template';
 import { billLines, type Accounts } from '../invoicing-account/invoicing-account.rules';
 import {
-  counterpartOf, isValuedMove, moveLines, openingLines, priceDifferenceLines, valuationCheck, type StockAccounts,
+  counterpartOf, isValuedMove, moveLines, openingLines, priceDifferenceLines, valuationCheck,
+  transitLines, transitDirection, type StockAccounts, type TransitAccounts,
 } from './stock-account.rules';
 
 const A = Object.fromEntries(Object.keys(DEFAULT_ACCOUNT_KEYS).map((k) => [k, `acc-${k}`])) as unknown as Accounts;
@@ -92,5 +93,44 @@ describe('Stock accounting rules', () => {
       expect(codes.has(DEFAULT_ACCOUNT_KEYS[k])).toBe(true);
     }
     expect(ET_JOURNALS.find((j) => j.code === 'STJ')?.account).toBe('1200');
+  });
+
+  describe('goods in transit', () => {
+    const T: TransitAccounts = { stock_valuation: 'acc-stock_valuation', goods_in_transit: 'acc-goods_in_transit' };
+
+    it('detects the transit direction from location usages', () => {
+      expect(transitDirection({ from_usage: 'internal', to_usage: 'transit' })).toBe('ship');
+      expect(transitDirection({ from_usage: 'transit', to_usage: 'internal' })).toBe('receive');
+      expect(transitDirection({ from_usage: 'internal', to_usage: 'internal' })).toBeNull();
+      expect(transitDirection({ from_usage: 'transit', to_usage: 'transit' })).toBeNull();
+      expect(transitDirection({ from_usage: 'supplier', to_usage: 'internal' })).toBeNull();
+      // An import shipped by the vendor sits in transit; goods leaving transit to a customer come out of it.
+      expect(transitDirection({ from_usage: null, to_usage: 'transit' })).toBe('ship');
+      expect(transitDirection({ from_usage: 'transit', to_usage: 'customer' })).toBe('receive');
+    });
+
+    it('ships goods: Dr Goods in transit, Cr Inventory', () => {
+      const lines = transitLines('1500.00', 'ship', T, 'Transfer to warehouse B');
+      expect(lines).toHaveLength(2);
+      expect(net(lines, 'goods_in_transit')).toBe(1500);
+      expect(net(lines, 'stock_valuation')).toBe(-1500);
+    });
+
+    it('receives goods: Dr Inventory, Cr Goods in transit', () => {
+      const lines = transitLines('1500.00', 'receive', T, 'Receive at warehouse B');
+      expect(lines).toHaveLength(2);
+      expect(net(lines, 'stock_valuation')).toBe(1500);
+      expect(net(lines, 'goods_in_transit')).toBe(-1500);
+    });
+
+    it('skips zero-value transit moves', () => {
+      expect(transitLines(0, 'ship', T, 'x')).toEqual([]);
+      expect(transitLines('0.00', 'receive', T, 'x')).toEqual([]);
+    });
+
+    it('the goods_in_transit default key and account are in the template', () => {
+      const codes = new Set(ET_CHART.map((a) => a.code));
+      expect(codes.has(DEFAULT_ACCOUNT_KEYS.goods_in_transit)).toBe(true);
+    });
   });
 });

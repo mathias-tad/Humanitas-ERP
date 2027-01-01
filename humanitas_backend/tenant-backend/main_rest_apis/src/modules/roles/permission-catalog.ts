@@ -628,6 +628,8 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "create_ocr_scans", label: "Upload OCR Scans", group: "Accounting", module: "accounting" },
   { id: "edit_ocr_scans", label: "Edit & Confirm OCR Scans", group: "Accounting", module: "accounting" },
   { id: "delete_ocr_scans", label: "Delete OCR Scans", group: "Accounting", module: "accounting" },
+  { id: "manage_fleet_bridge", label: "Configure Fleet Journal Bridge Mappings", group: "Accounting", module: "accounting" },
+  { id: "manage_entry_attachments", label: "Manage Journal Entry Attachments", group: "Accounting", module: "accounting" },
   // Withholding Tax Certificates
   { id: "view_withholding_certificates", label: "View Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },
   { id: "create_withholding_certificates", label: "Create Withholding Certificates", group: "Withholding Certificates", module: "invoicing" },

@@ -24,6 +24,7 @@ export const ET_CHART: TemplateAccount[] = [
   { code: '1160', name: 'Income tax withheld by customers', type: 'asset_current' },
   { code: '1200', name: 'Inventory', type: 'asset_current' },
   { code: '1210', name: 'Work-in-process', type: 'asset_current' },
+  { code: '1220', name: 'Goods in transit', type: 'asset_current' },
   { code: '1300', name: 'VAT receivable (input VAT)', type: 'asset_current' },
   { code: '1400', name: 'Prepayments and advances to suppliers', type: 'asset_prepayments' },
   { code: '1500', name: 'Property, plant and equipment', type: 'asset_fixed' },
@@ -123,10 +124,24 @@ export const DEFAULT_ACCOUNT_KEYS = {
   revaluation_surplus: '3300',
   impairment_loss: '6630',
   excise_expense: '5190',
+  // Goods in transit: stock moving between warehouses via a transit location.
+  goods_in_transit: '1220',
+  // Fleet expenses: vehicle costs, fuel, maintenance.
+  fleet_expense: '6500',
+  // Payroll: salary expense, payables, pension, tax.
+  salary_expense: '6200',
+  salary_payable: '2300',
+  pension_payable: '2310',
+  employee_tax_payable: '2320',
+  pension_employer_expense: '6210',
 } as const;
 export type DefaultAccountKey = keyof typeof DEFAULT_ACCOUNT_KEYS;
 /** Defaults a chart may lack (added after charts existed): posting falls back to another account. */
-export const OPTIONAL_DEFAULT_KEYS: readonly DefaultAccountKey[] = ['fx_realised_gain', 'fx_realised_loss', 'revaluation_surplus', 'impairment_loss', 'excise_expense'];
+export const OPTIONAL_DEFAULT_KEYS: readonly DefaultAccountKey[] = [
+  'fx_realised_gain', 'fx_realised_loss', 'revaluation_surplus', 'impairment_loss', 'excise_expense',
+  'goods_in_transit', 'fleet_expense', 'salary_expense', 'salary_payable', 'pension_payable',
+  'employee_tax_payable', 'pension_employer_expense',
+];
 /** Defaults posting needs; a chart without one of them gets a clear error. */
 export const DEFAULT_ACCOUNT_KEY_LIST = (Object.keys(DEFAULT_ACCOUNT_KEYS) as DefaultAccountKey[]).filter((k) => !OPTIONAL_DEFAULT_KEYS.includes(k));
 
@@ -146,4 +161,7 @@ export const ET_JOURNALS: TemplateJournal[] = [
   { code: 'MOB', name: 'Mobile money', type: 'bank', account: '1030' },
   { code: 'MISC', name: 'Miscellaneous operations', type: 'general' },
   { code: 'STJ', name: 'Inventory valuation', type: 'general', account: '1200' },
+  { code: 'PAY', name: 'Payroll', type: 'general' },
+  { code: 'POS', name: 'Point of Sale', type: 'general' },
+  { code: 'FLT', name: 'Fleet expenses', type: 'general' },
 ];

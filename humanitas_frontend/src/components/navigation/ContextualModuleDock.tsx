@@ -421,6 +421,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "FX Revaluation", url: "/accounting/fx-revaluation", icon: ArrowLeftRight, permissions: ["run_fx_revaluation"] },
         { title: "AI OCR Scans", url: "/accounting/ocr", icon: ScanLine, permissions: ["view_ocr_scans"] },
         { title: "E-invoicing Settings (MoR)", url: "/settings/e-invoicing", icon: Shield, permissions: ["view_einvoicing"], module: "einvoicing" },
+        { title: "Sub-Ledger Bridges", url: "/accounting/sub-ledger-bridges", icon: ArrowLeftRight, permissions: ["manage_payroll_bridge"] },
         { title: "Accounting Settings", url: "/accounting/settings", icon: Settings, permissions: ["view_accounting"] },
       ],
     },

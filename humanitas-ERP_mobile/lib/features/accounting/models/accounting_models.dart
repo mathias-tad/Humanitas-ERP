@@ -642,3 +642,78 @@ class Budget {
         state: _s(j['state']),
       );
 }
+
+class PayrollMapping {
+  final String id, componentKey, componentLabel, debitAccountId, creditAccountId;
+  final String? journalCode, companyId;
+  final bool isActive;
+
+  const PayrollMapping({
+    required this.id,
+    required this.componentKey,
+    required this.componentLabel,
+    required this.debitAccountId,
+    required this.creditAccountId,
+    this.journalCode,
+    this.companyId,
+    this.isActive = true,
+  });
+
+  factory PayrollMapping.fromJson(Map<String, dynamic> j) => PayrollMapping(
+        id: j['id']?.toString() ?? '',
+        componentKey: j['component_key']?.toString() ?? '',
+        componentLabel: j['component_label']?.toString() ?? '',
+        debitAccountId: j['debit_account_id']?.toString() ?? '',
+        creditAccountId: j['credit_account_id']?.toString() ?? '',
+        journalCode: _s(j['journal_code']),
+        companyId: _s(j['company_id']),
+        isActive: j['is_active'] == true,
+      );
+}
+
+class FleetMapping {
+  final String id, costType;
+  final String? debitAccountId, creditAccountId, companyId;
+  final bool isActive;
+
+  const FleetMapping({
+    required this.id,
+    required this.costType,
+    this.debitAccountId,
+    this.creditAccountId,
+    this.companyId,
+    this.isActive = true,
+  });
+
+  factory FleetMapping.fromJson(Map<String, dynamic> j) => FleetMapping(
+        id: j['id']?.toString() ?? '',
+        costType: j['cost_type']?.toString() ?? '',
+        debitAccountId: _s(j['debit_account_id']),
+        creditAccountId: _s(j['credit_account_id']),
+        companyId: _s(j['company_id']),
+        isActive: j['is_active'] == true,
+      );
+}
+
+class EntryAttachment {
+  final String id, entryId, fileName, mimeType, createdAt;
+  final int fileSize;
+
+  const EntryAttachment({
+    required this.id,
+    required this.entryId,
+    required this.fileName,
+    required this.mimeType,
+    required this.createdAt,
+    required this.fileSize,
+  });
+
+  factory EntryAttachment.fromJson(Map<String, dynamic> j) => EntryAttachment(
+        id: j['id']?.toString() ?? '',
+        entryId: j['entry_id']?.toString() ?? '',
+        fileName: j['file_name']?.toString() ?? '',
+        mimeType: j['mime_type']?.toString() ?? 'application/octet-stream',
+        createdAt: j['created_at']?.toString() ?? '',
+        fileSize: (j['file_size'] as num?)?.toInt() ?? 0,
+      );
+}

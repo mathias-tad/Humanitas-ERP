@@ -30,6 +30,7 @@ export const APP_ROUTES: string[] = [
   '/accounting/reports',
   '/accounting/settings',
   '/accounting/statements/:partnerId',
+  '/accounting/sub-ledger-bridges',
   '/accounting/tax-declarations',
   '/accounts',
   '/admin/per-diem-claims',

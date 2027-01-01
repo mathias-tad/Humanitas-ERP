@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, ChevronsUpDown, ExternalLink, Loader2, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, ExternalLink, FileText, Loader2, Paperclip, Plus, RotateCcw, Save, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,6 +29,10 @@ import {
   usePostJournalEntry,
   useReverseJournalEntry,
   useUpdateJournalEntry,
+  useEntryAttachments,
+  useAddEntryAttachment,
+  useRemoveEntryAttachment,
+  downloadEntryAttachment,
   type AccountRow,
 } from '@/hooks/useAccounting';
 
@@ -111,6 +115,82 @@ function AccountPicker({
         </Command>
       </PopoverContent>
     </Popover>
+  );
+}
+
+function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function AttachmentsSection({ entryId, isDraft }: { entryId: string; isDraft: boolean }) {
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission('manage_entry_attachments');
+  const attachments = useEntryAttachments(entryId);
+  const addAttachment = useAddEntryAttachment();
+  const removeAttachment = useRemoveEntryAttachment();
+  const input = useRef<HTMLInputElement>(null);
+  const rows = attachments.data ?? [];
+
+  const upload = (files: FileList | null) => {
+    const file = files?.[0];
+    if (!file) return;
+    addAttachment.mutateAsync({ entryId, file })
+      .then(() => toast.success(`${file.name} attached`))
+      .catch((err) => toast.error(errorMessage(err)))
+      .finally(() => { if (input.current) input.current.value = ''; });
+  };
+
+  return (
+    <div className="space-y-3 rounded-lg border p-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Paperclip className="h-4 w-4 text-muted-foreground" />
+          <h3 className="text-sm font-medium">Attachments</h3>
+          {rows.length > 0 && <Badge variant="secondary">{rows.length}</Badge>}
+        </div>
+        {canManage && isDraft && (
+          <>
+            <input ref={input} type="file" className="hidden" aria-label="Attachment file"
+              accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.docx,.xlsx,.pptx,.doc,.xls,.csv,.txt"
+              onChange={(e) => upload(e.target.files)} />
+            <Button variant="outline" size="sm" disabled={addAttachment.isPending} onClick={() => input.current?.click()}>
+              {addAttachment.isPending ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1 h-3.5 w-3.5" />} Attach file
+            </Button>
+          </>
+        )}
+      </div>
+      {rows.length === 0 && !attachments.isLoading && (
+        <p className="text-xs text-muted-foreground">
+          {isDraft
+            ? 'No attachments yet. Attach the receipt, contract or bank advice behind this entry before posting it (PDF, picture, Office or CSV, up to 5 MB).'
+            : 'No attachments. Documents are attached while the entry is a draft.'}
+        </p>
+      )}
+      {rows.length > 0 && (
+        <div className="space-y-1.5">
+          {rows.map((a) => (
+            <div key={a.id} className="flex items-center justify-between gap-2 rounded border px-3 py-2 text-sm">
+              <button type="button" className="flex min-w-0 items-center gap-2 text-left hover:underline"
+                onClick={() => downloadEntryAttachment(a).catch((err) => toast.error(errorMessage(err)))}>
+                <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span className="truncate font-medium">{a.file_name}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{formatFileSize(a.file_size)}</span>
+              </button>
+              {canManage && isDraft && (
+                <Button
+                  variant="ghost" size="icon-sm" aria-label="Remove attachment" title="Remove attachment"
+                  onClick={() => removeAttachment.mutateAsync(a.id).then(() => toast.success('Removed')).catch((err) => toast.error(errorMessage(err)))}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -549,6 +629,8 @@ export default function JournalEntryPage() {
           </div>
         </div>
       </div>
+
+      {!isNew && id && <AttachmentsSection entryId={id} isDraft={(entry.data?.state ?? 'draft') === 'draft'} />}
 
       <Dialog open={reverseOpen} onOpenChange={setReverseOpen}>
         <DialogContent>

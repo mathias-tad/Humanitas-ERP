@@ -218,4 +218,57 @@ class AccountingRepository {
       _fail(e, 'Could not load payment terms');
     }
   }
+
+  Future<List<PayrollMapping>> listPayrollMappings() async {
+    try {
+      final res = await _apiClient.dio.get('/accounting/payroll-bridge');
+      final data = res.data is List ? res.data as List : (res.data as Map<String, dynamic>)['data'] as List? ?? const [];
+      return data.whereType<Map<String, dynamic>>().map(PayrollMapping.fromJson).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load payroll mappings');
+    }
+  }
+
+  Future<List<FleetMapping>> listFleetMappings() async {
+    try {
+      final res = await _apiClient.dio.get('/accounting/fleet-bridge');
+      final data = res.data is List ? res.data as List : (res.data as Map<String, dynamic>)['data'] as List? ?? const [];
+      return data.whereType<Map<String, dynamic>>().map(FleetMapping.fromJson).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load fleet mappings');
+    }
+  }
+
+  Future<List<EntryAttachment>> listEntryAttachments(String entryId) async {
+    try {
+      final res = await _apiClient.dio.get('/accounting/entries/$entryId/attachments');
+      final data = res.data is List ? res.data as List : const [];
+      return data.whereType<Map<String, dynamic>>().map(EntryAttachment.fromJson).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load attachments');
+    }
+  }
+
+  /// Uploads a supporting document (PDF, picture, Office, CSV or text; up to 5 MB) to a journal entry.
+  Future<EntryAttachment> addEntryAttachment(String entryId, List<int> bytes, String filename) async {
+    try {
+      final form = FormData.fromMap({'file': MultipartFile.fromBytes(bytes, filename: filename)});
+      final res = await _apiClient.dio.post(
+        '/accounting/entries/$entryId/attachments',
+        data: form,
+        options: Options(headers: {'Content-Type': 'multipart/form-data'}),
+      );
+      return EntryAttachment.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not add attachment');
+    }
+  }
+
+  Future<void> removeEntryAttachment(String id) async {
+    try {
+      await _apiClient.dio.delete('/accounting/attachments/$id');
+    } on DioException catch (e) {
+      _fail(e, 'Could not remove attachment');
+    }
+  }
 }
