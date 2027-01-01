@@ -32,7 +32,7 @@ export class CrmComplaintsService extends CrmBase {
 
   async list(ctx: CatalogContext, q: {
     q?: string; status?: string; priority?: string; assigned_to?: string; contact_id?: string;
-    page?: number; limit?: number; archived?: string;
+    request_type?: string; page?: number; limit?: number; archived?: string;
   }) {
     const { conn, scope } = await this.open(ctx);
     const where: string[] = [q.archived === 'archived' ? 'NOT c.is_active' : 'c.is_active'];
@@ -43,6 +43,7 @@ export class CrmComplaintsService extends CrmBase {
     }
     if (q.status) where.push(`c.status = $${params.push(q.status)}`);
     if (q.priority) where.push(`c.priority = $${params.push(q.priority)}`);
+    if (q.request_type) where.push(`c.request_type = $${params.push(q.request_type)}`);
     if (q.assigned_to) {
       const uid = q.assigned_to === 'me' ? ctx.user?.sub : q.assigned_to;
       where.push(`c.assigned_to = $${params.push(uid)}`);
@@ -70,7 +71,7 @@ export class CrmComplaintsService extends CrmBase {
     subject: string; description?: string; priority?: string; due_date?: string;
     contact_id?: string; assigned_to?: string; team_id?: string; tags?: string[];
     reported_by_name?: string; reported_by_email?: string; reported_by_phone?: string;
-    related_type?: string; related_id?: string;
+    related_type?: string; related_id?: string; request_type?: string;
     company_id?: string; branch_id?: string;
   }) {
     const { conn, scope } = await this.open(ctx);
@@ -79,17 +80,19 @@ export class CrmComplaintsService extends CrmBase {
     const branchId = dto.branch_id !== undefined ? dto.branch_id : defaultRecordBranch(scope);
     assertBranchAssignable(scope, branchId);
     if (dto.assigned_to) await this.checkUser(conn, dto.assigned_to, 'assignee');
+    const reqType = dto.request_type === 'service_request' ? 'service_request' : 'complaint';
     const [row] = await conn.query(
       `INSERT INTO crm_complaints (subject, description, priority, due_date, contact_id, assigned_to, team_id, tags,
                                    reported_by_user, reported_by_name, reported_by_email, reported_by_phone,
-                                   related_type, related_id, company_id, branch_id, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17) RETURNING id`,
+                                   related_type, related_id, request_type, company_id, branch_id, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18) RETURNING id`,
       [dto.subject.trim(), blankToNull(dto.description) ?? null, dto.priority ?? 'medium', dto.due_date ?? null,
         dto.contact_id ?? null, dto.assigned_to ?? null, dto.team_id ?? null, dto.tags ?? [],
         ctx.user?.sub ?? null, blankToNull(dto.reported_by_name) ?? null, blankToNull(dto.reported_by_email) ?? null, blankToNull(dto.reported_by_phone) ?? null,
-        dto.related_type ?? null, dto.related_id ?? null, companyId ?? null, branchId ?? null, ctx.user?.sub ?? null],
+        dto.related_type ?? null, dto.related_id ?? null, reqType, companyId ?? null, branchId ?? null, ctx.user?.sub ?? null],
     );
-    await this.record(ctx, ENTITY_TYPE, row.id, 'created', `Service request "${dto.subject.trim()}" opened`);
+    const label = reqType === 'service_request' ? 'Service request' : 'Complaint';
+    await this.record(ctx, ENTITY_TYPE, row.id, 'created', `${label} "${dto.subject.trim()}" opened`);
     return this.get(ctx, row.id);
   }
 
@@ -201,11 +204,14 @@ export class CrmComplaintsService extends CrmBase {
   }
 
   /** Summary for the dashboard. */
-  async summary(ctx: CatalogContext) {
+  async summary(ctx: CatalogContext, requestType?: string) {
     const { conn, scope } = await this.open(ctx);
     const params: unknown[] = [];
+    const where: string[] = ['c.is_active'];
     const f = companyFilter(scope, 'c', 1);
-    if (f) params.push(f.param);
+    if (f) { params.push(f.param); where.push(f.sql); }
+    if (requestType) where.push(`c.request_type = $${params.push(requestType)}`);
+    const w = where.join(' AND ');
     const [row] = await conn.query(
       `SELECT count(*) FILTER (WHERE c.status IN ('open', 'reopened'))::int AS open,
               count(*) FILTER (WHERE c.status = 'in_progress')::int AS in_progress,
@@ -214,7 +220,7 @@ export class CrmComplaintsService extends CrmBase {
               count(*) FILTER (WHERE c.due_date IS NOT NULL AND c.due_date < CURRENT_DATE AND c.status NOT IN ('resolved', 'closed'))::int AS overdue,
               round(avg(c.satisfaction_rating) FILTER (WHERE c.satisfaction_rating IS NOT NULL), 1)::float AS avg_satisfaction,
               count(*) FILTER (WHERE c.satisfaction_rating IS NOT NULL)::int AS rated_count
-         FROM crm_complaints c WHERE c.is_active ${f ? `AND ${f.sql}` : ''}`, params);
+         FROM crm_complaints c WHERE ${w}`, params);
     return row ?? { open: 0, in_progress: 0, resolved: 0, closed: 0, overdue: 0, avg_satisfaction: null, rated_count: 0 };
   }
 

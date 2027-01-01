@@ -9,7 +9,9 @@ import '../providers/crm_providers.dart';
 import '../widgets/crm_common.dart';
 import 'complaints_screen.dart';
 import 'crm_dashboard_screen.dart';
+import 'customers_screen.dart';
 import 'deal_detail_screen.dart';
+import 'feedback_screen.dart';
 import 'teams_screen.dart';
 import 'deal_form_screen.dart';
 import 'lead_detail_screen.dart';
@@ -34,6 +36,10 @@ abstract final class CrmPerm {
   static const editComplaints = 'edit_crm_complaints';
   static const viewTeams = 'view_crm_teams';
   static const viewReports = 'view_crm_reports';
+  static const viewFeedback = 'view_crm_feedback';
+  static const createFeedback = 'create_crm_feedback';
+  static const deleteFeedback = 'delete_crm_feedback';
+  static const mergeCustomers = 'merge_crm_customers';
 }
 
 /// CRM on mobile (Home -> Quick Actions -> CRM): my day (activities), leads and deals.
@@ -47,6 +53,7 @@ class CrmScreen extends ConsumerWidget {
     final canLeads = auth.hasPermission(CrmPerm.viewLeads);
     final canDeals = auth.hasPermission(CrmPerm.viewDeals);
     final canComplaints = auth.hasPermission(CrmPerm.viewComplaints);
+    final canFeedback = auth.hasPermission(CrmPerm.viewFeedback);
     if (!auth.isModuleSubscribed('crm') || !(canActivities || canLeads || canDeals)) {
       return Scaffold(appBar: AppBar(title: const Text('CRM')), body: const Center(child: Text('Access denied')));
     }
@@ -63,6 +70,21 @@ class CrmScreen extends ConsumerWidget {
           title: const Text('CRM'),
           bottom: TabBar(isScrollable: tabs.length > 3, tabs: [for (final t in tabs) t.$1]),
           actions: [
+            IconButton(
+              tooltip: 'Customers',
+              icon: const Icon(Icons.people_outline),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const CustomersScreen()),
+              ),
+            ),
+            if (canFeedback)
+              IconButton(
+                tooltip: 'Feedback',
+                icon: const Icon(Icons.feedback_outlined),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const FeedbackScreen()),
+                ),
+              ),
             if (auth.hasPermission(CrmPerm.viewTeams))
               IconButton(
                 tooltip: 'Teams',
@@ -460,8 +482,8 @@ class _ComplaintsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
-    final pager = ref.watch(complaintPagesProvider((status: null, priority: null, q: null)));
-    final notifier = ref.read(complaintPagesProvider((status: null, priority: null, q: null)).notifier);
+    final pager = ref.watch(complaintPagesProvider((status: null, priority: null, q: null, requestType: null)));
+    final notifier = ref.read(complaintPagesProvider((status: null, priority: null, q: null, requestType: null)).notifier);
     return pager.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => CrmErrorView(error: e, onRetry: () => notifier.refresh()),

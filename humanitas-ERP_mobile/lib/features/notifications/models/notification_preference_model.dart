@@ -146,6 +146,10 @@ const Map<String, String> kNotificationCategoryLabels = {
   'crm_activity_reminder': 'CRM Activity Reminder',
   'crm_complaint_assigned': 'CRM Complaint Assigned',
   'crm_complaint_resolved': 'CRM Complaint Resolved',
+  'crm_feedback_received': 'CRM Feedback Received',
+  'purchase_mto_needs_vendor': 'MTO Product Needs a Vendor',
+  'purchase_mto_rfq_created': 'RFQ Created from Sale',
+  'consignment_bill_created': 'Consignment Vendor Bill',
 };
 
 const Map<String, String> kNotificationCategoryGroups = {
@@ -206,6 +210,10 @@ const Map<String, String> kNotificationCategoryGroups = {
   'crm_activity_reminder': 'Personal & Self-Service',
   'crm_complaint_assigned': 'Approvals & Management',
   'crm_complaint_resolved': 'Approvals & Management',
+  'crm_feedback_received': 'Approvals & Management',
+  'purchase_mto_needs_vendor': 'Approvals & Management',
+  'purchase_mto_rfq_created': 'Admin & System',
+  'consignment_bill_created': 'Admin & System',
   'payroll_run_completed': 'Admin & System',
   'device_offline_alert': 'Admin & System',
   'import_export_completed': 'Admin & System',
@@ -266,6 +274,7 @@ const Map<String, String?> kNotificationCategoryPermissionMap = {
   'crm_activity_reminder': 'view_crm_activities',
   'crm_complaint_assigned': 'view_crm_complaints',
   'crm_complaint_resolved': 'view_crm_complaints',
+  'crm_feedback_received': 'view_crm_feedback',
 
   // Admin level
   'payroll_run_completed': 'run_payroll',
@@ -335,4 +344,5 @@ const Map<String, String> kNotificationCategoryModuleMap = {
   'crm_activity_reminder': 'crm',
   'crm_complaint_assigned': 'crm',
   'crm_complaint_resolved': 'crm',
+  'crm_feedback_received': 'crm',
 };

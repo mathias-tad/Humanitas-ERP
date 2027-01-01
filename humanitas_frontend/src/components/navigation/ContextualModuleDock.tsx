@@ -255,6 +255,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Purchase Orders", url: "/purchasing/orders", icon: ShoppingCart },
         { title: "To Approve", url: "/purchasing/to-approve", icon: Shield, permissions: ["approve_purchase_orders"] },
         { title: "To Receive", url: "/purchasing/to-receive", icon: Boxes },
+        { title: "Consignment To Bill", url: "/purchasing/consignment-to-bill", icon: Receipt, permissions: ["view_consignment_stock"], module: "inventory" },
         { title: "Vendor Bills", url: "/invoicing/bills", icon: Receipt, permissions: ["view_vendor_bills"] },
         { title: "Bills to Pay", url: "/invoicing/bills-to-pay", icon: Wallet, permissions: ["view_vendor_bills"], module: "invoicing" },
         { title: "Payment Batches", url: "/invoicing/payment-batches", icon: Layers, permissions: ["view_vendor_bills"] },
@@ -283,6 +284,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Opportunities", url: "/crm/opportunities", icon: FolderKanban, permissions: ["view_crm_opportunities"] },
         { title: "Leads", url: "/crm/leads", icon: UserPlus, permissions: ["view_crm_leads"] },
         { title: "My Activities", url: "/crm/activities", icon: CheckSquare, permissions: ["view_crm_activities"] },
+        { title: "CRM Customers", url: "/crm/customers", icon: Target, permissions: ["view_crm_opportunities"] },
         { title: "Customers", url: "/customers", icon: Users, permissions: ["view_contacts"] },
         { title: "All Contacts", url: "/contacts", icon: Building2, permissions: ["view_contacts"] },
       ],
@@ -292,6 +294,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       items: [
         { title: "Teams", url: "/crm/teams", icon: Users, permissions: ["view_crm_teams"] },
         { title: "Complaints", url: "/crm/complaints", icon: AlertTriangle, permissions: ["view_crm_complaints"] },
+        { title: "Feedback", url: "/crm/feedback", icon: MessageSquare, permissions: ["view_crm_feedback"] },
       ],
     },
     {

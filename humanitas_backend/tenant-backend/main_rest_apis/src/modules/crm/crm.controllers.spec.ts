@@ -5,7 +5,8 @@ import { PERMISSIONS_KEY } from '../auth/decorators/permissions.decorator';
 import { MODULE_KEY } from '../auth/guards/module-subscription.guard';
 import { PERMISSION_CATALOG } from '../roles/permission-catalog';
 import {
-  CrmActivitiesController, CrmComplaintsController, CrmLeadsController, CrmOpportunitiesController,
+  CrmActivitiesController, CrmComplaintsController, CrmCustomersController, CrmFeedbackController,
+  CrmLeadsController, CrmOpportunitiesController,
   CrmReportsController, CrmSetupController, CrmTargetsController, CrmTeamsController,
   CrmTerritoriesController, CrmWebFormsController,
 } from './crm.controllers';
@@ -15,7 +16,8 @@ import { ALL_CRM_PERMISSIONS, CRM_ADMIN_ONLY_PERMISSIONS, CRM_MANAGER_PERMISSION
 const controllers = [
   CrmLeadsController, CrmOpportunitiesController, CrmActivitiesController, CrmSetupController,
   CrmTeamsController, CrmTerritoriesController, CrmTargetsController,
-  CrmComplaintsController, CrmReportsController, CrmWebFormsController,
+  CrmComplaintsController, CrmCustomersController, CrmFeedbackController,
+  CrmReportsController, CrmWebFormsController,
 ];
 const handlers = (cls: new (...args: never[]) => object) =>
   Object.getOwnPropertyNames(cls.prototype).filter((n) => n !== 'constructor')
@@ -36,7 +38,7 @@ describe('CRM controllers', () => {
   it('uses every CRM permission, names them <action>_<resource> and splits role defaults', () => {
     const used = new Set(all.flatMap((h) => Reflect.getMetadata(PERMISSIONS_KEY, h.fn) as string[]));
     expect(ALL_CRM_PERMISSIONS.filter((p) => !used.has(p))).toEqual([]);
-    for (const p of ALL_CRM_PERMISSIONS) expect(p).toMatch(/^(view|create|edit|delete|restore|export)_crm_[a-z_]+$/);
+    for (const p of ALL_CRM_PERMISSIONS) expect(p).toMatch(/^(view|create|edit|delete|restore|export|merge)_crm_[a-z_]+$/);
     expect([...CRM_MANAGER_PERMISSIONS, ...CRM_ADMIN_ONLY_PERMISSIONS].sort()).toEqual([...ALL_CRM_PERMISSIONS].sort());
   });
 
@@ -48,7 +50,12 @@ describe('CRM controllers', () => {
 });
 
 describe('CRM AI knowledge (rules 20, 24.27)', () => {
-  const sql = readFileSync(join(__dirname, '../../migrations/tenant/20261122000015_ai_knowledge_crm.sql'), 'utf8');
+  const migDir = join(__dirname, '../../migrations/tenant');
+  const sql = [
+    readFileSync(join(migDir, '20261122000015_ai_knowledge_crm.sql'), 'utf8'),
+    readFileSync(join(migDir, '20270111000101_ai_knowledge_crm_sales_bridge.sql'), 'utf8'),
+    readFileSync(join(migDir, '20270111000105_ai_knowledge_crm_customer_enrich.sql'), 'utf8'),
+  ].join('\n');
   it.each(ALL_CRM_PERMISSIONS)('mentions the %s permission', (p) => expect(sql).toContain(`"${p}"`));
   it('describes every CRM page with web and mobile steps', () => {
     for (const r of ['/crm/leads', '/crm/opportunities', '/crm/activities', '/crm/setup']) expect(sql).toContain(`'${r}'`);

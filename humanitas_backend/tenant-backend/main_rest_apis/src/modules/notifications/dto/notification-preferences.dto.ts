@@ -78,6 +78,12 @@ export const NOTIFICATION_CATEGORY_PERMISSION_MAP: Record<string, string | null>
   crm_activity_reminder:   'view_crm_activities',
   crm_complaint_assigned:  'view_crm_complaints',
   crm_complaint_resolved:  'view_crm_complaints',
+  crm_feedback_received:   'view_crm_feedback',
+
+  // Purchasing
+  purchase_mto_needs_vendor:     'edit_vendor_prices',
+  purchase_mto_rfq_created:      'view_purchase_orders',
+  consignment_bill_created:      'view_vendor_bills',
 
   // Manufacturing (registered via MODULE_NOTIFICATION_CATEGORIES, repeated for the static map)
   manufacturing_machine_down: 'view_equipment',
@@ -159,6 +165,12 @@ export const NOTIFICATION_CATEGORY_MODULE_MAP: Record<string, string> = {
   crm_activity_reminder:   'crm',
   crm_complaint_assigned:  'crm',
   crm_complaint_resolved:  'crm',
+  crm_feedback_received:   'crm',
+
+  // Purchasing
+  purchase_mto_needs_vendor:     'purchasing',
+  purchase_mto_rfq_created:      'purchasing',
+  consignment_bill_created:      'purchasing',
 
   // Manufacturing
   manufacturing_machine_down: 'manufacturing',

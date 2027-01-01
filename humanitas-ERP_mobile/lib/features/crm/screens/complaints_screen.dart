@@ -61,6 +61,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen> {
   String? _status;
   String? _priority;
   String? _q;
+  String? _requestType;
   bool _searching = false;
   Timer? _debounce;
   final _searchController = TextEditingController();
@@ -72,8 +73,8 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen> {
     super.dispose();
   }
 
-  ({String? status, String? priority, String? q}) get _filter =>
-      (status: _status, priority: _priority, q: _q);
+  ({String? status, String? priority, String? q, String? requestType}) get _filter =>
+      (status: _status, priority: _priority, q: _q, requestType: _requestType);
 
   void _onSearch(String text) {
     _debounce?.cancel();
@@ -90,7 +91,7 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
-    final summary = ref.watch(complaintSummaryProvider).asData?.value;
+    final summary = ref.watch(complaintSummaryProvider(_requestType)).asData?.value;
     final list = ref.watch(complaintPagesProvider(_filter));
 
     return Scaffold(
@@ -132,6 +133,26 @@ class _ComplaintsScreenState extends ConsumerState<ComplaintsScreen> {
           : null,
       body: Column(
         children: [
+          // ── Request type filter ──
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: Row(children: [
+              for (final rt in [
+                (null, 'All'),
+                ('complaint', 'Complaints'),
+                ('service_request', 'Service Requests'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: ChoiceChip(
+                    label: Text(rt.$2),
+                    selected: _requestType == rt.$1,
+                    onSelected: (_) => setState(() => _requestType = rt.$1),
+                  ),
+                ),
+            ]),
+          ),
           // ── Summary cards ──
           if (summary != null)
             SingleChildScrollView(

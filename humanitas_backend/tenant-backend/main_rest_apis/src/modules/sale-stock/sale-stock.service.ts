@@ -295,10 +295,11 @@ export class SaleStockService {
     lines: { line_id: string; product_id: string; quantity: number; route_vendor_id: string | null; route_vendor_name: string | null }[],
   ) {
     const hasManufacturing = this.hooks.handlers('sale.mto_line').includes('manufacturing');
+    const hasPurchasing = this.hooks.handlers('sale.mto_line').includes('purchase_mto');
     for (const line of lines) {
       if (line.quantity <= 0) continue;
+      const [p] = await conn.query(`SELECT name FROM products WHERE id = $1`, [line.product_id]);
       if (hasManufacturing) {
-        const [p] = await conn.query(`SELECT name FROM products WHERE id = $1`, [line.product_id]);
         await this.hooks.notify('sale.mto_line', {
           tenantId: ctx.tenantId, ctx, conn,
           order: { id: order.id, name: order.name, customer_id: order.customer_id, customer_name: order.customer_name, company_id: order.company_id ?? null, branch_id: order.branch_id ?? null },
@@ -308,18 +309,26 @@ export class SaleStockService {
         await this.note(ctx, order.id, `Manufacturing order requested for ${p?.name ?? line.product_id} (MTO, qty ${line.quantity})`);
         continue;
       }
-      await this.createMtoReceipt(ctx, conn, order, line);
+      const receipt = await this.createMtoReceipt(ctx, conn, order, line);
+      if (hasPurchasing) {
+        await this.hooks.notify('sale.mto_line', {
+          tenantId: ctx.tenantId, ctx, conn,
+          order: { id: order.id, name: order.name, customer_id: order.customer_id, customer_name: order.customer_name, company_id: order.company_id ?? null, branch_id: order.branch_id ?? null },
+          line: { id: line.line_id, product_id: line.product_id, product_name: p?.name ?? '', quantity: line.quantity },
+          route: { vendor_contact_id: line.route_vendor_id, vendor_name: line.route_vendor_name, mto_receipt_id: receipt?.id ?? null },
+        });
+      }
     }
   }
 
   private async createMtoReceipt(
     ctx: CatalogContext, conn: HookConnection, order: Row,
     line: { product_id: string; quantity: number; route_vendor_id: string | null; route_vendor_name: string | null },
-  ) {
+  ): Promise<Row | null> {
     const wh = await this.warehouseFor(conn, order.company_id ?? null, order.branch_id ?? null);
     if (!wh) {
       await this.note(ctx, order.id, `No warehouse for MTO receipt; add a warehouse in Inventory`);
-      return;
+      return null;
     }
     const receipt = await this.transfers.create(ctx, {
       transfer_type: 'receipt',
@@ -339,6 +348,7 @@ export class SaleStockService {
     );
     await this.note(ctx, order.id, `MTO receipt ${receipt.name} created from ${line.route_vendor_name ?? 'vendor'}`,
       { transfer_id: receipt.id });
+    return receipt;
   }
 
   private async dropshipTransfers(ctx: CatalogContext, conn: HookConnection, order: Row, lines: { product_id: string; quantity: number; route_vendor_id: string | null; route_vendor_name: string | null }[]) {

@@ -310,7 +310,9 @@ describe('Purchasing <-> Inventory bridge', () => {
     ]);
     expect(await svc.cancelRefusal(conn as never, 'o1')).toMatch(/WH\/IN\/00001 is already received/);
     const hooks = new ModuleHooksService();
-    registerPurchaseStockHooks(hooks, svc);
+    const mto = {} as any;
+    const billing = {} as any;
+    registerPurchaseStockHooks(hooks, svc, mto, billing);
     expect(hooks.handlers('purchase.confirmed')).toEqual(['purchase_stock']);
     expect(hooks.handlers('inventory.transfer.done')).toEqual(['purchase_stock']);
     expect(hooks.handlers('purchase.cancel')).toEqual(['purchase_stock']);

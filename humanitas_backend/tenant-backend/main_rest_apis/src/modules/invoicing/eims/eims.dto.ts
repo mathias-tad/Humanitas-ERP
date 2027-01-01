@@ -3,6 +3,10 @@ import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUrl, IsUU
 
 /** E-invoicing settings. Secrets are write-only: send a value to set it, null or '' to clear it. */
 export class UpdateEimsSettingsDto {
+  /** The one-time code sent by email or SMS; needed to change credentials already saved. */
+  @IsOptional() @IsString() @MaxLength(12)
+  verification_code?: string;
+
   @IsOptional() @IsBoolean()
   enabled?: boolean;
 
@@ -314,4 +318,9 @@ export class EimsBranchSettingsDto {
   /** null = the company's choice. */
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsBoolean()
   auto_send_pos?: boolean | null;
+}
+
+export class CredentialCodeDto {
+  @IsIn(['email', 'sms'])
+  channel!: 'email' | 'sms';
 }

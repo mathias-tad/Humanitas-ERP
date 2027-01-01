@@ -508,6 +508,11 @@ export interface ActivityInput {
   assigned_to?: string;
   related_type?: RelatedType | null;
   related_id?: string | null;
+  reminder_minutes?: number | null;
+  email_message_id?: string | null;
+  email_from?: string | null;
+  email_to?: string | string[] | null;
+  email_subject?: string | null;
 }
 
 export function useSaveActivity() {
@@ -750,6 +755,7 @@ export interface ComplaintFilters {
   priority?: string;
   assigned_to?: string;
   contact_id?: string;
+  request_type?: string;
   archived?: string;
 }
 
@@ -763,10 +769,10 @@ export function useComplaint(id: string | undefined) {
   return useQuery({ queryKey: ['crm', 'complaint', id], queryFn: () => api.get<Complaint>(`/crm/complaints/${id}`), enabled: !!id });
 }
 
-export function useComplaintSummary() {
+export function useComplaintSummary(requestType?: string) {
   return useQuery({
-    queryKey: ['crm', 'complaint-summary', ...scopeKey()],
-    queryFn: () => api.get<ComplaintSummary>('/crm/complaints/summary'),
+    queryKey: ['crm', 'complaint-summary', ...scopeKey(), requestType],
+    queryFn: () => api.get<ComplaintSummary>(`/crm/complaints/summary${toQueryString({ request_type: requestType })}`),
   });
 }
 
@@ -924,6 +930,135 @@ export function useSaveWebForm() {
       id ? api.patch<WebForm>(`/crm/web-forms/${id}`, input) : api.post<WebForm>('/crm/web-forms', input),
     onSuccess: invalidate,
   });
+}
+
+// ── CRM Customers (enriched contacts with CRM data) ────────────────────────────────
+export interface CrmCustomer {
+  id: string;
+  name: string;
+  contact_type: string;
+  email: string | null;
+  phone: string | null;
+  tin: string | null;
+  account_manager_id: string | null;
+  account_manager_name: string | null;
+  category_id: string | null;
+  category_name: string | null;
+  region: string | null;
+  is_active: boolean;
+  open_deals: number;
+  pipeline_value: number;
+  last_activity_at: string | null;
+  activity_count: number;
+}
+
+export interface CrmCustomerDetail extends CrmCustomer {
+  mobile: string | null;
+  vat_number: string | null;
+  industry: string | null;
+  street: string | null;
+  subcity: string | null;
+  city: string | null;
+  woreda: string | null;
+  country: string | null;
+  notes: string | null;
+  deals: { id: string; code: string; name: string; status: string; expected_revenue: number; currency: string; expected_close_date: string | null; stage_name: string; pipeline_name: string }[];
+  related: { id: string; relationship: string; notes: string | null; related_id: string; related_name: string; related_type: string }[];
+  stats: { open_deals: number; won_deals: number; pipeline_value: number; won_revenue: number; last_activity_at: string | null; total_activities: number };
+}
+
+export interface RelatedCompanyInput { related_contact_id: string; relationship?: string; notes?: string }
+
+export function useInfiniteCustomers(filters: { search?: string; category_id?: string }) {
+  return useInfiniteList<CrmCustomer>(['crm', 'customers', ...scopeKey(), filters], (page, limit) =>
+    api.get<{ items: CrmCustomer[]; total: number; page: number; limit: number }>(`/crm/customers${toQueryString({ ...filters, page, limit })}`).then((r) => ({ data: r.items, meta: { page: r.page, limit: r.limit, total: r.total } })),
+  );
+}
+
+export function useCustomer(id: string | undefined) {
+  return useQuery({ queryKey: ['crm', 'customer', id, ...scopeKey()], queryFn: () => api.get<CrmCustomerDetail>(`/crm/customers/${id}`), enabled: !!id });
+}
+
+export function useAddRelatedCompany() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({
+    mutationFn: ({ contactId, input }: { contactId: string; input: RelatedCompanyInput }) =>
+      api.post(`/crm/customers/${contactId}/related`, input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRemoveRelatedCompany() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/crm/customers/related/${id}`), onSuccess: invalidate });
+}
+
+export function useCustomerMerge() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({
+    mutationFn: ({ keep_id, merge_id }: { keep_id: string; merge_id: string }) =>
+      api.post('/crm/customers/merge', { keep_id, merge_id }),
+    onSuccess: invalidate,
+  });
+}
+
+// ── CRM Feedback ────────────────────────────────────────────────────────────────────
+export type FeedbackType = 'general' | 'nps' | 'csat' | 'post_resolution';
+
+export const FEEDBACK_TYPE_LABEL: Record<FeedbackType, string> = {
+  general: 'General', nps: 'NPS', csat: 'CSAT', post_resolution: 'Post-Resolution',
+};
+
+export interface Feedback {
+  id: string;
+  contact_id: string | null;
+  contact_name: string | null;
+  complaint_id: string | null;
+  feedback_type: FeedbackType;
+  score: number | null;
+  comment: string | null;
+  submitted_by_name: string | null;
+  submitted_by_email: string | null;
+  created_at: string;
+}
+
+export interface FeedbackSummary {
+  byType: { type: string; total: number; avg_score: number; promoters: number; detractors: number }[];
+  overall: { total: number; avg_score: number; scored: number; promoters: number; passives: number; detractors: number; nps: number | null };
+}
+
+export interface FeedbackFilters {
+  feedback_type?: string;
+  contact_id?: string;
+  from?: string;
+  to?: string;
+}
+
+export function useInfiniteFeedback(filters: FeedbackFilters) {
+  return useInfiniteList<Feedback>(['crm', 'feedback', ...scopeKey(), filters], (page, limit) =>
+    api.get<{ items: Feedback[]; total: number; page: number; limit: number }>(`/crm/feedback${toQueryString({ ...filters, page, limit })}`).then((r) => ({ data: r.items, meta: { page: r.page, limit: r.limit, total: r.total } })),
+  );
+}
+
+export function useFeedbackSummary(filters?: { from?: string; to?: string }) {
+  return useQuery({
+    queryKey: ['crm', 'feedback-summary', ...scopeKey(), filters],
+    queryFn: () => api.get<FeedbackSummary>(`/crm/feedback/summary${toQueryString(filters ?? {})}`),
+  });
+}
+
+export function useSubmitFeedback() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({
+    mutationFn: (input: { contact_id?: string; complaint_id?: string; feedback_type?: string; score?: number; comment?: string; submitted_by_name?: string; submitted_by_email?: string }) =>
+      api.post('/crm/feedback', input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteFeedback() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/crm/feedback/${id}`), onSuccess: invalidate });
 }
 
 // ── CSV exports ───────────────────────────────────────────────────────────────────────

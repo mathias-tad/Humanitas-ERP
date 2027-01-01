@@ -554,6 +554,7 @@ Map<String, dynamic> activityBody({
   String? assignedTo,
   String? relatedType,
   String? relatedId,
+  int? reminderMinutes,
 }) =>
     {
       'activity_type': activityType,
@@ -562,6 +563,7 @@ Map<String, dynamic> activityBody({
       'notes': notes.trim().isEmpty ? null : notes.trim(),
       'assigned_to': ?assignedTo,
       if (relatedType != null && relatedId != null) ...{'related_type': relatedType, 'related_id': relatedId},
+      'reminder_minutes': reminderMinutes,
     };
 
 // ── Follow-ups ──────────────────────────────────────────────────────────────
@@ -975,6 +977,279 @@ class CustomerActivityData {
         topReps: (j['top_reps'] as List?)?.whereType<Map<String, dynamic>>().map(TopRepEntry.fromJson).toList() ?? const [],
       );
 }
+
+// ── Enriched customers ────────────────────────────────────────────────────
+
+class CrmCustomer {
+  final String id;
+  final String name;
+  final String? contactType;
+  final String? email;
+  final String? phone;
+  final String? tin;
+  final String? accountManagerId;
+  final String? accountManagerName;
+  final String? categoryId;
+  final String? categoryName;
+  final String? region;
+  final int openDeals;
+  final double pipelineValue;
+  final DateTime? lastActivityAt;
+  final int activityCount;
+
+  const CrmCustomer({
+    required this.id, required this.name, this.contactType, this.email, this.phone, this.tin,
+    this.accountManagerId, this.accountManagerName, this.categoryId, this.categoryName, this.region,
+    this.openDeals = 0, this.pipelineValue = 0, this.lastActivityAt, this.activityCount = 0,
+  });
+
+  factory CrmCustomer.fromJson(Map<String, dynamic> j) => CrmCustomer(
+        id: j['id']?.toString() ?? '',
+        name: _str(j['name']) ?? '',
+        contactType: _str(j['contact_type']),
+        email: _str(j['email']),
+        phone: _str(j['phone']),
+        tin: _str(j['tin']),
+        accountManagerId: _str(j['account_manager_id']),
+        accountManagerName: _str(j['account_manager_name']),
+        categoryId: _str(j['category_id']),
+        categoryName: _str(j['category_name']),
+        region: _str(j['region']),
+        openDeals: _num(j['open_deals']).toInt(),
+        pipelineValue: _num(j['pipeline_value']),
+        lastActivityAt: _date(j['last_activity_at']),
+        activityCount: _num(j['activity_count']).toInt(),
+      );
+}
+
+class CrmCustomerDetail {
+  final String id;
+  final String name;
+  final String? contactType;
+  final String? email;
+  final String? phone;
+  final String? mobile;
+  final String? tin;
+  final String? vatNumber;
+  final String? accountManagerName;
+  final String? categoryName;
+  final String? region;
+  final String? industry;
+  final String? street;
+  final String? city;
+  final String? country;
+  final String? notes;
+  final List<_CustomerDeal> deals;
+  final List<RelatedCompany> related;
+  final _CustomerStats stats;
+
+  const CrmCustomerDetail({
+    required this.id, required this.name, this.contactType, this.email, this.phone, this.mobile,
+    this.tin, this.vatNumber, this.accountManagerName, this.categoryName, this.region, this.industry,
+    this.street, this.city, this.country, this.notes,
+    this.deals = const [], this.related = const [], this.stats = const _CustomerStats(),
+  });
+
+  factory CrmCustomerDetail.fromJson(Map<String, dynamic> j) => CrmCustomerDetail(
+        id: j['id']?.toString() ?? '',
+        name: _str(j['name']) ?? '',
+        contactType: _str(j['contact_type']),
+        email: _str(j['email']),
+        phone: _str(j['phone']),
+        mobile: _str(j['mobile']),
+        tin: _str(j['tin']),
+        vatNumber: _str(j['vat_number']),
+        accountManagerName: _str(j['account_manager_name']),
+        categoryName: _str(j['category_name']),
+        region: _str(j['region']),
+        industry: _str(j['industry']),
+        street: _str(j['street']),
+        city: _str(j['city']),
+        country: _str(j['country']),
+        notes: _str(j['notes']),
+        deals: (j['deals'] as List?)?.whereType<Map<String, dynamic>>().map(_CustomerDeal.fromJson).toList() ?? const [],
+        related: (j['related'] as List?)?.whereType<Map<String, dynamic>>().map(RelatedCompany.fromJson).toList() ?? const [],
+        stats: _CustomerStats.fromJson(j['stats'] is Map<String, dynamic> ? j['stats'] : {}),
+      );
+}
+
+class _CustomerDeal {
+  final String id;
+  final String? code;
+  final String name;
+  final String status;
+  final double expectedRevenue;
+  final String? currency;
+  final String? stageName;
+  final String? pipelineName;
+
+  const _CustomerDeal({required this.id, this.code, required this.name, required this.status, this.expectedRevenue = 0, this.currency, this.stageName, this.pipelineName});
+
+  factory _CustomerDeal.fromJson(Map<String, dynamic> j) => _CustomerDeal(
+        id: j['id']?.toString() ?? '',
+        code: _str(j['code']),
+        name: _str(j['name']) ?? '',
+        status: _str(j['status']) ?? 'open',
+        expectedRevenue: _num(j['expected_revenue']),
+        currency: _str(j['currency']),
+        stageName: _str(j['stage_name']),
+        pipelineName: _str(j['pipeline_name']),
+      );
+}
+
+class RelatedCompany {
+  final String id;
+  final String? relationship;
+  final String? notes;
+  final String relatedId;
+  final String relatedName;
+  final String? relatedType;
+
+  const RelatedCompany({required this.id, this.relationship, this.notes, required this.relatedId, required this.relatedName, this.relatedType});
+
+  factory RelatedCompany.fromJson(Map<String, dynamic> j) => RelatedCompany(
+        id: j['id']?.toString() ?? '',
+        relationship: _str(j['relationship']),
+        notes: _str(j['notes']),
+        relatedId: j['related_id']?.toString() ?? '',
+        relatedName: _str(j['related_name']) ?? '',
+        relatedType: _str(j['related_type']),
+      );
+}
+
+class _CustomerStats {
+  final int openDeals;
+  final int wonDeals;
+  final double pipelineValue;
+  final double wonRevenue;
+  final DateTime? lastActivityAt;
+  final int totalActivities;
+
+  const _CustomerStats({this.openDeals = 0, this.wonDeals = 0, this.pipelineValue = 0, this.wonRevenue = 0, this.lastActivityAt, this.totalActivities = 0});
+
+  factory _CustomerStats.fromJson(Map<String, dynamic> j) => _CustomerStats(
+        openDeals: _num(j['open_deals']).toInt(),
+        wonDeals: _num(j['won_deals']).toInt(),
+        pipelineValue: _num(j['pipeline_value']),
+        wonRevenue: _num(j['won_revenue']),
+        lastActivityAt: _date(j['last_activity_at']),
+        totalActivities: _num(j['total_activities']).toInt(),
+      );
+}
+
+// ── Feedback ──────────────────────────────────────────────────────────────
+
+class CrmFeedback {
+  final String id;
+  final String? contactId;
+  final String? contactName;
+  final String? complaintId;
+  final String feedbackType;
+  final int? score;
+  final String? comment;
+  final String? submittedByName;
+  final String? submittedByEmail;
+  final DateTime? createdAt;
+
+  const CrmFeedback({
+    required this.id, this.contactId, this.contactName, this.complaintId,
+    required this.feedbackType, this.score, this.comment,
+    this.submittedByName, this.submittedByEmail, this.createdAt,
+  });
+
+  factory CrmFeedback.fromJson(Map<String, dynamic> j) => CrmFeedback(
+        id: j['id']?.toString() ?? '',
+        contactId: _str(j['contact_id']),
+        contactName: _str(j['contact_name']),
+        complaintId: _str(j['complaint_id']),
+        feedbackType: _str(j['feedback_type']) ?? 'general',
+        score: j['score'] is num ? (j['score'] as num).toInt() : null,
+        comment: _str(j['comment']),
+        submittedByName: _str(j['submitted_by_name']),
+        submittedByEmail: _str(j['submitted_by_email']),
+        createdAt: _date(j['created_at']),
+      );
+}
+
+class CrmFeedbackSummary {
+  final List<_FeedbackTypeStats> byType;
+  final int total;
+  final double avgScore;
+  final int? nps;
+
+  const CrmFeedbackSummary({this.byType = const [], this.total = 0, this.avgScore = 0, this.nps});
+
+  factory CrmFeedbackSummary.fromJson(Map<String, dynamic> j) {
+    final overall = j['overall'] is Map<String, dynamic> ? j['overall'] as Map<String, dynamic> : const <String, dynamic>{};
+    return CrmFeedbackSummary(
+      byType: (j['byType'] as List?)?.whereType<Map<String, dynamic>>().map(_FeedbackTypeStats.fromJson).toList() ?? const [],
+      total: _num(overall['total']).toInt(),
+      avgScore: _num(overall['avg_score']),
+      nps: overall['nps'] is num ? (overall['nps'] as num).toInt() : null,
+    );
+  }
+}
+
+class _FeedbackTypeStats {
+  final String type;
+  final int total;
+  final double avgScore;
+  final int promoters;
+  final int detractors;
+
+  const _FeedbackTypeStats({required this.type, this.total = 0, this.avgScore = 0, this.promoters = 0, this.detractors = 0});
+
+  factory _FeedbackTypeStats.fromJson(Map<String, dynamic> j) => _FeedbackTypeStats(
+        type: j['type']?.toString() ?? 'general',
+        total: _num(j['total']).toInt(),
+        avgScore: _num(j['avg_score']),
+        promoters: _num(j['promoters']).toInt(),
+        detractors: _num(j['detractors']).toInt(),
+      );
+}
+
+const feedbackTypeLabel = <String, String>{
+  'general': 'General',
+  'nps': 'NPS',
+  'csat': 'CSAT',
+  'post_resolution': 'Post-resolution',
+};
+
+// ── Customer query ────────────────────────────────────────────────────────
+
+class CustomerQuery {
+  final String q;
+  final String? categoryId;
+
+  const CustomerQuery({this.q = '', this.categoryId});
+
+  CustomerQuery copyWith({String? q, String? categoryId, bool clearCategory = false}) =>
+      CustomerQuery(q: q ?? this.q, categoryId: clearCategory ? null : (categoryId ?? this.categoryId));
+
+  Map<String, dynamic> toParams(int page, int limit) => {
+        if (q.trim().isNotEmpty) 'search': q.trim(),
+        if (categoryId != null) 'category_id': categoryId,
+        'page': page,
+        'limit': limit,
+      };
+
+  @override
+  bool operator ==(Object other) => other is CustomerQuery && other.q == q && other.categoryId == categoryId;
+
+  @override
+  int get hashCode => Object.hash(q, categoryId);
+}
+
+// ── Reminder options ──────────────────────────────────────────────────────
+
+const reminderOptions = <(int?, String)>[
+  (null, 'No reminder'),
+  (5, '5 minutes before'),
+  (15, '15 minutes before'),
+  (30, '30 minutes before'),
+  (60, '1 hour before'),
+  (1440, '1 day before'),
+];
 
 // ── Queries ────────────────────────────────────────────────────────────────
 

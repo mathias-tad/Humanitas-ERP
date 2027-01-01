@@ -446,7 +446,9 @@ export default function PurchaseOrderPage() {
           )}
           {o && (
             <div className="rounded-lg border p-4 text-xs text-muted-foreground">
-              {o.origin && <p>Source: <span className="text-foreground">{o.origin}</span></p>}
+              {o.origin && <p>Source: {/from\s+S\d{5}/i.test(o.origin) ? (
+                <Link to={`/sales/orders?search=${encodeURIComponent(o.origin.replace(/^.*?(S\d{5})/i, '$1'))}`} className="text-primary hover:underline">{o.origin}</Link>
+              ) : <span className="text-foreground">{o.origin}</span>}</p>}
               {o.vendor_phone && <p>Phone: <span className="text-foreground">{o.vendor_phone}</span></p>}
               {o.vendor_email && <p>Email: <span className="text-foreground">{o.vendor_email}</span></p>}
               {o.warehouse_name && <p>Deliver to: <span className="text-foreground">{o.warehouse_name}</span></p>}

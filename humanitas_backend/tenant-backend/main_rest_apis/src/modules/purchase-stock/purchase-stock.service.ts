@@ -56,11 +56,12 @@ export class PurchaseStockService {
     return wh ?? null;
   }
 
-  private async goodsLines(conn: Queryable, orderId: string): Promise<GoodsLine[]> {
+  private async goodsLines(conn: Queryable, orderId: string, skipMto = false): Promise<GoodsLine[]> {
     const rows: Row[] = await conn.query(
       `SELECT l.id, l.product_id, l.quantity, l.qty_received, l.unit_price, l.discount_percent, p.product_type
          FROM purchase_order_lines l JOIN products p ON p.id = l.product_id
         WHERE l.order_id = $1 AND l.display_type IS NULL AND COALESCE(p.product_type, 'goods') <> 'service'
+          ${skipMto ? 'AND l.mto_transfer_id IS NULL' : ''}
         ORDER BY l.sequence, l.created_at`,
       [orderId],
     );
@@ -83,8 +84,8 @@ export class PurchaseStockService {
   }
 
   /** Create a receipt for what has not arrived. Returns null when nothing is left or there is no warehouse. */
-  async receive(ctx: CatalogContext, conn: HookConnection, order: Row, opts: { warehouseId?: string | null; backorder?: boolean } = {}) {
-    const moves = remainingReceipts(await this.goodsLines(conn, order.id));
+  async receive(ctx: CatalogContext, conn: HookConnection, order: Row, opts: { warehouseId?: string | null; backorder?: boolean; skipMto?: boolean } = {}) {
+    const moves = remainingReceipts(await this.goodsLines(conn, order.id, !!opts.skipMto));
     if (!moves.length) return null;
     const wh = opts.warehouseId ? { id: opts.warehouseId } : await this.warehouseFor(conn, order);
     if (!wh) {
@@ -116,7 +117,19 @@ export class PurchaseStockService {
 
   async onConfirmed(ctx: CatalogContext, conn: HookConnection, order: Row) {
     if ((await this.links(conn, order.id)).some((l) => isOpen(l.state))) return;
-    await this.receive(ctx, conn, order);
+    // Lines bought for a make-to-order sale are received on that sale's receipt; the rest get their own.
+    const mto: Row[] = await conn.query(
+      `SELECT DISTINCT mto_transfer_id FROM purchase_order_lines WHERE order_id = $1 AND mto_transfer_id IS NOT NULL`, [order.id],
+    );
+    for (const ml of mto) {
+      await conn.query(
+        `INSERT INTO purchase_order_receipts (purchase_order_id, transfer_id, is_backorder, company_id, branch_id, created_by)
+         VALUES ($1, $2, false, $3, $4, $5) ON CONFLICT (transfer_id) DO NOTHING`,
+        [order.id, ml.mto_transfer_id, order.company_id ?? null, order.branch_id ?? null, ctx.user?.sub ?? null],
+      );
+    }
+    if (mto.length) await this.note(ctx, order.id, `Received on the sale's make-to-order receipt${mto.length === 1 ? '' : 's'}`);
+    await this.receive(ctx, conn, order, { skipMto: mto.length > 0 });
   }
 
   /** A receipt or a vendor return of an order is done: received quantities, then a backorder for the rest. */

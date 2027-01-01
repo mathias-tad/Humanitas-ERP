@@ -17,3 +17,8 @@ export function errorName(err: unknown): string | undefined {
   }
   return undefined;
 }
+
+/** The server's error code (e.g. 'verification_required'), when the API sent one. */
+export function errorCode(err: unknown): string | undefined {
+  return err && typeof err === 'object' && 'code' in err && typeof (err as { code: unknown }).code === 'string' ? (err as { code: string }).code : undefined;
+}

@@ -14,9 +14,9 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 0. System Architecture & Core | 81 | 80 | 1 | 99% |
 | 1. Products & Catalog Management | 40 | 40 | 0 | 100% |
 | 2. Inventory & Warehouse Management | 53 | 47 | 6 | 89% |
-| 3. Purchasing & Vendor Management | 58 | 11 | 47 | 19% |
+| 3. Purchasing & Vendor Management | 58 | 12 | 46 | 21% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 57 | 1 | 98% |
-| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 156 | 84 | 72 | 54% |
+| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 153 | 89 | 64 | 58% |
 | 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 70 | 36 | 66% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 51 | 36 | 15 | 71% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 80 | 56 | 24 | 70% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 80 | 57 | 23 | 71% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1640** | **1112** | **528** | **68%** |
+| **TOTAL** | **1637** | **1119** | **518** | **68%** |
 
 ---
 
@@ -302,7 +302,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Stocktake variance and adjustment audit report: every posted count with its accuracy and value gained and lost, products off (repeat offenders) and the accuracy of each person who counted; web and mobile.
 - [ ] **Odoo-Parity & In-Context Additions**:
   - [x] Routes: 1/2/3-step receipts (Input, Quality check, Store) and deliveries (Pick, Pack, Ship), each step created when the one before is done with the lots carried on, a delivery that waits for its pick, a steps bar, cancelling a chain as a whole; min/max replenishment (reordering rules); a mobile To do list for pickers.
-  - [~] Make-to-order, dropship and consignment stock routes. Done: stock routes CRUD, consignment owner_id on quants (excluded from valuation/on-hand/reorder/allocation), MTO sale→receipt, dropship sale→transfer. Not yet: MTO→manufacturing bridge, consignment consumption→vendor bill, full dropship auto-completion.
+  - [~] Make-to-order, dropship and consignment stock routes. Done: stock routes CRUD, consignment owner_id on quants (excluded from valuation/on-hand/reorder/allocation), MTO sale→receipt, dropship sale→transfer, MTO sale→RFQ (preferred vendor, adds to draft, needs-vendor notification), consignment consumption→vendor bill (one draft per owner/company/branch, reversal removes if draft or notes credit note needed). Not yet: MTO→manufacturing bridge, full dropship auto-completion.
   - [x] Putaway rules (by product, category or anything; the most specific first; a limit per location so a full bin hands over to the next rule; a tester) and removal strategies (FIFO, FEFO, LIFO per location).
   - [x] Packages and pallets: boxes, pallets, crates, bags and containers numbered PACK00001; pack loose stock, move a whole package, unpack; Put in pack and Add package on transfers, route steps keep a package whole; stock taken out without a package uses loose stock first, then packed; the stock view shows each quant's package; scan a package label on web and mobile.
   - [x] Batch and wave picking: batches of open transfers of one warehouse, type and step (BATCH/00001) and waves of the oldest ready ones (WAVE/00001); one pick list per batch added up by location, product and lot (printable); Start and Mark done for all of them, listing the transfers that could not be done and why; remove a transfer or cancel the batch (transfers freed, not cancelled); web and mobile.
@@ -369,7 +369,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Outstanding PO and back-order tracking report.
 - [ ] **Odoo-Parity & In-Context Additions**:
   - [x] RFQs from replenishment rules: select the products to buy on the Replenishment page and get one request per preferred vendor.
-  - [ ] RFQs from make-to-order sales.
+  - [x] RFQs from make-to-order sales: confirming an MTO sale auto-creates an RFQ to the route's vendor, else the product's preferred vendor (or adds a line to an existing draft for the same vendor/company/branch); linked to the sale line and the MTO receipt; cancelling the sale cancels draft RFQ lines; idempotent (unique index); products with no vendor trigger a notification.
+  - [~] Consignment → vendor bill: consuming consignment stock auto-creates/extends a draft vendor bill per owner/company/branch at the consignment cost, taxed like other purchases from that vendor (VAT when VAT-registered, else TOT); never bills the same consumption twice; reversal removes the line if the bill is draft, notes a credit note if posted; "Consignment To Bill" page lists unbilled consumptions. Not yet: the consignment To bill list on the mobile app.
   - [x] Alternative RFQs and comparison (web + mobile): Create alternative copies the products to another vendor's request, Compare shows price after discount, subtotal and date per product with the best price, missing products, the cheapest complete and earliest offer marked; Choose confirms one and cancels the others with the reason; Unlink.
   - [ ] Purchase agreements: blanket orders and calls for tender.
   - [ ] Vendor portal: vendors confirm POs, update delivery dates and upload invoices.
@@ -471,8 +472,8 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Customer contact information management (several contacts per customer, phones, emails, addresses).
   - [x] Customer classification and categorization (type, segment, industry, tags; price list per customer §1).
   - [x] Customer communication history (calls, meetings, emails, notes on the customer timeline §30).
-  - [ ] Customer relationship tracking (account manager, related companies, open deals, last contact).
-  - [ ] Customer database management (search, filters, import/export §24, archive and restore, merge duplicates).
+  - [x] Customer relationship tracking (account manager, related companies, open deals, last contact).
+  - [x] Customer database management (search, filters, import/export §24, archive and restore, merge duplicates).
 - [x] **1.4 Sales Pipeline Management**:
   - [x] Sales pipeline configuration (one or more pipelines per company).
   - [x] Pipeline stage management (stages with order, default probability and won/lost flags).
@@ -480,12 +481,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Sales forecasting (weighted pipeline by expected close month, per rep and team; deal forecast).
   - [x] Pending deal monitoring (open deals past their close date or without a next activity).
   - [x] Sales conversion tracking (lead → opportunity → won rates; funnel analysis).
-- [ ] **1.5 Activity and Follow-Up Management**:
+- [~] **1.5 Activity and Follow-Up Management**:
   - [x] Customer calls and meeting scheduling (calls, meetings, tasks with due dates).
   - [x] Follow-up task management (next activity on every lead and deal).
   - [x] Follow-up log: every contact with a lead or deal (call, meeting, visit, email, Telegram, WhatsApp, SMS, note), direction, time (backdated too), duration, with whom, outcome, numbered 1st, 2nd… contact; next step in the same form; last contact in the lists; deal follow-ups also on the customer.
-  - [ ] Appointment and reminder management (in-app, push and email reminders §25).
-  - [ ] Email communication tracking (emails logged on the lead, deal and customer).
+  - [~] Appointment and reminder management (in-app, push and email reminders §25). Done: a reminder time on each activity (5 minutes to 1 day before), sent in the app and by push. Not yet: email reminders.
+  - [~] Email communication tracking (emails logged on the lead, deal and customer). Done: log an email activity with sender, recipients and subject on the lead, deal or customer. Not yet: emails captured automatically from the mailbox.
   - [x] Activity assignment (to yourself or a colleague).
   - [x] Pending and overdue activity monitoring (my activities: today, overdue, upcoming).
   - [x] Mobile app: my day (overdue, today, upcoming), leads (create, edit, status, convert, lost), deals (stage, won, lost, reopen) and follow-ups with the next step.
@@ -503,12 +504,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Sales order integration (confirmed quotation becomes a sales order; the deal is won).
   - [x] Customer purchase history (orders and invoices on the customer).
   - [x] Sales transaction tracking (orders, invoices, payments per customer).
-- [ ] **1.8 Customer Complaints and Support**:
+- [x] **1.8 Customer Complaints and Support**:
   - [x] Customer complaint registration (web, mobile, and from the customer portal).
   - [x] Customer issue tracking (status, priority, due date).
-  - [ ] Service request management.
+  - [x] Service request management.
   - [x] Complaint assignment and resolution (to a person or team; resolution notes; reopen; close).
-  - [ ] Customer feedback management.
+  - [x] Customer feedback management.
   - [x] Customer satisfaction monitoring (rating after resolution; satisfaction trend).
   - [x] Complaint CSV export and summary dashboard with resolution metrics.
 - [x] **1.9 CRM Reporting and Analytics**:
@@ -1905,7 +1906,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Separate source systems per branch, POS terminal or device (E-invoicing settings -> Source systems): a document goes under the system it was first numbered with, else its terminal's, else its branch's, else the main one, each with its own counters, previous-IRN chain and MoR sign-in; receipts, cancel, verify and queued re-sends use the registering system; system numbers can never change (database trigger); Test signs in as the system; X/Z reports per system. Web only (setup).
   - [x] E-invoicing settings per company and per branch: each company has its own TIN, legal name, VAT number, MoR credentials, certificate and system number, and never uses another company's (the shared row only counts in a single-company tenant); each branch may set its own sub-TIN, trade name, address, phone, email, tax center and POS auto-send (E-invoicing settings -> Branches; empty = the company's), sent to MoR as the seller's details on its documents; changes in the audit log. Web only (setup).
   - [x] Encrypted MoR credentials (client id/secret, API key; AES-256-GCM with versioned keys, never shown again) editable only with manage_einvoicing; token login, refresh 60 s early, sign in again on 401/4408; Test connection.
-  - [ ] MFA required to change MoR credentials.
+  - [x] MFA required to change MoR credentials: once saved, changing or clearing the client id, secret, API key, private key or passphrase, the certificate entered by hand, the MoR address or the environment needs a 6-digit code sent to the user's own email or phone (10 minutes, once, 5 tries, 5 codes an hour; only a salted hash is kept and the SMS log never shows it); every code sent and wrong code is in the audit log. Credentials are edited on the web only.
   - [x] INSA certificate and private key upload (PEM; the key is checked to belong to the certificate; passphrase supported), stored encrypted, expiry shown with an alert 30 days ahead.
   - [x] CSR generation in Certificates: RSA 2048 key (encrypted, never shown or sent), request signed SHA-256 with CN = TIN, serialNumber = system number, O, OU, C = ET and the contact email; checked before it leaves (signature, key match, TIN, system number, email, no private key in any file).
   - [x] Request to INSA: the CSR file and the request form as a PDF attached separately, the request type (New Certificate / Certificate Renewal / Certificate Revocation) in the subject; sent only from the email in the request, otherwise the files and the email text are given to send by hand; every request kept.

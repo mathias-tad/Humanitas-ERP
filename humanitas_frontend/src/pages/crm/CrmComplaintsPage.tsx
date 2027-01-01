@@ -50,15 +50,17 @@ export default function CrmComplaintsPage() {
   const [q, setQ] = useState<string | undefined>();
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
+  const [requestType, setRequestType] = useState<string>('all');
   useEffect(() => { const t = setTimeout(() => setQ(search.trim() || undefined), 300); return () => clearTimeout(t); }, [search]);
 
   const filters: ComplaintFilters = {
     q,
     ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
     ...(priorityFilter !== 'all' ? { priority: priorityFilter } : {}),
+    ...(requestType !== 'all' ? { request_type: requestType } : {}),
   };
   const complaints = useInfiniteComplaints(filters);
-  const summary = useComplaintSummary().data;
+  const summary = useComplaintSummary(requestType !== 'all' ? requestType : undefined).data;
 
   // ── Dialogs ───────────────────────────────────────────────────────────────
   const [detailOpen, setDetailOpen] = useState(false);
@@ -136,9 +138,10 @@ export default function CrmComplaintsPage() {
         reported_by_name: createReportedName.trim() || null,
         reported_by_email: createReportedEmail.trim() || null,
         reported_by_phone: createReportedPhone.trim() || null,
+        ...(requestType === 'service_request' ? { request_type: 'service_request' } : {}),
       } as Partial<Complaint>,
     }, {
-      onSuccess: () => { toast.success('Complaint created'); setCreateOpen(false); resetCreate(); },
+      onSuccess: () => { toast.success(requestType === 'service_request' ? 'Service request created' : 'Complaint created'); setCreateOpen(false); resetCreate(); },
       onError: (e) => toast.error(errorMessage(e)),
     });
   };
@@ -233,6 +236,16 @@ export default function CrmComplaintsPage() {
           </div>
         </div>
       )}
+
+      {/* ── Type tabs ─────────────────────────────────────────────────────── */}
+      <div className="flex gap-1 rounded-lg border bg-muted p-1">
+        {[{ key: 'all', label: 'All' }, { key: 'complaint', label: 'Complaints' }, { key: 'service_request', label: 'Service Requests' }].map((t) => (
+          <button key={t.key} type="button" onClick={() => setRequestType(t.key)}
+            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${requestType === t.key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+            {t.label}
+          </button>
+        ))}
+      </div>
 
       {/* ── Filter bar ─────────────────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center gap-3">

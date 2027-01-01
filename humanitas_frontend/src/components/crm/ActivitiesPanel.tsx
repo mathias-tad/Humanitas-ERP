@@ -42,6 +42,11 @@ export function ActivityDialog({ open, onClose, related, initial }: {
   const [due, setDue] = useState(initial?.due_at ? toLocalInput(new Date(initial.due_at)) : toLocalInput(tomorrow()));
   const [assignee, setAssignee] = useState<string | null>(initial?.assigned_to ?? user?.id ?? null);
   const [notes, setNotes] = useState(initial?.notes ?? '');
+  const extra = (initial ?? {}) as Record<string, unknown>;
+  const [reminder, setReminder] = useState<string>(extra.reminder_minutes != null ? String(extra.reminder_minutes) : 'none');
+  const [emailFrom, setEmailFrom] = useState<string>((extra.email_from as string) ?? '');
+  const [emailTo, setEmailTo] = useState<string>(Array.isArray(extra.email_to) ? (extra.email_to as string[]).join(', ') : ((extra.email_to as string) ?? ''));
+  const [emailSubject, setEmailSubject] = useState<string>((extra.email_subject as string) ?? '');
 
   const submit = async () => {
     if (!subject.trim()) return toast.error('Write what the activity is about');
@@ -50,6 +55,10 @@ export function ActivityDialog({ open, onClose, related, initial }: {
         id: initial?.id,
         input: {
           activity_type: type, subject: subject.trim(), due_at: new Date(due).toISOString(), notes: notes.trim() || null,
+          reminder_minutes: reminder !== 'none' ? Number(reminder) : null,
+          ...(type === 'email'
+            ? { email_from: emailFrom.trim() || null, email_to: emailTo.trim() || null, email_subject: emailSubject.trim() || null }
+            : {}),
           ...(assignee ? { assigned_to: assignee } : {}),
           ...(related && !initial?.id ? { related_type: related.type, related_id: related.id } : {}),
         },
@@ -86,13 +95,46 @@ export function ActivityDialog({ open, onClose, related, initial }: {
             <Label htmlFor="act-subject">Subject *</Label>
             <Input id="act-subject" autoFocus value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Call back about the quote" />
           </div>
+          {type === 'email' && (
+            <div className="grid grid-cols-2 gap-3 rounded-md border p-3">
+              <p className="col-span-2 text-sm text-muted-foreground">Log the email on this record's history.</p>
+              <div className="space-y-1.5">
+                <Label htmlFor="act-email-from">From</Label>
+                <Input id="act-email-from" type="email" value={emailFrom} onChange={(e) => setEmailFrom(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="act-email-to">To</Label>
+                <Input id="act-email-to" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="Separate several with commas" />
+              </div>
+              <div className="col-span-2 space-y-1.5">
+                <Label htmlFor="act-email-subject">Email subject</Label>
+                <Input id="act-email-subject" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} />
+              </div>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="act-who">Who does it</Label>
             <UserSelect id="act-who" value={assignee} onChange={setAssignee} allowNone={false} placeholder="Me" />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="act-notes">Notes</Label>
-            <Textarea id="act-notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="act-notes">Notes</Label>
+              <Textarea id="act-notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="act-reminder">Reminder</Label>
+              <Select value={reminder} onValueChange={setReminder}>
+                <SelectTrigger id="act-reminder"><SelectValue placeholder="None" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="5">5 minutes before</SelectItem>
+                  <SelectItem value="15">15 minutes before</SelectItem>
+                  <SelectItem value="30">30 minutes before</SelectItem>
+                  <SelectItem value="60">1 hour before</SelectItem>
+                  <SelectItem value="1440">1 day before</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
         <DialogFooter>

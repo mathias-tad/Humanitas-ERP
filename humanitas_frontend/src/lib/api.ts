@@ -116,7 +116,8 @@ export async function apiRequest<T = unknown>(
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: 'Request failed' }));
-    throw new Error(error.message || `HTTP ${response.status}`);
+    // The server's error code (e.g. "verification_required") and status stay on the error for callers that act on them.
+    throw Object.assign(new Error(error.message || `HTTP ${response.status}`), { status: response.status, code: typeof error.code === 'string' ? error.code : undefined });
   }
 
   return response.json();

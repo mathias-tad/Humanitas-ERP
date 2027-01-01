@@ -41,6 +41,12 @@ export const MODULE_NOTIFICATION_CATEGORIES: ModuleNotificationCategory[] = [
     label: 'Vendor bills due', description: 'Daily: posted vendor bills due within 3 days or overdue' },
   { key: 'purchase_match_exception', module: 'purchasing', permission: 'post_vendor_bills', group: 'Purchasing',
     label: '3-way match differences', description: 'A vendor bill differs from its order price or the received quantity' },
+  { key: 'purchase_mto_needs_vendor', module: 'purchasing', permission: 'edit_vendor_prices', group: 'Purchasing',
+    label: 'MTO product needs a vendor', description: 'A make-to-order sale line cannot be sourced because the product has no vendor price' },
+  { key: 'purchase_mto_rfq_created', module: 'purchasing', permission: 'view_purchase_orders', group: 'Purchasing',
+    label: 'RFQ created from sale', description: 'An RFQ was automatically created or extended for a make-to-order sale line' },
+  { key: 'consignment_bill_created', module: 'purchasing', permission: 'view_vendor_bills', group: 'Purchasing',
+    label: 'Consignment vendor bill', description: 'A vendor bill was created for consumed consignment stock' },
   // Sales
   { key: 'sales_order_confirmed', module: 'sales', permission: 'view_sales_orders', group: 'Sales',
     label: 'Your orders confirmed', description: 'A quotation of yours became a sales order' },

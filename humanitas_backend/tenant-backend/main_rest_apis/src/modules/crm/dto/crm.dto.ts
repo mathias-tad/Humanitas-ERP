@@ -126,6 +126,11 @@ export class CreateActivityDto {
   @IsOptional() @IsUUID() assigned_to?: string;
   @IsOptional() @IsIn(RELATED_TYPES) related_type?: (typeof RELATED_TYPES)[number] | null;
   @IsOptional() @IsUUID() related_id?: string | null;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(10080) reminder_minutes?: number | null;
+  @IsOptional() @IsString() @MaxLength(255) email_message_id?: string | null;
+  @IsOptional() @IsString() @MaxLength(255) email_from?: string | null;
+  @IsOptional() @IsString() @MaxLength(500) email_to?: string | null;
+  @IsOptional() @IsString() @MaxLength(255) email_subject?: string | null;
 }
 
 export class UpdateActivityDto extends PartialType(CreateActivityDto) {}

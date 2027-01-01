@@ -89,6 +89,10 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<string, string> = {
   crm_activity_reminder:             'CRM Activity Reminder',
   crm_complaint_assigned:            'CRM Complaint Assigned',
   crm_complaint_resolved:            'CRM Complaint Resolved',
+  crm_feedback_received:             'CRM Feedback Received',
+  purchase_mto_needs_vendor:         'MTO Product Needs a Vendor',
+  purchase_mto_rfq_created:          'RFQ Created from Sale',
+  consignment_bill_created:          'Consignment Vendor Bill',
 };
 
 export const NOTIFICATION_CATEGORY_DESCRIPTIONS: Record<string, string> = {
@@ -155,6 +159,10 @@ export const NOTIFICATION_CATEGORY_DESCRIPTIONS: Record<string, string> = {
   crm_activity_reminder:             'Reminder when a scheduled CRM activity is due',
   crm_complaint_assigned:            'When a CRM complaint is assigned to you',
   crm_complaint_resolved:            'When a CRM complaint you filed or manage is resolved',
+  crm_feedback_received:             'When a customer submits feedback on a CRM complaint or service',
+  purchase_mto_needs_vendor:         'A make-to-order sale line cannot be sourced because the product has no vendor price',
+  purchase_mto_rfq_created:          'An RFQ was automatically created or extended for a make-to-order sale line',
+  consignment_bill_created:          'A vendor bill was created for consumed consignment stock',
 };
 
 export const CATEGORY_GROUPS: Record<string, string[]> = {
@@ -187,7 +195,8 @@ export const CATEGORY_GROUPS: Record<string, string[]> = {
     'manufacturing_excise_posted',
     'crm_lead_assigned', 'crm_lead_converted',
     'crm_deal_stage_changed', 'crm_deal_won',
-    'crm_complaint_assigned', 'crm_complaint_resolved',
+    'crm_complaint_assigned', 'crm_complaint_resolved', 'crm_feedback_received',
+    'purchase_mto_needs_vendor', 'purchase_mto_rfq_created', 'consignment_bill_created',
   ],
   'Admin & System': [
     'payroll_run_completed', 'device_offline_alert',
@@ -237,6 +246,12 @@ export const NOTIFICATION_CATEGORY_PERMISSION_MAP: Record<string, string | null>
   crm_activity_reminder:   'view_crm_activities',
   crm_complaint_assigned:  'view_crm_complaints',
   crm_complaint_resolved:  'view_crm_complaints',
+  crm_feedback_received:   'view_crm_feedback',
+
+  // Purchasing
+  purchase_mto_needs_vendor:     'edit_vendor_prices',
+  purchase_mto_rfq_created:      'view_purchase_orders',
+  consignment_bill_created:      'view_vendor_bills',
 
   // Admin level
   payroll_run_completed:   'run_payroll',
@@ -299,6 +314,12 @@ export const NOTIFICATION_CATEGORY_MODULE_MAP: Record<string, string> = {
   crm_activity_reminder:   'crm',
   crm_complaint_assigned:  'crm',
   crm_complaint_resolved:  'crm',
+  crm_feedback_received:   'crm',
+
+  // Purchasing
+  purchase_mto_needs_vendor:     'purchasing',
+  purchase_mto_rfq_created:      'purchasing',
+  consignment_bill_created:      'purchasing',
 };
 
 async function fetcher<T>(url: string): Promise<T> {

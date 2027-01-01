@@ -24,6 +24,8 @@ export interface SendSmsInput {
   branchId?: string | null;
   /** The test button: send even while SMS is switched off. */
   test?: boolean;
+  /** What the log keeps instead of the text (a security code must never be stored). */
+  logText?: string;
 }
 
 export interface SmsSendResult { status: 'sent' | 'failed' | 'skipped'; to: string | null; error: string | null; messageId: string | null; segments: number }
@@ -345,7 +347,7 @@ export class SmsService {
         `INSERT INTO sms_messages (to_phone, body, segments, encoding, purpose, reference_type, reference_id, status, provider, provider_message_id,
                                    http_status, error, duration_ms, user_id, company_id, branch_id, settings_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
-        [to ?? String(input.to ?? '').slice(0, 20), text, seg.segments, seg.encoding, input.purpose, input.referenceType ?? null, input.referenceId ?? null,
+        [to ?? String(input.to ?? '').slice(0, 20), input.logText ?? text, seg.segments, seg.encoding, input.purpose, input.referenceType ?? null, input.referenceId ?? null,
           status, extra.provider ?? null, extra.id ?? null, extra.http ?? null, extra.error ?? null, extra.ms ?? null, input.userId ?? null,
           companyId, input.branchId ?? null, gatewayId],
       ).catch((e: unknown) => this.logger.warn(`SMS log not written: ${errorMessage(e)}`));

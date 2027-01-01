@@ -356,17 +356,20 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         ),
         Expanded(
           child: events.isEmpty
+              // Scrolls when a six-week month leaves little room under the grid (small phones).
               ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.event_available, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.4), size: 40),
-                      SizedBox(height: 8),
-                      Text(
-                        'No events for this date',
-                        style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
-                      ),
-                    ],
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.event_available, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.4), size: 40),
+                        SizedBox(height: 8),
+                        Text(
+                          'No events for this date',
+                          style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
+                        ),
+                      ],
+                    ),
                   ),
                 )
               : ListView.separated(

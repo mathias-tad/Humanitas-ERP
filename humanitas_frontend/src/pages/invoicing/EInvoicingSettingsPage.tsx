@@ -20,7 +20,8 @@ import { EimsCodesPanel } from '@/components/invoicing/EimsCodesPanel';
 import { EimsSystemsPanel } from '@/components/invoicing/EimsSystemsPanel';
 import { EimsBranchesPanel } from '@/components/invoicing/EimsBranchesPanel';
 import { PemFileInput } from '@/components/invoicing/PemFileInput';
-import { errorMessage } from '@/lib/errors';
+import { errorCode, errorMessage } from '@/lib/errors';
+import { CredentialCodeDialog } from '@/components/invoicing/CredentialCodeDialog';
 import { money } from '@/lib/printFormat';
 import {
   EIMS_LABELS, invoiceTitle, useEimsAction, useEimsAudit, useEimsQueue, useEimsSettings, useSaveEimsSettings, type EimsSettings,
@@ -50,6 +51,15 @@ export default function EInvoicingSettingsPage() {
   const queue = useEimsQueue(hasPermission('view_einvoicing'));
   const audit = useEimsAudit(undefined, hasPermission('view_einvoicing_audit'));
   const [form, setForm] = useState<Form>({});
+  // A change to saved credentials waits here until the one-time code is entered.
+  const [pending, setPending] = useState<{ body: Form; message: string } | null>(null);
+  const saveWithCode = (body: Form) =>
+    save.mutateAsync(body)
+      .then(() => { setPending(null); toast.success('Saved'); })
+      .catch((e) => {
+        if (errorCode(e) === 'verification_required') setPending({ body, message: errorMessage(e) });
+        else toast.error(errorMessage(e));
+      });
   const [secrets, setSecrets] = useState<Form>({});
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -87,7 +97,7 @@ export default function EInvoicingSettingsPage() {
       Object.assign(body, { environment: form.environment, base_url: form.base_url, sandbox_url: form.sandbox_url || null, api_timeout_seconds: Number(form.api_timeout_seconds), auto_send_pos: !!form.auto_send_pos, cancel_approval: !!form.cancel_approval });
       for (const [k, v] of Object.entries(secrets)) if (v !== '' && v !== null) body[k] = v;
     }
-    save.mutateAsync(body).then(() => toast.success('Saved')).catch((e) => toast.error(errorMessage(e)));
+    void saveWithCode(body);
   };
 
   return (
@@ -337,6 +347,9 @@ export default function EInvoicingSettingsPage() {
         </TabsContent>
       </Tabs>
 
+      <CredentialCodeDialog open={!!pending} message={pending?.message} busy={save.isPending}
+        onClose={() => setPending(null)}
+        onConfirm={(code) => pending && void saveWithCode({ ...pending.body, verification_code: code })} />
       <Dialog open={reopenOpen} onOpenChange={setReopenOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Re-open onboarding?</DialogTitle></DialogHeader>

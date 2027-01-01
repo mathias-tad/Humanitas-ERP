@@ -81,18 +81,39 @@ final leadSourcesProvider = FutureProvider.autoDispose<List<CrmListItem>>((ref) 
 
 final lostReasonsProvider = FutureProvider.autoDispose<List<CrmListItem>>((ref) => ref.watch(crmRepositoryProvider).lostReasons());
 
+// ── Customers (enriched) ───────────────────────────────────────────────────
+
+final customerPagesProvider =
+    StateNotifierProvider.autoDispose.family<CrmPager<CrmCustomer>, AsyncValue<CrmPage<CrmCustomer>>, CustomerQuery>((ref, query) {
+  final repo = ref.watch(crmRepositoryProvider);
+  return CrmPager<CrmCustomer>((page, limit) => repo.customers(query, page: page, limit: limit));
+});
+
+final customerDetailProvider = FutureProvider.autoDispose.family<CrmCustomerDetail, String>((ref, id) => ref.watch(crmRepositoryProvider).customer(id));
+
+// ── Feedback ──────────────────────────────────────────────────────────────
+
+final feedbackPagesProvider =
+    StateNotifierProvider.autoDispose.family<CrmPager<CrmFeedback>, AsyncValue<CrmPage<CrmFeedback>>, ({String? feedbackType, String? contactId})>(
+        (ref, f) {
+  final repo = ref.watch(crmRepositoryProvider);
+  return CrmPager<CrmFeedback>((page, limit) => repo.feedback(feedbackType: f.feedbackType, contactId: f.contactId, page: page, limit: limit));
+});
+
+final feedbackSummaryProvider = FutureProvider.autoDispose<CrmFeedbackSummary>((ref) => ref.watch(crmRepositoryProvider).feedbackSummary());
+
 // ── Complaints ─────────────────────────────────────────────────────────────
 
 final complaintPagesProvider =
-    StateNotifierProvider.autoDispose.family<CrmPager<CrmComplaint>, AsyncValue<CrmPage<CrmComplaint>>, ({String? status, String? priority, String? q})>(
+    StateNotifierProvider.autoDispose.family<CrmPager<CrmComplaint>, AsyncValue<CrmPage<CrmComplaint>>, ({String? status, String? priority, String? q, String? requestType})>(
         (ref, f) {
   final repo = ref.watch(crmRepositoryProvider);
-  return CrmPager<CrmComplaint>((page, limit) => repo.complaints(status: f.status, priority: f.priority, q: f.q, page: page, limit: limit));
+  return CrmPager<CrmComplaint>((page, limit) => repo.complaints(status: f.status, priority: f.priority, q: f.q, requestType: f.requestType, page: page, limit: limit));
 });
 
 final complaintDetailProvider = FutureProvider.autoDispose.family<CrmComplaint, String>((ref, id) => ref.watch(crmRepositoryProvider).complaint(id));
 
-final complaintSummaryProvider = FutureProvider.autoDispose<CrmComplaintSummary>((ref) => ref.watch(crmRepositoryProvider).complaintSummary());
+final complaintSummaryProvider = FutureProvider.autoDispose.family<CrmComplaintSummary, String?>((ref, requestType) => ref.watch(crmRepositoryProvider).complaintSummary(requestType: requestType));
 
 // ── Teams ──────────────────────────────────────────────────────────────────
 
@@ -110,6 +131,10 @@ void invalidateCrm(WidgetRef ref) {
   ref.invalidate(leadDetailProvider);
   ref.invalidate(dealDetailProvider);
   ref.invalidate(activitySummaryProvider);
+  ref.invalidate(customerPagesProvider);
+  ref.invalidate(customerDetailProvider);
+  ref.invalidate(feedbackPagesProvider);
+  ref.invalidate(feedbackSummaryProvider);
   ref.invalidate(complaintPagesProvider);
   ref.invalidate(complaintDetailProvider);
   ref.invalidate(complaintSummaryProvider);

@@ -138,7 +138,29 @@ export interface HookEvents {
     tenantId: string; ctx: CatalogContext; conn: HookConnection;
     order: { id: string; name: string; customer_id: string; customer_name: string; company_id: string | null; branch_id: string | null };
     line: { id: string; product_id: string; product_name: string; quantity: number };
-    route: { vendor_contact_id: string | null; vendor_name: string | null };
+    route: { vendor_contact_id: string | null; vendor_name: string | null; mto_receipt_id?: string | null };
+  };
+  /**
+   * Consignment stock was consumed (Inventory). The consignment billing bridge creates or extends a
+   * vendor bill for the owner.
+   */
+  'inventory.consignment.consumed': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    consumption: {
+      id: string; product_id: string; product_name: string; lot_id: string | null;
+      owner_id: string; owner_name: string | null; quantity: number; unit_cost: number;
+      warehouse_id: string; reason: string | null; source_document: string | null;
+      company_id: string | null; branch_id: string | null;
+    };
+  };
+  /**
+   * A consignment consumption was reversed (Inventory). The billing bridge removes the line from a
+   * draft bill, or notes that a credit note is needed when the bill is posted.
+   */
+  'inventory.consignment.reversed': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    consumption_id: string; bill_line_id: string | null;
+    company_id: string | null; branch_id: string | null;
   };
   /** A manufacturing order was confirmed (Manufacturing). */
   'manufacturing.order.confirmed': { orderId: string; tenantId: string };

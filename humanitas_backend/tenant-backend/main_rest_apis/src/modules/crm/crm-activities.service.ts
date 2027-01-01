@@ -18,6 +18,14 @@ const ACTIVITY_SQL = `
 
 const TYPE_LABEL: Record<string, string> = { call: 'Call', meeting: 'Meeting', email: 'Email', visit: 'Visit', todo: 'To-do' };
 /** IANA zone names only (e.g. Africa/Addis_Ababa). */
+/** Email recipients as typed ("a@x.com, b@y.com") to the text[] column; null when empty. */
+export function emailList(v: unknown): string[] | null | undefined {
+  if (v === undefined) return undefined;
+  if (v === null) return null;
+  const list = (Array.isArray(v) ? v : String(v).split(/[,;\s]+/)).map((x) => String(x).trim()).filter(Boolean);
+  return list.length ? list : null;
+}
+
 const TZ = /^[A-Za-z]+(?:\/[A-Za-z0-9_+-]+){0,2}$/;
 
 /** Planned calls, meetings, emails, visits and to-dos; My activities (CRM 1.5). */
@@ -68,10 +76,12 @@ export class CrmActivitiesService extends CrmBase {
     await this.checkUser(conn, assignee, 'person');
     const related = await this.checkRelated(conn, scope, dto.related_type ?? null, dto.related_id ?? null);
     const [row] = await conn.query(
-      `INSERT INTO crm_activities (activity_type, subject, notes, due_at, duration_minutes, assigned_to, related_type, related_id, company_id, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10) RETURNING id`,
+      `INSERT INTO crm_activities (activity_type, subject, notes, due_at, duration_minutes, assigned_to, related_type, related_id, company_id, reminder_minutes, email_message_id, email_from, email_to, email_subject, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15) RETURNING id`,
       [dto.activity_type, dto.subject.trim(), blankToNull(dto.notes) ?? null, dto.due_at, dto.duration_minutes ?? null, assignee,
-        dto.related_type ?? null, dto.related_id ?? null, related?.company_id ?? defaultRecordCompany(scope) ?? null, ctx.user?.sub ?? null],
+        dto.related_type ?? null, dto.related_id ?? null, related?.company_id ?? defaultRecordCompany(scope) ?? null,
+        dto.reminder_minutes ?? null, dto.email_message_id ?? null, dto.email_from ?? null, emailList(dto.email_to) ?? null, dto.email_subject ?? null,
+        ctx.user?.sub ?? null],
     );
     // An activity sits in the branch of what it is about (else the picked branch, else its assignee's).
     const branchId = related ? related.branch_id : defaultRecordBranch(scope);
@@ -96,8 +106,10 @@ export class CrmActivitiesService extends CrmBase {
     if (dto.related_type !== undefined || dto.related_id !== undefined) {
       await this.checkRelated(conn, scope, dto.related_type ?? null, dto.related_id ?? null);
     }
-    const row = { ...dto, subject: dto.subject?.trim(), notes: dto.notes === undefined ? undefined : blankToNull(dto.notes) };
-    const set = setClause(row, ['activity_type', 'subject', 'notes', 'due_at', 'duration_minutes', 'assigned_to', 'related_type', 'related_id']);
+    const row: Record<string, unknown> = { ...dto, subject: dto.subject?.trim(), notes: dto.notes === undefined ? undefined : blankToNull(dto.notes) };
+    if (dto.email_to !== undefined) row.email_to = emailList(dto.email_to);
+    if (dto.reminder_minutes !== undefined || dto.due_at !== undefined) row.reminder_sent = false;
+    const set = setClause(row, ['activity_type', 'subject', 'notes', 'due_at', 'duration_minutes', 'assigned_to', 'related_type', 'related_id', 'reminder_minutes', 'reminder_sent', 'email_message_id', 'email_from', 'email_to', 'email_subject']);
     if (!set.present.length) return before;
     await conn.query(`UPDATE crm_activities SET ${set.sql}, updated_by = $${set.params.length + 1}, updated_at = now() WHERE id = $${set.params.length + 2}`,
       [...set.params, ctx.user?.sub ?? null, id]);

@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Query, Request, Res, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ModuleSubscriptionGuard, RequireModule } from '../auth/guards/module-subscription.guard';
@@ -7,7 +8,7 @@ import type { AuthenticatedRequest } from '../../common/types/authenticated-requ
 import { catalogContext } from '../../common/records/record-context';
 import { EIMS_PERMISSIONS as E, INVOICE_PERMISSIONS as K, INVOICING_SETTINGS_PERMISSIONS as S, PAYMENT_PERMISSIONS as P } from './invoicing.permissions';
 import { EimsService } from './eims/eims.service';
-import { AuditQueryDto, CancelAtMorDto, ReopenOnboardingDto, UpdateEimsSettingsDto, EimsLogQueryDto } from './eims/eims.dto';
+import { AuditQueryDto, CancelAtMorDto, CredentialCodeDto, ReopenOnboardingDto, UpdateEimsSettingsDto, EimsLogQueryDto } from './eims/eims.dto';
 import { InvoicesService } from './invoices.service';
 import {
   BulkCancelAtMorDto, CancelRequestsQueryDto, DecideCancelRequestDto, BulkSendEinvoiceDto, CancelInvoiceDto, CancelPaymentDto, CreateCreditNoteDto, CreateDebitNoteDto, CreateInvoiceDto, ListInvoicesQueryDto, ListPaymentsQueryDto, RegisterPaymentDto,
@@ -254,6 +255,14 @@ export class EimsController {
   @RequirePermissions(E.manage)
   update(@Request() req: AuthenticatedRequest, @Body() dto: UpdateEimsSettingsDto) {
     return this.eims.updateSettings(catalogContext(req), dto);
+  }
+
+  /** A one-time code by email or SMS, needed before credentials already saved can be changed. */
+  @Post('settings/credential-code')
+  @RequirePermissions(E.manage)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  credentialCode(@Request() req: AuthenticatedRequest, @Body() dto: CredentialCodeDto) {
+    return this.eims.requestCredentialCode(catalogContext(req), dto.channel);
   }
 
   @Post('lock')

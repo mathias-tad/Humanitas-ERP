@@ -783,6 +783,14 @@ export function useSaveEimsSettings() {
   return useMutation({ mutationFn: (s: Record<string, unknown>) => api.patch<EimsSettings>('/invoicing/e-invoicing/settings', s), onSuccess: invalidate });
 }
 
+/** Sends a one-time code by email or SMS, needed to change MoR credentials already saved. */
+export function useSendCredentialCode() {
+  return useMutation({
+    mutationFn: (channel: 'email' | 'sms') =>
+      api.post<{ channel: 'email' | 'sms'; sent_to: string; expires_at: string }>('/invoicing/e-invoicing/settings/credential-code', { channel }),
+  });
+}
+
 export function useEimsAction() {
   const invalidate = useInvalidate();
   return useMutation({

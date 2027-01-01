@@ -389,6 +389,12 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "edit_crm_complaints", label: "Edit, Resolve and Close Complaints", group: "CRM Complaints", module: "crm" },
   { id: "delete_crm_complaints", label: "Archive Complaints", group: "CRM Complaints", module: "crm" },
   { id: "export_crm_complaints", label: "Export Complaints", group: "CRM Complaints", module: "crm" },
+  // CRM Feedback
+  { id: "view_crm_feedback", label: "View Customer Feedback", group: "CRM Feedback", module: "crm" },
+  { id: "create_crm_feedback", label: "Submit Feedback", group: "CRM Feedback", module: "crm" },
+  { id: "delete_crm_feedback", label: "Delete Feedback", group: "CRM Feedback", module: "crm" },
+  // CRM Customers
+  { id: "merge_crm_customers", label: "Merge Duplicate Customers", group: "CRM Customers", module: "crm" },
   // CRM Reports
   { id: "view_crm_reports", label: "View CRM Reports and Dashboard", group: "CRM Reports", module: "crm" },
   // CRM Web Forms

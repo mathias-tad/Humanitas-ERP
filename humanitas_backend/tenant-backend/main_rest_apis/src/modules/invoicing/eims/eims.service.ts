@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
 import { csvCell } from '../../../common/records/csv';
 import * as crypto from 'crypto';
@@ -17,6 +17,8 @@ import type { EimsLogQueryDto, UpdateEimsSettingsDto } from './eims.dto';
 import { activateCertificate, installedFields } from './certificate-store';
 import { checkChain } from './certificates';
 import { dayText } from '../../../common/dates/day-text';
+import { NotificationEmailService } from '../../notifications/notification-email.service';
+import { SmsService } from '../../notifications/sms/sms.service';
 
 /**
  * What kind of document a logged exchange is about: INV, CRE, DEB (from the request or the
@@ -67,6 +69,15 @@ const REQUIRED_TO_LOCK: [string, string][] = [['seller_tin', 'Seller TIN'], ['se
   ['seller_city', 'City'], ['system_number', 'System number']];
 export const MAX_ATTEMPTS = 10;
 
+/** Changing these once set needs a one-time code: they decide who MoR thinks is signing in, and where documents go. */
+const GUARDED_SETTINGS = ['environment', 'base_url', 'sandbox_url'] as const;
+export const CODE_MINUTES = 10;
+export const CODE_TRIES = 5;
+export const CODES_PER_HOUR = 5;
+const hashCode = (salt: string, code: string) => crypto.createHmac('sha256', salt).update(code).digest('hex');
+const maskEmail = (e: string) => e.replace(/^(.)(.*)(@.*)$/, (_m, a: string, b: string, d: string) => `${a}${'*'.repeat(Math.min(b.length, 6))}${d}`);
+const maskPhoneTail = (p: string) => `${'*'.repeat(Math.max(0, p.length - 3))}${p.slice(-3)}`;
+
 /** Minutes to wait before the next try: 1, 2, 4 ... capped at an hour. */
 export const backoffMinutes = (attempts: number) => Math.min(60, 2 ** Math.max(0, attempts - 1));
 
@@ -95,6 +106,8 @@ export class EimsService {
     private readonly databaseService: DatabaseService,
     private readonly secrets: EimsSecrets,
     private readonly mor: MorClient,
+    @Optional() private readonly email?: NotificationEmailService,
+    @Optional() private readonly sms?: SmsService,
   ) {}
 
   // ── Settings and onboarding ────────────────────────────────────────────────────
@@ -271,6 +284,8 @@ export class EimsService {
         Object.assign(row, { certificate_pem: check.leaf.pem, certificate_subject: check.leaf.subjectText.slice(0, 255), certificate_expires_at: check.leaf.validTo });
       }
     }
+    const guarded = this.guardedChanges(own, row);
+    if (guarded.length) await this.useCredentialCode(conn, ctx, company, dto.verification_code, guarded);
     if (row.enabled === true && (own ?? before)?.onboarding_state !== 'locked') {
       throw new BadRequestException('Finish onboarding (lock the seller identity) before switching e-invoicing on');
     }
@@ -309,6 +324,84 @@ export class EimsService {
     await this.audit(conn, { action: 'settings_changed', success: true, user_id: actor, company_id: company,
       message: `Changed: ${cols.map((c) => c.replace(/_enc$/, '')).join(', ')}` });
     return this.view(saved);
+  }
+
+  /** Credentials already saved that this change replaces or clears (a first-time entry needs no code). */
+  guardedChanges(own: Row | null, row: Row): string[] {
+    if (!own) return [];
+    const out: string[] = [];
+    for (const [field, column] of Object.entries(SECRET_FIELDS)) if (row[column] !== undefined && own[column]) out.push(field);
+    if (row.certificate_pem !== undefined && own.certificate_pem && row.certificate_pem !== own.certificate_pem) out.push('certificate');
+    for (const c of GUARDED_SETTINGS) {
+      if (row[c] === undefined || own[c] === null || own[c] === undefined || own[c] === '') continue;
+      if (String(row[c] ?? '') !== String(own[c])) out.push(c);
+    }
+    return out;
+  }
+
+  /** Sends a 6-digit code to the signed-in user's own email or phone, for changing MoR credentials. */
+  async requestCredentialCode(ctx: CatalogContext, channel: 'email' | 'sms') {
+    const { conn, company } = await this.open(ctx);
+    const userId = ctx.user?.sub;
+    if (!userId) throw new ForbiddenException('Sign in again');
+    if (channel !== 'email' && channel !== 'sms') throw new BadRequestException('Choose email or SMS');
+    const [u] = await conn.query(`SELECT email, phone FROM users WHERE id = $1`, [userId]);
+    const to = channel === 'email' ? String(u?.email ?? '').trim() : String(u?.phone ?? '').trim();
+    if (!to) throw new BadRequestException(channel === 'email' ? 'Your user account has no email address' : 'Your user account has no phone number');
+    const [{ n }] = await conn.query(
+      `SELECT count(*)::int AS n FROM eims_credential_codes WHERE user_id = $1 AND created_at > now() - interval '1 hour'`, [userId]);
+    if (n >= CODES_PER_HOUR) throw new BadRequestException('Too many codes in the last hour; try again later');
+
+    const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    const salt = crypto.randomBytes(16).toString('hex');
+    const text = `Your Humanitas code for changing MoR e-invoicing credentials is ${code}. It works for ${CODE_MINUTES} minutes. If you did not ask for it, tell your administrator.`;
+    let sent: { ok: boolean; reason?: string };
+    if (channel === 'email') {
+      if (!this.email) throw new BadRequestException('Email is not available');
+      const r = await this.email.sendPlainChecked({ tenantSlug: String(ctx.user?.tenantSlug ?? ''), to, subject: 'Your code for changing MoR credentials', text });
+      sent = { ok: r.sent, reason: r.reason };
+    } else {
+      if (!this.sms) throw new BadRequestException('SMS is not available');
+      const r = await this.sms.send({ tenantId: ctx.tenantId, to, text, purpose: 'security_code', userId, companyId: company,
+        logText: 'Security code for changing MoR credentials (code not stored)' });
+      sent = { ok: r.status === 'sent', reason: r.error ?? undefined };
+    }
+    const sentTo = channel === 'email' ? maskEmail(to) : maskPhoneTail(to);
+    await this.audit(conn, { action: 'credential_code_sent', success: sent.ok, user_id: userId, company_id: company,
+      message: sent.ok ? `Code sent by ${channel} to ${sentTo}` : `Code not sent by ${channel}: ${sent.reason ?? 'unknown'}` });
+    if (!sent.ok) throw new BadRequestException(`The code could not be sent: ${sent.reason ?? 'unknown error'}`);
+    const [row] = await conn.query(
+      `INSERT INTO eims_credential_codes (user_id, channel, sent_to, code_salt, code_hash, expires_at, company_id)
+       VALUES ($1, $2, $3, $4, $5, now() + make_interval(mins => $6), $7) RETURNING expires_at`,
+      [userId, channel, sentTo, salt, hashCode(salt, code), CODE_MINUTES, company],
+    );
+    return { channel, sent_to: sentTo, expires_at: row.expires_at };
+  }
+
+  /** Checks and uses up the latest code; throws "verification_required" when there is none or it is wrong. */
+  private async useCredentialCode(conn: Conn, ctx: CatalogContext, company: string | null, code: string | undefined | null, changes: string[]) {
+    const userId = ctx.user?.sub ?? null;
+    const need = (message: string) =>
+      new ForbiddenException({ statusCode: 403, error: 'Forbidden', code: 'verification_required', changes, message });
+    const entered = String(code ?? '').replace(/\s/g, '');
+    if (!entered) throw need(`Changing ${changes.join(', ')} needs a one-time code sent to your email or phone`);
+    const [c] = await conn.query(
+      `SELECT id, code_salt, code_hash, attempts, expires_at FROM eims_credential_codes
+        WHERE user_id = $1 AND used_at IS NULL AND company_id IS NOT DISTINCT FROM $2 ORDER BY created_at DESC LIMIT 1`,
+      [userId, company],
+    );
+    if (!c || new Date(c.expires_at) <= new Date() || c.attempts >= CODE_TRIES) throw need('The code has expired or was used; ask for a new one');
+    const want = Buffer.from(String(c.code_hash), 'hex');
+    const got = Buffer.from(hashCode(c.code_salt, entered), 'hex');
+    if (!/^[0-9]{6}$/.test(entered) || want.length !== got.length || !crypto.timingSafeEqual(want, got)) {
+      await conn.query(`UPDATE eims_credential_codes SET attempts = attempts + 1 WHERE id = $1`, [c.id]);
+      await this.audit(conn, { action: 'credential_code_wrong', success: false, user_id: userId, company_id: company, message: 'Wrong code entered' });
+      const left = CODE_TRIES - c.attempts - 1;
+      throw need(left > 0 ? `That code is not right (${left} ${left === 1 ? 'try' : 'tries'} left)` : 'That code is not right; ask for a new one');
+    }
+    // Used once: a second save with the same code asks again.
+    const used = await conn.query(`UPDATE eims_credential_codes SET used_at = now() WHERE id = $1 AND used_at IS NULL RETURNING id`, [c.id]);
+    if (!used.length) throw need('The code was already used; ask for a new one');
   }
 
   /** Finish onboarding: the seller identity is checked and locked (EIMS_REFERENCE.md §5.6). */

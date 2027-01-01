@@ -209,6 +209,7 @@ const PurchaseOrderPage = lazy(() => import("./pages/purchasing/PurchaseOrderPag
 const PurchaseOrderPrintPage = lazy(() => import("./pages/purchasing/PurchaseOrderPrintPage"));
 const VendorPricesPage = lazy(() => import("./pages/purchasing/VendorPricesPage"));
 const PurchaseSettingsPage = lazy(() => import("./pages/purchasing/PurchaseSettingsPage"));
+const ConsignmentToBillPage = lazy(() => import("./pages/purchasing/ConsignmentToBillPage"));
 const InvoicesPage = lazy(() => import("./pages/invoicing/InvoicesPage"));
 const InvoicePage = lazy(() => import("./pages/invoicing/InvoicePage"));
 const AccountingSettingsPage = lazy(() => import("./pages/accounting/AccountingSettingsPage"));
@@ -261,6 +262,9 @@ const CrmComplaintsPage = lazy(() => import("./pages/crm/CrmComplaintsPage"));
 const CrmDashboardPage = lazy(() => import("./pages/crm/CrmDashboardPage"));
 const CrmReportsPage = lazy(() => import("./pages/crm/CrmReportsPage"));
 const CrmWebFormsPage = lazy(() => import("./pages/crm/CrmWebFormsPage"));
+const CrmCustomersPage = lazy(() => import("./pages/crm/CrmCustomersPage"));
+const CrmCustomerDetailPage = lazy(() => import("./pages/crm/CrmCustomerDetailPage"));
+const CrmFeedbackPage = lazy(() => import("./pages/crm/CrmFeedbackPage"));
 const ContactsPage = lazy(() => import("./pages/contacts/ContactsPage"));
 const CustomersPage = lazy(() => import("./pages/contacts/ContactsPage").then((m) => ({ default: m.CustomersPage })));
 const ContactCategoriesPage = lazy(() => import("./pages/contacts/ContactCategoriesPage"));
@@ -821,6 +825,9 @@ function AppRoutes() {
         <Route path="/crm/complaints" element={<PermissionRoute module="crm" permission="view_crm_complaints"><CrmComplaintsPage /></PermissionRoute>} />
         <Route path="/crm/dashboard" element={<PermissionRoute module="crm" permission="view_crm_reports"><CrmDashboardPage /></PermissionRoute>} />
         <Route path="/crm/reports" element={<PermissionRoute module="crm" permission="view_crm_reports"><CrmReportsPage /></PermissionRoute>} />
+        <Route path="/crm/customers" element={<PermissionRoute module="crm" permission="view_crm_opportunities"><CrmCustomersPage /></PermissionRoute>} />
+        <Route path="/crm/customers/:id" element={<PermissionRoute module="crm" permission="view_crm_opportunities"><CrmCustomerDetailPage /></PermissionRoute>} />
+        <Route path="/crm/feedback" element={<PermissionRoute module="crm" permission="view_crm_feedback"><CrmFeedbackPage /></PermissionRoute>} />
         <Route path="/crm/web-forms" element={<PermissionRoute module="crm" permission="view_crm_web_forms"><CrmWebFormsPage /></PermissionRoute>} />
         <Route path="/products/*" element={<ComingSoonModulePage moduleKey="products" />} />
 
@@ -859,6 +866,7 @@ function AppRoutes() {
         <Route path="/purchasing/orders/new" element={<PermissionRoute module="purchasing" permission="create_purchase_orders"><PurchaseOrderPage /></PermissionRoute>} />
         <Route path="/purchasing/orders/:id/print" element={<PermissionRoute module="purchasing" permission="view_purchase_orders"><PurchaseOrderPrintPage /></PermissionRoute>} />
         <Route path="/purchasing/orders/:id" element={<PermissionRoute module="purchasing" permission="view_purchase_orders"><PurchaseOrderPage /></PermissionRoute>} />
+        <Route path="/purchasing/consignment-to-bill" element={<PermissionRoute module="purchasing" permission="view_consignment_stock"><ConsignmentToBillPage /></PermissionRoute>} />
         <Route path="/purchasing/vendor-prices" element={<PermissionRoute module="purchasing" permission="view_vendor_prices"><VendorPricesPage /></PermissionRoute>} />
         <Route path="/purchasing/settings" element={<PermissionRoute module="purchasing" permission="view_purchase_settings"><PurchaseSettingsPage /></PermissionRoute>} />
         <Route path="/purchasing/*" element={<ComingSoonModulePage moduleKey="purchasing" />} />

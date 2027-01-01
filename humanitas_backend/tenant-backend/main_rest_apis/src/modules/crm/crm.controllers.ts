@@ -8,7 +8,7 @@ import { catalogContext } from '../../common/records/record-context';
 import {
   ACTIVITY_PERMISSIONS as A, CRM_SETUP_PERMISSIONS as S, LEAD_PERMISSIONS as L, OPPORTUNITY_PERMISSIONS as O,
   TEAM_PERMISSIONS as T, TARGET_PERMISSIONS as TG, COMPLAINT_PERMISSIONS as C, CRM_REPORT_PERMISSIONS as R,
-  WEB_FORM_PERMISSIONS as WF,
+  WEB_FORM_PERMISSIONS as WF, FEEDBACK_PERMISSIONS as FB, CUSTOMER_PERMISSIONS as CU,
 } from './crm.permissions';
 import { CrmLeadsService } from './crm-leads.service';
 import { CrmOpportunitiesService } from './crm-opportunities.service';
@@ -20,6 +20,8 @@ import { CrmTeamsService } from './crm-teams.service';
 import { CrmComplaintsService } from './crm-complaints.service';
 import { CrmReportsService } from './crm-reports.service';
 import { CrmWebFormsService } from './crm-web-forms.service';
+import { CrmCustomersService } from './crm-customers.service';
+import { CrmFeedbackService } from './crm-feedback.service';
 import { LogFollowUpDto } from './dto/follow-up.dto';
 import {
   BoardQueryDto, CompleteActivityDto, ConvertLeadDto, CreateActivityDto, CreateLeadDto, CreateOpportunityDto, ForecastQueryDto,
@@ -536,14 +538,14 @@ export class CrmComplaintsController {
 
   @Get()
   @RequirePermissions(C.view)
-  list(@Request() req: AuthenticatedRequest, @Query() q: { q?: string; status?: string; priority?: string; assigned_to?: string; contact_id?: string; page?: string; limit?: string; archived?: string }) {
+  list(@Request() req: AuthenticatedRequest, @Query() q: { q?: string; status?: string; priority?: string; assigned_to?: string; contact_id?: string; request_type?: string; page?: string; limit?: string; archived?: string }) {
     return this.complaints.list(catalogContext(req), { ...q, page: q.page ? Number(q.page) : undefined, limit: q.limit ? Number(q.limit) : undefined });
   }
 
   @Get('summary')
   @RequirePermissions(C.view)
-  summary(@Request() req: AuthenticatedRequest) {
-    return this.complaints.summary(catalogContext(req));
+  summary(@Request() req: AuthenticatedRequest, @Query('request_type') requestType?: string) {
+    return this.complaints.summary(catalogContext(req), requestType);
   }
 
   @Get('export.csv')
@@ -572,7 +574,7 @@ export class CrmComplaintsController {
     subject: string; description?: string; priority?: string; due_date?: string;
     contact_id?: string; assigned_to?: string; team_id?: string; tags?: string[];
     reported_by_name?: string; reported_by_email?: string; reported_by_phone?: string;
-    related_type?: string; related_id?: string; company_id?: string; branch_id?: string;
+    related_type?: string; related_id?: string; request_type?: string; company_id?: string; branch_id?: string;
   }) {
     return this.complaints.create(catalogContext(req), body);
   }
@@ -714,5 +716,78 @@ export class CrmWebFormsController {
   @RequirePermissions(WF.delete)
   archive(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.webForms.archive(catalogContext(req), id);
+  }
+}
+
+/** CRM Customer enrichment, related companies, merge (CRM 1.3). */
+@Controller('crm/customers')
+@RequireModule('crm')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class CrmCustomersController {
+  constructor(private readonly customers: CrmCustomersService) {}
+
+  @Get()
+  @RequirePermissions(O.view)
+  list(@Request() req: AuthenticatedRequest, @Query() q: { page?: string; limit?: string; search?: string; category_id?: string }) {
+    return this.customers.enrichedList(catalogContext(req), { page: q.page ? Number(q.page) : undefined, limit: q.limit ? Number(q.limit) : undefined, search: q.search, category_id: q.category_id });
+  }
+
+  @Get(':id')
+  @RequirePermissions(O.view)
+  get(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.enrichedGet(catalogContext(req), id);
+  }
+
+  @Post(':id/related')
+  @RequirePermissions(O.edit)
+  addRelated(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: { related_contact_id: string; relationship?: string; notes?: string }) {
+    return this.customers.addRelated(catalogContext(req), id, body);
+  }
+
+  @Delete('related/:id')
+  @RequirePermissions(O.edit)
+  removeRelated(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.removeRelated(catalogContext(req), id);
+  }
+
+  @Post('merge')
+  @RequirePermissions(CU.merge)
+  merge(@Request() req: AuthenticatedRequest, @Body() body: { keep_id: string; merge_id: string }) {
+    return this.customers.merge(catalogContext(req), body.keep_id, body.merge_id);
+  }
+}
+
+/** Customer feedback (CRM 1.8). */
+@Controller('crm/feedback')
+@RequireModule('crm')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class CrmFeedbackController {
+  constructor(private readonly feedback: CrmFeedbackService) {}
+
+  @Get()
+  @RequirePermissions(FB.view)
+  list(@Request() req: AuthenticatedRequest, @Query() q: { page?: string; limit?: string; feedback_type?: string; contact_id?: string; from?: string; to?: string }) {
+    return this.feedback.list(catalogContext(req), { page: q.page ? Number(q.page) : undefined, limit: q.limit ? Number(q.limit) : undefined, feedback_type: q.feedback_type, contact_id: q.contact_id, from: q.from, to: q.to });
+  }
+
+  @Get('summary')
+  @RequirePermissions(FB.view)
+  summary(@Request() req: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.feedback.summary(catalogContext(req), { from, to });
+  }
+
+  @Post()
+  @RequirePermissions(FB.create)
+  create(@Request() req: AuthenticatedRequest, @Body() body: {
+    contact_id?: string; complaint_id?: string; feedback_type?: string;
+    score?: number; comment?: string; submitted_by_name?: string; submitted_by_email?: string;
+  }) {
+    return this.feedback.create(catalogContext(req), body);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(FB.delete)
+  remove(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.feedback.remove(catalogContext(req), id);
   }
 }

@@ -132,7 +132,7 @@ export const EIMS_DOCUMENT_LABELS: Record<string, string> = {
 export const EIMS_ACTION_LABELS: Record<string, string> = {
   register: 'Invoice / note registration', receipt: 'Sales receipt', withholding: 'Withholding receipt', cancel: 'Cancellation',
   bulk_register: 'Bulk registration', bulk_cancel: 'Bulk cancellation', verify: 'Verify IRN', login: 'Sign-in', test_connection: 'Connection test',
-  settings_changed: 'Settings changed', onboarding_locked: 'Onboarding locked', onboarding_reopened: 'Onboarding re-opened',
+  settings_changed: 'Settings changed', credential_code_sent: 'Code sent for credentials', credential_code_wrong: 'Wrong credential code', onboarding_locked: 'Onboarding locked', onboarding_reopened: 'Onboarding re-opened',
   csr_generated: 'Key and CSR generated', insa_request: 'Request to INSA', certificate_installed: 'Certificate installed',
   certificate_switched: 'Certificate switched',
   code_added: 'MoR code added', code_changed: 'MoR code changed',

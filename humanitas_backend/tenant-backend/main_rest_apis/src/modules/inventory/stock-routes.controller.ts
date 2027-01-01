@@ -111,9 +111,36 @@ export class InventoryConsignmentController {
     return this.stockRoutes.consignmentCsv(catalogContext(req), { warehouse_id: warehouseId || undefined, search: search || undefined });
   }
 
+  @Get('to-bill')
+  @RequirePermissions(C.view)
+  toBill(
+    @Request() req: AuthenticatedRequest,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.stockRoutes.consignmentToBill(catalogContext(req), {
+      search: search || undefined,
+      page: page ? Number(page) : undefined, limit: limit ? Number(limit) : undefined,
+    });
+  }
+
+  /** Puts consumed stock that is not on a bill yet (e.g. the bill could not be made at the time) on the vendors' draft bills. */
+  @Post('to-bill/bill')
+  @RequirePermissions(C.consume)
+  billPending(@Request() req: AuthenticatedRequest) {
+    return this.stockRoutes.billPendingConsignment(catalogContext(req));
+  }
+
   @Post('consume')
   @RequirePermissions(C.consume)
   consume(@Request() req: AuthenticatedRequest, @Body() dto: ConsumeConsignmentDto) {
     return this.stockRoutes.consumeConsignment(catalogContext(req), dto);
+  }
+
+  @Post(':id/reverse')
+  @RequirePermissions(C.consume)
+  reverse(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.stockRoutes.reverseConsignment(catalogContext(req), id);
   }
 }

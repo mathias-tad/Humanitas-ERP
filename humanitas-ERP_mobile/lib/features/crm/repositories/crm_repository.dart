@@ -222,19 +222,113 @@ class CrmRepository {
         return _list(res.data).map(CrmListItem.fromJson).toList();
       }, 'Could not load the lost reasons');
 
+  // ── Customers (enriched) ──────────────────────────────────────────────────
+  Future<CrmPage<CrmCustomer>> customers(CustomerQuery query, {int page = 1, int limit = 40}) => _call(() async {
+        final res = await _dio.get('/crm/customers', queryParameters: query.toParams(page, limit));
+        final m = _map(res.data);
+        final items = _list(m['items'] ?? res.data);
+        final meta = m['meta'] is Map<String, dynamic> ? m['meta'] as Map<String, dynamic> : m;
+        return CrmPage(
+          items: items.map(CrmCustomer.fromJson).toList(),
+          page: (meta['page'] as num?)?.toInt() ?? page,
+          limit: (meta['limit'] as num?)?.toInt() ?? limit,
+          total: (meta['total'] ?? m['total'] as num?)?.toInt() ?? items.length,
+        );
+      }, 'Could not load customers');
+
+  Future<CrmCustomerDetail> customer(String id) => _call(() async {
+        final res = await _dio.get('/crm/customers/$id');
+        return CrmCustomerDetail.fromJson(_map(res.data));
+      }, 'Could not load the customer');
+
+  Future<void> addRelatedCompany(String contactId, {required String relatedContactId, String? relationship, String? notes}) =>
+      _call(() async {
+        await _dio.post('/crm/customers/$contactId/related', data: {
+          'related_contact_id': relatedContactId,
+          'relationship': relationship ?? 'related',
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        });
+      }, 'Could not add the related company');
+
+  Future<void> removeRelatedCompany(String id) => _call(() async {
+        await _dio.delete('/crm/customers/related/$id');
+      }, 'Could not remove the related company');
+
+  Future<Map<String, dynamic>> mergeCustomers({required String keepId, required String mergeId}) => _call(() async {
+        final res = await _dio.post('/crm/customers/merge', data: {'keep_id': keepId, 'merge_id': mergeId});
+        return _map(res.data);
+      }, 'Could not merge the customers');
+
+  // ── Feedback ─────────────────────────────────────────────────────────────
+  Future<CrmPage<CrmFeedback>> feedback({String? feedbackType, String? contactId, String? from, String? to, int page = 1, int limit = 40}) =>
+      _call(() async {
+        final res = await _dio.get('/crm/feedback', queryParameters: {
+          'page': page, 'limit': limit,
+          if (feedbackType != null) 'feedback_type': feedbackType,
+          if (contactId != null) 'contact_id': contactId,
+          if (from != null) 'from': from,
+          if (to != null) 'to': to,
+        });
+        final m = _map(res.data);
+        final items = _list(m['items'] ?? res.data);
+        final meta = m;
+        return CrmPage(
+          items: items.map(CrmFeedback.fromJson).toList(),
+          page: (meta['page'] as num?)?.toInt() ?? page,
+          limit: (meta['limit'] as num?)?.toInt() ?? limit,
+          total: (meta['total'] as num?)?.toInt() ?? items.length,
+        );
+      }, 'Could not load feedback');
+
+  Future<CrmFeedbackSummary> feedbackSummary({String? from, String? to}) => _call(() async {
+        final res = await _dio.get('/crm/feedback/summary', queryParameters: {
+          if (from != null) 'from': from,
+          if (to != null) 'to': to,
+        });
+        return CrmFeedbackSummary.fromJson(_map(res.data));
+      }, 'Could not load feedback summary');
+
+  Future<void> submitFeedback({
+    String? contactId,
+    String? complaintId,
+    String? feedbackType,
+    int? score,
+    String? comment,
+    String? submittedByName,
+    String? submittedByEmail,
+  }) =>
+      _call(() async {
+        await _dio.post('/crm/feedback', data: {
+          'contact_id': ?contactId,
+          'complaint_id': ?complaintId,
+          'feedback_type': feedbackType ?? 'general',
+          if (score != null) 'score': score,
+          if (comment != null && comment.isNotEmpty) 'comment': comment,
+          if (submittedByName != null && submittedByName.isNotEmpty) 'submitted_by_name': submittedByName,
+          if (submittedByEmail != null && submittedByEmail.isNotEmpty) 'submitted_by_email': submittedByEmail,
+        });
+      }, 'Could not submit feedback');
+
+  Future<void> deleteFeedback(String id) => _call(() async {
+        await _dio.delete('/crm/feedback/$id');
+      }, 'Could not delete feedback');
+
   // ── Complaints ────────────────────────────────────────────────────────────
-  Future<CrmPage<CrmComplaint>> complaints({String? status, String? priority, String? q, int page = 1, int limit = 40}) => _call(() async {
+  Future<CrmPage<CrmComplaint>> complaints({String? status, String? priority, String? q, String? requestType, int page = 1, int limit = 40}) => _call(() async {
         final res = await _dio.get('/crm/complaints', queryParameters: {
           'page': page, 'limit': limit,
           if (status != null) 'status': status,
           if (priority != null) 'priority': priority,
           if (q != null && q.isNotEmpty) 'q': q,
+          if (requestType != null) 'request_type': requestType,
         });
         return CrmPage.fromJson(_map(res.data), CrmComplaint.fromJson);
       }, 'Could not load complaints');
 
-  Future<CrmComplaintSummary> complaintSummary() => _call(() async {
-        final res = await _dio.get('/crm/complaints/summary');
+  Future<CrmComplaintSummary> complaintSummary({String? requestType}) => _call(() async {
+        final res = await _dio.get('/crm/complaints/summary', queryParameters: {
+          if (requestType != null) 'request_type': requestType,
+        });
         return CrmComplaintSummary.fromJson(_map(res.data));
       }, 'Could not load complaint summary');
 

@@ -531,7 +531,8 @@ describe('Invoices service', () => {
     await expect(service.registerPayment(admin, 'i1', { amount: 100, payment_date: '2026-11-01' })).rejects.toThrow(/before its invoice/);
     await service.registerPayment(admin, 'i1', { amount: 500, payment_mode: 'Local Bank Transfer', transaction_number: 'FT2611' });
     const pay = conn.calls.find((c) => /INSERT INTO invoice_payments/.test(c.sql))!;
-    expect(pay.params[0]).toBe('PAY/2026/00001');
+    // Numbered in the year of the payment date (today when none is given).
+    expect(pay.params[0]).toBe(`PAY/${new Date().getFullYear()}/00001`);
     expect(pay.params.slice(3, 7)).toEqual([500, 'ETB', 'Local Bank Transfer', 'FT2611']);
     // Balance before, remaining, coverage.
     expect(pay.params.slice(12, 15)).toEqual([1150, 650, 'PARTIAL']);

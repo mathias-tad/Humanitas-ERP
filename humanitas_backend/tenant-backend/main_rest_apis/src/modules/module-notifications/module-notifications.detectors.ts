@@ -194,6 +194,59 @@ export const EVENT_DETECTORS: EventDetector[] = [
     },
   },
   {
+    // Make-to-order sales bought from a vendor, and those that cannot be bought (no vendor), and
+    // consumed consignment stock put on a vendor bill (featureslist §3).
+    name: 'purchase_bridges',
+    module: 'purchasing',
+    async run(conn) {
+      const out: ModuleEvent[] = [];
+      for (const r of await conn.query(
+        `SELECT l.id, p.name AS product, l.quantity, so.id AS so_id, so.name AS so_name, so.company_id, so.branch_id
+           FROM sales_order_lines l
+           JOIN sales_orders so ON so.id = l.order_id
+           JOIN products p ON p.id = l.product_id
+           JOIN inventory_stock_routes sr ON sr.product_id = l.product_id AND sr.is_active AND sr.route_type = 'make_to_order'
+          WHERE so.state IN ('sale', 'done') AND COALESCE(so.confirmed_at, so.updated_at) > ${RECENT}
+            AND sr.vendor_contact_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM purchase_order_lines pol WHERE pol.sale_line_id = l.id)
+            AND NOT EXISTS (SELECT 1 FROM product_vendor_prices vp WHERE vp.product_id = l.product_id)`,
+      )) {
+        out.push({ category: 'purchase_mto_needs_vendor', key: `mto_no_vendor:${r.id}`, referenceId: r.so_id,
+          title: `${r.product} needs a vendor`,
+          message: `${r.so_name} is made to order (${Number(r.quantity)}), but the product has no vendor price, so nothing was ordered. Add a vendor price, then create the request for quotation.`,
+          deepLink: `/sales/orders/${r.so_id}`, users: [], permission: 'edit_vendor_prices', companyId: str(r.company_id), branchId: str(r.branch_id) });
+      }
+      for (const r of await conn.query(
+        `SELECT po.id, po.name, po.vendor_name, so.id AS so_id, so.name AS so_name, po.company_id, po.branch_id
+           FROM purchase_order_lines pol
+           JOIN purchase_orders po ON po.id = pol.order_id
+           JOIN sales_order_lines sol ON sol.id = pol.sale_line_id
+           JOIN sales_orders so ON so.id = sol.order_id
+          WHERE pol.created_at > ${RECENT}
+          GROUP BY po.id, po.name, po.vendor_name, so.id, so.name, po.company_id, po.branch_id`,
+      )) {
+        out.push({ category: 'purchase_mto_rfq_created', key: `mto_rfq:${r.id}:${r.so_id}`, referenceId: r.id,
+          title: `${r.name} to ${r.vendor_name ?? 'the vendor'} for ${r.so_name}`,
+          message: `Make-to-order goods for ${r.so_name} were added to ${r.name}. Check it and send it to the vendor.`,
+          deepLink: `/purchasing/orders/${r.id}`, users: [], permission: 'view_purchase_orders', companyId: str(r.company_id), branchId: str(r.branch_id) });
+      }
+      for (const r of await conn.query(
+        `SELECT b.id, b.vendor_name, b.company_id, b.branch_id, count(*)::int AS n
+           FROM vendor_bill_lines bl
+           JOIN vendor_bills b ON b.id = bl.bill_id
+           JOIN inventory_consignment_consumptions c ON c.bill_line_id = bl.id
+          WHERE bl.created_at > ${RECENT} AND b.state = 'draft'
+          GROUP BY b.id, b.vendor_name, b.company_id, b.branch_id`,
+      )) {
+        out.push({ category: 'consignment_bill_created', key: `consign_bill:${r.id}`, referenceId: r.id,
+          title: `Consignment bill to ${r.vendor_name ?? 'the vendor'}`,
+          message: `Consumed consignment stock (${r.n} line${r.n === 1 ? '' : 's'}) is on a draft vendor bill. Check it and post it.`,
+          deepLink: `/invoicing/bills/${r.id}`, users: [], permission: 'view_vendor_bills', companyId: str(r.company_id), branchId: str(r.branch_id) });
+      }
+      return out;
+    },
+  },
+  {
     name: 'purchase_received',
     module: 'purchasing',
     async run(conn) {
@@ -925,3 +978,4 @@ export const DIGEST_DETECTORS: DigestDetector[] = [
     },
   },
 ];
+

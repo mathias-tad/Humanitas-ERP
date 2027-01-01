@@ -251,7 +251,13 @@ export default function VendorBillPage() {
                     ...(r?.payment_terms_days != null && header.payment_terms_days === '' ? { payment_terms_days: String(r.payment_terms_days) } : {}) });
                   setLines((ls) => ls.map((l) => (l.display_type || l.tax_typed ? l : { ...l, tax_code: defaultBillTax(r?.vat_number, l.product_type) })));
                 }} />
-              {b?.origin && <p className="text-xs text-muted-foreground">From {b.origin}</p>}
+              {b?.origin && <p className="text-xs text-muted-foreground">From {
+                b.source_model === 'purchase_order' && b.source_id
+                  ? <Link className="text-primary hover:underline" to={`/purchasing/orders/${b.source_id}`}>{b.origin}</Link>
+                  : b.source_model === 'consignment'
+                    ? <span className="text-foreground">{b.origin}</span>
+                    : b.origin
+              }</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="bill-ref">Bill reference</Label>

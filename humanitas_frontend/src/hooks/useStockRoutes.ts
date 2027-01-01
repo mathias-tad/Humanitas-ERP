@@ -103,6 +103,19 @@ export function useConsignmentStock(filters: ConsignmentFilters) {
   );
 }
 
+export interface ConsignmentToBillRow {
+  id: string; product_id: string; product_name: string; sku: string | null;
+  owner_id: string; owner_name: string | null; quantity: number; unit_cost: number;
+  reason: string; source_document: string | null; created_at: string;
+  company_id: string | null; branch_id: string | null;
+}
+
+export function useConsignmentToBill(filters: { search?: string }) {
+  return useInfiniteList<ConsignmentToBillRow>(['inventory', 'consignment', 'to-bill', ...scopeKey(), filters], (page, limit) =>
+    api.get<Paged<ConsignmentToBillRow>>(`/inventory/consignment/to-bill${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+
 function useInvalidate() {
   const qc = useQueryClient();
   return () => {
@@ -156,4 +169,13 @@ export async function downloadReorderListCsv(warehouseId?: string): Promise<void
   a.download = 'reorder-list.csv';
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** Puts consumed consignment stock that is not on a bill yet on the vendors' draft bills. */
+export function useBillPendingConsignment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<{ billed: number; left: number }>('/inventory/consignment/to-bill/bill', {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['inventory', 'consignment'] }),
+  });
 }

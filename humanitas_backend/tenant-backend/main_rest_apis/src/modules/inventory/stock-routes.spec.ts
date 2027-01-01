@@ -33,7 +33,8 @@ const ctx: CatalogContext = {
 function build(conn: ReturnType<typeof fakeConn>) {
   const db = { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService;
   const timeline = { record: jest.fn(), recordChanges: jest.fn() } as unknown as ActivityTimelineService;
-  return new StockRoutesService(db, timeline);
+  const hooks = { notify: jest.fn().mockResolvedValue(undefined), handlers: jest.fn().mockReturnValue([]) } as any;
+  return new StockRoutesService(db, timeline, hooks);
 }
 
 describe('StockRoutesService', () => {

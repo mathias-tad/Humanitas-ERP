@@ -317,6 +317,7 @@ class _ActivitySheetState extends ConsumerState<ActivitySheet> {
   late final _subject = TextEditingController(text: widget.activity?.subject ?? '');
   late final _notes = TextEditingController(text: widget.activity?.notes ?? '');
   late DateTime _due = widget.activity?.dueAt ?? tomorrowMorning();
+  int? _reminderMinutes;
   bool _saving = false;
 
   @override
@@ -340,6 +341,7 @@ class _ActivitySheetState extends ConsumerState<ActivitySheet> {
         notes: _notes.text,
         relatedType: widget.activity == null ? widget.relatedType : null,
         relatedId: widget.activity == null ? widget.relatedId : null,
+        reminderMinutes: _reminderMinutes,
       );
       await ref.read(crmRepositoryProvider).saveActivity(body, id: widget.activity?.id);
       invalidateCrm(ref);
@@ -395,6 +397,13 @@ class _ActivitySheetState extends ConsumerState<ActivitySheet> {
                 },
                 icon: const Icon(Icons.event_outlined),
                 label: Text('When: ${crmWhen.format(_due)}'),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int?>(
+                value: _reminderMinutes,
+                decoration: const InputDecoration(labelText: 'Reminder', border: OutlineInputBorder(), prefixIcon: Icon(Icons.notifications_outlined)),
+                items: [for (final r in reminderOptions) DropdownMenuItem(value: r.$1, child: Text(r.$2))],
+                onChanged: (v) => setState(() => _reminderMinutes = v),
               ),
               const SizedBox(height: 12),
               TextField(controller: _notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Notes', border: OutlineInputBorder())),

@@ -56,6 +56,16 @@ export const COMPLAINT_PERMISSIONS = {
   export: 'export_crm_complaints',
 } as const;
 
+export const FEEDBACK_PERMISSIONS = {
+  view: 'view_crm_feedback',
+  create: 'create_crm_feedback',
+  delete: 'delete_crm_feedback',
+} as const;
+
+export const CUSTOMER_PERMISSIONS = {
+  merge: 'merge_crm_customers',
+} as const;
+
 export const CRM_REPORT_PERMISSIONS = {
   view: 'view_crm_reports',
 } as const;
@@ -80,7 +90,8 @@ const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T
 export const ALL_CRM_PERMISSIONS: string[] = [
   ...values(LEAD_PERMISSIONS), ...values(OPPORTUNITY_PERMISSIONS), ...values(ACTIVITY_PERMISSIONS),
   ...values(CRM_SETUP_PERMISSIONS), ...values(TEAM_PERMISSIONS), ...values(TARGET_PERMISSIONS),
-  ...values(COMPLAINT_PERMISSIONS), ...values(CRM_REPORT_PERMISSIONS), ...values(WEB_FORM_PERMISSIONS),
+  ...values(COMPLAINT_PERMISSIONS), ...values(FEEDBACK_PERMISSIONS), ...values(CUSTOMER_PERMISSIONS),
+  ...values(CRM_REPORT_PERMISSIONS), ...values(WEB_FORM_PERMISSIONS),
 ];
 
 /** Destructive and set-up actions kept for Administrators by default. */
@@ -89,6 +100,7 @@ export const CRM_ADMIN_ONLY_PERMISSIONS: string[] = [
   CRM_SETUP_PERMISSIONS.create, CRM_SETUP_PERMISSIONS.edit, CRM_SETUP_PERMISSIONS.delete,
   TEAM_PERMISSIONS.delete, TARGET_PERMISSIONS.create, TARGET_PERMISSIONS.edit,
   WEB_FORM_PERMISSIONS.create, WEB_FORM_PERMISSIONS.edit, WEB_FORM_PERMISSIONS.delete,
+  CUSTOMER_PERMISSIONS.merge, FEEDBACK_PERMISSIONS.delete,
 ];
 
 export const CRM_MANAGER_PERMISSIONS: string[] = ALL_CRM_PERMISSIONS.filter((p) => !CRM_ADMIN_ONLY_PERMISSIONS.includes(p));
@@ -101,5 +113,6 @@ export const CRM_EMPLOYEE_PERMISSIONS: string[] = [
   CRM_SETUP_PERMISSIONS.view,
   TEAM_PERMISSIONS.view, TARGET_PERMISSIONS.view,
   COMPLAINT_PERMISSIONS.view, COMPLAINT_PERMISSIONS.create, COMPLAINT_PERMISSIONS.edit,
+  FEEDBACK_PERMISSIONS.view, FEEDBACK_PERMISSIONS.create,
   CRM_REPORT_PERMISSIONS.view,
 ];
