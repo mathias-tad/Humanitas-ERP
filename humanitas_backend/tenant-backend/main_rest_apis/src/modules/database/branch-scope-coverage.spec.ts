@@ -96,6 +96,8 @@ const LISTS = [
   '20261219000201_withholding_rates_scope.sql',
   // Humanitas-ERP only (POS v10: denomination catalog).
   '20261220000401_pos_v10_scope.sql',
+  // Humanitas-ERP only (POS: payment gateway transactions).
+  '20270117000301_pos_gateway_scope.sql',
   // Humanitas-ERP only (VoIP & Contact Center).
   '20270102000101_voip_scope.sql',
   '20270104000700_voip_v2_scope.sql',

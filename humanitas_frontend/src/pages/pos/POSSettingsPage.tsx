@@ -193,6 +193,9 @@ function ConfigDialog({ config, open, onOpenChange }: { config: PosConfig | null
     receipt_footer: config.receipt_footer || undefined,
     receipt_paper_size: config.receipt_paper_size || '80mm',
     blind_close: config.blind_close ?? false,
+    receipt_printer: config.receipt_printer || undefined,
+    cash_drawer: config.cash_drawer || undefined,
+    customer_display: config.customer_display || undefined,
   } : {
     name: '',
     code: '',
@@ -284,6 +287,113 @@ function ConfigDialog({ config, open, onOpenChange }: { config: PosConfig | null
             <div className="space-y-2">
               <Label htmlFor="receipt-footer">Receipt Footer</Label>
               <Input id="receipt-footer" value={form.receipt_footer || ''} onChange={(e) => setForm({ ...form, receipt_footer: e.target.value || undefined })} placeholder="Custom footer text" />
+            </div>
+          </div>
+          <div className="border-t pt-4 space-y-3">
+            <h4 className="font-medium text-sm">Hardware Peripherals</h4>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label>Receipt Printer</Label>
+                  <p className="text-xs text-muted-foreground">ESC/POS thermal printer for receipts</p>
+                </div>
+                <Switch
+                  checked={!!form.receipt_printer}
+                  onCheckedChange={(checked) => setForm({
+                    ...form,
+                    receipt_printer: checked ? { type: 'escpos', connection: 'network', ip: '', port: 9100 } : undefined,
+                  })}
+                />
+              </div>
+              {form.receipt_printer && (
+                <div className="grid grid-cols-3 gap-2 pl-4">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Connection</Label>
+                    <Select
+                      value={form.receipt_printer.connection}
+                      onValueChange={(v) => setForm({ ...form, receipt_printer: { ...form.receipt_printer!, connection: v as 'network' | 'usb' | 'bluetooth' } })}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="network">Network (TCP)</SelectItem>
+                        <SelectItem value="usb">USB</SelectItem>
+                        <SelectItem value="bluetooth">Bluetooth</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {form.receipt_printer.connection === 'network' && (
+                    <>
+                      <div className="space-y-1">
+                        <Label className="text-xs">IP Address</Label>
+                        <Input value={form.receipt_printer.ip || ''} onChange={(e) => setForm({ ...form, receipt_printer: { ...form.receipt_printer!, ip: e.target.value } })} placeholder="192.168.1.100" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Port</Label>
+                        <Input type="number" value={form.receipt_printer.port || 9100} onChange={(e) => setForm({ ...form, receipt_printer: { ...form.receipt_printer!, port: parseInt(e.target.value) || 9100 } })} />
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label>Cash Drawer</Label>
+                  <p className="text-xs text-muted-foreground">Electronic cash drawer via printer RJ11</p>
+                </div>
+                <Switch
+                  checked={!!form.cash_drawer?.enabled}
+                  onCheckedChange={(checked) => setForm({
+                    ...form,
+                    cash_drawer: checked ? { enabled: true, printer_kick: true, pulse_pin: 0 } : { enabled: false },
+                  })}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label>Customer Display</Label>
+                  <p className="text-xs text-muted-foreground">Customer-facing display showing cart total</p>
+                </div>
+                <Switch
+                  checked={!!form.customer_display}
+                  onCheckedChange={(checked) => setForm({
+                    ...form,
+                    customer_display: checked ? { type: 'line_display', connection: 'network', ip: '', port: 9100 } : undefined,
+                  })}
+                />
+              </div>
+              {form.customer_display && (
+                <div className="grid grid-cols-3 gap-2 pl-4">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Type</Label>
+                    <Select
+                      value={form.customer_display.type}
+                      onValueChange={(v) => setForm({ ...form, customer_display: { ...form.customer_display!, type: v as 'line_display' | 'screen' } })}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="line_display">Line Display (2x20)</SelectItem>
+                        <SelectItem value="screen">Full Screen</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {form.customer_display.connection === 'network' && (
+                    <>
+                      <div className="space-y-1">
+                        <Label className="text-xs">IP Address</Label>
+                        <Input value={form.customer_display.ip || ''} onChange={(e) => setForm({ ...form, customer_display: { ...form.customer_display!, ip: e.target.value } })} placeholder="192.168.1.101" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Port</Label>
+                        <Input type="number" value={form.customer_display.port || 9100} onChange={(e) => setForm({ ...form, customer_display: { ...form.customer_display!, port: parseInt(e.target.value) || 9100 } })} />
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           </div>
           <DialogFooter>

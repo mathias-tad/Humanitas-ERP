@@ -1,8 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'crypto';
 import { DatabaseService } from '../database/database.service';
+import { AuthService } from '../auth/auth.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import { companyFilter, isVisible, resolveCompanyScope, type Queryable } from '../../common/records/record-scope';
-import type { OpenSessionDto, CashMoveDto, CloseSessionDto, ListSessionsQueryDto } from './pos.dto';
+import type { OpenSessionDto, CashMoveDto, CloseSessionDto, ListSessionsQueryDto, SwitchUserDto, SetPosPinDto, SetPosBadgeCodeDto } from './pos.dto';
 import { POS_REPORT_PERMISSIONS } from './pos.permissions';
 
 type Row = Record<string, any>;
@@ -22,9 +25,14 @@ export function hideBlindFigures<T extends Row | null>(row: T, user: CatalogCont
 }
 
 /** POS session management: open, close, cash in/out. */
+const BCRYPT_ROUNDS = 10;
+
 @Injectable()
 export class PosSessionService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly authService: AuthService,
+  ) {}
 
   private async open(ctx: CatalogContext) {
     const conn = await this.databaseService.getTenantConnectionById(ctx.tenantId);
@@ -255,5 +263,111 @@ export class PosSessionService {
         ORDER BY cm.created_at`,
       [sessionId],
     );
+  }
+
+  /** Cashiers who can take over a terminal with a PIN (they set one themselves). */
+  async cashiers(ctx: CatalogContext) {
+    const { conn } = await this.open(ctx);
+    return conn.query(
+      `SELECT id, full_name, avatar_url FROM users
+        WHERE pos_pin_hash IS NOT NULL AND is_active = true AND COALESCE(login_enabled, true) = true
+        ORDER BY full_name LIMIT 200`,
+    );
+  }
+
+  /**
+   * Another cashier takes over an open session: the chosen cashier with their PIN, or their badge.
+   * They are signed in as themselves (their own permissions apply from then on). Five wrong PINs
+   * lock that cashier's PIN for 15 minutes, and every switch is in the audit log.
+   */
+  async switchUser(ctx: CatalogContext, sessionId: string, dto: SwitchUserDto): Promise<{
+    access_token: string;
+    refresh_token: string;
+    user: { id: string; email: string; full_name: string; role: string; avatar_url: string | null };
+  }> {
+    if (!dto.badge_code && !(dto.pin && dto.user_id)) {
+      throw new BadRequestException('Choose the cashier and enter their PIN, or scan a badge');
+    }
+    const { conn } = await this.open(ctx);
+    const session = await this.getSession(ctx, sessionId);
+    if (session.state !== 'opened') throw new BadRequestException('That session is not open');
+
+    let userId: string | null = null;
+    if (dto.badge_code) {
+      const code = String(dto.badge_code).trim();
+      const [row] = code.length >= 12
+        ? await conn.query(`SELECT id FROM users WHERE pos_badge_code = $1 AND is_active = true`, [code])
+        : [];
+      if (!row) throw new UnauthorizedException('Badge not recognized');
+      userId = row.id;
+    } else {
+      const [u] = await conn.query(
+        `SELECT id, pos_pin_hash, pos_pin_failed_count, pos_pin_locked_until FROM users WHERE id = $1 AND is_active = true`,
+        [dto.user_id],
+      );
+      if (!u?.pos_pin_hash) throw new UnauthorizedException('That cashier has no POS PIN');
+      if (u.pos_pin_locked_until && new Date(u.pos_pin_locked_until) > new Date()) {
+        throw new UnauthorizedException('Too many wrong PINs; try again in 15 minutes or sign in normally');
+      }
+      if (!/^\d{4,6}$/.test(String(dto.pin)) || !(await bcrypt.compare(String(dto.pin), u.pos_pin_hash))) {
+        await conn.query(
+          `UPDATE users SET pos_pin_failed_count = pos_pin_failed_count + 1,
+                  pos_pin_locked_until = CASE WHEN pos_pin_failed_count + 1 >= 5 THEN now() + interval '15 minutes' ELSE pos_pin_locked_until END
+            WHERE id = $1`,
+          [u.id],
+        );
+        await this.auditSwitch(conn, ctx, sessionId, u.id, false);
+        throw new UnauthorizedException('Wrong PIN');
+      }
+      await conn.query(`UPDATE users SET pos_pin_failed_count = 0, pos_pin_locked_until = NULL WHERE id = $1`, [u.id]);
+      userId = u.id;
+    }
+
+    const result = await this.authService.issueTokensForPosSwitch(ctx.tenantId, userId!);
+    await conn.query(
+      `UPDATE pos_session SET user_id = $1, user_name = $2, updated_at = now() WHERE id = $3`,
+      [result.user.id, result.user.full_name || result.user.email, sessionId],
+    );
+    await this.auditSwitch(conn, ctx, sessionId, userId!, true);
+    return result;
+  }
+
+  private async auditSwitch(conn: { query: (sql: string, p?: unknown[]) => Promise<unknown> }, ctx: CatalogContext, sessionId: string, toUser: string, ok: boolean) {
+    await conn.query(
+      `INSERT INTO audit_logs (user_id, action, target_id, details) VALUES ($1, $2, $3, $4::jsonb)`,
+      [ctx.user?.sub ?? null, ok ? 'pos_cashier_switched' : 'pos_cashier_switch_failed', sessionId, JSON.stringify({ pos_session_id: sessionId, to_user_id: toUser })],
+    ).catch(() => undefined);
+  }
+
+  /** Set or update the calling user's POS PIN. */
+  async setPin(ctx: CatalogContext, dto: SetPosPinDto): Promise<{ ok: true }> {
+    if (!/^\d{4,6}$/.test(dto.pin)) {
+      throw new BadRequestException('PIN must be 4-6 digits');
+    }
+    const conn = await this.databaseService.getTenantConnectionById(ctx.tenantId);
+    if (/^(\d)\1+$/.test(dto.pin) || '0123456789'.includes(dto.pin) || '9876543210'.includes(dto.pin)) {
+      throw new BadRequestException('Choose a PIN that is not all one digit or a simple sequence');
+    }
+    const hash = await bcrypt.hash(dto.pin, BCRYPT_ROUNDS);
+    await conn.query(
+      `UPDATE users SET pos_pin_hash = $1, pos_pin_failed_count = 0, pos_pin_locked_until = NULL, updated_at = now() WHERE id = $2`,
+      [hash, ctx.user?.sub],
+    );
+    return { ok: true };
+  }
+
+  /** Set the calling user's POS badge code: a new random one, or one of their own of at least 12 characters. */
+  async setBadgeCode(ctx: CatalogContext, dto: SetPosBadgeCodeDto): Promise<{ ok: true; badge_code: string }> {
+    const conn = await this.databaseService.getTenantConnectionById(ctx.tenantId);
+    const own = String(dto?.badge_code ?? '').trim();
+    if (own && own.length < 12) throw new BadRequestException('A badge code needs at least 12 characters, or leave it empty for a random one');
+    dto = { badge_code: own || randomBytes(9).toString('base64url').toUpperCase() };
+    const existing = await conn.query(
+      `SELECT id FROM users WHERE pos_badge_code = $1 AND id <> $2`,
+      [dto.badge_code, ctx.user?.sub],
+    );
+    if (existing.length) throw new BadRequestException('That badge code is already in use');
+    await conn.query(`UPDATE users SET pos_badge_code = $1, updated_at = now() WHERE id = $2`, [dto.badge_code, ctx.user?.sub]);
+    return { ok: true, badge_code: dto.badge_code! };
   }
 }

@@ -76,8 +76,9 @@ export class PosService {
       `INSERT INTO pos_config (name, code, branch_id, warehouse_id, is_active, receipt_header, receipt_footer, receipt_logo_url,
                                 is_restaurant, allow_discount, max_discount_percent, allow_price_override, allow_refunds,
                                 require_customer, iface_tax_included, receipt_prefix, payment_method_ids, receipt_paper_size,
-                                blind_close, company_id, branch_id, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+                                blind_close, receipt_printer, cash_drawer, customer_display,
+                                company_id, branch_id, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
        RETURNING *`,
       [
         dto.name, dto.code ?? null, branchId, dto.warehouse_id ?? null, dto.is_active ?? true,
@@ -86,6 +87,9 @@ export class PosService {
         dto.allow_price_override ?? true, dto.allow_refunds ?? true, dto.require_customer ?? false,
         dto.iface_tax_included ?? true, dto.receipt_prefix ?? 'POS', dto.payment_method_ids ?? [],
         dto.receipt_paper_size ?? '80mm', dto.blind_close ?? false,
+        dto.receipt_printer ? JSON.stringify(dto.receipt_printer) : null,
+        dto.cash_drawer ? JSON.stringify(dto.cash_drawer) : null,
+        dto.customer_display ? JSON.stringify(dto.customer_display) : null,
         companyId, branchId, ctx.user?.sub ?? null,
       ],
     );
@@ -131,6 +135,9 @@ export class PosService {
     if (dto.payment_method_ids !== undefined) { updates.push(`payment_method_ids = $${p++}`); params.push(dto.payment_method_ids); }
     if (dto.receipt_paper_size !== undefined) { updates.push(`receipt_paper_size = $${p++}`); params.push(dto.receipt_paper_size); }
     if (dto.blind_close !== undefined) { updates.push(`blind_close = $${p++}`); params.push(dto.blind_close); }
+    if (dto.receipt_printer !== undefined) { updates.push(`receipt_printer = $${p++}`); params.push(JSON.stringify(dto.receipt_printer)); }
+    if (dto.cash_drawer !== undefined) { updates.push(`cash_drawer = $${p++}`); params.push(JSON.stringify(dto.cash_drawer)); }
+    if (dto.customer_display !== undefined) { updates.push(`customer_display = $${p++}`); params.push(JSON.stringify(dto.customer_display)); }
 
     if (updates.length === 0) return c;
 

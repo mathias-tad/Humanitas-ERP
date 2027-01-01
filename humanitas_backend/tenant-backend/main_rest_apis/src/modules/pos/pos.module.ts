@@ -6,13 +6,14 @@ import { ProductsModule } from '../products/products.module';
 import { TaxClient } from '../invoicing/tax.client';
 import {
   PosConfigController, PosPaymentMethodsController, PosCategoriesController,
-  PosSessionsController, PosOrdersController, PosFloorsController, PosTablesController,
-  PosReportsController, PosDenominationsController,
+  PosSessionsController, PosOrdersController, PosGatewayController,
+  PosFloorsController, PosTablesController, PosReportsController, PosDenominationsController,
 } from './pos.controller';
 import { PosService } from './pos.service';
 import { PosSessionService } from './pos-session.service';
 import { PosOrderService } from './pos-order.service';
 import { PosReportsService } from './pos-reports.service';
+import { PosGatewayService } from './pos-gateway.service';
 import { PosBridgesCron } from './pos-bridges.cron';
 
 /**
@@ -24,10 +25,10 @@ import { PosBridgesCron } from './pos-bridges.cron';
   imports: [DatabaseModule, TypeOrmModule.forFeature([Tenant]), ProductsModule],
   controllers: [
     PosConfigController, PosPaymentMethodsController, PosCategoriesController,
-    PosSessionsController, PosOrdersController, PosFloorsController, PosTablesController,
-    PosReportsController, PosDenominationsController,
+    PosSessionsController, PosOrdersController, PosGatewayController,
+    PosFloorsController, PosTablesController, PosReportsController, PosDenominationsController,
   ],
-  providers: [PosService, PosSessionService, PosOrderService, PosReportsService, TaxClient, PosBridgesCron],
-  exports: [PosService, PosSessionService, PosOrderService, PosReportsService],
+  providers: [PosService, PosSessionService, PosOrderService, PosReportsService, PosGatewayService, TaxClient, PosBridgesCron],
+  exports: [PosService, PosSessionService, PosOrderService, PosReportsService, PosGatewayService],
 })
 export class PosModule {}

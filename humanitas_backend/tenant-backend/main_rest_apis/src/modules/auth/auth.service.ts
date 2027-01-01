@@ -665,4 +665,47 @@ export class AuthService {
       message: 'Account setup completed successfully',
     };
   }
+
+  async issueTokensForPosSwitch(tenantId: string, userId: string): Promise<{
+    access_token: string;
+    refresh_token: string;
+    user: { id: string; email: string; full_name: string; role: string; avatar_url: string | null };
+  }> {
+    const tenant = await this.tenantRepository.findOne({ where: { id: tenantId } });
+    if (!tenant || !tenant.is_active) {
+      throw new UnauthorizedException('Tenant is not active');
+    }
+
+    const conn = await this.databaseService.getTenantConnection(tenant.database_name);
+    const [user] = await conn.query(
+      `SELECT id, email, full_name, role, avatar_url, is_active, login_enabled FROM users WHERE id = $1`,
+      [userId],
+    );
+    if (!user) throw new NotFoundException('User not found');
+    if (!user.is_active) throw new UnauthorizedException('User account is disabled');
+    if (user.login_enabled === false) throw new UnauthorizedException('This person has no login');
+
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      tenantId: tenant.id,
+      tenantSlug: tenant.slug,
+      role: user.role,
+      type: 'tenant_user',
+    };
+
+    const access_token = this.signAccessToken(payload);
+    const refresh_token = this.signRefreshToken(payload);
+
+    await conn.query(
+      `UPDATE users SET last_login_at = NOW(), refresh_token = $1, updated_at = NOW() WHERE id = $2`,
+      [this.hashToken(refresh_token), userId],
+    );
+
+    return {
+      access_token,
+      refresh_token,
+      user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role, avatar_url: user.avatar_url },
+    };
+  }
 }

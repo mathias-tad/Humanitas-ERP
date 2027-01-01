@@ -1,4 +1,6 @@
-import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Query, Request, Res, UseGuards } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ModuleSubscriptionGuard, RequireModule } from '../auth/guards/module-subscription.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
@@ -14,11 +16,13 @@ import { PosService } from './pos.service';
 import { PosSessionService } from './pos-session.service';
 import { PosOrderService } from './pos-order.service';
 import { PosReportsService } from './pos-reports.service';
+import { PosGatewayService } from './pos-gateway.service';
 import {
   CreatePosConfigDto, UpdatePosConfigDto, CreatePaymentMethodDto, UpdatePaymentMethodDto,
   CreatePosCategoryDto, UpdatePosCategoryDto, OpenSessionDto, CashMoveDto, CloseSessionDto,
   ListSessionsQueryDto, CreatePosOrderDto, UpdatePosOrderDto, PayOrderDto, RefundOrderDto,
   ListOrdersQueryDto, ReportQueryDto, CreateFloorDto, UpdateFloorDto, CreateTableDto, UpdateTableDto,
+  SwitchUserDto, SetPosPinDto, SetPosBadgeCodeDto, InitiateGatewayPaymentDto,
 } from './pos.dto';
 
 /** POS configuration: terminals, payment methods, categories. One permission per endpoint (rule 27). */
@@ -137,12 +141,26 @@ export class PosCategoriesController {
 @RequireModule('pos')
 @UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
 export class PosSessionsController {
-  constructor(private readonly sessions: PosSessionService) {}
+  constructor(
+    private readonly sessions: PosSessionService,
+    private readonly configService: ConfigService,
+  ) {}
+
+  private getCookieOptions(maxAgeSeconds: number) {
+    const isHttps = this.configService.get<string>('COOKIE_SECURE', 'false') === 'true';
+    return { httpOnly: true, secure: isHttps, sameSite: 'lax' as const, path: '/', maxAge: maxAgeSeconds };
+  }
 
   @Post('open')
   @RequirePermissions(S.create)
   open(@Request() req: AuthenticatedRequest, @Body() dto: OpenSessionDto) {
     return this.sessions.openSession(catalogContext(req), dto);
+  }
+
+  @Get('cashiers')
+  @RequirePermissions(S.switchUser)
+  cashiers(@Request() req: AuthenticatedRequest) {
+    return this.sessions.cashiers(catalogContext(req));
   }
 
   @Get('current')
@@ -185,6 +203,33 @@ export class PosSessionsController {
   @RequirePermissions(S.close)
   close(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CloseSessionDto) {
     return this.sessions.closeSession(catalogContext(req), id, dto);
+  }
+
+  @Post(':id/switch-user')
+  @RequirePermissions(S.switchUser)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async switchUser(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SwitchUserDto,
+    @Res({ passthrough: true }) reply: any,
+  ) {
+    const result = await this.sessions.switchUser(catalogContext(req), id, dto);
+    reply.setCookie('access_token', result.access_token, this.getCookieOptions(6 * 60 * 60));
+    reply.setCookie('refresh_token', result.refresh_token, this.getCookieOptions(7 * 24 * 60 * 60));
+    return result;
+  }
+
+  @Post('pin')
+  @RequirePermissions(S.view)
+  setPin(@Request() req: AuthenticatedRequest, @Body() dto: SetPosPinDto) {
+    return this.sessions.setPin(catalogContext(req), dto);
+  }
+
+  @Post('badge-code')
+  @RequirePermissions(S.view)
+  setBadgeCode(@Request() req: AuthenticatedRequest, @Body() dto: SetPosBadgeCodeDto) {
+    return this.sessions.setBadgeCode(catalogContext(req), dto);
   }
 }
 
@@ -246,6 +291,52 @@ export class PosOrdersController {
   @RequirePermissions(O.edit)
   retryAllBridges(@Request() req: AuthenticatedRequest) {
     return this.orders.retryPendingBridges(catalogContext(req));
+  }
+}
+
+/** Payment gateway: Telebirr QR, card terminal. */
+@Controller('pos/gateway')
+@RequireModule('pos')
+@UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
+export class PosGatewayController {
+  constructor(private readonly gateway: PosGatewayService) {}
+
+  @Post('telebirr')
+  @RequirePermissions(O.create)
+  initiateTelebirr(@Request() req: AuthenticatedRequest, @Body() dto: InitiateGatewayPaymentDto) {
+    return this.gateway.initiateTelebirrPayment(
+      catalogContext(req), dto.order_id, dto.payment_method_id, dto.amount,
+    );
+  }
+
+  @Post('card-terminal')
+  @RequirePermissions(O.create)
+  initiateCardTerminal(@Request() req: AuthenticatedRequest, @Body() dto: InitiateGatewayPaymentDto) {
+    return this.gateway.initiateCardTerminalPayment(
+      catalogContext(req), dto.order_id, dto.payment_method_id, dto.amount,
+    );
+  }
+
+  @Get(':id/status')
+  @RequirePermissions(O.view)
+  checkStatus(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.gateway.checkTransactionStatus(catalogContext(req), id);
+  }
+
+  @Post(':id/cancel')
+  @RequirePermissions(O.create)
+  cancel(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.gateway.cancelTransaction(catalogContext(req), id);
+  }
+
+  @Post(':id/confirm')
+  @RequirePermissions(O.create)
+  confirmManually(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { gateway_ref?: string },
+  ) {
+    return this.gateway.confirmManually(catalogContext(req), id, body.gateway_ref);
   }
 }
 

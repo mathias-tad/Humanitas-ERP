@@ -239,6 +239,47 @@ class PosRepository {
     }
   }
 
+  // ── User Switching ───────────────────────────────────────────────────────
+
+  /// Cashiers who set a POS PIN, to pick from when switching.
+  Future<List<Map<String, dynamic>>> cashiers() async {
+    try {
+      final res = await _apiClient.dio.get('/pos/sessions/cashiers');
+      return (res.data as List).cast<Map<String, dynamic>>();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load cashiers');
+    }
+  }
+
+  Future<Map<String, dynamic>> switchUser(String sessionId, {String? userId, String? pin, String? badgeCode}) async {
+    try {
+      final res = await _apiClient.dio.post('/pos/sessions/$sessionId/switch-user', data: {
+        'user_id': ?userId,
+        if (pin != null) 'pin': pin,
+        if (badgeCode != null) 'badge_code': badgeCode,
+      });
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      _fail(e, 'Could not switch user');
+    }
+  }
+
+  Future<void> setPin(String pin) async {
+    try {
+      await _apiClient.dio.post('/pos/sessions/pin', data: {'pin': pin});
+    } on DioException catch (e) {
+      _fail(e, 'Could not set POS PIN');
+    }
+  }
+
+  Future<void> setBadgeCode(String badgeCode) async {
+    try {
+      await _apiClient.dio.post('/pos/sessions/badge-code', data: {'badge_code': badgeCode});
+    } on DioException catch (e) {
+      _fail(e, 'Could not set badge code');
+    }
+  }
+
   // ── Denominations ────────────────────────────────────────────────────────
 
   Future<List<Denomination>> fetchDenominations({String? currencyCode}) async {
@@ -426,6 +467,71 @@ class PosRepository {
       return res.data as Map<String, dynamic>;
     } on DioException catch (e) {
       _fail(e, 'Could not create customer');
+    }
+  }
+
+  // ── Payment Gateway ─────────────────────────────────────────────────────
+
+  Future<Map<String, dynamic>> initiateTelebirrPayment({
+    required String paymentMethodId,
+    required double amount,
+    String? orderId,
+  }) async {
+    try {
+      final res = await _apiClient.dio.post('/pos/gateway/telebirr', data: {
+        'payment_method_id': paymentMethodId,
+        'amount': amount,
+        if (orderId != null) 'order_id': orderId,
+      });
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      _fail(e, 'Could not initiate Telebirr payment');
+    }
+  }
+
+  Future<Map<String, dynamic>> initiateCardTerminalPayment({
+    required String paymentMethodId,
+    required double amount,
+    String? orderId,
+  }) async {
+    try {
+      final res = await _apiClient.dio.post('/pos/gateway/card-terminal', data: {
+        'payment_method_id': paymentMethodId,
+        'amount': amount,
+        if (orderId != null) 'order_id': orderId,
+      });
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      _fail(e, 'Could not initiate card terminal payment');
+    }
+  }
+
+  Future<Map<String, dynamic>> checkGatewayStatus(String transactionId) async {
+    try {
+      final res = await _apiClient.dio.get('/pos/gateway/$transactionId/status');
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      _fail(e, 'Could not check payment status');
+    }
+  }
+
+  Future<Map<String, dynamic>> cancelGatewayPayment(String transactionId) async {
+    try {
+      final res = await _apiClient.dio.post('/pos/gateway/$transactionId/cancel');
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      _fail(e, 'Could not cancel payment');
+    }
+  }
+
+  Future<Map<String, dynamic>> confirmGatewayPayment(String transactionId, {String? gatewayRef}) async {
+    try {
+      final res = await _apiClient.dio.post('/pos/gateway/$transactionId/confirm', data: {
+        if (gatewayRef != null) 'gateway_ref': gatewayRef,
+      });
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      _fail(e, 'Could not confirm payment');
     }
   }
 }

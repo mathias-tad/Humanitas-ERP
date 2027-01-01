@@ -348,7 +348,12 @@ export default function FeaturesPage() {
                 "Blind close: cashier counts cash without seeing the expected balance; variance visible only to report viewers",
                 "CSV export for Transactions, Z-Reports and Reports (server-side, company/branch scoped)",
                 "Z-report printable layout (browser @media print)",
-                "Quick create customer at checkout using the shared customer field of Sales and Invoicing"
+                "Quick create customer at checkout using the shared customer field of Sales and Invoicing",
+                "Switch cashiers without closing the register: pick the cashier and type their PIN (locked for 15 minutes after five wrong tries), on web and mobile",
+                "Telebirr and card payments recorded at the register with the Telebirr transaction ID or the card approval code",
+                "Settings per terminal for the receipt printer, cash drawer and customer display",
+                "Quick-create product at checkout: barcode not found prompts the cashier to create the product right inside POS (name, price, barcode), requires create_products permission",
+                "Settle customer invoices at the POS register: look up a customer's open invoices, select one, and collect payment using any POS payment method — recorded through the Invoicing module"
             ]
         },
         {

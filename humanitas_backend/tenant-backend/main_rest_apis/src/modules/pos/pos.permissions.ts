@@ -29,6 +29,7 @@ export const POS_SESSION_PERMISSIONS = {
   view: 'view_pos_sessions',
   create: 'create_pos_sessions',
   close: 'close_pos_sessions',
+  switchUser: 'switch_pos_user',
 } as const;
 
 export const POS_ORDER_PERMISSIONS = {
@@ -90,12 +91,13 @@ export const POS_ADMIN_ONLY_PERMISSIONS: string[] = [
 /** POS Managers: everything except high-level admin permissions. */
 export const POS_MANAGER_PERMISSIONS: string[] = ALL_POS_PERMISSIONS.filter((p) => !POS_ADMIN_ONLY_PERMISSIONS.includes(p));
 
-/** POS Cashiers: view config, create/close sessions, create/view orders. */
+/** POS Cashiers: view config, create/close sessions, create/view orders, switch user. */
 export const POS_CASHIER_PERMISSIONS: string[] = [
   POS_CONFIG_PERMISSIONS.view,
   POS_SESSION_PERMISSIONS.view,
   POS_SESSION_PERMISSIONS.create,
   POS_SESSION_PERMISSIONS.close,
+  POS_SESSION_PERMISSIONS.switchUser,
   POS_ORDER_PERMISSIONS.view,
   POS_ORDER_PERMISSIONS.create,
   POS_FLOOR_PERMISSIONS.view,

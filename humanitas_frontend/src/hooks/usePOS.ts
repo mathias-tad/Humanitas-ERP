@@ -39,6 +39,9 @@ export interface PosConfig {
   receipt_prefix: string;
   receipt_paper_size: '80mm' | '58mm';
   blind_close: boolean;
+  receipt_printer: ReceiptPrinterConfig | null;
+  cash_drawer: CashDrawerConfig | null;
+  customer_display: CustomerDisplayConfig | null;
   payment_method_ids: string[];
   payment_methods: PosPaymentMethod[];
   current_session_id: string | null;
@@ -68,6 +71,36 @@ export interface PosPaymentMethod {
   is_cash_count: boolean;
   is_active: boolean;
   sort_order: number;
+  account_key: string | null;
+  gateway_config: GatewayConfig | null;
+}
+
+export interface GatewayConfig {
+  app_id?: string;
+  short_code?: string;
+  public_key_ref?: string;
+  terminal_ip?: string;
+  terminal_port?: number;
+  terminal_type?: string;
+}
+
+// Payment gateway transaction
+export type GatewayTransactionStatus = 'initiated' | 'pending' | 'confirmed' | 'failed' | 'expired' | 'cancelled';
+
+export interface GatewayTransaction {
+  id: string;
+  order_id: string | null;
+  payment_method_id: string;
+  out_trade_no: string;
+  gateway_ref: string | null;
+  amount: number;
+  currency: string;
+  status: GatewayTransactionStatus;
+  qr_data: string | null;
+  checkout_url: string | null;
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export const PAYMENT_TYPE_LABELS: Record<PosPaymentMethod['type'], string> = {
@@ -304,9 +337,32 @@ export interface PosConfigInput {
   receipt_prefix?: string;
   receipt_paper_size?: '80mm' | '58mm';
   blind_close?: boolean;
+  receipt_printer?: ReceiptPrinterConfig;
+  cash_drawer?: CashDrawerConfig;
+  customer_display?: CustomerDisplayConfig;
   payment_method_ids?: string[];
   company_id?: string;
   branch_id?: string;
+}
+
+export interface ReceiptPrinterConfig {
+  type: 'escpos';
+  connection: 'network' | 'usb' | 'bluetooth';
+  ip?: string;
+  port?: number;
+}
+
+export interface CashDrawerConfig {
+  enabled: boolean;
+  printer_kick?: boolean;
+  pulse_pin?: 0 | 1;
+}
+
+export interface CustomerDisplayConfig {
+  type: 'line_display' | 'screen';
+  connection: 'network' | 'usb';
+  ip?: string;
+  port?: number;
 }
 
 export interface PaymentMethodInput {
@@ -314,6 +370,8 @@ export interface PaymentMethodInput {
   type: PosPaymentMethod['type'];
   is_cash_count?: boolean;
   sort_order?: number;
+  account_key?: string;
+  gateway_config?: GatewayConfig;
   company_id?: string;
   branch_id?: string;
 }
@@ -883,6 +941,85 @@ export function useRetryPosBridges() {
   });
 }
 
+// ── User Switching (PIN / Badge) ────────────────────────────────────────────
+
+export interface SwitchUserResult {
+  access_token: string;
+  refresh_token: string;
+  user: { id: string; email: string; full_name: string; role: string; avatar_url: string | null };
+}
+
+export function useSwitchPosUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ sessionId, pin, user_id, badge_code }: { sessionId: string; pin?: string; user_id?: string; badge_code?: string }) => {
+      const res = await fetch(`${API_BASE_URL}/pos/sessions/${sessionId}/switch-user`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({ pin, user_id, badge_code }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(typeof body?.message === 'string' ? body.message : 'Failed to switch user');
+      }
+      return res.json() as Promise<SwitchUserResult>;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: posKeys.currentSession() });
+    },
+  });
+}
+
+/** Cashiers who set a POS PIN (the list to pick from when switching). */
+export function usePosCashiers(enabled: boolean) {
+  return useQuery({
+    queryKey: ['pos', 'cashiers'],
+    enabled,
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE_URL}/pos/sessions/cashiers`, { headers: getAuthHeaders(), credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to load cashiers');
+      return res.json() as Promise<{ id: string; full_name: string; avatar_url: string | null }[]>;
+    },
+  });
+}
+
+export function useSetPosPin() {
+  return useMutation({
+    mutationFn: async (pin: string) => {
+      const res = await fetch(`${API_BASE_URL}/pos/sessions/pin`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({ pin }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(typeof body?.message === 'string' ? body.message : 'Failed to set PIN');
+      }
+      return res.json() as Promise<{ ok: true }>;
+    },
+  });
+}
+
+export function useSetPosBadgeCode() {
+  return useMutation({
+    mutationFn: async (badge_code?: string) => {
+      const res = await fetch(`${API_BASE_URL}/pos/sessions/badge-code`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({ badge_code }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(typeof body?.message === 'string' ? body.message : 'Failed to set badge code');
+      }
+      return res.json() as Promise<{ ok: true; badge_code: string }>;
+    },
+  });
+}
+
 // ── Floors & Tables ─────────────────────────────────────────────────────────
 
 export function usePosFloors(configId?: string) {
@@ -1044,6 +1181,95 @@ export function usePosDenominations(currencyCode?: string) {
       });
       if (!res.ok) throw new Error('Failed to fetch denominations');
       return res.json() as Promise<PosDenomination[]>;
+    },
+  });
+}
+
+// ── Payment Gateway ────────────────────────────────────────────────────────
+
+export function useInitiateTelebirrPayment() {
+  return useMutation({
+    mutationFn: async (data: { order_id?: string; payment_method_id: string; amount: number }) => {
+      const res = await fetch(`${API_BASE_URL}/pos/gateway/telebirr`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(typeof body?.message === 'string' ? body.message : 'Failed to initiate Telebirr payment');
+      }
+      return res.json() as Promise<GatewayTransaction>;
+    },
+  });
+}
+
+export function useInitiateCardTerminalPayment() {
+  return useMutation({
+    mutationFn: async (data: { order_id?: string; payment_method_id: string; amount: number }) => {
+      const res = await fetch(`${API_BASE_URL}/pos/gateway/card-terminal`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        credentials: 'include',
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(typeof body?.message === 'string' ? body.message : 'Failed to initiate card terminal payment');
+      }
+      return res.json() as Promise<GatewayTransaction>;
+    },
+  });
+}
+
+export function useCheckGatewayStatus() {
+  return useMutation({
+    mutationFn: async (transactionId: string) => {
+      const res = await fetch(`${API_BASE_URL}/pos/gateway/${transactionId}/status`, {
+        headers: getAuthHeaders(),
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(typeof body?.message === 'string' ? body.message : 'Failed to check status');
+      }
+      return res.json() as Promise<GatewayTransaction>;
+    },
+  });
+}
+
+export function useCancelGatewayPayment() {
+  return useMutation({
+    mutationFn: async (transactionId: string) => {
+      const res = await fetch(`${API_BASE_URL}/pos/gateway/${transactionId}/cancel`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(typeof body?.message === 'string' ? body.message : 'Failed to cancel payment');
+      }
+      return res.json() as Promise<GatewayTransaction>;
+    },
+  });
+}
+
+export function useConfirmGatewayPayment() {
+  return useMutation({
+    mutationFn: async ({ transactionId, gateway_ref }: { transactionId: string; gateway_ref?: string }) => {
+      const res = await fetch(`${API_BASE_URL}/pos/gateway/${transactionId}/confirm`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({ gateway_ref }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(typeof body?.message === 'string' ? body.message : 'Failed to confirm payment');
+      }
+      return res.json() as Promise<GatewayTransaction>;
     },
   });
 }

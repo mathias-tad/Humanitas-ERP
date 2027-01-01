@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, CircleDollarSign, CreditCard, Grid3x3, HandCoins,
+  ArrowLeft, CircleDollarSign, CreditCard, FileText, Grid3x3, HandCoins,
   Keyboard, Minus, Package, Pause, Play, Plus, Printer,
   RefreshCw, Search, ShoppingCart, Smartphone, Star, Store, Trash2,
-  UtensilsCrossed, User, X, ScanLine, Maximize2, Minimize2, Calculator,
+  UtensilsCrossed, User, Users, X, ScanLine, Maximize2, Minimize2, Calculator,
+  KeyRound,
 } from 'lucide-react';
 import { BarcodeScanDialog } from '@/components/platform/BarcodeScanDialog';
 import { toast } from 'sonner';
@@ -16,25 +17,28 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useBarcodeScanner } from '@/hooks/useBarcodeScanner';
 import { useShortcuts, shortcutHint } from '@/lib/shortcuts';
-import { lookupProduct, useInfiniteProducts, type Product } from '@/hooks/useProducts';
+import { lookupProduct, useInfiniteProducts, useCreateProduct, type Product, type ProductInput } from '@/hooks/useProducts';
 import { type Contact } from '@/hooks/useContacts';
 import { CustomerField } from '@/components/invoicing/CustomerField';
 import PosReceipt from '@/components/pos/PosReceipt';
+import { PinPadDialog } from '@/components/pos/PinPadDialog';
+import { GatewayPaymentPanel } from '@/components/pos/GatewayPaymentPanel';
 import { useCompanySettings } from '@/hooks/useSettings';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '@/context/AuthContext';
+import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { EIMS_TAX_CODES, type EimsTaxCode } from '@/hooks/useProducts';
 import {
-  TRANSACTION_TYPE_LABELS, BUYER_REQUIREMENTS,
-  type TransactionType,
+  TRANSACTION_TYPE_LABELS, BUYER_REQUIREMENTS, useRegisterPayment,
+  type TransactionType, type InvoiceRow,
 } from '@/hooks/useInvoicing';
 import {
   ORDER_TYPE_LABELS, TERMINAL_TYPE_LABELS, TERMINAL_TYPE_ICONS,
   useCurrentSession, useOpenSession, usePosCategories, usePosConfigs, usePosConfig,
-  usePayPosOrder, useCreatePosOrder, usePosFloors,
+  usePayPosOrder, useCreatePosOrder, usePosFloors, useSwitchPosUser, usePosCashiers, useSetPosPin,
   type OrderType, type PosConfig, type PosFloor, type PosTable,
-  type TerminalType, type OrderLineInput,
+  type TerminalType, type OrderLineInput, type GatewayTransaction,
 } from '@/hooks/usePOS';
 
 // ── Cart line and totals ────────────────────────────────────────────────────
@@ -176,6 +180,8 @@ export default function POSTerminal() {
   const payOrder = usePayPosOrder();
   const categories = usePosCategories();
   const configs = usePosConfigs();
+  const createProduct = useCreateProduct();
+  const registerPayment = useRegisterPayment();
 
   // Determine terminal type from session config
   const config: PosConfig | null = configQuery.data ?? null;
@@ -235,6 +241,7 @@ export default function POSTerminal() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [paymentAmounts, setPaymentAmounts] = useState<Record<string, number>>({});
   const [activePaymentMethod, setActivePaymentMethod] = useState<string | null>(null);
+  const [gatewayTx, setGatewayTx] = useState<GatewayTransaction | null>(null);
 
   // Receipt
   const [receiptOpen, setReceiptOpen] = useState(false);
@@ -252,6 +259,14 @@ export default function POSTerminal() {
   // Customer picker
   const [customerOpen, setCustomerOpen] = useState(false);
 
+  // Settle open invoices
+  const [settleOpen, setSettleOpen] = useState(false);
+  const [settleInvoices, setSettleInvoices] = useState<InvoiceRow[]>([]);
+  const [settleLoading, setSettleLoading] = useState(false);
+  const [settleInvoice, setSettleInvoice] = useState<InvoiceRow | null>(null);
+  const [settleAmount, setSettleAmount] = useState('');
+  const [settleMethod, setSettleMethod] = useState<string | null>(null);
+
   // Receipt printing
   const receiptRef = useRef<HTMLDivElement>(null);
   const companySettings = useCompanySettings();
@@ -266,6 +281,21 @@ export default function POSTerminal() {
 
   // Keyboard shortcuts help
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
+
+  // Quick-create product
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [quickCreateName, setQuickCreateName] = useState('');
+  const [quickCreatePrice, setQuickCreatePrice] = useState('');
+  const [quickCreateBarcode, setQuickCreateBarcode] = useState('');
+
+  // User switching (PIN pad)
+  const [pinPadOpen, setPinPadOpen] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const switchUserMut = useSwitchPosUser();
+  const setPinMut = useSetPosPin();
+  const [myPinOpen, setMyPinOpen] = useState(false);
+  const [myPinError, setMyPinError] = useState<string | null>(null);
+  const cashiersQ = usePosCashiers(pinPadOpen);
 
   // ── Effects ─────────────────────────────────────────────────────────────
 
@@ -333,7 +363,7 @@ export default function POSTerminal() {
     setCustomerId(null); setCustomerLabel(null);
     setTransactionType('B2C');
     setOrderNotes(''); setNumpadBuffer(''); setCustomerPhone('');
-    setSelectedTable(null);
+    setSelectedTable(null); setGatewayTx(null);
     if (isRestaurant) setFloorView(true);
   }
 
@@ -419,6 +449,56 @@ export default function POSTerminal() {
 
   function clearCustomer() {
     handleCustomerChange(null);
+  }
+
+  // ── Settle open invoices ──────────────────────────────────────────────
+
+  const POS_TO_INVOICING_MODE: Record<string, string> = {
+    cash: 'CASH', card: 'Card', telebirr: 'Telebirr',
+    bank_transfer: 'Local Bank Transfer', customer_account: 'Store Credit', other: 'CASH',
+  };
+
+  async function openSettleDialog() {
+    if (!customerId) { toast.error('Select a customer first'); return; }
+    if (!hasPermission('register_invoice_payments')) { toast.error('No permission to register invoice payments'); return; }
+    setSettleOpen(true);
+    setSettleLoading(true);
+    setSettleInvoice(null);
+    setSettleInvoices([]);
+    try {
+      const res = await api.get<{ data: InvoiceRow[] }>(`/invoicing/invoices?filter=to_pay&customer_id=${customerId}&limit=50`);
+      setSettleInvoices(res.data);
+    } catch (e) {
+      toast.error(`Failed to load invoices: ${errorMessage(e)}`);
+    } finally {
+      setSettleLoading(false);
+    }
+  }
+
+  function selectSettleInvoice(inv: InvoiceRow) {
+    setSettleInvoice(inv);
+    setSettleAmount(String(Number(inv.amount_residual)));
+    const cashMethod = config?.payment_methods.find(m => m.type === 'cash');
+    setSettleMethod(cashMethod?.id ?? null);
+  }
+
+  async function settlePayment() {
+    if (!settleInvoice || !settleMethod) return;
+    const amt = parseFloat(settleAmount);
+    if (!amt || amt <= 0) { toast.error('Enter a valid amount'); return; }
+    const method = config?.payment_methods.find(m => m.id === settleMethod);
+    const invoicingMode = POS_TO_INVOICING_MODE[method?.type ?? 'cash'] ?? 'CASH';
+    try {
+      await registerPayment.mutateAsync({
+        id: settleInvoice.id,
+        input: { amount: amt, payment_mode: invoicingMode, memo: `Collected at POS register${session.data?.config_name ? ` (${session.data.config_name})` : ''}` },
+      });
+      toast.success(`Payment of ${amt.toFixed(2)} ETB registered on ${settleInvoice.name}`);
+      setSettleInvoice(null);
+      openSettleDialog();
+    } catch (e) {
+      toast.error(`Payment failed: ${errorMessage(e)}`);
+    }
   }
 
   // ── Receipt printing ───────────────────────────────────────────────────
@@ -544,10 +624,18 @@ export default function POSTerminal() {
         toast.success(`Added: ${product.name}`);
         return true;
       }
-      toast.error(`Not found: ${code}`);
+      if (hasPermission('create_products')) {
+        setQuickCreateName('');
+        setQuickCreatePrice('');
+        setQuickCreateBarcode(code);
+        setQuickCreateOpen(true);
+        toast.info(`Not found: ${code}. Create a new product?`);
+      } else {
+        toast.error(`Not found: ${code}`);
+      }
     } catch (e) { toast.error(errorMessage(e)); }
     return false;
-  }, [addToCart]);
+  }, [addToCart, hasPermission]);
 
   useBarcodeScanner(
     (code) => { void addByCode(code); },
@@ -578,6 +666,7 @@ export default function POSTerminal() {
     { keys: 'f8', description: 'Numpad: Price', group: 'POS', run: () => { setNumpadMode('price'); setKeypadOpen(true); } },
     ...(isGrocery ? [{ keys: 'f9', description: 'Numpad: Weight', group: 'POS', run: () => { setNumpadMode('weight'); setKeypadOpen(true); } }] : []),
     { keys: 'f10', description: 'Floors/Tables', group: 'POS', run: () => { if (isRestaurant) setFloorView(v => !v); } },
+    { keys: 'f11', description: 'Switch user', group: 'POS', run: () => { if (session.data) { setPinError(null); setPinPadOpen(true); } } },
     { keys: 'f12', description: 'New order', group: 'POS', run: newOrder },
     { keys: 'escape', description: 'Clear / Close', group: 'POS', run: () => { setSelectedLineIdx(-1); setNumpadBuffer(''); } },
     { keys: 'delete', description: 'Remove line', group: 'POS', run: () => { if (selectedLineIdx >= 0) removeLine(selectedLineIdx); } },
@@ -585,6 +674,7 @@ export default function POSTerminal() {
     { keys: '-', description: 'Qty -1', group: 'POS', run: () => { if (selectedLineIdx >= 0) adjustQty(selectedLineIdx, -1); } },
     { keys: '/', description: 'Search products', group: 'POS', run: () => { setFloorView(false); searchRef.current?.focus(); } },
     { keys: '?', description: 'Keyboard shortcuts', group: 'POS', run: () => setShortcutsHelpOpen(true) },
+    { keys: 'mod+i', description: 'Settle invoice', group: 'POS', run: openSettleDialog },
     { keys: 'mod+s', description: 'Save (validate payment)', group: 'POS', run: () => { if (paymentOpen && isFullyPaid) validatePayment(); }, allowInInputs: true },
     { keys: 'p', description: 'Print receipt', group: 'POS', run: () => { if (receiptOpen && lastOrder) printReceipt(); } },
   ]);
@@ -658,6 +748,72 @@ export default function POSTerminal() {
             <User className="mr-1 h-4 w-4" />
             {customerLabel || 'Guest'}
           </Button>
+
+          {/* The cashier's own PIN, for taking over a terminal later */}
+      <PinPadDialog
+        open={myPinOpen}
+        onOpenChange={setMyPinOpen}
+        loading={setPinMut.isPending}
+        error={myPinError}
+        title="My POS PIN"
+        description="4 to 6 digits, not all one digit or a simple sequence. You use it to take over a terminal."
+        submitLabel="Save PIN"
+        onSubmit={(pin) => {
+          setMyPinError(null);
+          setPinMut.mutate(pin, {
+            onSuccess: () => { setMyPinOpen(false); toast.success('Your POS PIN is saved'); },
+            onError: (err) => setMyPinError(err instanceof Error ? err.message : 'Could not save the PIN'),
+          });
+        }}
+      />
+
+      {/* Settle open invoices */}
+          {customerId && hasPermission('register_invoice_payments') && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost" size="sm"
+                  onClick={openSettleDialog}
+                  className="text-primary-foreground hover:bg-white/20"
+                  title={shortcutHint('Settle invoice', 'mod+i')}
+                >
+                  <FileText className="mr-1 h-4 w-4" />
+                  Invoices
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Settle customer invoices (Ctrl+I)</TooltipContent>
+            </Tooltip>
+          )}
+
+          {/* User switching (PIN pad) */}
+          {hasPermission('switch_pos_user') && session.data && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost" size="sm"
+                  onClick={() => { setPinError(null); setPinPadOpen(true); }}
+                  className="text-primary-foreground hover:bg-white/20"
+                  title={shortcutHint('Switch user', 'f11')}
+                >
+                  <Users className="mr-1 h-4 w-4" />
+                  Switch
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Switch cashier (F11)</TooltipContent>
+            </Tooltip>
+          )}
+          {session.data && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="My POS PIN" title="My POS PIN"
+                  onClick={() => { setMyPinError(null); setMyPinOpen(true); }}
+                  className="text-primary-foreground hover:bg-white/20">
+                  <KeyRound className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Set my POS PIN</TooltipContent>
+            </Tooltip>
+          )}
 
           {/* EIMS transaction type (B2C/B2B/B2G) */}
           <div className="flex rounded-md bg-white/20 p-0.5">
@@ -811,6 +967,16 @@ export default function POSTerminal() {
                     <Package className="h-16 w-16 mb-3 opacity-50" />
                     <p className="text-lg">No products found</p>
                     <p className="text-sm">Try a different category or search term</p>
+                    {hasPermission('create_products') && (
+                      <Button variant="outline" size="sm" className="mt-3" onClick={() => {
+                        setQuickCreateName(productSearch);
+                        setQuickCreatePrice('');
+                        setQuickCreateBarcode('');
+                        setQuickCreateOpen(true);
+                      }}>
+                        <Plus className="h-4 w-4 mr-1" /> Create Product
+                      </Button>
+                    )}
                   </div>
                 ) : (
                   <div className={`grid gap-3 ${isBar ? 'grid-cols-3' : 'grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'}`}>
@@ -1132,6 +1298,7 @@ export default function POSTerminal() {
                   <button
                     key={method.id}
                     onClick={() => {
+                      if (activePaymentMethod !== method.id) setGatewayTx(null);
                       setActivePaymentMethod(method.id);
                       if (!paymentAmounts[method.id]) {
                         const remaining = totals.total - Object.entries(paymentAmounts)
@@ -1187,6 +1354,16 @@ export default function POSTerminal() {
                 )}
               </div>
             )}
+
+            {/* Telebirr and card payments, recorded with their reference */}
+            {activePaymentMethod && (() => {
+              const m = config?.payment_methods.find((pm) => pm.id === activePaymentMethod);
+              if (!m || (m.type !== 'telebirr' && m.type !== 'card')) return null;
+              return (
+                <GatewayPaymentPanel kind={m.type} paymentMethodId={m.id} amount={paymentAmounts[m.id] ?? 0}
+                  shortCode={m.gateway_config?.short_code ?? null} tx={gatewayTx} onTx={setGatewayTx} />
+              );
+            })()}
 
             {/* EIMS tax breakdown */}
             <div className="rounded-xl border bg-muted/50 p-3 text-sm space-y-1">
@@ -1422,6 +1599,7 @@ export default function POSTerminal() {
               ['F8', 'Numpad → Price'],
               ...(isGrocery ? [['F9', 'Numpad → Weight']] : []),
               ...(isRestaurant ? [['F10', 'Toggle floor plan']] : []),
+              ['F11', 'Switch cashier'],
               ['F12', 'New order'],
               ['/', 'Focus product search'],
               ['+', 'Increase quantity'],
@@ -1440,6 +1618,204 @@ export default function POSTerminal() {
         </DialogContent>
       </Dialog>
       <BarcodeScanDialog open={cameraOpen} onOpenChange={setCameraOpen} onDetected={(code) => { void addByCode(code); }} title="Scan a product" description="Barcode or QR code of the product, its item code or SKU." />
+
+      {/* PIN Pad for user switching */}
+      <PinPadDialog
+        open={pinPadOpen}
+        onOpenChange={setPinPadOpen}
+        loading={switchUserMut.isPending}
+        error={pinError}
+        title="Switch Cashier"
+        description="Pick who takes over and type their PIN. Five wrong PINs lock it for 15 minutes."
+        cashiers={cashiersQ.data ?? []}
+        onSubmit={(pin, userId) => {
+          if (!session.data) return;
+          setPinError(null);
+          switchUserMut.mutate(
+            { sessionId: session.data.id, pin, user_id: userId },
+            {
+              onSuccess: (data) => {
+                setPinPadOpen(false);
+                localStorage.setItem('tenant_user', JSON.stringify(data.user));
+                // The new cashier's own sign-in and permissions apply after the reload.
+                toast.success(`Switched to ${data.user.full_name}`);
+                window.location.reload();
+              },
+              onError: (err) => {
+                setPinError(err instanceof Error ? err.message : 'Switch failed');
+              },
+            },
+          );
+        }}
+      />
+
+      {/* Settle open invoices */}
+      <Dialog open={settleOpen} onOpenChange={setSettleOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              {settleInvoice ? `Pay ${settleInvoice.name}` : `Open Invoices — ${customerLabel}`}
+            </DialogTitle>
+          </DialogHeader>
+
+          {!settleInvoice ? (
+            <div className="space-y-2 max-h-96 overflow-y-auto">
+              {settleLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="animate-spin h-6 w-6 rounded-full border-2 border-primary border-t-transparent" />
+                  <span className="ml-2 text-sm text-muted-foreground">Loading invoices…</span>
+                </div>
+              ) : settleInvoices.length === 0 ? (
+                <p className="text-center text-muted-foreground py-8">No open invoices for this customer</p>
+              ) : settleInvoices.map(inv => (
+                <button
+                  key={inv.id}
+                  onClick={() => selectSettleInvoice(inv)}
+                  className="flex w-full items-center justify-between rounded-xl border p-3 text-left hover:bg-accent transition-colors"
+                >
+                  <div>
+                    <div className="font-bold text-sm">{inv.name ?? 'Draft'}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {inv.invoice_date} • {inv.origin ?? 'Direct invoice'}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-bold text-sm">{money(Number(inv.amount_residual))} ETB</div>
+                    <div className="text-xs text-muted-foreground">
+                      of {money(Number(inv.amount_total))} • {inv.payment_state === 'partial' ? 'Partially paid' : 'Not paid'}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-lg bg-muted p-3 space-y-1">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Invoice</span>
+                  <span className="font-bold">{settleInvoice.name}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Total</span>
+                  <span>{money(Number(settleInvoice.amount_total))} ETB</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Already paid</span>
+                  <span>{money(Number(settleInvoice.amount_paid ?? 0))} ETB</span>
+                </div>
+                <div className="flex justify-between text-sm font-bold border-t pt-1">
+                  <span>Remaining</span>
+                  <span className="text-destructive">{money(Number(settleInvoice.amount_residual))} ETB</span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Payment Amount</Label>
+                <Input
+                  type="number" step="0.01" min="0.01"
+                  max={Number(settleInvoice.amount_residual)}
+                  value={settleAmount}
+                  onChange={(e) => setSettleAmount(e.target.value)}
+                  autoFocus
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Payment Method</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {config?.payment_methods.filter(m => m.type !== 'customer_account').map(m => {
+                    const Icon = PAYMENT_METHOD_ICONS[m.type] ?? CircleDollarSign;
+                    return (
+                      <button
+                        key={m.id}
+                        onClick={() => setSettleMethod(m.id)}
+                        className={`flex items-center gap-1 rounded-lg border-2 p-2 text-sm font-medium transition-all ${
+                          settleMethod === m.id ? 'border-primary bg-primary/10' : 'border-transparent bg-muted hover:bg-accent'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {m.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setSettleInvoice(null)}>Back</Button>
+                <Button
+                  onClick={settlePayment}
+                  disabled={registerPayment.isPending || !settleMethod || !settleAmount}
+                >
+                  {registerPayment.isPending ? 'Processing…' : `Pay ${settleAmount ? money(parseFloat(settleAmount)) : '0.00'} ETB`}
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick-create product */}
+      <Dialog open={quickCreateOpen} onOpenChange={setQuickCreateOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Create Product</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            if (!quickCreateName.trim()) { toast.error('Enter a product name'); return; }
+            try {
+              const input: ProductInput = {
+                name: quickCreateName.trim(),
+                sales_price: quickCreatePrice ? parseFloat(quickCreatePrice) : undefined,
+                can_be_sold: true,
+                available_in_pos: true,
+                barcodes: quickCreateBarcode ? [{ barcode: quickCreateBarcode, is_primary: true }] : [],
+              };
+              const product = await createProduct.mutateAsync(input);
+              toast.success(`Created: ${product.name}`);
+              addToCart({
+                ...product,
+                sales_price: String(product.sales_price ?? input.sales_price ?? 0),
+                barcodes: product.barcodes ?? [],
+              } as Product);
+              setQuickCreateOpen(false);
+            } catch (err) { toast.error(errorMessage(err)); }
+          }} className="space-y-3">
+            <div className="space-y-2">
+              <Label>Product Name</Label>
+              <Input
+                value={quickCreateName}
+                onChange={(e) => setQuickCreateName(e.target.value)}
+                placeholder="e.g. Coca-Cola 300ml"
+                autoFocus
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Sales Price (ETB)</Label>
+              <Input
+                type="number" step="0.01" min="0"
+                value={quickCreatePrice}
+                onChange={(e) => setQuickCreatePrice(e.target.value)}
+                placeholder="0.00"
+              />
+            </div>
+            {quickCreateBarcode && (
+              <div className="space-y-2">
+                <Label>Barcode</Label>
+                <Input value={quickCreateBarcode} readOnly className="font-mono text-muted-foreground" />
+              </div>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setQuickCreateOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={createProduct.isPending}>
+                {createProduct.isPending ? 'Creating…' : 'Create & Add to Cart'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -127,6 +127,7 @@ describe('POS Config interface v10 fields', () => {
   it('PosConfig has receipt_paper_size and blind_close', () => {
     const config: PosConfig = {
       id: 'cfg-1', name: 'Test', code: 'T1', terminal_type: 'retail',
+      receipt_printer: null, cash_drawer: null, customer_display: null,
       branch_id: 'b1', branch_name: 'Main', warehouse_id: 'w1', warehouse_name: 'Main WH',
       company_id: 'c1', is_active: true, is_restaurant: false,
       receipt_header: null, receipt_footer: null, receipt_logo_url: null,

@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/printing/print_format.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/providers.dart';
 import '../models/pos_models.dart';
 import '../providers/pos_providers.dart';
 import '../repositories/pos_repository.dart';
 import '../widgets/pos_receipt_pdf.dart';
+import '../widgets/pin_pad_dialog.dart';
 import '../../products/models/product_models.dart';
 import '../../products/providers/products_providers.dart';
 import '../../products/widgets/barcode_capture_screen.dart';
+import '../../invoicing/repositories/invoicing_repository.dart';
+import '../../invoicing/providers/invoicing_providers.dart';
+import '../../invoicing/models/invoicing_models.dart';
 
 /// POS Terminal screen - main touch-optimized interface for selling products.
 class PosTerminalScreen extends ConsumerStatefulWidget {
@@ -130,6 +136,23 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
             onPressed: () => _showCustomerPicker(context),
             tooltip: 'Select Customer',
           ),
+          if (_cartNotifier.value.customerId != null && ref.read(authProvider).hasPermission('register_invoice_payments'))
+            IconButton(
+              icon: const Icon(Icons.receipt_long),
+              onPressed: () => _showSettleInvoices(context),
+              tooltip: 'Settle open invoices',
+            ),
+          if (ref.read(authProvider).hasPermission('switch_pos_user'))
+            IconButton(
+              icon: const Icon(Icons.swap_horiz),
+              onPressed: () => _switchUser(session),
+              tooltip: 'Switch Cashier',
+            ),
+          IconButton(
+            icon: const Icon(Icons.pin),
+            onPressed: _setMyPin,
+            tooltip: 'My POS PIN',
+          ),
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () {
@@ -179,6 +202,76 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
     );
   }
 
+  /// The cashier's own PIN, used later to take over a terminal.
+  Future<void> _setMyPin() async {
+    final pin = await showPinPadDialog(context, title: 'My POS PIN (4-6 digits)');
+    if (pin == null || !mounted) return;
+    try {
+      await ref.read(posRepositoryProvider).setPin(pin);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your POS PIN is saved')));
+    } on PosApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Theme.of(context).colorScheme.error));
+    }
+  }
+
+  Future<void> _switchUser(PosSession session) async {
+    final repo = ref.read(posRepositoryProvider);
+    List<Map<String, dynamic>> people;
+    try {
+      people = await repo.cashiers();
+    } on PosApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Theme.of(context).colorScheme.error));
+      return;
+    }
+    if (!mounted) return;
+    if (people.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No cashier has set a POS PIN yet')));
+      return;
+    }
+    final userId = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Who is taking over?'),
+        children: [
+          for (final p in people)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, p['id']?.toString()),
+              child: Text(p['full_name']?.toString() ?? ''),
+            ),
+        ],
+      ),
+    );
+    if (userId == null || !mounted) return;
+    final pin = await showPinPadDialog(context, title: 'Their PIN');
+    if (pin == null || !mounted) return;
+    try {
+      final result = await repo.switchUser(session.id, userId: userId, pin: pin);
+      if (!mounted) return;
+      final userName = result['user']?['full_name'] ?? 'User';
+
+      final accessToken = result['access_token']?.toString();
+      final refreshToken = result['refresh_token']?.toString();
+      final storage = ref.read(secureStorageProvider);
+      if (accessToken != null) await storage.saveAccessToken(accessToken);
+      if (refreshToken != null) await storage.saveRefreshToken(refreshToken);
+      await ref.read(authProvider.notifier).checkAuthStatus();
+
+      ref.invalidate(currentSessionProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Switched to $userName')),
+      );
+    } on PosApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: Theme.of(context).colorScheme.error),
+      );
+    }
+  }
+
   /// Camera scan: finds the product by barcode, item code or SKU (as the web terminal does) and adds it.
   Future<void> _scanProduct() async {
     final code = await Navigator.of(context).push<String>(
@@ -189,7 +282,13 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
       final product = await ref.read(productsRepositoryProvider).lookup(code);
       if (!mounted) return;
       if (product == null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not found: $code')));
+        if (!mounted) return;
+        final auth = ref.read(authProvider);
+        if (auth.hasPermission('create_products')) {
+          _showQuickCreateProduct(context, barcode: code);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Not found: $code')));
+        }
         return;
       }
       if (!product.canBeSold || !product.availableInPos) {
@@ -237,7 +336,25 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
 
   Widget _buildProductGrid(List<Product> products) {
     if (products.isEmpty) {
-      return const Center(child: Text('No products found'));
+      final auth = ref.read(authProvider);
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.inventory_2_outlined, size: 48, color: Colors.grey),
+            const SizedBox(height: 8),
+            const Text('No products found'),
+            if (auth.hasPermission('create_products')) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _showQuickCreateProduct(context),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Create Product'),
+              ),
+            ],
+          ],
+        ),
+      );
     }
 
     return GridView.builder(
@@ -331,6 +448,79 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
       context: context,
       isScrollControlled: true,
       builder: (context) => _CartSheet(cartNotifier: _cartNotifier),
+    );
+  }
+
+  void _showQuickCreateProduct(BuildContext context, {String? barcode}) {
+    final nameCtrl = TextEditingController();
+    final priceCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Create Product'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Product Name'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: priceCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Sales Price (ETB)'),
+            ),
+            if (barcode != null) ...[
+              const SizedBox(height: 8),
+              Text('Barcode: $barcode', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              if (nameCtrl.text.trim().isEmpty) return;
+              try {
+                final repo = ref.read(productsRepositoryProvider);
+                final input = {
+                  'name': nameCtrl.text.trim(),
+                  'can_be_sold': true,
+                  'available_in_pos': true,
+                  if (priceCtrl.text.isNotEmpty) 'sales_price': double.tryParse(priceCtrl.text) ?? 0,
+                  if (barcode != null) 'barcodes': [{'barcode': barcode, 'is_primary': true}],
+                };
+                final product = await repo.createProduct(input);
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                _cartNotifier.addProduct(product);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Created: ${product.name}')));
+              } catch (e) {
+                if (!ctx.mounted) return;
+                ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('$e')));
+              }
+            },
+            child: const Text('Create & Add'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSettleInvoices(BuildContext context) {
+    final customerId = _cartNotifier.value.customerId;
+    final customerName = _cartNotifier.value.customerName ?? 'Customer';
+    if (customerId == null) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => _SettleInvoicesSheet(
+        customerId: customerId,
+        customerName: customerName,
+      ),
     );
   }
 
@@ -629,30 +819,95 @@ class _PaymentSheet extends ConsumerStatefulWidget {
 class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   String? _selectedMethodId;
   final _amountController = TextEditingController();
+  Map<String, dynamic>? _gatewayTx;
+  bool _gatewayLoading = false;
 
   @override
   void dispose() {
     _amountController.dispose();
+    _refController.dispose();
     super.dispose();
+  }
+
+  PosPaymentMethod? get _selectedMethod {
+    final methods = ref.read(posPaymentMethodsProvider).valueOrNull;
+    if (methods == null || _selectedMethodId == null) return null;
+    return methods.where((m) => m.id == _selectedMethodId).firstOrNull;
+  }
+
+  String get _txStatus => _gatewayTx?['status']?.toString() ?? '';
+  final _refController = TextEditingController();
+
+  /// Telebirr: the customer pays the merchant short code in the Telebirr app; card: the amount is
+  /// charged on the terminal. Either way the cashier records the reference from the confirmation.
+  Future<void> _startGateway() async {
+    final m = _selectedMethod;
+    if (m == null) return;
+    setState(() => _gatewayLoading = true);
+    try {
+      final repo = ref.read(posRepositoryProvider);
+      final amount = widget.cartNotifier.value.total;
+      final tx = m.type == 'card'
+          ? await repo.initiateCardTerminalPayment(paymentMethodId: m.id, amount: amount)
+          : await repo.initiateTelebirrPayment(paymentMethodId: m.id, amount: amount);
+      if (!mounted) return;
+      _refController.clear();
+      setState(() { _gatewayTx = tx; _gatewayLoading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _gatewayLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _recordGateway() async {
+    final txId = _gatewayTx?['id']?.toString();
+    final refText = _refController.text.trim();
+    if (txId == null || refText.length < 4) return;
+    setState(() => _gatewayLoading = true);
+    try {
+      final tx = await ref.read(posRepositoryProvider).confirmGatewayPayment(txId, gatewayRef: refText);
+      if (!mounted) return;
+      setState(() { _gatewayTx = tx; _gatewayLoading = false; });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment recorded')));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _gatewayLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _cancelGateway() async {
+    final txId = _gatewayTx?['id']?.toString();
+    if (txId == null) return;
+    try {
+      final tx = await ref.read(posRepositoryProvider).cancelGatewayPayment(txId);
+      if (!mounted) return;
+      setState(() => _gatewayTx = tx);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final methodsAsync = ref.watch(posPaymentMethodsProvider);
+    final theme = Theme.of(context);
+    final fmt = NumberFormat.currency(symbol: 'Birr ');
 
     return Container(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Payment', style: Theme.of(context).textTheme.headlineSmall),
-          SizedBox(height: 24),
+          Text('Payment', style: theme.textTheme.headlineSmall),
+          const SizedBox(height: 24),
           ValueListenableBuilder<CartState>(
             valueListenable: widget.cartNotifier,
             builder: (context, cart, _) {
-              final fmt = NumberFormat.currency(symbol: 'Birr ');
               return Text('Total: ${fmt.format(cart.total)}',
-                  style: Theme.of(context).textTheme.titleLarge);
+                  style: theme.textTheme.titleLarge);
             },
           ),
           const SizedBox(height: 24),
@@ -665,13 +920,86 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                   .map((m) => ChoiceChip(
                         label: Text(m.name),
                         selected: _selectedMethodId == m.id,
-                        onSelected: (_) => setState(() => _selectedMethodId = m.id),
+                        onSelected: (_) => setState(() {
+                          if (_selectedMethodId != m.id) _gatewayTx = null;
+                          _selectedMethodId = m.id;
+                        }),
                       ))
                   .toList(),
             ),
             loading: () => const CircularProgressIndicator(),
             error: (err, _) => Text('Error: $err'),
           ),
+
+          // Telebirr and card payments, recorded with their reference
+          if (_selectedMethod?.type == 'telebirr' || _selectedMethod?.type == 'card') ...[
+            const SizedBox(height: 16),
+            if (_gatewayTx == null || _txStatus == 'cancelled' || _txStatus == 'expired' || _txStatus == 'failed')
+              Column(children: [
+                Icon(_selectedMethod?.type == 'card' ? Icons.credit_card : Icons.smartphone, size: 40, color: theme.colorScheme.primary),
+                const SizedBox(height: 8),
+                Text(
+                  _selectedMethod?.type == 'card'
+                      ? 'Charge ${fmt.format(widget.cartNotifier.value.total)} on the card terminal.'
+                      : 'The customer pays ${fmt.format(widget.cartNotifier.value.total)}'
+                          '${(_selectedMethod?.gatewayConfig?['short_code'] ?? '').toString().isNotEmpty ? ' to merchant short code ${_selectedMethod!.gatewayConfig!['short_code']}' : ''}'
+                          ' in the Telebirr app.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13),
+                ),
+                if (_txStatus == 'expired')
+                  Text('The last one expired; start again.', style: TextStyle(color: theme.colorScheme.tertiary, fontSize: 12)),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _gatewayLoading ? null : _startGateway,
+                    child: _gatewayLoading
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text(_selectedMethod?.type == 'card' ? 'Start card payment' : 'Start Telebirr payment'),
+                  ),
+                ),
+              ])
+            else if (_txStatus == 'confirmed')
+              Column(children: [
+                Icon(Icons.check_circle, size: 40, color: theme.colorScheme.primary),
+                const SizedBox(height: 8),
+                const Text('Payment recorded', style: TextStyle(fontWeight: FontWeight.bold)),
+                if (_gatewayTx?['gateway_ref'] != null)
+                  Text('Ref: ${_gatewayTx!['gateway_ref']}', style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
+              ])
+            else ...[
+              Text(
+                _selectedMethod?.type == 'card'
+                    ? 'When the terminal approves the card, type the approval code from its slip.'
+                    : "When the customer's Telebirr confirmation shows the payment, type its transaction ID.",
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _refController,
+                decoration: InputDecoration(
+                  labelText: _selectedMethod?.type == 'card' ? 'Approval code' : 'Telebirr transaction ID',
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(child: ElevatedButton(
+                  onPressed: _gatewayLoading || _refController.text.trim().length < 4 ? null : _recordGateway,
+                  child: const Text('Record payment'),
+                )),
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Cancel this payment',
+                  onPressed: _cancelGateway,
+                  icon: const Icon(Icons.close),
+                ),
+              ]),
+            ],
+          ],
+
           const SizedBox(height: 24),
           Row(
             children: [
@@ -1194,4 +1522,221 @@ class _CustomerPickerSheetState extends State<_CustomerPickerSheet> {
       ),
     );
   }
+}
+
+// ── Settle Open Invoices Sheet ──────────────────────────────────────────────
+
+const _posToInvoicingMode = <String, String>{
+  'cash': 'CASH',
+  'card': 'Card',
+  'telebirr': 'Telebirr',
+  'bank_transfer': 'Local Bank Transfer',
+  'customer_account': 'Store Credit',
+  'other': 'CASH',
+};
+
+class _SettleInvoicesSheet extends ConsumerStatefulWidget {
+  final String customerId;
+  final String customerName;
+
+  const _SettleInvoicesSheet({required this.customerId, required this.customerName});
+
+  @override
+  ConsumerState<_SettleInvoicesSheet> createState() => _SettleInvoicesSheetState();
+}
+
+class _SettleInvoicesSheetState extends ConsumerState<_SettleInvoicesSheet> {
+  List<InvoiceRow> _invoices = [];
+  bool _loading = true;
+  InvoiceRow? _selected;
+  final _amountCtrl = TextEditingController();
+  String? _selectedMethodId;
+  bool _paying = false;
+  final _fmt = NumberFormat('#,##0.00');
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInvoices();
+  }
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadInvoices() async {
+    setState(() => _loading = true);
+    try {
+      final repo = ref.read(invoicingRepositoryProvider);
+      final page = await repo.list(filter: 'to_pay', customerId: widget.customerId, limit: 50);
+      if (!mounted) return;
+      setState(() { _invoices = page.items; _loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  void _selectInvoice(InvoiceRow inv) {
+    final methods = ref.read(posPaymentMethodsProvider).valueOrNull ?? [];
+    final cash = methods.where((m) => m.type == 'cash').firstOrNull;
+    setState(() {
+      _selected = inv;
+      _amountCtrl.text = inv.amountResidual.toStringAsFixed(2);
+      _selectedMethodId = cash?.id ?? methods.firstOrNull?.id;
+    });
+  }
+
+  Future<void> _pay() async {
+    if (_selected == null || _selectedMethodId == null) return;
+    final amount = double.tryParse(_amountCtrl.text);
+    if (amount == null || amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid amount')));
+      return;
+    }
+    final methods = ref.read(posPaymentMethodsProvider).valueOrNull ?? [];
+    final method = methods.where((m) => m.id == _selectedMethodId).firstOrNull;
+    final mode = _posToInvoicingMode[method?.type ?? 'cash'] ?? 'CASH';
+    setState(() => _paying = true);
+    try {
+      final repo = ref.read(invoicingRepositoryProvider);
+      await repo.registerPayment(
+        _selected!.id,
+        amount: amount,
+        paymentMode: mode,
+        memo: 'Collected at POS register',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Payment of ${_fmt.format(amount)} ETB on ${_selected!.name}')),
+      );
+      setState(() { _selected = null; _paying = false; });
+      _loadInvoices();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _paying = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DraggableScrollableSheet(
+      initialChildSize: 0.7,
+      minChildSize: 0.4,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (context, scrollController) => Container(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16), decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)))),
+            Text(
+              _selected != null ? 'Pay ${_selected!.name}' : 'Open Invoices — ${widget.customerName}',
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            if (_selected != null) ..._buildPaymentForm(theme)
+            else if (_loading) const Expanded(child: Center(child: CircularProgressIndicator()))
+            else if (_invoices.isEmpty) const Expanded(child: Center(child: Text('No open invoices for this customer')))
+            else Expanded(
+              child: ListView.builder(
+                controller: scrollController,
+                itemCount: _invoices.length,
+                itemBuilder: (ctx, i) {
+                  final inv = _invoices[i];
+                  return Card(
+                    child: ListTile(
+                      title: Text(inv.name ?? 'Draft', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text('${inv.invoiceDate != null ? DateFormat('yyyy-MM-dd').format(inv.invoiceDate!) : ''} • ${inv.origin ?? 'Direct'}'),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text('${_fmt.format(inv.amountResidual)} ETB', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          Text('of ${_fmt.format(inv.amountTotal)}', style: theme.textTheme.bodySmall),
+                        ],
+                      ),
+                      onTap: () => _selectInvoice(inv),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildPaymentForm(ThemeData theme) {
+    final methods = ref.watch(posPaymentMethodsProvider).valueOrNull ?? [];
+    final paid = _selected!.amountTotal - _selected!.amountResidual;
+    return [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            children: [
+              _row('Invoice', _selected!.name ?? ''),
+              _row('Total', '${_fmt.format(_selected!.amountTotal)} ETB'),
+              _row('Paid', '${_fmt.format(paid)} ETB'),
+              const Divider(),
+              _row('Remaining', '${_fmt.format(_selected!.amountResidual)} ETB', bold: true),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _amountCtrl,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: const InputDecoration(labelText: 'Payment Amount', border: OutlineInputBorder()),
+      ),
+      const SizedBox(height: 12),
+      const Text('Payment Method', style: TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: methods.where((m) => m.type != 'customer_account').map((m) {
+          final selected = m.id == _selectedMethodId;
+          return ChoiceChip(
+            label: Text(m.name),
+            selected: selected,
+            onSelected: (_) => setState(() => _selectedMethodId = m.id),
+          );
+        }).toList(),
+      ),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          OutlinedButton(onPressed: () => setState(() => _selected = null), child: const Text('Back')),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton(
+              onPressed: _paying ? null : _pay,
+              child: _paying ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text('Pay ${_amountCtrl.text} ETB'),
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  Widget _row(String label, String value, {bool bold = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: TextStyle(color: Colors.grey[600])),
+        Text(value, style: TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.normal)),
+      ],
+    ),
+  );
 }

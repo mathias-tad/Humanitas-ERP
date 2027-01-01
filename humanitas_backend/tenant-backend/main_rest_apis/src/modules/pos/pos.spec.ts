@@ -642,6 +642,31 @@ describe('POS v10 DTO fields', () => {
     expect(dto.closing_denominations).toHaveLength(2);
     expect(dto.closing_denominations[0].count).toBe(3);
   });
+
+  it('SwitchUserDto accepts pin and badge_code', () => {
+    const { SwitchUserDto } = require('./pos.dto');
+    const dto = new SwitchUserDto();
+    dto.pin = '1234';
+    expect(dto.pin).toBe('1234');
+
+    const dto2 = new SwitchUserDto();
+    dto2.badge_code = 'BADGE001';
+    expect(dto2.badge_code).toBe('BADGE001');
+  });
+
+  it('SetPosPinDto accepts pin', () => {
+    const { SetPosPinDto } = require('./pos.dto');
+    const dto = new SetPosPinDto();
+    dto.pin = '654321';
+    expect(dto.pin).toBe('654321');
+  });
+
+  it('SetPosBadgeCodeDto accepts badge_code', () => {
+    const { SetPosBadgeCodeDto } = require('./pos.dto');
+    const dto = new SetPosBadgeCodeDto();
+    dto.badge_code = 'BADGE-XYZ-123';
+    expect(dto.badge_code).toBe('BADGE-XYZ-123');
+  });
 });
 
 /* ------------------------------------------------------------------ */
@@ -712,5 +737,412 @@ describe('POS permission catalog', () => {
   it('export_pos_reports is in the catalog', () => {
     const { PERMISSION_IDS } = require('../roles/permission-catalog');
     expect(PERMISSION_IDS.has('export_pos_reports')).toBe(true);
+  });
+
+  it('switch_pos_user is in the catalog', () => {
+    const { PERMISSION_IDS } = require('../roles/permission-catalog');
+    expect(PERMISSION_IDS.has('switch_pos_user')).toBe(true);
+  });
+
+  it('switch_pos_user is in the cashier permission set', () => {
+    const { POS_CASHIER_PERMISSIONS } = require('./pos.permissions');
+    expect(POS_CASHIER_PERMISSIONS).toContain('switch_pos_user');
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  PosSessionService – user switching                                 */
+/* ------------------------------------------------------------------ */
+
+describe('PosSessionService', () => {
+  const bcrypt = require('bcrypt');
+
+  function fakeSessionConn(routes: Route[]) {
+    const calls: { sql: string; params: unknown[] }[] = [];
+    const query = jest.fn(async (sql: string, params: unknown[] = []) => {
+      calls.push({ sql, params });
+      for (const [re, fn] of routes) if (re.test(sql)) return fn(params);
+      return [];
+    });
+    return { query, calls };
+  }
+
+  function makeSessionSvc(conn: ReturnType<typeof fakeSessionConn>, auth?: any) {
+    const db = {
+      getTenantConnectionById: jest.fn().mockResolvedValue(conn),
+    } as unknown as DatabaseService;
+    const authService = auth ?? {
+      issueTokensForPosSwitch: jest.fn().mockResolvedValue({
+        access_token: 'tok1',
+        refresh_token: 'ref1',
+        user: { id: 'u2', email: 'user2@test.com', full_name: 'User Two', role: 'cashier', avatar_url: null },
+      }),
+    };
+    const { PosSessionService } = require('./pos-session.service');
+    return new PosSessionService(db, authService);
+  }
+
+  const sessionCtx = {
+    tenantId: 't1',
+    user: {
+      sub: 'u1', email: 'cashier@test.com', tenantId: 't1', tenantSlug: 't',
+      role: 'cashier',
+      permissions: ['view_pos_sessions', 'create_pos_sessions', 'switch_pos_user'],
+    },
+    companyHeader: undefined, branchHeader: undefined,
+  } as any;
+
+  describe('switchUser', () => {
+    it('rejects if neither pin nor badge_code provided', async () => {
+      const conn = fakeSessionConn([]);
+      const svc = makeSessionSvc(conn);
+
+      await expect(svc.switchUser(sessionCtx, 'sess1', {})).rejects.toThrow(/Choose the cashier and enter their PIN, or scan a badge/);
+    });
+
+    it('switches user via badge code', async () => {
+      const conn = fakeSessionConn([
+        ...scopeRoutes(),
+        [/SELECT s\.\*[\s\S]*FROM pos_session s/, () => [{ id: 'sess1', state: 'opened', company_id: 'c1', branch_id: 'b1', blind_close: false }]],
+        [/SELECT id FROM users WHERE pos_badge_code/, () => [{ id: 'u2' }]],
+        [/UPDATE pos_session SET user_id/, () => []],
+      ]);
+
+      const svc = makeSessionSvc(conn);
+      const result = await svc.switchUser(sessionCtx, 'sess1', { badge_code: 'BADGE1234567' });
+
+      expect(result.access_token).toBe('tok1');
+      expect(result.user.id).toBe('u2');
+    });
+
+    it('switches user via PIN', async () => {
+      const pinHash = await bcrypt.hash('1234', 10);
+      const conn = fakeSessionConn([
+        ...scopeRoutes(),
+        [/SELECT s\.\*[\s\S]*FROM pos_session s/, () => [{ id: 'sess1', state: 'opened', company_id: 'c1', branch_id: 'b1', blind_close: false }]],
+        [/SELECT id, pos_pin_hash, pos_pin_failed_count, pos_pin_locked_until FROM users/, () => [{ id: 'u2', pos_pin_hash: pinHash, pos_pin_failed_count: 0, pos_pin_locked_until: null }]],
+        [/UPDATE pos_session SET user_id/, () => []],
+      ]);
+
+      const svc = makeSessionSvc(conn);
+      const result = await svc.switchUser(sessionCtx, 'sess1', { user_id: 'u2', pin: '1234' });
+      // A right PIN clears the wrong-PIN count, and the switch is in the audit log.
+      expect(conn.calls.some((c) => /SET pos_pin_failed_count = 0/.test(c.sql))).toBe(true);
+      expect(conn.calls.some((c) => /INSERT INTO audit_logs/.test(c.sql) && c.params[1] === 'pos_cashier_switched')).toBe(true);
+
+      expect(result.access_token).toBe('tok1');
+      expect(result.user.full_name).toBe('User Two');
+    });
+
+    it('rejects invalid PIN', async () => {
+      const pinHash = await bcrypt.hash('5678', 10);
+      const conn = fakeSessionConn([
+        ...scopeRoutes(),
+        [/SELECT s\.\*[\s\S]*FROM pos_session s/, () => [{ id: 'sess1', state: 'opened', company_id: 'c1', branch_id: 'b1', blind_close: false }]],
+        [/SELECT id, pos_pin_hash, pos_pin_failed_count, pos_pin_locked_until FROM users/, () => [{ id: 'u2', pos_pin_hash: pinHash, pos_pin_failed_count: 0, pos_pin_locked_until: null }]],
+      ]);
+
+      const svc = makeSessionSvc(conn);
+      await expect(svc.switchUser(sessionCtx, 'sess1', { user_id: 'u2', pin: '0000' })).rejects.toThrow(/Wrong PIN/);
+      expect(conn.calls.some((c) => /pos_pin_failed_count = pos_pin_failed_count \+ 1/.test(c.sql))).toBe(true);
+    });
+
+    it('refuses a locked PIN even when it is right', async () => {
+      const pinHash = await bcrypt.hash('1234', 10);
+      const conn = fakeSessionConn([
+        ...scopeRoutes(),
+        [/SELECT s\.\*[\s\S]*FROM pos_session s/, () => [{ id: 'sess1', state: 'opened', company_id: 'c1', branch_id: 'b1', blind_close: false }]],
+        [/SELECT id, pos_pin_hash, pos_pin_failed_count, pos_pin_locked_until FROM users/, () => [{ id: 'u2', pos_pin_hash: pinHash, pos_pin_failed_count: 5, pos_pin_locked_until: new Date(Date.now() + 600_000) }]],
+      ]);
+      const svc = makeSessionSvc(conn);
+      await expect(svc.switchUser(sessionCtx, 'sess1', { user_id: 'u2', pin: '1234' })).rejects.toThrow(/Too many wrong PINs/);
+    });
+
+    it('needs the cashier with a PIN (a PIN alone could belong to anyone)', async () => {
+      const svc = makeSessionSvc(fakeSessionConn([]));
+      await expect(svc.switchUser(sessionCtx, 'sess1', { pin: '1234' })).rejects.toThrow(/Choose the cashier/);
+    });
+
+    it('rejects unknown badge code', async () => {
+      const conn = fakeSessionConn([
+        ...scopeRoutes(),
+        [/SELECT s\.\*[\s\S]*FROM pos_session s/, () => [{ id: 'sess1', state: 'opened', company_id: 'c1', branch_id: 'b1', blind_close: false }]],
+        [/SELECT id FROM users WHERE pos_badge_code/, () => []],
+      ]);
+
+      const svc = makeSessionSvc(conn);
+      await expect(svc.switchUser(sessionCtx, 'sess1', { badge_code: 'INVALID' })).rejects.toThrow(/Badge not recognized/);
+    });
+
+    it('refuses to switch on a closed session', async () => {
+      const conn = fakeSessionConn([
+        ...scopeRoutes(),
+        [/SELECT s\.\*[\s\S]*FROM pos_session s/, () => [{ id: 'sess1', state: 'closed', company_id: 'c1', branch_id: 'b1', blind_close: false }]],
+      ]);
+
+      const svc = makeSessionSvc(conn);
+      await expect(svc.switchUser(sessionCtx, 'sess1', { user_id: 'u2', pin: '1234' })).rejects.toThrow(/not open/);
+    });
+  });
+
+  describe('setPin', () => {
+    it('rejects non-numeric PIN', async () => {
+      const conn = fakeSessionConn([]);
+      const svc = makeSessionSvc(conn);
+      await expect(svc.setPin(sessionCtx, { pin: 'abc' })).rejects.toThrow(/4-6 digits/);
+    });
+
+    it('rejects too-short PIN', async () => {
+      const conn = fakeSessionConn([]);
+      const svc = makeSessionSvc(conn);
+      await expect(svc.setPin(sessionCtx, { pin: '12' })).rejects.toThrow(/4-6 digits/);
+    });
+
+    it('hashes and stores a valid PIN', async () => {
+      const conn = fakeSessionConn([
+        [/UPDATE users SET pos_pin_hash/, () => []],
+      ]);
+      const svc = makeSessionSvc(conn);
+      await expect(svc.setPin(sessionCtx, { pin: '4321' })).rejects.toThrow(/simple sequence/);
+      await expect(svc.setPin(sessionCtx, { pin: '1111' })).rejects.toThrow(/simple sequence/);
+      const result = await svc.setPin(sessionCtx, { pin: '4712' });
+      expect(result.ok).toBe(true);
+
+      const updateCall = conn.calls.find(c => /UPDATE users SET pos_pin_hash/.test(c.sql));
+      expect(updateCall).toBeDefined();
+      const stored = updateCall!.params[0] as string;
+      expect(await bcrypt.compare('4712', stored)).toBe(true);
+    });
+  });
+
+  describe('setBadgeCode', () => {
+    it('rejects duplicate badge code', async () => {
+      const conn = fakeSessionConn([
+        [/SELECT id FROM users WHERE pos_badge_code/, () => [{ id: 'other-user' }]],
+      ]);
+      const svc = makeSessionSvc(conn);
+      await expect(svc.setBadgeCode(sessionCtx, { badge_code: 'TAKEN-BADGE-01' })).rejects.toThrow(/already in use/);
+      await expect(svc.setBadgeCode(sessionCtx, { badge_code: 'SHORT' })).rejects.toThrow(/at least 12/);
+    });
+
+    it('sets badge code when unique', async () => {
+      const conn = fakeSessionConn([
+        [/SELECT id FROM users WHERE pos_badge_code/, () => []],
+        [/UPDATE users SET pos_badge_code/, () => []],
+      ]);
+      const svc = makeSessionSvc(conn);
+      const result = await svc.setBadgeCode(sessionCtx, { badge_code: 'BADGE4567890' });
+      expect(result.ok).toBe(true);
+      // Left empty, the server issues a random code.
+      const random = await svc.setBadgeCode(sessionCtx, {});
+      expect(random.badge_code.length).toBeGreaterThanOrEqual(12);
+    });
+  });
+});
+
+// ── PosGatewayService ─────────────────────────────────────────────────────────
+
+describe('PosGatewayService', () => {
+  function fakeGatewayConn(routes: Route[]) {
+    const calls: { sql: string; params: unknown[] }[] = [];
+    const query = jest.fn(async (sql: string, params: unknown[] = []) => {
+      calls.push({ sql, params });
+      for (const [re, fn] of routes) if (re.test(sql)) return fn(params);
+      return [];
+    });
+    return { query, calls };
+  }
+
+  function makeGatewaySvc(conn: ReturnType<typeof fakeGatewayConn>) {
+    const db = {
+      getTenantConnectionById: jest.fn().mockResolvedValue(conn),
+    } as unknown as DatabaseService;
+    const { PosGatewayService } = require('./pos-gateway.service');
+    return new PosGatewayService(db);
+  }
+
+  const gatewayCtx = {
+    tenantId: 't1',
+    user: {
+      sub: 'u1', email: 'cashier@test.com', tenantId: 't1', tenantSlug: 't',
+      role: 'cashier',
+      permissions: ['view_pos_orders', 'create_pos_orders'],
+    },
+    companyHeader: undefined, branchHeader: undefined,
+  } as any;
+
+  describe('initiateTelebirrPayment', () => {
+    it('starts a Telebirr payment to be recorded with its transaction ID (no invented QR)', async () => {
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/FROM pos_order WHERE id/, () => [{ id: 'o1', name: 'POS001-00001', state: 'draft', company_id: 'c1', branch_id: 'b1' }]],
+        [/FROM pos_payment_method WHERE id/, () => [{ id: 'pm1', name: 'Telebirr', type: 'telebirr', gateway_config: null }]],
+        [/INSERT INTO pos_payment_transaction/, (p: unknown[]) => [{ id: 'tx1', order_id: p[0], amount: p[3], status: p[4], qr_data: p[5], company_id: p[8], branch_id: p[9] }]],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      const tx = await svc.initiateTelebirrPayment(gatewayCtx, 'o1', 'pm1', 100);
+      expect(tx.id).toBe('tx1');
+      expect(tx.status).toBe('pending');
+      expect(tx.qr_data).toBeNull();
+    });
+
+    it('creates a transaction without order_id (pre-order QR)', async () => {
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/FROM pos_payment_method WHERE id/, () => [{ id: 'pm1', name: 'Telebirr', type: 'telebirr', gateway_config: { short_code: 'SC001' } }]],
+        [/INSERT INTO pos_payment_transaction/, (p: unknown[]) => [{ id: 'tx2', order_id: p[0], amount: p[3], status: p[4], qr_data: p[5] }]],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      const tx = await svc.initiateTelebirrPayment(gatewayCtx, undefined, 'pm1', 50);
+      expect(tx.id).toBe('tx2');
+      expect(tx.order_id).toBeNull();
+      expect(tx.qr_data).toBeNull();
+    });
+
+    it('rejects non-telebirr payment method', async () => {
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/FROM pos_order WHERE id/, () => [{ id: 'o1', name: 'POS001-00001', state: 'draft', company_id: 'c1', branch_id: 'b1' }]],
+        [/FROM pos_payment_method WHERE id/, () => [{ id: 'pm1', name: 'Cash', type: 'cash', gateway_config: null }]],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      await expect(svc.initiateTelebirrPayment(gatewayCtx, 'o1', 'pm1', 100)).rejects.toThrow(/not a Telebirr method/);
+    });
+
+    it('rejects already-paid order', async () => {
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/FROM pos_order WHERE id/, () => [{ id: 'o1', name: 'POS001-00001', state: 'paid', company_id: 'c1', branch_id: 'b1' }]],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      await expect(svc.initiateTelebirrPayment(gatewayCtx, 'o1', 'pm1', 100)).rejects.toThrow(/already paid/);
+    });
+  });
+
+  describe('cancelTransaction', () => {
+    it('cancels an initiated transaction', async () => {
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/SELECT \* FROM pos_payment_transaction WHERE id/, () => [{ id: 'tx1', status: 'initiated', company_id: 'c1', branch_id: 'b1' }]],
+        [/UPDATE pos_payment_transaction SET status = 'cancelled'/, () => []],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      const tx = await svc.cancelTransaction(gatewayCtx, 'tx1');
+      expect(tx.status).toBe('cancelled');
+    });
+
+    it('rejects cancelling a confirmed transaction', async () => {
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/SELECT \* FROM pos_payment_transaction WHERE id/, () => [{ id: 'tx1', status: 'confirmed', company_id: 'c1', branch_id: 'b1' }]],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      await expect(svc.cancelTransaction(gatewayCtx, 'tx1')).rejects.toThrow(/Only initiated or pending/);
+    });
+  });
+
+  describe('confirmManually', () => {
+    it('confirms a pending transaction with optional gateway ref', async () => {
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/SELECT \* FROM pos_payment_transaction WHERE id/, () => [{ id: 'tx1', status: 'pending', company_id: 'c1', branch_id: 'b1' }]],
+        [/UPDATE pos_payment_transaction/, () => []],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      const tx = await svc.confirmManually(gatewayCtx, 'tx1', 'REF123');
+      expect(tx.status).toBe('confirmed');
+    });
+
+    it('needs the Telebirr transaction ID or approval code', async () => {
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/SELECT \* FROM pos_payment_transaction WHERE id/, () => [{ id: 'tx1', status: 'pending', company_id: 'c1', branch_id: 'b1' }]],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      await expect(svc.confirmManually(gatewayCtx, 'tx1')).rejects.toThrow(/transaction ID or the card approval code/);
+    });
+
+    it('rejects confirming a cancelled transaction', async () => {
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/SELECT \* FROM pos_payment_transaction WHERE id/, () => [{ id: 'tx1', status: 'cancelled', company_id: 'c1', branch_id: 'b1' }]],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      await expect(svc.confirmManually(gatewayCtx, 'tx1')).rejects.toThrow(/Only initiated or pending/);
+    });
+  });
+
+  describe('checkTransactionStatus', () => {
+    it('auto-expires transactions past expiry time', async () => {
+      const pastDate = new Date(Date.now() - 60_000).toISOString();
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/SELECT t\.\*[\s\S]*FROM pos_payment_transaction t/, () => [{ id: 'tx1', status: 'pending', expires_at: pastDate, company_id: 'c1', branch_id: 'b1' }]],
+        [/UPDATE pos_payment_transaction SET status = 'expired'/, () => []],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      const tx = await svc.checkTransactionStatus(gatewayCtx, 'tx1');
+      expect(tx.status).toBe('expired');
+    });
+
+    it('returns transaction as-is when not expired and no gateway config', async () => {
+      const futureDate = new Date(Date.now() + 300_000).toISOString();
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/SELECT t\.\*[\s\S]*FROM pos_payment_transaction t/, () => [{ id: 'tx1', status: 'pending', expires_at: futureDate, company_id: 'c1', branch_id: 'b1', gateway_config: null }]],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      const tx = await svc.checkTransactionStatus(gatewayCtx, 'tx1');
+      expect(tx.status).toBe('pending');
+      expect(tx.gateway_config).toBeUndefined();
+    });
+  });
+
+  describe('initiateCardTerminalPayment', () => {
+    it('starts a card payment to be recorded with the approval code', async () => {
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/FROM pos_order WHERE id/, () => [{ id: 'o1', name: 'POS001-00001', state: 'draft', company_id: 'c1', branch_id: 'b1' }]],
+        [/FROM pos_payment_method WHERE id/, () => [{ id: 'pm2', name: 'Card', type: 'card', gateway_config: null }]],
+        [/INSERT INTO pos_payment_transaction/, (p: unknown[]) => [{ id: 'tx3', order_id: p[0], amount: p[3], status: p[4] }]],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      const tx = await svc.initiateCardTerminalPayment(gatewayCtx, 'o1', 'pm2', 200);
+      expect(tx.id).toBe('tx3');
+      // Charged on the terminal itself; waits for the cashier to record the approval code.
+      expect(tx.status).toBe('pending');
+    });
+
+    it('rejects non-card payment method', async () => {
+      const conn = fakeGatewayConn([
+        ...scopeRoutes(),
+        [/FROM pos_order WHERE id/, () => [{ id: 'o1', name: 'POS001-00001', state: 'draft', company_id: 'c1', branch_id: 'b1' }]],
+        [/FROM pos_payment_method WHERE id/, () => [{ id: 'pm1', name: 'Telebirr', type: 'telebirr', gateway_config: null }]],
+      ]);
+      const svc = makeGatewaySvc(conn);
+      await expect(svc.initiateCardTerminalPayment(gatewayCtx, 'o1', 'pm1', 200)).rejects.toThrow(/not a card method/);
+    });
+  });
+
+  describe('gateway DTO validation', () => {
+    it('InitiateGatewayPaymentDto accepts optional order_id', () => {
+      const { InitiateGatewayPaymentDto } = require('./pos.dto');
+      const dto = Object.assign(new InitiateGatewayPaymentDto(), {
+        payment_method_id: '00000000-0000-0000-0000-000000000001',
+        amount: 100,
+      });
+      expect(dto.order_id).toBeUndefined();
+      expect(dto.payment_method_id).toBeTruthy();
+    });
+
+    it('GatewayConfigDto has expected fields', () => {
+      const { GatewayConfigDto } = require('./pos.dto');
+      const dto = Object.assign(new GatewayConfigDto(), {
+        app_id: 'APP001',
+        short_code: 'SC001',
+      });
+      expect(dto.app_id).toBe('APP001');
+      expect(dto.short_code).toBe('SC001');
+    });
   });
 });

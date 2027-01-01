@@ -141,6 +141,8 @@ class PosPaymentMethod {
   final bool isCashCount;
   final bool isActive;
   final int sortOrder;
+  final String? accountKey;
+  final Map<String, dynamic>? gatewayConfig;
 
   const PosPaymentMethod({
     required this.id,
@@ -149,6 +151,8 @@ class PosPaymentMethod {
     this.isCashCount = false,
     this.isActive = true,
     this.sortOrder = 0,
+    this.accountKey,
+    this.gatewayConfig,
   });
 
   factory PosPaymentMethod.fromJson(Map<String, dynamic> j) => PosPaymentMethod(
@@ -158,6 +162,8 @@ class PosPaymentMethod {
         isCashCount: j['is_cash_count'] == true,
         isActive: j['is_active'] != false,
         sortOrder: _i(j['sort_order']),
+        accountKey: j['account_key']?.toString(),
+        gatewayConfig: j['gateway_config'] is Map<String, dynamic> ? j['gateway_config'] as Map<String, dynamic> : null,
       );
 }
 

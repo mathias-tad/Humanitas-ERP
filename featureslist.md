@@ -17,7 +17,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 3. Purchasing & Vendor Management | 58 | 12 | 46 | 21% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 57 | 1 | 98% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 153 | 89 | 64 | 58% |
-| 5. Point of Sale (POS) | 68 | 47 | 21 | 69% |
+| 5. Point of Sale (POS) | 60 | 48 | 12 | 80% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 101 | 70 | 31 | 69% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1632** | **1119** | **513** | **69%** |
+| **TOTAL** | **1624** | **1120** | **504** | **69%** |
 
 ---
 
@@ -614,7 +614,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 
 - [x] **Multi-Terminal & Register Architecture**:
   - [x] Support for multiple cash registers across different stores/branches.
-  - [ ] Fast user switching with numerical PIN or NFC/Barcode badge scan.
+  - [~] Fast user switching with numerical PIN or NFC/Barcode badge scan. Done: pick the cashier and type their PIN (web and mobile); each cashier sets their own PIN; five wrong PINs lock it for 15 minutes; every switch is in the audit log. Not yet: badge scanning (the server can issue badge codes, but there is no screen for it).
 - [x] **High-Velocity Touch & Barcode Checkout**:
   - [x] Touch-friendly catalog with visual categories, favorites, and quick-search.
   - [x] Instant hardware barcode scanner (anywhere on the screen, also while searching) and camera barcode/QR scanning on web and mobile; a code typed in the search and Enter adds the product.
@@ -624,9 +624,9 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Custom item notes, price overrides, and tax exemption toggles.
 - [x] **Payment Methods & Split Checkout**:
   - [x] Cash with quick change calculator buttons.
-  - [ ] Integrated **Telebirr QR** dynamic generation for instant customer scanning.
+  - [~] Integrated **Telebirr QR** dynamic generation for instant customer scanning. Done: a Telebirr payment is started at the register and recorded with the customer's Telebirr transaction ID, on web and mobile. Not yet: a dynamic QR from Telebirr and automatic confirmation (needs Telebirr merchant API access).
   - [x] Card payments recorded as their own payment method.
-  - [ ] Credit/Debit card terminal integration (the terminal is driven from the POS).
+  - [~] Credit/Debit card terminal integration (the terminal is driven from the POS). Done: card payments are recorded with the terminal's approval code, on web and mobile. Not yet: sending the amount to the terminal (needs the terminal vendor's SDK on the shop's device).
   - [x] Customer account credit / Layaway / On-account sales.
   - [x] Multi-tender split payments (e.g. 50% Cash + 50% Telebirr).
 - [x] **Register Session & Cash Control**:
@@ -639,10 +639,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] IndexedDB and Service Worker caching allowing uninterrupted sales during internet outages.
   - [ ] Background automated sync queue when connectivity is restored.
 - [x] **Customer on the ticket**: the shared customer field of Sales and Invoicing (pick, create in place, fill in what B2B / B2G / G2B / EXP needs without leaving the ticket).
-- [ ] **Hardware & Peripheral Support**:
-  - [ ] Thermal receipt printer support (ESC/POS 80mm & 58mm) with customizable logo and header/footer.
-  - [ ] Customer-facing secondary display (live cart total & payment QR).
-  - [ ] Electronic cash drawer kick-out pulse via printer RJ11.
+- [~] **Hardware & Peripheral Support**: Done: settings for the receipt printer, cash drawer and customer display. Not yet: driving them from the browser.
+  - [~] Thermal receipt printer support (ESC/POS 80mm & 58mm) with customizable logo and header/footer. Done: printer settings and paper size. Not yet: ESC/POS commands from the browser.
+  - [~] Customer-facing secondary display (live cart total & payment QR). Done: display settings. Not yet: the display itself.
+  - [~] Electronic cash drawer kick-out pulse via printer RJ11. Done: drawer settings. Not yet: the kick command.
   - [ ] Weight scale integration for products sold by weight/volume.
 - [x] **Hospitality / Food Service Mode (Configurable)**:
   - [x] Table management: floors and tables, open an order on a table.
@@ -672,9 +672,9 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Refund uses the original payment method (card refund goes back to card, store credit back to store credit).
   - [x] refunded_qty tracked per line, never more than the sold quantity.
 - [ ] **Odoo-Parity & In-Context Additions**:
-  - [ ] Product not found → create it inside POS when the cashier has `products.create`, otherwise "request product" to a manager (§29).
+  - [~] Product not found → create it inside POS when the cashier has `products.create`, otherwise "request product" to a manager (§29). Done: create it at the register (web and mobile). Not yet: the request to a manager.
   - [x] Quick-create customer at checkout (shared customer field of Sales and Invoicing; search, create in place, TIN for B2B).
-  - [ ] Settle a customer's open invoices at the POS register.
+  - [x] Settle a customer's open invoices at the POS register.
   - [ ] Order presets (dine-in, takeaway, delivery) and combo products.
   - [ ] Self-ordering kiosk and table QR menu; kitchen display system (KDS) alongside printed tickets.
   - [ ] Loyalty, gift cards and e-wallet shared with the Online Store.

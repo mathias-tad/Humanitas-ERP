@@ -739,6 +739,7 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "view_pos_sessions", label: "View POS Sessions", group: "POS Sessions", module: "pos" },
   { id: "create_pos_sessions", label: "Open POS Sessions", group: "POS Sessions", module: "pos" },
   { id: "close_pos_sessions", label: "Close POS Sessions", group: "POS Sessions", module: "pos" },
+  { id: "switch_pos_user", label: "Switch POS User (PIN/Badge)", group: "POS Sessions", module: "pos" },
   // POS Orders
   { id: "view_pos_orders", label: "View POS Orders", group: "POS Orders", module: "pos" },
   { id: "create_pos_orders", label: "Create POS Orders", group: "POS Orders", module: "pos" },

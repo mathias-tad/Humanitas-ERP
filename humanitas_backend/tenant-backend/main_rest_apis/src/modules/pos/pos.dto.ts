@@ -12,6 +12,47 @@ const CASH_MOVE_TYPES = ['in', 'out'] as const;
 const TRANSACTION_TYPES = ['B2C', 'B2B', 'B2G', 'G2C', 'G2B', 'G2G', 'EXP'] as const;
 const TERMINAL_TYPES = ['retail', 'restaurant', 'bar', 'grocery'] as const;
 
+// ── Hardware Peripheral Config DTOs ────────────────────────────────────────
+
+export class ReceiptPrinterConfigDto {
+  @IsIn(['escpos'])
+  type!: 'escpos';
+
+  @IsIn(['network', 'usb', 'bluetooth'])
+  connection!: 'network' | 'usb' | 'bluetooth';
+
+  @IsOptional() @IsString() @MaxLength(50)
+  ip?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(65535)
+  port?: number;
+}
+
+export class CashDrawerConfigDto {
+  @IsBoolean()
+  enabled!: boolean;
+
+  @IsOptional() @IsBoolean()
+  printer_kick?: boolean;
+
+  @IsOptional() @IsIn([0, 1])
+  pulse_pin?: 0 | 1;
+}
+
+export class CustomerDisplayConfigDto {
+  @IsIn(['line_display', 'screen'])
+  type!: 'line_display' | 'screen';
+
+  @IsIn(['network', 'usb'])
+  connection!: 'network' | 'usb';
+
+  @IsOptional() @IsString() @MaxLength(50)
+  ip?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(65535)
+  port?: number;
+}
+
 // ── POS Config (Terminals) ─────────────────────────────────────────────────
 
 export class CreatePosConfigDto {
@@ -75,6 +116,15 @@ export class CreatePosConfigDto {
   @IsOptional() @IsBoolean()
   blind_close?: boolean;
 
+  @IsOptional() @ValidateNested() @Type(() => ReceiptPrinterConfigDto)
+  receipt_printer?: ReceiptPrinterConfigDto;
+
+  @IsOptional() @ValidateNested() @Type(() => CashDrawerConfigDto)
+  cash_drawer?: CashDrawerConfigDto;
+
+  @IsOptional() @ValidateNested() @Type(() => CustomerDisplayConfigDto)
+  customer_display?: CustomerDisplayConfigDto;
+
   @IsOptional() @IsUUID()
   company_id?: string;
 }
@@ -136,9 +186,38 @@ export class UpdatePosConfigDto {
 
   @IsOptional() @IsBoolean()
   blind_close?: boolean;
+
+  @IsOptional() @ValidateNested() @Type(() => ReceiptPrinterConfigDto)
+  receipt_printer?: ReceiptPrinterConfigDto;
+
+  @IsOptional() @ValidateNested() @Type(() => CashDrawerConfigDto)
+  cash_drawer?: CashDrawerConfigDto;
+
+  @IsOptional() @ValidateNested() @Type(() => CustomerDisplayConfigDto)
+  customer_display?: CustomerDisplayConfigDto;
 }
 
 // ── Payment Methods ────────────────────────────────────────────────────────
+
+export class GatewayConfigDto {
+  @IsOptional() @IsString() @MaxLength(100)
+  app_id?: string;
+
+  @IsOptional() @IsString() @MaxLength(20)
+  short_code?: string;
+
+  @IsOptional() @IsString() @MaxLength(200)
+  public_key_ref?: string;
+
+  @IsOptional() @IsString() @MaxLength(50)
+  terminal_ip?: string;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(65535)
+  terminal_port?: number;
+
+  @IsOptional() @IsString() @MaxLength(50)
+  terminal_type?: string;
+}
 
 export class CreatePaymentMethodDto {
   @IsString() @MaxLength(100)
@@ -155,6 +234,12 @@ export class CreatePaymentMethodDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(0)
   sort_order?: number;
+
+  @IsOptional() @IsString() @MaxLength(30)
+  account_key?: string;
+
+  @IsOptional() @ValidateNested() @Type(() => GatewayConfigDto)
+  gateway_config?: GatewayConfigDto;
 
   @IsOptional() @IsUUID()
   company_id?: string;
@@ -178,6 +263,12 @@ export class UpdatePaymentMethodDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(0)
   sort_order?: number;
+
+  @IsOptional() @IsString() @MaxLength(30)
+  account_key?: string;
+
+  @IsOptional() @ValidateNested() @Type(() => GatewayConfigDto)
+  gateway_config?: GatewayConfigDto;
 }
 
 // ── POS Categories ─────────────────────────────────────────────────────────
@@ -295,6 +386,31 @@ export class ListSessionsQueryDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200)
   limit?: number;
+}
+
+// ── User Switching (PIN / Badge) ──────────────────────────────────────────
+
+export class SwitchUserDto {
+  /** The cashier taking over (chosen from the list); needed with a PIN. */
+  @IsOptional() @IsUUID()
+  user_id?: string;
+
+  @IsOptional() @IsString() @MaxLength(6)
+  pin?: string;
+
+  @IsOptional() @IsString() @MaxLength(50)
+  badge_code?: string;
+}
+
+export class SetPosPinDto {
+  @IsString() @MaxLength(6)
+  pin!: string;
+}
+
+export class SetPosBadgeCodeDto {
+  /** Leave empty to get a new random code (recommended); a code of your own needs at least 12 characters. */
+  @IsOptional() @IsString() @MaxLength(50)
+  badge_code?: string;
 }
 
 // ── Orders ─────────────────────────────────────────────────────────────────
@@ -435,6 +551,19 @@ export class ListOrdersQueryDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200)
   limit?: number;
+}
+
+// ── Gateway Payment ───────────────────────────────────────────────────────
+
+export class InitiateGatewayPaymentDto {
+  @IsOptional() @IsUUID()
+  order_id?: string;
+
+  @IsUUID()
+  payment_method_id!: string;
+
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01)
+  amount!: number;
 }
 
 // ── Reports ────────────────────────────────────────────────────────────────
