@@ -21,7 +21,7 @@ import {
   CreatePosConfigDto, UpdatePosConfigDto, CreatePaymentMethodDto, UpdatePaymentMethodDto,
   CreatePosCategoryDto, UpdatePosCategoryDto, OpenSessionDto, CashMoveDto, CloseSessionDto,
   ListSessionsQueryDto, CreatePosOrderDto, UpdatePosOrderDto, PayOrderDto, RefundOrderDto,
-  ListOrdersQueryDto, ReportQueryDto, CreateFloorDto, UpdateFloorDto, CreateTableDto, UpdateTableDto,
+  ListOrdersQueryDto, MorPendingQueryDto, ReportQueryDto, CreateFloorDto, UpdateFloorDto, CreateTableDto, UpdateTableDto,
   SwitchUserDto, SetPosPinDto, SetPosBadgeCodeDto, InitiateGatewayPaymentDto,
 } from './pos.dto';
 
@@ -245,6 +245,13 @@ export class PosOrdersController {
     return this.orders.list(catalogContext(req), q);
   }
 
+  /** Sales that MoR has not registered yet (no final receipt until the IRN arrives). */
+  @Get('mor-pending')
+  @RequirePermissions(O.view)
+  morPending(@Request() req: AuthenticatedRequest, @Query() q: MorPendingQueryDto) {
+    return this.orders.morPending(catalogContext(req), q.session_id);
+  }
+
   @Get(':id')
   @RequirePermissions(O.view)
   get(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
@@ -267,6 +274,13 @@ export class PosOrdersController {
   @RequirePermissions(O.delete)
   remove(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.orders.delete(catalogContext(req), id);
+  }
+
+  /** The final receipt was printed (refused until MoR registered the sale). */
+  @Post(':id/receipt-printed')
+  @RequirePermissions(O.create)
+  receiptPrinted(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.receiptPrinted(catalogContext(req), id);
   }
 
   @Post(':id/pay')

@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/printing/print_format.dart';
+import '../../invoicing/models/invoicing_models.dart' show maxQrText, morQrImageBytes;
 import '../models/pos_models.dart';
 
 /// Data needed to render a POS receipt as a PDF.
@@ -15,6 +16,8 @@ class PosReceiptData {
   final PosOrder order;
   final double change;
   final String paperSize;
+  /// A reprint of a receipt already printed once: marked as a copy.
+  final bool copy;
   const PosReceiptData({
     required this.companyName,
     this.companyTin,
@@ -22,6 +25,7 @@ class PosReceiptData {
     required this.order,
     this.change = 0,
     this.paperSize = '80mm',
+    this.copy = false,
   });
 }
 
@@ -40,6 +44,8 @@ Future<Uint8List> buildPosReceiptPdfBytes(PosReceiptData data) async {
   final total = double.tryParse(o.amountTotal) ?? 0;
   final tax = double.tryParse(o.amountTax) ?? 0;
   final untaxed = double.tryParse(o.amountUntaxed) ?? 0;
+  final qrImage = morQrImageBytes(o.qrCode);
+  final qrText = qrImage == null && o.qrCode != null && o.qrCode!.isNotEmpty && o.qrCode!.length <= maxQrText ? o.qrCode : null;
   pdf.addPage(
     pw.Page(
       pageFormat: format,
@@ -50,6 +56,7 @@ Future<Uint8List> buildPosReceiptPdfBytes(PosReceiptData data) async {
           if (data.companyTin != null) pw.Text('TIN: ${data.companyTin}', style: small),
           if (data.companyAddress != null) pw.Text(data.companyAddress!, style: small),
           pw.Divider(thickness: 0.5),
+          if (data.copy) pw.Text('*** COPY ***', style: bold),
           pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
             pw.Text(o.name, style: bold),
             pw.Text(o.orderTypeLabel, style: small),
@@ -83,9 +90,14 @@ Future<Uint8List> buildPosReceiptPdfBytes(PosReceiptData data) async {
               )),
           if (data.change > 0) _receiptRow('Change', money(data.change), bold),
           pw.SizedBox(height: 8),
-          // EIMS
-          if (o.invoiceStatus == 'done') ...[
-            pw.Text('Fiscalized', style: small),
+          // MoR registration: IRN and MoR's QR, printed as MoR returned them.
+          if (o.hasIrn) ...[
+            pw.Divider(thickness: 0.5),
+            pw.Text('IRN: ${o.irn}', style: small, textAlign: pw.TextAlign.center),
+            if (qrImage != null)
+              pw.Image(pw.MemoryImage(qrImage), width: 88, height: 88)
+            else if (qrText != null)
+              pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: qrText, width: 88, height: 88),
           ],
           pw.SizedBox(height: 4),
           pw.Text('Thank you!', style: bold),

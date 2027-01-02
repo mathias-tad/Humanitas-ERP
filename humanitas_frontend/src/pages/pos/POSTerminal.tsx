@@ -24,7 +24,9 @@ import PosReceipt from '@/components/pos/PosReceipt';
 import { PinPadDialog } from '@/components/pos/PinPadDialog';
 import { GatewayPaymentPanel } from '@/components/pos/GatewayPaymentPanel';
 import { useCompanySettings } from '@/hooks/useSettings';
-import { QRCodeSVG } from 'qrcode.react';
+import { MorQr } from '@/components/invoicing/MorQr';
+import { MorPendingDialog } from '@/components/pos/MorPendingDialog';
+import { printReceiptNode } from '@/components/pos/posReceiptData';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -36,7 +38,7 @@ import {
 import {
   ORDER_TYPE_LABELS, TERMINAL_TYPE_LABELS, TERMINAL_TYPE_ICONS,
   useCurrentSession, useOpenSession, usePosCategories, usePosConfigs, usePosConfig,
-  usePayPosOrder, useCreatePosOrder, usePosFloors, useSwitchPosUser, usePosCashiers, useSetPosPin,
+  usePayPosOrder, useCreatePosOrder, usePosFloors, useMarkReceiptPrinted, useMorPendingOrders, usePosOrderPoll, useSwitchPosUser, usePosCashiers, useSetPosPin,
   type OrderType, type PosConfig, type PosFloor, type PosTable,
   type TerminalType, type OrderLineInput, type GatewayTransaction,
 } from '@/hooks/usePOS';
@@ -246,7 +248,9 @@ export default function POSTerminal() {
   // Receipt
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [lastOrder, setLastOrder] = useState<{
-    name: string; total: number; change: number;
+    id: string; name: string; total: number; change: number;
+    /** False while MoR has not registered the sale: the final receipt waits for the IRN. */
+    receipt_ready: boolean; mor_label: string | null; copy: boolean;
     transactionType: TransactionType; vat: number; excise: number;
     irn: string | null; qr_code: string | null;
     invoice_status?: string; stock_status?: string;
@@ -269,6 +273,9 @@ export default function POSTerminal() {
 
   // Receipt printing
   const receiptRef = useRef<HTMLDivElement>(null);
+  const [printNonce, setPrintNonce] = useState(0);
+  const [morPendingOpen, setMorPendingOpen] = useState(false);
+  const markPrinted = useMarkReceiptPrinted();
   const companySettings = useCompanySettings();
 
   // Held orders
@@ -503,15 +510,41 @@ export default function POSTerminal() {
 
   // ── Receipt printing ───────────────────────────────────────────────────
 
-  function printReceipt() {
-    if (!receiptRef.current) return;
-    const container = document.createElement('div');
-    container.className = 'pos-receipt-print-container';
-    container.appendChild(receiptRef.current.cloneNode(true));
-    document.body.appendChild(container);
-    window.print();
-    document.body.removeChild(container);
+  // While MoR has not registered the last sale, ask for it every 5 seconds; the IRN, MoR's QR and
+  // the Print button appear as soon as MoR answers.
+  const lastPoll = usePosOrderPoll(lastOrder?.id, !!lastOrder && receiptOpen && !lastOrder.receipt_ready);
+  useEffect(() => {
+    const o = lastPoll.data;
+    if (!o) return;
+    setLastOrder((prev) => (prev && prev.id === o.id ? {
+      ...prev,
+      irn: o.irn ?? null, qr_code: o.qr_code ?? null,
+      receipt_ready: o.receipt_ready ?? true, mor_label: o.mor_label ?? null,
+      invoice_status: o.invoice_status ?? prev.invoice_status, stock_status: o.stock_status ?? prev.stock_status,
+      invoice_error: o.invoice_error ?? null, stock_error: o.stock_error ?? null,
+    } : prev));
+  }, [lastPoll.data]);
+
+  const morPending = useMorPendingOrders(session.data?.id, !!session.data);
+
+  /** Prints the last sale's final receipt: only once MoR has registered it; reprints say COPY. */
+  async function printReceipt() {
+    if (!lastOrder) return;
+    if (!lastOrder.receipt_ready) {
+      toast.error('The receipt is printed once MoR has registered the sale and given it an IRN');
+      return;
+    }
+    try {
+      const mark = await markPrinted.mutateAsync(lastOrder.id);
+      setLastOrder((prev) => (prev ? { ...prev, copy: mark.copy } : prev));
+      setPrintNonce((n) => n + 1);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
   }
+  useEffect(() => {
+    if (printNonce > 0 && receiptRef.current) printReceiptNode(receiptRef.current);
+  }, [printNonce]);
 
   // ── Payment ─────────────────────────────────────────────────────────────
 
@@ -562,7 +595,7 @@ export default function POSTerminal() {
       const payments = Object.entries(paymentAmounts)
         .filter(([, amt]) => amt > 0)
         .map(([method_id, amount]) => ({ payment_method_id: method_id, amount }));
-      await payOrder.mutateAsync({ orderId: order.id, data: { payments, ...(customerPhone.trim() ? { customer_phone: customerPhone.trim() } : {}) } });
+      const paid = await payOrder.mutateAsync({ orderId: order.id, data: { payments, ...(customerPhone.trim() ? { customer_phone: customerPhone.trim() } : {}) } });
       const receiptLines = cart.map(l => ({
         product_name: l.product_name, quantity: l.quantity,
         unit_price: l.unit_price, subtotal: l.quantity * l.unit_price * (1 - l.discount_percent / 100),
@@ -576,11 +609,15 @@ export default function POSTerminal() {
       setLastOrder({
         name: order.name, total: totals.total, change: changeAmount,
         transactionType, vat: totals.vat, excise: totals.excise,
-        irn: order.irn ?? null, qr_code: order.qr_code ?? null,
-        invoice_status: order.invoice_status ?? 'pending',
-        stock_status: order.stock_status ?? 'pending',
-        invoice_error: order.invoice_error ?? null,
-        stock_error: order.stock_error ?? null,
+        id: order.id,
+        irn: paid?.irn ?? null, qr_code: paid?.qr_code ?? null,
+        receipt_ready: paid?.receipt_ready ?? true,
+        mor_label: paid?.mor_label ?? null,
+        copy: false,
+        invoice_status: paid?.invoice_status ?? 'pending',
+        stock_status: paid?.stock_status ?? 'pending',
+        invoice_error: paid?.invoice_error ?? null,
+        stock_error: paid?.stock_error ?? null,
         lines: receiptLines, payments: receiptPayments,
         date: new Date().toISOString(),
       });
@@ -782,6 +819,26 @@ export default function POSTerminal() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>Settle customer invoices (Ctrl+I)</TooltipContent>
+            </Tooltip>
+          )}
+
+          {/* Sales whose final receipt waits for MoR */}
+          {session.data && (morPending.data?.count ?? 0) > 0 && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost" size="sm"
+                  onClick={() => setMorPendingOpen(true)}
+                  className="text-primary-foreground hover:bg-primary-foreground/20"
+                  title="Receipts waiting for MoR"
+                  aria-label="Receipts waiting for MoR"
+                >
+                  <Printer className="mr-1 h-4 w-4" />
+                  MoR pending
+                  <Badge variant="secondary" className="ml-1 px-1.5">{morPending.data?.count}</Badge>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Sales not registered with MoR yet, and registered sales whose receipt is still to print</TooltipContent>
             </Tooltip>
           )}
 
@@ -1466,12 +1523,13 @@ export default function POSTerminal() {
                 )}
                 {lastOrder.qr_code && (
                   <div className="mt-2 flex justify-center">
-                    <QRCodeSVG value={lastOrder.qr_code} size={96} level="M" />
+                    <MorQr value={lastOrder.qr_code} fallback={lastOrder.irn} size={96} />
                   </div>
                 )}
-                {!lastOrder.irn && (
-                  <div className="text-xs text-warning-foreground mt-1">
-                    MoR registration pending — receipt will update when IRN is assigned
+                {!lastOrder.receipt_ready && (
+                  <div className="mt-1 rounded-md border border-warning/30 bg-warning-surface p-2 text-xs text-warning-foreground">
+                    <div className="font-medium">Waiting for MoR: {lastOrder.mor_label ?? 'registration pending'}</div>
+                    <div>The final receipt is printed as soon as MoR gives the IRN. You can go on selling; the sale stays under MoR pending.</div>
                   </div>
                 )}
                 {(lastOrder.invoice_status === 'failed' || lastOrder.stock_status === 'failed') && (
@@ -1506,6 +1564,7 @@ export default function POSTerminal() {
                     change: lastOrder.change,
                     irn: lastOrder.irn,
                     qrCode: lastOrder.qr_code,
+                    copy: lastOrder.copy,
                     receiptHeader: config?.receipt_header,
                     receiptFooter: config?.receipt_footer,
                     paperSize: config?.receipt_paper_size ?? '80mm',
@@ -1515,8 +1574,10 @@ export default function POSTerminal() {
             )}
           </div>
           <DialogFooter className="flex-col gap-2 sm:flex-col">
-            <Button onClick={printReceipt} variant="outline" className="w-full py-3 text-lg" title="Print receipt (P)" aria-label="Print receipt">
-              <Printer className="mr-2 h-5 w-5" /> Print Receipt
+            <Button onClick={printReceipt} variant="outline" className="w-full py-3 text-lg"
+              disabled={!lastOrder?.receipt_ready || markPrinted.isPending}
+              title={lastOrder?.receipt_ready === false ? 'Printed once MoR has registered the sale' : 'Print receipt (P)'} aria-label="Print receipt">
+              <Printer className="mr-2 h-5 w-5" /> {lastOrder?.receipt_ready === false ? 'Receipt after MoR registers the sale' : 'Print Receipt'}
             </Button>
             <Button onClick={() => setReceiptOpen(false)} className="w-full py-3 text-lg font-bold">
               New Sale (F12)
@@ -1524,6 +1585,8 @@ export default function POSTerminal() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <MorPendingDialog open={morPendingOpen} onOpenChange={setMorPendingOpen} sessionId={session.data?.id} config={config} />
 
       {/* Customer Picker */}
       <Dialog open={customerOpen} onOpenChange={setCustomerOpen}>

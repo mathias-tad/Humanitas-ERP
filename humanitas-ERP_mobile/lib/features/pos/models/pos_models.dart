@@ -339,6 +339,18 @@ class PosOrder {
   final String? stockError;
   final List<PosOrderLine> lines;
   final List<PosPaymentEntry> payments;
+  /// MoR registration of the sale, from its invoice.
+  final String? invoiceId;
+  final String? invoiceName;
+  final String? irn;
+  /// MoR's signed QR (usually a base64 PNG), shown as MoR drew it.
+  final String? qrCode;
+  final String? morStatus;
+  final String? morLabel;
+  final bool morRequired;
+  /// False while MoR has not given the sale an IRN: no final receipt until then.
+  final bool receiptReady;
+  final int receiptPrintCount;
 
   const PosOrder({
     required this.id,
@@ -371,6 +383,15 @@ class PosOrder {
     this.stockError,
     this.lines = const [],
     this.payments = const [],
+    this.invoiceId,
+    this.invoiceName,
+    this.irn,
+    this.qrCode,
+    this.morStatus,
+    this.morLabel,
+    this.morRequired = false,
+    this.receiptReady = true,
+    this.receiptPrintCount = 0,
   });
 
   factory PosOrder.fromJson(Map<String, dynamic> j) => PosOrder(
@@ -410,7 +431,20 @@ class PosOrder {
             .whereType<Map<String, dynamic>>()
             .map(PosPaymentEntry.fromJson)
             .toList(),
+        invoiceId: _s(j['invoice_id']),
+        invoiceName: _s(j['invoice_name']),
+        irn: _s(j['irn']),
+        qrCode: _s(j['qr_code']),
+        morStatus: _s(j['mor_status']),
+        morLabel: _s(j['mor_label']),
+        morRequired: j['mor_required'] == true,
+        receiptReady: j['receipt_ready'] != false,
+        receiptPrintCount: int.tryParse(j['receipt_print_count']?.toString() ?? '') ?? 0,
       );
+
+  bool get hasIrn => irn != null && irn!.isNotEmpty;
+  /// MoR refused it, or the invoice could not be made: someone has to act.
+  bool get morProblem => morStatus == 'refused' || morStatus == 'failed' || invoiceStatus == 'failed';
 
   String get stateLabel => orderStateLabels[state] ?? state;
   String get orderTypeLabel => posOrderTypeLabels[orderType] ?? orderType;
@@ -892,4 +926,24 @@ class ZReportPage {
   bool get hasMore => items.length < total;
   ZReportPage append(ZReportPage next) => ZReportPage(
       items: [...items, ...next.items], page: next.page, total: next.total);
+}
+
+
+/// Sales of a session whose final receipt waits for MoR (GET /pos/orders/mor-pending).
+class PosMorPending {
+  /// Not registered by MoR yet.
+  final List<PosOrder> waiting;
+  /// Registered after the sale; the receipt is still to print.
+  final List<PosOrder> ready;
+  const PosMorPending({this.waiting = const [], this.ready = const []});
+
+  int get count => waiting.length + ready.length;
+
+  factory PosMorPending.fromJson(Map<String, dynamic> j) {
+    List<PosOrder> list(dynamic v) => ((v as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PosOrder.fromJson)
+        .toList();
+    return PosMorPending(waiting: list(j['waiting']), ready: list(j['ready']));
+  }
 }

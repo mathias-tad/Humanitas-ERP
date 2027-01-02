@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:humanitas_erp_mobile/features/pos/widgets/pos_mor_pending.dart';
 import 'package:humanitas_erp_mobile/features/pos/models/pos_models.dart';
 import 'package:humanitas_erp_mobile/features/pos/providers/pos_providers.dart';
 import 'package:humanitas_erp_mobile/features/pos/screens/pos_terminal_screen.dart';
@@ -90,6 +91,7 @@ void main() {
             authProvider.overrideWith((ref) => _MockAuthNotifier()),
             currentSessionProvider.overrideWith((ref) => Future.value(mockSession)),
             posCategoriesProvider.overrideWith((ref) => Future.value([])),
+            posMorPendingProvider.overrideWith((ref, sessionId) => Future.value(const PosMorPending())),
             productListProvider.overrideWith((ref, query) => Future.value(
               ProductPage(items: [], total: 0, page: 1, limit: 50),
             )),

@@ -187,6 +187,17 @@ export interface PosOrder {
   irn: string | null;
   qr_code: string | null;
   eims_status: string | null;
+  /** MoR registration of the sale, from its invoice (pos-mor.ts). */
+  invoice_id?: string | null;
+  invoice_name?: string | null;
+  mor_status?: string | null;
+  mor_error?: string | null;
+  mor_required?: boolean;
+  /** False while MoR has not given the sale an IRN: no final receipt is printed until then. */
+  receipt_ready?: boolean;
+  mor_label?: string | null;
+  receipt_printed_at?: string | null;
+  receipt_print_count?: number;
   invoice_status: string | null;
   stock_status: string | null;
   invoice_error: string | null;
@@ -476,6 +487,7 @@ export const posKeys = {
   session: (id: string) => ['pos', 'sessions', ...scopeKey(), id] as const,
   orders: (filters?: OrderFilters) => ['pos', 'orders', ...scopeKey(), filters] as const,
   order: (id: string) => ['pos', 'orders', ...scopeKey(), id] as const,
+  morPending: (sessionId?: string) => ['pos', 'orders', 'mor-pending', ...scopeKey(), sessionId] as const,
   floors: (configId?: string) => ['pos', 'floors', ...scopeKey(), configId] as const,
   salesSummary: (filters?: ReportFilters) => ['pos', 'reports', 'sales-summary', ...scopeKey(), filters] as const,
   zReports: (filters?: ReportFilters) => ['pos', 'reports', 'z-reports', ...scopeKey(), filters] as const,
@@ -802,6 +814,78 @@ export function usePosOrders(filters?: OrderFilters) {
     if (!res.ok) throw new Error('Failed to fetch POS orders');
     const json = await res.json();
     return { data: json.orders ?? json.data ?? [], meta: json.meta };
+  });
+}
+
+/**
+ * Sales MoR has not registered yet. Refreshed every 15 seconds so the terminal sees IRNs
+ * arrive (and the final receipt can be printed) without a reload.
+ */
+export function useMorPendingOrders(sessionId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: posKeys.morPending(sessionId),
+    queryFn: async () => {
+      const qs = sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : '';
+      const res = await fetch(`${API_BASE_URL}/pos/orders/mor-pending${qs}`, {
+        headers: getAuthHeaders(),
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to fetch sales waiting for MoR');
+      return res.json() as Promise<{ waiting: PosOrder[]; ready: PosOrder[]; count: number }>;
+    },
+    enabled: enabled && !!sessionId,
+    refetchInterval: 15_000,
+  });
+}
+
+/** One sale with its lines and payments (for printing a receipt later). */
+export async function fetchPosOrder(id: string): Promise<PosOrder> {
+  const res = await fetch(`${API_BASE_URL}/pos/orders/${id}`, { headers: getAuthHeaders(), credentials: 'include' });
+  if (!res.ok) throw new Error('Failed to fetch POS order');
+  return res.json() as Promise<PosOrder>;
+}
+
+/**
+ * Records a print of a sale's final receipt; refused while MoR has not registered the sale.
+ * `copy` is true for reprints, which the receipt marks as a copy.
+ */
+export function useMarkReceiptPrinted() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (orderId: string) => {
+      const res = await fetch(`${API_BASE_URL}/pos/orders/${orderId}/receipt-printed`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(typeof body?.message === 'string' ? body.message : 'The receipt cannot be printed yet');
+      }
+      return res.json() as Promise<{ receipt_print_count: number; copy: boolean }>;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pos', 'orders', 'mor-pending'] });
+    },
+  });
+}
+
+/** One sale, polled every 5 seconds while `poll` is on (waiting for MoR's IRN). */
+export function usePosOrderPoll(id: string | undefined, poll: boolean) {
+  return useQuery({
+    queryKey: id ? posKeys.order(id) : ['pos', 'orders', 'skip'],
+    queryFn: async () => {
+      if (!id) throw new Error('No order ID');
+      const res = await fetch(`${API_BASE_URL}/pos/orders/${id}`, {
+        headers: getAuthHeaders(),
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to fetch POS order');
+      return res.json() as Promise<PosOrder>;
+    },
+    enabled: !!id,
+    refetchInterval: poll ? 5_000 : false,
   });
 }
 

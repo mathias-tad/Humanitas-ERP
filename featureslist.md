@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 53 | 36 | 17 | 68% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 81 | 58 | 23 | 72% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 82 | 60 | 22 | 73% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1654** | **1145** | **509** | **69%** |
+| **TOTAL** | **1655** | **1147** | **508** | **69%** |
 
 ---
 
@@ -1918,7 +1918,8 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **Invoice Registration**:
   - [x] Register B2C, B2B, B2G, G2C, G2B, G2G and EXP documents in Sales and Invoicing (POS and the online store use the same types): EXP, G2B and G2C zero-rated, buyer TIN required for B2B, B2G, G2B and EXP, G2x only for government sellers; mixed tax codes on one invoice.
   - [x] INV and CRE (credit memo with RelatedDocument = the invoice's IRN and the Reason).
-  - [ ] DEB, PRF, FIN, MIX, INC, OVD, INT and RTN.
+  - [x] DEB (debit memo with RelatedDocument = the invoice's IRN and the Reason, from a posted invoice; lines with no price or quantity are refused).
+  - [ ] PRF, FIN, MIX, INC, OVD, INT and RTN.
   - [x] Invoice counter and previous-IRN chain per source system, allocated with a row lock; documents sent one at a time in posting order; a refused document gives its counter back.
   - [x] Local pre-validation before posting (onboarding, item codes 7014, MoR units 7023, buyer TIN 7008, related IRN 7021, exchange rate 7030); the live gateway's format rules (numeric DocumentNumber, DD-MM-YYYYTHH:MM:SS Ethiopian time, 0-based lines, lowercase nature of supply, IMMIDIATE, empty optional fields left out).
   - [x] Verify with MoR on any registered document (web + mobile): MoR's record for the IRN (document number and date, transaction type, buyer TIN, total, VAT) compared with ours, every difference listed, noted on the history and the exchange log (`verify_einvoices`).
@@ -1948,7 +1949,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **Offline Resilience**:
   - [x] WORM outbox: append-only (no delete, payload never changes — database trigger), HMAC-SHA256 over each queued document with its own key and checked before every send, automatic retry with backoff (1, 2, 4… up to 60 minutes, 10 tries) every minute on the worker, a queue tab with MoR's answers and Retry.
   - [x] Manual sending (`ready` on post → single/bulk `Send to MoR` with `send_einvoices`, or automatic for POS when `auto_send_pos` is enabled); the WORM queue only receives documents a user started sending (or POS auto-sent) when MoR does not answer. Refused documents stay posted as `refused` with MoR's code and detail (and can be reset to draft if unpaid); IRN and QR only ever come from MoR.
-  - [ ] POS keeps selling while MoR is unreachable, shows pending documents clearly, and prints the final receipt only after the IRN arrives.
+  - [x] POS keeps selling while MoR is unreachable, shows pending documents clearly, and prints the final receipt only after the IRN arrives. The sale is saved and paid at once; its invoice waits in the WORM queue when MoR does not answer. The sale screen says why the receipt waits (invoice being made, waiting for accounting to send it, MoR not answering, or refused with MoR's reason) and checks every 5 seconds; Print receipt turns on when the IRN arrives, with the IRN and MoR's QR. MoR pending in the terminal (web header, mobile top bar) lists the session's waiting sales and the registered ones still to print, with Print receipt, Send to MoR (send_einvoices) and Retry invoice. Every print is recorded and the server refuses one without an IRN; reprints say COPY. With e-invoicing off, receipts print at once.
 - [ ] **Printing & Delivery to Buyers**:
   - [x] A4 invoice, credit note and cash receipt voucher in the MoR layout (Amharic and English labels, Gregorian and Ethiopian dates, IRN/RRN, system number, QR code, seller and buyer blocks, 10-column lines, MoR totals block, total in words, payment method; "Not registered with MoR – not a valid tax invoice" and no QR code until registered); print or save as PDF (web).
   - [x] Thermal (58/80 mm) layout: the invoice, credit/debit note and cash receipt in the MoR content on an 80 or 58 mm roll (seller with TIN and VAT number, document number, Gregorian and Ethiopian dates, IRN/RRN and system number or the "not registered" warning, buyer TIN for B2B, lines with tax codes, the MoR totals, amount in words, payment method, QR). Web: A4 / Receipt 80 mm / Receipt 58 mm on the print page (remembered per device), and "Receipt size" on the customer's public link (the default on phones). Mobile: the same choice before printing an invoice or receipt.

@@ -20,6 +20,8 @@ export interface ReceiptData {
   receiptHeader?: string | null;
   receiptFooter?: string | null;
   paperSize?: '80mm' | '58mm';
+  /** A reprint of a receipt already printed once: marked as a copy. */
+  copy?: boolean;
 }
 
 const PosReceipt = forwardRef<HTMLDivElement, { data: ReceiptData }>(function PosReceipt({ data }, ref) {
@@ -35,6 +37,10 @@ const PosReceipt = forwardRef<HTMLDivElement, { data: ReceiptData }>(function Po
         {data.companyAddress && <div>{data.companyAddress}</div>}
         <div style={{ borderBottom: '1px dashed currentColor', margin: '8px 0' }} />
       </div>
+
+      {data.copy && (
+        <div style={{ textAlign: 'center', fontWeight: 'bold', marginBottom: '6px' }}>*** COPY / ቅጂ ***</div>
+      )}
 
       {/* Order info */}
       <div style={{ marginBottom: '8px' }}>

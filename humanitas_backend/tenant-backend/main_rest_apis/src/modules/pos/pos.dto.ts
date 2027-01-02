@@ -530,6 +530,11 @@ export class RefundOrderDto {
   lines?: RefundLineDto[];
 }
 
+export class MorPendingQueryDto {
+  @IsOptional() @IsUUID()
+  session_id?: string;
+}
+
 export class ListOrdersQueryDto {
   @IsOptional() @IsUUID()
   session_id?: string;

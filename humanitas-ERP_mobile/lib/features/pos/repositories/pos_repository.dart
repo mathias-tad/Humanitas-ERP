@@ -332,6 +332,26 @@ class PosRepository {
     }
   }
 
+  /// Sales of the session whose final receipt waits for MoR.
+  Future<PosMorPending> getMorPending(String sessionId) async {
+    try {
+      final res = await _apiClient.dio.get('/pos/orders/mor-pending', queryParameters: {'session_id': sessionId});
+      return PosMorPending.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load the sales waiting for MoR');
+    }
+  }
+
+  /// Records a print of the final receipt (refused until MoR registered the sale). True for a reprint.
+  Future<bool> markReceiptPrinted(String id) async {
+    try {
+      final res = await _apiClient.dio.post('/pos/orders/$id/receipt-printed', data: const <String, dynamic>{});
+      return (res.data as Map<String, dynamic>)['copy'] == true;
+    } on DioException catch (e) {
+      _fail(e, 'The receipt cannot be printed yet');
+    }
+  }
+
   Future<PosOrder> createOrder(Map<String, dynamic> data) async {
     try {
       final res = await _apiClient.dio.post('/pos/orders', data: data);

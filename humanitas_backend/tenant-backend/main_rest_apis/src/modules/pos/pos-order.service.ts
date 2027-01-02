@@ -6,6 +6,7 @@ import { normalizePhone } from '../notifications/sms/sms.providers';
 import { effectiveTaxCode, invoiceAmounts, type TransactionType, type TaxResult } from '../invoicing/invoicing.rules';
 import type { CatalogContext } from '../../common/records/record-context';
 import { companyFilter, isVisible, resolveCompanyScope, type Queryable } from '../../common/records/record-scope';
+import { MOR_WAITING_STATES, attachMor } from './pos-mor';
 import type { CreatePosOrderDto, UpdatePosOrderDto, PayOrderDto, RefundOrderDto, ListOrdersQueryDto } from './pos.dto';
 
 type Row = Record<string, any>;
@@ -728,9 +729,63 @@ export class PosOrderService {
     );
 
     return {
-      orders,
+      orders: await attachMor(conn, orders),
       meta: { total, page, limit, pages: Math.ceil(total / limit) },
     };
+  }
+
+  /**
+   * Sales of a session (or of the registers the user sees) whose final receipt is not printed yet
+   * because of MoR: `waiting` has no IRN yet (the invoice is being made, waits to be sent, MoR did
+   * not answer or refused it); `ready` was registered after the sale and its receipt still has to
+   * be printed. The terminal refreshes this and prints the receipt once the IRN arrives.
+   */
+  async morPending(ctx: CatalogContext, sessionId?: string): Promise<{ waiting: Row[]; ready: Row[]; count: number }> {
+    const { conn, scope } = await this.open(ctx);
+    const params: unknown[] = [MOR_WAITING_STATES as unknown as string[]];
+    const filters = [
+      `o.state IN ('paid', 'done', 'invoiced')`,
+      `o.date_order >= now() - interval '30 days'`,
+      `(i.id IS NULL OR (i.irn IS NULL AND i.eims_status = ANY($1::text[])) OR (i.irn IS NOT NULL AND o.receipt_printed_at IS NULL))`,
+    ];
+    const f = companyFilter(scope, 'o', params.length + 1);
+    if (f) { params.push(f.param); filters.push(f.sql); }
+    if (sessionId) { params.push(sessionId); filters.push(`o.session_id = $${params.length}::uuid`); }
+    const rows: Row[] = await conn.query(
+      `SELECT o.*, c.name AS config_name
+         FROM pos_order o
+         LEFT JOIN pos_config c ON c.id = o.config_id
+         LEFT JOIN invoices i ON i.id = o.invoice_id
+        WHERE ${filters.join(' AND ')}
+        ORDER BY o.date_order
+        LIMIT 200`,
+      params,
+    );
+    const orders = (await attachMor(conn, rows)).filter((o) => o.mor_required);
+    const waiting = orders.filter((o) => !o.irn);
+    const ready = orders.filter((o) => o.irn && !o.receipt_printed_at);
+    return { waiting, ready, count: waiting.length + ready.length };
+  }
+
+  /**
+   * Records that the final receipt was printed (the first print, then each reprint, which the
+   * receipt marks as a copy). Refused while MoR has not registered the sale: no receipt without an
+   * IRN (accreditation 5.1.1.3).
+   */
+  async receiptPrinted(ctx: CatalogContext, id: string): Promise<{ receipt_print_count: number; copy: boolean }> {
+    const { conn } = await this.open(ctx);
+    const order = await this.get(ctx, id);
+    if (order.state === 'draft') throw new BadRequestException('This sale is not paid yet');
+    if (!order.receipt_ready) {
+      throw new BadRequestException(`MoR has not registered this sale yet (${order.mor_label ?? 'waiting'}); the receipt is printed once the IRN arrives`);
+    }
+    const [row] = await conn.query(
+      `UPDATE pos_order SET receipt_print_count = receipt_print_count + 1, receipt_printed_at = COALESCE(receipt_printed_at, now())
+        WHERE id = $1 RETURNING receipt_print_count`,
+      [id],
+    );
+    const count = Number(row?.receipt_print_count ?? 1);
+    return { receipt_print_count: count, copy: count > 1 };
   }
 
   async get(ctx: CatalogContext, id: string): Promise<Row> {
@@ -749,6 +804,7 @@ export class PosOrderService {
 
     o.lines = await conn.query(`SELECT * FROM pos_order_line WHERE order_id = $1 ORDER BY created_at`, [id]);
     o.payments = await conn.query(`SELECT * FROM pos_payment WHERE order_id = $1 ORDER BY created_at`, [id]);
+    await attachMor(conn, [o]);
 
     return o;
   }

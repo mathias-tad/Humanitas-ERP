@@ -318,6 +318,7 @@ export default function FeaturesPage() {
                 "Export for MoR auditors: a ZIP of a period's registered documents, every exchange with MoR, cancellations and counters, with a SHA-256 manifest and the retention period",
                 "Full company data export: every table as CSV in one ZIP, secrets left out, so a taxpayer can keep a copy or move",
                 "Exchange-rate check before MoR: a foreign-currency document whose rate is too far from the recorded rate is held back with both rates (MoR code 7030)",
+                "POS keeps selling when MoR does not answer; the final receipt, with MoR's IRN and QR, prints only once MoR registered the sale, and MoR pending on the till lists what still waits (web and app)",
                 "All MoR transaction types (B2C, B2B, B2G, G2C, G2B, G2G and export) with zero-rating and buyer-TIN rules; invoices and receipts printed in the MoR layout with both calendars, QR code and the amount in words",
                 "Pick or create the customer without leaving the order or invoice, and fill in the TIN, region or city the sales type needs right there",
                 "Printable quotations and sales orders (A4, Amharic and English, Gregorian and Ethiopian dates, amount in words) on web and mobile",

@@ -9,7 +9,7 @@ import '../../../core/providers/providers.dart';
 import '../models/pos_models.dart';
 import '../providers/pos_providers.dart';
 import '../repositories/pos_repository.dart';
-import '../widgets/pos_receipt_pdf.dart';
+import '../widgets/pos_mor_pending.dart';
 import '../widgets/pin_pad_dialog.dart';
 import '../../products/models/product_models.dart';
 import '../../products/providers/products_providers.dart';
@@ -126,6 +126,7 @@ class _PosTerminalScreenState extends ConsumerState<PosTerminalScreen> {
       appBar: AppBar(
         title: Text('POS - ${session.configName}'),
         actions: [
+          PosMorPendingButton(sessionId: session.id, configId: session.configId),
           IconButton(
             icon: const Icon(Icons.qr_code_scanner),
             onPressed: _scanProduct,
@@ -1073,24 +1074,26 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                     style: TextStyle(color: Theme.of(ctx).colorScheme.tertiary)),
               if (order.invoiceStatus == 'done' && (order.stockStatus == 'done' || order.stockStatus == 'na'))
                 Text('All done', style: TextStyle(color: Theme.of(ctx).colorScheme.primary)),
+              if (order.hasIrn) Text('IRN: ${order.irn}', style: Theme.of(ctx).textTheme.bodySmall),
+              if (!order.receiptReady)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Waiting for MoR: ${order.morLabel ?? 'registration pending'}. '
+                    'The final receipt is printed once MoR gives the IRN; you can go on selling '
+                    '(the sale stays under Receipts waiting for MoR).',
+                    style: TextStyle(color: Theme.of(ctx).colorScheme.tertiary),
+                  ),
+                ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () async {
-                PosConfig? configData;
-                try { configData = await ref.read(posConfigProvider(widget.session.configId).future); } catch (_) {}
-                final receiptData = PosReceiptData(
-                  companyName: configData?.receiptHeader ?? configData?.name ?? 'Company',
-                  companyTin: null,
-                  companyAddress: null,
-                  order: order,
-                  change: double.tryParse(order.amountReturn) ?? 0,
-                  paperSize: configData?.receiptPaperSize ?? '80mm',
-                );
-                await shareReceiptPdf(receiptData);
+                final done = await shareFinalPosReceipt(ctx, ref, order.id, widget.session.configId);
+                if (!done) ref.invalidate(posMorPendingProvider(widget.session.id));
               },
-              child: const Text('Share Receipt'),
+              child: Text(order.receiptReady ? 'Share Receipt' : 'Try the receipt again'),
             ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
