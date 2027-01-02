@@ -18,7 +18,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 57 | 1 | 98% |
 | 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 157 | 92 | 65 | 59% |
 | 5. Point of Sale (POS) | 68 | 48 | 20 | 71% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 70 | 36 | 66% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 73 | 33 | 69% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1654** | **1142** | **512** | **69%** |
+| **TOTAL** | **1654** | **1145** | **509** | **69%** |
 
 ---
 
@@ -703,7 +703,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
     - [x] Vendor Bills (Debit Expense / Asset, Debit Tax Input, Credit AP)
     - [~] POS Daily Z-Reports (Debit Cash / Bank / Payment Clearing, Credit POS Revenue). Done: every POS sale reaches the books once; a non-invoiced order is posted on its own; a daily Z-report summary mode aggregates all orders per day + company + branch into one entry (toggle in Accounting Settings). Not yet: mobile toggle.
     - [~] Payroll Pay Runs (Debit Salary Expense, Credit Bank, Credit Tax / Pension Payable). Done: each completed pay run is booked; salary bank payment confirmation posts Dr Salaries Payable / Cr Bank when the transfer is confirmed, with a confirm/revert flow on the web. Not yet: mobile salary payment confirmation.
-    - [ ] Fixed Asset Depreciation (Debit Depreciation Expense, Credit Accumulated Depreciation)
+    - [x] Fixed Asset Depreciation (Debit Depreciation Expense, Credit Accumulated Depreciation)
     - [x] Inventory valuation moves: receipts and returns to vendors (against Goods received not yet billed), returns from customers, stocktake and manual adjustments and scrap (Inventory adjustments and scrap), standard-cost purchase price differences; opening stock entry and a check of the inventory account against the stock value
     - [~] Goods in transit on their own account (Inventory in Transit) and landed-cost variances. Done: stock in transit locations is valued on Goods in transit (1220); landed-cost variances from Purchasing's inventory_landed_costs tables post Dr Inventory / Cr the vendor bill's expense account (or Goods Received as fallback). Not yet: landed-cost distribution UI.
     - [~] Fleet costs: fuel, charging, maintenance and fines (Vehicle Expense per vehicle as an analytic account). Done: fleet costs, fuel and service logs are booked for mapped cost types; per-vehicle analytic accounts flow to the debit line. Rental charges are booked when their invoice is posted (through the invoicing-account bridge). Not yet: mobile vehicle analytic account editing.
@@ -769,7 +769,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] **Trial Balance**: Debit/Credit validation across all ledger accounts with date range, hide-zero toggle, and CSV export (web + mobile).
   - [x] **General Ledger & Journal Reports**: Transaction-level drilldowns with running balance and CSV export.
   - [x] **Tax Summary Reports**: Output VAT, Input VAT, Net VAT liability computation (the VAT return below, by month).
-  - [ ] **Fixed Asset Register & Depreciation Report**: Acquisition cost, accumulated depreciation, net book value.
+  - [x] **Fixed Asset Register & Depreciation Report**: Acquisition cost, accumulated depreciation, net book value.
 - [ ] **Fiscal Year & Multi-Currency Controls**:
   - [x] Fiscal year definition, accounting period locks (closing past months to prevent unauthorized edits).
   - [x] Multi-currency revaluation with automatic Realized and Unrealized Foreign Exchange Gain/Loss journals: invoices, bills and payments in another currency carry their foreign amount on journal lines; payment at another rate books the realised difference (4800 / 6800); Accounting -> FX Revaluation values each account's foreign balance at the Sales exchange rate and books the unrealised difference (4920 / 6920), reversed automatically on the first day of the next month; refused without a rate or twice for one day. Not yet: unrealised revaluation of foreign bank balances not tied to an invoice (they need their currency set on the bank journal).
@@ -778,9 +778,9 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] AI OCR for vendor bills and receipts into draft entries.
   - [x] Analytic accounting (multiple plans: project, department, vehicle, branch) and budgets vs. actuals.
   - [x] Batch payments of vendor bills (Bills to pay, Payment batches).
-  - [ ] Payment terms with early-payment discounts; cash-basis taxes.
-  - [ ] Follow-up levels for overdue customers combining email, SMS and a VoIP call step (§32).
-  - [ ] Lock dates and audit reports; Ethiopian VAT, withholding and TOT reporting; IFRS-ready statements.
+  - [~] Payment terms with early-payment discounts; cash-basis taxes. Done: a payment term's early-payment discount (Accounting -> Payment terms: discount % within N days) is offered on Register payment for an invoice with those terms (web + mobile) when the payment settles the rest in time; the invoice is then paid, the MoR receipt shows nothing left, and the bridge books Dr Cash discount granted (6150) / Cr Receivable, VAT unchanged; cancelling the payment puts the whole amount back. Not yet: discounts on vendor bills; cash-basis taxes (Ethiopian VAT is due on the invoice, so it would not match the MoR VAT returns; left out until an accountant confirms).
+  - [~] Follow-up levels for overdue customers combining email, SMS and a VoIP call step (§32). Done: follow-up levels with email and SMS reminders, a call step (the number and overdue amount to call about, logged), letter and note actions. Not yet: starting the call from the step through the VoIP softphone slot.
+  - [x] Lock dates and audit reports; Ethiopian VAT, withholding and TOT reporting; IFRS-ready statements.
 - [ ] **IFRS Financial Reporting** (full IFRS, IFRS for SMEs and IPSAS, as the Accounting and Auditing Board of Ethiopia requires by entity type):
   - [x] Reporting framework per company (full IFRS, IFRS for SMEs or IPSAS for NGOs and public bodies), with matching statement layouts and wording.
   - [x] Complete set of statements (IAS 1) with the comparative period: Statement of Financial Position (current / non-current), Profit or Loss and Other Comprehensive Income (by nature or by function), Changes in Equity, Cash Flows (IAS 7, direct or indirect method).

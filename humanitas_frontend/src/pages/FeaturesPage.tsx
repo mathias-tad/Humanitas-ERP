@@ -134,7 +134,8 @@ export default function FeaturesPage() {
                 "Sub-ledger bridges: payroll pay runs, POS orders, fleet costs, inventory moves and price differences posted to the ledger automatically; salary bank payment confirmation (Dr Salaries Payable / Cr Bank); POS daily Z-report summary mode; landed-cost variances; per-vehicle analytic accounts; rental revenue and customer deposits through the fleet bridge",
                 "Payroll pay runs are booked at month end from the chart's payroll accounts or your own mappings; POS sales reach the books once through their invoices; fleet costs are booked for the cost types you map",
                 "Goods in transit: stock in transit locations is valued on its own Inventory in Transit account until it arrives",
-                "Journal entry attachments: attach receipts, contracts or bank advice to a draft entry; files are kept privately and checked for what they really are"
+                "Journal entry attachments: attach receipts, contracts or bank advice to a draft entry; files are kept privately and checked for what they really are",
+                "Early-payment discounts: Register payment offers the payment term's discount when the rest is paid in time; the invoice is paid, the MoR receipt shows nothing left, and the discount is booked as cash discount granted (VAT unchanged)"
             ]
         },
         {

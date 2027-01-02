@@ -11,7 +11,7 @@ import { DatabaseService } from '../database/database.service';
 import { LedgerService, type AccountingSettingsRow } from '../accounting/ledger.service';
 import type { EntryLine } from '../accounting/accounting.rules';
 import {
-  UnbalancedDocument, billLines, customerPaymentLines, invoiceLines, paymentTarget, vendorPaymentLines,
+  UnbalancedDocument, billLines, customerPaymentLines, discountLines, invoiceLines, paymentTarget, vendorPaymentLines,
   type Accounts, type FxContext, type PaymentFx, type TaxGroup,
 } from './invoicing-account.rules';
 
@@ -72,9 +72,11 @@ const SOURCES: Source[] = [
     model: 'invoice_payment',
     label: 'Customer payments',
     sql: `SELECT p.id, COALESCE(p.name, i.name) AS name, p.payment_date::text AS date,
-                 CASE WHEN p.state = 'posted' THEN 'v1|' || p.amount::text END AS version,
+                 CASE WHEN p.state = 'posted' THEN 'v1|' || p.amount::text
+                      || CASE WHEN COALESCE(p.discount_amount, 0) > 0 THEN '|d' || p.discount_amount::text ELSE '' END END AS version,
                  COALESCE(p.company_id, i.company_id) AS company_id, COALESCE(p.branch_id, i.branch_id) AS branch_id,
                  i.customer_id AS partner_id, i.customer_id, i.document_type, p.amount, p.payment_mode,
+                 COALESCE(p.discount_amount, 0) AS discount_amount,
                  i.currency, i.exchange_rate AS invoice_rate,
                  COALESCE(fx.rate, i.exchange_rate) AS payment_rate
             FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id
@@ -87,7 +89,15 @@ const SOURCES: Source[] = [
     journal: (row) => paymentTarget(row.payment_mode).journal,
     async lines(_conn, row, a) {
       const fx = paymentFxForRow(row);
-      return customerPaymentLines(row as any, a, fx);
+      const lines = customerPaymentLines(row as any, a, fx);
+      // An early-payment discount the payment settles: Dr Cash discount granted / Cr Receivable,
+      // at the invoice's rate (that is how the receivable was booked). VAT is not changed.
+      const discount = Number(row.discount_amount ?? 0);
+      if (discount > 0 && row.document_type !== 'CRE') {
+        const rate = String(row.currency ?? 'ETB') === 'ETB' ? 1 : Number(row.invoice_rate ?? 1);
+        lines.push(...discountLines({ amount: Math.round(discount * rate * 100) / 100, isCustomer: true }, a, row.customer_id));
+      }
+      return lines;
     },
   },
   {

@@ -341,6 +341,27 @@ export class InvoicesService {
     );
   }
 
+  /**
+   * The early-payment discount an open invoice still allows on a day: the payment term with the
+   * invoice's days (Accounting -> Payment terms, the company's own first) and a discount, paid by
+   * invoice date + discount days. The discount is on what the invoice is for (amount due); it is only
+   * given when the payment settles all the rest. Null when there is none.
+   */
+  async earlyDiscount(conn: Queryable, inv: Row, day: string): Promise<{ percent: number; until: string; amount: number } | null> {
+    if (inv.document_type === 'CRE' || inv.state !== 'posted' || Number(inv.amount_paid ?? 0) > 0) return null;
+    const [t] = await conn.query(
+      `SELECT discount_percent::float AS percent, ($2::date + discount_days)::text AS until
+         FROM account_payment_terms
+        WHERE is_active AND due_days = $1 AND discount_percent > 0 AND discount_days > 0
+          AND (company_id IS NULL OR company_id IS NOT DISTINCT FROM $3)
+        ORDER BY (company_id IS NULL), discount_percent DESC LIMIT 1`,
+      [Number(inv.payment_terms_days ?? 0), dayText(inv.invoice_date), inv.company_id ?? null],
+    ).catch(() => []);
+    if (!t || day > String(t.until)) return null;
+    const amount = n2((Number(inv.amount_due ?? 0) * Number(t.percent)) / 100);
+    return amount > 0 ? { percent: Number(t.percent), until: String(t.until), amount } : null;
+  }
+
   // ── Read ───────────────────────────────────────────────────────────────────────
 
   async list(ctx: CatalogContext, q: ListInvoicesQueryDto) {
@@ -467,7 +488,7 @@ export class InvoicesService {
       [inv.id],
     );
     const payments = await conn.query(
-      `SELECT p.id, p.name, p.state, p.payment_date, p.amount, p.currency, p.payment_mode, p.transaction_number, p.cheque_number, p.bank_name, p.collector_name, p.memo,
+      `SELECT p.id, p.name, p.state, p.payment_date, p.amount, p.discount_amount, p.currency, p.payment_mode, p.transaction_number, p.cheque_number, p.bank_name, p.collector_name, p.memo,
               p.balance_before, p.remaining_amount, p.coverage, p.eims_status, p.rrn, p.eims_error_code, p.eims_error_message, p.cancelled_at, p.cancel_reason,
               fx.rate AS payment_exchange_rate
          FROM invoice_payments p
@@ -512,6 +533,8 @@ export class InvoicesService {
       payment_state_label: PAYMENT_STATE_LABELS[inv.payment_state as PaymentState],
       payment_term: paymentTerm(dayText(inv.invoice_date ?? day), inv.due_date ? dayText(inv.due_date) : null),
       days_overdue: open ? daysOverdue(inv.due_date, day) : 0,
+      // What Register payment offers today: pay this and the rest is the early-payment discount.
+      early_discount: open ? await this.earlyDiscount(conn, inv, day) : null,
     };
   }
 
@@ -958,14 +981,24 @@ export class InvoicesService {
     const actor = ctx.user?.sub ?? null;
     const paymentId = await conn.transaction(async (m: Queryable) => {
       const inv = await this.findInvoice(m, scope, id, true);
-      const problem = paymentProblem(dto.amount, inv.amount_residual, inv.state);
-      if (problem) throw new BadRequestException(problem);
       const day = dto.payment_date?.slice(0, 10) ?? today();
       if (day < dayText(inv.invoice_date)) throw new BadRequestException('A payment cannot be dated before its invoice');
+      const discount = n2(dto.discount_amount ?? 0);
+      if (discount > 0) {
+        const allowed = await this.earlyDiscount(m, inv, day);
+        if (!allowed) throw new BadRequestException('No early-payment discount applies to this invoice on that date');
+        if (discount > allowed.amount + 0.001) throw new BadRequestException(`The early-payment discount is at most ${allowed.amount.toFixed(2)} (${allowed.percent}%)`);
+        if (Math.abs(n2(Number(dto.amount) + discount) - n2(inv.amount_residual)) > 0.001) {
+          throw new BadRequestException(`With the discount, the payment settles the rest: pay ${n2(n2(inv.amount_residual) - discount).toFixed(2)}`);
+        }
+      }
+      const problem = paymentProblem(dto.amount, n2(n2(inv.amount_residual) - discount), inv.state);
+      if (problem) throw new BadRequestException(problem);
       const amount = n2(dto.amount);
       const mode = dto.payment_mode ?? inv.payment_mode ?? 'CASH';
+      if (discount > 0 && mode === 'Store Credit') throw new BadRequestException('An early-payment discount is for a payment, not store credit');
       const before = n2(inv.amount_residual);
-      const remaining = n2(before - amount);
+      const remaining = n2(before - amount - discount);
       if (mode === 'Store Credit') {
         await m.query(
           `SELECT pg_advisory_xact_lock(hashtext('store_credit:' || $1 || ':' || COALESCE($2::text, '')))`,
@@ -991,12 +1024,12 @@ export class InvoicesService {
       const [p] = await m.query(
         `INSERT INTO invoice_payments
            (name, invoice_id, payment_date, amount, currency, payment_mode, transaction_number, cheque_number, bank_name, account_number,
-            collector_name, memo, balance_before, remaining_amount, coverage, company_id, branch_id, created_by, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18)
+            collector_name, memo, balance_before, remaining_amount, coverage, company_id, branch_id, created_by, updated_by, discount_amount)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18, $19)
          RETURNING id`,
         [name, id, day, amount, inv.currency, mode, blank(dto.transaction_number), blank(dto.cheque_number),
           blank(dto.bank_name), blank(dto.account_number), blank(dto.collector_name), memoText, before, Math.max(0, remaining),
-          coverage(remaining), inv.company_id ?? null, inv.branch_id ?? null, actor],
+          coverage(remaining), inv.company_id ?? null, inv.branch_id ?? null, actor, discount],
       );
       if (mode === 'Store Credit') {
         const delta = inv.document_type === 'CRE' ? amount : -amount;
@@ -1007,7 +1040,8 @@ export class InvoicesService {
           [inv.customer_id, delta, sourceType, p.id, blank(dto.transaction_number) ?? name, blank(dto.memo), inv.company_id ?? null, inv.branch_id ?? null, actor],
         );
       }
-      await m.query(`UPDATE invoices SET amount_paid = amount_paid + $1, updated_by = $2, updated_at = now() WHERE id = $3`, [amount, actor, id]);
+      // The discount is settled with the payment: it counts as paid, and the bridge books it as an expense.
+      await m.query(`UPDATE invoices SET amount_paid = amount_paid + $1, updated_by = $2, updated_at = now() WHERE id = $3`, [n2(amount + discount), actor, id]);
       await this.settle(m, id);
       return String(p.id);
     }).catch((e: unknown) => this.rethrow(e));
@@ -1061,7 +1095,7 @@ export class InvoicesService {
           [invRow.customer_id, delta, p.id, p.name, blank(dto.reason) ?? `Cancelled ${p.name}`, invRow.company_id ?? null, invRow.branch_id ?? null, ctx.user?.sub ?? null],
         );
       }
-      await m.query(`UPDATE invoices SET amount_paid = GREATEST(0, amount_paid - $1), updated_at = now() WHERE id = $2`, [n2(p.amount), p.invoice_id]);
+      await m.query(`UPDATE invoices SET amount_paid = GREATEST(0, amount_paid - $1), updated_at = now() WHERE id = $2`, [n2(Number(p.amount) + Number(p.discount_amount ?? 0)), p.invoice_id]);
       await this.settle(m, p.invoice_id);
     });
     const inv = await this.findInvoice(conn, scope, p.invoice_id);

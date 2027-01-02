@@ -79,6 +79,8 @@ export const ET_CHART: TemplateAccount[] = [
   { code: '6910', name: 'Loss on disposal of fixed assets', type: 'expense' },
   { code: '4920', name: 'Unrealised FX gain', type: 'income' },
   { code: '6920', name: 'Unrealised FX loss', type: 'expense' },
+  { code: '4810', name: 'Cash discount received', type: 'income_other' },
+  { code: '6150', name: 'Cash discount granted', type: 'expense' },
 ];
 
 /** The accounts the posting rules use, by key (account_defaults). */
@@ -134,6 +136,8 @@ export const DEFAULT_ACCOUNT_KEYS = {
   pension_payable: '2310',
   employee_tax_payable: '2320',
   pension_employer_expense: '6210',
+  cash_discount_granted: '6150',
+  cash_discount_received: '4810',
 } as const;
 export type DefaultAccountKey = keyof typeof DEFAULT_ACCOUNT_KEYS;
 /** Defaults a chart may lack (added after charts existed): posting falls back to another account. */
@@ -141,6 +145,7 @@ export const OPTIONAL_DEFAULT_KEYS: readonly DefaultAccountKey[] = [
   'fx_realised_gain', 'fx_realised_loss', 'revaluation_surplus', 'impairment_loss', 'excise_expense',
   'goods_in_transit', 'fleet_expense', 'salary_expense', 'salary_payable', 'pension_payable',
   'employee_tax_payable', 'pension_employer_expense',
+  'cash_discount_granted', 'cash_discount_received',
 ];
 /** Defaults posting needs; a chart without one of them gets a clear error. */
 export const DEFAULT_ACCOUNT_KEY_LIST = (Object.keys(DEFAULT_ACCOUNT_KEYS) as DefaultAccountKey[]).filter((k) => !OPTIONAL_DEFAULT_KEYS.includes(k));

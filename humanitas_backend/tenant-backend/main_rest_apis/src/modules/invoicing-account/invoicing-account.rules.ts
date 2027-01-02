@@ -256,3 +256,25 @@ export function vendorPaymentLines(
   }
   return lines.filter((l) => l.debit > 0 || l.credit > 0);
 }
+
+// ── Early-payment discounts ──────────────────────────────────────────────────
+
+export interface DiscountInfo {
+  amount: number | string;
+  isCustomer: boolean;
+}
+
+export function discountLines(d: DiscountInfo, a: Accounts, partnerId: string | null): EntryLine[] {
+  const amt = cents(d.amount);
+  if (amt <= 0) return [];
+  if (d.isCustomer) {
+    return [
+      line(a.cash_discount_granted ?? a.expense, amt, 'Early-payment discount', partnerId),
+      line(a.receivable, -amt, 'Early-payment discount', partnerId),
+    ];
+  }
+  return [
+    line(a.payable, amt, 'Early-payment discount', partnerId),
+    line(a.cash_discount_received ?? a.income, -amt, 'Early-payment discount', partnerId),
+  ];
+}

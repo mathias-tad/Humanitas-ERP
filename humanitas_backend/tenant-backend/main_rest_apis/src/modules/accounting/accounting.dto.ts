@@ -47,6 +47,7 @@ export class UpdateSettingsDto {
   /** Aggregate POS orders into one journal entry per day (Z-report) instead of per-order posting. */
   @IsOptional() @IsBoolean()
   pos_daily_summary?: boolean;
+
 }
 
 export class UpdateDefaultsDto {

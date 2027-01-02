@@ -413,6 +413,10 @@ class InvoiceDetail {
   /// The customer contact (a draft takes its details again when posted).
   final String? customerId;
   final int daysOverdue;
+  /// The early-payment discount offered today (pay the rest by [earlyDiscountUntil]).
+  final double earlyDiscountAmount;
+  final double earlyDiscountPercent;
+  final String? earlyDiscountUntil;
   final List<InvoiceLine> lines;
   final List<InvoicePayment> payments;
   final List<InvoiceCreditNote> creditNotes;
@@ -454,6 +458,9 @@ class InvoiceDetail {
     this.transactionType,
     this.customerId,
     this.daysOverdue = 0,
+    this.earlyDiscountAmount = 0,
+    this.earlyDiscountPercent = 0,
+    this.earlyDiscountUntil,
     this.lines = const [],
     this.payments = const [],
     this.creditNotes = const [],
@@ -497,6 +504,9 @@ class InvoiceDetail {
       transactionType: _s(j['transaction_type']),
       customerId: _s(j['customer_id']),
       daysOverdue: _i(j['days_overdue']),
+      earlyDiscountAmount: j['early_discount'] is Map ? _d((j['early_discount'] as Map)['amount']) : 0,
+      earlyDiscountPercent: j['early_discount'] is Map ? _d((j['early_discount'] as Map)['percent']) : 0,
+      earlyDiscountUntil: j['early_discount'] is Map ? (j['early_discount'] as Map)['until']?.toString() : null,
       lines: j['lines'] is List ? (j['lines'] as List).whereType<Map<String, dynamic>>().map(InvoiceLine.fromJson).toList() : const [],
       payments: j['payments'] is List ? (j['payments'] as List).whereType<Map<String, dynamic>>().map(InvoicePayment.fromJson).toList() : const [],
       creditNotes: j['credit_notes'] is List ? (j['credit_notes'] as List).whereType<Map<String, dynamic>>().map(InvoiceCreditNote.fromJson).toList() : const [],

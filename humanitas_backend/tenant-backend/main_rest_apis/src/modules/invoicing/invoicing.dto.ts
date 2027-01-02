@@ -232,6 +232,13 @@ export class RegisterPaymentDto {
 
   @IsOptional() @IsString() @MaxLength(255)
   memo?: string;
+
+  /**
+   * An early-payment discount this payment settles with it (the payment term's discount, paid in
+   * time, with the payment settling the rest); the invoice's early_discount says what is allowed.
+   */
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999_999)
+  discount_amount?: number;
 }
 
 export class CancelPaymentDto {

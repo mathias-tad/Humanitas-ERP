@@ -118,6 +118,8 @@ export interface InvoiceRow {
   totals_stale: boolean;
   salesperson_name: string | null;
   days_overdue: number;
+  /** The early-payment discount Register payment offers today (the payment then settles the rest). */
+  early_discount?: { percent: number; until: string; amount: number } | null;
 }
 
 export interface InvoiceLine {
@@ -154,6 +156,7 @@ export interface InvoicePayment {
   state: 'posted' | 'cancelled';
   payment_date: string;
   amount: string;
+  discount_amount?: string | number | null;
   currency: string;
   payment_mode: string;
   transaction_number: string | null;
@@ -265,6 +268,8 @@ export interface PaymentInput {
   bank_name?: string;
   collector_name?: string;
   memo?: string;
+  /** An early-payment discount settled with the payment (invoice.early_discount). */
+  discount_amount?: number;
 }
 
 export interface InvoiceFilters {

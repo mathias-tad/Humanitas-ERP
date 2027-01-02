@@ -84,10 +84,12 @@ class InvoicingRepository {
     String? transactionNumber,
     String? chequeNumber,
     String? memo,
+    double? discountAmount,
   }) async {
     try {
       final res = await _apiClient.dio.post('/invoicing/invoices/$id/payments', data: {
         'amount': amount,
+        'discount_amount': ?(discountAmount == null || discountAmount <= 0 ? null : discountAmount),
         'payment_date': ?(paymentDate == null || paymentDate.trim().isEmpty ? null : paymentDate.trim()),
         'payment_mode': ?(paymentMode == null || paymentMode.trim().isEmpty ? null : paymentMode.trim()),
         'transaction_number': ?(transactionNumber == null || transactionNumber.trim().isEmpty ? null : transactionNumber.trim()),

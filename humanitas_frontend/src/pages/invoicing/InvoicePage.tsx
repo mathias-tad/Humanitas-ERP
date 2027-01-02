@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -509,7 +510,7 @@ export default function InvoicePage() {
                   <li key={p.id} className={`text-sm ${p.state === 'cancelled' ? 'text-muted-foreground line-through' : ''}`}>
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">{p.name}</span>
-                      <span className="tabular-nums">{money(p.amount)}</span>
+                      <span className="tabular-nums">{money(p.amount)}{Number(p.discount_amount ?? 0) > 0 ? ` + ${money(Number(p.discount_amount))} early-payment discount` : ''}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span className="min-w-0 break-words">{new Date(`${dateOnly(p.payment_date)}T00:00:00`).toLocaleDateString()} · {PAYMENT_MODE_LABELS[p.payment_mode] ?? p.payment_mode}{p.transaction_number ? ` · ${p.transaction_number}` : ''}</span>
@@ -689,7 +690,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 /** Register payment (MoR sales receipt): the amount defaults to what is due; never more. */
 export function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }: {
   open: boolean; onOpenChange: (v: boolean) => void; invoice: InvoiceDetail; pending: boolean;
-  onSubmit: (input: { amount: number; payment_date: string; payment_mode: string; transaction_number?: string; cheque_number?: string; bank_name?: string; collector_name?: string; memo?: string }) => void;
+  onSubmit: (input: { amount: number; payment_date: string; payment_mode: string; transaction_number?: string; cheque_number?: string; bank_name?: string; collector_name?: string; memo?: string; discount_amount?: number }) => void;
 }) {
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayIso());
@@ -698,20 +699,31 @@ export function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }
   const [bank, setBank] = useState('');
   const [collector, setCollector] = useState('');
   const [memo, setMemo] = useState('');
+  const [takeDiscount, setTakeDiscount] = useState(false);
   useEffect(() => {
     if (!open) return;
+    setTakeDiscount(false);
     setAmount(String(Number(invoice.amount_residual).toFixed(2)));
     setDate(todayIso());
     setMode(invoice.payment_mode || 'CASH');
     setReference(''); setBank(''); setCollector(''); setMemo('');
   }, [open, invoice.amount_residual, invoice.payment_mode]);
-  const due = Number(invoice.amount_residual);
+  const early = invoice.early_discount ?? null;
+  const canDiscount = !!early && date <= early.until && mode !== 'Store Credit' && invoice.document_type !== 'CRE';
+  const discount = canDiscount && takeDiscount ? early!.amount : 0;
+  const due = Number(invoice.amount_residual) - discount;
   const value = Number(amount);
+  const toggleDiscount = (on: boolean) => {
+    setTakeDiscount(on);
+    setAmount(String((Number(invoice.amount_residual) - (on && early ? early.amount : 0)).toFixed(2)));
+  };
   const storeCredit = useCustomerStoreCredit(invoice.customer_id, open);
   const creditAvail = Number(storeCredit.data?.balance ?? 0);
   const problem = !(value > 0)
     ? 'Enter an amount'
-    : value > due + 1e-9
+    : discount > 0 && Math.abs(value - due) > 0.001
+      ? `With the discount, pay the rest: ${money(due)}`
+      : value > due + 1e-9
       ? `At most ${money(due)} is due`
       : mode === 'Store Credit' && invoice.document_type !== 'CRE' && value > creditAvail + 1e-9
         ? `Only ${money(creditAvail)} store credit available`
@@ -728,6 +740,15 @@ export function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }
             <Input id="pay-amount" type="number" min={0.01} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
             <p className="text-xs text-muted-foreground">Due: {money(due)}{value > 0 && value < due ? ` · ${money(due - value)} will remain (partial)` : value === due ? ' · paid in full' : ''}</p>
           </div>
+          {canDiscount && (
+            <label className="flex items-start gap-2 rounded-md border bg-muted/40 p-2 text-sm sm:col-span-2">
+              <Checkbox checked={takeDiscount} onCheckedChange={(v) => toggleDiscount(v === true)} aria-label="Take the early-payment discount" />
+              <span>
+                Early-payment discount: {money(early!.amount, invoice.currency)} ({early!.percent}%) when the rest is paid by {early!.until}.
+                <span className="block text-xs text-muted-foreground">Booked as Cash discount granted; the invoice and its VAT stay as they are.</span>
+              </span>
+            </label>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="pay-date">Date</Label>
             <DateInput id="pay-date" value={date} min={dateOnly(invoice.invoice_date)} onChange={(e) => setDate(e.target.value)} />
@@ -765,7 +786,7 @@ export function PaymentDialog({ open, onOpenChange, invoice, pending, onSubmit }
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button disabled={!!problem || pending} onClick={() => onSubmit({
-            amount: Math.round(value * 100) / 100, payment_date: date, payment_mode: mode,
+            amount: Math.round(value * 100) / 100, payment_date: date, payment_mode: mode, ...(discount > 0 ? { discount_amount: discount } : {}),
             ...(reference.trim() ? (cheque ? { cheque_number: reference.trim() } : { transaction_number: reference.trim() }) : {}),
             ...(bank.trim() ? { bank_name: bank.trim() } : {}), ...(collector.trim() ? { collector_name: collector.trim() } : {}), ...(memo.trim() ? { memo: memo.trim() } : {}),
           })}>

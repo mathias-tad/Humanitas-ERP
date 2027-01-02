@@ -8,7 +8,8 @@ import { DEFAULT_ACCOUNT_KEYS, ET_CHART, ET_JOURNALS } from './chart-template';
 import { ALL_ACCOUNTING_PERMISSIONS, ACCOUNTING_ADMIN_ONLY_PERMISSIONS, ACCOUNTING_MANAGER_PERMISSIONS } from './accounting.permissions';
 import { PERMISSION_CATALOG } from '../roles/permission-catalog';
 import {
-  billLines, customerPaymentLines, invoiceLines, paymentTarget, UnbalancedDocument, vendorPaymentLines, type Accounts,
+  billLines, customerPaymentLines, discountLines,
+  invoiceLines, paymentTarget, UnbalancedDocument, vendorPaymentLines, type Accounts,
 } from '../invoicing-account/invoicing-account.rules';
 
 const A = Object.fromEntries(Object.keys(DEFAULT_ACCOUNT_KEYS).map((k) => [k, `acc-${k}`])) as unknown as Accounts;
@@ -424,6 +425,38 @@ describe('Invoicing documents in the ledger', () => {
     expect(pay.credit).toBeGreaterThan(60000);
   });
 });
+
+describe('Early-payment discounts', () => {
+  it('generates Dr Discount Granted / Cr Receivable for a customer discount', () => {
+    const l = discountLines({ amount: '50', isCustomer: true }, A, 'c1');
+    expect(l).toHaveLength(2);
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    expect(on(l, 'cash_discount_granted')).toBe('50.00');
+    expect(on(l, 'receivable')).toBe('-50.00');
+  });
+
+  it('generates Dr Payable / Cr Discount Received for a vendor discount', () => {
+    const l = discountLines({ amount: '30', isCustomer: false }, A, 'v1');
+    expect(l).toHaveLength(2);
+    expect(sum(l, 'debit')).toBe(sum(l, 'credit'));
+    expect(on(l, 'payable')).toBe('30.00');
+    expect(on(l, 'cash_discount_received')).toBe('-30.00');
+  });
+
+  it('returns no lines for a zero discount', () => {
+    expect(discountLines({ amount: 0, isCustomer: true }, A, 'c1')).toEqual([]);
+    expect(discountLines({ amount: -5, isCustomer: false }, A, 'v1')).toEqual([]);
+  });
+
+  it('falls back to expense/income when discount accounts are missing', () => {
+    const { cash_discount_granted: _g, cash_discount_received: _r, ...older } = A as unknown as Record<string, string>;
+    const cust = discountLines({ amount: '100', isCustomer: true }, older as unknown as Accounts, 'c1');
+    expect(cust.find((x) => x.debit > 0)!.account_id).toBe((older as any).expense);
+    const vend = discountLines({ amount: '100', isCustomer: false }, older as unknown as Accounts, 'v1');
+    expect(vend.find((x) => x.credit > 0)!.account_id).toBe((older as any).income);
+  });
+});
+
 
 describe('Journal entries list and detail', () => {
   // The web and the app show an entry's total from amount_total (it showed 0.00 when the server sent

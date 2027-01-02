@@ -532,6 +532,8 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
     final chequeCtrl = TextEditingController();
     final memoCtrl = TextEditingController();
     var mode = morPaymentModes.first;
+    var takeDiscount = false;
+    final canDiscount = d.earlyDiscountAmount > 0;
 
     final result = await showModalBottomSheet<bool>(
       context: context,
@@ -556,6 +558,19 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                     isDense: true,
                   ),
                 ),
+                if (canDiscount) ...[
+                  const SizedBox(height: 6),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: takeDiscount,
+                    title: Text('Early-payment discount ${d.earlyDiscountAmount.toStringAsFixed(2)} (${d.earlyDiscountPercent}%)'),
+                    subtitle: Text('When the rest is paid by ${d.earlyDiscountUntil ?? ''}; booked as cash discount granted'),
+                    onChanged: (v) => setModalState(() {
+                      takeDiscount = v == true;
+                      amountCtrl.text = (d.row.amountResidual - (takeDiscount ? d.earlyDiscountAmount : 0)).toStringAsFixed(2);
+                    }),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: mode,
@@ -636,6 +651,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
             transactionNumber: tx,
             chequeNumber: cheque,
             memo: memo,
+            discountAmount: takeDiscount ? d.earlyDiscountAmount : null,
           );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Payment registered')));
