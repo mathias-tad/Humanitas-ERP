@@ -160,6 +160,9 @@ const Map<String, String> kNotificationCategoryLabels = {
   'purchase_mto_needs_vendor': 'MTO Product Needs a Vendor',
   'purchase_mto_rfq_created': 'RFQ Created from Sale',
   'consignment_bill_created': 'Consignment Vendor Bill',
+  'purchase_agreement_confirmed': 'Purchase Agreement Confirmed',
+  'purchase_return_approved': 'Purchase Return Approved',
+  'purchase_return_completed': 'Purchase Return Completed',
 };
 
 const Map<String, String> kNotificationCategoryGroups = {
@@ -234,6 +237,9 @@ const Map<String, String> kNotificationCategoryGroups = {
   'purchase_mto_needs_vendor': 'Approvals & Management',
   'purchase_mto_rfq_created': 'Admin & System',
   'consignment_bill_created': 'Admin & System',
+  'purchase_agreement_confirmed': 'Approvals & Management',
+  'purchase_return_approved': 'Approvals & Management',
+  'purchase_return_completed': 'Approvals & Management',
   'payroll_run_completed': 'Admin & System',
   'device_offline_alert': 'Admin & System',
   'import_export_completed': 'Admin & System',
@@ -299,6 +305,11 @@ const Map<String, String?> kNotificationCategoryPermissionMap = {
   'crm_complaint_assigned': 'view_crm_complaints',
   'crm_complaint_resolved': 'view_crm_complaints',
   'crm_feedback_received': 'view_crm_feedback',
+
+  // Purchasing
+  'purchase_agreement_confirmed': 'view_purchase_agreements',
+  'purchase_return_approved': 'view_purchase_returns',
+  'purchase_return_completed': 'view_purchase_returns',
 
   // Admin level
   'payroll_run_completed': 'run_payroll',
@@ -373,4 +384,9 @@ const Map<String, String> kNotificationCategoryModuleMap = {
   'crm_complaint_assigned': 'crm',
   'crm_complaint_resolved': 'crm',
   'crm_feedback_received': 'crm',
+
+  // Purchasing
+  'purchase_agreement_confirmed': 'purchasing',
+  'purchase_return_approved': 'purchasing',
+  'purchase_return_completed': 'purchasing',
 };

@@ -45,6 +45,24 @@ export interface HookEvents {
     lines: { id: string; product_id: string; name: string; quantity: number; qty_received: number; unit_price: number; discount_percent: number;
       product_type: string | null }[];
   };
+  /**
+   * A purchase return is sent back to the vendor (Purchasing). The Purchasing-Inventory bridge makes
+   * its return transfer (goods out of stock) and stores it on the return (transfer_id).
+   */
+  'purchase.return.send': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    ret: { id: string; name: string; vendor_id: string; vendor_name: string; order_id: string | null; company_id: string | null; branch_id: string | null };
+    lines: { product_id: string; name: string; quantity: number }[];
+  };
+  /**
+   * A purchase return is completed (Purchasing). The Purchasing-Invoicing bridge drafts the vendor
+   * credit note from the order's posted bill and stores it on the return (credit_note_id).
+   */
+  'purchase.return.completed': {
+    tenantId: string; ctx: CatalogContext; conn: HookConnection;
+    ret: { id: string; name: string; vendor_id: string; order_id: string | null; reason: string | null };
+    lines: { product_id: string | null; quantity: number }[];
+  };
   /** A purchase order is about to be cancelled (veto: e.g. its goods already arrived). */
   'purchase.cancel': { tenantId: string; conn: HookConnection; orderId: string; orderName: string };
   /** A purchase order was cancelled. */

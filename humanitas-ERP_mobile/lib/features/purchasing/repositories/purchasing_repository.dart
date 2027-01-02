@@ -4,6 +4,7 @@ import '../../../core/api/api_client.dart';
 import '../models/purchase_alternatives.dart';
 import '../models/purchase_models.dart';
 import '../models/purchasing_round3_models.dart';
+import '../models/purchasing_round4_models.dart';
 
 class PurchasingApiException implements Exception {
   final String message;
@@ -364,20 +365,179 @@ class PurchasingRepository {
     }
   }
 
-  // ── Purchase returns (vendor return transfers) ─────────────────
+  // ── Purchase returns (round 4 workflow) ────────────────────────
 
-  Future<PurchaseReturnPage> listPurchaseReturns({String state = '', String search = '', int page = 1, int limit = 40}) async {
+  Future<PurchaseReturnPageV2> listPurchaseReturnsV2({String state = '', String search = '', int page = 1, int limit = 40}) async {
     try {
-      final res = await _apiClient.dio.get('/inventory/transfers', queryParameters: {
-        'transfer_type': 'return_out',
+      final res = await _apiClient.dio.get('/purchasing/returns', queryParameters: {
         if (state.isNotEmpty) 'state': state,
         if (search.isNotEmpty) 'search': search,
         'page': page,
         'limit': limit,
       });
-      return PurchaseReturnPage.fromJson(res.data as Map<String, dynamic>);
+      return PurchaseReturnPageV2.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       _fail(e, 'Could not load purchase returns');
+    }
+  }
+
+  Future<PurchaseReturnDetailV2> getPurchaseReturn(String id) async {
+    try {
+      final res = await _apiClient.dio.get('/purchasing/returns/$id');
+      return PurchaseReturnDetailV2.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load purchase return');
+    }
+  }
+
+  Future<List<PurchaseReturnReason>> listReturnReasons() async {
+    try {
+      final res = await _apiClient.dio.get('/purchasing/returns/reasons');
+      return ((res.data as List?) ?? const []).whereType<Map<String, dynamic>>().map(PurchaseReturnReason.fromJson).toList();
+    } on DioException catch (e) {
+      _fail(e, 'Could not load return reasons');
+    }
+  }
+
+  Future<PurchaseReturnDetailV2> createPurchaseReturn(Map<String, dynamic> body) async {
+    try {
+      final res = await _apiClient.dio.post('/purchasing/returns', data: body);
+      return PurchaseReturnDetailV2.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not create purchase return');
+    }
+  }
+
+  Future<PurchaseReturnDetailV2> updatePurchaseReturn(String id, Map<String, dynamic> body) async {
+    try {
+      final res = await _apiClient.dio.patch('/purchasing/returns/$id', data: body);
+      return PurchaseReturnDetailV2.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not update purchase return');
+    }
+  }
+
+  Future<void> deletePurchaseReturn(String id) async {
+    try {
+      await _apiClient.dio.delete('/purchasing/returns/$id');
+    } on DioException catch (e) {
+      _fail(e, 'Could not delete purchase return');
+    }
+  }
+
+  Future<PurchaseReturnDetailV2> purchaseReturnAction(String id, String action, {Map<String, dynamic>? body}) async {
+    try {
+      final res = await _apiClient.dio.post('/purchasing/returns/$id/$action', data: body ?? {});
+      return PurchaseReturnDetailV2.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not $action this return');
+    }
+  }
+
+  // ── Purchase agreements ──────────────────────────────────────
+
+  Future<PurchaseAgreementPage> listAgreements({String type = '', String state = '', String search = '', int page = 1, int limit = 40}) async {
+    try {
+      final res = await _apiClient.dio.get('/purchasing/agreements', queryParameters: {
+        if (type.isNotEmpty) 'agreement_type': type,
+        if (state.isNotEmpty) 'state': state,
+        if (search.isNotEmpty) 'search': search,
+        'page': page,
+        'limit': limit,
+      });
+      return PurchaseAgreementPage.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load purchase agreements');
+    }
+  }
+
+  Future<PurchaseAgreementDetail> getAgreement(String id) async {
+    try {
+      final res = await _apiClient.dio.get('/purchasing/agreements/$id');
+      return PurchaseAgreementDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load agreement');
+    }
+  }
+
+  Future<PurchaseAgreementDetail> createAgreement(Map<String, dynamic> body) async {
+    try {
+      final res = await _apiClient.dio.post('/purchasing/agreements', data: body);
+      return PurchaseAgreementDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not create agreement');
+    }
+  }
+
+  Future<PurchaseAgreementDetail> updateAgreement(String id, Map<String, dynamic> body) async {
+    try {
+      final res = await _apiClient.dio.patch('/purchasing/agreements/$id', data: body);
+      return PurchaseAgreementDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not update agreement');
+    }
+  }
+
+  Future<void> deleteAgreement(String id) async {
+    try {
+      await _apiClient.dio.delete('/purchasing/agreements/$id');
+    } on DioException catch (e) {
+      _fail(e, 'Could not delete agreement');
+    }
+  }
+
+  Future<PurchaseAgreementDetail> agreementAction(String id, String action, {Map<String, dynamic>? body}) async {
+    try {
+      final res = await _apiClient.dio.post('/purchasing/agreements/$id/$action', data: body ?? {});
+      return PurchaseAgreementDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not $action this agreement');
+    }
+  }
+
+  // ── Vendor directory / scorecards ────────────────────────────
+
+  Future<VendorDirectoryPage> listVendorDirectory({String search = '', int page = 1, int limit = 40}) async {
+    try {
+      final res = await _apiClient.dio.get('/purchasing/vendors', queryParameters: {
+        if (search.isNotEmpty) 'search': search,
+        'page': page,
+        'limit': limit,
+      });
+      return VendorDirectoryPage.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load vendor directory');
+    }
+  }
+
+  Future<VendorScorecardDetail> getVendorScorecard(String id) async {
+    try {
+      final res = await _apiClient.dio.get('/purchasing/vendors/$id');
+      return VendorScorecardDetail.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load vendor scorecard');
+    }
+  }
+
+  Future<void> calculateScorecard(String vendorId, String period) async {
+    try {
+      await _apiClient.dio.post('/purchasing/vendors/$vendorId/scorecard', data: {'period': period});
+    } on DioException catch (e) {
+      _fail(e, 'Could not calculate scorecard');
+    }
+  }
+
+  // ── Purchasing reports ───────────────────────────────────────
+
+  Future<PurchaseReportDashboard> purchaseReportsDashboard({String? from, String? to}) async {
+    try {
+      final res = await _apiClient.dio.get('/purchasing/reports', queryParameters: {
+        if (from != null) 'from': from,
+        if (to != null) 'to': to,
+      });
+      return PurchaseReportDashboard.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      _fail(e, 'Could not load purchasing reports');
     }
   }
 }

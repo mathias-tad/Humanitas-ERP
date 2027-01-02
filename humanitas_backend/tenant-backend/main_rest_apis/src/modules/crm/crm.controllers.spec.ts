@@ -56,6 +56,8 @@ describe('CRM AI knowledge (rules 20, 24.27)', () => {
     readFileSync(join(migDir, '20270111000101_ai_knowledge_crm_sales_bridge.sql'), 'utf8'),
     readFileSync(join(migDir, '20270111000105_ai_knowledge_crm_customer_enrich.sql'), 'utf8'),
     readFileSync(join(migDir, '20270118000102_ai_knowledge_crm_customers.sql'), 'utf8'),
+    readFileSync(join(migDir, '20270119000300_ai_knowledge_crm_analytics.sql'), 'utf8'),
+    readFileSync(join(migDir, '20270119000200_ai_knowledge_crm7_mobile_voip_discount.sql'), 'utf8'),
   ].join('\n');
   it.each(ALL_CRM_PERMISSIONS)('mentions the %s permission', (p) => expect(sql).toContain(`"${p}"`));
   it('describes every CRM page with web and mobile steps', () => {

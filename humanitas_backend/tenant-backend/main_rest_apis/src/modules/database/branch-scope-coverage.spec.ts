@@ -101,6 +101,8 @@ const LISTS = [
   // Humanitas-ERP only (POS: payment gateway transactions).
   '20270117000301_pos_gateway_scope.sql',
   '20270117000101_purchasing_round3_scope.sql',
+  // Humanitas-ERP only (Purchasing round 4: agreements, vendor scorecards, returns workflow).
+  '20270118000101_purchasing_round4_scope.sql',
   // Humanitas-ERP only (VoIP & Contact Center).
   '20270102000101_voip_scope.sql',
   '20270104000700_voip_v2_scope.sql',

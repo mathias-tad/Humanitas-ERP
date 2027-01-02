@@ -385,6 +385,21 @@ class CrmRepository {
         return CustomerActivityData.fromJson(_map(res.data));
       }, 'Could not load customer activity');
 
+  Future<RevenueForecastData> revenueForecast({String? from, String? to}) => _call(() async {
+        final res = await _dio.get('/crm/reports/forecast', queryParameters: {if (from != null) 'from': from, if (to != null) 'to': to});
+        return RevenueForecastData.fromJson(_map(res.data));
+      }, 'Could not load revenue forecast');
+
+  Future<List<RottingDeal>> rottingDeals({int daysThreshold = 14}) => _call(() async {
+        final res = await _dio.get('/crm/reports/rotting-deals', queryParameters: {'days_threshold': daysThreshold});
+        return _list(res.data).map(RottingDeal.fromJson).toList();
+      }, 'Could not load rotting deals');
+
+  Future<CohortData> cohortReport({String? from, String? to, String granularity = 'month'}) => _call(() async {
+        final res = await _dio.get('/crm/reports/cohort', queryParameters: {if (from != null) 'from': from, if (to != null) 'to': to, 'granularity': granularity});
+        return CohortData.fromJson(_map(res.data));
+      }, 'Could not load cohort report');
+
   // ── Duplicate Detection (CRM 6) ─────────────────────────────────────────
   Future<List<DuplicateMatch>> findDuplicates(String contactId) => _call(() async {
         final res = await _dio.get('/crm/customers/duplicates/$contactId');

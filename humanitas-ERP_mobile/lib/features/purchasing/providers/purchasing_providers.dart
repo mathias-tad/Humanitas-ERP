@@ -4,6 +4,7 @@ import '../../../core/providers/providers.dart';
 import '../models/purchase_alternatives.dart';
 import '../models/purchase_models.dart';
 import '../models/purchasing_round3_models.dart';
+import '../models/purchasing_round4_models.dart';
 import '../repositories/purchasing_repository.dart';
 
 final purchasingRepositoryProvider = Provider<PurchasingRepository>((ref) => PurchasingRepository(ref.watch(apiClientProvider)));
@@ -198,46 +199,30 @@ final requisitionDetailProvider = FutureProvider.autoDispose.family<RequisitionD
   (ref, id) => ref.watch(purchasingRepositoryProvider).getRequisition(id),
 );
 
-// ── Purchase returns pager ───────────────────────────────────────
+// ── Purchase agreements pager (round 4) ─────────────────────────
 
-class PurchaseReturnsPager extends StateNotifier<AsyncValue<PurchaseReturnPage>> {
+class AgreementsPager extends StateNotifier<AsyncValue<PurchaseAgreementPage>> {
   final PurchasingRepository _repo;
+  String _type;
   String _state;
   String _search;
   int _page = 1;
-  List<PurchaseReturnRow> _all = [];
+  List<PurchaseAgreementRow> _all = [];
 
-  PurchaseReturnsPager(this._repo, {String state = '', String search = ''})
-      : _state = state,
+  AgreementsPager(this._repo, {String type = '', String state = '', String search = ''})
+      : _type = type,
+        _state = state,
         _search = search,
         super(const AsyncValue.loading()) {
     _load();
   }
 
-  void search(String q) {
-    if (q == _search) return;
-    _search = q;
-    _page = 1;
-    _all = [];
-    state = const AsyncValue.loading();
-    _load();
-  }
+  void search(String q) { if (q == _search) return; _search = q; _reset(); }
+  void filterType(String t) { if (t == _type) return; _type = t; _reset(); }
+  void filterState(String s) { if (s == _state) return; _state = s; _reset(); }
+  void refresh() => _reset();
 
-  void filterState(String s) {
-    if (s == _state) return;
-    _state = s;
-    _page = 1;
-    _all = [];
-    state = const AsyncValue.loading();
-    _load();
-  }
-
-  void refresh() {
-    _page = 1;
-    _all = [];
-    state = const AsyncValue.loading();
-    _load();
-  }
+  void _reset() { _page = 1; _all = []; state = const AsyncValue.loading(); _load(); }
 
   void loadMore() {
     final current = state.valueOrNull;
@@ -248,16 +233,125 @@ class PurchaseReturnsPager extends StateNotifier<AsyncValue<PurchaseReturnPage>>
 
   Future<void> _load() async {
     try {
-      final result = await _repo.listPurchaseReturns(state: _state, search: _search, page: _page, limit: 40);
+      final result = await _repo.listAgreements(type: _type, state: _state, search: _search, page: _page, limit: 40);
       if (_page == 1) _all = [];
       _all = [..._all, ...result.data];
-      state = AsyncValue.data(PurchaseReturnPage(data: _all, total: result.total, page: _page, limit: result.limit));
+      state = AsyncValue.data(PurchaseAgreementPage(data: _all, total: result.total, page: _page, limit: result.limit));
     } catch (e, st) {
       state = AsyncValue.error(e, st);
     }
   }
 }
 
-final purchaseReturnsPagerProvider = StateNotifierProvider.autoDispose<PurchaseReturnsPager, AsyncValue<PurchaseReturnPage>>(
-  (ref) => PurchaseReturnsPager(ref.watch(purchasingRepositoryProvider)),
+final agreementsPagerProvider = StateNotifierProvider.autoDispose<AgreementsPager, AsyncValue<PurchaseAgreementPage>>(
+  (ref) => AgreementsPager(ref.watch(purchasingRepositoryProvider)),
+);
+
+final agreementDetailProvider = FutureProvider.autoDispose.family<PurchaseAgreementDetail, String>(
+  (ref, id) => ref.watch(purchasingRepositoryProvider).getAgreement(id),
+);
+
+// ── Purchase returns V2 pager (round 4 workflow) ────────────────
+
+class PurchaseReturnsV2Pager extends StateNotifier<AsyncValue<PurchaseReturnPageV2>> {
+  final PurchasingRepository _repo;
+  String _state;
+  String _search;
+  int _page = 1;
+  List<PurchaseReturnRowV2> _all = [];
+
+  PurchaseReturnsV2Pager(this._repo, {String state = '', String search = ''})
+      : _state = state,
+        _search = search,
+        super(const AsyncValue.loading()) {
+    _load();
+  }
+
+  void search(String q) { if (q == _search) return; _search = q; _reset(); }
+  void filterState(String s) { if (s == _state) return; _state = s; _reset(); }
+  void refresh() => _reset();
+
+  void _reset() { _page = 1; _all = []; state = const AsyncValue.loading(); _load(); }
+
+  void loadMore() {
+    final current = state.valueOrNull;
+    if (current == null || !current.hasMore) return;
+    _page++;
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final result = await _repo.listPurchaseReturnsV2(state: _state, search: _search, page: _page, limit: 40);
+      if (_page == 1) _all = [];
+      _all = [..._all, ...result.data];
+      state = AsyncValue.data(PurchaseReturnPageV2(data: _all, total: result.total, page: _page, limit: result.limit));
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
+}
+
+final purchaseReturnsV2PagerProvider = StateNotifierProvider.autoDispose<PurchaseReturnsV2Pager, AsyncValue<PurchaseReturnPageV2>>(
+  (ref) => PurchaseReturnsV2Pager(ref.watch(purchasingRepositoryProvider)),
+);
+
+final purchaseReturnDetailProvider = FutureProvider.autoDispose.family<PurchaseReturnDetailV2, String>(
+  (ref, id) => ref.watch(purchasingRepositoryProvider).getPurchaseReturn(id),
+);
+
+final purchaseReturnReasonsProvider = FutureProvider.autoDispose<List<PurchaseReturnReason>>(
+  (ref) => ref.watch(purchasingRepositoryProvider).listReturnReasons(),
+);
+
+// ── Vendor directory pager (round 4) ────────────────────────────
+
+class VendorDirectoryPager extends StateNotifier<AsyncValue<VendorDirectoryPage>> {
+  final PurchasingRepository _repo;
+  String _search;
+  int _page = 1;
+  List<VendorDirectoryRow> _all = [];
+
+  VendorDirectoryPager(this._repo, {String search = ''})
+      : _search = search,
+        super(const AsyncValue.loading()) {
+    _load();
+  }
+
+  void search(String q) { if (q == _search) return; _search = q; _reset(); }
+  void refresh() => _reset();
+
+  void _reset() { _page = 1; _all = []; state = const AsyncValue.loading(); _load(); }
+
+  void loadMore() {
+    final current = state.valueOrNull;
+    if (current == null || !current.hasMore) return;
+    _page++;
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final result = await _repo.listVendorDirectory(search: _search, page: _page, limit: 40);
+      if (_page == 1) _all = [];
+      _all = [..._all, ...result.data];
+      state = AsyncValue.data(VendorDirectoryPage(data: _all, total: result.total, page: _page, limit: result.limit));
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
+}
+
+final vendorDirectoryPagerProvider = StateNotifierProvider.autoDispose<VendorDirectoryPager, AsyncValue<VendorDirectoryPage>>(
+  (ref) => VendorDirectoryPager(ref.watch(purchasingRepositoryProvider)),
+);
+
+final vendorScorecardDetailProvider = FutureProvider.autoDispose.family<VendorScorecardDetail, String>(
+  (ref, id) => ref.watch(purchasingRepositoryProvider).getVendorScorecard(id),
+);
+
+// ── Purchasing reports (round 4) ────────────────────────────────
+
+final purchaseReportsDashboardProvider = FutureProvider.autoDispose.family<PurchaseReportDashboard, ({String? from, String? to})>(
+  (ref, q) => ref.watch(purchasingRepositoryProvider).purchaseReportsDashboard(from: q.from, to: q.to),
 );

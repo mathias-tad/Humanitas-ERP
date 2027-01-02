@@ -12,9 +12,12 @@ import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import {
   useLeadReport, useDealReport, useRepPerformance, useFunnelReport, useCustomerAnalysis,
+  useRevenueForecast, useRottingDeals, useCohortReport,
   usePipelines, formatMoney,
   type LeadReportData, type DealReportData, type RepPerformance, type FunnelData, type CustomerAnalysisData,
+  type RevenueForecastData, type RottingDeal, type CohortData,
 } from '@/hooks/useCrm';
+import { Input } from '@/components/ui/input';
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, XAxis, YAxis, CartesianGrid,
   Tooltip as RechartsTooltip, ResponsiveContainer, Cell, Legend,
@@ -27,7 +30,7 @@ const CHART_COLORS = [
 
 const ALL = '__all__';
 
-type ReportTab = 'leads' | 'deals' | 'performance' | 'funnel' | 'customers';
+type ReportTab = 'leads' | 'deals' | 'performance' | 'funnel' | 'customers' | 'forecast_matrix' | 'rotting' | 'cohort';
 type SortKey = keyof RepPerformance;
 
 interface ReportFilters {
@@ -52,17 +55,24 @@ export default function CrmReportsPage() {
   const leadFilters = { from: filters.from, to: filters.to };
   const dealFilters = { from: filters.from, to: filters.to, pipeline_id: filters.pipeline_id };
 
+  const [rottingDays, setRottingDays] = useState(14);
+  const [cohortGran, setCohortGran] = useState<'month' | 'quarter'>('month');
+
   const { data: leadReport, isLoading: leadLoading, error: leadError } = useLeadReport(leadFilters);
   const { data: dealReport, isLoading: dealLoading, error: dealError } = useDealReport(dealFilters);
   const { data: repPerformance, isLoading: repLoading, error: repError } = useRepPerformance(leadFilters);
   const { data: funnelData, isLoading: funnelLoading, error: funnelError } = useFunnelReport(leadFilters);
   const { data: customerData, isLoading: customerLoading, error: customerError } = useCustomerAnalysis(leadFilters);
+  const { data: forecastMatrix, isLoading: fmLoading, error: fmError } = useRevenueForecast(leadFilters);
+  const { data: rottingDeals, isLoading: rottingLoading, error: rottingError } = useRottingDeals(rottingDays);
+  const { data: cohortData, isLoading: cohortLoading, error: cohortError } = useCohortReport({ ...leadFilters, granularity: cohortGran });
 
   if (!hasPermission('view_crm_reports')) {
     return <p className="p-6 text-sm text-muted-foreground">You do not have permission to view CRM reports.</p>;
   }
 
-  const activeError = tab === 'leads' ? leadError : tab === 'deals' ? dealError : tab === 'performance' ? repError : tab === 'customers' ? customerError : funnelError;
+  const activeError = tab === 'leads' ? leadError : tab === 'deals' ? dealError : tab === 'performance' ? repError : tab === 'customers' ? customerError
+    : tab === 'forecast_matrix' ? fmError : tab === 'rotting' ? rottingError : tab === 'cohort' ? cohortError : funnelError;
 
   // Export data/columns per tab (for ReportExportMenu multi-format export per rule 22)
   const exportProps = useMemo(() => {
@@ -122,8 +132,42 @@ export default function CrmReportsPage() {
       ];
       return { data: customerData.top_customers, columns: cols, title: 'CRM Customer Analysis', filenamePrefix: 'crm_customer_analysis' };
     }
+    if (tab === 'forecast_matrix' && forecastMatrix) {
+      const rows = (['pipeline', 'best_case', 'committed', 'closed'] as const).map((k) => ({
+        bucket: k === 'best_case' ? 'Best Case' : k.charAt(0).toUpperCase() + k.slice(1),
+        total_deals: forecastMatrix[k].total_deals,
+        total_revenue: forecastMatrix[k].total_revenue,
+      }));
+      const cols: ReportExportColumn[] = [
+        { key: 'bucket', header: 'Bucket' },
+        { key: 'total_deals', header: 'Deals' },
+        { key: 'total_revenue', header: 'Revenue', accessor: (r) => formatMoney(r.total_revenue) },
+      ];
+      return { data: rows, columns: cols, title: 'CRM Revenue Forecast Matrix', filenamePrefix: 'crm_forecast_matrix' };
+    }
+    if (tab === 'rotting' && rottingDeals) {
+      const cols: ReportExportColumn[] = [
+        { key: 'code', header: 'Code' },
+        { key: 'name', header: 'Deal' },
+        { key: 'stage_name', header: 'Stage' },
+        { key: 'owner_name', header: 'Owner' },
+        { key: 'expected_revenue', header: 'Revenue', accessor: (r) => formatMoney(r.expected_revenue) },
+        { key: 'days_in_stage', header: 'Days in Stage' },
+      ];
+      return { data: rottingDeals, columns: cols, title: 'CRM Rotting Deals', filenamePrefix: 'crm_rotting_deals' };
+    }
+    if (tab === 'cohort' && cohortData) {
+      const cols: ReportExportColumn[] = [
+        { key: 'cohort', header: 'Cohort' },
+        { key: 'cohort_size', header: 'Cohort Size' },
+        { key: 'order_period', header: 'Order Period' },
+        { key: 'active_customers', header: 'Active Customers' },
+        { key: 'period_revenue', header: 'Revenue', accessor: (r) => formatMoney(r.period_revenue) },
+      ];
+      return { data: cohortData.cohorts, columns: cols, title: 'CRM Customer Cohort Analysis', filenamePrefix: 'crm_cohort' };
+    }
     return null;
-  }, [tab, leadReport, dealReport, repPerformance, funnelData, customerData]);
+  }, [tab, leadReport, dealReport, repPerformance, funnelData, customerData, forecastMatrix, rottingDeals, cohortData]);
 
   return (
     <div className="space-y-4 p-6">
@@ -142,6 +186,9 @@ export default function CrmReportsPage() {
           <TabsTrigger value="performance">Performance</TabsTrigger>
           <TabsTrigger value="funnel">Funnel</TabsTrigger>
           <TabsTrigger value="customers">Customers</TabsTrigger>
+          <TabsTrigger value="forecast_matrix">Forecast Matrix</TabsTrigger>
+          <TabsTrigger value="rotting">Rotting Deals</TabsTrigger>
+          <TabsTrigger value="cohort">Cohort</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -165,6 +212,22 @@ export default function CrmReportsPage() {
               {pipelines.filter((p) => p.is_active).map((p) => (
                 <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+        )}
+        {tab === 'rotting' && (
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground">Threshold (days)</span>
+            <Input type="number" min={1} className="w-20" value={rottingDays} aria-label="Days threshold"
+              onChange={(e) => setRottingDays(Math.max(1, parseInt(e.target.value) || 14))} />
+          </div>
+        )}
+        {tab === 'cohort' && (
+          <Select value={cohortGran} onValueChange={(v) => setCohortGran(v as 'month' | 'quarter')}>
+            <SelectTrigger className="w-36" aria-label="Granularity"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="month">Monthly</SelectItem>
+              <SelectItem value="quarter">Quarterly</SelectItem>
             </SelectContent>
           </Select>
         )}
@@ -208,6 +271,21 @@ export default function CrmReportsPage() {
       {/* Tab: Customers */}
       {tab === 'customers' && (
         <CustomersTab data={customerData ?? null} loading={customerLoading} />
+      )}
+
+      {/* Tab: Forecast Matrix */}
+      {tab === 'forecast_matrix' && (
+        <ForecastMatrixTab data={forecastMatrix ?? null} loading={fmLoading} />
+      )}
+
+      {/* Tab: Rotting Deals */}
+      {tab === 'rotting' && (
+        <RottingDealsTab data={rottingDeals ?? null} loading={rottingLoading} />
+      )}
+
+      {/* Tab: Cohort */}
+      {tab === 'cohort' && (
+        <CohortTab data={cohortData ?? null} loading={cohortLoading} />
       )}
     </div>
   );
@@ -693,6 +771,186 @@ function CustomersTab({ data, loading }: { data: CustomerAnalysisData | null; lo
                 {data.top_customers.length === 0 && (
                   <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">No customers found.</TableCell></TableRow>
                 )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// -- Tab: Forecast Matrix -----------------------------------------------------
+
+const BUCKET_LABELS: Record<string, string> = {
+  pipeline: 'Pipeline (0-30%)',
+  best_case: 'Best Case (31-60%)',
+  committed: 'Committed (61-90%)',
+  closed: 'Closed (91-100%)',
+};
+
+function ForecastMatrixTab({ data, loading }: { data: RevenueForecastData | null; loading: boolean }) {
+  if (loading) return <TabSkeleton />;
+  if (!data) return <EmptyState message="No forecast data available." />;
+
+  const buckets = (['pipeline', 'best_case', 'committed', 'closed'] as const).map((k) => ({
+    name: BUCKET_LABELS[k],
+    ...data[k],
+  }));
+  const totalRevenue = buckets.reduce((s, b) => s + b.total_revenue, 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {buckets.map((b) => (
+          <KpiTile key={b.name} label={b.name} value={`${formatMoney(b.total_revenue)} (${b.total_deals})`} />
+        ))}
+        <KpiTile label="Won share (12 months)" value={`${data.historical_accuracy}%`} />
+      </div>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-semibold">Revenue by Probability Bucket</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={buckets} barSize={48}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
+                <YAxis tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" />
+                <RechartsTooltip formatter={(v) => formatMoney(Number(v))} />
+                <Bar dataKey="total_revenue" name="Revenue" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">Total Pipeline Value</CardTitle></CardHeader>
+        <CardContent>
+          <div className="text-2xl font-bold tabular-nums">{formatMoney(totalRevenue)}</div>
+          <div className="mt-1 text-xs text-muted-foreground">Won share of the last 12 months' deals (won ÷ won + still open): {data.historical_accuracy}%</div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// -- Tab: Rotting Deals -------------------------------------------------------
+
+function RottingDealsTab({ data, loading }: { data: RottingDeal[] | null; loading: boolean }) {
+  if (loading) return <TabSkeleton />;
+  if (!data || data.length === 0) return <EmptyState message="No rotting deals found. All deals are progressing on time." />;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <KpiTile label="Rotting Deals" value={String(data.length)} tone="negative" />
+        <KpiTile label="Total At-Risk Revenue" value={formatMoney(data.reduce((s, d) => s + d.expected_revenue, 0))} tone="negative" />
+        <KpiTile label="Avg Days Stuck" value={`${Math.round(data.reduce((s, d) => s + d.days_in_stage, 0) / data.length)}d`} />
+      </div>
+
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-sm font-semibold">Stuck Deals</CardTitle></CardHeader>
+        <CardContent className="p-0">
+          <div className="rounded-lg border overflow-x-auto">
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead>Code</TableHead>
+                  <TableHead>Deal</TableHead>
+                  <TableHead>Stage</TableHead>
+                  <TableHead>Owner</TableHead>
+                  <TableHead className="text-right">Revenue</TableHead>
+                  <TableHead className="text-right">Days Stuck</TableHead>
+                  <TableHead className="text-right">Last Activity</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.map((d) => (
+                  <TableRow key={d.id} className="erp-table-row">
+                    <TableCell className="font-mono text-xs">{d.code}</TableCell>
+                    <TableCell className="font-medium">{d.name}</TableCell>
+                    <TableCell>{d.stage_name}</TableCell>
+                    <TableCell>{d.owner_name ?? 'Unassigned'}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatMoney(d.expected_revenue)}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      <Badge variant="destructive">{d.days_in_stage}d</Badge>
+                    </TableCell>
+                    <TableCell className="text-right text-xs">{d.last_activity_at ? String(d.last_activity_at).slice(0, 10) : '—'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// -- Tab: Cohort --------------------------------------------------------------
+
+function CohortTab({ data, loading }: { data: CohortData | null; loading: boolean }) {
+  const cohortMap = useMemo(() => {
+    if (!data) return new Map<string, { size: number; periods: Map<string, { active: number; revenue: number }> }>();
+    const m = new Map<string, { size: number; periods: Map<string, { active: number; revenue: number }> }>();
+    for (const r of data.cohorts) {
+      if (!m.has(r.cohort)) m.set(r.cohort, { size: r.cohort_size, periods: new Map() });
+      if (r.order_period) m.get(r.cohort)!.periods.set(r.order_period, { active: r.active_customers, revenue: r.period_revenue });
+    }
+    return m;
+  }, [data]);
+
+  const allPeriods = useMemo(() => {
+    const s = new Set<string>();
+    for (const v of cohortMap.values()) for (const p of v.periods.keys()) s.add(p);
+    return [...s].sort();
+  }, [cohortMap]);
+
+  if (loading) return <TabSkeleton />;
+  if (!data || data.cohorts.length === 0) return <EmptyState message="No cohort data available." />;
+
+  const cohortKeys = [...cohortMap.keys()].sort();
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-semibold">Customer Cohort Retention ({data.granularity === 'quarter' ? 'Quarterly' : 'Monthly'})</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="erp-table-header">
+                <TableRow>
+                  <TableHead className="sticky left-0 bg-card z-10">Cohort</TableHead>
+                  <TableHead className="text-right">Size</TableHead>
+                  {allPeriods.map((p) => <TableHead key={p} className="text-right text-xs">{p}</TableHead>)}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {cohortKeys.map((ck) => {
+                  const c = cohortMap.get(ck)!;
+                  return (
+                    <TableRow key={ck} className="erp-table-row">
+                      <TableCell className="sticky left-0 bg-card z-10 font-medium">{ck}</TableCell>
+                      <TableCell className="text-right tabular-nums">{c.size}</TableCell>
+                      {allPeriods.map((p) => {
+                        const cell = c.periods.get(p);
+                        if (!cell) return <TableCell key={p} className="text-right text-muted-foreground">—</TableCell>;
+                        const pct = c.size > 0 ? Math.round((cell.active / c.size) * 100) : 0;
+                        return (
+                          <TableCell key={p} className="text-right tabular-nums text-xs" title={formatMoney(cell.revenue)}>
+                            {cell.active} <span className="text-muted-foreground">({pct}%)</span>
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>

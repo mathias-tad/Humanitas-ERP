@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import type { Queryable } from '../../common/records/record-scope';
-import type { HookConnection } from '../../common/modules/module-hooks.service';
+import type { HookConnection, HookEvents } from '../../common/modules/module-hooks.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import { PurchaseOrdersService } from '../purchasing/purchasing.service';
 import { VendorBillsService } from '../invoicing/vendor-bills.service';
@@ -103,6 +103,43 @@ export class PurchaseInvoicingService {
     );
     if (!posted.length) return null;
     return `This order is billed (${posted.map((b) => b.name).join(', ')}); cancel or reset its bills before cancelling the order`;
+  }
+
+  /**
+   * A purchase return was completed: draft a vendor credit note from the order's latest posted bill,
+   * through Invoicing (its numbering, taxes and the link to the bill), with the quantities sent back
+   * at the bill's prices. Stored on the return; without a posted bill there is nothing to credit yet
+   * (the order's received quantity already went down, so its next bill is smaller).
+   */
+  async onReturnCompleted(p: HookEvents['purchase.return.completed']): Promise<void> {
+    const { ctx, conn, ret } = p;
+    if (!ret.order_id) return;
+    const [bill] = await conn.query(
+      `SELECT id FROM vendor_bills WHERE source_model = $1 AND source_id = $2 AND document_type = 'BILL' AND state = 'posted'
+        ORDER BY bill_date DESC, created_at DESC LIMIT 1`,
+      [PURCHASE_ORDER_SOURCE, ret.order_id],
+    );
+    if (!bill) return;
+    const billLines: Row[] = await conn.query(
+      `SELECT product_id, name, uom_id, quantity, unit_price, discount_percent, tax_code, source_line_id
+         FROM vendor_bill_lines WHERE bill_id = $1 AND display_type IS NULL ORDER BY sequence, created_at`,
+      [bill.id],
+    );
+    const wanted = new Map<string, number>();
+    for (const l of p.lines) if (l.product_id && l.quantity > 0) wanted.set(l.product_id, (wanted.get(l.product_id) ?? 0) + l.quantity);
+    const lines: Row[] = [];
+    for (const bl of billLines) {
+      const left = wanted.get(String(bl.product_id)) ?? 0;
+      if (left <= 0) continue;
+      const qty = Math.min(left, Number(bl.quantity));
+      wanted.set(String(bl.product_id), left - qty);
+      lines.push({ product_id: bl.product_id, name: bl.name, uom_id: bl.uom_id ?? undefined, quantity: qty, unit_price: Number(bl.unit_price),
+        discount_percent: Number(bl.discount_percent ?? 0), tax_code: bl.tax_code ?? undefined, source_line_id: bl.source_line_id ?? undefined });
+    }
+    if (!lines.length) return;
+    const note = (await this.bills.creditNote(ctx, bill.id, { reason: `Return ${ret.name}${ret.reason ? `: ${ret.reason}` : ''}` })) as Row;
+    await this.bills.update(ctx, note.id, { lines } as never);
+    await conn.query(`UPDATE purchase_returns SET credit_note_id = $2 WHERE id = $1`, [ret.id, note.id]);
   }
 
   async onCancelled(ctx: CatalogContext, conn: HookConnection, orderId: string): Promise<void> {

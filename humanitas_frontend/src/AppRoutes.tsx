@@ -214,7 +214,14 @@ const LandedCostsPage = lazy(() => import("./pages/purchasing/LandedCostsPage"))
 const LandedCostPage = lazy(() => import("./pages/purchasing/LandedCostPage"));
 const PurchaseRequisitionsPage = lazy(() => import("./pages/purchasing/PurchaseRequisitionsPage"));
 const PurchaseRequisitionPage = lazy(() => import("./pages/purchasing/PurchaseRequisitionPage"));
-const PurchaseReturnsPage = lazy(() => import("./pages/inventory/PurchaseReturnsPage"));
+const PurchaseAgreementsPage = lazy(() => import("./pages/purchasing/PurchaseAgreementsPage"));
+const PurchaseAgreementPage = lazy(() => import("./pages/purchasing/PurchaseAgreementPage"));
+const VendorDirectoryPage = lazy(() => import("./pages/purchasing/VendorDirectoryPage"));
+const VendorScorecardPage = lazy(() => import("./pages/purchasing/VendorScorecardPage"));
+const PurchasingReportsPage = lazy(() => import("./pages/purchasing/PurchasingReportsPage"));
+const PurchaseReturnsPage = lazy(() => import("./pages/purchasing/PurchaseReturnsPage"));
+const ReturnTransfersPage = lazy(() => import("./pages/inventory/PurchaseReturnsPage"));
+const PurchaseReturnPage = lazy(() => import("./pages/purchasing/PurchaseReturnPage"));
 const InvoicesPage = lazy(() => import("./pages/invoicing/InvoicesPage"));
 const InvoicePage = lazy(() => import("./pages/invoicing/InvoicePage"));
 const AccountingSettingsPage = lazy(() => import("./pages/accounting/AccountingSettingsPage"));
@@ -898,7 +905,16 @@ function AppRoutes() {
         <Route path="/purchasing/requisitions" element={<PermissionRoute module="purchasing" permission="view_purchase_requisitions"><PurchaseRequisitionsPage /></PermissionRoute>} />
         <Route path="/purchasing/requisitions/new" element={<PermissionRoute module="purchasing" permission="create_purchase_requisitions"><PurchaseRequisitionPage /></PermissionRoute>} />
         <Route path="/purchasing/requisitions/:id" element={<PermissionRoute module="purchasing" permission="view_purchase_requisitions"><PurchaseRequisitionPage /></PermissionRoute>} />
+        <Route path="/purchasing/agreements" element={<PermissionRoute module="purchasing" permission="view_purchase_agreements"><PurchaseAgreementsPage /></PermissionRoute>} />
+        <Route path="/purchasing/agreements/new" element={<PermissionRoute module="purchasing" permission="create_purchase_agreements"><PurchaseAgreementPage /></PermissionRoute>} />
+        <Route path="/purchasing/agreements/:id" element={<PermissionRoute module="purchasing" permission="view_purchase_agreements"><PurchaseAgreementPage /></PermissionRoute>} />
+        <Route path="/purchasing/vendors" element={<PermissionRoute module="purchasing" permission="view_vendor_scorecards"><VendorDirectoryPage /></PermissionRoute>} />
+        <Route path="/purchasing/vendors/:id" element={<PermissionRoute module="purchasing" permission="view_vendor_scorecards"><VendorScorecardPage /></PermissionRoute>} />
+        <Route path="/purchasing/reports" element={<PermissionRoute module="purchasing" permission="view_purchase_reports"><PurchasingReportsPage /></PermissionRoute>} />
         <Route path="/purchasing/returns" element={<PermissionRoute module="purchasing" permission="view_purchase_returns"><PurchaseReturnsPage /></PermissionRoute>} />
+        <Route path="/purchasing/return-transfers" element={<PermissionRoute module="purchasing" permission="view_purchase_returns"><ReturnTransfersPage /></PermissionRoute>} />
+        <Route path="/purchasing/returns/new" element={<PermissionRoute module="purchasing" permission="create_purchase_returns"><PurchaseReturnPage /></PermissionRoute>} />
+        <Route path="/purchasing/returns/:id" element={<PermissionRoute module="purchasing" permission="view_purchase_returns"><PurchaseReturnPage /></PermissionRoute>} />
         <Route path="/purchasing/vendor-prices" element={<PermissionRoute module="purchasing" permission="view_vendor_prices"><VendorPricesPage /></PermissionRoute>} />
         <Route path="/purchasing/settings" element={<PermissionRoute module="purchasing" permission="view_purchase_settings"><PurchaseSettingsPage /></PermissionRoute>} />
         <Route path="/purchasing/*" element={<ComingSoonModulePage moduleKey="purchasing" />} />

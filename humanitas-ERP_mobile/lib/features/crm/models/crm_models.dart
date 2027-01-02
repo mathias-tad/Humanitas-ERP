@@ -1620,3 +1620,85 @@ class HealthScore {
     calculatedAt: _date(j['calculated_at']),
   );
 }
+
+/// Text for a required field: empty when missing.
+String _text(dynamic v) => _str(v) ?? '';
+
+// ── Revenue Forecast Matrix (CRM 7) ─────────────────────────────────────
+class ForecastBucket {
+  final int totalDeals;
+  final double totalRevenue;
+  const ForecastBucket({required this.totalDeals, required this.totalRevenue});
+  factory ForecastBucket.fromJson(Map<String, dynamic> j) => ForecastBucket(
+    totalDeals: (j['total_deals'] as num?)?.toInt() ?? 0,
+    totalRevenue: (j['total_revenue'] as num?)?.toDouble() ?? 0,
+  );
+}
+
+class RevenueForecastData {
+  final ForecastBucket pipeline;
+  final ForecastBucket bestCase;
+  final ForecastBucket committed;
+  final ForecastBucket closed;
+  final int historicalAccuracy;
+  const RevenueForecastData({required this.pipeline, required this.bestCase, required this.committed, required this.closed, required this.historicalAccuracy});
+  factory RevenueForecastData.fromJson(Map<String, dynamic> j) => RevenueForecastData(
+    pipeline: ForecastBucket.fromJson((j['pipeline'] as Map<String, dynamic>?) ?? {}),
+    bestCase: ForecastBucket.fromJson((j['best_case'] as Map<String, dynamic>?) ?? {}),
+    committed: ForecastBucket.fromJson((j['committed'] as Map<String, dynamic>?) ?? {}),
+    closed: ForecastBucket.fromJson((j['closed'] as Map<String, dynamic>?) ?? {}),
+    historicalAccuracy: (j['historical_accuracy'] as num?)?.toInt() ?? 0,
+  );
+}
+
+// ── Rotting Deals (CRM 7) ───────────────────────────────────────────────
+class RottingDeal {
+  final String id;
+  final String code;
+  final String name;
+  final String stageName;
+  final String? ownerName;
+  final double expectedRevenue;
+  final String currency;
+  final int daysInStage;
+  final DateTime? lastActivityAt;
+  const RottingDeal({required this.id, required this.code, required this.name, required this.stageName, this.ownerName, required this.expectedRevenue, required this.currency, required this.daysInStage, this.lastActivityAt});
+  factory RottingDeal.fromJson(Map<String, dynamic> j) => RottingDeal(
+    id: _text(j['id']),
+    code: _text(j['code']),
+    name: _text(j['name']),
+    stageName: _text(j['stage_name']),
+    ownerName: j['owner_name'] as String?,
+    expectedRevenue: (j['expected_revenue'] as num?)?.toDouble() ?? 0,
+    currency: _text(j['currency']),
+    daysInStage: (j['days_in_stage'] as num?)?.toInt() ?? 0,
+    lastActivityAt: j['last_activity_at'] != null ? DateTime.tryParse(j['last_activity_at'].toString()) : null,
+  );
+}
+
+// ── Cohort Report (CRM 7) ───────────────────────────────────────────────
+class CohortRow {
+  final String cohort;
+  final int cohortSize;
+  final String? orderPeriod;
+  final int activeCustomers;
+  final double periodRevenue;
+  const CohortRow({required this.cohort, required this.cohortSize, this.orderPeriod, required this.activeCustomers, required this.periodRevenue});
+  factory CohortRow.fromJson(Map<String, dynamic> j) => CohortRow(
+    cohort: _text(j['cohort']),
+    cohortSize: (j['cohort_size'] as num?)?.toInt() ?? 0,
+    orderPeriod: j['order_period'] as String?,
+    activeCustomers: (j['active_customers'] as num?)?.toInt() ?? 0,
+    periodRevenue: (j['period_revenue'] as num?)?.toDouble() ?? 0,
+  );
+}
+
+class CohortData {
+  final String granularity;
+  final List<CohortRow> cohorts;
+  const CohortData({required this.granularity, required this.cohorts});
+  factory CohortData.fromJson(Map<String, dynamic> j) => CohortData(
+    granularity: _text(j['granularity']),
+    cohorts: (j['cohorts'] is List ? (j['cohorts'] as List).whereType<Map<String, dynamic>>() : const <Map<String, dynamic>>[]).map(CohortRow.fromJson).toList(),
+  );
+}

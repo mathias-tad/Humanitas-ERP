@@ -58,10 +58,38 @@ export const VENDOR_NOTE_PERMISSIONS = {
   create_credit: 'create_vendor_credit_notes',
 } as const;
 
-/** Purchase returns (return_out transfers). */
+/** Purchase agreements (blanket orders and calls for tender). */
+export const AGREEMENT_PERMISSIONS = {
+  view: 'view_purchase_agreements',
+  create: 'create_purchase_agreements',
+  edit: 'edit_purchase_agreements',
+  delete: 'delete_purchase_agreements',
+  confirm: 'confirm_purchase_agreements',
+  cancel: 'cancel_purchase_agreements',
+  export: 'export_purchase_agreements',
+} as const;
+
+/** Vendor scorecards and directory. */
+export const VENDOR_SCORECARD_PERMISSIONS = {
+  view: 'view_vendor_scorecards',
+  calculate: 'calculate_vendor_scorecards',
+  export: 'export_vendor_scorecards',
+} as const;
+
+/** Purchasing reports. */
+export const PURCHASE_REPORTS_PERMISSIONS = {
+  view: 'view_purchase_reports',
+  export: 'export_purchase_reports',
+} as const;
+
+/** Purchase returns (full workflow with reasons, inspection, and credit note). */
 export const PURCHASE_RETURN_PERMISSIONS = {
   view: 'view_purchase_returns',
   create: 'create_purchase_returns',
+  edit: 'edit_purchase_returns',
+  delete: 'delete_purchase_returns',
+  approve: 'approve_purchase_returns',
+  inspect: 'inspect_purchase_returns',
   export: 'export_purchase_returns',
 } as const;
 
@@ -75,6 +103,9 @@ export const ALL_PURCHASE_PERMISSIONS: string[] = [
   ...values(REQUISITION_PERMISSIONS),
   ...values(LANDED_COST_PERMISSIONS),
   ...values(VENDOR_NOTE_PERMISSIONS),
+  ...values(AGREEMENT_PERMISSIONS),
+  ...values(VENDOR_SCORECARD_PERMISSIONS),
+  ...values(PURCHASE_REPORTS_PERMISSIONS),
   ...values(PURCHASE_RETURN_PERMISSIONS),
 ];
 
@@ -84,6 +115,8 @@ export const PURCHASE_ADMIN_ONLY_PERMISSIONS: string[] = [
   PURCHASE_SETTINGS_PERMISSIONS.edit,
   REQUISITION_PERMISSIONS.delete,
   LANDED_COST_PERMISSIONS.delete,
+  AGREEMENT_PERMISSIONS.delete,
+  PURCHASE_RETURN_PERMISSIONS.delete,
 ];
 
 /** Purchasing managers: everything except the admin-only list. */
@@ -104,5 +137,12 @@ export const PURCHASE_EMPLOYEE_PERMISSIONS: string[] = [
   REQUISITION_PERMISSIONS.edit,
   REQUISITION_PERMISSIONS.export,
   LANDED_COST_PERMISSIONS.view,
+  AGREEMENT_PERMISSIONS.view,
+  AGREEMENT_PERMISSIONS.export,
+  VENDOR_SCORECARD_PERMISSIONS.view,
+  PURCHASE_REPORTS_PERMISSIONS.view,
   PURCHASE_RETURN_PERMISSIONS.view,
+  PURCHASE_RETURN_PERMISSIONS.create,
+  PURCHASE_RETURN_PERMISSIONS.edit,
+  PURCHASE_RETURN_PERMISSIONS.export,
 ];

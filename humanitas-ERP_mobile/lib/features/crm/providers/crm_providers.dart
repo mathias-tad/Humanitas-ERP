@@ -73,6 +73,12 @@ final teamPerformanceProvider = FutureProvider.autoDispose<TeamPerformanceData>(
 
 final customerActivityProvider = FutureProvider.autoDispose<CustomerActivityData>((ref) => ref.watch(crmRepositoryProvider).customerActivity());
 
+final revenueForecastProvider = FutureProvider.autoDispose<RevenueForecastData>((ref) => ref.watch(crmRepositoryProvider).revenueForecast());
+
+final rottingDealsProvider = FutureProvider.autoDispose.family<List<RottingDeal>, int>((ref, days) => ref.watch(crmRepositoryProvider).rottingDeals(daysThreshold: days));
+
+final cohortReportProvider = FutureProvider.autoDispose.family<CohortData, String>((ref, granularity) => ref.watch(crmRepositoryProvider).cohortReport(granularity: granularity));
+
 final activitySummaryProvider = FutureProvider.autoDispose<ActivitySummary>((ref) => ref.watch(crmRepositoryProvider).activitySummary());
 
 final pipelinesProvider = FutureProvider.autoDispose<List<Pipeline>>((ref) => ref.watch(crmRepositoryProvider).pipelines());

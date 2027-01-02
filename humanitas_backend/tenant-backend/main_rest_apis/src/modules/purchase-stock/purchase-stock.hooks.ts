@@ -12,6 +12,7 @@ export function registerPurchaseStockHooks(
   hooks.onVeto('purchase.cancel', 'purchase_stock', ({ conn, orderId }) => bridge.cancelRefusal(conn, orderId));
   hooks.on('purchase.cancelled', 'purchase_stock', ({ ctx, conn, orderId }) => bridge.onCancelled(ctx, conn, orderId));
   hooks.on('inventory.transfer.done', 'purchase_stock', ({ ctx, conn, transferId }) => bridge.onTransferDone(ctx, conn, transferId));
+  hooks.on('purchase.return.send', 'purchase_stock', (p) => bridge.onReturnSend(p));
 
   hooks.on('sale.mto_line', 'purchase_mto', (p) => mto.onMtoLine(p));
   hooks.on('sale.cancelled', 'purchase_mto', (p) => mto.onSaleCancelled(p));

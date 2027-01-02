@@ -90,6 +90,62 @@ describe('CrmCustomersService — discount approval lifecycle', () => {
     expect(updateCall!.params[0]).toBe(85000);
   });
 
+  it('applyApprovedDiscount writes discount_percent onto quotation lines', async () => {
+    const ORDER_ID = 'aaaaaaaa-0000-0000-0000-000000000f01';
+    const oppWithOrder: Route = [
+      /FROM crm_opportunities o WHERE o.id/,
+      () => [{ id: OPP, code: 'OPP-001', name: 'Big deal', expected_revenue: '100000.00', sale_order_id: ORDER_ID, company_id: COMPANY_ID, is_active: true }],
+    ];
+    const approvalRoute: Route = [
+      /FROM approval_requests WHERE entity_type = 'crm_opportunity'/,
+      () => [{ id: 'a2', status: 'approved', title: '10% discount on Big deal' }],
+    ];
+    const orderRoute: Route = [/FROM sales_orders WHERE id/, () => [{ id: ORDER_ID, state: 'draft' }]];
+    const lineUpdateRoute: Route = [/UPDATE sales_order_lines SET discount_percent/, () => [{ n: 3 }]];
+    const staleRoute: Route = [/UPDATE sales_orders SET totals_stale/, () => []];
+    const updateRoute: Route = [/UPDATE crm_opportunities SET expected_revenue/, () => []];
+
+    const conn = fakeConn([resolveScope, oppWithOrder, approvalRoute, updateRoute, orderRoute, lineUpdateRoute, staleRoute]);
+    const svc = makeService(conn);
+
+    const result = await svc.applyApprovedDiscount(ctx, OPP);
+    expect(result.ok).toBe(true);
+    expect(result.discount_percent).toBe(10);
+    expect(result.lines_updated).toBe(3);
+
+    const lineUpdate = conn.calls.find((c) => /UPDATE sales_order_lines SET discount_percent/.test(c.sql));
+    expect(lineUpdate).toBeDefined();
+    expect(lineUpdate!.params[0]).toBe(10);
+    expect(lineUpdate!.params[1]).toBe(ORDER_ID);
+
+    const staleUpdate = conn.calls.find((c) => /UPDATE sales_orders SET totals_stale/.test(c.sql));
+    expect(staleUpdate).toBeDefined();
+  });
+
+  it('applyApprovedDiscount skips lines on a confirmed order', async () => {
+    const ORDER_ID = 'aaaaaaaa-0000-0000-0000-000000000f02';
+    const oppWithConfirmed: Route = [
+      /FROM crm_opportunities o WHERE o.id/,
+      () => [{ id: OPP, expected_revenue: '50000.00', sale_order_id: ORDER_ID, company_id: COMPANY_ID, is_active: true }],
+    ];
+    const approvalRoute: Route = [
+      /FROM approval_requests WHERE entity_type = 'crm_opportunity'/,
+      () => [{ id: 'a3', status: 'approved', title: '20% discount on Deal' }],
+    ];
+    const orderRoute: Route = [/FROM sales_orders WHERE id/, () => [{ id: ORDER_ID, state: 'sale' }]];
+    const updateRoute: Route = [/UPDATE crm_opportunities SET expected_revenue/, () => []];
+
+    const conn = fakeConn([resolveScope, oppWithConfirmed, approvalRoute, updateRoute, orderRoute]);
+    const svc = makeService(conn);
+
+    const result = await svc.applyApprovedDiscount(ctx, OPP);
+    expect(result.ok).toBe(true);
+    expect(result.lines_updated).toBe(0);
+
+    const lineUpdate = conn.calls.find((c) => /UPDATE sales_order_lines/.test(c.sql));
+    expect(lineUpdate).toBeUndefined();
+  });
+
   it('applyApprovedDiscount throws when status is rejected', async () => {
     const approvalRoute: Route = [
       /FROM approval_requests WHERE entity_type = 'crm_opportunity'/,

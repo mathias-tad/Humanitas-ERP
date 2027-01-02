@@ -9,6 +9,7 @@ import '../providers/crm_providers.dart';
 import '../widgets/crm_common.dart';
 import 'complaints_screen.dart';
 import 'crm_dashboard_screen.dart';
+import 'crm_reports_screen.dart';
 import 'customers_screen.dart';
 import 'deal_detail_screen.dart';
 import 'feedback_screen.dart';
@@ -110,6 +111,14 @@ class CrmScreen extends ConsumerWidget {
                 icon: const Icon(Icons.bar_chart),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const CrmDashboardScreen()),
+                ),
+              ),
+            if (auth.hasPermission(CrmPerm.viewReports))
+              IconButton(
+                tooltip: 'Reports',
+                icon: const Icon(Icons.analytics_outlined),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const CrmReportsScreen()),
                 ),
               ),
           ],

@@ -7,10 +7,12 @@ import 'core/services/call_push.dart';
 import 'core/theme/app_theme.dart';
 import 'features/inventory/widgets/sales_line_stock_sheet.dart';
 import 'features/messaging/calls/call_layer.dart';
+import 'features/voip/widgets/phone_action_slot.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   registerInventorySlots();
+  registerVoipSlots();
   // Calls ring through push while the app is closed (needs the Firebase config files).
   try {
     FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);

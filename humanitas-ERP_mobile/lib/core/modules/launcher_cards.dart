@@ -54,7 +54,10 @@ import '../../features/profile/screens/system_settings_screen.dart';
 import '../../features/purchasing/screens/landed_costs_screen.dart';
 import '../../features/purchasing/screens/purchase_orders_screen.dart';
 import '../../features/purchasing/screens/purchase_requisitions_screen.dart';
+import '../../features/purchasing/screens/purchase_agreements_screen.dart';
 import '../../features/purchasing/screens/purchase_returns_screen.dart';
+import '../../features/purchasing/screens/purchasing_reports_screen.dart';
+import '../../features/purchasing/screens/vendor_directory_screen.dart';
 import '../../features/purchasing/screens/vendor_prices_screen.dart';
 import '../../features/sales/screens/returns_screen.dart';
 import '../../features/sales/screens/sales_orders_screen.dart';
@@ -334,11 +337,32 @@ final List<LauncherModuleSpec> launcherModuleSpecs = [
         builder: (_) => const PurchaseRequisitionsScreen(),
       ),
       LauncherQuickLink(
+        id: 'purchase-agreements',
+        title: 'Agreements',
+        permissions: const ['view_purchase_agreements'],
+        keywords: 'blanket order call tender contract',
+        builder: (_) => const PurchaseAgreementsScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'vendor-directory',
+        title: 'Vendor Directory',
+        permissions: const ['view_vendor_scorecards'],
+        keywords: 'vendor scorecard rating performance',
+        builder: (_) => const VendorDirectoryScreen(),
+      ),
+      LauncherQuickLink(
         id: 'purchase-returns',
         title: 'Purchase Returns',
         permissions: const ['view_purchase_returns'],
         keywords: 'vendor return defective goods',
         builder: (_) => const PurchaseReturnsScreen(),
+      ),
+      LauncherQuickLink(
+        id: 'purchasing-reports',
+        title: 'Reports',
+        permissions: const ['view_purchase_reports'],
+        keywords: 'purchasing report analytics spend',
+        builder: (_) => const PurchasingReportsScreen(),
       ),
     ],
   ),

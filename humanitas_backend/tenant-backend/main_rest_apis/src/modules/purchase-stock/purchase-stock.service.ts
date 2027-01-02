@@ -3,7 +3,7 @@ import { DatabaseService } from '../database/database.service';
 import { ActivityTimelineService } from '../activity-timeline/activity-timeline.service';
 import type { CatalogContext } from '../../common/records/record-context';
 import type { Queryable } from '../../common/records/record-scope';
-import type { HookConnection } from '../../common/modules/module-hooks.service';
+import type { HookConnection, HookEvents } from '../../common/modules/module-hooks.service';
 import { TransfersService } from '../inventory/transfers.service';
 import { PurchaseOrdersService } from '../purchasing/purchasing.service';
 import { allocateReceived, isConfirmed, remainingReceipts } from '../purchasing/purchasing.rules';
@@ -111,6 +111,39 @@ export class PurchaseStockService {
     await this.note(ctx, order.id, `${opts.backorder ? 'Backorder receipt' : 'Receipt'} ${receipt.name} created for ${moves.length} product${moves.length === 1 ? '' : 's'}`,
       { transfer_id: receipt.id });
     return receipt;
+  }
+
+  /**
+   * A purchase return going back to the vendor: one return transfer (return_out) out of the order's
+   * warehouse, linked to the order like its receipts, so the order's received quantities go down
+   * when it is done. The transfer is stored on the return.
+   */
+  async onReturnSend(p: HookEvents['purchase.return.send']) {
+    const { ctx, conn, ret } = p;
+    const moves = p.lines.filter((l) => l.product_id && l.quantity > 0).map((l) => ({ product_id: l.product_id, quantity: l.quantity, move_type: 'return' }));
+    if (!moves.length) return;
+    const [order] = ret.order_id ? await conn.query(`SELECT id, name, warehouse_id, company_id, branch_id FROM purchase_orders WHERE id = $1`, [ret.order_id]) : [];
+    const wh = await this.warehouseFor(conn, order ?? { warehouse_id: null, company_id: ret.company_id, branch_id: ret.branch_id });
+    if (!wh) return;
+    const transfer = await this.transfers.create(ctx, {
+      transfer_type: 'return_out',
+      origin: order?.name ? `${ret.name} (${order.name})` : ret.name,
+      partner_contact_id: ret.vendor_id,
+      partner_name: ret.vendor_name,
+      from_warehouse_id: wh.id,
+      company_id: ret.company_id ?? undefined,
+      branch_id: ret.branch_id ?? undefined,
+      moves,
+    } as never) as Row;
+    if (order) {
+      await conn.query(
+        `INSERT INTO purchase_order_receipts (purchase_order_id, transfer_id, is_backorder, company_id, branch_id, created_by)
+         VALUES ($1, $2, false, $3, $4, $5)`,
+        [order.id, transfer.id, order.company_id ?? null, order.branch_id ?? null, ctx.user?.sub ?? null],
+      );
+      await this.note(ctx, order.id, `Return to vendor ${transfer.name} created for ${ret.name}`, { transfer_id: transfer.id });
+    }
+    await conn.query(`UPDATE purchase_returns SET transfer_id = $2 WHERE id = $1`, [ret.id, transfer.id]);
   }
 
   // ── Hooks ──────────────────────────────────────────────────────────────────────

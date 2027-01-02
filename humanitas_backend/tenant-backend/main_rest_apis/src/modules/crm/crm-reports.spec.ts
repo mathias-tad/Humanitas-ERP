@@ -70,6 +70,74 @@ describe('CrmReportsService', () => {
     });
   });
 
+  describe('revenueForecast', () => {
+    it('groups deals by probability bucket', async () => {
+      const conn = fakeConn([
+        [/CASE[\s\S]*pipeline/i, () => [
+          { category: 'pipeline', total_deals: 3, total_revenue: 50000 },
+          { category: 'committed', total_deals: 2, total_revenue: 80000 },
+        ]],
+        [/won_revenue/, () => [{ won_revenue: 60000, forecasted_revenue: 100000 }]],
+      ]);
+      const service = makeService(conn);
+      const result = await service.revenueForecast(ctx, {});
+      expect(result.pipeline.total_deals).toBe(3);
+      expect(result.committed.total_deals).toBe(2);
+      expect(result.best_case.total_deals).toBe(0);
+      expect(result.historical_accuracy).toBe(60);
+    });
+
+    it('returns 0 accuracy when no forecasted revenue', async () => {
+      const conn = fakeConn([
+        [/CASE[\s\S]*pipeline/i, () => []],
+        [/won_revenue/, () => [{ won_revenue: 0, forecasted_revenue: 0 }]],
+      ]);
+      const service = makeService(conn);
+      const result = await service.revenueForecast(ctx, {});
+      expect(result.historical_accuracy).toBe(0);
+    });
+  });
+
+  describe('rottingDeals', () => {
+    it('finds deals stuck past the threshold', async () => {
+      const conn = fakeConn([
+        [/stage_changed_at/, () => [
+          { id: 'deal-1', code: 'D001', name: 'Stuck deal', stage_name: 'Negotiation', owner_name: 'Abebe Kebede', expected_revenue: 25000, days_in_stage: 20, last_activity_at: null },
+        ]],
+      ]);
+      const service = makeService(conn);
+      const result = await service.rottingDeals(ctx, { days_threshold: 14 });
+      expect(result).toHaveLength(1);
+      expect(result[0].days_in_stage).toBe(20);
+      expect(result[0].code).toBe('D001');
+    });
+
+    it('defaults to 14 days when no threshold given', async () => {
+      const calls: unknown[][] = [];
+      const conn = fakeConn([
+        [/stage_changed_at/, (params) => { calls.push(params); return []; }],
+      ]);
+      const service = makeService(conn);
+      await service.rottingDeals(ctx, {});
+      expect(calls[0]?.[0]).toBe(14);
+    });
+  });
+
+  describe('cohortReport', () => {
+    it('returns cohort data with granularity', async () => {
+      const conn = fakeConn([
+        [/cohorts/, () => [
+          { cohort: '2026-01', cohort_size: 10, order_period: '2026-01', active_customers: 8, period_revenue: 50000 },
+          { cohort: '2026-01', cohort_size: 10, order_period: '2026-02', active_customers: 5, period_revenue: 30000 },
+        ]],
+      ]);
+      const service = makeService(conn);
+      const result = await service.cohortReport(ctx, { granularity: 'month' });
+      expect(result.granularity).toBe('month');
+      expect(result.cohorts).toHaveLength(2);
+    });
+  });
+
   describe('customerActivity', () => {
     it('returns activity breakdown, overdue count and top reps', async () => {
       const conn = fakeConn([

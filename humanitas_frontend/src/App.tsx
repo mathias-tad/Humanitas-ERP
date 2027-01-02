@@ -15,6 +15,7 @@ import "@/components/sales/registerSalesEntities";
 // Modules plug into the modules they build on (rule 30)
 import "@/components/inventory/registerInventorySlots";
 import "@/components/sale-stock/registerSaleStockSlots";
+import "@/components/purchasing/registerPurchasingEntities";
 import "@/components/purchase-stock/registerPurchaseStockSlots";
 import "@/components/purchase-invoicing/registerPurchaseInvoicingSlots";
 import "@/components/sale-invoicing/registerSaleInvoicingSlots";

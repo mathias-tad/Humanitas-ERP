@@ -103,6 +103,9 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<string, string> = {
   purchase_mto_needs_vendor:         'MTO Product Needs a Vendor',
   purchase_mto_rfq_created:          'RFQ Created from Sale',
   consignment_bill_created:          'Consignment Vendor Bill',
+  purchase_agreement_confirmed:      'Purchase Agreement Confirmed',
+  purchase_return_approved:          'Purchase Return Approved',
+  purchase_return_completed:         'Purchase Return Completed',
 };
 
 export const NOTIFICATION_CATEGORY_DESCRIPTIONS: Record<string, string> = {
@@ -183,6 +186,9 @@ export const NOTIFICATION_CATEGORY_DESCRIPTIONS: Record<string, string> = {
   purchase_mto_needs_vendor:         'A make-to-order sale line cannot be sourced because the product has no vendor price',
   purchase_mto_rfq_created:          'An RFQ was automatically created or extended for a make-to-order sale line',
   consignment_bill_created:          'A vendor bill was created for consumed consignment stock',
+  purchase_agreement_confirmed:      'When a purchase agreement (blanket order or call for tender) is confirmed',
+  purchase_return_approved:          'When a purchase return you created is approved',
+  purchase_return_completed:         'When a purchase return is completed and a credit note is created',
 };
 
 export const CATEGORY_GROUPS: Record<string, string[]> = {
@@ -221,6 +227,7 @@ export const CATEGORY_GROUPS: Record<string, string[]> = {
     'crm_deal_stage_changed', 'crm_deal_won',
     'crm_complaint_assigned', 'crm_complaint_resolved', 'crm_feedback_received', 'crm_sms_sent',
     'purchase_mto_needs_vendor', 'purchase_mto_rfq_created', 'consignment_bill_created',
+    'purchase_agreement_confirmed', 'purchase_return_approved', 'purchase_return_completed',
   ],
   'Admin & System': [
     'payroll_run_completed', 'device_offline_alert',
@@ -295,6 +302,9 @@ export const NOTIFICATION_CATEGORY_PERMISSION_MAP: Record<string, string | null>
   purchase_mto_needs_vendor:     'edit_vendor_prices',
   purchase_mto_rfq_created:      'view_purchase_orders',
   consignment_bill_created:      'view_vendor_bills',
+  purchase_agreement_confirmed:  'view_purchase_agreements',
+  purchase_return_approved:      'view_purchase_returns',
+  purchase_return_completed:     'view_purchase_returns',
 
   // Admin level
   payroll_run_completed:   'run_payroll',
@@ -367,6 +377,9 @@ export const NOTIFICATION_CATEGORY_MODULE_MAP: Record<string, string> = {
   purchase_mto_needs_vendor:     'purchasing',
   purchase_mto_rfq_created:      'purchasing',
   consignment_bill_created:      'purchasing',
+  purchase_agreement_confirmed:  'purchasing',
+  purchase_return_approved:      'purchasing',
+  purchase_return_completed:     'purchasing',
 };
 
 async function fetcher<T>(url: string): Promise<T> {

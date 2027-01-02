@@ -261,6 +261,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "To Receive", url: "/purchasing/to-receive", icon: Boxes },
         { title: "Purchase Requisitions", url: "/purchasing/requisitions", icon: ClipboardList, permissions: ["view_purchase_requisitions"] },
         { title: "Landed Costs", url: "/purchasing/landed-costs", icon: Layers, permissions: ["view_landed_costs"] },
+        { title: "Purchase Agreements", url: "/purchasing/agreements", icon: ScrollText, permissions: ["view_purchase_agreements"] },
         { title: "Purchase Returns", url: "/purchasing/returns", icon: Undo2, permissions: ["view_purchase_returns"] },
         { title: "Consignment To Bill", url: "/purchasing/consignment-to-bill", icon: Receipt, permissions: ["view_consignment_stock"], module: "inventory" },
         { title: "Vendor Bills", url: "/invoicing/bills", icon: Receipt, permissions: ["view_vendor_bills"] },
@@ -273,7 +274,14 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       title: "Products",
       items: [
         { title: "Vendor Prices", url: "/purchasing/vendor-prices", icon: Tag, permissions: ["view_vendor_prices"] },
+        { title: "Vendor Directory", url: "/purchasing/vendors", icon: Users, permissions: ["view_vendor_scorecards"] },
         { title: "Vendors", url: "/vendors", icon: Users, permissions: ["view_contacts"] },
+      ],
+    },
+    {
+      title: "Reporting",
+      items: [
+        { title: "Purchasing Reports", url: "/purchasing/reports", icon: BarChart3, permissions: ["view_purchase_reports"] },
       ],
     },
     {

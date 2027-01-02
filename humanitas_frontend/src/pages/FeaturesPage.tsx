@@ -230,14 +230,17 @@ export default function FeaturesPage() {
                 "Purchase requisition workflow with tiered managerial approval routing",
                 "Vendor credit and debit notes from a posted bill: a credit note settles what is open on the bill and is booked the other way round",
                 "Landed costs (freight, duty, insurance) spread over receipts by value, weight, volume or quantity",
+                "Purchase agreements: blanket orders (long-term vendor agreements drawn down via POs) and calls for tender, with agreed lines, auto-numbering and PO creation from the agreement",
+                "Full purchase return workflow: draft → approved → received → inspected → done, with seeded return reasons, per-line inspection (received/restock/scrap) and automatic vendor credit note creation",
+                "Vendor directory with performance scorecards: on-time delivery, price competitiveness, quality and responsiveness scores per vendor per period, with order and return history",
+                "Purchasing reports dashboard: KPI cards, top vendors/products by spend, monthly spending trend, requisition and agreement stats, with CSV export (orders, vendor summary, product summary)",
                 "Purchase returns list and a consignment To bill list on web and mobile",
                 "Alternative requests for quotation (web + mobile): ask other vendors for the same products in one click (priced from each vendor's price list), compare the offers side by side with the best price per product, missing products, the cheapest complete offer and the earliest delivery marked, then Choose one: it is confirmed and the other requests are cancelled with the reason",
                 "Automated Purchase Order (PO) dispatch with vendor contract pricing",
                 "Goods Received Notes (GRN) with barcode scanning and quality inspection notes",
                 "Vendor bills in Invoicing (web + mobile): bill reference, VAT or turnover tax per line, tax withheld, numbering, payments to vendors by transfer, cheque, CPO or mobile money, payable and overdue totals, CSV export",
                 "3-way match: bills made from purchase orders are checked against the order price and the received quantity; differences are accepted explicitly and listed on the bill",
-                "Coming next: import purchases from foreign vendors (proforma, forex and LC, shipments via Djibouti to the dry port, customs duties, landed cost per item)",
-                "Vendor rating scorecards tracking on-time delivery and quality metrics"
+                "Coming next: import purchases from foreign vendors (proforma, forex and LC, shipments via Djibouti to the dry port, customs duties, landed cost per item)"
             ]
         },
         {
@@ -267,7 +270,7 @@ export default function FeaturesPage() {
                 "CRM teams with members and leader, territories assigned to teams, and sales targets with quota tracking and commission rates per team",
                 "CRM complaints: register a complaint from a customer, assign to a team or a person, resolve with notes, close, reopen, and collect a satisfaction rating (1\u20135); export CSV; summary dashboard with average resolution time and satisfaction",
                 "CRM executive dashboard: lead and deal KPI cards, pipeline overview, sales funnel with conversion rates, and sales velocity (deals \u00d7 win rate \u00d7 avg size \u00f7 cycle days)",
-                "CRM reports: leads by source, month and owner with conversion rates; deals won and lost with reasons and competitors; rep performance table; full-funnel analysis with stage-to-stage conversion; date range and pipeline filters; CSV export",
+                "CRM reports: leads by source, month and owner with conversion rates; deals won and lost with reasons and competitors; rep performance table; full-funnel analysis with stage-to-stage conversion; revenue forecast matrix (pipeline, best case, committed, closed with historical accuracy); rotting deals list (stuck longer than threshold); customer cohort retention analysis by month or quarter; date range and pipeline filters; CSV export",
                 "Mobile CRM completion: complaints list with filters, team overview, and dashboard KPIs in the app alongside leads, deals and activities",
                 "Dynamic pricing rules, tiered volume discounts, and customer-specific price lists",
                 "Quotations and sales orders in one record (S00001…): customer's price list with quantity breaks, sections and notes, expiry and delivery dates, salesperson and the customer's PO reference",
@@ -296,7 +299,7 @@ export default function FeaturesPage() {
                 "One-click quotation from a CRM deal; confirming it wins the deal with the order total. Public web forms for your website create leads, without duplicates",
                 "CRM customers: open deals, pipeline and last contact per customer, related companies, and merging duplicates (accounting history stays on the original). Customer feedback with NPS, service requests beside complaints, activity reminders and logged emails, on web and mobile",
                 "CRM duplicate detection by phonetic name, email, phone and TIN with confidence scores and one-click merge. Company hierarchy: parent holding to subsidiaries to branches as a tree view. Customer health and churn risk scores based on activity, orders, overdue invoices, complaints and NPS",
-                "CRM click-to-call and SMS follow-ups from the customer card through the VoIP service and SMS gateway per company/branch. Activity email reminders alongside in-app and push. Quotation discount approval through the approval engine",
+                "CRM click-to-call and SMS follow-ups from the customer card through the VoIP service and SMS gateway per company/branch (mobile: native dialer via VoIP phone.actions slot with call logging). Activity email reminders alongside in-app and push. Quotation discount approval through the approval engine — approved discounts write onto draft quotation lines and mark the order for tax recalculation",
                 "MoR invoices and receipts print on A4 or on 80 / 58 mm receipt printers, on the web and the mobile app",
                 "Cancellations at MoR can need a second person's approval; approved requests are cancelled at MoR in one call",
                 "E-invoicing (MoR EIMS) is its own module: take Sales, POS or Accounting without it, and the moment it is added they all register with MoR; invoices posted before can still be sent",

@@ -330,7 +330,8 @@ describe('Purchasing migrations', () => {
     const scopeSql = fs.readFileSync(path.join(dir, '20261211000302_purchasing_scope.sql'), 'utf8');
     for (const t of ['purchase_orders', 'product_vendor_prices', 'purchase_order_lines', 'purchase_order_receipts', 'purchase_settings']) expect(scopeSql).toContain(`'${t}'`);
     const kb = fs.readFileSync(path.join(dir, '20261211000303_ai_knowledge_purchasing.sql'), 'utf8')
-      + fs.readFileSync(path.join(dir, '20270117000102_ai_knowledge_purchasing_round3.sql'), 'utf8');
+      + fs.readFileSync(path.join(dir, '20270117000102_ai_knowledge_purchasing_round3.sql'), 'utf8')
+      + fs.readFileSync(path.join(dir, '20270118000102_ai_knowledge_purchasing_round4.sql'), 'utf8');
     for (const p of ALL_PURCHASE_PERMISSIONS) expect(kb).toContain(`"${p}"`);
     expect(kb).toContain('"mobile": [');
   });

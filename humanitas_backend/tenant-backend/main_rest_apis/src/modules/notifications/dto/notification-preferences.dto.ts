@@ -185,6 +185,9 @@ export const NOTIFICATION_CATEGORY_MODULE_MAP: Record<string, string> = {
   purchase_mto_needs_vendor:     'purchasing',
   purchase_mto_rfq_created:      'purchasing',
   consignment_bill_created:      'purchasing',
+  purchase_agreement_confirmed:  'purchasing',
+  purchase_return_approved:      'purchasing',
+  purchase_return_completed:     'purchasing',
 
   // Manufacturing
   manufacturing_machine_down: 'manufacturing',

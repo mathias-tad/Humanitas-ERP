@@ -531,9 +531,28 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   // Vendor Debit / Credit Notes
   { id: "create_vendor_debit_notes", label: "Create Vendor Debit Notes", group: "Vendor Bills", module: "invoicing" },
   { id: "create_vendor_credit_notes", label: "Create Vendor Credit Notes", group: "Vendor Bills", module: "invoicing" },
+  // Purchase Agreements
+  { id: "view_purchase_agreements", label: "View Blanket Orders & Calls for Tender", group: "Purchase Agreements", module: "purchasing" },
+  { id: "create_purchase_agreements", label: "Create Blanket Orders & Calls for Tender", group: "Purchase Agreements", module: "purchasing" },
+  { id: "edit_purchase_agreements", label: "Edit Draft Purchase Agreements", group: "Purchase Agreements", module: "purchasing" },
+  { id: "delete_purchase_agreements", label: "Delete Draft Purchase Agreements", group: "Purchase Agreements", module: "purchasing" },
+  { id: "confirm_purchase_agreements", label: "Confirm Purchase Agreements", group: "Purchase Agreements", module: "purchasing" },
+  { id: "cancel_purchase_agreements", label: "Cancel Purchase Agreements", group: "Purchase Agreements", module: "purchasing" },
+  { id: "export_purchase_agreements", label: "Export Purchase Agreements", group: "Purchase Agreements", module: "purchasing" },
+  // Vendor Scorecards
+  { id: "view_vendor_scorecards", label: "View Vendor Scorecards & Directory", group: "Vendor Scorecards", module: "purchasing" },
+  { id: "calculate_vendor_scorecards", label: "Recalculate Vendor Scorecards", group: "Vendor Scorecards", module: "purchasing" },
+  { id: "export_vendor_scorecards", label: "Export Vendor Scorecards", group: "Vendor Scorecards", module: "purchasing" },
+  // Purchasing Reports
+  { id: "view_purchase_reports", label: "View Purchasing Reports Dashboard", group: "Purchasing Reports", module: "purchasing" },
+  { id: "export_purchase_reports", label: "Export Purchasing Reports", group: "Purchasing Reports", module: "purchasing" },
   // Purchase Returns
   { id: "view_purchase_returns", label: "View Purchase Returns", group: "Purchase Returns", module: "purchasing" },
-  { id: "create_purchase_returns", label: "Create Purchase Returns (return_out transfers)", group: "Purchase Returns", module: "purchasing" },
+  { id: "create_purchase_returns", label: "Create Purchase Returns", group: "Purchase Returns", module: "purchasing" },
+  { id: "edit_purchase_returns", label: "Edit Draft Purchase Returns", group: "Purchase Returns", module: "purchasing" },
+  { id: "delete_purchase_returns", label: "Delete Draft Purchase Returns", group: "Purchase Returns", module: "purchasing" },
+  { id: "approve_purchase_returns", label: "Approve Purchase Returns", group: "Purchase Returns", module: "purchasing" },
+  { id: "inspect_purchase_returns", label: "Inspect Returned Goods", group: "Purchase Returns", module: "purchasing" },
   { id: "export_purchase_returns", label: "Export Purchase Returns", group: "Purchase Returns", module: "purchasing" },
   { id: "view_sales_orders", label: "View Quotations & Sales Orders", group: "Sales Orders", module: "sales" },
   { id: "create_sales_orders", label: "Create Quotations (and copy them)", group: "Sales Orders", module: "sales" },

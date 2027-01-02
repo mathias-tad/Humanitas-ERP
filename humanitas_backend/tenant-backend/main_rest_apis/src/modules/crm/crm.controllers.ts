@@ -713,6 +713,24 @@ export class CrmReportsController {
   customerActivity(@Request() req: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string) {
     return this.reports.customerActivity(catalogContext(req), { from, to });
   }
+
+  @Get('forecast')
+  @RequirePermissions(R.view)
+  revenueForecast(@Request() req: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.reports.revenueForecast(catalogContext(req), { from, to });
+  }
+
+  @Get('rotting-deals')
+  @RequirePermissions(R.view)
+  rottingDeals(@Request() req: AuthenticatedRequest, @Query('days_threshold') daysThreshold?: string) {
+    return this.reports.rottingDeals(catalogContext(req), { days_threshold: daysThreshold ? Number(daysThreshold) : undefined });
+  }
+
+  @Get('cohort')
+  @RequirePermissions(R.view)
+  cohort(@Request() req: AuthenticatedRequest, @Query('from') from?: string, @Query('to') to?: string, @Query('granularity') granularity?: string) {
+    return this.reports.cohortReport(catalogContext(req), { from, to, granularity: granularity as 'month' | 'quarter' | undefined });
+  }
 }
 
 /** Web-to-lead forms (CRM 1.1 — set-up endpoints; submission is public in a separate controller). */

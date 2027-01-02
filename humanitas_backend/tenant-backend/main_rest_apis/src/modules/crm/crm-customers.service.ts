@@ -592,7 +592,7 @@ export class CrmCustomersService extends CrmBase {
     const { conn, scope } = await this.open(ctx);
     const { params, sql } = this.scoped(scope, 'o');
     const [opp] = await conn.query(
-      `SELECT o.id, o.expected_revenue, o.discount_approval_applied_id FROM crm_opportunities o WHERE o.id = $${params.push(opportunityId)} AND o.is_active${sql}`,
+      `SELECT o.id, o.expected_revenue, o.discount_approval_applied_id, o.sale_order_id FROM crm_opportunities o WHERE o.id = $${params.push(opportunityId)} AND o.is_active${sql}`,
       params,
     );
     if (!opp) throw new BadRequestException('Opportunity not found');
@@ -605,7 +605,6 @@ export class CrmCustomersService extends CrmBase {
     if (!approval) throw new BadRequestException('No discount approval request found');
     if (approval.status === 'rejected') throw new BadRequestException('The discount approval was rejected');
     if (approval.status !== 'approved') throw new BadRequestException('The discount approval is still pending');
-    // One approval gives one discount: applying it again would discount the deal twice.
     if (opp.discount_approval_applied_id === approval.id) throw new BadRequestException('This approved discount is already applied');
 
     const pctMatch = approval.title?.match(/^(\d+(?:\.\d+)?)%/);
@@ -618,8 +617,34 @@ export class CrmCustomersService extends CrmBase {
       [discounted, ctx.user?.sub ?? null, opportunityId, approval.id],
     );
 
-    this.record(ctx, ENTITY.opportunity, opportunityId, 'updated', `${pct}% approved discount applied (new value: ${discounted})`);
-    return { ok: true, discount_percent: pct, new_revenue: discounted };
+    let linesUpdated = 0;
+    if (opp.sale_order_id) {
+      const [order] = await conn.query(
+        `SELECT id, state FROM sales_orders WHERE id = $1`, [opp.sale_order_id],
+      );
+      // Quotations only (draft or sent); a confirmed order keeps its prices.
+      if (order && (order.state === 'draft' || order.state === 'sent')) {
+        const updated: Array<{ n: number }> = await conn.query(
+          `WITH upd AS (
+             UPDATE sales_order_lines SET discount_percent = $1, updated_at = now()
+              WHERE order_id = $2 AND display_type IS NULL
+             RETURNING 1
+           ) SELECT count(*)::int AS n FROM upd`,
+          [pct, order.id],
+        );
+        linesUpdated = updated[0]?.n ?? 0;
+        if (linesUpdated > 0) {
+          await conn.query(
+            `UPDATE sales_orders SET totals_stale = true, updated_at = now() WHERE id = $1`,
+            [order.id],
+          );
+        }
+      }
+    }
+
+    this.record(ctx, ENTITY.opportunity, opportunityId, 'updated',
+      `${pct}% approved discount applied (new value: ${discounted})${linesUpdated ? `, ${linesUpdated} quotation lines updated` : ''}`);
+    return { ok: true, discount_percent: pct, new_revenue: discounted, lines_updated: linesUpdated };
   }
 
   async checkDiscountBlocked(ctx: CatalogContext, opportunityId: string): Promise<{ blocked: boolean; reason?: string }> {

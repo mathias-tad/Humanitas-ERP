@@ -882,6 +882,48 @@ export function useFunnelReport(filters?: { from?: string; to?: string }) {
   });
 }
 
+// ── CRM Executive Analytics (featureslist §4.1 Executive Analytics) ─────────────
+export interface RevenueForecastBucket { total_deals: number; total_revenue: number }
+export interface RevenueForecastData {
+  pipeline: RevenueForecastBucket;
+  best_case: RevenueForecastBucket;
+  committed: RevenueForecastBucket;
+  closed: RevenueForecastBucket;
+  historical_accuracy: number;
+}
+
+export interface RottingDeal {
+  id: string; code: string; name: string; stage_name: string; owner_name: string | null;
+  expected_revenue: number; currency: string; days_in_stage: number; last_activity_at: string | null;
+}
+
+export interface CohortRow {
+  cohort: string; cohort_size: number; order_period: string | null;
+  active_customers: number; period_revenue: number;
+}
+export interface CohortData { granularity: 'month' | 'quarter'; cohorts: CohortRow[] }
+
+export function useRevenueForecast(filters?: { from?: string; to?: string }) {
+  return useQuery({
+    queryKey: ['crm', 'revenue-forecast', ...scopeKey(), filters],
+    queryFn: () => api.get<RevenueForecastData>(`/crm/reports/forecast${toQueryString(filters ?? {})}`),
+  });
+}
+
+export function useRottingDeals(daysThreshold?: number) {
+  return useQuery({
+    queryKey: ['crm', 'rotting-deals', ...scopeKey(), daysThreshold],
+    queryFn: () => api.get<RottingDeal[]>(`/crm/reports/rotting-deals${toQueryString({ days_threshold: daysThreshold })}`),
+  });
+}
+
+export function useCohortReport(filters?: { from?: string; to?: string; granularity?: 'month' | 'quarter' }) {
+  return useQuery({
+    queryKey: ['crm', 'cohort', ...scopeKey(), filters],
+    queryFn: () => api.get<CohortData>(`/crm/reports/cohort${toQueryString(filters ?? {})}`),
+  });
+}
+
 // ── Web Forms ────────────────────────────────────────────────────────────────────────
 export interface WebForm {
   id: string;

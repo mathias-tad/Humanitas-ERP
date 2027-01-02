@@ -343,4 +343,128 @@ export class CrmReportsService extends CrmBase {
       opp_to_won_rate: opps?.total > 0 ? Math.round(((opps?.won ?? 0) / opps.total) * 100) : 0,
     };
   }
+
+  /** Revenue Forecast Matrix: group open deals by probability buckets (Pipeline / Best Case / Committed / Closed). */
+  async revenueForecast(ctx: CatalogContext, q: { from?: string; to?: string }) {
+    const { conn, scope } = await this.open(ctx);
+    const { params, sql } = this.scoped(scope, 'o', q, 'o.expected_close_date');
+
+    const rows = await conn.query(
+      `SELECT
+         CASE
+           WHEN COALESCE(o.probability, s.probability) >= 91 THEN 'closed'
+           WHEN COALESCE(o.probability, s.probability) >= 61 THEN 'committed'
+           WHEN COALESCE(o.probability, s.probability) >= 31 THEN 'best_case'
+           ELSE 'pipeline'
+         END AS category,
+         count(*)::int AS total_deals,
+         COALESCE(sum(o.expected_revenue), 0)::float AS total_revenue
+       FROM crm_opportunities o
+       JOIN crm_stages s ON s.id = o.stage_id
+       WHERE o.is_active AND o.status = 'open'${sql}
+       GROUP BY 1`,
+      params,
+    );
+
+    type Bucket = { total_deals: number; total_revenue: number };
+    const buckets: { pipeline: Bucket; best_case: Bucket; committed: Bucket; closed: Bucket } = {
+      pipeline: { total_deals: 0, total_revenue: 0 },
+      best_case: { total_deals: 0, total_revenue: 0 },
+      committed: { total_deals: 0, total_revenue: 0 },
+      closed: { total_deals: 0, total_revenue: 0 },
+    };
+    for (const r of rows) {
+      const key = String(r.category) as keyof typeof buckets;
+      if (buckets[key]) { buckets[key].total_deals = r.total_deals; buckets[key].total_revenue = r.total_revenue; }
+    }
+
+    const p2 = this.scoped(scope, 'o', {});
+    const [accuracy] = await conn.query(
+      `SELECT
+         COALESCE(sum(o.expected_revenue) FILTER (WHERE o.status = 'won'), 0)::float AS won_revenue,
+         COALESCE(sum(o.expected_revenue) FILTER (WHERE o.status IN ('won', 'open')), 0)::float AS forecasted_revenue
+       FROM crm_opportunities o
+       WHERE o.is_active AND o.created_at >= (now() - interval '1 year')${p2.sql}`,
+      p2.params,
+    );
+    // Won share of the last year's deals (won / won + still open). Not yet forecast accuracy:
+    // that needs snapshots of past forecasts to compare with what closed.
+    const historical_accuracy = accuracy?.forecasted_revenue > 0
+      ? Math.round((accuracy.won_revenue / accuracy.forecasted_revenue) * 100) : 0;
+
+    return { ...buckets, historical_accuracy, historical_accuracy_basis: 'won_share_last_year' };
+  }
+
+  /** Rotting Deals: open opportunities stuck in a stage longer than the threshold. */
+  async rottingDeals(ctx: CatalogContext, q: { days_threshold?: number }) {
+    const { conn, scope } = await this.open(ctx);
+    const threshold = Math.max(q.days_threshold ?? 14, 1);
+
+    const params: unknown[] = [threshold];
+    const f = companyFilter(scope, 'o', params.length + 1);
+    if (f?.param) params.push(f.param);
+
+    return conn.query(
+      `SELECT o.id, o.code, o.name, s.name AS stage_name, u.full_name AS owner_name,
+              o.expected_revenue::float, o.currency,
+              EXTRACT(EPOCH FROM (now() - o.stage_changed_at))::int / 86400 AS days_in_stage,
+              (SELECT max(a.created_at) FROM crm_activities a
+                WHERE a.related_type = 'opportunity' AND a.related_id = o.id AND a.is_active) AS last_activity_at
+         FROM crm_opportunities o
+         JOIN crm_stages s ON s.id = o.stage_id
+         LEFT JOIN users u ON u.id = o.owner_id
+        WHERE o.is_active AND o.status = 'open'
+          AND o.stage_changed_at < now() - make_interval(days => $1)
+          ${f?.sql ? `AND ${f.sql}` : ''}
+        ORDER BY days_in_stage DESC
+        LIMIT 100`,
+      params,
+    );
+  }
+
+  /** Customer Cohort Analysis: retention by acquisition period. */
+  async cohortReport(ctx: CatalogContext, q: { from?: string; to?: string; granularity?: 'month' | 'quarter' }) {
+    const { conn, scope } = await this.open(ctx);
+    const gran = q.granularity === 'quarter' ? 'quarter' : 'month';
+    const trunc = `date_trunc('${gran}', `;
+
+    const cParams: unknown[] = [];
+    const cParts: string[] = ['c.is_active', 'c.is_customer'];
+    const cf = companyFilter(scope, 'c', cParams.length + 1);
+    if (cf) { cParams.push(cf.param); cParts.push(cf.sql); }
+    if (q.from) cParts.push(`c.created_at >= $${cParams.push(q.from)}`);
+    if (q.to) cParts.push(`c.created_at <= $${cParams.push(q.to)}`);
+    const cWhere = cParts.join(' AND ');
+
+    const oParams = [...cParams];
+    const of = companyFilter(scope, 'o', oParams.length + 1);
+    if (of) oParams.push(of.param);
+
+    // Cohort size is the whole cohort; each period row counts the cohort's customers who ordered then.
+    const rows = await conn.query(
+      `WITH cohorts AS (
+         SELECT c.id, ${trunc}c.created_at) AS cohort_period
+           FROM contacts c WHERE ${cWhere}
+       ), sizes AS (
+         SELECT cohort_period, count(*)::int AS cohort_size FROM cohorts GROUP BY cohort_period
+       )
+       SELECT to_char(co.cohort_period, 'YYYY-MM') AS cohort,
+              sz.cohort_size,
+              to_char(${trunc}o.order_date), 'YYYY-MM') AS order_period,
+              count(DISTINCT co.id)::int AS active_customers,
+              COALESCE(sum(o.amount_total), 0)::float AS period_revenue
+         FROM cohorts co
+         JOIN sizes sz ON sz.cohort_period = co.cohort_period
+         JOIN sales_orders o ON o.customer_id = co.id AND o.state IN ('sale', 'done')
+              ${of?.sql ? `AND ${of.sql}` : ''}
+        GROUP BY co.cohort_period, sz.cohort_size, ${trunc}o.order_date)
+       UNION ALL
+       SELECT to_char(sz.cohort_period, 'YYYY-MM'), sz.cohort_size, NULL, 0, 0
+         FROM sizes sz
+        ORDER BY 1, 3 NULLS FIRST`,
+      oParams,
+    );
+
+    return { granularity: gran, cohorts: rows };
+  }
 }

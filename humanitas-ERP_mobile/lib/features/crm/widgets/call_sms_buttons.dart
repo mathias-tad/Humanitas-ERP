@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/modules/module_slots.dart';
+import '../../../core/providers/auth_provider.dart' show authProvider;
 import '../providers/crm_providers.dart';
 
-/// SMS from a contact or lead card. Calls go through the VoIP module's softphone on the web;
-/// the mobile app has no dialler for them yet.
+/// Call and SMS buttons for a contact or lead card.
+/// The Call button comes from the VoIP module's phone.actions slot (rule 30):
+/// CRM never imports VoIP.
 class CallSmsButtons extends ConsumerWidget {
   final String? phone;
   final String? mobile;
@@ -23,9 +26,34 @@ class CallSmsButtons extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final number = mobile ?? phone;
     if (number == null || number.isEmpty) return const SizedBox.shrink();
+
+    final auth = ref.watch(authProvider);
+    bool isModSub(String m) => auth.isModuleSubscribed(m);
+    bool hasPerm(String p) => auth.hasPermission(p);
+
+    final callEntries = moduleSlotEntries(
+      'phone.actions',
+      isModuleSubscribed: isModSub,
+      hasPermission: hasPerm,
+      props: {
+        'phone': number,
+        'contactId': isLead ? null : contactId,
+        'sourceModel': isLead ? 'crm_lead' : 'contact',
+        'sourceId': contactId,
+        'label': null,
+      },
+    );
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        for (final entry in callEntries)
+          entry.builder(context, {
+            'phone': number,
+            'contactId': isLead ? null : contactId,
+            'sourceModel': isLead ? 'crm_lead' : 'contact',
+            'sourceId': contactId,
+          }),
         IconButton(
           tooltip: 'SMS $number',
           icon: const Icon(Icons.sms_outlined),

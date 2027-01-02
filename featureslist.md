@@ -14,9 +14,9 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 0. System Architecture & Core | 81 | 80 | 1 | 99% |
 | 1. Products & Catalog Management | 40 | 40 | 0 | 100% |
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
-| 3. Purchasing & Vendor Management | 61 | 18 | 43 | 30% |
+| 3. Purchasing & Vendor Management | 61 | 26 | 35 | 43% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 57 | 1 | 98% |
-| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 156 | 90 | 66 | 58% |
+| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 157 | 92 | 65 | 59% |
 | 5. Point of Sale (POS) | 68 | 48 | 20 | 71% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 70 | 36 | 66% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1653** | **1132** | **521** | **68%** |
+| **TOTAL** | **1654** | **1142** | **512** | **69%** |
 
 ---
 
@@ -319,10 +319,10 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 
 ## 3. 🛒 Purchasing & Vendor Management (`/purchasing`)
 
-- [ ] **Vendor Directory & Portal**:
+- [~] **Vendor Directory & Portal**:
   - [ ] Vendor profiles, tax registration numbers, payment terms, contact directories, and bank accounts.
   - [x] Vendor price lists (Odoo supplierinfo): price per vendor from a minimum quantity, vendor product code and name, lead time, validity dates and priority; requests for quotation are priced from them, else from the product cost (web; vendor marked automatically).
-  - [ ] Vendor performance scorecard (on-time delivery rate, price competitiveness, quality pass rate).
+  - [x] Vendor directory with performance scorecards: on-time delivery, price competitiveness, quality (return rate) and responsiveness scores per vendor and period; vendor list page with search and CSV export, detail page with score breakdown and order/return history (web + mobile).
 - [~] **Purchase Requisitions (PR)**:
   - [x] Internal employee/department purchase requests with line items (product, quantity, estimated price, notes), priority (low/normal/urgent), department, date needed.
   - [ ] Budget verification against department allocations.
@@ -359,22 +359,22 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Vendor bill in the order currency matched to the order and receipts, settled against the LC or advance payments.
   - [ ] Reports: import pipeline by stage, forex and LC status, duties paid per period, landed cost analysis per product and shipment, import versus local purchase cost.
   - [ ] Mobile: shipment milestones and photos of documents and containers from the port or dry port.
-- [~] **Debit Notes & Purchase Returns**:
+- [x] **Debit Notes & Purchase Returns**:
   - [x] Vendor credit notes and debit notes from a posted vendor bill, on web and mobile. A posted credit note settles what is still open on its bill (later payments keep it), is booked the other way round in the ledger, and cancelling it opens the bill again; a bill with posted credit notes is not cancelled.
   - [x] Purchase returns list page (web + mobile) showing `return_out` inventory transfers, with state filters, search, and export.
-  - [ ] Full RMA workflow with return reasons, inspection and auto-generation of debit notes against vendor credit.
-- [ ] **Purchasing Reports**:
-  - [ ] Purchase order status summary (Draft, Sent, Confirmed, Received, Billed, Closed).
-  - [ ] Vendor spend analysis by period, category, and vendor.
+  - [x] Full purchase return workflow with reasons, the vendor's check and a credit note: draft -> approved -> sent to the vendor (a return transfer out of the order's warehouse, through the Purchasing-Inventory bridge; validating it takes the goods out of stock and lowers the order's received quantities) -> checked by the vendor (accepted and refused quantities, optional by reason) -> done (a draft credit note from the order's posted bill, made by the vendor-bills service with its taxes, numbering and link to the bill, for what the vendor accepted). Eight seeded return reasons; web + mobile; the return transfers list stays at Purchasing -> Return transfers.
+- [~] **Purchasing Reports**:
+  - [x] Purchase order status summary: total orders, status breakdown (draft/sent/confirmed/done/cancelled), total spent, average order value, active vendor count; date-range filter, scoped to company/branch.
+  - [x] Vendor spend analysis: top 10 vendors by spend, top 10 products by value, monthly spending trend (12 months), with CSV export (order details, vendor summary, product summary).
   - [ ] 3-Way matching discrepancy report.
-  - [ ] Vendor performance scorecard report (on-time delivery, price accuracy, quality).
-  - [ ] Outstanding PO and back-order tracking report.
+  - [x] Vendor performance scorecard report: on-time delivery, price competitiveness, quality (return rate), responsiveness — per vendor per period, integrated into the vendor directory.
+  - [x] Outstanding PO and back-order tracking: list of open purchase orders with days overdue, vendor and amount filters.
 - [ ] **Odoo-Parity & In-Context Additions**:
   - [x] RFQs from replenishment rules: select the products to buy on the Replenishment page and get one request per preferred vendor.
   - [x] RFQs from make-to-order sales: confirming an MTO sale auto-creates an RFQ to the route's vendor, else the product's preferred vendor (or adds a line to an existing draft for the same vendor/company/branch); linked to the sale line and the MTO receipt; cancelling the sale cancels draft RFQ lines; idempotent (unique index); products with no vendor trigger a notification.
   - [x] Consignment → vendor bill: consuming consignment stock auto-creates/extends a draft vendor bill per owner/company/branch at the consignment cost, taxed like other purchases from that vendor (VAT when VAT-registered, else TOT); never bills the same consumption twice; reversal removes the line if the bill is draft, notes a credit note if posted; "Consignment To Bill" page lists unbilled consumptions (web + mobile).
   - [x] Alternative RFQs and comparison (web + mobile): Create alternative copies the products to another vendor's request, Compare shows price after discount, subtotal and date per product with the best price, missing products, the cheapest complete and earliest offer marked; Choose confirms one and cancels the others with the reason; Unlink.
-  - [ ] Purchase agreements: blanket orders and calls for tender.
+  - [x] Purchase agreements: blanket orders (long-term vendor agreements with agreed prices, drawn down via POs) and calls for tender (invitations to vendors to bid); lifecycle draft → confirmed → closed/cancel, product lines with agreed and ordered quantities, auto-numbering (PA/YYYY/NNNNN), create PO from agreement; web + mobile.
   - [ ] Vendor portal: vendors confirm POs, update delivery dates and upload invoices.
   - [ ] AI bill capture: OCR of vendor bills into draft bills matched to PO and receipt.
   - [x] Quick-create vendor and product from a PO line (§29).
@@ -502,7 +502,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **1.7 Quotation and Sales Integration** (built with Sales §4):
   - [x] Customer quotation preparation from an opportunity (price lists §1).
   - [x] Quotation tracking (draft, sent, accepted, expired) on the opportunity.
-  - [~] Quotation approval and confirmation (discount approvals §9). Done: request discount approval on a deal, view status, apply an approved discount to the deal once; confirming the deal's quotation in Sales is blocked while the approval is pending (a rejected discount is not applied). Not yet: the discount written onto the quotation lines.
+  - [x] Quotation approval and confirmation (discount approvals §9). Request discount approval on a deal, view status, apply an approved discount to the deal once; confirming the deal's quotation in Sales is blocked while the approval is pending (a rejected discount is not applied). Applying the approved discount writes `discount_percent` onto draft quotation lines and marks the order `totals_stale` for the tax calculator.
   - [x] Sales order integration (confirmed quotation becomes a sales order; the deal is won).
   - [x] Customer purchase history (orders and invoices on the customer).
   - [x] Sales transaction tracking (orders, invoices, payments per customer).
@@ -556,7 +556,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [~] Smart Duplicate Detection & Merge Assistant: Phonetic, email, and phone duplicate detection with automated field-by-field merge wizard. Done: phonetic (soundex) name matching, email/phone/TIN duplicate detection, confidence scoring, merge (moves deals, activities, orders; refuses different TINs; keeps accounting history); web and mobile. Not yet: field-by-field merge wizard UI (currently auto-merges keeping the primary record).
 - [ ] **Omnichannel Communication & Engagement Hub**:
   - [ ] **WhatsApp Business API Integration**: Send approved message templates, 1-on-1 chat directly within the customer card, media attachments, and automated conversation history logging.
-  - [~] **Built-in VoIP WebRTC Softphone**: Click-to-call directly from customer profile, call recording, automated call duration logging, and 1-click voicemail drop. Done: on the web, the Call button on contacts and leads opens the VoIP softphone and dials (logged to the record). Not yet: calling from the mobile customer card, call recording, voicemail drop.
+  - [~] **Built-in VoIP WebRTC Softphone**: Click-to-call directly from customer profile, call recording, automated call duration logging, and 1-click voicemail drop. Done: on the web, the Call button on contacts and leads opens the VoIP softphone and dials (logged to the record); on mobile, the Call button launches the native dialer through the VoIP `phone.actions` slot (rule 30) and offers to log the call. Not yet: call recording, voicemail drop.
   - [ ] **Full Two-Way Email Synchronization**: Native IMAP/SMTP and OAuth2 sync for Gmail and Microsoft Outlook 365 with background inbox monitoring.
   - [ ] **Email Open & Link Click Tracking**: Real-time push notifications when a prospect opens an email or clicks proposal links.
   - [~] **SMS Gateway Integration**: Two-way SMS messaging for instant follow-up alerts, meeting reminders, and delivery notices. Done: outgoing SMS through Settings -> SMS (§25); CRM SMS from contact and lead cards (to_number validated against the contact's own numbers, 20/hour throttle, send_crm_sms permission). Not yet: incoming SMS replies, conversation threading.
@@ -564,7 +564,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **Visual Multi-Pipeline & Deal Opportunity Management**:
   - [ ] Unlimited custom sales pipelines (e.g., Inbound SMB, Outbound Enterprise, Renewal / Up-sell, Channel Partners).
   - [ ] Interactive drag-and-drop Kanban Deal Board with stage win-probability weighting and expected value calculation.
-  - [ ] Rotting Deals Alert: Automated visual alert and notification when an opportunity stays in a stage longer than the SLA threshold.
+  - [~] Rotting Deals Alert: Automated visual alert and notification when an opportunity stays in a stage longer than the SLA threshold. Done: backend `rottingDeals` (deals stuck longer than configurable days threshold, sorted by days in stage), web Reports page (Rotting Deals tab with threshold input, stuck-deal table, KPI cards), and mobile Reports screen (card list per stuck deal with days badge). Not yet: in-app notification when a deal starts rotting.
   - [x] Multi-Currency Deal Valuations with automatic corporate reporting currency conversion.
   - [ ] Deal Split Revenue: Distribute opportunity revenue attribution across multiple team members.
   - [ ] Win / Loss Analysis: Mandatory structured loss reason tracking with automated feedback collection and competitor benchmarking.
@@ -595,11 +595,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] Commission Calculator & Accelerator tracking for transparent sales incentive visibility.
 - [ ] **Customer Self-Service Portal**:
   - [ ] Dedicated branded customer portal where clients can view pending proposals, approve quotes with digital signatures, track orders, view invoice history, and submit support tickets.
-- [ ] **CRM Executive Analytics & Cohort Reports**:
-  - [ ] Full-funnel conversion analysis: `Visitor` -> `Lead` -> `Marketing Qualified (MQL)` -> `Sales Qualified (SQL)` -> `Opportunity` -> `Won`.
-  - [ ] Sales Velocity Formula report: `Velocity = (Deals in Pipeline × Win Rate × Average Deal Size) / Sales Cycle Length`.
-  - [ ] Rep Activity Scorecard: Calls made, emails sent, meetings conducted, and proposals submitted per rep.
-  - [ ] Revenue Forecast Matrix (Committed, Best Case, Pipeline, Closed) with historical forecast accuracy tracking.
+- [~] **CRM Executive Analytics & Cohort Reports**:
+  - [~] Full-funnel conversion analysis: `Visitor` -> `Lead` -> `Marketing Qualified (MQL)` -> `Sales Qualified (SQL)` -> `Opportunity` -> `Won`. Done: backend `funnelReport` (stage-by-stage counts and conversion rates) and web Reports page (Funnel tab). Not yet: mobile funnel view, MQL/SQL stage distinction.
+  - [~] Sales Velocity Formula report: `Velocity = (Deals in Pipeline × Win Rate × Average Deal Size) / Sales Cycle Length`. Done: backend `salesVelocity` and web Reports page. Not yet: mobile velocity view.
+  - [~] Rep Activity Scorecard: Calls made, emails sent, meetings conducted, and proposals submitted per rep. Done: backend `repPerformance` (calls, meetings, deals won/lost per rep) and web Reports page (Performance tab). Not yet: full email/proposal tracking, mobile scorecard view.
+  - [~] Revenue Forecast Matrix (Committed, Best Case, Pipeline, Closed) with historical forecast accuracy tracking. Done: open deals in probability buckets on the web (Forecast Matrix tab) and mobile, with the won share of the last 12 months' deals. Not yet: accuracy against past forecasts (needs a snapshot of each period's forecast).
+  - [x] Customer Cohort Analysis: groups customers by acquisition period, shows how many placed orders and revenue in subsequent periods. Backend `cohortReport` (month/quarter granularity, company-scoped); web Reports page (Cohort tab with retention matrix); mobile Reports screen (Cohort tab with progress bars per cohort).
 - [ ] **Interaction Timeline & AI Auto-Fill (see §30, §32)**:
   - [ ] Every touchpoint numbered and time-stamped: 1st call, 2nd call, email, WhatsApp, meeting, visit — channel, direction, duration, outcome, user.
   - [ ] Call recordings, video recordings, transcripts and AI summaries attached to the touchpoint.

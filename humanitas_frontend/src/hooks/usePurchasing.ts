@@ -736,3 +736,408 @@ export async function downloadRequisitionsCsv(filters: RequisitionFilters): Prom
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// ── Purchase agreements (blanket orders & calls for tender) ──────────────────────
+export type AgreementType = 'blanket' | 'tender';
+export type AgreementState = 'draft' | 'confirmed' | 'closed' | 'cancel';
+export const AGREEMENT_TYPE_LABELS: Record<AgreementType, string> = { blanket: 'Blanket Order', tender: 'Call for Tender' };
+export const AGREEMENT_STATE_LABELS: Record<AgreementState, string> = { draft: 'Draft', confirmed: 'Confirmed', closed: 'Closed', cancel: 'Cancelled' };
+
+export interface AgreementRow {
+  id: string;
+  name: string;
+  agreement_type: AgreementType;
+  state: AgreementState;
+  vendor_id: string | null;
+  vendor_name: string | null;
+  buyer_id: string | null;
+  buyer_name: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  amount_limit: string | number | null;
+  amount_ordered: string | number;
+  currency: string;
+  line_count: number;
+  created_at: string;
+}
+
+export interface AgreementLine {
+  id: string;
+  product_id: string | null;
+  product_name: string | null;
+  sku: string | null;
+  name: string;
+  quantity: string | number;
+  ordered_qty: string | number;
+  unit_price: string | number;
+  uom_name: string | null;
+  tax_code: PurchaseTaxCode | null;
+}
+
+export interface AgreementDetail extends AgreementRow {
+  notes: string | null;
+  terms: string | null;
+  cancel_reason: string | null;
+  state_label: string;
+  actions: string[];
+  lines: AgreementLine[];
+  company_id: string | null;
+  branch_id: string | null;
+}
+
+export interface AgreementLineInput {
+  id?: string;
+  product_id?: string;
+  name?: string;
+  quantity?: number;
+  unit_price?: number;
+  uom_id?: string;
+  tax_code?: string;
+  sequence?: number;
+}
+
+export interface AgreementInput {
+  agreement_type?: AgreementType;
+  vendor_id?: string;
+  buyer_id?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  amount_limit?: number | null;
+  currency?: string;
+  notes?: string;
+  terms?: string;
+  lines?: AgreementLineInput[];
+}
+
+export interface AgreementFilters {
+  search?: string;
+  agreement_type?: AgreementType;
+  state?: string;
+  vendor_id?: string;
+}
+
+const agKeys = {
+  all: ['purchasing', 'agreements'] as const,
+  list: (f: AgreementFilters) => ['purchasing', 'agreements', ...scopeKey(), f] as const,
+  one: (id: string) => ['purchasing', 'agreement', ...scopeKey(), id] as const,
+};
+
+export function useAgreementList(filters: AgreementFilters) {
+  return useInfiniteList<AgreementRow>(agKeys.list(filters), (page, limit) =>
+    api.get(`/purchasing/agreements${toQueryString({ ...filters, page, limit })}`));
+}
+
+export function useAgreement(id: string | undefined) {
+  return useQuery({ queryKey: agKeys.one(id ?? ''), queryFn: () => api.get<AgreementDetail>(`/purchasing/agreements/${id}`), enabled: !!id });
+}
+
+export function useSaveAgreement() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: AgreementInput }) =>
+      id ? api.patch<AgreementDetail>(`/purchasing/agreements/${id}`, input) : api.post<AgreementDetail>('/purchasing/agreements', input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: agKeys.all }),
+  });
+}
+
+export function useAgreementAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action, body }: { id: string; action: 'confirm' | 'close' | 'cancel' | 'draft' | 'new-order'; body?: Record<string, unknown> }) =>
+      api.post<AgreementDetail>(`/purchasing/agreements/${id}/${action}`, body ?? {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: agKeys.all });
+      qc.invalidateQueries({ queryKey: keys.all });
+    },
+  });
+}
+
+export function useDeleteAgreement() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/purchasing/agreements/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: agKeys.all }) });
+}
+
+export async function downloadAgreementsCsv(filters: AgreementFilters): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/purchasing/agreements/export.csv${toQueryString({ ...filters })}`, { headers: getAuthHeaders(), credentials: 'include' });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Export failed (${res.status})`);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'purchase-agreements.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Vendor scorecards & directory ────────────────────────────────────────────────
+export interface VendorScorecard {
+  id: string;
+  vendor_name: string;
+  vendor_tin: string | null;
+  on_time_score: number | null;
+  price_score: number | null;
+  quality_score: number | null;
+  responsiveness_score: number | null;
+  overall_score: number | null;
+  total_orders: number;
+  total_returns: number;
+  last_calculated_at: string | null;
+}
+
+export interface VendorScorecardDetail {
+  vendor_name: string;
+  vendor_tin: string | null;
+  vendor_phone: string | null;
+  vendor_email: string | null;
+  on_time_score: number | null;
+  price_score: number | null;
+  quality_score: number | null;
+  responsiveness_score: number | null;
+  overall_score: number | null;
+  total_orders: number;
+  total_returns: number;
+  last_calculated_at: string | null;
+  order_history: { id: string; name: string; amount_total: string | number; date: string; on_time: boolean }[];
+  return_history: { id: string; name: string; amount: string | number; date: string }[];
+}
+
+const vsKeys = {
+  all: ['purchasing', 'vendor-scorecards'] as const,
+  list: (f: { search?: string }) => ['purchasing', 'vendor-scorecards', ...scopeKey(), f] as const,
+  one: (id: string) => ['purchasing', 'vendor-scorecard', ...scopeKey(), id] as const,
+};
+
+export function useVendorScorecardList(filters: { search?: string; page?: number; limit?: number } = {}) {
+  return useInfiniteList<VendorScorecard>(vsKeys.list({ search: filters.search }), (page, limit) =>
+    api.get(`/purchasing/vendors${toQueryString({ search: filters.search, page, limit })}`));
+}
+
+export function useVendorScorecard(id: string | undefined) {
+  return useQuery({ queryKey: vsKeys.one(id ?? ''), queryFn: () => api.get<VendorScorecardDetail>(`/purchasing/vendors/${id}`), enabled: !!id });
+}
+
+export function useCalculateScorecard() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, period }: { id: string; period: string }) => api.post(`/purchasing/vendors/${id}/scorecard`, { period }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: vsKeys.all }),
+  });
+}
+
+export async function downloadVendorScorecardsCsv(): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/purchasing/vendors/export.csv`, { headers: getAuthHeaders(), credentials: 'include' });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Export failed (${res.status})`);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'vendor-scorecards.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Purchasing reports ───────────────────────────────────────────────────────────
+export interface PurchaseSummary {
+  total_orders: number;
+  total_value: string | number;
+  avg_order_value: string | number;
+  total_returns: number;
+  return_rate: number;
+  pending_orders: number;
+  overdue_orders: number;
+}
+
+export interface SpendByVendor {
+  vendor_id: string;
+  vendor_name: string;
+  total: string | number;
+  order_count: number;
+  percentage: number;
+}
+
+export interface SpendByCategory {
+  category_id: string | null;
+  category_name: string;
+  total: string | number;
+  percentage: number;
+}
+
+export interface SpendOverTime {
+  period: string;
+  total: string | number;
+  order_count: number;
+}
+
+export interface OrderCycleTime {
+  avg_days_to_confirm: number;
+  avg_days_to_receive: number;
+  avg_lead_time: number;
+}
+
+type ReportRange = { from?: string; to?: string };
+const rpKeys = {
+  all: ['purchasing', 'reports'] as const,
+  dashboard: (r: ReportRange) => ['purchasing', 'reports', 'dashboard', ...scopeKey(), r] as const,
+};
+
+export interface PurchasingDashboard {
+  orders: PurchaseSummary;
+  requisitions: Record<string, number>;
+  agreements: Record<string, number>;
+  returns: Record<string, number>;
+  top_vendors: SpendByVendor[];
+  top_products: { id: string; name: string; sku: string | null; total_qty: string | number; total_value: string | number }[];
+  monthly_spend: SpendOverTime[];
+}
+
+export function usePurchasingDashboard(range: ReportRange = {}) {
+  return useQuery({ queryKey: rpKeys.dashboard(range), queryFn: () => api.get<PurchasingDashboard>(`/purchasing/reports${toQueryString(range)}`) });
+}
+
+export async function downloadPurchaseReportCsv(range: ReportRange = {}): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/purchasing/reports/export.csv${toQueryString(range)}`, { headers: getAuthHeaders(), credentials: 'include' });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Export failed (${res.status})`);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'purchasing-report.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Purchase returns (full workflow) ─────────────────────────────────────────────
+export const PURCHASE_RETURN_STATES = ['draft', 'approved', 'received', 'inspected', 'done', 'cancel'] as const;
+export type PurchaseReturnState = (typeof PURCHASE_RETURN_STATES)[number];
+export const PURCHASE_RETURN_STATE_LABELS: Record<PurchaseReturnState, string> = {
+  draft: 'Draft', approved: 'Approved', received: 'Received', inspected: 'Inspected', done: 'Done', cancel: 'Cancelled',
+};
+
+export interface PurchaseReturnReason {
+  id: string;
+  name: string;
+  description: string | null;
+  requires_inspection: boolean;
+  is_active: boolean;
+}
+
+export interface PurchaseReturnRow {
+  id: string;
+  name: string;
+  state: PurchaseReturnState;
+  vendor_id: string;
+  vendor_name: string;
+  order_id: string | null;
+  order_name: string | null;
+  reason_id: string | null;
+  reason_name: string | null;
+  reason_notes: string | null;
+  line_count: number;
+  amount_total: string | number;
+  credit_note_id: string | null;
+  credit_note_name: string | null;
+  transfer_id?: string | null;
+  transfer_name?: string | null;
+  transfer_state?: string | null;
+  created_at: string;
+}
+
+export interface PurchaseReturnLine {
+  id: string;
+  product_id: string | null;
+  product_name: string | null;
+  sku: string | null;
+  name: string;
+  quantity: string | number;
+  unit_price: string | number;
+  uom_name: string | null;
+  tax_code: PurchaseTaxCode | null;
+  received_qty: string | number | null;
+  restock_qty: string | number | null;
+  scrap_qty: string | number | null;
+}
+
+export interface PurchaseReturnDetail extends PurchaseReturnRow {
+  inspection_notes: string | null;
+  state_label: string;
+  actions: string[];
+  lines: PurchaseReturnLine[];
+  company_id: string | null;
+  branch_id: string | null;
+}
+
+export interface PurchaseReturnLineInput {
+  id?: string;
+  product_id?: string;
+  name?: string;
+  quantity: number;
+  unit_price?: number;
+  uom_id?: string;
+  tax_code?: string;
+  sequence?: number;
+}
+
+export interface PurchaseReturnInput {
+  order_id?: string;
+  vendor_id: string;
+  reason_id?: string;
+  reason_notes?: string;
+  lines: PurchaseReturnLineInput[];
+}
+
+export interface PurchaseReturnFilters {
+  search?: string;
+  state?: string;
+  vendor_id?: string;
+}
+
+const retKeys = {
+  all: ['purchasing', 'returns'] as const,
+  list: (f: PurchaseReturnFilters) => ['purchasing', 'returns', ...scopeKey(), f] as const,
+  one: (id: string) => ['purchasing', 'return', ...scopeKey(), id] as const,
+  reasons: ['purchasing', 'return-reasons'] as const,
+};
+
+export function usePurchaseReturnList(filters: PurchaseReturnFilters) {
+  return useInfiniteList<PurchaseReturnRow>(retKeys.list(filters), (page, limit) =>
+    api.get(`/purchasing/returns${toQueryString({ ...filters, page, limit })}`));
+}
+
+export function usePurchaseReturn(id: string | undefined) {
+  return useQuery({ queryKey: retKeys.one(id ?? ''), queryFn: () => api.get<PurchaseReturnDetail>(`/purchasing/returns/${id}`), enabled: !!id });
+}
+
+export function useSavePurchaseReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: PurchaseReturnInput }) =>
+      id ? api.patch<PurchaseReturnDetail>(`/purchasing/returns/${id}`, input) : api.post<PurchaseReturnDetail>('/purchasing/returns', input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: retKeys.all }),
+  });
+}
+
+export function usePurchaseReturnAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action, body }: { id: string; action: 'approve' | 'receive' | 'inspect' | 'complete' | 'cancel' | 'draft'; body?: Record<string, unknown> }) =>
+      api.post<PurchaseReturnDetail>(`/purchasing/returns/${id}/${action}`, body ?? {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: retKeys.all }),
+  });
+}
+
+export function useDeletePurchaseReturn() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/purchasing/returns/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: retKeys.all }) });
+}
+
+export function usePurchaseReturnReasons() {
+  return useQuery({ queryKey: retKeys.reasons, queryFn: () => api.get<PurchaseReturnReason[]>('/purchasing/returns/reasons') });
+}
+
+export async function downloadPurchaseReturnsCsv(filters: PurchaseReturnFilters): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/purchasing/returns/export.csv${toQueryString({ ...filters })}`, { headers: getAuthHeaders(), credentials: 'include' });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Export failed (${res.status})`);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'purchase-returns.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
