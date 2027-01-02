@@ -68,6 +68,7 @@ export const APP_ROUTES: string[] = [
   '/crm/dashboard',
   '/crm/feedback',
   '/crm/forecast',
+  '/crm/health-scores',
   '/crm/leads',
   '/crm/opportunities',
   '/crm/reports',

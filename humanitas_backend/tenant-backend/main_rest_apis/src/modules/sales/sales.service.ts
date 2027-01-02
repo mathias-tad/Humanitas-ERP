@@ -798,6 +798,16 @@ export class SalesOrdersService {
     let o = await this.findOrder(conn, scope, id);
     const problem = transitionProblem(o.state, 'sale');
     if (problem) throw new BadRequestException(problem);
+    // A discount asked for on the quotation's CRM deal must be decided first (CRM discount approvals).
+    // A rejected discount is never applied, so the quotation can then be confirmed without it.
+    if (o.crm_opportunity_id) {
+      const [approval]: Row[] = await conn.query(
+        `SELECT status FROM approval_requests WHERE entity_type = 'crm_opportunity' AND entity_id = $1 AND workflow_type = 'sales_discount'
+          ORDER BY created_at DESC LIMIT 1`,
+        [o.crm_opportunity_id],
+      ).catch(() => []);
+      if (approval?.status === 'pending') throw new BadRequestException('A discount on this deal is waiting for approval; confirm the quotation once it is approved or rejected');
+    }
     await this.hasProductLine(conn, o);
     await this.ensureFigures(ctx, conn, scope, o);
     o = await this.findOrder(conn, scope, id);

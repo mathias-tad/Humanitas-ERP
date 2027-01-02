@@ -52,7 +52,7 @@ describe('CrmCustomersService', () => {
       [/FROM contacts c[\s\S]*LEFT JOIN users am/, () => [enrichedContact]],
       [/count\(\*\)::int AS total/, () => [{ total: 1 }]],
     ]);
-    const svc = new CrmCustomersService(makeDb(conn), makeTimeline());
+    const svc = new CrmCustomersService(makeDb(conn), makeTimeline(), undefined as any, undefined as any, undefined as any, undefined as any);
     const r = await svc.enrichedList(ctx, {});
     expect(r.items).toHaveLength(1);
     expect(r.items[0]).toMatchObject({ open_deals: 2, pipeline_value: 50000 });
@@ -67,7 +67,7 @@ describe('CrmCustomersService', () => {
       [/FROM crm_opportunities o[\s\S]*LEFT JOIN crm_stages/, () => [{ id: 'deal1', code: 'D-001', name: 'Deal 1', status: 'open' }]],
       [/FROM crm_related_companies rc/, () => []],
     ]);
-    const svc = new CrmCustomersService(makeDb(conn), makeTimeline());
+    const svc = new CrmCustomersService(makeDb(conn), makeTimeline(), undefined as any, undefined as any, undefined as any, undefined as any);
     const r = await svc.enrichedGet(ctx, CONTACT_A);
     expect(r.deals).toHaveLength(1);
     expect(r.stats).toMatchObject({ open_deals: 2, won_deals: 1 });
@@ -77,13 +77,13 @@ describe('CrmCustomersService', () => {
     const conn = fakeConn([
       [/FROM contacts c[\s\S]*WHERE c.id/, () => []],
     ]);
-    const svc = new CrmCustomersService(makeDb(conn), makeTimeline());
+    const svc = new CrmCustomersService(makeDb(conn), makeTimeline(), undefined as any, undefined as any, undefined as any, undefined as any);
     await expect(svc.enrichedGet(ctx, CONTACT_A)).rejects.toThrow(BadRequestException);
   });
 
   it('addRelated rejects self-reference', async () => {
     const conn = fakeConn([]);
-    const svc = new CrmCustomersService(makeDb(conn), makeTimeline());
+    const svc = new CrmCustomersService(makeDb(conn), makeTimeline(), undefined as any, undefined as any, undefined as any, undefined as any);
     await expect(svc.addRelated(ctx, CONTACT_A, { related_contact_id: CONTACT_A })).rejects.toThrow('cannot be related to itself');
   });
 
@@ -93,7 +93,7 @@ describe('CrmCustomersService', () => {
       [/FROM contacts c WHERE c.id = ANY/, () => [{ id: CONTACT_A, name: 'Acme' }, { id: CONTACT_B, name: 'Beta' }]],
       [/INSERT INTO crm_related_companies/, () => [{ id: 'rel1' }]],
     ]);
-    const svc = new CrmCustomersService(makeDb(conn), tl);
+    const svc = new CrmCustomersService(makeDb(conn), tl, undefined as any, undefined as any, undefined as any, undefined as any);
     const r = await svc.addRelated(ctx, CONTACT_A, { related_contact_id: CONTACT_B, relationship: 'subsidiary' });
     expect(r.id).toBe('rel1');
     expect(tl.record).toHaveBeenCalled();
@@ -101,7 +101,7 @@ describe('CrmCustomersService', () => {
 
   it('merge rejects same id', async () => {
     const conn = fakeConn([]);
-    const svc = new CrmCustomersService(makeDb(conn), makeTimeline());
+    const svc = new CrmCustomersService(makeDb(conn), makeTimeline(), undefined as any, undefined as any, undefined as any, undefined as any);
     await expect(svc.merge(ctx, CONTACT_A, CONTACT_A)).rejects.toThrow('Cannot merge a customer with itself');
   });
 
@@ -111,7 +111,7 @@ describe('CrmCustomersService', () => {
       [/FROM contacts c WHERE c.id = ANY/, () => [{ id: CONTACT_A, name: 'Acme', tin: '0000000001', is_active: true }, { id: CONTACT_B, name: 'Acme Dup', tin: null, is_active: true }]],
       [/FROM invoices WHERE customer_id/, () => [{ n: 0 }]],
     ]);
-    const svc = new CrmCustomersService(makeDb(conn), tl);
+    const svc = new CrmCustomersService(makeDb(conn), tl, undefined as any, undefined as any, undefined as any, undefined as any);
     const r = await svc.merge(ctx, CONTACT_A, CONTACT_B);
     expect(r).toMatchObject({ ok: true, keepId: CONTACT_A, mergedId: CONTACT_B });
     expect(conn.transaction).toHaveBeenCalledTimes(1);
@@ -129,7 +129,7 @@ describe('CrmCustomersService', () => {
       [/FROM contacts c WHERE c.id = ANY/, () => [{ id: CONTACT_A, name: 'Acme', tin: null }, { id: CONTACT_B, name: 'Acme Dup', tin: null }]],
       [/FROM invoices WHERE customer_id/, () => [{ n: 3 }]],
     ]);
-    const svc = new CrmCustomersService(makeDb(conn), makeTimeline());
+    const svc = new CrmCustomersService(makeDb(conn), makeTimeline(), undefined as any, undefined as any, undefined as any, undefined as any);
     await expect(svc.merge(ctx, CONTACT_A, CONTACT_B)).rejects.toThrow('already has accounting records');
     expect(conn.transaction).not.toHaveBeenCalled();
   });
@@ -138,7 +138,7 @@ describe('CrmCustomersService', () => {
     const conn = fakeConn([
       [/FROM contacts c WHERE c.id = ANY/, () => [{ id: CONTACT_A, name: 'Acme', tin: '0000000001' }, { id: CONTACT_B, name: 'Other', tin: '0000000002' }]],
     ]);
-    const svc = new CrmCustomersService(makeDb(conn), makeTimeline());
+    const svc = new CrmCustomersService(makeDb(conn), makeTimeline(), undefined as any, undefined as any, undefined as any, undefined as any);
     await expect(svc.merge(ctx, CONTACT_A, CONTACT_B)).rejects.toThrow('different TINs');
   });
 
@@ -146,7 +146,7 @@ describe('CrmCustomersService', () => {
     const conn = fakeConn([
       [/FROM contacts c WHERE c.id = ANY/, () => [{ id: CONTACT_A, name: 'Acme', is_active: true }]],
     ]);
-    const svc = new CrmCustomersService(makeDb(conn), makeTimeline());
+    const svc = new CrmCustomersService(makeDb(conn), makeTimeline(), undefined as any, undefined as any, undefined as any, undefined as any);
     await expect(svc.merge(ctx, CONTACT_A, CONTACT_B)).rejects.toThrow('Both customers must exist');
   });
 });

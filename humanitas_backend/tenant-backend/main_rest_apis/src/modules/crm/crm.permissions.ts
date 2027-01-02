@@ -63,7 +63,19 @@ export const FEEDBACK_PERMISSIONS = {
 } as const;
 
 export const CUSTOMER_PERMISSIONS = {
+  view: 'view_crm_customers',
   merge: 'merge_crm_customers',
+  send_sms: 'send_crm_sms',
+} as const;
+
+export const HEALTH_SCORE_PERMISSIONS = {
+  view: 'view_crm_health_scores',
+  calculate: 'calculate_crm_health_scores',
+} as const;
+
+export const CRM_DISCOUNT_APPROVAL_PERMISSIONS = {
+  request: 'request_crm_discount_approval',
+  view: 'view_crm_discount_approvals',
 } as const;
 
 export const CRM_REPORT_PERMISSIONS = {
@@ -91,6 +103,7 @@ export const ALL_CRM_PERMISSIONS: string[] = [
   ...values(LEAD_PERMISSIONS), ...values(OPPORTUNITY_PERMISSIONS), ...values(ACTIVITY_PERMISSIONS),
   ...values(CRM_SETUP_PERMISSIONS), ...values(TEAM_PERMISSIONS), ...values(TARGET_PERMISSIONS),
   ...values(COMPLAINT_PERMISSIONS), ...values(FEEDBACK_PERMISSIONS), ...values(CUSTOMER_PERMISSIONS),
+  ...values(HEALTH_SCORE_PERMISSIONS), ...values(CRM_DISCOUNT_APPROVAL_PERMISSIONS),
   ...values(CRM_REPORT_PERMISSIONS), ...values(WEB_FORM_PERMISSIONS),
 ];
 
@@ -101,6 +114,8 @@ export const CRM_ADMIN_ONLY_PERMISSIONS: string[] = [
   TEAM_PERMISSIONS.delete, TARGET_PERMISSIONS.create, TARGET_PERMISSIONS.edit,
   WEB_FORM_PERMISSIONS.create, WEB_FORM_PERMISSIONS.edit, WEB_FORM_PERMISSIONS.delete,
   CUSTOMER_PERMISSIONS.merge, FEEDBACK_PERMISSIONS.delete,
+  HEALTH_SCORE_PERMISSIONS.calculate, CRM_DISCOUNT_APPROVAL_PERMISSIONS.request,
+  CUSTOMER_PERMISSIONS.send_sms,
 ];
 
 export const CRM_MANAGER_PERMISSIONS: string[] = ALL_CRM_PERMISSIONS.filter((p) => !CRM_ADMIN_ONLY_PERMISSIONS.includes(p));
@@ -114,5 +129,8 @@ export const CRM_EMPLOYEE_PERMISSIONS: string[] = [
   TEAM_PERMISSIONS.view, TARGET_PERMISSIONS.view,
   COMPLAINT_PERMISSIONS.view, COMPLAINT_PERMISSIONS.create, COMPLAINT_PERMISSIONS.edit,
   FEEDBACK_PERMISSIONS.view, FEEDBACK_PERMISSIONS.create,
+  CUSTOMER_PERMISSIONS.view,
+  HEALTH_SCORE_PERMISSIONS.view,
+  CRM_DISCOUNT_APPROVAL_PERMISSIONS.view,
   CRM_REPORT_PERMISSIONS.view,
 ];

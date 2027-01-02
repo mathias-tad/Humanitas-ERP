@@ -1,4 +1,4 @@
-import { posOrderLines, paymentAccount, type PosAccounts, type PosOrderForPosting, type PosPayment } from './pos-account.rules';
+import { posOrderLines, posDailySummaryLines, paymentAccount, type PosAccounts, type PosOrderForPosting, type PosPayment, type PosDailyAggregate } from './pos-account.rules';
 
 const accts: PosAccounts = {
   income: 'inc', vat_output: 'vat', tot_payable: 'tot', excise_payable: 'exc', receivable: 'ar',
@@ -78,6 +78,7 @@ describe('pos-account rules', () => {
       expect(POS_ACCOUNT_SOURCES).toEqual([
         { model: 'pos_order', label: expect.stringContaining('not invoiced') },
         { model: 'pos_refund', label: expect.stringContaining('not invoiced') },
+        { model: 'pos_daily_summary', label: expect.stringContaining('Z-report') },
       ]);
     });
   });
@@ -104,5 +105,64 @@ describe('pos-account rules', () => {
       expect(lines.find((l) => l.account_id === 'sus')).toMatchObject({ debit: 0.01 });
       expect(bal(lines)).toBe(0);
     });
+  });
+
+  describe('POS daily summary (Z-report) lines', () => {
+    const bal = (l: { debit: number; credit: number }[]) => Math.round(l.reduce((t, x) => t + x.debit - x.credit, 0) * 100);
+    const baseAgg: PosDailyAggregate = {
+      name: 'POS Z-Report', sales_total: 1000, sales_tax: 130,
+      sales_vat: 100, sales_tot: 20, sales_excise: 10,
+      refund_total: 200, refund_tax: 26,
+      refund_vat: 20, refund_tot: 4, refund_excise: 2,
+      order_count: 10, refund_count: 2,
+    };
+
+    it('aggregates sales and refunds into one balanced entry', () => {
+      const salesPay: PosPayment[] = [{ type: 'cash', amount: 700 }, { type: 'card', amount: 300 }];
+      const refundPay: PosPayment[] = [{ type: 'cash', amount: 200 }];
+      const lines = posDailySummaryLines(baseAgg, salesPay, refundPay, accts);
+      expect(lines.length).toBeGreaterThan(0);
+      expect(bal(lines)).toBe(0);
+    });
+
+    it('splits VAT, TOT and excise for sales', () => {
+      const salesPay: PosPayment[] = [{ type: 'cash', amount: 1000 }];
+      const lines = posDailySummaryLines({ ...baseAgg, refund_total: 0, refund_tax: 0, refund_vat: 0, refund_tot: 0, refund_excise: 0, refund_count: 0 }, salesPay, [], accts);
+      expect(lines.find((l) => l.account_id === 'vat')).toMatchObject({ credit: 100 });
+      expect(lines.find((l) => l.account_id === 'tot')).toMatchObject({ credit: 20 });
+      expect(lines.find((l) => l.account_id === 'exc')).toMatchObject({ credit: 10 });
+      expect(lines.find((l) => l.account_id === 'inc')).toMatchObject({ credit: 870 });
+      expect(bal(lines)).toBe(0);
+    });
+
+    it('returns empty when both sales and refunds are zero', () => {
+      const agg = { ...baseAgg, sales_total: 0, sales_tax: 0, sales_vat: 0, sales_tot: 0, sales_excise: 0, refund_total: 0, refund_tax: 0, refund_vat: 0, refund_tot: 0, refund_excise: 0 };
+      expect(posDailySummaryLines(agg, [], [], accts)).toEqual([]);
+    });
+
+    it('refund lines are on the opposite side from sales', () => {
+      const refundPay: PosPayment[] = [{ type: 'cash', amount: 200 }];
+      const lines = posDailySummaryLines({ ...baseAgg, sales_total: 0, sales_tax: 0, sales_vat: 0, sales_tot: 0, sales_excise: 0, order_count: 0 }, [], refundPay, accts);
+      const cashLine = lines.find((l) => l.account_id === 'csh');
+      expect(cashLine).toMatchObject({ credit: 200 });
+      expect(bal(lines)).toBe(0);
+    });
+  });
+});
+
+describe('daily summary payments', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { netOrderPayments, sumPaymentsByType } = require('./pos-account.rules');
+
+  it('takes each order\'s change off its own cash, once', () => {
+    // Order A: 200 cash for 150 (50 change). Order B: two cash payments 60 + 60 for 100 (20 change).
+    const a = netOrderPayments([{ type: 'cash', amount: 200 }], 50);
+    const b = netOrderPayments([{ type: 'cash', amount: 60 }, { type: 'cash', amount: 60 }], 20);
+    expect(sumPaymentsByType([...a, ...b])).toEqual([{ type: 'cash', amount: 250 }]);
+  });
+
+  it('never takes change off card or mobile money', () => {
+    const a = netOrderPayments([{ type: 'card', amount: 80 }, { type: 'cash', amount: 30 }], 10);
+    expect(sumPaymentsByType(a)).toEqual(expect.arrayContaining([{ type: 'card', amount: 80 }, { type: 'cash', amount: 20 }]));
   });
 });

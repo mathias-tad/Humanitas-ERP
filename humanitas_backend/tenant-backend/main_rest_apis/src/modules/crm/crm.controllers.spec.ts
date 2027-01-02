@@ -38,7 +38,7 @@ describe('CRM controllers', () => {
   it('uses every CRM permission, names them <action>_<resource> and splits role defaults', () => {
     const used = new Set(all.flatMap((h) => Reflect.getMetadata(PERMISSIONS_KEY, h.fn) as string[]));
     expect(ALL_CRM_PERMISSIONS.filter((p) => !used.has(p))).toEqual([]);
-    for (const p of ALL_CRM_PERMISSIONS) expect(p).toMatch(/^(view|create|edit|delete|restore|export|merge)_crm_[a-z_]+$/);
+    for (const p of ALL_CRM_PERMISSIONS) expect(p).toMatch(/^(view|create|edit|delete|restore|export|merge|calculate|request|send)_crm_[a-z_]+$/);
     expect([...CRM_MANAGER_PERMISSIONS, ...CRM_ADMIN_ONLY_PERMISSIONS].sort()).toEqual([...ALL_CRM_PERMISSIONS].sort());
   });
 
@@ -55,6 +55,7 @@ describe('CRM AI knowledge (rules 20, 24.27)', () => {
     readFileSync(join(migDir, '20261122000015_ai_knowledge_crm.sql'), 'utf8'),
     readFileSync(join(migDir, '20270111000101_ai_knowledge_crm_sales_bridge.sql'), 'utf8'),
     readFileSync(join(migDir, '20270111000105_ai_knowledge_crm_customer_enrich.sql'), 'utf8'),
+    readFileSync(join(migDir, '20270118000102_ai_knowledge_crm_customers.sql'), 'utf8'),
   ].join('\n');
   it.each(ALL_CRM_PERMISSIONS)('mentions the %s permission', (p) => expect(sql).toContain(`"${p}"`));
   it('describes every CRM page with web and mobile steps', () => {

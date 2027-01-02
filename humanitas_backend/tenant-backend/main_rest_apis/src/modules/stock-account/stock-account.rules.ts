@@ -91,6 +91,19 @@ export function priceDifferenceLines(amount: number | string, a: StockAccounts, 
   return [line(a.price_difference, v, label, partner), line(a.stock_input, -v, label, partner)];
 }
 
+/**
+ * Landed-cost variance: the additional cost (freight, insurance, customs) added to the stock
+ * value after receipt, from the Purchasing landed-cost tables. The stock's value goes up by the
+ * allocated amount.
+ *   Dr Inventory (stock_valuation)   Cr the expense/clearing account from the vendor bill line
+ * When the vendor bill line has no account, falls back to Goods received not yet billed (stock_input).
+ */
+export function landedCostLines(amount: number | string, creditAccount: string, defaults: Pick<StockAccounts, 'stock_valuation' | 'stock_input'>, label: string, partner: string | null): EntryLine[] {
+  const v = cents(amount);
+  if (v === 0) return [];
+  return [line(defaults.stock_valuation, v, label, partner), line(creditAccount, -v, label, partner)];
+}
+
 /** Opening stock on the day perpetual valuation starts: Dr Inventory, Cr the chosen account. */
 export function openingLines(value: number | string, inventoryAccount: string, counterpartAccount: string, label: string): EntryLine[] {
   const v = cents(value);

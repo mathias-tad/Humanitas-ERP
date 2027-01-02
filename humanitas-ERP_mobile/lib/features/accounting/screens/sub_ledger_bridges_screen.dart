@@ -11,16 +11,17 @@ class SubLedgerBridgesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Sub-Ledger Bridges'),
           bottom: const TabBar(
-            tabs: [Tab(text: 'Payroll'), Tab(text: 'Fleet')],
+            isScrollable: true,
+            tabs: [Tab(text: 'Payroll'), Tab(text: 'Fleet'), Tab(text: 'POS & Stock')],
           ),
         ),
         body: const TabBarView(
-          children: [_PayrollBridgeTab(), _FleetBridgeTab()],
+          children: [_PayrollBridgeTab(), _FleetBridgeTab(), _PosStockBridgeTab()],
         ),
       ),
     );
@@ -49,7 +50,7 @@ class _PayrollBridgeTab extends ConsumerWidget {
         return ListView.separated(
           padding: const EdgeInsets.symmetric(vertical: 8),
           itemCount: mappings.length,
-          separatorBuilder: (_, _2) => const Divider(height: 1),
+          separatorBuilder: (context, index) => const Divider(height: 1),
           itemBuilder: (_, i) {
             final m = mappings[i];
             return ListTile(
@@ -90,7 +91,7 @@ class _FleetBridgeTab extends ConsumerWidget {
         return ListView.separated(
           padding: const EdgeInsets.symmetric(vertical: 8),
           itemCount: mappings.length,
-          separatorBuilder: (_, _2) => const Divider(height: 1),
+          separatorBuilder: (context, index) => const Divider(height: 1),
           itemBuilder: (_, i) {
             final m = mappings[i];
             return ListTile(
@@ -108,6 +109,73 @@ class _FleetBridgeTab extends ConsumerWidget {
           },
         );
       },
+    );
+  }
+}
+
+class _PosStockBridgeTab extends StatelessWidget {
+  const _PosStockBridgeTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('POS Bridge', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                const Text(
+                  'POS orders that are not invoiced are posted to the POS journal automatically. '
+                  'A daily Z-report summary mode can aggregate all orders per day into one entry. '
+                  'Configure the daily summary in Accounting Settings on the web.',
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Inventory Valuation', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                const Text(
+                  'With perpetual inventory valuation on, stock moves, purchase price differences, '
+                  'landed-cost variances and goods in transit are posted to the STJ journal. '
+                  'Configure in Accounting Settings on the web.',
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Salary Bank Payments', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                const Text(
+                  'When a payroll run\'s salary bank transfer is confirmed, the bridge posts '
+                  'Dr Salaries Payable / Cr Bank. Confirm payments on the web in '
+                  'Accounting \u2192 Settings \u2192 Payroll Bridge.',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

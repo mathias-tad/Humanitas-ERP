@@ -43,6 +43,10 @@ export class UpdateSettingsDto {
   /** Stock moves and vendor bills from this date on follow the perpetual rules. */
   @IsOptional() @IsDateString()
   inventory_valuation_start?: string;
+
+  /** Aggregate POS orders into one journal entry per day (Z-report) instead of per-order posting. */
+  @IsOptional() @IsBoolean()
+  pos_daily_summary?: boolean;
 }
 
 export class UpdateDefaultsDto {
@@ -1043,5 +1047,12 @@ export class UpdateFleetMappingDto {
   @IsOptional() @IsUUID() credit_account_id?: string;
   @IsOptional() @IsString() @MaxLength(10) journal_code?: string;
   @IsOptional() @IsBoolean() is_active?: boolean;
+}
+
+// ── Salary payment confirmation ─────────────────────────────────────────
+
+export class ConfirmSalaryPaymentDto {
+  @IsDateString() date!: string;
+  @IsOptional() @IsUUID() bank_account_id?: string;
 }
 

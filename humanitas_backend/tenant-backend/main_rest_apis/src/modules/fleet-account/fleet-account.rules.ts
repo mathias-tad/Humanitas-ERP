@@ -18,6 +18,7 @@ export interface FleetCostForPosting {
   amount: number;
   description: string;
   vehicle_name?: string | null;
+  analytic_account_id?: string | null;
 }
 
 export function fleetCostLines(cost: FleetCostForPosting, mapping: FleetMapping | null, defaults: FleetDefaults): EntryLine[] {
@@ -27,7 +28,8 @@ export function fleetCostLines(cost: FleetCostForPosting, mapping: FleetMapping 
   const debit = mapping?.debit_account_id ?? defaults.fleet_expense;
   const credit = mapping?.credit_account_id ?? defaults.payable;
   return [
-    { account_id: debit, debit: v / 100, credit: 0, label, partner_id: null },
+    { account_id: debit, debit: v / 100, credit: 0, label, partner_id: null, analytic_account_id: cost.analytic_account_id ?? null },
     { account_id: credit, debit: 0, credit: v / 100, label, partner_id: null },
   ];
 }
+

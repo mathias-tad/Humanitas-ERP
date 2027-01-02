@@ -56,6 +56,7 @@ export default function AccountingSettingsPage() {
   const [fyMonth, setFyMonth] = useState('7');
   const [fyDay, setFyDay] = useState('7');
   const [autoPost, setAutoPost] = useState(true);
+  const [posDailySummary, setPosDailySummary] = useState(true);
   const [defaultsMap, setDefaultsMap] = useState<Record<string, string>>({});
   const [lastSync, setLastSync] = useState<SyncRunResult | null>(null);
 
@@ -67,6 +68,7 @@ export default function AccountingSettingsPage() {
     setFyMonth(String(s.fiscal_year_end_month ?? 7));
     setFyDay(String(s.fiscal_year_end_day ?? 7));
     setAutoPost(!!s.auto_post);
+    setPosDailySummary(s.pos_daily_summary !== false);
     const map: Record<string, string> = {};
     for (const d of s.defaults ?? []) map[d.key] = d.account_id;
     setDefaultsMap(map);
@@ -129,6 +131,7 @@ export default function AccountingSettingsPage() {
         fiscal_year_end_month: Number(fyMonth),
         fiscal_year_end_day: Number(fyDay),
         auto_post: autoPost,
+        pos_daily_summary: posDailySummary,
       })
       .then(() => toast.success('Accounting settings saved'))
       .catch((e) => toast.error(errorMessage(e)));
@@ -220,6 +223,16 @@ export default function AccountingSettingsPage() {
             </p>
           </div>
           <Switch id="acc-autopost" checked={autoPost} disabled={!canManage} onCheckedChange={setAutoPost} />
+        </div>
+
+        <div className="flex items-center justify-between gap-3 rounded-md border p-3 md:col-span-2">
+          <div>
+            <Label htmlFor="acc-pos-daily">POS daily Z-report summary</Label>
+            <p className="text-xs text-muted-foreground">
+              Aggregate all POS orders into one journal entry per day instead of individual entries.
+            </p>
+          </div>
+          <Switch id="acc-pos-daily" checked={posDailySummary} disabled={!canManage} onCheckedChange={setPosDailySummary} />
         </div>
 
         {canManage && (

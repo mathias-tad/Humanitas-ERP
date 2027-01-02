@@ -131,6 +131,7 @@ export default function FeaturesPage() {
                 "Bank reconciliation rules for automatic matching; OFX and CAMT.053 statement import alongside CSV",
                 "Fixed asset revaluations, units-of-production depreciation and maintenance logs with cost tracking",
                 "AI OCR for vendor bills: upload scanned invoices, extract vendor, amounts and line items, review and confirm into draft entries",
+                "Sub-ledger bridges: payroll pay runs, POS orders, fleet costs, inventory moves and price differences posted to the ledger automatically; salary bank payment confirmation (Dr Salaries Payable / Cr Bank); POS daily Z-report summary mode; landed-cost variances; per-vehicle analytic accounts; rental revenue and customer deposits through the fleet bridge",
                 "Payroll pay runs are booked at month end from the chart's payroll accounts or your own mappings; POS sales reach the books once through their invoices; fleet costs are booked for the cost types you map",
                 "Goods in transit: stock in transit locations is valued on its own Inventory in Transit account until it arrives",
                 "Journal entry attachments: attach receipts, contracts or bank advice to a draft entry; files are kept privately and checked for what they really are"
@@ -294,6 +295,8 @@ export default function FeaturesPage() {
                 "Withholding receipts from the supplier's IRN: MoR gives the invoice, seller and amounts, the bill is found, and the receipt is registered with MoR in one step — also from purchase orders",
                 "One-click quotation from a CRM deal; confirming it wins the deal with the order total. Public web forms for your website create leads, without duplicates",
                 "CRM customers: open deals, pipeline and last contact per customer, related companies, and merging duplicates (accounting history stays on the original). Customer feedback with NPS, service requests beside complaints, activity reminders and logged emails, on web and mobile",
+                "CRM duplicate detection by phonetic name, email, phone and TIN with confidence scores and one-click merge. Company hierarchy: parent holding to subsidiaries to branches as a tree view. Customer health and churn risk scores based on activity, orders, overdue invoices, complaints and NPS",
+                "CRM click-to-call and SMS follow-ups from the customer card through the VoIP service and SMS gateway per company/branch. Activity email reminders alongside in-app and push. Quotation discount approval through the approval engine",
                 "MoR invoices and receipts print on A4 or on 80 / 58 mm receipt printers, on the web and the mobile app",
                 "Cancellations at MoR can need a second person's approval; approved requests are cancelled at MoR in one call",
                 "E-invoicing (MoR EIMS) is its own module: take Sales, POS or Accounting without it, and the moment it is added they all register with MoR; invoices posted before can still be sent",

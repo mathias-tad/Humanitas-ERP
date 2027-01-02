@@ -123,6 +123,15 @@ final crmTeamsProvider = FutureProvider.autoDispose<List<CrmTeam>>((ref) => ref.
 
 final crmDashboardProvider = FutureProvider.autoDispose<CrmDashboardData>((ref) => ref.watch(crmRepositoryProvider).dashboard());
 
+// ── Health Scores (CRM 6) ──────────────────────────────────────────────────
+final healthScoreProvider = FutureProvider.autoDispose.family<HealthScore?, String>((ref, contactId) => ref.watch(crmRepositoryProvider).healthScore(contactId));
+
+final healthScorePagesProvider =
+    StateNotifierProvider.autoDispose.family<CrmPager<HealthScore>, AsyncValue<CrmPage<HealthScore>>, String?>((ref, riskLevel) {
+  final repo = ref.watch(crmRepositoryProvider);
+  return CrmPager<HealthScore>((page, limit) => repo.healthScores(riskLevel: riskLevel, page: page, limit: limit));
+});
+
 /// Refresh what CRM shows after any change (lists, details and the activity counts).
 void invalidateCrm(WidgetRef ref) {
   ref.invalidate(leadPagesProvider);
@@ -143,4 +152,6 @@ void invalidateCrm(WidgetRef ref) {
   ref.invalidate(opportunityQuotationsProvider);
   ref.invalidate(teamPerformanceProvider);
   ref.invalidate(customerActivityProvider);
+  ref.invalidate(healthScoreProvider);
+  ref.invalidate(healthScorePagesProvider);
 }

@@ -21,6 +21,7 @@ import { formatMoney, isOverdue, useCreateQuotation, useCustomerPurchaseHistory,
 import { CrmListSelect, LoseDialog, UserSelect } from './CrmCommon';
 import { ActivitiesPanel } from './ActivitiesPanel';
 import { FollowUpDialog, FollowUpsPanel, lastContactText } from './FollowUps';
+import { DiscountApproval } from './DiscountApproval';
 import { DateInput } from '@/components/ui/date-input';
 
 interface DealFormState {
@@ -280,6 +281,7 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
           {hasPermission('view_crm_activities') && <TabsTrigger value="activities">Activities</TabsTrigger>}
           {modules?.isModuleSubscribed('sales') && hasPermission('view_sales_orders') && <TabsTrigger value="quotations">Quotations</TabsTrigger>}
           {modules?.isModuleSubscribed('sales') && deal.contact_id && hasPermission('view_sales_orders') && <TabsTrigger value="purchases">Purchases</TabsTrigger>}
+          {hasPermission('request_crm_discount_approval') && <TabsTrigger value="discount">Discount</TabsTrigger>}
           <TabsTrigger value="history">History</TabsTrigger>
         </TabsList>
         <TabsContent value="details" className="pt-4">
@@ -297,6 +299,9 @@ export function OpportunityForm({ mode, id, initial, onSaved, onCancel }: Entity
         )}
         {modules?.isModuleSubscribed('sales') && deal.contact_id && hasPermission('view_sales_orders') && (
           <TabsContent value="purchases" className="pt-4"><PurchaseHistory customerId={deal.contact_id} navigate={navigate} /></TabsContent>
+        )}
+        {hasPermission('request_crm_discount_approval') && (
+          <TabsContent value="discount" className="pt-4"><DiscountApproval opportunityId={deal.id} /></TabsContent>
         )}
         <TabsContent value="history" className="pt-4"><TimelinePanel path={`/crm/opportunities/${deal.id}/timeline`} /></TabsContent>
       </Tabs>

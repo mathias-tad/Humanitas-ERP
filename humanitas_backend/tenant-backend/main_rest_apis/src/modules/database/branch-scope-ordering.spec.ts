@@ -81,6 +81,8 @@ const SCOPE_MIGRATIONS = [
   '20270108000101_crm_completion_scope.sql',
   // Humanitas-ERP only (CRM: related companies, feedback).
   '20270111000104_crm_customer_enrich_scope.sql',
+  // Humanitas-ERP only (CRM: health scores).
+  '20270118000101_crm_health_scores_scope.sql',
   // Humanitas-ERP only (Products: barcode audit log, specifications).
   '20270107000102_barcode_audit_scope.sql',
   '20270107000104_product_spec_scope.sql',
@@ -111,6 +113,8 @@ const SCOPE_MIGRATIONS = [
   '20270117000101_purchasing_round3_scope.sql',
   // Humanitas-ERP only (Manufacturing §38: company/branch scope for MRP tables).
   '20270103000961_mrp_s38_completion_scope.sql',
+  // Humanitas-ERP only (Accounting round 5: landed-cost indexes).
+  '20270113000301_inventory_landed_costs_scope.sql',
 ];
 
 /** The hierarchy itself, the migration log and the access table that defines branch access. */

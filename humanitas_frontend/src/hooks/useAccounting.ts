@@ -91,6 +91,7 @@ export interface AccountingSettings {
   auto_post?: boolean;
   inventory_valuation?: 'manual' | 'perpetual';
   inventory_valuation_start?: string | null;
+  pos_daily_summary?: boolean;
   chart_company_id?: string | null;
   defaults?: AccountingDefaultItem[];
 }
@@ -489,6 +490,7 @@ export function useUpdateAccountingSettings() {
       auto_post?: boolean;
       inventory_valuation?: 'manual' | 'perpetual';
       inventory_valuation_start?: string;
+      pos_daily_summary?: boolean;
     }) => api.patch<AccountingSettings>('/accounting/settings', body),
     onSuccess: invalidate,
   });
@@ -1278,3 +1280,46 @@ export function useFxRevaluations() {
 }
 
 export { useCreateFxRevaluation as useRunFxRevaluation };
+
+// ── Round 5: salary bank payments, POS daily summary toggle ──────────────────
+
+export interface SalaryPaymentRun {
+  id: string; month: number; year: number; total_employees: number | null; total_net: string | number | null;
+  salary_payment_status: 'paid' | 'unpaid'; salary_payment_date: string | null;
+  salary_payment_bank_account_id: string | null; bank_account_code: string | null; bank_account_name: string | null;
+}
+
+/** Completed payroll runs with whether their salaries were paid from the bank. */
+export function useSalaryPayments(enabled = true) {
+  return useQuery({
+    queryKey: ['accounting', 'salary-payments', ...scopeKey()],
+    queryFn: () => api.get<SalaryPaymentRun[]>('/accounting/salary-payment'),
+    enabled,
+  });
+}
+
+export function useConfirmSalaryPayment() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: ({ runId, date, bank_account_id }: { runId: string; date: string; bank_account_id?: string }) =>
+      api.post<{ confirmed: boolean; run_id: string; payment_date: string }>(`/accounting/salary-payment/${runId}/confirm`, { date, bank_account_id }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRevertSalaryPayment() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (runId: string) => api.post(`/accounting/salary-payment/${runId}/revert`),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdatePosDailySummary() {
+  const invalidate = useInvalidateAccounting();
+  return useMutation({
+    mutationFn: (pos_daily_summary: boolean) =>
+      api.patch('/accounting/settings', { pos_daily_summary }),
+    onSuccess: invalidate,
+  });
+}

@@ -16,7 +16,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
 | 3. Purchasing & Vendor Management | 61 | 18 | 43 | 30% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 57 | 1 | 98% |
-| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 156 | 89 | 67 | 57% |
+| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 156 | 90 | 66 | 58% |
 | 5. Point of Sale (POS) | 68 | 48 | 20 | 71% |
 | 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 70 | 36 | 66% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
@@ -55,7 +55,7 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1653** | **1130** | **523** | **68%** |
+| **TOTAL** | **1653** | **1131** | **522** | **68%** |
 
 ---
 
@@ -487,7 +487,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [x] Customer calls and meeting scheduling (calls, meetings, tasks with due dates).
   - [x] Follow-up task management (next activity on every lead and deal).
   - [x] Follow-up log: every contact with a lead or deal (call, meeting, visit, email, Telegram, WhatsApp, SMS, note), direction, time (backdated too), duration, with whom, outcome, numbered 1st, 2nd… contact; next step in the same form; last contact in the lists; deal follow-ups also on the customer.
-  - [~] Appointment and reminder management (in-app, push and email reminders §25). Done: a reminder time on each activity (5 minutes to 1 day before), sent in the app and by push. Not yet: email reminders.
+  - [x] Appointment and reminder management (in-app, push and email reminders §25): a reminder time on each activity (5 minutes to 1 day before), sent in the app, by push, and by email when the user's channel preference includes email.
   - [~] Email communication tracking (emails logged on the lead, deal and customer). Done: log an email activity with sender, recipients and subject on the lead, deal or customer. Not yet: emails captured automatically from the mailbox.
   - [x] Activity assignment (to yourself or a colleague).
   - [x] Pending and overdue activity monitoring (my activities: today, overdue, upcoming).
@@ -502,7 +502,7 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
 - [ ] **1.7 Quotation and Sales Integration** (built with Sales §4):
   - [x] Customer quotation preparation from an opportunity (price lists §1).
   - [x] Quotation tracking (draft, sent, accepted, expired) on the opportunity.
-  - [ ] Quotation approval and confirmation (discount approvals §9).
+  - [~] Quotation approval and confirmation (discount approvals §9). Done: request discount approval on a deal, view status, apply an approved discount to the deal once; confirming the deal's quotation in Sales is blocked while the approval is pending (a rejected discount is not applied). Not yet: the discount written onto the quotation lines.
   - [x] Sales order integration (confirmed quotation becomes a sales order; the deal is won).
   - [x] Customer purchase history (orders and invoices on the customer).
   - [x] Sales transaction tracking (orders, invoices, payments per customer).
@@ -549,17 +549,17 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
   - [ ] **Stylus Pressure & Stroke Smoothing**: Bezier stroke smoothing, undo/redo, eraser, and pressure-sensitive digital ink rendering.
   - [ ] **Business Card Camera Scanner (OCR)**: Snap a photo of a paper business card to automatically extract and populate lead/contact fields with AI validation.
 - [ ] **360° Customer & Account Master Intelligence**:
-  - [ ] Multi-tier corporate account hierarchy (Parent Holding -> Regional Subsidiaries -> Branch Offices -> Individual Contacts).
+  - [~] Multi-tier corporate account hierarchy (Parent Holding -> Regional Subsidiaries -> Branch Offices -> Individual Contacts). Done: set parent (with cycle detection), recursive tree (ancestors and descendants, company-scoped), children list, web tree + mobile screen. Not yet: drag-and-drop reordering.
   - [ ] Unified 360-degree timeline feed: all emails, phone calls, WhatsApp chats, meetings, quotes, orders, invoices, and support tickets in one single chronological view.
-  - [ ] AI-driven Customer Health Score & Churn Risk indicator based on communication frequency, order frequency, and payment punctuality.
+  - [~] AI-driven Customer Health Score & Churn Risk indicator based on communication frequency, order frequency, and payment punctuality. Done: health score computed from activities (recency, frequency), sales orders (value, count), invoice payment rate and overdue count, complaint history and NPS; risk levels (low/medium/high/critical), trend, factor breakdown; paged list with risk filter, recalculate button, badge on customer detail; web + mobile. Not yet: automatic periodic recalculation, churn prediction ML model.
   - [ ] Dynamic Custom Fields & Layout Designer: drag-and-drop fields (text, number, date, dropdown, formula, multi-select) customizable per industry.
-  - [ ] Smart Duplicate Detection & Merge Assistant: Phonetic, email, and phone duplicate detection with automated field-by-field merge wizard.
+  - [~] Smart Duplicate Detection & Merge Assistant: Phonetic, email, and phone duplicate detection with automated field-by-field merge wizard. Done: phonetic (soundex) name matching, email/phone/TIN duplicate detection, confidence scoring, merge (moves deals, activities, orders; refuses different TINs; keeps accounting history); web and mobile. Not yet: field-by-field merge wizard UI (currently auto-merges keeping the primary record).
 - [ ] **Omnichannel Communication & Engagement Hub**:
   - [ ] **WhatsApp Business API Integration**: Send approved message templates, 1-on-1 chat directly within the customer card, media attachments, and automated conversation history logging.
-  - [ ] **Built-in VoIP WebRTC Softphone**: Click-to-call directly from customer profile, call recording, automated call duration logging, and 1-click voicemail drop.
+  - [~] **Built-in VoIP WebRTC Softphone**: Click-to-call directly from customer profile, call recording, automated call duration logging, and 1-click voicemail drop. Done: on the web, the Call button on contacts and leads opens the VoIP softphone and dials (logged to the record). Not yet: calling from the mobile customer card, call recording, voicemail drop.
   - [ ] **Full Two-Way Email Synchronization**: Native IMAP/SMTP and OAuth2 sync for Gmail and Microsoft Outlook 365 with background inbox monitoring.
   - [ ] **Email Open & Link Click Tracking**: Real-time push notifications when a prospect opens an email or clicks proposal links.
-  - [ ] **SMS Gateway Integration**: Two-way SMS messaging for instant follow-up alerts, meeting reminders, and delivery notices (outgoing SMS through Settings -> SMS is done, §25; replies not yet).
+  - [~] **SMS Gateway Integration**: Two-way SMS messaging for instant follow-up alerts, meeting reminders, and delivery notices. Done: outgoing SMS through Settings -> SMS (§25); CRM SMS from contact and lead cards (to_number validated against the contact's own numbers, 20/hour throttle, send_crm_sms permission). Not yet: incoming SMS replies, conversation threading.
   - [ ] **Live Website Chat & AI Lead Bot**: Embeddable website widget that answers FAQs and automatically captures visitor email/phone into CRM leads.
 - [ ] **Visual Multi-Pipeline & Deal Opportunity Management**:
   - [ ] Unlimited custom sales pipelines (e.g., Inbound SMB, Outbound Enterprise, Renewal / Up-sell, Channel Partners).
@@ -700,12 +700,12 @@ Build the <MODULE> module for Humanitas-ERP as an independent, separately sellab
     - [x] Sales Invoices (Debit AR, Credit Sales Revenue, Credit Tax Payable)
     - [x] Delivery Notes / COGS (Debit Cost of Goods Sold, Credit Inventory Asset), with perpetual inventory valuation on
     - [x] Vendor Bills (Debit Expense / Asset, Debit Tax Input, Credit AP)
-    - [~] POS Daily Z-Reports (Debit Cash / Bank / Payment Clearing, Credit POS Revenue). Done: every POS sale reaches the books once, through its invoice and payments; a POS order that is never invoiced is posted on its own (cash, bank, mobile money or receivable; VAT, TOT and excise apart). Not yet: one summary entry per day.
-    - [~] Payroll Pay Runs (Debit Salary Expense, Credit Bank, Credit Tax / Pension Payable). Done: each completed pay run is booked on the last day of its month (gross salary and employer pension as expense; net pay, income tax and pension as payables), from the chart's payroll accounts or your own mappings, on web and mobile. Not yet: paying salaries from the bank.
+    - [~] POS Daily Z-Reports (Debit Cash / Bank / Payment Clearing, Credit POS Revenue). Done: every POS sale reaches the books once; a non-invoiced order is posted on its own; a daily Z-report summary mode aggregates all orders per day + company + branch into one entry (toggle in Accounting Settings). Not yet: mobile toggle.
+    - [~] Payroll Pay Runs (Debit Salary Expense, Credit Bank, Credit Tax / Pension Payable). Done: each completed pay run is booked; salary bank payment confirmation posts Dr Salaries Payable / Cr Bank when the transfer is confirmed, with a confirm/revert flow on the web. Not yet: mobile salary payment confirmation.
     - [ ] Fixed Asset Depreciation (Debit Depreciation Expense, Credit Accumulated Depreciation)
     - [x] Inventory valuation moves: receipts and returns to vendors (against Goods received not yet billed), returns from customers, stocktake and manual adjustments and scrap (Inventory adjustments and scrap), standard-cost purchase price differences; opening stock entry and a check of the inventory account against the stock value
-    - [~] Goods in transit on their own account (Inventory in Transit) and landed-cost variances. Done: stock in transit locations is valued on Goods in transit (1220). Not yet: landed-cost variances.
-    - [~] Fleet costs and rentals: fuel, charging, maintenance and fines (Vehicle Expense per vehicle as an analytic account), rental invoices and deposits (Rental Revenue, Customer Deposits). Done: fleet costs, fuel and service logs are booked for the cost types you map to accounts (others are left to their vendor bills or expense claims). Not yet: a per-vehicle analytic account and rentals.
+    - [~] Goods in transit on their own account (Inventory in Transit) and landed-cost variances. Done: stock in transit locations is valued on Goods in transit (1220); landed-cost variances from Purchasing's inventory_landed_costs tables post Dr Inventory / Cr the vendor bill's expense account (or Goods Received as fallback). Not yet: landed-cost distribution UI.
+    - [~] Fleet costs: fuel, charging, maintenance and fines (Vehicle Expense per vehicle as an analytic account). Done: fleet costs, fuel and service logs are booked for mapped cost types; per-vehicle analytic accounts flow to the debit line. Rental charges are booked when their invoice is posted (through the invoicing-account bridge). Not yet: mobile vehicle analytic account editing.
     - [ ] Agriculture: input and feed consumption per field, herd or flock (Work in Progress / Biological Assets), harvests and milk to stock, biological-asset fair-value changes (IAS 41)
     - [x] Expenses, purchase receipts, manufacturing orders (WIP, overhead absorption) and every future module through the same bridge rule (Part B)
 - [x] **Ledger core and the Invoicing bridge** (server and API; the web and app screens come next):

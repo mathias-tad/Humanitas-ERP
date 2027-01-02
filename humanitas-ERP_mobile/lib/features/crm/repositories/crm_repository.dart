@@ -384,4 +384,54 @@ class CrmRepository {
         final res = await _dio.get('/crm/reports/customer-activity', queryParameters: {if (from != null) 'from': from, if (to != null) 'to': to});
         return CustomerActivityData.fromJson(_map(res.data));
       }, 'Could not load customer activity');
+
+  // ── Duplicate Detection (CRM 6) ─────────────────────────────────────────
+  Future<List<DuplicateMatch>> findDuplicates(String contactId) => _call(() async {
+        final res = await _dio.get('/crm/customers/duplicates/$contactId');
+        return _list(res.data).map(DuplicateMatch.fromJson).toList();
+      }, 'Could not check for duplicates');
+
+  Future<void> mergeContacts({required String keepId, required String mergeId}) => _call(() async {
+        await _dio.post('/crm/customers/merge', data: {'keep_id': keepId, 'merge_id': mergeId});
+      }, 'Could not merge contacts');
+
+  // ── Company Hierarchy (CRM 6) ───────────────────────────────────────────
+  Future<HierarchyNode> contactHierarchy(String contactId) => _call(() async {
+        final res = await _dio.get('/crm/customers/hierarchy/$contactId');
+        return HierarchyNode.fromJson(_map(res.data));
+      }, 'Could not load hierarchy');
+
+  Future<List<HierarchyNode>> contactChildren(String parentId) => _call(() async {
+        final res = await _dio.get('/crm/customers/children/$parentId');
+        return _list(res.data).map(HierarchyNode.fromJson).toList();
+      }, 'Could not load subsidiaries');
+
+  // ── Health Scores (CRM 6) ───────────────────────────────────────────────
+  Future<CrmPage<HealthScore>> healthScores({String? riskLevel, int page = 1, int limit = 40}) => _call(() async {
+        final res = await _dio.get('/crm/customers/health-scores', queryParameters: {
+          'page': page, 'limit': limit,
+          if (riskLevel != null) 'risk_level': riskLevel,
+        });
+        return CrmPage.fromJson(_map(res.data), HealthScore.fromJson);
+      }, 'Could not load health scores');
+
+  Future<HealthScore?> healthScore(String contactId) => _call<HealthScore?>(() async {
+        final res = await _dio.get('/crm/customers/health-scores/$contactId');
+        final m = _map(res.data);
+        return m['id'] == null ? null : HealthScore.fromJson(m);
+      }, 'Could not load health score').then<HealthScore?>((v) => v).catchError((_) => null);
+
+  Future<HealthScore> calculateHealthScore(String contactId) => _call(() async {
+        final res = await _dio.post('/crm/customers/health-scores/$contactId/calculate');
+        return HealthScore.fromJson(_map(res.data));
+      }, 'Could not calculate health score');
+
+  // ── Click-to-Call & SMS (CRM 6) ─────────────────────────────────────────
+  Future<void> sendSms(String contactId, {required String message, String? toNumber}) => _call(() async {
+        await _dio.post('/crm/customers/$contactId/sms', data: {'message': message, if (toNumber != null) 'to_number': toNumber});
+      }, 'Could not send SMS');
+
+  Future<void> sendLeadSms(String leadId, {required String message, String? toNumber}) => _call(() async {
+        await _dio.post('/crm/leads/$leadId/sms', data: {'message': message, if (toNumber != null) 'to_number': toNumber});
+      }, 'Could not send SMS');
 }

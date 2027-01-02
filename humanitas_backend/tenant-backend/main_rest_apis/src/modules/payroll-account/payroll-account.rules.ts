@@ -5,6 +5,9 @@
  * Each mapping row says: for component_key X, debit account A and credit account B.
  * A mapping with only a debit or only a credit is valid (the other side comes from another
  * mapping — e.g. salary_expense is the debit side, net_salary is the credit side).
+ *
+ * Salary bank payment (round 5): when the bank transfer is confirmed,
+ *   Dr Salaries payable (net amount)   Cr Bank
  */
 import { cents, fromCents, type EntryLine } from '../accounting/accounting.rules';
 
@@ -60,5 +63,19 @@ export function defaultPayrollMappings(d: Record<string, string>): PayrollMappin
     { component_key: 'pension_employer', debit_account_id: d.pension_employer_expense, credit_account_id: d.pension_payable },
     { component_key: 'loan_deduction', debit_account_id: null, credit_account_id: d.suspense },
     { component_key: 'other_deductions', debit_account_id: null, credit_account_id: d.suspense },
+  ];
+}
+
+export interface SalaryPaymentAccounts {
+  salary_payable: string;
+  bank: string;
+}
+
+export function salaryPaymentLines(netSalary: number, accounts: SalaryPaymentAccounts): EntryLine[] {
+  const c = cents(netSalary);
+  if (c === 0) return [];
+  return [
+    { account_id: accounts.salary_payable, debit: Number(fromCents(c)), credit: 0, label: 'Salary bank payment' },
+    { account_id: accounts.bank, debit: 0, credit: Number(fromCents(c)), label: 'Salary bank payment' },
   ];
 }

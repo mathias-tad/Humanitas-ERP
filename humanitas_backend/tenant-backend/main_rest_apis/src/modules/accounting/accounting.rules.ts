@@ -65,6 +65,8 @@ export interface EntryLine {
   currency?: string | null;
   /** Original amount in `currency` (positive = same side as the debit/credit; NULL when no foreign currency). */
   amount_currency?: number | null;
+  /** Analytic account for cost/revenue tracking (project, department, vehicle). */
+  analytic_account_id?: string | null;
 }
 
 /**
@@ -82,7 +84,8 @@ export function normalizeLines(lines: EntryLine[]): EntryLine[] {
     if (net === 0) continue;
     const side = net > 0 ? 'D' : 'C';
     const cur = l.currency ?? '';
-    const key = [l.account_id, side, l.partner_id ?? '', l.tax_code ?? '', l.label ?? '', cur].join('|');
+    const ana = l.analytic_account_id ?? '';
+    const key = [l.account_id, side, l.partner_id ?? '', l.tax_code ?? '', l.label ?? '', cur, ana].join('|');
     const prev = out.get(key);
     const amount = Math.abs(net);
     const ac = l.amount_currency != null ? cents(l.amount_currency) : 0;
@@ -92,7 +95,7 @@ export function normalizeLines(lines: EntryLine[]): EntryLine[] {
     } else {
       out.set(key, {
         account_id: l.account_id, partner_id: l.partner_id ?? null, tax_code: l.tax_code ?? null, label: l.label ?? null,
-        currency: l.currency ?? null, amount_currency: null, ac,
+        currency: l.currency ?? null, amount_currency: null, analytic_account_id: l.analytic_account_id ?? null, ac,
         debit: side === 'D' ? amount : 0, credit: side === 'C' ? amount : 0,
       });
     }

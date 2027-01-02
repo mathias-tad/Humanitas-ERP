@@ -2,8 +2,8 @@ import { cents } from '../accounting/accounting.rules';
 import { DEFAULT_ACCOUNT_KEYS, ET_CHART, ET_JOURNALS } from '../accounting/chart-template';
 import { billLines, type Accounts } from '../invoicing-account/invoicing-account.rules';
 import {
-  counterpartOf, isValuedMove, moveLines, openingLines, priceDifferenceLines, valuationCheck,
-  transitLines, transitDirection, type StockAccounts, type TransitAccounts,
+  counterpartOf, isValuedMove, moveLines, openingLines, priceDifferenceLines, landedCostLines,
+  valuationCheck, transitLines, transitDirection, type StockAccounts, type TransitAccounts,
 } from './stock-account.rules';
 
 const A = Object.fromEntries(Object.keys(DEFAULT_ACCOUNT_KEYS).map((k) => [k, `acc-${k}`])) as unknown as Accounts;
@@ -142,6 +142,33 @@ describe('Stock accounting rules', () => {
     it('the goods_in_transit default key and account are in the template', () => {
       const codes = new Set(ET_CHART.map((a) => a.code));
       expect(codes.has(DEFAULT_ACCOUNT_KEYS.goods_in_transit)).toBe(true);
+    });
+  });
+
+  describe('landed-cost variances', () => {
+    it('posts landed cost: Dr stock_valuation, Cr the vendor bill account', () => {
+      const lines = landedCostLines(250, 'acc-expense', S, 'Freight on PO-001', 'carrier');
+      expect(lines).toHaveLength(2);
+      expect(net(lines, 'stock_valuation')).toBe(250);
+      expect(lines[1].account_id).toBe('acc-expense');
+      expect(lines[1].credit).toBe(250);
+      expect(lines[0].partner_id).toBe('carrier');
+    });
+
+    it('falls back to stock_input when no vendor bill account', () => {
+      const lines = landedCostLines(300, S.stock_input, S, 'Customs PO-002', null);
+      expect(net(lines, 'stock_valuation')).toBe(300);
+      expect(net(lines, 'stock_input')).toBe(-300);
+    });
+
+    it('handles negative adjustments (reversed landed cost)', () => {
+      const lines = landedCostLines(-100, 'acc-expense', S, 'Credit note on freight', 'carrier');
+      expect(net(lines, 'stock_valuation')).toBe(-100);
+      expect(lines[1].debit).toBe(100);
+    });
+
+    it('returns empty for zero amount', () => {
+      expect(landedCostLines(0, 'acc-expense', S, 'x', null)).toEqual([]);
     });
   });
 });

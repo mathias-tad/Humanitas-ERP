@@ -274,6 +274,7 @@ const CrmWebFormsPage = lazy(() => import("./pages/crm/CrmWebFormsPage"));
 const CrmCustomersPage = lazy(() => import("./pages/crm/CrmCustomersPage"));
 const CrmCustomerDetailPage = lazy(() => import("./pages/crm/CrmCustomerDetailPage"));
 const CrmFeedbackPage = lazy(() => import("./pages/crm/CrmFeedbackPage"));
+const CrmHealthScoresPage = lazy(() => import("./pages/crm/CrmHealthScoresPage"));
 const ContactsPage = lazy(() => import("./pages/contacts/ContactsPage"));
 const CustomersPage = lazy(() => import("./pages/contacts/ContactsPage").then((m) => ({ default: m.CustomersPage })));
 const ContactCategoriesPage = lazy(() => import("./pages/contacts/ContactCategoriesPage"));
@@ -851,6 +852,7 @@ function AppRoutes() {
         <Route path="/crm/customers" element={<PermissionRoute module="crm" permission="view_crm_opportunities"><CrmCustomersPage /></PermissionRoute>} />
         <Route path="/crm/customers/:id" element={<PermissionRoute module="crm" permission="view_crm_opportunities"><CrmCustomerDetailPage /></PermissionRoute>} />
         <Route path="/crm/feedback" element={<PermissionRoute module="crm" permission="view_crm_feedback"><CrmFeedbackPage /></PermissionRoute>} />
+        <Route path="/crm/health-scores" element={<PermissionRoute module="crm" permission="view_crm_health_scores"><CrmHealthScoresPage /></PermissionRoute>} />
         <Route path="/crm/web-forms" element={<PermissionRoute module="crm" permission="view_crm_web_forms"><CrmWebFormsPage /></PermissionRoute>} />
         <Route path="/products/*" element={<ComingSoonModulePage moduleKey="products" />} />
 

@@ -29,6 +29,7 @@ export interface AccountingSettingsRow {
   /** manual: stock is not posted; perpetual: valued stock moves post from inventory_valuation_start. */
   inventory_valuation?: 'manual' | 'perpetual';
   inventory_valuation_start?: string | null;
+  pos_daily_summary?: boolean;
   company_id: string | null;
 }
 
@@ -147,9 +148,9 @@ export class LedgerService {
     for (const l of lines) {
       seq += 1;
       await m.query(
-        `INSERT INTO journal_items (entry_id, account_id, partner_id, label, debit, credit, tax_code, sequence, company_id, branch_id, currency, amount_currency)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-        [entryId, l.account_id, l.partner_id ?? partnerId, l.label ?? null, l.debit, l.credit, l.tax_code ?? null, seq, companyId, branchId, l.currency ?? null, l.amount_currency ?? null],
+        `INSERT INTO journal_items (entry_id, account_id, partner_id, label, debit, credit, tax_code, sequence, company_id, branch_id, currency, amount_currency, analytic_account_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        [entryId, l.account_id, l.partner_id ?? partnerId, l.label ?? null, l.debit, l.credit, l.tax_code ?? null, seq, companyId, branchId, l.currency ?? null, l.amount_currency ?? null, l.analytic_account_id ?? null],
       );
     }
   }

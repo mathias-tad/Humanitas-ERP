@@ -30,7 +30,8 @@ const SOURCES: Source[] = [
     sql: `SELECT c.id, 'Fleet: ' || c.description AS name, c.date::text AS date,
                  CASE WHEN c.amount > 0 THEN 'v1|' || c.amount::text END AS version,
                  c.company_id, c.branch_id, c.cost_type, c.amount, c.description,
-                 concat_ws(' ', v.plate, v.make, v.model) AS vehicle_name
+                 concat_ws(' ', v.plate, v.make, v.model) AS vehicle_name,
+                 v.analytic_account_id
             FROM fleet_costs c LEFT JOIN fleet_vehicles v ON v.id = c.vehicle_id`,
   },
   {
@@ -41,7 +42,8 @@ const SOURCES: Source[] = [
                  f.logged_at::date::text AS date,
                  CASE WHEN f.total_cost > 0 THEN 'v1|' || f.total_cost::text END AS version,
                  f.company_id, f.branch_id, f.total_cost AS amount,
-                 concat_ws(' ', v.plate, v.make, v.model) AS vehicle_name
+                 concat_ws(' ', v.plate, v.make, v.model) AS vehicle_name,
+                 v.analytic_account_id
             FROM fleet_fuel_logs f LEFT JOIN fleet_vehicles v ON v.id = f.vehicle_id`,
   },
   {
@@ -52,7 +54,8 @@ const SOURCES: Source[] = [
                  s.service_date::text AS date,
                  CASE WHEN s.cost > 0 THEN 'v1|' || s.cost::text END AS version,
                  s.company_id, s.branch_id, s.cost AS amount,
-                 concat_ws(' ', v.plate, v.make, v.model) AS vehicle_name
+                 concat_ws(' ', v.plate, v.make, v.model) AS vehicle_name,
+                 v.analytic_account_id
             FROM fleet_service_logs s LEFT JOIN fleet_vehicles v ON v.id = s.vehicle_id`,
   },
 ];
@@ -209,7 +212,7 @@ export class FleetAccountService {
           const costType = row.cost_type ?? src.costType;
           const mapping = await mappingFor(row.company_id ?? null, costType);
           const lines = fleetCostLines(
-            { amount: Number(row.amount), description: row.description ?? row.name, vehicle_name: row.vehicle_name ?? null },
+            { amount: Number(row.amount), description: row.description ?? row.name, vehicle_name: row.vehicle_name ?? null, analytic_account_id: row.analytic_account_id ?? null },
             mapping, accounts as FleetDefaults,
           );
           if (!lines.length) continue;
@@ -231,6 +234,7 @@ export class FleetAccountService {
         }
       }
     }
+
     return result;
   }
 }

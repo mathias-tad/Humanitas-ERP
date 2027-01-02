@@ -1073,3 +1073,95 @@ export async function downloadCrmCsv(kind: 'leads' | 'opportunities' | 'complain
   a.click();
   URL.revokeObjectURL(url);
 }
+// ── Duplicate detection ───────────────────────────────────────────────────────
+export interface CustomerDuplicateMatch {
+  id: string; code: string; name: string; tin: string | null; phone: string | null; mobile: string | null;
+  email: string | null; contact_type: string; reason: string; confidence: number;
+}
+export function useFindDuplicates(contactId: string | undefined) {
+  return useQuery({
+    queryKey: ['crm', 'duplicates', contactId, ...scopeKey()],
+    queryFn: () => api.get<CustomerDuplicateMatch[]>(`/crm/customers/duplicates/${contactId}`),
+    enabled: !!contactId,
+  });
+}
+
+// ── Company hierarchy ─────────────────────────────────────────────────────────
+export interface HierarchyNode {
+  id: string; code: string; name: string; contact_type: string; parent_id: string | null;
+  depth: number; children_count: number; children: HierarchyNode[];
+}
+export function useContactHierarchy(contactId: string | undefined) {
+  return useQuery({
+    queryKey: ['crm', 'hierarchy', contactId, ...scopeKey()],
+    queryFn: () => api.get<HierarchyNode>(`/crm/customers/hierarchy/${contactId}`),
+    enabled: !!contactId,
+  });
+}
+export function useContactChildren(parentId: string | undefined) {
+  return useQuery({
+    queryKey: ['crm', 'children', parentId, ...scopeKey()],
+    queryFn: () => api.get<Array<{ id: string; code: string; name: string; contact_type: string; children_count: number }>>(`/crm/customers/children/${parentId}`),
+    enabled: !!parentId,
+  });
+}
+
+// ── Customer health score ─────────────────────────────────────────────────────
+export interface HealthFactor { name: string; score: number; weight: number; explanation: string; }
+export interface HealthScore {
+  contact_id: string; contact_name: string; contact_code?: string;
+  overall_score: number; risk_level: 'low' | 'medium' | 'high' | 'critical';
+  score_trend: 'up' | 'down' | 'stable' | null; factors: HealthFactor[];
+  phone?: string; email?: string; calculated_at?: string;
+}
+export function useHealthScore(contactId: string | undefined) {
+  return useQuery({
+    queryKey: ['crm', 'health-score', contactId, ...scopeKey()],
+    queryFn: () => api.get<HealthScore | null>(`/crm/customers/health-scores/${contactId}`),
+    enabled: !!contactId,
+  });
+}
+export function useHealthScores(filters?: { risk_level?: string; min_score?: number; max_score?: number }) {
+  return useInfiniteList<HealthScore>(['crm', 'health-scores', ...scopeKey(), filters], (page, limit) =>
+    api.get<{ items: HealthScore[]; page: number; limit: number; total: number }>(`/crm/customers/health-scores${toQueryString({ ...filters, page, limit })}`)
+      .then((r) => ({ data: r.items, meta: { page: r.page, limit: r.limit, total: r.total } })),
+  );
+}
+export function useCalculateHealthScore() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (contactId: string) => api.post<HealthScore>(`/crm/customers/health-scores/${contactId}/calculate`),
+    onSuccess: (_data, contactId) => {
+      qc.invalidateQueries({ queryKey: ['crm', 'health-score', contactId] });
+      qc.invalidateQueries({ queryKey: ['crm', 'health-scores'] });
+    },
+  });
+}
+
+// ── Discount approval ─────────────────────────────────────────────────────────
+export function useRequestDiscountApproval() {
+  const invalidate = useCrmInvalidate();
+  return useMutation({
+    mutationFn: ({ opportunityId, input }: { opportunityId: string; input: { discount_percent: number; reason?: string } }) =>
+      api.post(`/crm/opportunities/${opportunityId}/discount-approval`, input),
+    onSuccess: invalidate,
+  });
+}
+export interface DiscountApprovalStatus { id: string; discount_percent: number; reason: string | null; status: string; created_at: string }
+export function useDiscountApprovalStatus(opportunityId: string | undefined) {
+  return useQuery({
+    queryKey: ['crm', 'discount-approval', opportunityId, ...scopeKey()],
+    queryFn: () => api.get<DiscountApprovalStatus>(`/crm/opportunities/${opportunityId}/discount-approvals`),
+    enabled: !!opportunityId,
+  });
+}
+
+// ── Click-to-call & SMS ───────────────────────────────────────────────────────
+export function useSendSms() {
+  return useMutation({
+    mutationFn: ({ type, id, message, to_number }: { type: 'contact' | 'lead'; id: string; message: string; to_number?: string }) =>
+      api.post(type === 'lead' ? `/crm/leads/${id}/sms` : `/crm/customers/${id}/sms`, { message, to_number }),
+  });
+}
+
+

@@ -307,6 +307,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
     {
       title: "Insights & Set-up",
       items: [
+        { title: "Customer Insights", url: "/crm/health-scores", icon: Activity, permissions: ["view_crm_health_scores"] },
         { title: "Dashboard", url: "/crm/dashboard", icon: BarChart3, permissions: ["view_crm_reports"] },
         { title: "Reports", url: "/crm/reports", icon: FileText, permissions: ["view_crm_reports"] },
         { title: "Forecast", url: "/crm/forecast", icon: TrendingUp, permissions: ["view_crm_opportunities"] },

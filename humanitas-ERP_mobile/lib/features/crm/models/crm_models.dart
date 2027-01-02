@@ -1506,3 +1506,117 @@ class _CrmDealStats {
         winRate: (j['win_rate'] as num?)?.toInt() ?? 0,
       );
 }
+
+// ── Duplicate Detection (CRM 6) ──────────────────────────────────────────────
+
+class DuplicateMatch {
+  final String id;
+  final String code;
+  final String name;
+  final String? tin;
+  final String? phone;
+  final String? mobile;
+  final String? email;
+  final String contactType;
+  final String reason;
+  final int confidence;
+
+  const DuplicateMatch({
+    required this.id, required this.code, required this.name, this.tin,
+    this.phone, this.mobile, this.email, required this.contactType,
+    required this.reason, required this.confidence,
+  });
+
+  factory DuplicateMatch.fromJson(Map<String, dynamic> j) => DuplicateMatch(
+    id: j['id']?.toString() ?? '',
+    code: j['code']?.toString() ?? '',
+    name: j['name']?.toString() ?? '',
+    tin: _str(j['tin']),
+    phone: _str(j['phone']),
+    mobile: _str(j['mobile']),
+    email: _str(j['email']),
+    contactType: j['contact_type']?.toString() ?? 'company',
+    reason: j['reason']?.toString() ?? '',
+    confidence: (_numOrNull(j['confidence']) ?? 0).toInt(),
+  );
+}
+
+// ── Company Hierarchy (CRM 6) ─────────────────────────────────────────────────
+
+class HierarchyNode {
+  final String id;
+  final String code;
+  final String name;
+  final String contactType;
+  final String? parentId;
+  final int depth;
+  final int childrenCount;
+  final List<HierarchyNode> children;
+
+  const HierarchyNode({
+    required this.id, required this.code, required this.name,
+    required this.contactType, this.parentId, this.depth = 0,
+    this.childrenCount = 0, this.children = const [],
+  });
+
+  factory HierarchyNode.fromJson(Map<String, dynamic> j) => HierarchyNode(
+    id: j['id']?.toString() ?? '',
+    code: j['code']?.toString() ?? '',
+    name: j['name']?.toString() ?? '',
+    contactType: j['contact_type']?.toString() ?? 'company',
+    parentId: _str(j['parent_id']),
+    depth: (_numOrNull(j['depth']) ?? 0).toInt(),
+    childrenCount: (_numOrNull(j['children_count']) ?? 0).toInt(),
+    children: (j['children'] as List?)?.whereType<Map<String, dynamic>>().map(HierarchyNode.fromJson).toList() ?? const [],
+  );
+}
+
+// ── Health Score (CRM 6) ──────────────────────────────────────────────────────
+
+class HealthFactor {
+  final String name;
+  final int score;
+  final int weight;
+  final String explanation;
+
+  const HealthFactor({required this.name, required this.score, required this.weight, required this.explanation});
+
+  factory HealthFactor.fromJson(Map<String, dynamic> j) => HealthFactor(
+    name: j['name']?.toString() ?? '',
+    score: (_numOrNull(j['score']) ?? 0).toInt(),
+    weight: (_numOrNull(j['weight']) ?? 0).toInt(),
+    explanation: j['explanation']?.toString() ?? '',
+  );
+}
+
+class HealthScore {
+  final String id;
+  final String contactId;
+  final String? contactName;
+  final String? contactCode;
+  final int overallScore;
+  final String riskLevel;
+  final List<HealthFactor> factors;
+  final int? previousScore;
+  final String? scoreTrend;
+  final DateTime? calculatedAt;
+
+  const HealthScore({
+    required this.id, required this.contactId, this.contactName, this.contactCode,
+    required this.overallScore, required this.riskLevel, this.factors = const [],
+    this.previousScore, this.scoreTrend, this.calculatedAt,
+  });
+
+  factory HealthScore.fromJson(Map<String, dynamic> j) => HealthScore(
+    id: j['id']?.toString() ?? '',
+    contactId: j['contact_id']?.toString() ?? '',
+    contactName: _str(j['contact_name']),
+    contactCode: _str(j['contact_code']),
+    overallScore: (_numOrNull(j['overall_score']) ?? 0).toInt(),
+    riskLevel: j['risk_level']?.toString() ?? 'low',
+    factors: (j['factors'] as List?)?.whereType<Map<String, dynamic>>().map(HealthFactor.fromJson).toList() ?? const [],
+    previousScore: _numOrNull(j['previous_score'])?.toInt(),
+    scoreTrend: _str(j['score_trend']),
+    calculatedAt: _date(j['calculated_at']),
+  );
+}

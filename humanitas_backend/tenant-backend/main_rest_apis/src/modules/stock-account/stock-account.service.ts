@@ -13,7 +13,7 @@ import { LedgerService, booksCondition, type AccountingSettingsRow } from '../ac
 import type { EntryLine } from '../accounting/accounting.rules';
 import { ValuationClient, type ValuationMove } from '../inventory/valuation-client';
 import {
-  STOCK_USAGES, counterpartOf, isValuedMove, moveLines, openingLines, priceDifferenceLines, valuationCheck,
+  STOCK_USAGES, counterpartOf, isValuedMove, moveLines, openingLines, priceDifferenceLines, landedCostLines, valuationCheck,
   transitLines, transitDirection, type StockAccounts, type TransitAccounts,
 } from './stock-account.rules';
 
@@ -73,6 +73,7 @@ const SOURCES: Source[] = [
 
 export const STOCK_ACCOUNT_SOURCES = [
   ...SOURCES.map((s) => ({ model: s.model, label: s.label })),
+  { model: 'stock_landed_cost' as const, label: 'Landed-cost variances' },
   { model: 'stock_transit' as const, label: 'Goods in transit' },
 ];
 
@@ -289,10 +290,109 @@ export class StockAccountService {
       }
     }
 
+    // Landed-cost variances from Purchasing's landed-cost tables.
+    await this.syncLandedCosts(conn, minStart, settingsFor, accountsFor, opts, result);
+
     // Goods in transit: internal↔transit moves posted to the goods_in_transit account.
     await this.syncTransit(conn, minStart, settingsFor, opts, result);
 
     return result;
+  }
+
+  /**
+   * Landed-cost variances from Purchasing's inventory_landed_costs tables.
+   * Dr Inventory (stock_valuation), Cr the vendor bill line's account (or stock_input as fallback).
+   */
+  private async syncLandedCosts(
+    conn: HookConnection, minStart: string,
+    settingsFor: (companyId: string | null) => Promise<AccountingSettingsRow | null>,
+    accountsFor: (companyId: string | null) => Promise<StockAccounts | Error>,
+    opts: { auto: boolean; dryRun?: boolean; userId?: string | null },
+    result: StockSyncResult,
+  ): Promise<void> {
+    const [hasTable] = await conn.query(
+      `SELECT to_regclass('public.inventory_landed_costs') IS NOT NULL AS ok`,
+    );
+    if (!hasTable?.ok) { result.pending.stock_landed_cost = { to_post: 0, to_reverse: 0 }; return; }
+
+    const model = 'stock_landed_cost' as const;
+    const landedSql = `SELECT lc.id, COALESCE(lc.name, 'Landed cost') AS name, lc.date::text AS date,
+           CASE WHEN lc.state = 'posted' THEN 'v1|' || lc.amount_total::text END AS version,
+           lc.company_id, lc.branch_id
+      FROM inventory_landed_costs lc
+     WHERE lc.state = 'posted'`;
+    const live = `SELECT id, source_id, source_version FROM journal_entries
+                   WHERE source_model = '${model}' AND state = 'posted'
+                     AND reversed_entry_id IS NULL AND reversed_by_id IS NULL`;
+
+    const toReverse: Row[] = await conn.query(
+      `WITH d AS (${landedSql}), l AS (${live})
+       SELECT l.id, d.name, d.company_id FROM l LEFT JOIN d ON d.id = l.source_id
+        WHERE d.id IS NULL OR d.version IS DISTINCT FROM l.source_version`,
+    );
+    const toPost: Row[] = await conn.query(
+      `WITH d AS (${landedSql}), l AS (${live})
+       SELECT d.* FROM d
+        WHERE d.version IS NOT NULL AND d.date::date >= $1::date
+          AND NOT EXISTS (SELECT 1 FROM l WHERE l.source_id = d.id AND l.source_version = d.version)
+        ORDER BY d.date, d.name`,
+      [minStart],
+    );
+    const due: Row[] = [];
+    for (const row of toPost) {
+      const s = await settingsFor(row.company_id ?? null);
+      const since = perpetualSince(s);
+      if (!since || day(row.date)! < since) continue;
+      if (opts.auto && !s!.auto_post) continue;
+      due.push(row);
+    }
+    const reverseDue: Row[] = [];
+    for (const row of toReverse) {
+      const s = await settingsFor(row.company_id ?? null);
+      if (opts.auto && s && !s.auto_post) continue;
+      reverseDue.push(row);
+    }
+    result.pending[model] = { to_post: due.length, to_reverse: reverseDue.length };
+    if (opts.dryRun) return;
+
+    for (const r of reverseDue) {
+      try {
+        await conn.transaction((m) => this.ledger.reverse(m, r.id, today(), 'landed cost changed', opts.userId ?? null));
+        result.reversed += 1;
+      } catch (e: unknown) {
+        result.problems.push({ model, id: r.id, name: r.name ?? null, problem: errorMessage(e) });
+      }
+    }
+    for (const row of due) {
+      try {
+        const accounts = await accountsFor(row.company_id ?? null);
+        if (accounts instanceof Error) throw accounts;
+        // One credit per account the cost lines were billed to (stock_input when not billed).
+        const byAccount: Row[] = await conn.query(
+          `SELECT vbl.account_id, SUM(a.additional_cost) AS amount
+             FROM inventory_landed_cost_adjustments a
+             LEFT JOIN inventory_landed_cost_lines lcl ON lcl.id = a.cost_line_id
+             LEFT JOIN vendor_bill_lines vbl ON vbl.id = lcl.vendor_bill_line_id
+            WHERE a.landed_cost_id = $1
+            GROUP BY vbl.account_id`,
+          [row.id],
+        );
+        const lines: EntryLine[] = [];
+        for (const g of byAccount) {
+          lines.push(...landedCostLines(g.amount, g.account_id ?? accounts.stock_input, accounts, `${row.name} landed cost`, null));
+        }
+        if (!lines.length) continue;
+        await conn.transaction((m) => this.ledger.record(m, {
+          journalCode: 'STJ', date: day(row.date)!, ref: row.name, partnerId: null,
+          companyId: row.company_id ?? null, branchId: row.branch_id ?? null,
+          lines, source: { model, id: row.id, version: row.version }, userId: opts.userId ?? null,
+        }));
+        result.posted += 1;
+      } catch (e: any) {
+        if (e?.code === '23505') continue;
+        result.problems.push({ model, id: row.id, name: row.name ?? null, problem: errorMessage(e) });
+      }
+    }
   }
 
   private async syncTransit(

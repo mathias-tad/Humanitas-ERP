@@ -12,6 +12,7 @@ import 'crm_dashboard_screen.dart';
 import 'customers_screen.dart';
 import 'deal_detail_screen.dart';
 import 'feedback_screen.dart';
+import 'health_scores_screen.dart';
 import 'teams_screen.dart';
 import 'deal_form_screen.dart';
 import 'lead_detail_screen.dart';
@@ -40,6 +41,9 @@ abstract final class CrmPerm {
   static const createFeedback = 'create_crm_feedback';
   static const deleteFeedback = 'delete_crm_feedback';
   static const mergeCustomers = 'merge_crm_customers';
+  static const viewCustomers = 'view_crm_customers';
+  static const calculateHealthScore = 'calculate_crm_health_scores';
+  static const requestDiscountApproval = 'request_crm_discount_approval';
 }
 
 /// CRM on mobile (Home -> Quick Actions -> CRM): my day (activities), leads and deals.
@@ -93,6 +97,13 @@ class CrmScreen extends ConsumerWidget {
                   MaterialPageRoute<void>(builder: (_) => const TeamsScreen()),
                 ),
               ),
+            IconButton(
+              tooltip: 'Health scores',
+              icon: const Icon(Icons.monitor_heart_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const HealthScoresScreen()),
+              ),
+            ),
             if (auth.hasPermission(CrmPerm.viewReports))
               IconButton(
                 tooltip: 'Dashboard',

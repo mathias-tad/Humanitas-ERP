@@ -43,8 +43,8 @@ describe('Accounting rules', () => {
       { account_id: 'c', debit: 0, credit: 0 },
     ]);
     expect(out).toEqual([
-      { account_id: 'a', partner_id: null, tax_code: null, label: null, currency: null, amount_currency: null, debit: 10, credit: 0 },
-      { account_id: 'b', partner_id: null, tax_code: null, label: null, currency: null, amount_currency: null, debit: 0, credit: 10 },
+      { account_id: 'a', partner_id: null, tax_code: null, label: null, currency: null, amount_currency: null, analytic_account_id: null, debit: 10, credit: 0 },
+      { account_id: 'b', partner_id: null, tax_code: null, label: null, currency: null, amount_currency: null, analytic_account_id: null, debit: 0, credit: 10 },
     ]);
   });
 

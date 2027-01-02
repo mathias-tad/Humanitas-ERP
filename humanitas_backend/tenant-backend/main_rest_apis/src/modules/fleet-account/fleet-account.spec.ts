@@ -40,4 +40,14 @@ describe('Fleet accounting rules', () => {
     expect(DEFAULT_ACCOUNT_KEYS).toHaveProperty('fleet_expense');
     expect(DEFAULT_ACCOUNT_KEYS).toHaveProperty('payable');
   });
+
+  it('passes analytic_account_id on the debit line only', () => {
+    const lines = fleetCostLines(
+      { amount: 1000, description: 'Diesel', analytic_account_id: 'ana-123' },
+      null, D,
+    );
+    expect(lines[0].analytic_account_id).toBe('ana-123');
+    expect(lines[1].analytic_account_id).toBeUndefined();
+  });
+
 });

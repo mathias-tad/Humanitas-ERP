@@ -7,7 +7,11 @@ import 'package:intl/intl.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/crm_models.dart';
 import '../providers/crm_providers.dart';
+import '../widgets/call_sms_buttons.dart';
+import '../widgets/contact_hierarchy_card.dart';
 import '../widgets/crm_common.dart';
+import '../widgets/duplicate_detection_card.dart';
+import '../widgets/health_score_badge.dart';
 import 'crm_screen.dart';
 import 'deal_detail_screen.dart';
 
@@ -170,10 +174,15 @@ class _CustomerDetailPage extends ConsumerWidget {
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(c.name, style: Theme.of(context).textTheme.titleLarge),
+                    Row(children: [
+                      Flexible(child: Text(c.name, style: Theme.of(context).textTheme.titleLarge)),
+                      const SizedBox(width: 8),
+                      HealthScoreBadge(contactId: customerId),
+                    ]),
                     if (c.contactType != null) Text(c.contactType == 'company' ? 'Company' : 'Person', style: Theme.of(context).textTheme.bodySmall),
                   ]),
                 ),
+                CallSmsButtons(phone: c.phone, mobile: c.mobile, contactId: customerId),
               ]),
               const Divider(height: 24),
 
@@ -213,6 +222,12 @@ class _CustomerDetailPage extends ConsumerWidget {
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DealDetailScreen(dealId: d.id))),
                   ),
               ],
+
+              // Duplicate detection
+              DuplicateDetectionCard(contactId: customerId),
+
+              // Company hierarchy
+              if (c.contactType == 'company') ContactHierarchyCard(contactId: customerId),
 
               // Related companies
               if (c.related.isNotEmpty) ...[

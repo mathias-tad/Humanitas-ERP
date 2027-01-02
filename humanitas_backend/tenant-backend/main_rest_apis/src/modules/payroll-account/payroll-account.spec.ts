@@ -1,5 +1,5 @@
 import { cents } from '../accounting/accounting.rules';
-import { payrollLines, type PayrollMapping, type PayrollTotals } from './payroll-account.rules';
+import { payrollLines, salaryPaymentLines, type PayrollMapping, type PayrollTotals } from './payroll-account.rules';
 
 const net = (lines: { account_id: string; debit: number; credit: number }[], id: string) =>
   lines.filter((l) => l.account_id === id).reduce((s, l) => s + cents(l.debit) - cents(l.credit), 0) / 100;
@@ -169,5 +169,23 @@ describe('PayrollAccountService', () => {
     expect(dr).toBe(11100);
     expect(cr).toBe(11100);
     expect(lines.filter((l) => l.account_id === '2310').reduce((t, l) => t + l.credit, 0)).toBe(1800);
+  });
+});
+
+describe('Salary payment rules', () => {
+  it('creates balanced Dr Salaries payable / Cr Bank lines', () => {
+    const lines = salaryPaymentLines(78000, { salary_payable: '2300', bank: '1020' });
+    expect(lines).toHaveLength(2);
+    const dr = lines.reduce((t, l) => t + cents(l.debit), 0);
+    const cr = lines.reduce((t, l) => t + cents(l.credit), 0);
+    expect(dr).toBe(cr);
+    expect(lines[0].account_id).toBe('2300');
+    expect(lines[0].debit).toBe(78000);
+    expect(lines[1].account_id).toBe('1020');
+    expect(lines[1].credit).toBe(78000);
+  });
+
+  it('returns empty for zero net salary', () => {
+    expect(salaryPaymentLines(0, { salary_payable: '2300', bank: '1020' })).toEqual([]);
   });
 });

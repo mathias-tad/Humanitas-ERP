@@ -76,9 +76,13 @@ export const NOTIFICATION_CATEGORY_PERMISSION_MAP: Record<string, string | null>
   crm_deal_stage_changed:  'view_crm_opportunities',
   crm_deal_won:            'view_crm_opportunities',
   crm_activity_reminder:   'view_crm_activities',
+  crm_activity_email_reminder: 'view_crm_activities',
   crm_complaint_assigned:  'view_crm_complaints',
   crm_complaint_resolved:  'view_crm_complaints',
   crm_feedback_received:   'view_crm_feedback',
+  crm_sms_sent:            'send_crm_sms',
+  crm_health_score_alert:  'view_crm_health_scores',
+  crm_discount_approval_requested: 'request_crm_discount_approval',
 
   // Purchasing
   purchase_mto_needs_vendor:     'edit_vendor_prices',
@@ -169,9 +173,13 @@ export const NOTIFICATION_CATEGORY_MODULE_MAP: Record<string, string> = {
   crm_deal_stage_changed:  'crm',
   crm_deal_won:            'crm',
   crm_activity_reminder:   'crm',
+  crm_activity_email_reminder: 'crm',
   crm_complaint_assigned:  'crm',
   crm_complaint_resolved:  'crm',
   crm_feedback_received:   'crm',
+  crm_sms_sent:            'crm',
+  crm_health_score_alert:  'crm',
+  crm_discount_approval_requested: 'crm',
 
   // Purchasing
   purchase_mto_needs_vendor:     'purchasing',

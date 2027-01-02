@@ -23,6 +23,10 @@ import {
   type CrmCustomerDetail, type FeedbackType, type Feedback,
 } from '@/hooks/useCrm';
 import { ActivitiesPanel } from '@/components/crm/ActivitiesPanel';
+import { DuplicateDetection } from '@/components/crm/DuplicateDetection';
+import { ContactHierarchy } from '@/components/crm/ContactHierarchy';
+import { CallSmsButtons } from '@/components/crm/CallSmsButtons';
+import { HealthScoreBadge } from '@/components/crm/HealthScoreBadge';
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -262,6 +266,8 @@ export default function CrmCustomerDetailPage() {
       <div className="flex items-center gap-3">
         <Link to="/crm/customers"><Button variant="ghost" size="icon-sm" aria-label="Back to customers"><ArrowLeft className="h-4 w-4" /></Button></Link>
         <PageHeader title={customer.name} description={[customer.contact_type, customer.industry, customer.region].filter(Boolean).join(' · ')} />
+        <HealthScoreBadge contactId={customer.id} />
+        <CallSmsButtons type="contact" id={customer.id} name={customer.name} phone={customer.phone || customer.mobile} />
       </div>
 
       {/* Stats */}
@@ -298,6 +304,8 @@ export default function CrmCustomerDetailPage() {
           <TabsTrigger value="activities">Activities</TabsTrigger>
           <TabsTrigger value="related">Related Companies ({customer.related.length})</TabsTrigger>
           <TabsTrigger value="feedback">Feedback</TabsTrigger>
+          <TabsTrigger value="duplicates">Duplicates</TabsTrigger>
+          <TabsTrigger value="hierarchy">Hierarchy</TabsTrigger>
         </TabsList>
 
         <TabsContent value="deals" className="mt-4">
@@ -343,6 +351,14 @@ export default function CrmCustomerDetailPage() {
 
         <TabsContent value="feedback" className="mt-4">
           <FeedbackSection contactId={customer.id} />
+        </TabsContent>
+
+        <TabsContent value="duplicates" className="mt-4">
+          <DuplicateDetection contactId={customer.id} />
+        </TabsContent>
+
+        <TabsContent value="hierarchy" className="mt-4">
+          <ContactHierarchy contactId={customer.id} />
         </TabsContent>
       </Tabs>
     </div>

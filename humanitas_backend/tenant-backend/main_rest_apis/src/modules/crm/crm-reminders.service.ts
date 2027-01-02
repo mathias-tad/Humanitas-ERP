@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DatabaseService } from '../database/database.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationEmailService } from '../notifications/notification-email.service';
 
 @Injectable()
 export class CrmRemindersService {
@@ -10,6 +11,7 @@ export class CrmRemindersService {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly emailService?: NotificationEmailService,
   ) {}
 
   private running = false;
@@ -23,7 +25,7 @@ export class CrmRemindersService {
       const tenants = await this.databaseService.getAllTenants();
       for (const t of tenants ?? []) {
         try {
-          await this.processReminders(t.id);
+          await this.processReminders(t.id, t.slug);
         } catch (e) {
           // Tenants without CRM have no reminder columns; skip quietly.
           this.logger.debug(`CRM reminders skipped for ${t.slug}: ${(e as Error).message}`);
@@ -34,7 +36,7 @@ export class CrmRemindersService {
     }
   }
 
-  async processReminders(tenantId: string): Promise<number> {
+  async processReminders(tenantId: string, tenantSlug = 'unknown'): Promise<number> {
     const conn = await this.databaseService.getTenantConnectionById(tenantId);
     const pending = await conn.query(
       `SELECT a.id, a.subject, a.activity_type, a.due_at, a.assigned_to, a.related_type, a.related_id,
@@ -66,13 +68,32 @@ export class CrmRemindersService {
             ? `/crm/opportunities/${activity.related_id}`
             : `/crm/activities`;
 
+        const title = `Reminder: ${activity.activity_type} "${activity.subject}"`;
+        const message = `Your ${activity.activity_type} is due ${new Date(activity.due_at) > new Date() ? `in ${Math.max(1, Math.round((new Date(activity.due_at).getTime() - Date.now()) / 60000))} minutes` : 'now'}.`;
+
         await this.notifications.createNotification(tenantId, activity.assigned_to, {
           type: 'crm_activity_reminder',
           referenceId: activity.id,
-          title: `Reminder: ${activity.activity_type} "${activity.subject}"`,
-          message: `Your ${activity.activity_type} is due ${new Date(activity.due_at) > new Date() ? `in ${Math.max(1, Math.round((new Date(activity.due_at).getTime() - Date.now()) / 60000))} minutes` : 'now'}.`,
+          title,
+          message,
           deep_link: deepLink,
         });
+
+        if ((channel === 'email' || channel === 'both') && this.emailService) {
+          const users = await conn.query(`SELECT email FROM users WHERE id = $1 AND is_active`, [activity.assigned_to]);
+          const email = users[0]?.email;
+          if (email) {
+              await this.emailService.sendEmail({
+              tenantSlug,
+              tenantId,
+              to: email,
+              subject: title,
+              templateName: 'module-alert',
+              context: { group: 'CRM Activity Reminder', title, message },
+              deepLink,
+            }).catch(e => this.logger.warn(`Failed to email reminder for activity ${activity.id}: ${(e as Error).message}`));
+          }
+        }
         sent++;
       } catch (e) {
         this.logger.warn(`Failed to send reminder for activity ${activity.id}: ${(e as Error).message}`);

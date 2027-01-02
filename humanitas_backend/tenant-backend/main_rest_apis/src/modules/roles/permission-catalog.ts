@@ -394,7 +394,15 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "create_crm_feedback", label: "Submit Feedback", group: "CRM Feedback", module: "crm" },
   { id: "delete_crm_feedback", label: "Delete Feedback", group: "CRM Feedback", module: "crm" },
   // CRM Customers
+  { id: "view_crm_customers", label: "View CRM Customers", group: "CRM Customers", module: "crm" },
   { id: "merge_crm_customers", label: "Merge Duplicate Customers", group: "CRM Customers", module: "crm" },
+  { id: "send_crm_sms", label: "Send SMS to CRM Contacts", group: "CRM Customers", module: "crm" },
+  // CRM Health Scores
+  { id: "view_crm_health_scores", label: "View Customer Health Scores", group: "CRM Health Scores", module: "crm" },
+  { id: "calculate_crm_health_scores", label: "Calculate Customer Health Scores", group: "CRM Health Scores", module: "crm" },
+  // CRM Discount Approval
+  { id: "request_crm_discount_approval", label: "Request Quotation Discount Approval", group: "CRM Discount Approval", module: "crm" },
+  { id: "view_crm_discount_approvals", label: "View Quotation Discount Approvals", group: "CRM Discount Approval", module: "crm" },
   // CRM Reports
   { id: "view_crm_reports", label: "View CRM Reports and Dashboard", group: "CRM Reports", module: "crm" },
   // CRM Web Forms

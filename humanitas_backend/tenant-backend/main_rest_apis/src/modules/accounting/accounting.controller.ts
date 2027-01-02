@@ -16,7 +16,7 @@ import {
   EliminationsQueryDto, FinancialReportQueryDto, FleetMappingsQueryDto, FxRevaluationDto, FxRevaluationsQueryDto,
   ListAccountsQueryDto, ListEntriesQueryDto, ListFiscalPeriodsQueryDto, ListRecurringQueryDto,
   PartnerBalancesQueryDto, PaymentTermsQueryDto, PayrollMappingsQueryDto, ReportRangeQueryDto, ProfitLossQueryDto, BalanceSheetQueryDto,
-  ReverseEntryDto, SettingsQueryDto, SetupAccountingDto, UpdateAccountDto, UpdateDefaultsDto, UpdateEntryDto,
+  ConfirmSalaryPaymentDto, ReverseEntryDto, SettingsQueryDto, SetupAccountingDto, UpdateAccountDto, UpdateDefaultsDto, UpdateEntryDto,
   UpdateFleetMappingDto, UpdateJournalDto, UpdatePaymentTermDto, UpdatePayrollMappingDto, UpdateRecurringEntryDto, UpdateSettingsDto,
 } from './accounting.dto';
 import { AccountingReportClient } from './accounting-report.client';
@@ -447,5 +447,27 @@ export class AccountingController {
   @RequirePermissions(P.manage_entry_attachments)
   removeAttachment(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.accounting.removeEntryAttachment(catalogContext(req), id);
+  }
+
+  @Get('salary-payment')
+  @RequirePermissions(P.manage_payroll_bridge)
+  listSalaryPayments(@Request() req: AuthenticatedRequest) {
+    return this.accounting.listSalaryPayments(catalogContext(req));
+  }
+
+  @Post('salary-payment/:runId/confirm')
+  @RequirePermissions(P.manage_payroll_bridge)
+  confirmSalaryPayment(
+    @Request() req: AuthenticatedRequest,
+    @Param('runId', ParseUUIDPipe) runId: string,
+    @Body() dto: ConfirmSalaryPaymentDto,
+  ) {
+    return this.accounting.confirmSalaryPayment(catalogContext(req), runId, dto);
+  }
+
+  @Post('salary-payment/:runId/revert')
+  @RequirePermissions(P.manage_payroll_bridge)
+  revertSalaryPayment(@Request() req: AuthenticatedRequest, @Param('runId', ParseUUIDPipe) runId: string) {
+    return this.accounting.revertSalaryPayment(catalogContext(req), runId);
   }
 }

@@ -163,12 +163,13 @@ export class AccountingService {
            auto_post = COALESCE($7, auto_post),
            inventory_valuation = COALESCE($8, inventory_valuation),
            inventory_valuation_start = COALESCE($9::date, inventory_valuation_start),
+           pos_daily_summary = COALESCE($10, pos_daily_summary),
            updated_at = now()
          WHERE id = $1`,
         [
           s.id, dto.start_date ?? null, dto.lock_date !== undefined, dto.lock_date ?? null,
           dto.fiscal_year_end_month ?? null, dto.fiscal_year_end_day ?? null, dto.auto_post ?? null,
-          dto.inventory_valuation ?? null, valuationStart,
+          dto.inventory_valuation ?? null, valuationStart, dto.pos_daily_summary ?? null,
         ],
       );
     });
@@ -1133,5 +1134,90 @@ export class AccountingService {
     if (entry.state !== 'draft') throw new BadRequestException('A posted entry keeps its supporting documents');
     await conn.query(`DELETE FROM account_entry_attachments WHERE id = $1`, [id]);
     return { deleted: true };
+  }
+
+  /** Completed payroll runs with their salary payment status, newest first. */
+  async listSalaryPayments(ctx: CatalogContext) {
+    const { conn, scope } = await this.open(ctx);
+    const rows: Row[] = await conn.query(
+      `SELECT r.id, r.month, r.year, r.total_employees, r.total_net, r.company_id, r.branch_id,
+              COALESCE(r.salary_payment_status, 'unpaid') AS salary_payment_status,
+              r.salary_payment_date::text AS salary_payment_date, r.salary_payment_bank_account_id,
+              a.code AS bank_account_code, a.name AS bank_account_name
+         FROM payroll_runs r
+         LEFT JOIN account_accounts a ON a.id = r.salary_payment_bank_account_id
+        WHERE r.status = 'completed'
+        ORDER BY r.year DESC, r.month DESC
+        LIMIT 60`,
+    );
+    return rows.filter((r) => isVisible(scope, r.company_id, r.branch_id));
+  }
+
+  async confirmSalaryPayment(ctx: CatalogContext, runId: string, dto: { date: string; bank_account_id?: string }) {
+    const { conn, scope } = await this.open(ctx);
+    const [run] = await conn.query(
+      `SELECT id, status, salary_payment_status, company_id, branch_id FROM payroll_runs WHERE id = $1`, [runId],
+    );
+    if (!run) throw new NotFoundException('Payroll run not found');
+    if (!isVisible(scope, run.company_id, run.branch_id)) throw new NotFoundException('Payroll run not found');
+    if (run.status !== 'completed') throw new BadRequestException('Only a completed payroll run can have its salary payment confirmed');
+    if (run.salary_payment_status === 'paid') throw new BadRequestException('This salary payment has already been confirmed');
+    const settings = await this.ledger.settings(conn, run.company_id ?? null);
+    if (settings?.lock_date && dto.date <= settings.lock_date) {
+      throw new BadRequestException(`The period up to ${settings.lock_date} is locked; choose a later date`);
+    }
+    if (dto.bank_account_id) {
+      const [acct] = await conn.query(
+        `SELECT id, account_type, is_active, company_id FROM account_accounts WHERE id = $1`, [dto.bank_account_id],
+      );
+      if (!acct) throw new BadRequestException('Bank account not found');
+      if (!acct.is_active) throw new BadRequestException('Bank account is not active');
+      if (acct.account_type !== 'asset_cash') throw new BadRequestException('Account must be a bank/cash account (asset_cash)');
+      if (acct.company_id && run.company_id && acct.company_id !== run.company_id) {
+        throw new BadRequestException('Bank account belongs to a different company');
+      }
+    }
+    await conn.query(
+      `UPDATE payroll_runs SET salary_payment_status = 'paid', salary_payment_date = $2,
+              salary_payment_bank_account_id = $3, salary_payment_confirmed_by = $4
+       WHERE id = $1`,
+      [runId, dto.date, dto.bank_account_id ?? null, ctx.user?.sub ?? null],
+    );
+    await conn.query(
+      `INSERT INTO account_audit_log (action, details, user_id, company_id, branch_id) VALUES ($1, $2, $3, $4, $5)`,
+      ['salary_payment_confirmed', JSON.stringify({ run_id: runId, date: dto.date, bank_account_id: dto.bank_account_id ?? null }),
+       ctx.user?.sub ?? null, run.company_id ?? scope.ownCompanyId ?? null, run.branch_id ?? defaultRecordBranch(scope) ?? null],
+    );
+    return { confirmed: true, run_id: runId, payment_date: dto.date };
+  }
+
+  async revertSalaryPayment(ctx: CatalogContext, runId: string) {
+    const { conn, scope } = await this.open(ctx);
+    const [run] = await conn.query(
+      `SELECT id, salary_payment_status, salary_payment_date, company_id, branch_id FROM payroll_runs WHERE id = $1`, [runId],
+    );
+    if (!run) throw new NotFoundException('Payroll run not found');
+    if (!isVisible(scope, run.company_id, run.branch_id)) throw new NotFoundException('Payroll run not found');
+    if (run.salary_payment_status !== 'paid') throw new BadRequestException('This salary payment has not been confirmed');
+    const today = new Date().toISOString().slice(0, 10);
+    const [entry] = await conn.query(
+      `SELECT id FROM journal_entries WHERE source_model = 'payroll_salary_payment' AND source_id = $1
+         AND state = 'posted' AND reversed_entry_id IS NULL AND reversed_by_id IS NULL LIMIT 1`, [runId],
+    );
+    if (entry) {
+      await conn.transaction((m: Queryable) => this.ledger.reverse(m, entry.id, today, 'salary payment reverted', ctx.user?.sub ?? null));
+    }
+    await conn.query(
+      `UPDATE payroll_runs SET salary_payment_status = 'unpaid', salary_payment_date = NULL,
+              salary_payment_bank_account_id = NULL, salary_payment_confirmed_by = NULL
+       WHERE id = $1`,
+      [runId],
+    );
+    await conn.query(
+      `INSERT INTO account_audit_log (action, details, user_id, company_id, branch_id) VALUES ($1, $2, $3, $4, $5)`,
+      ['salary_payment_reverted', JSON.stringify({ run_id: runId, original_date: run.salary_payment_date }),
+       ctx.user?.sub ?? null, run.company_id ?? scope.ownCompanyId ?? null, run.branch_id ?? defaultRecordBranch(scope) ?? null],
+    );
+    return { reverted: true, run_id: runId };
   }
 }

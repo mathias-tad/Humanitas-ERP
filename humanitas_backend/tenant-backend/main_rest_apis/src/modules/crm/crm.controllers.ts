@@ -9,7 +9,9 @@ import {
   ACTIVITY_PERMISSIONS as A, CRM_SETUP_PERMISSIONS as S, LEAD_PERMISSIONS as L, OPPORTUNITY_PERMISSIONS as O,
   TEAM_PERMISSIONS as T, TARGET_PERMISSIONS as TG, COMPLAINT_PERMISSIONS as C, CRM_REPORT_PERMISSIONS as R,
   WEB_FORM_PERMISSIONS as WF, FEEDBACK_PERMISSIONS as FB, CUSTOMER_PERMISSIONS as CU,
+  HEALTH_SCORE_PERMISSIONS as HS, CRM_DISCOUNT_APPROVAL_PERMISSIONS as DA,
 } from './crm.permissions';
+import { HealthScoreQueryDto, RequestDiscountApprovalDto, SendSmsDto } from './dto/crm-customers.dto';
 import { CrmLeadsService } from './crm-leads.service';
 import { CrmOpportunitiesService } from './crm-opportunities.service';
 import { CrmActivitiesService } from './crm-activities.service';
@@ -74,6 +76,7 @@ export class CrmLeadsController {
     private readonly leads: CrmLeadsService,
     private readonly importer: CrmImportService,
     private readonly followUps: CrmFollowUpsService,
+    private readonly customers: CrmCustomersService,
   ) {}
 
   @Get(':id/follow-ups')
@@ -165,6 +168,12 @@ export class CrmLeadsController {
   restore(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.leads.restore(catalogContext(req), id);
   }
+
+  @Post(':id/sms')
+  @RequirePermissions(CU.send_sms)
+  smsLead(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SendSmsDto) {
+    return this.customers.sendLeadSms(catalogContext(req), id, dto);
+  }
 }
 
 /** Opportunities, the pipeline board and the forecast (CRM 1.2, 1.4). */
@@ -176,6 +185,7 @@ export class CrmOpportunitiesController {
     private readonly deals: CrmOpportunitiesService,
     private readonly importer: CrmImportService,
     private readonly followUps: CrmFollowUpsService,
+    private readonly customers: CrmCustomersService,
   ) {}
 
   @Get(':id/follow-ups')
@@ -283,6 +293,30 @@ export class CrmOpportunitiesController {
   @RequirePermissions(O.restore)
   restore(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.deals.restore(catalogContext(req), id);
+  }
+
+  @Post(':id/discount-approval')
+  @RequirePermissions(DA.request)
+  requestDiscountApproval(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RequestDiscountApprovalDto) {
+    return this.customers.requestDiscountApproval(catalogContext(req), id, dto);
+  }
+
+  @Get(':id/discount-approvals')
+  @RequirePermissions(DA.view)
+  getDiscountApprovals(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.getDiscountApprovalStatus(catalogContext(req), id);
+  }
+
+  @Post(':id/apply-discount')
+  @RequirePermissions(DA.request)
+  applyDiscount(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.applyApprovedDiscount(catalogContext(req), id);
+  }
+
+  @Get(':id/discount-blocked')
+  @RequirePermissions(DA.view)
+  checkDiscountBlocked(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.checkDiscountBlocked(catalogContext(req), id);
   }
 }
 
@@ -719,7 +753,7 @@ export class CrmWebFormsController {
   }
 }
 
-/** CRM Customer enrichment, related companies, merge (CRM 1.3). */
+/** CRM Customer enrichment, related companies, merge, duplicate detection, hierarchy, health scores, call and SMS (CRM 1.3). */
 @Controller('crm/customers')
 @RequireModule('crm')
 @UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
@@ -727,33 +761,75 @@ export class CrmCustomersController {
   constructor(private readonly customers: CrmCustomersService) {}
 
   @Get()
-  @RequirePermissions(O.view)
+  @RequirePermissions(CU.view)
   list(@Request() req: AuthenticatedRequest, @Query() q: { page?: string; limit?: string; search?: string; category_id?: string }) {
     return this.customers.enrichedList(catalogContext(req), { page: q.page ? Number(q.page) : undefined, limit: q.limit ? Number(q.limit) : undefined, search: q.search, category_id: q.category_id });
   }
 
-  @Get(':id')
-  @RequirePermissions(O.view)
-  get(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
-    return this.customers.enrichedGet(catalogContext(req), id);
+  @Get('duplicates/:id')
+  @RequirePermissions(CU.view)
+  findDuplicates(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.findDuplicates(catalogContext(req), id);
   }
 
-  @Post(':id/related')
-  @RequirePermissions(O.edit)
-  addRelated(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: { related_contact_id: string; relationship?: string; notes?: string }) {
-    return this.customers.addRelated(catalogContext(req), id, body);
+  @Get('hierarchy/:id')
+  @RequirePermissions(CU.view)
+  getHierarchy(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.getHierarchy(catalogContext(req), id);
   }
 
-  @Delete('related/:id')
-  @RequirePermissions(O.edit)
-  removeRelated(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
-    return this.customers.removeRelated(catalogContext(req), id);
+  @Get('children/:id')
+  @RequirePermissions(CU.view)
+  getChildren(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.getChildren(catalogContext(req), id);
+  }
+
+  @Get('health-scores')
+  @RequirePermissions(HS.view)
+  listHealthScores(@Request() req: AuthenticatedRequest, @Query() q: HealthScoreQueryDto) {
+    return this.customers.listHealthScores(catalogContext(req), q);
+  }
+
+  @Get('health-scores/:id')
+  @RequirePermissions(HS.view)
+  getHealthScore(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.getHealthScore(catalogContext(req), id);
+  }
+
+  @Post('health-scores/:id/calculate')
+  @RequirePermissions(HS.calculate)
+  calculateHealthScore(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.calculateHealthScore(catalogContext(req), id);
   }
 
   @Post('merge')
   @RequirePermissions(CU.merge)
   merge(@Request() req: AuthenticatedRequest, @Body() body: { keep_id: string; merge_id: string }) {
     return this.customers.merge(catalogContext(req), body.keep_id, body.merge_id);
+  }
+
+  @Get(':id')
+  @RequirePermissions(CU.view)
+  get(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.enrichedGet(catalogContext(req), id);
+  }
+
+  @Post(':id/related')
+  @RequirePermissions(CU.view)
+  addRelated(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: { related_contact_id: string; relationship?: string; notes?: string }) {
+    return this.customers.addRelated(catalogContext(req), id, body);
+  }
+
+  @Post(':id/sms')
+  @RequirePermissions(CU.send_sms)
+  smsContact(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SendSmsDto) {
+    return this.customers.sendSms(catalogContext(req), id, dto);
+  }
+
+  @Delete('related/:id')
+  @RequirePermissions(CU.view)
+  removeRelated(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.removeRelated(catalogContext(req), id);
   }
 }
 

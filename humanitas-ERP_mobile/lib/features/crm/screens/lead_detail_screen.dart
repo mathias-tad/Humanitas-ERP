@@ -7,6 +7,7 @@ import '../../../core/providers/auth_provider.dart';
 import '../../contacts/models/contact_models.dart';
 import '../models/crm_models.dart';
 import '../providers/crm_providers.dart';
+import '../widgets/call_sms_buttons.dart';
 import '../widgets/contact_picker.dart';
 import '../widgets/crm_common.dart';
 import 'crm_screen.dart' show CrmPerm;
@@ -109,7 +110,10 @@ class _Details extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
         if (!l.isActive) Text('This lead is archived: hidden from lists.', style: TextStyle(color: AppColors.warning)),
-        Text(l.title, style: Theme.of(context).textTheme.titleLarge),
+        Row(children: [
+          Expanded(child: Text(l.title, style: Theme.of(context).textTheme.titleLarge)),
+          CallSmsButtons(phone: l.phone, mobile: l.mobile, contactId: l.id, isLead: true),
+        ]),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           CrmTag(l.statusLabel, color: leadStatusColor(context, l.status)),

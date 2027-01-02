@@ -23,6 +23,7 @@ import {
 import { CrmListSelect, LoseDialog, UserSelect } from './CrmCommon';
 import { ActivitiesPanel } from './ActivitiesPanel';
 import { FollowUpDialog, FollowUpsPanel, lastContactText } from './FollowUps';
+import { CallSmsButtons } from './CallSmsButtons';
 import { DateInput } from '@/components/ui/date-input';
 
 interface LeadFormState {
@@ -293,6 +294,7 @@ export function LeadForm({ mode, id, initial, onSaved, onCancel }: EntityFormPro
             ))}
           </div>
         ) : <Badge variant={lead.status === 'lost' ? 'destructive' : 'secondary'}>{LEAD_STATUS_LABEL[lead.status]}</Badge>}
+        <CallSmsButtons type="lead" id={lead.id} name={lead.title} phone={lead.phone || lead.mobile} />
         <div className="ml-auto flex gap-2">
           {canAct && lead.status !== 'converted' && <Button size="sm" variant="outline" onClick={() => setFollowing(true)}>Log follow-up</Button>}
           {open && canAct && <Button size="sm" onClick={() => setConverting(true)}><ArrowRightLeft className="mr-1 h-3 w-3" /> Convert</Button>}

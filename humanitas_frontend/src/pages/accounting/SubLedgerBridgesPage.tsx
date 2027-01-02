@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronsUpDown, Edit2, Loader2, Plus, Trash2 } from 'lucide-react';
+import { Banknote, Check, ChevronsUpDown, Edit2, Loader2, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/design-system/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -13,12 +13,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DateInput } from '@/components/ui/date-input';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import {
   useAccountingAccounts,
   usePayrollMappings, useCreatePayrollMapping, useUpdatePayrollMapping, useDeletePayrollMapping,
   useFleetMappings, useCreateFleetMapping, useUpdateFleetMapping, useDeleteFleetMapping,
+  useConfirmSalaryPayment, useSalaryPayments, type SalaryPaymentRun, useRevertSalaryPayment,
   type PayrollMapping, type FleetMapping, type AccountRow,
 } from '@/hooks/useAccounting';
 import { cn } from '@/lib/utils';
@@ -190,6 +192,104 @@ function PayrollBridgeTab({ accounts }: { accounts: AccountRow[] }) {
             <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
             <Button onClick={submit} disabled={create.isPending || update.isPending}>
               {(create.isPending || update.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <SalaryPaymentSection accounts={accounts} />
+    </div>
+  );
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function SalaryPaymentSection({ accounts }: { accounts: AccountRow[] }) {
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission('manage_payroll_bridge');
+  const runs = useSalaryPayments(canManage);
+  const confirm = useConfirmSalaryPayment();
+  const revert = useRevertSalaryPayment();
+  const [confirming, setConfirming] = useState<SalaryPaymentRun | null>(null);
+  const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [bankAccountId, setBankAccountId] = useState('');
+
+  if (!canManage) return null;
+  const period = (r: SalaryPaymentRun) => `${MONTHS[(r.month ?? 1) - 1] ?? r.month} ${r.year}`;
+
+  const handleConfirm = () => {
+    if (!confirming) return;
+    confirm.mutateAsync({ runId: confirming.id, date: paymentDate, bank_account_id: bankAccountId || undefined })
+      .then((res) => { setConfirming(null); toast.success(`Salary payment for ${period(confirming)} booked on ${res.payment_date}`); })
+      .catch((e) => toast.error(errorMessage(e)));
+  };
+  const handleRevert = (r: SalaryPaymentRun) => {
+    revert.mutateAsync(r.id)
+      .then(() => toast.success(`Salary payment for ${period(r)} undone; its entry was reversed`))
+      .catch((e) => toast.error(errorMessage(e)));
+  };
+
+  return (
+    <div className="space-y-3 rounded-lg border p-4 mt-6">
+      <div>
+        <h3 className="text-sm font-semibold flex items-center gap-1.5"><Banknote className="h-4 w-4" /> Salary bank payments</h3>
+        <p className="text-xs text-muted-foreground">
+          When the bank transfer for a pay run is done, confirm it here: the bridge posts Dr Salaries payable / Cr Bank.
+        </p>
+      </div>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Pay run</TableHead>
+            <TableHead className="text-right">Employees</TableHead>
+            <TableHead className="text-right">Net pay</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="w-40" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {(runs.data ?? []).length === 0 && (
+            <TableRow><TableCell colSpan={5} className="text-center text-sm text-muted-foreground">
+              {runs.isLoading ? 'Loading…' : 'No completed pay runs yet.'}
+            </TableCell></TableRow>
+          )}
+          {(runs.data ?? []).map((r) => (
+            <TableRow key={r.id}>
+              <TableCell className="font-medium">{period(r)}</TableCell>
+              <TableCell className="text-right">{r.total_employees ?? '—'}</TableCell>
+              <TableCell className="text-right tabular-nums">{Number(r.total_net ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</TableCell>
+              <TableCell>
+                {r.salary_payment_status === 'paid'
+                  ? <Badge variant="secondary">Paid {r.salary_payment_date}{r.bank_account_code ? ` · ${r.bank_account_code}` : ''}</Badge>
+                  : <Badge variant="outline">Not paid</Badge>}
+              </TableCell>
+              <TableCell className="text-right">
+                {r.salary_payment_status === 'paid'
+                  ? <Button size="sm" variant="outline" disabled={revert.isPending} onClick={() => handleRevert(r)}>Undo payment</Button>
+                  : <Button size="sm" onClick={() => { setConfirming(r); setBankAccountId(''); }}>Confirm payment</Button>}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <Dialog open={!!confirming} onOpenChange={(v) => !v && setConfirming(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Confirm salary payment{confirming ? ` for ${period(confirming)}` : ''}</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Payment date</Label>
+              <DateInput value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Bank account (optional)</Label>
+              <AccountPicker accounts={accounts.filter((a) => a.account_type === 'asset_cash')} value={bankAccountId} onChange={setBankAccountId} label="Bank account" />
+              <p className="text-xs text-muted-foreground">Defaults to the chart's bank account when not set.</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirming(null)}>Cancel</Button>
+            <Button onClick={handleConfirm} disabled={confirm.isPending}>
+              {confirm.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Confirm
             </Button>
           </DialogFooter>
         </DialogContent>

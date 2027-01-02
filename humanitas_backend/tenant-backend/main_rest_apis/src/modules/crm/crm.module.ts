@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DatabaseModule } from '../database/database.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { ApprovalsModule } from '../approvals/approvals.module';
 import { Tenant } from '../auth/entities/tenant.entity';
 import { ContactsModule } from '../contacts/contacts.module';
 import {
@@ -28,7 +29,7 @@ import { CrmPublicController } from './crm-public.controller';
 
 /** CRM (featureslist §4.1): leads, opportunities and pipelines, activities, teams, complaints, reports. Contacts come from ContactsModule. */
 @Module({
-  imports: [DatabaseModule, NotificationsModule, TypeOrmModule.forFeature([Tenant]), ContactsModule],
+  imports: [DatabaseModule, NotificationsModule, ApprovalsModule, TypeOrmModule.forFeature([Tenant]), ContactsModule],
   controllers: [
     CrmLeadsController, CrmOpportunitiesController, CrmActivitiesController, CrmSetupController,
     CrmTeamsController, CrmTerritoriesController, CrmTargetsController,

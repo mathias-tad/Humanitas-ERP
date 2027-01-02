@@ -95,3 +95,105 @@ export function posOrderLines(order: PosOrderForPosting, payments: PosPayment[],
   }
   return lines;
 }
+
+export interface PosDailyAggregate {
+  name: string;
+  sales_total: number;
+  sales_tax: number;
+  sales_vat: number;
+  sales_tot: number;
+  sales_excise: number;
+  refund_total: number;
+  refund_tax: number;
+  refund_vat: number;
+  refund_tot: number;
+  refund_excise: number;
+  order_count: number;
+  refund_count: number;
+}
+
+/**
+ * One order's payments with the change given taken off its cash, exactly as posOrderLines does.
+ * Used to add up a day's payments per method for the daily summary.
+ */
+export function netOrderPayments(payments: PosPayment[], amountReturn: number | string | null | undefined): PosPayment[] {
+  let change = cents(amountReturn ?? 0);
+  const out: PosPayment[] = [];
+  for (const p of payments) {
+    let pc = cents(p.amount);
+    if (p.type === 'cash' && change) {
+      const take = Math.sign(pc) === Math.sign(change) ? Math.min(Math.abs(pc), Math.abs(change)) * Math.sign(change) : 0;
+      pc -= take; change -= take;
+    }
+    out.push({ type: p.type, amount: pc / 100 });
+  }
+  return out;
+}
+
+/** Adds up payments per method (in cents, so the sums are exact). */
+export function sumPaymentsByType(rows: PosPayment[]): PosPayment[] {
+  const by = new Map<string, number>();
+  for (const r of rows) by.set(r.type, (by.get(r.type) ?? 0) + cents(r.amount));
+  return [...by.entries()].map(([type, c]) => ({ type, amount: c / 100 }));
+}
+
+export function posDailySummaryLines(agg: PosDailyAggregate, salesPayments: PosPayment[], refundPayments: PosPayment[], a: PosAccounts): EntryLine[] {
+  const lines: EntryLine[] = [];
+  const label = agg.name;
+
+  // Sales side.
+  const salesVat = cents(agg.sales_vat);
+  const salesTot = cents(agg.sales_tot);
+  const salesExcise = cents(agg.sales_excise);
+  const splitSales = salesVat > 0 || salesTot > 0 || salesExcise > 0;
+  const salesTax = splitSales ? salesVat + salesTot + salesExcise : cents(agg.sales_tax);
+  const salesRevenue = cents(agg.sales_total) - salesTax;
+
+  let salesPaid = 0;
+  for (const p of salesPayments) {
+    const pc = cents(p.amount);
+    if (pc === 0) continue;
+    salesPaid += pc;
+    lines.push(line(paymentAccount(p.type, a), pc, `${label} sales`, null));
+  }
+  if (salesPaid !== cents(agg.sales_total) && cents(agg.sales_total) !== 0) {
+    lines.push(line(a.suspense, cents(agg.sales_total) - salesPaid, `${label} (payments differ)`, null));
+  }
+  if (salesRevenue !== 0) lines.push(line(a.income, -salesRevenue, `${label} revenue`, null));
+  if (splitSales) {
+    if (salesVat) lines.push(line(a.vat_output, -salesVat, `${label} VAT`, null));
+    if (salesTot) lines.push(line(a.tot_payable, -salesTot, `${label} TOT`, null));
+    if (salesExcise) lines.push(line(a.excise_payable, -salesExcise, `${label} excise`, null));
+  } else if (salesTax) {
+    lines.push(line(a.vat_output, -salesTax, `${label} tax`, null));
+  }
+
+  // Refund side (flipped).
+  const refundVat = cents(agg.refund_vat);
+  const refundTot = cents(agg.refund_tot);
+  const refundExcise = cents(agg.refund_excise);
+  const splitRefunds = refundVat > 0 || refundTot > 0 || refundExcise > 0;
+  const refundTax = splitRefunds ? refundVat + refundTot + refundExcise : cents(agg.refund_tax);
+  const refundRevenue = cents(agg.refund_total) - refundTax;
+
+  let refundPaid = 0;
+  for (const p of refundPayments) {
+    const pc = cents(p.amount);
+    if (pc === 0) continue;
+    refundPaid += pc;
+    lines.push(line(paymentAccount(p.type, a), -pc, `${label} refunds`, null));
+  }
+  if (refundPaid !== cents(agg.refund_total) && cents(agg.refund_total) !== 0) {
+    lines.push(line(a.suspense, -(cents(agg.refund_total) - refundPaid), `${label} refunds (payments differ)`, null));
+  }
+  if (refundRevenue !== 0) lines.push(line(a.income, refundRevenue, `${label} refund revenue`, null));
+  if (splitRefunds) {
+    if (refundVat) lines.push(line(a.vat_output, refundVat, `${label} refund VAT`, null));
+    if (refundTot) lines.push(line(a.tot_payable, refundTot, `${label} refund TOT`, null));
+    if (refundExcise) lines.push(line(a.excise_payable, refundExcise, `${label} refund excise`, null));
+  } else if (refundTax) {
+    lines.push(line(a.vat_output, refundTax, `${label} refund tax`, null));
+  }
+
+  return lines;
+}
