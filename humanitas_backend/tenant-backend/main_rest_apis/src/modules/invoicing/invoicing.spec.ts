@@ -312,7 +312,8 @@ describe('Invoicing rules', () => {
     const morBulk = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20261230000110_ai_knowledge_mor_bulk_verify.sql'), 'utf8');
     const register = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20270109000103_ai_knowledge_eims_register_systems.sql'), 'utf8');
     const cancelApproval = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20270116000202_ai_knowledge_eims_cancel_approval.sql'), 'utf8');
-    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims + eimsManual + withholding + messages + morBulk + register + cancelApproval).includes(`"${p}"`))).toEqual([]);
+    const exportsKb = fs.readFileSync(path.join(__dirname, '..', '..', 'migrations', 'tenant', '20270119000101_ai_knowledge_eims_exports.sql'), 'utf8');
+    expect(ALL_INVOICING_PERMISSIONS.filter((p) => !(sql + eims + eimsManual + withholding + messages + morBulk + register + cancelApproval + exportsKb).includes(`"${p}"`))).toEqual([]);
     expect(cancelApproval).toContain('"mobile": [');
     expect(register.split('"mobile": [').length - 1).toBe(5);
     expect(morBulk).toContain('"mobile": [');

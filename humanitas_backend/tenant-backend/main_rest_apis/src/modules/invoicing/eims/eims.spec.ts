@@ -500,3 +500,24 @@ describe('E-invoicing queue', () => {
     expect(conn.calls.some((c) => /eims_status = 'queued'/.test(c.sql))).toBe(true);
   });
 });
+
+describe('exchange rate check (7030)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { fxDeviationProblem } = require('./mor.payload');
+  const ref = { rate: 150, date: '2027-01-02' };
+
+  it('lets a rate within the allowed deviation through', () => {
+    expect(fxDeviationProblem({ currency: 'USD', exchange_rate: 152, fx_reference: ref }, { fx_max_deviation_pct: 2 })).toBeNull();
+  });
+
+  it('holds back a rate too far from the recorded one, saying by how much', () => {
+    const p = fxDeviationProblem({ currency: 'USD', exchange_rate: 160, fx_reference: ref }, { fx_max_deviation_pct: 2 });
+    expect(p).toContain('6.67%');
+    expect(p).toContain('7030');
+  });
+
+  it('checks nothing for ETB or when no rate is recorded', () => {
+    expect(fxDeviationProblem({ currency: 'ETB', exchange_rate: 1, fx_reference: ref }, {})).toBeNull();
+    expect(fxDeviationProblem({ currency: 'USD', exchange_rate: 999, fx_reference: null }, {})).toBeNull();
+  });
+});

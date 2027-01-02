@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUrl, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUrl, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 
 /** E-invoicing settings. Secrets are write-only: send a value to set it, null or '' to clear it. */
 export class UpdateEimsSettingsDto {
@@ -28,6 +28,14 @@ export class UpdateEimsSettingsDto {
 
   @IsOptional() @Type(() => Number) @IsInt() @Min(3) @Max(120)
   api_timeout_seconds?: number;
+
+  /** How far (in %) an invoice's exchange rate may be from the recorded rate before it is held back (MoR code 7030). */
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 3 }) @Min(0.1) @Max(20)
+  fx_max_deviation_pct?: number;
+
+  /** Years registered documents and the MoR exchange log are kept (at least the legal five). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(5) @Max(30)
+  retention_years?: number;
 
   @IsOptional() @ValidateIf((_, v) => v !== null && v !== '') @Matches(/^[0-9]{10}$/, { message: 'The seller TIN has 10 digits' })
   seller_tin?: string | null;
@@ -182,6 +190,14 @@ export class EimsLogQueryDto {
 }
 
 /** E-invoice register: documents sent (or to be sent) to MoR. Dates are MoR days (Ethiopian time). */
+export class EimsAuditExportQueryDto {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'from is a date YYYY-MM-DD' })
+  from!: string;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'to is a date YYYY-MM-DD' })
+  to!: string;
+}
+
 export class EimsRegisterQueryDto {
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'from is a date YYYY-MM-DD' })
   from?: string;

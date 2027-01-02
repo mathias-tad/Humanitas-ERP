@@ -54,7 +54,7 @@ type Conn = Queryable & { transaction: <T>(fn: (m: Queryable) => Promise<T>) => 
 export const SELLER_FIELDS = ['seller_tin', 'seller_legal_name', 'seller_trade_name', 'seller_sub_tin', 'seller_vat_number', 'seller_vat_registered_on',
   'seller_region', 'seller_city', 'seller_zone', 'seller_subcity', 'seller_wereda', 'seller_kebele', 'seller_house_number', 'seller_locality',
   'seller_phone', 'seller_email', 'business_size', 'tax_account', 'seller_is_government', 'system_type', 'system_number', 'tax_center'] as const;
-const CONNECTION_FIELDS = ['enabled', 'auto_send_pos', 'cancel_approval', 'environment', 'base_url', 'sandbox_url', 'api_timeout_seconds',
+const CONNECTION_FIELDS = ['enabled', 'auto_send_pos', 'cancel_approval', 'environment', 'base_url', 'sandbox_url', 'api_timeout_seconds', 'fx_max_deviation_pct', 'retention_years',
   'insa_email', 'csr_contact_name', 'csr_contact_email', 'csr_contact_phone', 'csr_contact_address', 'csr_department', 'software_supplier'] as const;
 
 /** Only Point of Sale documents (when enabled in settings) are sent to MoR automatically. */
@@ -213,7 +213,7 @@ export class EimsService {
 
   /** What the browser may see: never a secret, only whether it is set. */
   view(s: Row | null) {
-    const base = s ?? { enabled: false, auto_send_pos: false, cancel_approval: false, environment: 'sandbox', base_url: 'https://core.mor.gov.et', onboarding_state: 'draft', tax_account: 'VAT', system_type: 'ERP', api_timeout_seconds: 15, seller_is_government: false };
+    const base = s ?? { enabled: false, auto_send_pos: false, cancel_approval: false, environment: 'sandbox', base_url: 'https://core.mor.gov.et', onboarding_state: 'draft', tax_account: 'VAT', system_type: 'ERP', api_timeout_seconds: 15, seller_is_government: false, fx_max_deviation_pct: 2, retention_years: 10 };
     const out: Row = {};
     for (const [k, v] of Object.entries(base)) if (!k.endsWith('_enc')) out[k] = v;
     const days = s?.certificate_expires_at ? Math.floor((Date.parse(s.certificate_expires_at) - Date.now()) / 86_400_000) : null;
@@ -724,6 +724,28 @@ export class EimsService {
    * Checks before a document is posted while e-invoicing is on: the reasons MoR would refuse it.
    * A credit note picks up the IRN of the invoice it corrects (registered since it was drafted).
    */
+  /**
+   * The recorded rate of a foreign currency to ETB on or before the document date (the company's
+   * own rate first, then the shared one), for the exchange-rate check; null for ETB or no rate.
+   */
+  async fxReference(conn: Queryable, inv: Row): Promise<{ rate: number; date: string } | null> {
+    const cur = String(inv.currency || 'ETB').toUpperCase();
+    if (cur === 'ETB') return null;
+    const date = dayText(inv.invoice_date ?? inv.date_order ?? inv.posted_at ?? null) || dayText(new Date());
+    const [r] = await conn.query(
+      `SELECT rate, rate_date::text AS rate_date, false AS inverse FROM currency_exchange_rates
+        WHERE from_currency = $1 AND to_currency = 'ETB' AND rate_date <= $2::date AND rate_date > $2::date - 7
+          AND (company_id IS NOT DISTINCT FROM $3 OR company_id IS NULL)
+       UNION ALL
+       SELECT 1 / rate, rate_date::text, true FROM currency_exchange_rates
+        WHERE from_currency = 'ETB' AND to_currency = $1 AND rate_date <= $2::date AND rate_date > $2::date - 7
+          AND (company_id IS NOT DISTINCT FROM $3 OR company_id IS NULL)
+       ORDER BY rate_date DESC, inverse LIMIT 1`,
+      [cur, date, inv.company_id ?? null],
+    ).catch(() => []);
+    return r ? { rate: Math.round(Number(r.rate) * 1e6) / 1e6, date: String(r.rate_date) } : null;
+  }
+
   async beforePost(conn: Queryable, inv: Row): Promise<string[]> {
     const s = await this.active(conn, inv.company_id ?? null);
     if (!s) return [];
@@ -733,6 +755,7 @@ export class EimsService {
       inv = { ...inv, related_irn: o?.irn ?? null, related_name: o?.name ?? null };
     }
     const lines = await conn.query(`SELECT * FROM invoice_lines WHERE invoice_id = $1 ORDER BY sequence, created_at`, [inv.id]);
+    inv = { ...inv, fx_reference: await this.fxReference(conn, inv) };
     // Name the invoice and say what to do: send it to MoR first, then post the note.
     return registerProblems(inv, lines, s).map((p) => (/\(7021\)$/.test(p) && inv.related_name
       ? `${inv.related_name} is not registered with MoR yet: send it to MoR first, then post this note (7021)` : p));
@@ -791,6 +814,7 @@ export class EimsService {
         inv.related_irn = o.irn;
       }
     }
+    inv.fx_reference = await this.fxReference(m, inv);
     const problems = registerProblems(inv, lines, s);
     if (problems.length) throw new EimsRefusal('LOCAL', `Not sent to MoR, which would refuse it: ${problems.join('; ')}`);
     const counter = Number(chain.invoice_counter) + 1;

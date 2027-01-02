@@ -19,6 +19,7 @@ import { EimsCertificatesPanel } from '@/components/invoicing/EimsCertificatesPa
 import { EimsCodesPanel } from '@/components/invoicing/EimsCodesPanel';
 import { EimsSystemsPanel } from '@/components/invoicing/EimsSystemsPanel';
 import { EimsBranchesPanel } from '@/components/invoicing/EimsBranchesPanel';
+import { EimsExportsPanel } from '@/components/invoicing/EimsExportsPanel';
 import { PemFileInput } from '@/components/invoicing/PemFileInput';
 import { errorCode, errorMessage } from '@/lib/errors';
 import { CredentialCodeDialog } from '@/components/invoicing/CredentialCodeDialog';
@@ -74,6 +75,8 @@ export default function EInvoicingSettingsPage() {
       tax_account: settings.data.tax_account, seller_is_government: settings.data.seller_is_government, business_size: settings.data.business_size ?? '',
       system_type: settings.data.system_type, environment: settings.data.environment, base_url: settings.data.base_url, sandbox_url: settings.data.sandbox_url ?? '',
       api_timeout_seconds: settings.data.api_timeout_seconds,
+      fx_max_deviation_pct: settings.data.fx_max_deviation_pct ?? 2,
+      retention_years: settings.data.retention_years ?? 10,
       auto_send_pos: !!settings.data.auto_send_pos,
       cancel_approval: !!settings.data.cancel_approval,
     });
@@ -94,7 +97,7 @@ export default function EInvoicingSettingsPage() {
       Object.assign(body, { seller_vat_registered_on: form.seller_vat_registered_on || null, tax_account: form.tax_account, seller_is_government: form.seller_is_government,
         business_size: form.business_size || null, system_type: form.system_type });
     } else {
-      Object.assign(body, { environment: form.environment, base_url: form.base_url, sandbox_url: form.sandbox_url || null, api_timeout_seconds: Number(form.api_timeout_seconds), auto_send_pos: !!form.auto_send_pos, cancel_approval: !!form.cancel_approval });
+      Object.assign(body, { environment: form.environment, base_url: form.base_url, sandbox_url: form.sandbox_url || null, api_timeout_seconds: Number(form.api_timeout_seconds), fx_max_deviation_pct: Number(form.fx_max_deviation_pct), retention_years: Number(form.retention_years), auto_send_pos: !!form.auto_send_pos, cancel_approval: !!form.cancel_approval });
       for (const [k, v] of Object.entries(secrets)) if (v !== '' && v !== null) body[k] = v;
     }
     void saveWithCode(body);
@@ -131,6 +134,7 @@ export default function EInvoicingSettingsPage() {
           <TabsTrigger value="codes">MoR codes</TabsTrigger>
           {(hasPermission('cancel_einvoices') || hasPermission('approve_einvoice_cancellations')) && <TabsTrigger value="cancellations">Cancellations</TabsTrigger>}
           {hasPermission('view_einvoicing_audit') && <TabsTrigger value="log">Exchange log</TabsTrigger>}
+          {(hasPermission('export_einvoice_audit') || hasPermission('export_taxpayer_data')) && <TabsTrigger value="exports">Exports</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="seller" className="space-y-4 pt-3">
@@ -197,6 +201,16 @@ export default function EInvoicingSettingsPage() {
             <div className="space-y-1">
               <Label htmlFor="eims-timeout">Wait for MoR (seconds)</Label>
               <Input id="eims-timeout" type="number" min={3} max={120} value={String(form.api_timeout_seconds ?? 15)} disabled={!canManage} onChange={(e) => set('api_timeout_seconds', e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="eims-fx">Exchange rate may differ by at most (%)</Label>
+              <Input id="eims-fx" type="number" min={0.1} max={20} step={0.1} value={String(form.fx_max_deviation_pct ?? 2)} disabled={!canManage} onChange={(e) => set('fx_max_deviation_pct', e.target.value)} />
+              <p className="text-xs text-muted-foreground">A foreign-currency document whose rate is further than this from the rate recorded for its date (Accounting -&gt; Currencies) is held back, since MoR would refuse it (7030).</p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="eims-retention">Keep registered documents (years)</Label>
+              <Input id="eims-retention" type="number" min={5} max={30} value={String(form.retention_years ?? 10)} disabled={!canManage} onChange={(e) => set('retention_years', e.target.value)} />
+              <p className="text-xs text-muted-foreground">At least 5. Registered documents and the MoR exchange log are never deleted; this is the period stated in auditor exports.</p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="eims-base">Production address</Label>
@@ -324,6 +338,9 @@ export default function EInvoicingSettingsPage() {
 
         <TabsContent value="cancellations" className="pt-3">
           <EimsCancelRequestsPanel />
+        </TabsContent>
+        <TabsContent value="exports" className="pt-3">
+          <EimsExportsPanel retentionYears={Number(s.retention_years ?? 10)} />
         </TabsContent>
         <TabsContent value="log" className="space-y-2 pt-3">
           <p className="text-xs text-muted-foreground">The latest exchanges. <Link className="text-primary hover:underline" to="/accounting/e-invoicing-log">Open the e-invoicing log</Link> to search them and see the exact payloads sent and received.</p>

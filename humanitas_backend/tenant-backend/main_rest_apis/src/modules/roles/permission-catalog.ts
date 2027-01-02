@@ -622,6 +622,8 @@ export const PERMISSION_CATALOG: PermissionCatalogEntry[] = [
   { id: "view_einvoicing_audit", label: "View the MoR Exchange Log", group: "E-invoicing (MoR)", module: "invoicing" },
   { id: "view_einvoice_reports", label: "View the E-invoice Register & Daily X/Z Reports", group: "E-invoicing (MoR)", module: "invoicing" },
   { id: "export_einvoice_reports", label: "Export the E-invoice Register", group: "E-invoicing (MoR)", module: "invoicing" },
+  { id: "export_einvoice_audit", label: "Export for MoR Auditors", group: "E-invoicing (MoR)", module: "invoicing" },
+  { id: "export_taxpayer_data", label: "Export All Company Data", group: "E-invoicing (MoR)", module: "invoicing" },
   // Accounting
   { id: "view_accounting", label: "View Chart of Accounts, Journals and Entries", group: "Accounting", module: "accounting" },
   { id: "manage_chart_of_accounts", label: "Add, Edit and Archive Accounts", group: "Accounting", module: "accounting" },

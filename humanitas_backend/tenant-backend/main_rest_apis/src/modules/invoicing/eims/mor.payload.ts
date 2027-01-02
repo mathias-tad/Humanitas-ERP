@@ -498,7 +498,26 @@ export function registerProblems(inv: Row, lines: Row[], settings: Row): string[
     out.push('The invoice this note corrects is not registered with MoR yet (7021)');
   }
   if ((inv.currency || 'ETB') !== 'ETB' && !(Number(inv.exchange_rate) >= 1)) out.push('The exchange rate must be 1 or more (7030)');
+  const fx = fxDeviationProblem(inv, settings);
+  if (fx) out.push(fx);
   return out;
+}
+
+/**
+ * MoR refuses a foreign-currency document whose exchange rate is too far from the official rate
+ * (7030). `inv.fx_reference` is the rate recorded for the currency on or before the document date
+ * (Accounting -> Currencies); without one, nothing is checked here and MoR decides.
+ */
+export function fxDeviationProblem(inv: Row, settings: Row): string | null {
+  const cur = String(inv.currency || 'ETB').toUpperCase();
+  const ref = inv.fx_reference as { rate: number; date: string } | null | undefined;
+  if (cur === 'ETB' || !ref || !(Number(ref.rate) > 0)) return null;
+  const rate = Number(inv.exchange_rate);
+  if (!(rate > 0)) return null;
+  const max = Number(settings.fx_max_deviation_pct ?? 2);
+  const off = (Math.abs(rate - Number(ref.rate)) / Number(ref.rate)) * 100;
+  if (off <= max + 1e-9) return null;
+  return `The exchange rate ${rate} is ${off.toFixed(2)}% away from the ${cur}/ETB rate ${Number(ref.rate)} recorded for ${ref.date} (at most ${max}% is allowed; 7030)`;
 }
 
 /**

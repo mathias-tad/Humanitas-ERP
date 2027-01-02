@@ -395,6 +395,7 @@ export interface PaymentPrint { payment: InvoicePayment & { previously_paid: str
 
 export interface EimsSettings {
   enabled: boolean; environment: 'sandbox' | 'production'; base_url: string; sandbox_url: string | null; api_timeout_seconds: number;
+  fx_max_deviation_pct?: number | string | null; retention_years?: number | null;
   seller_tin: string | null; seller_legal_name: string | null; seller_trade_name: string | null; seller_sub_tin: string | null; seller_vat_number: string | null;
   seller_vat_registered_on: string | null; seller_region: string | null; seller_city: string | null; seller_zone: string | null; seller_subcity: string | null;
   seller_wereda: string | null; seller_kebele: string | null; seller_house_number: string | null; seller_locality: string | null; seller_phone: string | null;
@@ -701,6 +702,30 @@ export async function downloadInvoicesCsv(filters: InvoiceFilters): Promise<void
   a.download = filters.tab === 'credit_notes' ? 'credit-notes.csv' : filters.tab === 'debit_notes' ? 'debit-notes.csv' : 'invoices.csv';
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** Downloads a file from the API (ZIP exports), with the server's message when it refuses. */
+async function downloadFrom(path: string, filename: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}${path}`, { headers: getAuthHeaders(), credentials: 'include' });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Export failed (${res.status})`);
+  const disposition = res.headers.get('content-disposition') ?? '';
+  const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? filename;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** The MoR auditor export for a period: registered documents, the exchange log, cancellations, counters. */
+export function downloadEimsAuditExport(from: string, to: string) {
+  return downloadFrom(`/invoicing/e-invoicing/exports/audit.zip${toQueryString({ from, to })}`, `mor-audit-${from}-to-${to}.zip`);
+}
+
+/** Every table of the account as CSV (secrets left out), for leaving or moving the data. */
+export function downloadTaxpayerDataExport() {
+  return downloadFrom('/invoicing/e-invoicing/exports/taxpayer-data.zip', 'data-export.zip');
 }
 
 // ── A sales order's invoices (Sales builds on Invoicing) ──────────────────────────────

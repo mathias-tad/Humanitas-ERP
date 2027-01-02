@@ -20,6 +20,8 @@ import { TaxClient } from './tax.client';
 import { EimsService } from './eims/eims.service';
 import { EimsReportsService } from './eims/eims-reports.service';
 import { EimsReportsController } from './eims/eims-reports.controller';
+import { EimsExportsService } from './eims/eims-exports.service';
+import { EimsExportsController } from './eims/eims-exports.controller';
 import { EimsCodesService } from './eims/eims-codes.service';
 import { EimsCodesController } from './eims/eims-codes.controller';
 import { EimsSystemsController } from './eims/eims-systems.controller';
@@ -39,9 +41,9 @@ import { EimsCron } from './eims/eims.cron';
  */
 @Module({
   imports: [DatabaseModule, NotificationsModule, TypeOrmModule.forFeature([Tenant])],
-  controllers: [InvoicesController, InvoicePaymentsController, InvoicingSettingsController, CustomerStoreCreditController, EimsController, EimsCertificatesController, EimsReportsController, EimsCodesController, EimsSystemsController, EimsBranchesController, CustomerMessagesController, PublicDocumentsController, VendorBillsController, BillPaymentsController, VendorPaymentsController, WithholdingCertificatesController],
+  controllers: [InvoicesController, InvoicePaymentsController, InvoicingSettingsController, CustomerStoreCreditController, EimsController, EimsCertificatesController, EimsReportsController, EimsExportsController, EimsCodesController, EimsSystemsController, EimsBranchesController, CustomerMessagesController, PublicDocumentsController, VendorBillsController, BillPaymentsController, VendorPaymentsController, WithholdingCertificatesController],
   providers: [
-    InvoicesService, VendorBillsService, VendorPaymentsService, WithholdingCertificatesService, TaxClient, EimsService, EimsCertificatesService, EimsReportsService, EimsCodesService, EimsSystemsService, EimsBranchesService, CustomerMessagesService, EimsCron,
+    InvoicesService, VendorBillsService, VendorPaymentsService, WithholdingCertificatesService, TaxClient, EimsService, EimsCertificatesService, EimsReportsService, EimsExportsService, EimsCodesService, EimsSystemsService, EimsBranchesService, CustomerMessagesService, EimsCron,
     { provide: EimsSecrets, useFactory: () => new EimsSecrets(process.env) },
     { provide: MorClient, useFactory: () => new MorClient() },
   ],

@@ -50,12 +50,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
 | 38. Manufacturing (MRP), Quality & Plant Maintenance | 53 | 36 | 17 | 68% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 81 | 57 | 24 | 70% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 81 | 58 | 23 | 72% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1653** | **1131** | **522** | **68%** |
+| **TOTAL** | **1653** | **1132** | **521** | **68%** |
 
 ---
 
@@ -1929,7 +1929,7 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [ ] **Tax Calculation Engine**:
   - [x] Shared calculator following the MoR order: line total → excise (pre-discount) → per-line discount → taxable and non-taxable totals → VAT 15% → turnover tax (TOT2/TOT10) → grand total, with the cross-check formula.
   - [x] B2G VAT withholding (real deduction) and 3% income withholding (display only, never deducted).
-  - [ ] Foreign-currency invoices with the exchange rate within MoR's allowed deviation.
+  - [~] Foreign-currency invoices with the exchange rate within MoR's allowed deviation. Done: before sending, the rate is compared with the rate recorded for the document's date (Accounting -> Currencies, the week before) and held back with both rates when it is further than the limit in Settings -> E-invoicing -> Connection (2% by default). Not yet: MoR's exact allowed deviation confirmed in the sandbox.
   - [x] MoR worked examples as unit tests; banker's rounding (half to even), which MoR requires (error 7012, confirmed by a live integration).
   - [ ] Line-tax spreading confirmed against the MoR sandbox (EIMS_REFERENCE.md §8 Q3).
 - [x] **Receipts & Withholding**:
@@ -1966,9 +1966,9 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Modules the platform admin adds or removes reach signed-in users without signing in again (web refreshes them on every session check; mobile on every start).
   - [x] MoR's signed QR (a PNG) is shown and printed as MoR drew it (invoice page, print, public link, POS receipt, withholding certificate, mobile and its PDF); the IRN's QR only when MoR sent no image.
   - [x] Customer Payments list in Accounting (Accounting -> Customers -> Payments, also in Sales; web + mobile): every receipt with its invoice and customer, amount received for the filters and this month, tabs Received / Not sent to MoR / Cancelled, search by number, invoice, customer, transaction or cheque number and RRN, filters by method, customer and dates; per receipt print, send to MoR and cancel (only while MoR has no receipt for it); register a payment without opening the invoice first (choose the customer, then the invoice).
-  - [ ] Export for MoR auditors and the legal retention period.
+  - [x] Export for MoR auditors and the legal retention period: Settings -> E-invoicing -> Exports downloads a ZIP for a period with the registered documents, every exchange with MoR, cancellations, counter chains and a SHA-256 manifest; registered documents and the exchange log are never deleted (database guards) and the retention period (10 years by default, at least 5) is in the settings and the manifest (web).
   - [x] E-invoice register (IRN, status, counter, system; filters, totals net of credit notes, CSV and Excel with `export_einvoice_reports`), daily summary and X/Z reports per source system in Ethiopian time (documents by type, VAT by tax code, receipts by method, first and last counter; X today, Z for a past day), web (Accounting -> E-invoice Register & X/Z, print) and mobile (`view_einvoice_reports`).
-  - [ ] Full taxpayer data export and migration (SaaS requirement 5.2.3).
+  - [~] Full taxpayer data export and migration (SaaS requirement 5.2.3). Done: every table as CSV in one ZIP with a manifest, secrets left out, only for someone who sees every company (web). Not yet: uploaded files in the export, and importing an export into a new account.
 - [ ] **Accreditation & Security Readiness**:
   - [ ] TLS everywhere (1.3 where MoR supports it), mutual TLS where required, AES-256 encryption at rest for TIN, invoice and payment data.
   - [ ] MFA for administrators, session timeouts and lockouts, RBAC for every e-invoicing action (rule 27).

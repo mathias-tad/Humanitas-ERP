@@ -90,6 +90,10 @@ export const EIMS_PERMISSIONS = {
   reports: 'view_einvoice_reports',
   /** Download the register (CSV/Excel). */
   exportReports: 'export_einvoice_reports',
+  /** The MoR auditor export: registered documents, the MoR exchange log, cancellations and counters. */
+  auditExport: 'export_einvoice_audit',
+  /** The taxpayer's full data export (every table, secrets left out). */
+  dataExport: 'export_taxpayer_data',
 } as const;
 
 /** Withholding tax certificates (B2B 3% income withholding; EIMS_REFERENCE.md §3). */
@@ -125,6 +129,8 @@ export const INVOICING_ADMIN_ONLY_PERMISSIONS: string[] = [
   INVOICING_SETTINGS_PERMISSIONS.edit,
   EIMS_PERMISSIONS.manage,
   EIMS_PERMISSIONS.cancel,
+  EIMS_PERMISSIONS.auditExport,
+  EIMS_PERMISSIONS.dataExport,
 ];
 
 /** Accountants and sales managers: everything except the admin-only list. */
