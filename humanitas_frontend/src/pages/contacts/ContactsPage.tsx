@@ -13,6 +13,7 @@ import { errorMessage } from '@/lib/errors';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
 import { LoadMore } from '@/components/platform/InfiniteList';
 import { PhoneActionSlot } from '@/components/platform/PhoneActionSlot';
+import { RecordActionSlot } from '@/components/platform/RecordActionSlot';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import '@/components/contacts/registerContactEntities';
 import { downloadContactsCsv, useContactCategories, useInfiniteContacts, type ContactFilters, type ContactRole, type ContactType } from '@/hooks/useContacts';
@@ -142,6 +143,7 @@ export default function ContactsPage({ role: fixedRole }: { role?: ContactRole }
                   <span className="inline-flex items-center gap-1">
                     <span>{c.phone ?? c.mobile ?? '—'}</span>
                     <PhoneActionSlot phone={c.phone ?? c.mobile} contactId={c.id} sourceModel="contact" sourceId={c.id} label={c.name} />
+                    <RecordActionSlot sourceModel="contact" sourceId={c.id} label={c.name} contactId={c.id} phone={c.phone ?? c.mobile} />
                   </span>
                 </TableCell>
                 <TableCell className="font-mono text-xs">{c.tin ?? '—'}</TableCell>

@@ -1,4 +1,5 @@
 import { errorMessage } from '@/lib/errors';
+import { RecordActionSlot } from '@/components/platform/RecordActionSlot';
 import { useState, useEffect, useMemo } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -905,7 +906,10 @@ export default function Recruitment() {
                 <div className="space-y-3">
                   <div className="flex justify-between items-start">
                     <div>
-                      <h4 className="font-bold text-base">{int.candidate_name}</h4>
+                      <div className="flex items-center gap-1.5">
+                        <h4 className="font-bold text-base">{int.candidate_name}</h4>
+                        <RecordActionSlot sourceModel="recruitment_interview" sourceId={int.id} label={`Interview: ${int.candidate_name}`} />
+                      </div>
                       <p className="text-xs text-muted-foreground">
                         {int.candidate_email}
                       </p>

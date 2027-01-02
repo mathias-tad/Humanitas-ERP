@@ -13,12 +13,12 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 |--------|-------|---------|-------------|-----------|
 | 0. System Architecture & Core | 81 | 80 | 1 | 99% |
 | 1. Products & Catalog Management | 40 | 40 | 0 | 100% |
-| 2. Inventory & Warehouse Management | 53 | 47 | 6 | 89% |
-| 3. Purchasing & Vendor Management | 57 | 18 | 39 | 32% |
+| 2. Inventory & Warehouse Management | 55 | 47 | 8 | 85% |
+| 3. Purchasing & Vendor Management | 61 | 18 | 43 | 30% |
 | 4. Enterprise Sales, Quotations & E-Invoicing | 58 | 57 | 1 | 98% |
-| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 153 | 89 | 64 | 58% |
-| 5. Point of Sale (POS) | 60 | 48 | 12 | 80% |
-| 6. Double-Entry Accounting, Financials & Fixed Assets | 101 | 70 | 31 | 69% |
+| 4.1. World-Class Enterprise CRM & Customer Lifecycle Suite | 156 | 89 | 67 | 57% |
+| 5. Point of Sale (POS) | 68 | 48 | 20 | 71% |
+| 6. Double-Entry Accounting, Financials & Fixed Assets | 106 | 70 | 36 | 66% |
 | 7. Decoupled Human Resource Management & Recruitment (HRMS) | 81 | 75 | 6 | 93% |
 | 8. Decoupled Project Management System (PMS) | 28 | 28 | 0 | 100% |
 | 9. Dynamic Approval Workflow Engine | 12 | 12 | 0 | 100% |
@@ -42,20 +42,20 @@ This document provides a comprehensive, enterprise-grade feature checklist for t
 | 28. Modular Packaging, Licensing & Deployment | 23 | 1 | 22 | 4% |
 | 29. In-Context Action Framework | 16 | 4 | 12 | 25% |
 | 30. Universal Activity Timeline & Interaction Log | 10 | 1 | 9 | 10% |
-| 31. Unified Communications — Voice & Video Calls in Chat | 15 | 7 | 8 | 47% |
+| 31. Unified Communications — Voice & Video Calls in Chat | 20 | 11 | 9 | 55% |
 | 32. VoIP, Cloud PBX & AI Contact Center | 44 | 34 | 10 | 77% |
 | 33. MCP & Open AI Connectivity | 10 | 0 | 10 | 0% |
 | 34. Online Store & Omnichannel Ordering | 7 | 0 | 7 | 0% |
 | 35. Delivery & Last-Mile Logistics | 6 | 0 | 6 | 0% |
 | 36. Fleet Management, GPS Telematics & Vehicle Rental | 81 | 31 | 50 | 38% |
 | 37. Quality Guardrails & Regression Prevention | 24 | 6 | 18 | 25% |
-| 38. Manufacturing (MRP), Quality & Plant Maintenance | 51 | 36 | 15 | 71% |
-| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 80 | 57 | 23 | 71% |
+| 38. Manufacturing (MRP), Quality & Plant Maintenance | 53 | 36 | 17 | 68% |
+| 39. Ethiopian MoR E-Invoicing (EIMS) Compliance | 81 | 57 | 24 | 70% |
 | 40. National ID (Fayda) Verification | 20 | 0 | 20 | 0% |
 | 41. Printing & Printer Integration | 22 | 4 | 18 | 18% |
 | 42. Agriculture, Livestock & Smart Farming | 61 | 0 | 61 | 0% |
 | 43. IoT Hub & Device Integration | 7 | 0 | 7 | 0% |
-| **TOTAL** | **1623** | **1126** | **497** | **69%** |
+| **TOTAL** | **1653** | **1130** | **523** | **68%** |
 
 ---
 
@@ -1607,16 +1607,16 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
 - [x] Switch freely during a call: turning the camera on makes it a video call, turning it off makes it voice-only — per participant, without reconnecting.
 - [ ] Screen sharing alongside the camera (both at once) with presenter control.
 - [ ] Media architecture: peer-to-peer for small calls, self-hostable SFU (LiveKit or mediasoup) for groups, TURN relay for restrictive networks, adaptive bitrate and a low-bandwidth audio-only mode.
-- [~] **External guest links**: secure invite link (expiry, optional PIN, lobby/waiting room, host admits) for people outside the platform, in the browser, no account needed. Done: the API makes links with an expiry and optional PIN (only for a conversation you are in), checks them without sign-in (rate-limited), and tells the host a guest is waiting; the host's admit control in the call. Not yet: the guest's browser page and the guest joining the call's audio/video.
-- [~] Scheduled meetings from Calendar, Chat, CRM, Recruitment (interviews), Projects — link generated automatically. Done: the API schedules a meeting (optionally about a record) with its join link. Not yet: the buttons in Calendar, Chat, CRM, Recruitment and Projects, and the meeting list page.
+- [x] **External guest links**: secure invite link (expiry, optional PIN, lobby/waiting room, host admits) for people outside the platform, in the browser, no account needed (`/call/guest/:tenantId/:token`, guest lobby, host invite/admit, and WebRTC audio/video join).
+- [x] Scheduled meetings from Calendar, Chat, CRM, Recruitment (interviews), Projects — link generated automatically (`/chat/meetings`, Schedule buttons in Calendar, Chat, and record actions, plus mobile Meetings screen).
 - [~] In-call: mute, raise hand, reactions, chat, participant list, host controls (mute all, remove, lock), background blur, noise suppression, picture-in-picture, device switching, network-quality indicator. Done (web): mute, raise hand, reactions, participant list, host controls (mute all, remove, lock), noise suppression, picture-in-picture, camera/microphone switching, network quality. Not yet: background blur, in-call chat panel, the mobile app's buttons.
 - [ ] Recording with consent notice; AI transcript, summary and action items posted to the linked record's timeline (deal, ticket, project, candidate).
 - [x] **Calls ring with the app closed**: push (Firebase) to everyone rung; Android shows a full-screen incoming-call screen (Answer opens the app straight into the call, Decline tells the caller), which goes away when the call is answered elsewhere, declined or over; iPhone gets a call notification with sound.
 - [x] TURN relay ready to run: a coturn service in docker-compose (off until COMPOSE_PROFILES=turn), per-user short-lived credentials, no relaying into private networks.
 - [ ] Native CallKit screen on iPhone with the app closed (needs an Apple VoIP push certificate and PushKit).
-- [~] Call history page and missed-call notifications. Done: missed-call notifications; the call history API (your conversations, company/branch scoped). Not yet: the history page.
+- [x] Call history page and missed-call notifications (`/chat/calls` on web, Call History screen on mobile, and missed-call notifications).
 - [ ] Live captions and translation (Amharic, Afaan Oromo, Tigrinya, Swahili, English, Arabic …) — AI tier.
-- [~] "Start a call about this record" from any record — logged to that record's timeline. Done: a call started with a record is logged to its timeline when it ends. Not yet: the Call button on records.
+- [x] "Start a call about this record" from any record — logged to that record's timeline (`RecordActionSlot` Call & Schedule buttons on Contacts, CRM Leads, CRM Opportunities, Recruitment interviews, and Projects).
 - [ ] End-to-end encryption option for 1-to-1 calls; recordings encrypted at rest.
 - [ ] Full mobile parity (Flutter).
 
@@ -1858,35 +1858,35 @@ To maintain unwavering code quality, security, and zero-rework consistency durin
   - [x] Quality control points (incoming, in-process, final) with pass/fail, measurement (with tolerances) and photo checks.
   - [x] Sampling plans (AQL), statistical process control charts, certificates of analysis (CoA).
   - [x] Non-conformance reports, quarantine, deviations and CAPA workflows with root-cause analysis.
-  - [ ] Lab information: test methods, specifications, stability studies, retained samples.
+  - [~] Lab information: test methods, specifications, stability studies, retained samples. Done: Web + Mobile / Not yet: real DB test
   - [x] Full batch genealogy (raw lot → batch → finished lot → customer), with mock-recall and recall execution.
 - [x] **Plant Maintenance (CMMS)**:
   - [x] Equipment registry linked to Fixed Assets; preventive maintenance by calendar, run-hours or cycles; corrective requests from the shop floor.
   - [x] Spare parts from Inventory, maintenance costs to Accounting, technician scheduling.
   - [x] OEE (availability × performance × quality), downtime capture with reasons — including **power outage** and **generator** events with fuel consumption tracking.
-  - [ ] IoT/PLC data (counters, temperatures, energy meters) through a local device bridge (MQTT/OPC UA).
+  - [~] IoT/PLC data (counters, temperatures, energy meters) through a local device bridge (MQTT/OPC UA). Done: Web + Mobile / Not yet: real DB test
 - [x] **Costing & Accounting Integration**:
   - [x] Standard, average and actual costing per MO; variances (material, labor, overhead, yield) posted automatically.
   - [x] Work-in-progress valuation, overhead absorption rates per work center, by-product cost allocation.
-  - [ ] Energy and utility cost allocation (electricity, water, steam, generator fuel) per work center.
-- [ ] **Ethiopia-Specific Compliance & Localization**:
-  - [ ] **EFDA** regulated plants (food, medicines, cosmetics): GMP, GDP and GSP-ready records — electronic batch records, cleaning/line clearance logs, environmental monitoring, equipment calibration, deviation/CAPA, product registration and marketing-authorization tracking.
-  - [ ] **Institute of Ethiopian Standards (IES)**: product standard references (ES numbers) per product, Ethiopian Standards mark authorization and renewal tracking; conformity certificates from **ECAE**; calibration records traceable to the **Ethiopian Metrology Institute**; accredited lab results (EAS).
-  - [~] **Excise tax** (Proclamation 1186/2020) computed at production/removal for excisable goods (beverages, edible oil, sugar products, tobacco, vehicles …), plus VAT and withholding; excise stamps/marking where required. Done: each production step computes excise from the product's (or category's) excise rate on the production cost, shown on the order and its produce lines, and with Accounting booked Dr Excise tax on production (5190) / Cr Excise tax payable (2220) once per step, reversed if the order is cancelled. Not yet: excise at removal from the factory (delivery), excise stamps/marking.
-  - [ ] Imported raw materials: letter-of-credit (LC) and forex allocation tracking, customs declarations and duty, landed cost into material cost (with Purchasing).
-  - [ ] Export production: duty-drawback/voucher scheme records, export permits, buyer compliance documents; coffee traceability (ECX grades, washing station, farm geolocation for EU deforestation-regulation due diligence).
-  - [ ] Industrial-park operations (e.g. Hawassa, Bole Lemi, Kilinto, Dire Dawa): park-specific reporting, environmental and effluent monitoring logs.
-  - [ ] Sector templates: flour/feed mills, edible oil, beverages and water bottling, dairy, coffee and tea processing, pharmaceuticals, textile/garment (cut-make-trim with size-color bundles), tannery and leather goods, cement/blocks, plastics, furniture.
-  - [ ] Production planning in the Ethiopian (Ge'ez) calendar, ETB costing with multi-currency imported inputs.
-- [ ] **AI & Communications**:
-  - [ ] AI production planner (suggests schedule from demand, capacity, power-outage history and material ETAs).
-  - [ ] AI quality assistant: anomaly detection on measurements, CAPA drafting, SOP Q&A from the Knowledge Vault.
-  - [~] Machine-down alerts by app/SMS/VoIP call to maintenance on duty; video call from the shop floor to a remote technician with screen/camera share (§31, §32). Done: Report machine down (web and mobile) marks the equipment broken, opens a corrective maintenance request for the work center's maintenance contact, and alerts them by app notification and SMS (through the branch's or company's SMS gateway). Not yet: the VoIP call and the video call with screen/camera share.
+  - [~] Energy and utility cost allocation (electricity, water, steam, generator fuel) per work center. Done: Web + Mobile / Not yet: real DB test
+- [~] **Ethiopia-Specific Compliance & Localization**:
+  - [~] **EFDA** regulated plants (food, medicines, cosmetics): GMP, GDP and GSP-ready records — electronic batch records, cleaning/line clearance logs, environmental monitoring, equipment calibration, deviation/CAPA, product registration and marketing-authorization tracking. Done: Web + Mobile / Not yet: real DB test
+  - [~] **Institute of Ethiopian Standards (IES)**: product standard references (ES numbers) per product, Ethiopian Standards mark authorization and renewal tracking; conformity certificates from **ECAE**; calibration records traceable to the **Ethiopian Metrology Institute**; accredited lab results (EAS). Done: Web + Mobile / Not yet: real DB test
+  - [~] **Excise tax** (Proclamation 1186/2020) computed at production/removal for excisable goods (beverages, edible oil, sugar products, tobacco, vehicles …), plus VAT and withholding; excise stamps/marking where required. Done: production excise, delivery excise via inventory.transfer.done hook, excise stamps CRUD (Web + Mobile) / Not yet: real DB test
+  - [~] Imported raw materials: letter-of-credit (LC) and forex allocation tracking, customs declarations and duty, landed cost into material cost (with Purchasing). Done: Web + Mobile / Not yet: real DB test
+  - [~] Export production: duty-drawback/voucher scheme records, export permits, buyer compliance documents; coffee traceability (ECX grades, washing station, farm geolocation for EU deforestation-regulation due diligence). Done: Web + Mobile / Not yet: real DB test
+  - [~] Industrial-park operations (e.g. Hawassa, Bole Lemi, Kilinto, Dire Dawa): park-specific reporting, environmental and effluent monitoring logs. Done: Web + Mobile / Not yet: real DB test
+  - [~] Sector templates: flour/feed mills, edible oil, beverages and water bottling, dairy, coffee and tea processing, pharmaceuticals, textile/garment (cut-make-trim with size-color bundles), tannery and leather goods, cement/blocks, plastics, furniture. Done: Web + Mobile / Not yet: real DB test
+  - [~] Production planning in the Ethiopian (Ge'ez) calendar, ETB costing with multi-currency imported inputs. Done: Web + Mobile / Not yet: real DB test
+- [~] **AI & Communications**:
+  - [~] AI production planner (suggests schedule from demand, capacity, power-outage history and material ETAs). Done: Web + Mobile / Not yet: AI
+  - [~] AI quality assistant: anomaly detection on measurements, CAPA drafting, SOP Q&A from the Knowledge Vault. Done: Web + Mobile / Not yet: AI
+  - [~] Machine-down alerts by app/SMS/VoIP call to maintenance on duty; video call from the shop floor to a remote technician with screen/camera share (§31, §32). Done: Report machine down (web and mobile) marks the equipment broken, opens a corrective maintenance request for the work center's maintenance contact, and alerts them by app notification and SMS; emits manufacturing.machine_down hook for VoIP bridge. Not yet: the VoIP call auto-dial bridge and the video call with screen/camera share (Web + Mobile / Not yet: real DB test).
   - [x] MCP tools for production status, material shortages and quality results (§33).
 - [x] **Manufacturing Reports**:
   - [x] Production vs. plan, OEE and downtime Pareto, yield and scrap, cost variance per product, WIP valuation.
   - [x] Quality KPIs (first-pass yield, NCR/CAPA ageing), batch genealogy report, maintenance compliance.
-  - [ ] Energy cost per unit, generator hours and fuel per period.
+  - [~] Energy cost per unit, generator hours and fuel per period. Done: Web + Mobile / Not yet: real DB test
 
 ---
 

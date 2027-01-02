@@ -20,6 +20,16 @@ import { QualityAdvancedController } from './quality-advanced.controller';
 import { MaintenanceController } from './maintenance.controller';
 import { PlmController } from './plm.controller';
 import { EthiopiaController } from './ethiopia.controller';
+import { LabController } from './lab.controller';
+import { IotController } from './iot.controller';
+import { EnergyController } from './energy.controller';
+import { ComplianceController } from './compliance.controller';
+import { StandardsController } from './standards.controller';
+import { TradeController } from './trade.controller';
+import { ParksController } from './parks.controller';
+import { AiManufacturingController } from './ai-manufacturing.controller';
+import { ExciseStampsController } from './excise-stamps.controller';
+import { SectorTemplatesController } from './sector-templates.controller';
 import { WorkCentersService } from './work-centers.service';
 import { BomsService } from './boms.service';
 import { OrdersService } from './orders.service';
@@ -37,6 +47,16 @@ import { MaintenanceService } from './maintenance.service';
 import { PlmService } from './plm.service';
 import { EthiopiaManufacturingService } from './ethiopia.service';
 import { ExciseService } from './excise.service';
+import { LabService } from './lab.service';
+import { IotService } from './iot.service';
+import { EnergyService } from './energy.service';
+import { ComplianceService } from './compliance.service';
+import { StandardsService } from './standards.service';
+import { TradeService } from './trade.service';
+import { ParksService } from './parks.service';
+import { AiManufacturingService } from './ai-manufacturing.service';
+import { ExciseStampsService } from './excise-stamps.service';
+import { SectorTemplatesService } from './sector-templates.service';
 import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import { registerManufacturingHooks } from './manufacturing.hooks';
 
@@ -53,16 +73,22 @@ import { registerManufacturingHooks } from './manufacturing.hooks';
     QualityController, MrpScrapController, MrpUnbuildController,
     MrpSettingsController, MrpReportsController, PlanningController, SchedulingController, LabourController,
     SubcontractingController, QualityAdvancedController, MaintenanceController, PlmController, EthiopiaController,
+    LabController, IotController, EnergyController, ComplianceController, StandardsController, TradeController, ParksController, AiManufacturingController,
+    ExciseStampsController, SectorTemplatesController,
   ],
   providers: [
     WorkCentersService, BomsService, OrdersService, WorkOrdersService,
     QualityService, ScrapService, MrpSettingsService, MrpReportsService,
     PlanningService, SchedulingService, LabourService, SubcontractingService, QualityAdvancedService, MaintenanceService, PlmService, EthiopiaManufacturingService, ExciseService,
+    LabService, IotService, EnergyService, ComplianceService, StandardsService, TradeService, ParksService, AiManufacturingService,
+    ExciseStampsService, SectorTemplatesService,
   ],
-  exports: [OrdersService, BomsService, WorkCentersService, PlanningService, SchedulingService, LabourService, SubcontractingService, QualityAdvancedService, MaintenanceService, PlmService, EthiopiaManufacturingService],
+  exports: [OrdersService, BomsService, WorkCentersService, PlanningService, SchedulingService, LabourService, SubcontractingService, QualityAdvancedService, MaintenanceService, PlmService, EthiopiaManufacturingService, ExciseService, LabService, IotService, EnergyService, ComplianceService, StandardsService, TradeService, ParksService, AiManufacturingService],
 })
 export class ManufacturingModule implements OnModuleInit {
-  constructor(private readonly hooks: ModuleHooksService) {}
+  constructor(
+    private readonly hooks: ModuleHooksService,
+  ) {}
 
   onModuleInit(): void {
     registerManufacturingHooks(this.hooks);

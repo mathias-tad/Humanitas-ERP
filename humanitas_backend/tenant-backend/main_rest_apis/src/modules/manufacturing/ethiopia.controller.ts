@@ -38,7 +38,9 @@ import { catalogContext } from '../../common/records/record-context';
 @UseGuards(JwtAuthGuard, ModuleSubscriptionGuard, PermissionsGuard)
 @RequireModule('manufacturing')
 export class EthiopiaController {
-  constructor(private readonly eth: EthiopiaManufacturingService) {}
+  constructor(
+    private readonly eth: EthiopiaManufacturingService,
+  ) {}
 
   // ── Production Certificates ──────────────────────────────────────────
 

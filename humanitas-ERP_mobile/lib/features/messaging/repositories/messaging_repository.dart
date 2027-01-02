@@ -216,4 +216,53 @@ class MessagingRepository {
     final res = await _apiClient.dio.patch(ApiConstants.messagingSettings, data: updates);
     return Map<String, dynamic>.from(res.data as Map);
   }
+
+  // ── Calls History & Meetings (§31) ─────────────────────────────
+
+  Future<Map<String, dynamic>> getCallHistory({
+    int page = 1,
+    int limit = 25,
+    String? kind,
+    String? endReason,
+  }) async {
+    final res = await _apiClient.dio.get(
+      '/messaging/calls/history',
+      queryParameters: {
+        'page': page,
+        'limit': limit,
+        if (kind != null && kind.isNotEmpty) 'kind': kind,
+        if (endReason != null && endReason.isNotEmpty) 'end_reason': endReason,
+      },
+    );
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> listMeetings() async {
+    final res = await _apiClient.dio.get('/messaging/calls/meetings');
+    final data = res.data;
+    if (data is List) return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    return [];
+  }
+
+  Future<Map<String, dynamic>> createMeeting({
+    required String title,
+    required String scheduledFor,
+    int durationMinutes = 30,
+    String? conversationId,
+    String? sourceModel,
+    String? sourceId,
+  }) async {
+    final res = await _apiClient.dio.post(
+      '/messaging/calls/meetings',
+      data: {
+        'title': title,
+        'scheduled_for': scheduledFor,
+        'duration_minutes': durationMinutes,
+        'conversation_id': ?conversationId,
+        'source_model': ?sourceModel,
+        'source_id': ?sourceId,
+      },
+    );
+    return Map<String, dynamic>.from(res.data as Map);
+  }
 }

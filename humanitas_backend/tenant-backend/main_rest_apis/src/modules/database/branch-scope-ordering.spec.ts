@@ -109,6 +109,8 @@ const SCOPE_MIGRATIONS = [
   // Humanitas-ERP only (POS: payment gateway transactions).
   '20270117000301_pos_gateway_scope.sql',
   '20270117000101_purchasing_round3_scope.sql',
+  // Humanitas-ERP only (Manufacturing §38: company/branch scope for MRP tables).
+  '20270103000961_mrp_s38_completion_scope.sql',
 ];
 
 /** The hierarchy itself, the migration log and the access table that defines branch access. */

@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
+import { ModuleHooksService } from '../../common/modules/module-hooks.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SmsService, type SendSmsInput } from '../notifications/sms/sms.service';
 import {
@@ -32,6 +33,7 @@ export class MaintenanceService {
 
   constructor(
     private readonly db: DatabaseService,
+    private readonly hooks: ModuleHooksService,
     private readonly notifications: NotificationsService,
     private readonly sms: SmsService,
   ) {}
@@ -546,6 +548,19 @@ export class MaintenanceService {
         }
       }
     }
+
+    await this.hooks.notify('manufacturing.machine_down', {
+      tenantId: ctx.tenantId,
+      equipmentId,
+      equipmentName: String(equip.name ?? ''),
+      workCenterName: (equip.work_center_name as string | null) ?? null,
+      eventId: event.id as string,
+      description: dto.description,
+      contactId,
+      contactPhone: (contactId ? ((await conn.query(`SELECT phone FROM users WHERE id = $1`, [contactId]))[0]?.phone as string | null) : null),
+      companyId, branchId,
+      reportedBy: userId,
+    });
 
     this.logger.log(`Machine down reported: ${equip.name} (MR ${mrName})`);
     return { equipment: equip, maintenance_request: maintenanceReq, event };

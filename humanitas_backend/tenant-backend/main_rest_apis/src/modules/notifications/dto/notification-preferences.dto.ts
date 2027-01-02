@@ -88,6 +88,12 @@ export const NOTIFICATION_CATEGORY_PERMISSION_MAP: Record<string, string | null>
   // Manufacturing (registered via MODULE_NOTIFICATION_CATEGORIES, repeated for the static map)
   manufacturing_machine_down: 'view_equipment',
   manufacturing_excise_posted: 'view_manufacturing_orders',
+  manufacturing_iot_alert: 'view_iot_alerts',
+  manufacturing_calibration_due: 'view_calibration_records',
+  manufacturing_env_out_of_limits: 'view_environmental_monitoring',
+  manufacturing_registration_expiring: 'view_product_registrations',
+  manufacturing_effluent_non_compliant: 'view_effluent_logs',
+  manufacturing_ai_run_completed: 'view_ai_planning',
 
   // Admin level
   payroll_run_completed:   'run_payroll',
@@ -175,6 +181,12 @@ export const NOTIFICATION_CATEGORY_MODULE_MAP: Record<string, string> = {
   // Manufacturing
   manufacturing_machine_down: 'manufacturing',
   manufacturing_excise_posted: 'manufacturing',
+  manufacturing_iot_alert: 'manufacturing',
+  manufacturing_calibration_due: 'manufacturing',
+  manufacturing_env_out_of_limits: 'manufacturing',
+  manufacturing_registration_expiring: 'manufacturing',
+  manufacturing_effluent_non_compliant: 'manufacturing',
+  manufacturing_ai_run_completed: 'manufacturing',
 };
 
 export class UpdateNotificationPreferenceDto {

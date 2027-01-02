@@ -14,6 +14,7 @@ import { errorMessage } from '@/lib/errors';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
 import { LoadMore } from '@/components/platform/InfiniteList';
 import { PhoneActionSlot } from '@/components/platform/PhoneActionSlot';
+import { RecordActionSlot } from '@/components/platform/RecordActionSlot';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import '@/components/crm/registerCrmEntities';
 import { CrmImportDialog } from '@/components/crm/CrmImportDialog';
@@ -122,6 +123,7 @@ export default function LeadsPage() {
                     <div className="text-xs text-muted-foreground inline-flex items-center gap-1">
                       <span>{l.phone ?? l.mobile ?? l.email ?? ''}</span>
                       <PhoneActionSlot phone={l.phone ?? l.mobile} sourceModel="crm_lead" sourceId={l.id} label={l.title} />
+                      <RecordActionSlot sourceModel="crm_lead" sourceId={l.id} label={l.title} phone={l.phone ?? l.mobile} />
                     </div>
                   </TableCell>
                   <TableCell><Badge variant={STATUS_VARIANT[l.status]}>{LEAD_STATUS_LABEL[l.status]}</Badge></TableCell>

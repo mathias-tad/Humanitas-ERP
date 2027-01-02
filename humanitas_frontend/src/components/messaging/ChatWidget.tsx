@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useMessaging } from "../../context/MessagingContext";
 import { useAuth, getAuthHeaders } from "../../context/AuthContext";
 import {
     MessageCircle, X, Minimize2, Maximize2, Search, ArrowLeft,
-    Users, Megaphone, MessageSquare, Info, Shield
+    Users, Megaphone, MessageSquare, Info, Shield, CalendarClock, History, Link2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,8 @@ import { ChatAccessInterstitialModal, type ChatAccessCheckResult } from "./ChatA
 import { ChatAccessRequestsModal } from "./ChatAccessRequestsModal";
 import type { Conversation } from "../../types/messaging";
 import { CallButtons } from "./CallOverlay";
+import { ScheduleMeetingDialog } from "./ScheduleMeetingDialog";
+import { GuestInviteDialog } from "./GuestInviteDialog";
 
 interface BasicUser {
     id: string;
@@ -43,10 +46,13 @@ export function ChatWidget() {
         emitTyping
     } = useMessaging();
     const { user } = useAuth();
+    const navigate = useNavigate();
 
     const [isOpen, setIsOpen] = useState(false);
     const [isExpanded, setIsExpanded] = useState(false); // Side-by-side expanded mode
     const [viewMode, setViewMode] = useState<InternalViewMode>('chat');
+    const [scheduleOpen, setScheduleOpen] = useState(false);
+    const [guestInviteOpen, setGuestInviteOpen] = useState(false);
 
     const [searchQuery, setSearchQuery] = useState("");
     const [searchResults, setSearchResults] = useState<BasicUser[]>([]);
@@ -302,6 +308,50 @@ export function ChatWidget() {
 
                                 <div className="flex items-center gap-1">
                                     {activeConversation && <CallButtons conversationId={activeConversation.id} type={activeConversation.type} />}
+                                    {activeConversation && activeConversation.type !== 'channel' && activeConversation.type !== 'broadcast' && (
+                                        <>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                                onClick={() => setScheduleOpen(true)}
+                                                aria-label="Schedule meeting"
+                                                title="Schedule meeting"
+                                            >
+                                                <CalendarClock className="w-4 h-4" />
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                                onClick={() => setGuestInviteOpen(true)}
+                                                aria-label="Invite guest"
+                                                title="Create external guest link"
+                                            >
+                                                <Link2 className="w-4 h-4" />
+                                            </Button>
+                                        </>
+                                    )}
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                        onClick={() => { setIsOpen(false); navigate('/chat/calls'); }}
+                                        aria-label="Call history"
+                                        title="Call history"
+                                    >
+                                        <History className="w-4 h-4" />
+                                    </Button>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                        onClick={() => { setIsOpen(false); navigate('/chat/meetings'); }}
+                                        aria-label="Scheduled meetings"
+                                        title="Scheduled meetings"
+                                    >
+                                        <CalendarClock className="w-4 h-4" />
+                                    </Button>
                                     <Button
                                         variant="ghost"
                                         size="icon"
@@ -367,6 +417,50 @@ export function ChatWidget() {
 
                                 <div className="flex items-center gap-1">
                                     {activeConversation && <CallButtons conversationId={activeConversation.id} type={activeConversation.type} />}
+                                    {activeConversation && activeConversation.type !== 'channel' && activeConversation.type !== 'broadcast' && (
+                                        <>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                                onClick={() => setScheduleOpen(true)}
+                                                aria-label="Schedule meeting"
+                                                title="Schedule meeting"
+                                            >
+                                                <CalendarClock className="w-4 h-4" />
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                                onClick={() => setGuestInviteOpen(true)}
+                                                aria-label="Invite guest"
+                                                title="Create external guest link"
+                                            >
+                                                <Link2 className="w-4 h-4" />
+                                            </Button>
+                                        </>
+                                    )}
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                        onClick={() => { setIsOpen(false); navigate('/chat/calls'); }}
+                                        aria-label="Call history"
+                                        title="Call history"
+                                    >
+                                        <History className="w-4 h-4" />
+                                    </Button>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                        onClick={() => { setIsOpen(false); navigate('/chat/meetings'); }}
+                                        aria-label="Scheduled meetings"
+                                        title="Scheduled meetings"
+                                    >
+                                        <CalendarClock className="w-4 h-4" />
+                                    </Button>
                                     <Button
                                         variant="ghost"
                                         size="icon"
@@ -578,6 +672,19 @@ export function ChatWidget() {
                 onRequestsUpdated={() => {
                     loadPendingCount();
                 }}
+            />
+
+            <ScheduleMeetingDialog
+                open={scheduleOpen}
+                onOpenChange={setScheduleOpen}
+                conversationId={activeConversation?.id ?? null}
+                defaultTitle={activeConversation?.name ? `Meeting: ${activeConversation.name}` : ''}
+            />
+
+            <GuestInviteDialog
+                open={guestInviteOpen}
+                onOpenChange={setGuestInviteOpen}
+                conversationId={activeConversation?.id ?? null}
             />
         </div>
     );

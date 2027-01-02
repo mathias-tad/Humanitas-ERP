@@ -27,6 +27,8 @@ export interface SlotProps {
   'invoicing.journal_entry': { sourceModel: string; sourceId: string; compact?: boolean };
   /** Click-to-call / telephony action button next to a phone number (VoIP plugs into Contacts/CRM/Sales/Invoicing). */
   'phone.actions': { phone: string; contactId?: string | null; sourceModel?: string; sourceId?: string; label?: string };
+  /** Record-level call & meeting actions ("Start a call about this record", "Schedule meeting"). */
+  'record.actions': { sourceModel: string; sourceId: string; label?: string; phone?: string | null; contactId?: string | null };
 }
 
 export interface SlotEntry<S extends keyof SlotProps> {

@@ -250,6 +250,9 @@ const OcrScansPage = lazy(() => import("./pages/accounting/OcrScansPage"));
 const SubLedgerBridgesPage = lazy(() => import("./pages/accounting/SubLedgerBridgesPage"));
 const PublicDocumentPage = lazy(() => import("./pages/public/PublicDocumentPage"));
 const PublicWebFormPage = lazy(() => import("./pages/public/PublicWebFormPage"));
+const GuestCallPage = lazy(() => import("./pages/public/GuestCallPage"));
+const CallHistoryPage = lazy(() => import("./pages/messaging/CallHistoryPage"));
+const MeetingsPage = lazy(() => import("./pages/messaging/MeetingsPage"));
 const SmsSettingsPage = lazy(() => import("./pages/settings/SmsSettingsPage"));
 const CustomerMessagesPage = lazy(() => import("./pages/settings/CustomerMessagesPage"));
 const VendorBillPage = lazy(() => import("./pages/invoicing/VendorBillPage"));
@@ -331,6 +334,16 @@ const ProcessRecipesPage = lazy(() => import("./pages/manufacturing/ProcessRecip
 const ProductionCertificatesPage = lazy(() => import("./pages/manufacturing/ProductionCertificatesPage"));
 const LabelTemplatesPage = lazy(() => import("./pages/manufacturing/LabelTemplatesPage"));
 const LocalUnitsPage = lazy(() => import("./pages/manufacturing/LocalUnitsPage"));
+const LabTestMethodsPage = lazy(() => import("./pages/manufacturing/LabTestMethodsPage"));
+const IotDevicesPage = lazy(() => import("./pages/manufacturing/IotDevicesPage"));
+const EnergyPage = lazy(() => import("./pages/manufacturing/EnergyPage"));
+const CompliancePage = lazy(() => import("./pages/manufacturing/CompliancePage"));
+const StandardsPage = lazy(() => import("./pages/manufacturing/StandardsPage"));
+const TradePage = lazy(() => import("./pages/manufacturing/TradePage"));
+const IndustrialParksPage = lazy(() => import("./pages/manufacturing/IndustrialParksPage"));
+const AiManufacturingPage = lazy(() => import("./pages/manufacturing/AiManufacturingPage"));
+const ExciseStampsPage = lazy(() => import("./pages/manufacturing/ExciseStampsPage"));
+const SectorTemplatesPage = lazy(() => import("./pages/manufacturing/SectorTemplatesPage"));
 
 // Shown only while a page's code is loading for the first time.
 function PageLoader() {
@@ -361,6 +374,8 @@ function AppRoutes() {
       <Route path="/form/:tenantSlug/:token" element={<Suspense fallback={<div />}><PublicWebFormPage /></Suspense>} />
       {/* Customer portal: public quote view and acceptance with digital signature. */}
       <Route path="/portal/:tenantSlug/quote/:token" element={<Suspense fallback={<div />}><CustomerPortalPage /></Suspense>} />
+      {/* External guest call lobby and WebRTC audio/video join (no account needed). */}
+      <Route path="/call/guest/:tenantId/:token" element={<Suspense fallback={<div />}><GuestCallPage /></Suspense>} />
 
       {/* POS terminal: full screen, outside the ERP layout (no top bar, menus or dock). */}
       <Route path="/pos" element={<ProtectedRoute><ModuleProvider><PermissionRoute module="pos" permission="create_pos_orders"><POSTerminal /></PermissionRoute></ModuleProvider></ProtectedRoute>} />
@@ -491,6 +506,8 @@ function AppRoutes() {
           </PermissionRoute>
         } />
         <Route path="/calendar" element={<UnifiedCalendar />} />
+        <Route path="/chat/calls" element={<PermissionRoute module="messaging" permission="use_messaging"><CallHistoryPage /></PermissionRoute>} />
+        <Route path="/chat/meetings" element={<PermissionRoute module="messaging" permission="use_messaging"><MeetingsPage /></PermissionRoute>} />
         <Route path="/attendance/calendar" element={<Calendar />} />
         <Route path="/hr/scheduling" element={
           <PermissionRoute module="hrms" permissions={["manage_roster", "view_roster", "view_shifts", "manage_shifts", "manage_schedules", "view_wfm_opportunities"]}>
@@ -991,6 +1008,16 @@ function AppRoutes() {
         <Route path="/manufacturing/certificates" element={<PermissionRoute module="manufacturing" permission="view_production_certificates"><ProductionCertificatesPage /></PermissionRoute>} />
         <Route path="/manufacturing/label-templates" element={<PermissionRoute module="manufacturing" permission="view_label_templates"><LabelTemplatesPage /></PermissionRoute>} />
         <Route path="/manufacturing/local-units" element={<PermissionRoute module="manufacturing" permission="view_local_units"><LocalUnitsPage /></PermissionRoute>} />
+        <Route path="/manufacturing/lab" element={<PermissionRoute module="manufacturing" permission="view_lab_test_methods"><LabTestMethodsPage /></PermissionRoute>} />
+        <Route path="/manufacturing/iot" element={<PermissionRoute module="manufacturing" permission="view_iot_devices"><IotDevicesPage /></PermissionRoute>} />
+        <Route path="/manufacturing/energy" element={<PermissionRoute module="manufacturing" permission="view_energy_meters"><EnergyPage /></PermissionRoute>} />
+        <Route path="/manufacturing/compliance" element={<PermissionRoute module="manufacturing" permission="view_batch_records"><CompliancePage /></PermissionRoute>} />
+        <Route path="/manufacturing/standards" element={<PermissionRoute module="manufacturing" permission="view_product_standards"><StandardsPage /></PermissionRoute>} />
+        <Route path="/manufacturing/trade" element={<PermissionRoute module="manufacturing" permission="view_lc_allocations"><TradePage /></PermissionRoute>} />
+        <Route path="/manufacturing/parks" element={<PermissionRoute module="manufacturing" permission="view_park_registrations"><IndustrialParksPage /></PermissionRoute>} />
+        <Route path="/manufacturing/ai" element={<PermissionRoute module="manufacturing" permission="view_ai_planning"><AiManufacturingPage /></PermissionRoute>} />
+        <Route path="/manufacturing/excise-stamps" element={<PermissionRoute module="manufacturing" permission="view_excise_stamps"><ExciseStampsPage /></PermissionRoute>} />
+        <Route path="/manufacturing/sector-templates" element={<PermissionRoute module="manufacturing" permission="view_sector_templates"><SectorTemplatesPage /></PermissionRoute>} />
         <Route path="/manufacturing/*" element={<ComingSoonModulePage moduleKey="manufacturing" />} />
 
         <Route path="/pos/sessions" element={<PermissionRoute module="pos" permission="view_pos_sessions"><POSSessionsPage /></PermissionRoute>} />

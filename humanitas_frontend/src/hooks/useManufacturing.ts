@@ -624,6 +624,47 @@ export const manufacturingKeys = {
   preventiveSchedules: (f?: Record<string, unknown>) => ['manufacturing', 'preventive-schedules', ...scopeKey(), f] as const,
   dueSchedules: () => ['manufacturing', 'due-schedules', ...scopeKey()] as const,
   oeeSnapshots: (f?: Record<string, unknown>) => ['manufacturing', 'oee-snapshots', ...scopeKey(), f] as const,
+  labTestMethods: (f?: Record<string, unknown>) => ['manufacturing', 'lab-test-methods', ...scopeKey(), f] as const,
+  labSpecifications: (f?: Record<string, unknown>) => ['manufacturing', 'lab-specifications', ...scopeKey(), f] as const,
+  stabilityStudies: (f?: Record<string, unknown>) => ['manufacturing', 'stability-studies', ...scopeKey(), f] as const,
+  retainedSamples: (f?: Record<string, unknown>) => ['manufacturing', 'retained-samples', ...scopeKey(), f] as const,
+  iotDevices: (f?: Record<string, unknown>) => ['manufacturing', 'iot-devices', ...scopeKey(), f] as const,
+  iotReadings: (deviceId: string, f?: Record<string, unknown>) => ['manufacturing', 'iot-readings', ...scopeKey(), deviceId, f] as const,
+  iotAlerts: (f?: Record<string, unknown>) => ['manufacturing', 'iot-alerts', ...scopeKey(), f] as const,
+  iotAlertRules: (f?: Record<string, unknown>) => ['manufacturing', 'iot-alert-rules', ...scopeKey(), f] as const,
+  energyMeters: (f?: Record<string, unknown>) => ['manufacturing', 'energy-meters', ...scopeKey(), f] as const,
+  energyReadings: (meterId: string, f?: Record<string, unknown>) => ['manufacturing', 'energy-readings', ...scopeKey(), meterId, f] as const,
+  energyAllocations: (f?: Record<string, unknown>) => ['manufacturing', 'energy-allocations', ...scopeKey(), f] as const,
+  generatorLogs: (f?: Record<string, unknown>) => ['manufacturing', 'generator-logs', ...scopeKey(), f] as const,
+  energyCostPerUnit: (f?: Record<string, unknown>) => ['manufacturing', 'energy-cost-per-unit', ...scopeKey(), f] as const,
+  energySummary: (f?: Record<string, unknown>) => ['manufacturing', 'energy-summary', ...scopeKey(), f] as const,
+  batchRecords: (f?: Record<string, unknown>) => ['manufacturing', 'batch-records', ...scopeKey(), f] as const,
+  cleaningLogs: (f?: Record<string, unknown>) => ['manufacturing', 'cleaning-logs', ...scopeKey(), f] as const,
+  environmentalMonitoring: (f?: Record<string, unknown>) => ['manufacturing', 'environmental-monitoring', ...scopeKey(), f] as const,
+  calibrationRecords: (f?: Record<string, unknown>) => ['manufacturing', 'calibration-records', ...scopeKey(), f] as const,
+  productRegistrations: (f?: Record<string, unknown>) => ['manufacturing', 'product-registrations', ...scopeKey(), f] as const,
+  deviationLogs: (f?: Record<string, unknown>) => ['manufacturing', 'deviation-logs', ...scopeKey(), f] as const,
+  productStandards: (f?: Record<string, unknown>) => ['manufacturing', 'product-standards', ...scopeKey(), f] as const,
+  esMarkAuthorizations: (f?: Record<string, unknown>) => ['manufacturing', 'es-mark-authorizations', ...scopeKey(), f] as const,
+  conformityCertificates: (f?: Record<string, unknown>) => ['manufacturing', 'conformity-certificates', ...scopeKey(), f] as const,
+  metrologyRecords: (f?: Record<string, unknown>) => ['manufacturing', 'metrology-records', ...scopeKey(), f] as const,
+  accreditedLabResults: (f?: Record<string, unknown>) => ['manufacturing', 'accredited-lab-results', ...scopeKey(), f] as const,
+  lcAllocations: (f?: Record<string, unknown>) => ['manufacturing', 'lc-allocations', ...scopeKey(), f] as const,
+  customsDeclarations: (f?: Record<string, unknown>) => ['manufacturing', 'customs-declarations', ...scopeKey(), f] as const,
+  dutyDrawbacks: (f?: Record<string, unknown>) => ['manufacturing', 'duty-drawbacks', ...scopeKey(), f] as const,
+  exportPermits: (f?: Record<string, unknown>) => ['manufacturing', 'export-permits', ...scopeKey(), f] as const,
+  buyerCompliance: (f?: Record<string, unknown>) => ['manufacturing', 'buyer-compliance', ...scopeKey(), f] as const,
+  coffeeTraceability: (f?: Record<string, unknown>) => ['manufacturing', 'coffee-traceability', ...scopeKey(), f] as const,
+  parkRegistrations: (f?: Record<string, unknown>) => ['manufacturing', 'park-registrations', ...scopeKey(), f] as const,
+  parkReports: (f?: Record<string, unknown>) => ['manufacturing', 'park-reports', ...scopeKey(), f] as const,
+  effluentLogs: (f?: Record<string, unknown>) => ['manufacturing', 'effluent-logs', ...scopeKey(), f] as const,
+  exciseStamps: (f?: Record<string, unknown>) => ['manufacturing', 'excise-stamps', ...scopeKey(), f] as const,
+  exciseRemovals: (f?: Record<string, unknown>) => ['manufacturing', 'excise-removals', ...scopeKey(), f] as const,
+  sectorTemplates: (f?: Record<string, unknown>) => ['manufacturing', 'sector-templates', ...scopeKey(), f] as const,
+  aiPlanningRuns: (f?: Record<string, unknown>) => ['manufacturing', 'ai-planning-runs', ...scopeKey(), f] as const,
+  aiPlanningRun: (id: string) => ['manufacturing', 'ai-planning-run', ...scopeKey(), id] as const,
+  aiQualityAnalyses: (f?: Record<string, unknown>) => ['manufacturing', 'ai-quality-analyses', ...scopeKey(), f] as const,
+  aiQualityAnalysis: (id: string) => ['manufacturing', 'ai-quality-analysis', ...scopeKey(), id] as const,
 };
 
 // ── Invalidation ────────────────────────────────────────────────────────────────────
@@ -2514,4 +2555,610 @@ export function useRecordOeeSnapshot() {
       api.post<OeeSnapshot>('/manufacturing/maintenance/oee', input),
     onSuccess: invalidate,
   });
+}
+
+// ── §38 Types ──────────────────────────────────────────────────────────────────────────
+
+export interface LabTestMethod { id: string; name: string; code: string | null; description: string | null; category: 'chemical' | 'physical' | 'microbiological' | 'organoleptic'; equipment: string | null; standard_reference: string | null; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface LabSpecification { id: string; product_id: string; product_name?: string; test_method_id: string; test_method_name?: string; parameter: string; min_value: string | null; max_value: string | null; target_value: string | null; unit: string | null; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface StabilityStudy { id: string; product_id: string; product_name?: string; batch_number: string; condition: string; start_date: string; duration_months: number; protocol: string | null; status: 'active' | 'completed' | 'cancelled'; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface StabilityResult { id: string; study_id: string; timepoint_months: number; parameter: string; value: string; unit: string | null; in_spec: boolean; tested_at: string; }
+export interface RetainedSample { id: string; batch_number: string; product_id: string; product_name?: string; quantity: string; unit: string | null; storage_location: string; collection_date: string; expiry_date: string; status: 'stored' | 'tested' | 'disposed'; disposal_reason: string | null; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface IotDevice { id: string; name: string; device_id_external: string; protocol: 'mqtt' | 'opcua' | 'modbus' | 'http'; connection_string: string | null; work_center_id: string | null; work_center_name?: string; metric_type: string; unit: string | null; polling_interval_seconds: number; active: boolean; company_id: string | null; branch_id: string | null; last_reading_at: string | null; created_at: string; }
+export interface IotReading { id: string; device_id: string; value: string; unit: string | null; reading_at: string; }
+export interface IotAlert { id: string; device_id: string; device_name?: string; rule_id: string | null; severity: 'info' | 'warning' | 'critical'; message: string; triggered_at: string; acknowledged: boolean; acknowledged_at: string | null; resolved: boolean; resolved_at: string | null; }
+export interface IotAlertRule { id: string; device_id: string; device_name?: string; metric: string; operator: 'gt' | 'lt' | 'eq' | 'gte' | 'lte'; threshold: string; severity: 'info' | 'warning' | 'critical'; cooldown_seconds: number; active: boolean; company_id: string | null; branch_id: string | null; }
+export interface EnergyMeter { id: string; name: string; meter_type: 'electricity' | 'water' | 'steam' | 'gas' | 'fuel'; work_center_id: string | null; work_center_name?: string; unit: string; cost_per_unit: string; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface EnergyReading { id: string; meter_id: string; value: string; reading_at: string; consumption: string | null; }
+export interface EnergyAllocation { id: string; period: string; work_center_id: string; work_center_name?: string; meter_id: string; meter_name?: string; consumption: string; cost: string; company_id: string | null; branch_id: string | null; }
+export interface GeneratorLog { id: string; generator_name: string; start_time: string; end_time: string; fuel_liters: string; kwh_produced: string; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface BatchRecord { [k: string]: unknown; id: string; batch_number: string; mo_id: string | null; product_id: string; product_name?: string; gmp_status: 'draft' | 'in_review' | 'approved' | 'rejected'; environmental_conditions: string | null; production_date: string; approved_by: string | null; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface CleaningLog { [k: string]: unknown; id: string; area: string; equipment_id: string | null; cleaning_type: string; procedure: string | null; performed_by: string | null; verified: boolean; verified_by: string | null; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface EnvironmentalReading { [k: string]: unknown; id: string; location: string; parameter: string; value: string; unit: string; reading_time: string; in_spec: boolean; company_id: string | null; branch_id: string | null; }
+export interface CalibrationRecord { [k: string]: unknown; id: string; equipment_id: string | null; instrument_name: string; standard_used: string; result: string; calibrated_by: string | null; calibration_date: string; next_due_date: string; certificate_number: string | null; company_id: string | null; branch_id: string | null; }
+export interface ProductRegistration { id: string; product_id: string; product_name?: string; registration_number: string; authority: string; category: string | null; status: 'pending' | 'approved' | 'renewal'; issue_date: string | null; expiry_date: string | null; company_id: string | null; branch_id: string | null; }
+export interface DeviationLog { id: string; batch_number: string | null; severity: 'minor' | 'major' | 'critical'; description: string; root_cause: string | null; corrective_action: string | null; status: 'open' | 'investigating' | 'resolved' | 'closed'; resolution_date: string | null; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface ProductStandard { id: string; product_id: string; product_name?: string; es_number: string; title: string; revision: string | null; effective_date: string | null; company_id: string | null; branch_id: string | null; }
+export interface EsMarkAuthorization { id: string; product_id: string; product_name?: string; es_number: string; authorization_number: string; issue_date: string; expiry_date: string; status: 'active' | 'expired' | 'suspended'; company_id: string | null; branch_id: string | null; }
+export interface ConformityCertificate { id: string; product_id: string; product_name?: string; certificate_number: string; issuing_body: string; test_report_number: string | null; issue_date: string; expiry_date: string; company_id: string | null; branch_id: string | null; }
+export interface MetrologyRecord { id: string; instrument_name: string; equipment_id: string | null; traceable_to: string; calibration_date: string; next_due: string; certificate_number: string | null; company_id: string | null; branch_id: string | null; }
+export interface AccreditedLabResult { id: string; test_id: string | null; lab_name: string; accreditation_number: string; sample_id: string | null; parameter: string; result: string; unit: string | null; pass: boolean; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface LcAllocation { id: string; lc_number: string; bank_name: string; currency: string; amount: string; allocation_date: string; product_id: string | null; product_name?: string; status: 'pending' | 'allocated' | 'utilized' | 'expired'; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface CustomsDeclaration { id: string; declaration_number: string; declaration_type: 'import' | 'export'; hs_code: string; description: string | null; value: string; currency: string; duty_amount: string; status: 'draft' | 'submitted' | 'cleared' | 'held'; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface DutyDrawback { id: string; export_permit_id: string | null; product_id: string | null; product_name?: string; drawback_amount: string; claim_date: string; status: 'pending' | 'approved' | 'paid' | 'rejected'; company_id: string | null; branch_id: string | null; }
+export interface ExportPermit { id: string; permit_number: string; product_id: string | null; product_name?: string; destination_country: string; quantity: string; unit: string | null; issue_date: string; expiry_date: string; status: 'active' | 'expired' | 'revoked'; company_id: string | null; branch_id: string | null; }
+export interface BuyerCompliance { id: string; buyer_name: string; country: string; compliance_type: string; status: 'compliant' | 'non_compliant' | 'pending_review'; last_audit_date: string | null; next_audit_date: string | null; company_id: string | null; branch_id: string | null; }
+export interface CoffeeTraceability { id: string; lot_number: string; ecx_grade: string | null; origin_region: string; washing_station: string | null; processing_method: string | null; eu_deforestation_status: 'compliant' | 'pending' | 'non_compliant' | null; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface ParkRegistration { id: string; park_name: string; registration_number: string; registration_date: string; zone: string | null; status: 'active' | 'inactive' | 'suspended'; company_id: string | null; branch_id: string | null; }
+export interface ParkReport { id: string; park_id: string; park_name?: string; period: string; report_type: 'monthly' | 'quarterly' | 'annual'; production_data: string | null; environmental_data: string | null; status: 'draft' | 'submitted'; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface EffluentLog { id: string; park_id: string; park_name?: string; parameter: string; value: string; unit: string; sample_date: string; limit_value: string | null; in_compliance: boolean; company_id: string | null; branch_id: string | null; }
+export interface ExciseStamp { id: string; stamp_number: string; stamp_type: string; product_id: string; product_name?: string; mo_id: string | null; batch_lot: string | null; excise_amount: number | null; delivery_transfer_id: string | null; delivery_id: string | null; status: 'available' | 'applied' | 'used' | 'void' | 'expired'; applied_at: string | null; applied_by: string | null; void_reason: string | null; voided_by: string | null; voided_at: string | null; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface ExciseRemoval { id: string; product_id: string | null; product_name?: string; quantity: number; stamp_serial: string | null; destination: string | null; removal_date: string | null; company_id: string | null; branch_id: string | null; created_at: string; }
+export interface SectorTemplate { id: string; sector_key: string; sector_name: string; description: string | null; default_work_center_types: unknown[]; default_quality_parameters: unknown[]; default_bom_structure: Record<string, unknown>; regulatory_requirements: unknown[]; common_equipment: unknown[]; active: boolean; bom_count: number | null; work_center_count: number | null; bom_template: string | null; work_center_template: string | null; quality_template: string | null; default_settings: Record<string, unknown> | null; company_id: string | null; branch_id: string | null; }
+export interface AiPlanningRun { id: string; horizon_days: number | null; status: 'pending' | 'running' | 'completed' | 'failed'; input_parameters: Record<string, unknown> | null; notes: string | null; result_summary: string | null; result: string | Record<string, unknown> | null; result_data: Record<string, unknown> | null; error: string | null; requested_by: string | null; company_id: string | null; branch_id: string | null; created_at: string; completed_at: string | null; }
+export interface AiQualityAnalysis { id: string; analysis_type: 'anomaly_detection' | 'capa_draft' | 'sop_qa'; input_data: Record<string, unknown> | null; notes: string | null; status: 'pending' | 'running' | 'completed' | 'failed'; anomaly_count: number | null; result: string | Record<string, unknown> | null; recommendations: string | null; error: string | null; requested_by: string | null; company_id: string | null; branch_id: string | null; created_at: string; completed_at: string | null; }
+
+// ── §38 Permission constants for UI checks ─────────────────────────────────────────────
+
+export const LAB_TEST_METHOD_PERMISSIONS = { view: 'view_lab_test_methods', create: 'create_lab_test_methods', edit: 'edit_lab_test_methods', delete: 'delete_lab_test_methods' } as const;
+export const LAB_SPECIFICATION_PERMISSIONS = { view: 'view_lab_specifications', create: 'create_lab_specifications', edit: 'edit_lab_specifications', delete: 'delete_lab_specifications' } as const;
+export const STABILITY_STUDY_PERMISSIONS = { view: 'view_stability_studies', create: 'create_stability_studies', edit: 'edit_stability_studies' } as const;
+export const RETAINED_SAMPLE_PERMISSIONS = { view: 'view_retained_samples', create: 'create_retained_samples', edit: 'edit_retained_samples', dispose: 'dispose_retained_samples' } as const;
+export const IOT_DEVICE_PERMISSIONS = { view: 'view_iot_devices', create: 'create_iot_devices', edit: 'edit_iot_devices', delete: 'delete_iot_devices' } as const;
+export const IOT_ALERT_PERMISSIONS = { view: 'view_iot_alerts', acknowledge: 'acknowledge_iot_alerts', resolve: 'resolve_iot_alerts' } as const;
+export const IOT_ALERT_RULE_PERMISSIONS = { view: 'view_iot_alert_rules', create: 'create_iot_alert_rules', edit: 'edit_iot_alert_rules', delete: 'delete_iot_alert_rules' } as const;
+export const ENERGY_METER_PERMISSIONS = { view: 'view_energy_meters', create: 'create_energy_meters', edit: 'edit_energy_meters', delete: 'delete_energy_meters' } as const;
+export const ENERGY_ALLOCATION_PERMISSIONS = { view: 'view_energy_allocations', create: 'create_energy_allocations', edit: 'edit_energy_allocations' } as const;
+export const GENERATOR_LOG_PERMISSIONS = { view: 'view_generator_logs', create: 'create_generator_logs' } as const;
+export const BATCH_RECORD_PERMISSIONS = { view: 'view_batch_records', create: 'create_batch_records', edit: 'edit_batch_records', approve: 'approve_batch_records' } as const;
+export const CLEANING_LOG_PERMISSIONS = { view: 'view_cleaning_logs', create: 'create_cleaning_logs', verify: 'verify_cleaning_logs' } as const;
+export const CALIBRATION_PERMISSIONS = { view: 'view_calibration_records', create: 'create_calibration_records', edit: 'edit_calibration_records' } as const;
+export const PRODUCT_REGISTRATION_PERMISSIONS = { view: 'view_product_registrations', create: 'create_product_registrations', edit: 'edit_product_registrations' } as const;
+export const DEVIATION_LOG_PERMISSIONS = { view: 'view_deviation_logs', create: 'create_deviation_logs', edit: 'edit_deviation_logs', resolve: 'resolve_deviation_logs' } as const;
+export const PRODUCT_STANDARD_PERMISSIONS = { view: 'view_product_standards', create: 'create_product_standards', edit: 'edit_product_standards', delete: 'delete_product_standards' } as const;
+export const ES_MARK_PERMISSIONS = { view: 'view_es_mark_authorizations', create: 'create_es_mark_authorizations', edit: 'edit_es_mark_authorizations' } as const;
+export const CONFORMITY_CERT_PERMISSIONS = { view: 'view_conformity_certificates', create: 'create_conformity_certificates', edit: 'edit_conformity_certificates' } as const;
+export const METROLOGY_PERMISSIONS = { view: 'view_metrology_records', create: 'create_metrology_records', edit: 'edit_metrology_records' } as const;
+export const ACCREDITED_LAB_PERMISSIONS = { view: 'view_accredited_lab_results', create: 'create_accredited_lab_results' } as const;
+export const LC_ALLOCATION_PERMISSIONS = { view: 'view_lc_allocations', create: 'create_lc_allocations', edit: 'edit_lc_allocations', delete: 'delete_lc_allocations' } as const;
+export const CUSTOMS_DECLARATION_PERMISSIONS = { view: 'view_customs_declarations', create: 'create_customs_declarations', edit: 'edit_customs_declarations' } as const;
+export const EXPORT_PERMIT_PERMISSIONS = { view: 'view_export_permits', create: 'create_export_permits', edit: 'edit_export_permits' } as const;
+export const DUTY_DRAWBACK_PERMISSIONS = { view: 'view_duty_drawbacks', create: 'create_duty_drawbacks', edit: 'edit_duty_drawbacks' } as const;
+export const BUYER_COMPLIANCE_PERMISSIONS = { view: 'view_buyer_compliance', create: 'create_buyer_compliance', edit: 'edit_buyer_compliance', delete: 'delete_buyer_compliance' } as const;
+export const COFFEE_TRACEABILITY_PERMISSIONS = { view: 'view_coffee_traceability', create: 'create_coffee_traceability' } as const;
+export const PARK_REGISTRATION_PERMISSIONS = { view: 'view_park_registrations', create: 'create_park_registrations', edit: 'edit_park_registrations', delete: 'delete_park_registrations' } as const;
+export const PARK_REPORT_PERMISSIONS = { view: 'view_park_reports', create: 'create_park_reports', edit: 'edit_park_reports', submit: 'submit_park_reports' } as const;
+export const EFFLUENT_LOG_PERMISSIONS = { view: 'view_effluent_logs', create: 'create_effluent_logs' } as const;
+export const EXCISE_STAMP_PERMISSIONS = { view: 'view_excise_stamps', create: 'create_excise_stamps', apply: 'apply_excise_stamps', void_stamp: 'void_excise_stamps' } as const;
+export const AI_PLANNING_PERMISSIONS = { view: 'view_ai_planning', run: 'run_ai_planning' } as const;
+export const AI_QUALITY_PERMISSIONS = { view: 'view_ai_quality', run: 'run_ai_quality' } as const;
+
+// ── Lab hooks ──────────────────────────────────────────────────────────────────────────
+
+export function useLabTestMethods(filters: QS = {}) {
+  return useInfiniteList<LabTestMethod>(manufacturingKeys.labTestMethods(filters), (page, limit) =>
+    api.get<Paged<LabTestMethod>>(`/manufacturing/lab/test-methods${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateLabTestMethod() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<LabTestMethod>) => api.post<LabTestMethod>('/manufacturing/lab/test-methods', input), onSuccess: invalidate });
+}
+export function useUpdateLabTestMethod() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<LabTestMethod> & { id: string }) => api.patch<LabTestMethod>(`/manufacturing/lab/test-methods/${id}`, input), onSuccess: invalidate });
+}
+export function useDeleteLabTestMethod() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/manufacturing/lab/test-methods/${id}`), onSuccess: invalidate });
+}
+export function useLabSpecifications(filters: QS = {}) {
+  return useInfiniteList<LabSpecification>(manufacturingKeys.labSpecifications(filters), (page, limit) =>
+    api.get<Paged<LabSpecification>>(`/manufacturing/lab/specifications${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateLabSpecification() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<LabSpecification>) => api.post<LabSpecification>('/manufacturing/lab/specifications', input), onSuccess: invalidate });
+}
+export function useUpdateLabSpecification() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<LabSpecification> & { id: string }) => api.patch<LabSpecification>(`/manufacturing/lab/specifications/${id}`, input), onSuccess: invalidate });
+}
+export function useDeleteLabSpecification() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/manufacturing/lab/specifications/${id}`), onSuccess: invalidate });
+}
+export function useStabilityStudies(filters: QS = {}) {
+  return useInfiniteList<StabilityStudy>(manufacturingKeys.stabilityStudies(filters), (page, limit) =>
+    api.get<Paged<StabilityStudy>>(`/manufacturing/lab/stability-studies${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateStabilityStudy() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<StabilityStudy>) => api.post<StabilityStudy>('/manufacturing/lab/stability-studies', input), onSuccess: invalidate });
+}
+export function useUpdateStabilityStudy() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<StabilityStudy> & { id: string }) => api.patch<StabilityStudy>(`/manufacturing/lab/stability-studies/${id}`, input), onSuccess: invalidate });
+}
+export function useRetainedSamples(filters: QS = {}) {
+  return useInfiniteList<RetainedSample>(manufacturingKeys.retainedSamples(filters), (page, limit) =>
+    api.get<Paged<RetainedSample>>(`/manufacturing/lab/retained-samples${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateRetainedSample() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<RetainedSample>) => api.post<RetainedSample>('/manufacturing/lab/retained-samples', input), onSuccess: invalidate });
+}
+export function useUpdateRetainedSample() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<RetainedSample> & { id: string }) => api.patch<RetainedSample>(`/manufacturing/lab/retained-samples/${id}`, input), onSuccess: invalidate });
+}
+export function useDisposeRetainedSample() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, reason }: { id: string; reason: string }) => api.post(`/manufacturing/lab/retained-samples/${id}/dispose`, { reason }), onSuccess: invalidate });
+}
+
+// ── IoT hooks ──────────────────────────────────────────────────────────────────────────
+
+export function useIotDevices(filters: QS = {}) {
+  return useInfiniteList<IotDevice>(manufacturingKeys.iotDevices(filters), (page, limit) =>
+    api.get<Paged<IotDevice>>(`/manufacturing/iot/devices${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateIotDevice() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<IotDevice>) => api.post<IotDevice>('/manufacturing/iot/devices', input), onSuccess: invalidate });
+}
+export function useUpdateIotDevice() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<IotDevice> & { id: string }) => api.patch<IotDevice>(`/manufacturing/iot/devices/${id}`, input), onSuccess: invalidate });
+}
+export function useDeleteIotDevice() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/manufacturing/iot/devices/${id}`), onSuccess: invalidate });
+}
+export function useIotReadings(deviceId: string, filters: QS = {}) {
+  return useInfiniteList<IotReading>(manufacturingKeys.iotReadings(deviceId, filters), (page, limit) =>
+    api.get<Paged<IotReading>>(`/manufacturing/iot/devices/${deviceId}/readings${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useIotAlerts(filters: QS = {}) {
+  return useInfiniteList<IotAlert>(manufacturingKeys.iotAlerts(filters), (page, limit) =>
+    api.get<Paged<IotAlert>>(`/manufacturing/iot/alerts${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useAcknowledgeIotAlert() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.patch(`/manufacturing/iot/alerts/${id}/acknowledge`, {}), onSuccess: invalidate });
+}
+export function useResolveIotAlert() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.patch(`/manufacturing/iot/alerts/${id}/resolve`, {}), onSuccess: invalidate });
+}
+export function useIotAlertRules(filters: QS = {}) {
+  return useInfiniteList<IotAlertRule>(manufacturingKeys.iotAlertRules(filters), (page, limit) =>
+    api.get<Paged<IotAlertRule>>(`/manufacturing/iot/alert-rules${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateIotAlertRule() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<IotAlertRule>) => api.post<IotAlertRule>('/manufacturing/iot/alert-rules', input), onSuccess: invalidate });
+}
+export function useUpdateIotAlertRule() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<IotAlertRule> & { id: string }) => api.patch<IotAlertRule>(`/manufacturing/iot/alert-rules/${id}`, input), onSuccess: invalidate });
+}
+export function useDeleteIotAlertRule() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/manufacturing/iot/alert-rules/${id}`), onSuccess: invalidate });
+}
+
+// ── Energy hooks ───────────────────────────────────────────────────────────────────────
+
+export function useEnergyMeters(filters: QS = {}) {
+  return useInfiniteList<EnergyMeter>(manufacturingKeys.energyMeters(filters), (page, limit) =>
+    api.get<Paged<EnergyMeter>>(`/manufacturing/energy/meters${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateEnergyMeter() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<EnergyMeter>) => api.post<EnergyMeter>('/manufacturing/energy/meters', input), onSuccess: invalidate });
+}
+export function useUpdateEnergyMeter() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<EnergyMeter> & { id: string }) => api.patch<EnergyMeter>(`/manufacturing/energy/meters/${id}`, input), onSuccess: invalidate });
+}
+export function useDeleteEnergyMeter() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/manufacturing/energy/meters/${id}`), onSuccess: invalidate });
+}
+export function useEnergyReadings(meterId: string, filters: QS = {}) {
+  return useInfiniteList<EnergyReading>(manufacturingKeys.energyReadings(meterId, filters), (page, limit) =>
+    api.get<Paged<EnergyReading>>(`/manufacturing/energy/meters/${meterId}/readings${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useAddEnergyReading() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ meterId, ...input }: { meterId: string; value: number; reading_at?: string }) => api.post(`/manufacturing/energy/meters/${meterId}/readings`, input), onSuccess: invalidate });
+}
+export function useEnergyAllocations(filters: QS = {}) {
+  return useInfiniteList<EnergyAllocation>(manufacturingKeys.energyAllocations(filters), (page, limit) =>
+    api.get<Paged<EnergyAllocation>>(`/manufacturing/energy/allocations${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateEnergyAllocation() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<EnergyAllocation>) => api.post<EnergyAllocation>('/manufacturing/energy/allocations', input), onSuccess: invalidate });
+}
+export function useUpdateEnergyAllocation() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<EnergyAllocation> & { id: string }) => api.patch<EnergyAllocation>(`/manufacturing/energy/allocations/${id}`, input), onSuccess: invalidate });
+}
+export function useGeneratorLogs(filters: QS = {}) {
+  return useInfiniteList<GeneratorLog>(manufacturingKeys.generatorLogs(filters), (page, limit) =>
+    api.get<Paged<GeneratorLog>>(`/manufacturing/energy/generator-logs${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useAddGeneratorLog() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<GeneratorLog>) => api.post<GeneratorLog>('/manufacturing/energy/generator-logs', input), onSuccess: invalidate });
+}
+export function useEnergyCostPerUnit(filters: QS = {}) {
+  return useQuery({ queryKey: manufacturingKeys.energyCostPerUnit(filters), queryFn: () => api.get(`/manufacturing/energy/reports/cost-per-unit${toQueryString(filters)}`) });
+}
+export function useEnergySummary(filters: QS = {}) {
+  return useQuery({ queryKey: manufacturingKeys.energySummary(filters), queryFn: () => api.get(`/manufacturing/energy/reports/summary${toQueryString(filters)}`) });
+}
+
+// ── Compliance hooks ───────────────────────────────────────────────────────────────────
+
+export function useBatchRecords(filters: QS = {}) {
+  return useInfiniteList<BatchRecord>(manufacturingKeys.batchRecords(filters), (page, limit) =>
+    api.get<Paged<BatchRecord>>(`/manufacturing/compliance/batch-records${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateBatchRecord() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<BatchRecord>) => api.post<BatchRecord>('/manufacturing/compliance/batch-records', input), onSuccess: invalidate });
+}
+export function useUpdateBatchRecord() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<BatchRecord> & { id: string }) => api.patch<BatchRecord>(`/manufacturing/compliance/batch-records/${id}`, input), onSuccess: invalidate });
+}
+export function useApproveBatchRecord() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.post(`/manufacturing/compliance/batch-records/${id}/approve`, {}), onSuccess: invalidate });
+}
+export function useCleaningLogs(filters: QS = {}) {
+  return useInfiniteList<CleaningLog>(manufacturingKeys.cleaningLogs(filters), (page, limit) =>
+    api.get<Paged<CleaningLog>>(`/manufacturing/compliance/cleaning-logs${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateCleaningLog() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<CleaningLog>) => api.post<CleaningLog>('/manufacturing/compliance/cleaning-logs', input), onSuccess: invalidate });
+}
+export function useVerifyCleaningLog() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, notes }: { id: string; notes?: string }) => api.post(`/manufacturing/compliance/cleaning-logs/${id}/verify`, { notes }), onSuccess: invalidate });
+}
+export function useEnvironmentalMonitoring(filters: QS = {}) {
+  return useInfiniteList<EnvironmentalReading>(manufacturingKeys.environmentalMonitoring(filters), (page, limit) =>
+    api.get<Paged<EnvironmentalReading>>(`/manufacturing/compliance/environmental${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useAddEnvironmentalReading() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<EnvironmentalReading>) => api.post<EnvironmentalReading>('/manufacturing/compliance/environmental', input), onSuccess: invalidate });
+}
+export function useCalibrationRecords(filters: QS = {}) {
+  return useInfiniteList<CalibrationRecord>(manufacturingKeys.calibrationRecords(filters), (page, limit) =>
+    api.get<Paged<CalibrationRecord>>(`/manufacturing/compliance/calibration${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateCalibrationRecord() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<CalibrationRecord>) => api.post<CalibrationRecord>('/manufacturing/compliance/calibration', input), onSuccess: invalidate });
+}
+export function useUpdateCalibrationRecord() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<CalibrationRecord> & { id: string }) => api.patch<CalibrationRecord>(`/manufacturing/compliance/calibration/${id}`, input), onSuccess: invalidate });
+}
+export function useProductRegistrations(filters: QS = {}) {
+  return useInfiniteList<ProductRegistration>(manufacturingKeys.productRegistrations(filters), (page, limit) =>
+    api.get<Paged<ProductRegistration>>(`/manufacturing/compliance/registrations${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateProductRegistration() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<ProductRegistration>) => api.post<ProductRegistration>('/manufacturing/compliance/registrations', input), onSuccess: invalidate });
+}
+export function useUpdateProductRegistration() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<ProductRegistration> & { id: string }) => api.patch<ProductRegistration>(`/manufacturing/compliance/registrations/${id}`, input), onSuccess: invalidate });
+}
+export function useDeviationLogs(filters: QS = {}) {
+  return useInfiniteList<DeviationLog>(manufacturingKeys.deviationLogs(filters), (page, limit) =>
+    api.get<Paged<DeviationLog>>(`/manufacturing/compliance/deviations${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateDeviationLog() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<DeviationLog>) => api.post<DeviationLog>('/manufacturing/compliance/deviations', input), onSuccess: invalidate });
+}
+export function useUpdateDeviationLog() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<DeviationLog> & { id: string }) => api.patch<DeviationLog>(`/manufacturing/compliance/deviations/${id}`, input), onSuccess: invalidate });
+}
+export function useResolveDeviationLog() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: { id: string; root_cause?: string; corrective_action?: string }) => api.post(`/manufacturing/compliance/deviations/${id}/resolve`, input), onSuccess: invalidate });
+}
+
+// ── Standards hooks ────────────────────────────────────────────────────────────────────
+
+export function useProductStandards(filters: QS = {}) {
+  return useInfiniteList<ProductStandard>(manufacturingKeys.productStandards(filters), (page, limit) =>
+    api.get<Paged<ProductStandard>>(`/manufacturing/standards/product-standards${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateProductStandard() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<ProductStandard>) => api.post<ProductStandard>('/manufacturing/standards/product-standards', input), onSuccess: invalidate });
+}
+export function useUpdateProductStandard() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<ProductStandard> & { id: string }) => api.patch<ProductStandard>(`/manufacturing/standards/product-standards/${id}`, input), onSuccess: invalidate });
+}
+export function useDeleteProductStandard() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/manufacturing/standards/product-standards/${id}`), onSuccess: invalidate });
+}
+export function useEsMarkAuthorizations(filters: QS = {}) {
+  return useInfiniteList<EsMarkAuthorization>(manufacturingKeys.esMarkAuthorizations(filters), (page, limit) =>
+    api.get<Paged<EsMarkAuthorization>>(`/manufacturing/standards/es-marks${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateEsMarkAuthorization() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<EsMarkAuthorization>) => api.post<EsMarkAuthorization>('/manufacturing/standards/es-marks', input), onSuccess: invalidate });
+}
+export function useUpdateEsMarkAuthorization() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<EsMarkAuthorization> & { id: string }) => api.patch<EsMarkAuthorization>(`/manufacturing/standards/es-marks/${id}`, input), onSuccess: invalidate });
+}
+export function useConformityCertificates(filters: QS = {}) {
+  return useInfiniteList<ConformityCertificate>(manufacturingKeys.conformityCertificates(filters), (page, limit) =>
+    api.get<Paged<ConformityCertificate>>(`/manufacturing/standards/conformity-certificates${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateConformityCertificate() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<ConformityCertificate>) => api.post<ConformityCertificate>('/manufacturing/standards/conformity-certificates', input), onSuccess: invalidate });
+}
+export function useUpdateConformityCertificate() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<ConformityCertificate> & { id: string }) => api.patch<ConformityCertificate>(`/manufacturing/standards/conformity-certificates/${id}`, input), onSuccess: invalidate });
+}
+export function useMetrologyRecords(filters: QS = {}) {
+  return useInfiniteList<MetrologyRecord>(manufacturingKeys.metrologyRecords(filters), (page, limit) =>
+    api.get<Paged<MetrologyRecord>>(`/manufacturing/standards/metrology${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateMetrologyRecord() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<MetrologyRecord>) => api.post<MetrologyRecord>('/manufacturing/standards/metrology', input), onSuccess: invalidate });
+}
+export function useUpdateMetrologyRecord() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<MetrologyRecord> & { id: string }) => api.patch<MetrologyRecord>(`/manufacturing/standards/metrology/${id}`, input), onSuccess: invalidate });
+}
+export function useAccreditedLabResults(filters: QS = {}) {
+  return useInfiniteList<AccreditedLabResult>(manufacturingKeys.accreditedLabResults(filters), (page, limit) =>
+    api.get<Paged<AccreditedLabResult>>(`/manufacturing/standards/lab-results${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateAccreditedLabResult() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<AccreditedLabResult>) => api.post<AccreditedLabResult>('/manufacturing/standards/lab-results', input), onSuccess: invalidate });
+}
+
+// ── Trade hooks ────────────────────────────────────────────────────────────────────────
+
+export function useLcAllocations(filters: QS = {}) {
+  return useInfiniteList<LcAllocation>(manufacturingKeys.lcAllocations(filters), (page, limit) =>
+    api.get<Paged<LcAllocation>>(`/manufacturing/trade/lc-allocations${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateLcAllocation() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<LcAllocation>) => api.post<LcAllocation>('/manufacturing/trade/lc-allocations', input), onSuccess: invalidate });
+}
+export function useUpdateLcAllocation() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<LcAllocation> & { id: string }) => api.patch<LcAllocation>(`/manufacturing/trade/lc-allocations/${id}`, input), onSuccess: invalidate });
+}
+export function useDeleteLcAllocation() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/manufacturing/trade/lc-allocations/${id}`), onSuccess: invalidate });
+}
+export function useCustomsDeclarations(filters: QS = {}) {
+  return useInfiniteList<CustomsDeclaration>(manufacturingKeys.customsDeclarations(filters), (page, limit) =>
+    api.get<Paged<CustomsDeclaration>>(`/manufacturing/trade/customs${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateCustomsDeclaration() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<CustomsDeclaration>) => api.post<CustomsDeclaration>('/manufacturing/trade/customs', input), onSuccess: invalidate });
+}
+export function useUpdateCustomsDeclaration() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<CustomsDeclaration> & { id: string }) => api.patch<CustomsDeclaration>(`/manufacturing/trade/customs/${id}`, input), onSuccess: invalidate });
+}
+export function useDutyDrawbacks(filters: QS = {}) {
+  return useInfiniteList<DutyDrawback>(manufacturingKeys.dutyDrawbacks(filters), (page, limit) =>
+    api.get<Paged<DutyDrawback>>(`/manufacturing/trade/duty-drawbacks${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateDutyDrawback() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<DutyDrawback>) => api.post<DutyDrawback>('/manufacturing/trade/duty-drawbacks', input), onSuccess: invalidate });
+}
+export function useUpdateDutyDrawback() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<DutyDrawback> & { id: string }) => api.patch<DutyDrawback>(`/manufacturing/trade/duty-drawbacks/${id}`, input), onSuccess: invalidate });
+}
+export function useExportPermits(filters: QS = {}) {
+  return useInfiniteList<ExportPermit>(manufacturingKeys.exportPermits(filters), (page, limit) =>
+    api.get<Paged<ExportPermit>>(`/manufacturing/trade/export-permits${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateExportPermit() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<ExportPermit>) => api.post<ExportPermit>('/manufacturing/trade/export-permits', input), onSuccess: invalidate });
+}
+export function useUpdateExportPermit() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<ExportPermit> & { id: string }) => api.patch<ExportPermit>(`/manufacturing/trade/export-permits/${id}`, input), onSuccess: invalidate });
+}
+export function useBuyerCompliance(filters: QS = {}) {
+  return useInfiniteList<BuyerCompliance>(manufacturingKeys.buyerCompliance(filters), (page, limit) =>
+    api.get<Paged<BuyerCompliance>>(`/manufacturing/trade/buyer-compliance${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateBuyerCompliance() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<BuyerCompliance>) => api.post<BuyerCompliance>('/manufacturing/trade/buyer-compliance', input), onSuccess: invalidate });
+}
+export function useUpdateBuyerCompliance() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<BuyerCompliance> & { id: string }) => api.patch<BuyerCompliance>(`/manufacturing/trade/buyer-compliance/${id}`, input), onSuccess: invalidate });
+}
+export function useCoffeeTraceability(filters: QS = {}) {
+  return useInfiniteList<CoffeeTraceability>(manufacturingKeys.coffeeTraceability(filters), (page, limit) =>
+    api.get<Paged<CoffeeTraceability>>(`/manufacturing/trade/coffee-traceability${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateCoffeeTraceability() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<CoffeeTraceability>) => api.post<CoffeeTraceability>('/manufacturing/trade/coffee-traceability', input), onSuccess: invalidate });
+}
+
+// ── Parks hooks ────────────────────────────────────────────────────────────────────────
+
+export function useParkRegistrations(filters: QS = {}) {
+  return useInfiniteList<ParkRegistration>(manufacturingKeys.parkRegistrations(filters), (page, limit) =>
+    api.get<Paged<ParkRegistration>>(`/manufacturing/parks/registrations${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateParkRegistration() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<ParkRegistration>) => api.post<ParkRegistration>('/manufacturing/parks/registrations', input), onSuccess: invalidate });
+}
+export function useUpdateParkRegistration() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<ParkRegistration> & { id: string }) => api.patch<ParkRegistration>(`/manufacturing/parks/registrations/${id}`, input), onSuccess: invalidate });
+}
+export function useParkReports(filters: QS = {}) {
+  return useInfiniteList<ParkReport>(manufacturingKeys.parkReports(filters), (page, limit) =>
+    api.get<Paged<ParkReport>>(`/manufacturing/parks/reports${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateParkReport() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<ParkReport>) => api.post<ParkReport>('/manufacturing/parks/reports', input), onSuccess: invalidate });
+}
+export function useUpdateParkReport() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<ParkReport> & { id: string }) => api.patch<ParkReport>(`/manufacturing/parks/reports/${id}`, input), onSuccess: invalidate });
+}
+export function useSubmitParkReport() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => api.post(`/manufacturing/parks/reports/${id}/submit`, {}), onSuccess: invalidate });
+}
+export function useEffluentLogs(filters: QS = {}) {
+  return useInfiniteList<EffluentLog>(manufacturingKeys.effluentLogs(filters), (page, limit) =>
+    api.get<Paged<EffluentLog>>(`/manufacturing/parks/effluent-logs${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateEffluentLog() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<EffluentLog>) => api.post<EffluentLog>('/manufacturing/parks/effluent-logs', input), onSuccess: invalidate });
+}
+
+// ── Excise Stamp hooks ─────────────────────────────────────────────────────────────────
+
+export function useExciseStamps(filters: QS = {}) {
+  return useInfiniteList<ExciseStamp>(manufacturingKeys.exciseStamps(filters), (page, limit) =>
+    api.get<Paged<ExciseStamp>>(`/manufacturing/excise-stamps${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateExciseStamp() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: { product_id: string; stamp_number: string; stamp_type?: string; mo_id?: string; batch_lot?: string; excise_amount?: number }) => api.post<ExciseStamp>('/manufacturing/excise-stamps', input), onSuccess: invalidate });
+}
+export function useApplyExciseStamp() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: { id: string; product_id?: string; mo_id?: string; delivery_id?: string }) => api.post(`/manufacturing/excise-stamps/${id}/apply`, input), onSuccess: invalidate });
+}
+export function useVoidExciseStamp() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, reason }: { id: string; reason: string }) => api.post(`/manufacturing/excise-stamps/${id}/void`, { reason }), onSuccess: invalidate });
+}
+
+// ── Excise Removal hooks ──────────────────────────────────────────────────────────────
+
+export function useExciseRemovals(filters: QS = {}) {
+  return useInfiniteList<ExciseRemoval>(manufacturingKeys.exciseRemovals(filters), (page, limit) =>
+    api.get<Paged<ExciseRemoval>>(`/manufacturing/excise-stamps/removals${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateExciseRemoval() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<ExciseRemoval>) => api.post<ExciseRemoval>('/manufacturing/excise-stamps/removals', input), onSuccess: invalidate });
+}
+
+// ── Sector Template hooks ──────────────────────────────────────────────────────────────
+
+export function useSectorTemplates(filters: QS = {}) {
+  return useInfiniteList<SectorTemplate>(manufacturingKeys.sectorTemplates(filters), (page, limit) =>
+    api.get<Paged<SectorTemplate>>(`/manufacturing/sector-templates${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useCreateSectorTemplate() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: Partial<SectorTemplate>) => api.post<SectorTemplate>('/manufacturing/sector-templates', input), onSuccess: invalidate });
+}
+export function useUpdateSectorTemplate() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: ({ id, ...input }: Partial<SectorTemplate> & { id: string }) => api.patch<SectorTemplate>(`/manufacturing/sector-templates/${id}`, input), onSuccess: invalidate });
+}
+
+// ── AI Manufacturing hooks ─────────────────────────────────────────────────────────────
+
+export function useAiPlanningRuns(filters: QS = {}) {
+  return useInfiniteList<AiPlanningRun>(manufacturingKeys.aiPlanningRuns(filters), (page, limit) =>
+    api.get<Paged<AiPlanningRun>>(`/manufacturing/ai/planning-runs${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useRequestAiPlanningRun() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: { horizon_days?: number; parameters?: Record<string, unknown>; notes?: string }) => api.post<AiPlanningRun>('/manufacturing/ai/planning-runs', input), onSuccess: invalidate });
+}
+export function useAiPlanningRun(id: string) {
+  return useQuery({ queryKey: manufacturingKeys.aiPlanningRun(id), queryFn: () => api.get<AiPlanningRun>(`/manufacturing/ai/planning-runs/${id}`), enabled: !!id });
+}
+export function useAiQualityAnalyses(filters: QS = {}) {
+  return useInfiniteList<AiQualityAnalysis>(manufacturingKeys.aiQualityAnalyses(filters), (page, limit) =>
+    api.get<Paged<AiQualityAnalysis>>(`/manufacturing/ai/quality-analyses${toQueryString({ ...filters, page, limit })}`),
+  );
+}
+export function useRequestAiQualityAnalysis() {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: { analysis_type?: string; notes?: string; input_data?: Record<string, unknown> }) => api.post<AiQualityAnalysis>('/manufacturing/ai/quality-analyses', input), onSuccess: invalidate });
+}
+export function useAiQualityAnalysis(id: string) {
+  return useQuery({ queryKey: manufacturingKeys.aiQualityAnalysis(id), queryFn: () => api.get<AiQualityAnalysis>(`/manufacturing/ai/quality-analyses/${id}`), enabled: !!id });
 }

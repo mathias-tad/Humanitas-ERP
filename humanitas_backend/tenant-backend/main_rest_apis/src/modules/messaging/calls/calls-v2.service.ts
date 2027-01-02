@@ -1,4 +1,7 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
+import { GUEST_TOKEN_AUDIENCE, guestTokenSecret } from './guest-token';
+import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 import type { DataSource } from 'typeorm';
 import { isActiveParticipant } from '../conversation-membership';
 import * as crypto from 'crypto';
@@ -21,6 +24,8 @@ export class CallsV2Service {
   constructor(
     private readonly db: DatabaseService,
     private readonly gateway: MessagingGateway,
+    @Optional() private readonly jwtService?: JwtService,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   private async conn(tenantId: string): Promise<Queryable> {
@@ -111,7 +116,7 @@ export class CallsV2Service {
       ],
     );
 
-    return { ...row, url: `/call/guest/${token}` };
+    return { ...row, url: `/call/guest/${ctx.tenantId}/${token}` };
   }
 
   /** Public guest link check (no auth required). */
@@ -166,13 +171,37 @@ export class CallsV2Service {
     }
 
     const guestId = `guest-${crypto.randomUUID()}`;
+    const secret = this.configService?.get<string>('JWT_SECRET');
+    const guestToken = this.jwtService && secret
+      ? this.jwtService.sign(
+          {
+            sub: guestId,
+            tenantId,
+            callId: link.call_id ?? null,
+            conversationId: link.conversation_id ?? null,
+            guest: true,
+            displayName: name,
+          },
+          { secret: guestTokenSecret(secret), audience: GUEST_TOKEN_AUDIENCE, expiresIn: '2h' },
+        )
+      : null;
+
+    const notifyTargets = new Set<string>([String(link.created_by)]);
+    if (link.call_id) {
+      const activeCall = this.gateway.calls?.get(String(link.call_id));
+      if (activeCall && activeCall.tenantId === tenantId) {
+        notifyTargets.add(activeCall.startedBy);
+      }
+    }
     try {
-      this.gateway.server?.to(`user:${tenantId}:${link.created_by}`).emit('call:lobby', {
-        callId: link.call_id ?? null,
-        guestId,
-        displayName: name,
-        token,
-      });
+      for (const target of notifyTargets) {
+        this.gateway.server?.to(`user:${tenantId}:${target}`).emit('call:lobby', {
+          callId: link.call_id ?? null,
+          guestId,
+          displayName: name,
+          token,
+        });
+      }
     } catch {
       // Gateway optional in tests
     }
@@ -181,6 +210,7 @@ export class CallsV2Service {
       ok: true,
       lobby: true,
       guest_id: guestId,
+      guest_token: guestToken,
       call_id: link.call_id ?? null,
       iceServers: iceServers(process.env, guestId),
     };
@@ -259,6 +289,6 @@ export class CallsV2Service {
       ],
     ).catch(() => undefined);
 
-    return { ...meeting, join_url: `/call/guest/${token}` };
+    return { ...meeting, join_url: `/call/guest/${ctx.tenantId}/${token}` };
   }
 }

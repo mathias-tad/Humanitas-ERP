@@ -424,7 +424,21 @@ export default function FeaturesPage() {
                 "Reports: production vs plan, OEE trend, quality analytics (NC/CAPA), maintenance MTTR, yield/scrap analysis, cost variance, WIP valuation",
                 "Excise tax (Proclamation 1186/2020) computed automatically at production for excisable goods; rate per product or category, journal entry to liability and expense accounts via Accounting bridge",
                 "Machine-down alerts: report equipment breakdown from the shop floor, automatic corrective maintenance request, app notification and SMS to the maintenance contact on duty",
-                "Notifications: order ready, production completed, quality check failed, material shortage, work order assignment, machine-down alert, excise posted"
+                "Notifications: order ready, production completed, quality check failed, material shortage, work order assignment, machine-down alert, excise posted",
+                "Lab Information (LIMS-lite): test methods, specifications, stability studies, retained samples with storage and disposal tracking",
+                "IoT/PLC Device Bridge: MQTT, OPC UA, Modbus and HTTP device registry with readings, alert rules and threshold-based notifications",
+                "Energy & Utility Cost Allocation: electricity, water, steam and fuel meters, readings, cost allocation per work center, generator logs",
+                "EFDA Compliance: GMP/GDP/GSP batch records, cleaning/line-clearance logs, environmental monitoring, equipment calibration, deviation/CAPA, product registration",
+                "IES Standards & Conformity: ES numbers per product, Ethiopian Standards mark authorization, ECAE conformity certificates, metrology records, accredited lab results",
+                "Import Materials: letter-of-credit and forex allocation, customs declarations, duty calculation, landed cost into material cost",
+                "Export Production: duty-drawback/voucher records, export permits, buyer compliance, coffee traceability with ECX grades and EU deforestation-regulation due diligence",
+                "Industrial Park Operations: park registration, monthly/quarterly/annual reporting, environmental and effluent monitoring logs",
+                "Sector Templates: pre-configured settings for flour/feed mills, edible oil, beverages, dairy, coffee/tea, pharma, textile/garment, tannery, cement, plastics, furniture",
+                "Ethiopian Calendar & ETB Costing: production planning in the Ge'ez calendar, ETB costing with multi-currency imported inputs",
+                "AI Production Planner: suggests production schedule from demand, capacity, power-outage history and material ETAs",
+                "AI Quality Assistant: anomaly detection on measurements, CAPA drafting, SOP Q&A from the Knowledge Vault",
+                "Excise Stamps & Marking: stamp registry with available/applied/void lifecycle, excise at removal from factory via delivery hook",
+                "Energy Cost per Unit Report: generator hours and fuel per period, cost per unit produced by work center"
             ]
         },
         {

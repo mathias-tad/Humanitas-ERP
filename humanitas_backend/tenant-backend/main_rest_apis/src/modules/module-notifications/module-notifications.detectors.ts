@@ -679,6 +679,176 @@ export const EVENT_DETECTORS: EventDetector[] = [
       }));
     },
   },
+  // ── IoT alerts ──────────────────────────────────────────────────────────
+  {
+    name: 'manufacturing_iot_alert',
+    module: 'manufacturing',
+    async run(conn) {
+      if (!(await conn.query(`SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename='mrp_iot_alerts' LIMIT 1`)).length) return [];
+      const rows = await conn.query(
+        `SELECT a.id, a.message, a.severity, a.metric, a.actual_value, d.name AS device_name, a.company_id, a.branch_id
+           FROM mrp_iot_alerts a LEFT JOIN mrp_iot_devices d ON d.id = a.device_id
+          WHERE a.acknowledged = false AND a.created_at > ${RECENT}
+          ORDER BY a.created_at`,
+      );
+      return rows.map((r: any): ModuleEvent => ({
+        category: 'manufacturing_iot_alert',
+        key: `iot_alert:${r.id}`,
+        referenceId: r.id,
+        title: `IoT Alert: ${r.device_name ?? 'Unknown device'} (${r.severity})`,
+        message: r.message || `${r.metric} = ${r.actual_value}`,
+        deepLink: '/manufacturing/iot/alerts',
+        users: [],
+        permission: 'view_iot_alerts',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [],
+      }));
+    },
+  },
+  // ── Calibration due ─────────────────────────────────────────────────────
+  {
+    name: 'manufacturing_calibration_due',
+    module: 'manufacturing',
+    async run(conn) {
+      if (!(await conn.query(`SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename='mrp_calibration_records' LIMIT 1`)).length) return [];
+      const rows = await conn.query(
+        `SELECT c.id, c.next_calibration, e.name AS equipment_name, c.company_id, c.branch_id
+           FROM mrp_calibration_records c LEFT JOIN mrp_equipment e ON e.id = c.equipment_id
+          WHERE c.next_calibration IS NOT NULL AND c.next_calibration <= (CURRENT_DATE + interval '7 days')
+                AND c.next_calibration >= CURRENT_DATE
+          ORDER BY c.next_calibration`,
+      );
+      return rows.map((r: any): ModuleEvent => ({
+        category: 'manufacturing_calibration_due',
+        key: `cal_due:${r.id}`,
+        referenceId: r.id,
+        title: `Calibration due: ${r.equipment_name ?? 'Equipment'}`,
+        message: `Calibration due by ${r.next_calibration}`,
+        deepLink: '/manufacturing/compliance/calibration-records',
+        users: [],
+        permission: 'view_calibration_records',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [],
+      }));
+    },
+  },
+  // ── Environmental monitoring out-of-limits ─────────────────────────────
+  {
+    name: 'manufacturing_env_out_of_limits',
+    module: 'manufacturing',
+    async run(conn) {
+      if (!(await conn.query(`SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename='mrp_environmental_monitoring' LIMIT 1`)).length) return [];
+      const rows = await conn.query(
+        `SELECT e.id, e.location, e.monitoring_type, e.reading_value, e.unit, e.company_id, e.branch_id
+           FROM mrp_environmental_monitoring e
+          WHERE e.result = 'out_of_limits' AND e.created_at > ${RECENT}
+          ORDER BY e.created_at`,
+      );
+      return rows.map((r: any): ModuleEvent => ({
+        category: 'manufacturing_env_out_of_limits',
+        key: `env_ool:${r.id}`,
+        referenceId: r.id,
+        title: `Out of limits: ${r.location} (${r.monitoring_type})`,
+        message: `Reading ${r.reading_value}${r.unit ? ' ' + r.unit : ''} is out of limits at ${r.location}`,
+        deepLink: '/manufacturing/compliance/environmental-monitoring',
+        users: [],
+        permission: 'view_environmental_monitoring',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [],
+      }));
+    },
+  },
+  // ── Product registration expiring ──────────────────────────────────────
+  {
+    name: 'manufacturing_registration_expiring',
+    module: 'manufacturing',
+    async run(conn) {
+      if (!(await conn.query(`SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename='mrp_product_registrations' LIMIT 1`)).length) return [];
+      const rows = await conn.query(
+        `SELECT r.id, r.registration_number, r.registration_type, r.expires_at, p.name AS product_name, r.company_id, r.branch_id
+           FROM mrp_product_registrations r LEFT JOIN products p ON p.id = r.product_id
+          WHERE r.expires_at IS NOT NULL AND r.expires_at <= (CURRENT_DATE + interval '30 days')
+                AND r.expires_at >= CURRENT_DATE AND r.status NOT IN ('expired', 'suspended')
+          ORDER BY r.expires_at`,
+      );
+      return rows.map((r: any): ModuleEvent => ({
+        category: 'manufacturing_registration_expiring',
+        key: `reg_expiring:${r.id}`,
+        referenceId: r.id,
+        title: `Registration expiring: ${r.product_name ?? r.registration_number}`,
+        message: `${r.registration_type} registration ${r.registration_number ?? ''} expires ${r.expires_at}`,
+        deepLink: '/manufacturing/compliance/product-registrations',
+        users: [],
+        permission: 'view_product_registrations',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [],
+      }));
+    },
+  },
+  // ── Effluent non-compliance ────────────────────────────────────────────
+  {
+    name: 'manufacturing_effluent_non_compliant',
+    module: 'manufacturing',
+    async run(conn) {
+      if (!(await conn.query(`SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename='mrp_effluent_logs' LIMIT 1`)).length) return [];
+      const rows = await conn.query(
+        `SELECT e.id, e.effluent_type, e.parameter, e.measured_value, e.permitted_limit, e.company_id, e.branch_id
+           FROM mrp_effluent_logs e
+          WHERE e.compliant = false AND e.created_at > ${RECENT}
+          ORDER BY e.created_at`,
+      );
+      return rows.map((r: any): ModuleEvent => ({
+        category: 'manufacturing_effluent_non_compliant',
+        key: `effluent_nc:${r.id}`,
+        referenceId: r.id,
+        title: `Effluent non-compliant: ${r.effluent_type}`,
+        message: `${r.parameter ?? r.effluent_type}: ${r.measured_value} exceeds limit ${r.permitted_limit}`,
+        deepLink: '/manufacturing/parks/effluent-logs',
+        users: [],
+        permission: 'view_effluent_logs',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [],
+      }));
+    },
+  },
+  // ── AI run completed ───────────────────────────────────────────────────
+  {
+    name: 'manufacturing_ai_run_completed',
+    module: 'manufacturing',
+    async run(conn) {
+      if (!(await conn.query(`SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename='mrp_ai_planning_runs' LIMIT 1`)).length) return [];
+      const planRows = await conn.query(
+        `SELECT id, run_type, status, company_id, branch_id, requested_by
+           FROM mrp_ai_planning_runs
+          WHERE status IN ('completed', 'failed') AND completed_at > ${RECENT}
+          ORDER BY completed_at`,
+      );
+      const qualRows = await conn.query(
+        `SELECT id, analysis_type AS run_type, status, company_id, branch_id, requested_by
+           FROM mrp_ai_quality_analyses
+          WHERE status IN ('completed', 'failed') AND completed_at > ${RECENT}
+          ORDER BY completed_at`,
+      );
+      return [...planRows, ...qualRows].map((r: any): ModuleEvent => ({
+        category: 'manufacturing_ai_run_completed',
+        key: `ai_run:${r.id}`,
+        referenceId: r.id,
+        title: `AI ${humanize(r.run_type)} ${r.status}`,
+        message: `AI ${humanize(r.run_type)} run ${r.status}`,
+        deepLink: '/manufacturing/ai/planning',
+        users: r.requested_by ? [str(r.requested_by)] : [],
+        permission: 'view_ai_planning',
+        companyId: str(r.company_id),
+        branchId: str(r.branch_id),
+        exclude: [],
+      }));
+    },
+  },
 ];
 
 export const DIGEST_DETECTORS: DigestDetector[] = [

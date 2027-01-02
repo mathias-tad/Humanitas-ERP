@@ -1875,7 +1875,7 @@ const fakeSms = {
 
 function maintenanceService(conn: ReturnType<typeof fakeConn>) {
   const db = { getTenantConnectionById: jest.fn().mockResolvedValue(conn) } as unknown as DatabaseService;
-  return new MaintenanceService(db, fakeNotifications, fakeSms);
+  return new MaintenanceService(db, fakeHooks, fakeNotifications, fakeSms);
 }
 
 const baseEquipment = {

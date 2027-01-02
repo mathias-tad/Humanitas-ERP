@@ -22,6 +22,7 @@ import "@/components/invoicing-account/registerInvoicingAccountSlots";
 import "@/components/crm-sales/registerCrmSalesSlots";
 import "@/components/voip/registerVoipEntities";
 import "@/components/voip/registerVoipSlots";
+import "@/components/messaging/registerMessagingSlots";
 import { VoipSoftphoneDock } from "@/components/voip/VoipSoftphoneDock";
 
 function App() {

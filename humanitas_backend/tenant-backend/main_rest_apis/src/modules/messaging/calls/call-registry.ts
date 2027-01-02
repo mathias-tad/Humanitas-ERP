@@ -194,6 +194,17 @@ export class CallRegistry {
     return { call: c };
   }
 
+  /** Host admits an external guest into an open call. */
+  admitGuest(callId: string, tenantId: string, guestId: string): { call: Call } | { error: CallError } {
+    const c = this.open(callId, tenantId);
+    if (typeof c === 'string') return { error: c };
+    if (c.locked) return { error: 'locked' };
+    c.members.add(String(guestId));
+    this.busy.set(this.key(tenantId, guestId), c.id);
+    if (c.state === 'ringing') { c.state = 'active'; c.answeredAt = this.now(); }
+    return { call: c };
+  }
+
   /** Host removes a participant from the call. */
   removeMember(callId: string, tenantId: string, hostId: string, targetUserId: string): { call: Call; ended: CallEndReason | null } | { error: CallError } {
     const c = this.open(callId, tenantId);

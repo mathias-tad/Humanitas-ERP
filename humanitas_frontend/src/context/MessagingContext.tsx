@@ -475,3 +475,7 @@ export function useMessaging() {
     }
     return context;
 }
+
+export function useOptionalMessaging(): MessagingContextType | undefined {
+    return useContext(MessagingContext);
+}

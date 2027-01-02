@@ -27,6 +27,7 @@ import {
   CalendarClock,
   Megaphone,
   CalendarDays,
+  Phone,
   Computer,
   FolderKanban,
   CheckSquare,
@@ -68,6 +69,7 @@ import {
   Factory, Hammer, Trash2, Undo2, Globe,
   RotateCw, FileSearch, Target, ScanLine,
   Gauge, Cog, FlaskConical, Microscope,
+  Cpu, Zap, ShieldCheck, Ship, Stamp, LayoutTemplate,
 } from "lucide-react";
 
 export interface NavItem {
@@ -101,6 +103,8 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
         { title: "Employee Categories", url: "/settings/employee-categories", icon: Layers, permissions: ["view_settings", "manage_settings"] },
         { title: "Announcements", url: "/announcements", icon: Megaphone },
         { title: "Calendar", url: "/calendar", icon: Calendar },
+        { title: "Call History", url: "/chat/calls", icon: Phone, module: "messaging", permissions: ["use_messaging"] },
+        { title: "Meetings", url: "/chat/meetings", icon: CalendarClock, module: "messaging", permissions: ["use_messaging"] },
       ],
     },
     {
@@ -521,8 +525,22 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
       ],
     },
     {
+      title: "Lab & IoT",
+      items: [
+        { title: "Lab Test Methods", url: "/manufacturing/lab", icon: Microscope, permissions: ["view_lab_test_methods"] },
+        { title: "IoT Devices", url: "/manufacturing/iot", icon: Cpu, permissions: ["view_iot_devices"] },
+        { title: "Energy Management", url: "/manufacturing/energy", icon: Zap, permissions: ["view_energy_meters"] },
+      ],
+    },
+    {
       title: "Ethiopia",
       items: [
+        { title: "EFDA Compliance", url: "/manufacturing/compliance", icon: ShieldCheck, permissions: ["view_batch_records"] },
+        { title: "IES Standards", url: "/manufacturing/standards", icon: Award, permissions: ["view_product_standards"] },
+        { title: "Trade & Customs", url: "/manufacturing/trade", icon: Ship, permissions: ["view_lc_allocations"] },
+        { title: "Industrial Parks", url: "/manufacturing/parks", icon: Building2, permissions: ["view_park_registrations"] },
+        { title: "Excise Stamps", url: "/manufacturing/excise-stamps", icon: Stamp, permissions: ["view_excise_stamps"] },
+        { title: "Sector Templates", url: "/manufacturing/sector-templates", icon: LayoutTemplate, permissions: ["view_sector_templates"] },
         { title: "Certificates", url: "/manufacturing/certificates", icon: Award, permissions: ["view_production_certificates"] },
         { title: "Label Templates", url: "/manufacturing/label-templates", icon: Tag, permissions: ["view_label_templates"] },
         { title: "Local Units", url: "/manufacturing/local-units", icon: Ruler, permissions: ["view_local_units"] },
@@ -531,6 +549,7 @@ export const MODULE_NAV_CONFIGS: Record<ERPModuleKey, { title: string; items: Na
     {
       title: "More",
       items: [
+        { title: "AI Manufacturing", url: "/manufacturing/ai", icon: Bot, permissions: ["view_ai_planning"] },
         { title: "Scrap", url: "/manufacturing/scrap", icon: Trash2, permissions: ["view_scrap_orders"] },
         { title: "Unbuild", url: "/manufacturing/unbuild", icon: Undo2, permissions: ["view_unbuild_orders"] },
         { title: "Reports", url: "/manufacturing/reports", icon: PieChart, permissions: ["view_manufacturing_reports"] },

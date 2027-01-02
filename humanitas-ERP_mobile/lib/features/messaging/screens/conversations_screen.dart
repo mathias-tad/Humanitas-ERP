@@ -7,6 +7,8 @@ import '../../../core/models/conversation_model.dart';
 import '../providers/messaging_provider.dart';
 import '../widgets/global_voice_player_banner.dart';
 import 'chat_screen.dart';
+import 'call_history_screen.dart';
+import 'meetings_screen.dart';
 import 'create_group_screen.dart';
 import 'create_channel_screen.dart';
 import 'user_search_screen.dart';
@@ -147,6 +149,24 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen>
         style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 22, letterSpacing: -0.5),
       ),
       actions: [
+        IconButton(
+          icon: const Icon(Icons.history_rounded),
+          tooltip: 'Call History',
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const CallHistoryScreen()),
+            );
+          },
+        ),
+        IconButton(
+          icon: const Icon(Icons.event_available_rounded),
+          tooltip: 'Scheduled Meetings',
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MeetingsScreen()),
+            );
+          },
+        ),
         IconButton(
           icon: const Icon(Icons.search_rounded),
           tooltip: 'Search Colleagues & Chats',

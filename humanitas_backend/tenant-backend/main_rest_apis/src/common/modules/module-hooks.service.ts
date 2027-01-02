@@ -175,6 +175,17 @@ export interface HookEvents {
     tenantId: string; moId: string; moName: string; produceLineId: string;
     exciseAmount: number; companyId: string | null; branchId: string | null; userId: string | null;
   };
+  /** A machine went down (Manufacturing). VoIP listens and auto-dials the maintenance contact. */
+  'manufacturing.machine_down': {
+    tenantId: string; equipmentId: string; equipmentName: string; workCenterName: string | null;
+    eventId: string; description: string; contactId: string | null; contactPhone: string | null;
+    companyId: string | null; branchId: string | null; reportedBy: string | null;
+  };
+  /** Excise tax computed on a delivery of excisable goods leaving the factory (Manufacturing). */
+  'manufacturing.excise.removal': {
+    tenantId: string; transferId: string; transferName: string;
+    exciseAmount: number; companyId: string | null; branchId: string | null; userId: string | null;
+  };
   /** A scrap order was confirmed (Manufacturing). */
   'manufacturing.scrap.confirmed': { scrapId: string; tenantId: string };
   /** An unbuild order was confirmed (Manufacturing). */

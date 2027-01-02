@@ -82,3 +82,139 @@ final manufacturingReportsProvider = FutureProvider.autoDispose
   (ref, period) =>
       ref.watch(manufacturingRepositoryProvider).getReports(period: period),
 );
+
+// ── §38 Features ─────────────────────────────────────────────────
+
+final labTestMethodsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listLabTestMethods(search: arg.search, page: arg.page),
+);
+
+final labSpecificationsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listLabSpecifications(search: arg.search, page: arg.page),
+);
+
+final stabilityStudiesProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listStabilityStudies(search: arg.search, page: arg.page),
+);
+
+final retainedSamplesProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listRetainedSamples(search: arg.search, page: arg.page),
+);
+
+final iotDevicesProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, String? protocol, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listIotDevices(search: arg.search, protocol: arg.protocol, page: arg.page),
+);
+
+final iotAlertsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? severity, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listIotAlerts(severity: arg.severity, page: arg.page),
+);
+
+final energyMetersProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listEnergyMeters(search: arg.search, page: arg.page),
+);
+
+final generatorLogsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listGeneratorLogs(page: arg.page),
+);
+
+final batchRecordsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, String? status, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listBatchRecords(search: arg.search, status: arg.status, page: arg.page),
+);
+
+final cleaningLogsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listCleaningLogs(search: arg.search, page: arg.page),
+);
+
+final calibrationRecordsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listCalibrationRecords(search: arg.search, page: arg.page),
+);
+
+final deviationLogsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, String? severity, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listDeviationLogs(search: arg.search, severity: arg.severity, page: arg.page),
+);
+
+final productStandardsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listProductStandards(search: arg.search, page: arg.page),
+);
+
+final esMarkAuthorizationsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listEsMarkAuthorizations(search: arg.search, page: arg.page),
+);
+
+final conformityCertificatesProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listConformityCertificates(search: arg.search, page: arg.page),
+);
+
+final metrologyRecordsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listMetrologyRecords(search: arg.search, page: arg.page),
+);
+
+final lcAllocationsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listLcAllocations(search: arg.search, page: arg.page),
+);
+
+final customsDeclarationsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listCustomsDeclarations(search: arg.search, page: arg.page),
+);
+
+final exportPermitsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listExportPermits(search: arg.search, page: arg.page),
+);
+
+final coffeeTraceabilityProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listCoffeeTraceability(search: arg.search, page: arg.page),
+);
+
+final parkRegistrationsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listParkRegistrations(search: arg.search, page: arg.page),
+);
+
+final parkReportsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? search, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listParkReports(search: arg.search, page: arg.page),
+);
+
+final effluentLogsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listEffluentLogs(page: arg.page),
+);
+
+final aiPlanningRunsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listAiPlanningRuns(page: arg.page),
+);
+
+final aiQualityAnalysesProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listAiQualityAnalyses(page: arg.page),
+);
+
+final exciseStampsProvider = FutureProvider.autoDispose
+    .family<GenericPage, ({String? status, int page})>(
+  (ref, arg) => ref.watch(manufacturingRepositoryProvider).listExciseStamps(status: arg.status, page: arg.page),
+);
+
+final sectorTemplatesProvider = FutureProvider.autoDispose<GenericPage>(
+  (ref) => ref.watch(manufacturingRepositoryProvider).listSectorTemplates(),
+);

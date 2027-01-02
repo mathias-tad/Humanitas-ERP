@@ -109,4 +109,57 @@ describe('Chat Calls §31 v2 (host controls, hand raise, reactions, guest links,
     expect(joined.lobby).toBe(true);
     expect(emit).toHaveBeenCalledWith('call:lobby', expect.objectContaining({ displayName: 'Guest' }));
   });
+
+  it('admits a guest into an active call and notifies both guest and peers', async () => {
+    const sent: Array<{ room: string; event: string; data: any }> = [];
+    const ds = {
+      query: jest.fn(async (sql: string) => {
+        if (/SELECT type FROM conversations/.test(sql)) return [{ type: 'group' }];
+        if (/FROM conversation_participants/.test(sql)) return [{ user_id: 'u1' }, { user_id: 'u2' }];
+        if (/SELECT full_name FROM users/.test(sql)) return [{ full_name: 'Host' }];
+        return [];
+      }),
+    };
+    const gw = new MessagingGateway(
+      {} as never,
+      {} as never,
+      { getTenantConnectionById: jest.fn(async () => ds) } as never,
+      { get: jest.fn(() => undefined) } as never,
+    );
+    gw.server = {
+      to: (room: string) => ({ emit: (event: string, data: any) => sent.push({ room, event, data }) }),
+      in: () => ({ fetchSockets: async () => [] }),
+    } as never;
+    const sock = (userId: string) => ({ id: `s-${userId}`, data: { userId, tenantId: 'T' } }) as never;
+
+    const started: any = await gw.handleCallStart(sock('u1'), { conversationId: 'c1', kind: 'video' });
+    const res = gw.handleLobbyAdmit(sock('u1'), { callId: started.call.id, guestId: 'guest-1', admit: true });
+    expect(res).toEqual({ ok: true });
+    expect(gw.calls.get(started.call.id)?.members.has('guest-1')).toBe(true);
+    expect(sent.find((s) => s.room === 'user:T:guest-1' && s.event === 'call:lobby_decision')?.data.admitted).toBe(true);
+    expect(sent.find((s) => s.room === 'user:T:u1' && s.event === 'call:joined')?.data.userId).toBe('guest-1');
+
+    // Guest cannot start a new call
+    const guestSock = { id: 's-g1', data: { userId: 'guest-1', tenantId: 'T', isGuest: true } } as never;
+    expect(await gw.handleCallStart(guestSock, { conversationId: 'c1', kind: 'audio' })).toEqual({ ok: false, error: 'unauthorized' });
+  });
+});
+
+describe('guest call tokens', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { JwtService } = require('@nestjs/jwt');
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { guestTokenSecret, GUEST_TOKEN_AUDIENCE } = require('./guest-token');
+  const jwt = new JwtService();
+  const userSecret = 'test-key';
+  const guest = jwt.sign({ sub: 'guest-1', tenantId: 't1', guest: true }, { secret: guestTokenSecret(userSecret), audience: GUEST_TOKEN_AUDIENCE, expiresIn: '2h' });
+
+  it('is refused by anything that verifies with JWT_SECRET (REST guards, other gateways)', () => {
+    expect(() => jwt.verify(guest, { secret: userSecret })).toThrow();
+  });
+
+  it('is accepted with the guest key and audience only', () => {
+    expect(jwt.verify(guest, { secret: guestTokenSecret(userSecret), audience: GUEST_TOKEN_AUDIENCE }).sub).toBe('guest-1');
+    expect(() => jwt.verify(guest, { secret: guestTokenSecret(userSecret), audience: 'other' })).toThrow();
+  });
 });

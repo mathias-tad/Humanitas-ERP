@@ -5,7 +5,7 @@ Usage:
   python scripts/update_features_progress.py            # rewrite featureslist.md
   python scripts/update_features_progress.py --check    # exit 1 if the table is out of date (CI)
 
-Rows come from the numbered "## N." section headings; counts from "- [x]" and "- [ ]" lines
+Rows come from the numbered "## N." section headings; counts from "- [x]" (done) and "- [ ]" or "- [~]" (remaining) lines
 (any indentation). Never edit the table by hand — run this script instead (AGENTS.md rule 25).
 """
 import re
@@ -14,7 +14,7 @@ from pathlib import Path
 
 HEADING = re.compile(r"^## (\d+(?:\.\d+)?)\.?\s+(.*)$")
 DONE = re.compile(r"^\s*- \[[xX]\]")
-OPEN = re.compile(r"^\s*- \[ \]")
+OPEN = re.compile(r"^\s*- \[[ ~]\]")
 
 
 def section_name(raw: str) -> str:

@@ -85,6 +85,22 @@ export class MrpSettingsService {
     return s ?? { ...DEFAULTS };
   }
 
+  // ── Sector Templates ───────────────────────────────────────────────────
+
+  async listSectorTemplates(ctx: CatalogContext) {
+    const conn = await this.db.getTenantConnectionById(ctx.tenantId);
+    return conn.query(`SELECT * FROM mrp_sector_templates ORDER BY sort_order, name`);
+  }
+
+  async getSectorTemplate(ctx: CatalogContext, id: string) {
+    const conn = await this.db.getTenantConnectionById(ctx.tenantId);
+    const [row] = await conn.query(`SELECT * FROM mrp_sector_templates WHERE id = $1`, [id]);
+    if (!row) throw new BadRequestException('Sector template not found');
+    const items = await conn.query(
+      `SELECT * FROM mrp_sector_template_items WHERE template_id = $1 ORDER BY sort_order`, [id]);
+    return { ...row, items };
+  }
+
   private async open(ctx: CatalogContext) {
     const conn = await this.db.getTenantConnectionById(ctx.tenantId);
     const scope = await resolveCompanyScope(conn, ctx.user, ctx.companyHeader, ctx.branchHeader);

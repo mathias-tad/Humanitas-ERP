@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Hand,
   Lock,
+  Link2,
   MessageSquare,
   Mic,
   MicOff,
@@ -28,6 +29,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useMessaging } from '@/context/MessagingContext';
 import { useOptionalCalls, type ActiveCall } from '@/context/CallContext';
 import { callClock } from '@/lib/callText';
+import { GuestInviteDialog } from './GuestInviteDialog';
 
 /** Chat with the people in the call without leaving it: the call's own conversation. */
 export function InCallChat({ conversationId, onClose }: { conversationId: string; onClose: () => void }) {
@@ -110,6 +112,7 @@ function CallWindow({ call, name, nameOf }: { call: ActiveCall; name: string; na
   const [chatOpen, setChatOpen] = useState(false);
   const [rosterOpen, setRosterOpen] = useState(false);
   const [pip, setPip] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const sharer = Object.entries(call.remoteSharing).find(([, on]) => on)?.[0];
   const handRaised = call.hands.includes(me);
   return (
@@ -229,6 +232,12 @@ function CallWindow({ call, name, nameOf }: { call: ActiveCall; name: string; na
           aria-label="Participants" title="Participants & host controls" onClick={() => setRosterOpen((r) => !r)}>
           <Users className="h-4 w-4" />
         </Button>
+        {isHost && (
+          <Button variant="outline" size="icon" className="h-9 w-9 rounded-full"
+            aria-label="Invite guest" title="Create external guest invite link" onClick={() => setInviteOpen(true)}>
+            <Link2 className="h-4 w-4" />
+          </Button>
+        )}
         <Button variant={chatOpen ? 'default' : 'outline'} size="icon" className="h-9 w-9 rounded-full"
           aria-label={chatOpen ? 'Hide the chat' : 'Chat in the call'} title={chatOpen ? 'Hide the chat' : 'Chat with the people in the call'} onClick={() => setChatOpen((o) => !o)}>
           <MessageSquare className="h-4 w-4" />
@@ -237,6 +246,14 @@ function CallWindow({ call, name, nameOf }: { call: ActiveCall; name: string; na
           <PhoneOff className="h-4 w-4" />
         </Button>
       </div>
+      {inviteOpen && (
+        <GuestInviteDialog
+          open={inviteOpen}
+          onOpenChange={setInviteOpen}
+          conversationId={call.info.conversationId}
+          callId={call.info.id}
+        />
+      )}
     </div>
   );
 }
@@ -251,6 +268,9 @@ export function CallOverlay() {
   const { incoming, call } = calls;
   const convName = (id: string | undefined) => conversations.find((c) => c.id === id)?.name || 'Chat';
   const nameOf = (userId: string) => {
+    const guest = call?.lobbyGuests.find((g) => g.guestId === userId);
+    if (guest) return `${guest.displayName} (Guest)`;
+    if (String(userId).startsWith('guest-')) return 'External Guest';
     for (const c of conversations) {
       const p = c.participants?.find((x) => String(x.userId) === String(userId));
       if (p) return p.user?.full_name ?? 'Someone';

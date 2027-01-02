@@ -119,6 +119,8 @@ const LISTS = [
   '20270115000101_mrp_excise_machine_down_scope.sql',
   // Humanitas-ERP only (Accounting round 4: fleet bridge mappings).
   '20270113000201_accounting_round4_scope.sql',
+  // Humanitas-ERP only (Manufacturing §38 completion).
+  '20270103000961_mrp_s38_completion_scope.sql',
 ];
 
 const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql')).sort();

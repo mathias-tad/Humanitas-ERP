@@ -405,8 +405,8 @@ export class OrdersService {
       const exciseRate = await this.excise.effectiveExciseRate(tx, mo.product_id as string);
       const exciseAmount = this.excise.computeExcise(dto.quantity, unitCost, exciseRate);
       if (exciseAmount > 0) {
-        await this.excise.recordProduceLineExcise(tx, produceLine.id as string, exciseRate, exciseAmount);
-        await this.excise.updateMoExciseTotal(tx, id);
+        await this.excise.recordProduceLineExcise(tx, produceLine.id as string, exciseRate, exciseAmount, mo.company_id as string | null);
+        await this.excise.updateMoExciseTotal(tx, id, mo.company_id as string | null);
       }
 
       return { orderId: id, tenantId: ctx.tenantId, quantity: dto.quantity, exciseRate, exciseAmount, produceLineId: produceLine.id as string };

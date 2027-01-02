@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/lib/errors';
 import { useRecordDrawer } from '@/components/platform/RecordDrawer';
+import { RecordActionSlot } from '@/components/platform/RecordActionSlot';
 import { LoadMore } from '@/components/platform/InfiniteList';
 import { shortcutHint, useShortcuts } from '@/lib/shortcuts';
 import '@/components/crm/registerCrmEntities';
@@ -272,7 +273,7 @@ export default function OpportunitiesPage() {
               <TableBody>
                 {list.rows.map((d) => (
                   <TableRow key={d.id} className="erp-table-row cursor-pointer" tabIndex={0} onClick={() => openDeal(d.id)} onKeyDown={(e) => e.key === 'Enter' && openDeal(d.id)}>
-                    <TableCell><div className="font-medium">{d.name}</div><div className="text-xs text-muted-foreground">{d.code}</div></TableCell>
+                    <TableCell><div className="flex items-center justify-between gap-2"><div><div className="font-medium">{d.name}</div><div className="text-xs text-muted-foreground">{d.code}</div></div><RecordActionSlot sourceModel="crm_opportunity" sourceId={d.id} label={d.name} /></div></TableCell>
                     <TableCell className="text-sm">{d.contact_name ?? '—'}</TableCell>
                     <TableCell>
                       {d.status === 'open' ? d.stage_name : <Badge variant={d.status === 'won' ? 'default' : 'destructive'}>{d.status === 'won' ? 'Won' : 'Lost'}</Badge>}

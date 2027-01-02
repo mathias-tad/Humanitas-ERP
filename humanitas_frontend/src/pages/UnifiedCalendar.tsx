@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PageHeader } from "@/components/design-system/PageHeader";
+import { ScheduleMeetingDialog } from "@/components/messaging/ScheduleMeetingDialog";
 import { KPITile } from "@/components/design-system/KPITile";
 import {
   Calendar as CalendarIcon,
@@ -92,6 +93,7 @@ export default function UnifiedCalendar() {
   }, [isModuleSubscribed]);
 
   const [viewMode, setViewMode] = useState<ViewMode>("month");
+  const [scheduleMeetingOpen, setScheduleMeetingOpen] = useState(false);
   const [currentDate, setCurrentDate] = useState<Date>(new Date());
   const [selectedDay, setSelectedDay] = useState<Date>(new Date());
   const [categoryFilter, setCategoryFilter] = useState<"all" | EventCategory>("all");
@@ -531,6 +533,19 @@ export default function UnifiedCalendar() {
                 Agenda
               </Button>
             </div>
+
+            {isModuleSubscribed("messaging") && hasPermission("use_messaging") && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setScheduleMeetingOpen(true)}
+                className="h-9 px-3 text-xs font-semibold"
+                title="Schedule a video or voice meeting"
+              >
+                <CalendarDays className="h-4 w-4 mr-1.5" />
+                Schedule Meeting
+              </Button>
+            )}
 
             {canCreate && (
               <Button
@@ -984,7 +999,20 @@ export default function UnifiedCalendar() {
                 })}
               </CardTitle>
 
-              {canCreate && (
+              {isModuleSubscribed("messaging") && hasPermission("use_messaging") && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setScheduleMeetingOpen(true)}
+                className="h-9 px-3 text-xs font-semibold"
+                title="Schedule a video or voice meeting"
+              >
+                <CalendarDays className="h-4 w-4 mr-1.5" />
+                Schedule Meeting
+              </Button>
+            )}
+
+            {canCreate && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -1513,6 +1541,8 @@ export default function UnifiedCalendar() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ScheduleMeetingDialog open={scheduleMeetingOpen} onOpenChange={setScheduleMeetingOpen} />
     </div>
   );
 }

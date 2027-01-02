@@ -7,6 +7,7 @@ import {
     MessageBody,
     ConnectedSocket,
 } from '@nestjs/websockets';
+import { GUEST_TOKEN_AUDIENCE, guestTokenSecret } from './calls/guest-token';
 import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -63,19 +64,31 @@ export class MessagingGateway implements OnGatewayConnection, OnGatewayDisconnec
             const token = this.extractToken(client);
             if (!token) { client.disconnect(); return; }
 
-            const payload = this.jwtService.verify(token, {
-                secret: this.configService.get('JWT_SECRET'),
-            });
+            const secret = this.configService.get<string>('JWT_SECRET') ?? '';
+            let payload: any;
+            try {
+                payload = this.jwtService.verify(token, { secret });
+                // A user token never carries the guest flag.
+                if (payload?.guest) { client.disconnect(); return; }
+            } catch {
+                // External call guests: their own key and audience, accepted only here.
+                payload = this.jwtService.verify(token, { secret: guestTokenSecret(secret), audience: GUEST_TOKEN_AUDIENCE });
+                if (!payload?.guest || !String(payload.sub ?? '').startsWith('guest-')) { client.disconnect(); return; }
+            }
 
             const userId = payload.sub;
             const tenantId = payload.tenantId;
             const userKey = `${tenantId}:${userId}`;
 
             client.join(`user:${userKey}`);
-            client.join(`tenant:${tenantId}`);
             client.data.userId = userId;
             client.data.tenantId = tenantId;
+            client.data.isGuest = Boolean(payload.guest);
+            client.data.displayName = payload.displayName ?? undefined;
 
+            if (payload.guest) return;
+
+            client.join(`tenant:${tenantId}`);
             this.server.to(`tenant:${tenantId}`).emit('userStatus', { userId, isOnline: true });
 
             const sockets = await this.server.in(`tenant:${tenantId}`).fetchSockets();
@@ -88,8 +101,10 @@ export class MessagingGateway implements OnGatewayConnection, OnGatewayDisconnec
 
     async handleDisconnect(client: Socket) {
         if (client.data?.userId && client.data?.tenantId) {
-            const { userId, tenantId } = client.data;
-            this.server.to(`tenant:${tenantId}`).emit('userStatus', { userId, isOnline: false });
+            const { userId, tenantId, isGuest } = client.data;
+            if (!isGuest) {
+                this.server.to(`tenant:${tenantId}`).emit('userStatus', { userId, isOnline: false });
+            }
             // Their last window closed: they leave the call they were in.
             const call = this.calls.callOf(tenantId, String(userId));
             if (call) {
@@ -171,8 +186,8 @@ export class MessagingGateway implements OnGatewayConnection, OnGatewayDisconnec
         @ConnectedSocket() client: Socket,
         @MessageBody() data: { conversationId: string; kind: CallKind; sourceModel?: string; sourceId?: string; e2ee?: boolean },
     ) {
-        const { userId, tenantId } = client.data || {};
-        if (!userId || !tenantId || !data?.conversationId) return { ok: false, error: 'unauthorized' };
+        const { userId, tenantId, isGuest } = client.data || {};
+        if (!userId || !tenantId || !data?.conversationId || isGuest) return { ok: false, error: 'unauthorized' };
         const kind: CallKind = data.kind === 'video' ? 'video' : 'audio';
         try {
             const ds = await this.databaseService.getTenantConnectionById(tenantId);
@@ -345,15 +360,30 @@ export class MessagingGateway implements OnGatewayConnection, OnGatewayDisconnec
         @ConnectedSocket() client: Socket,
         @MessageBody() data: { callId: string; guestId: string; admit: boolean },
     ) {
-        const { userId, tenantId } = client.data || {};
+        const { userId, tenantId, isGuest } = client.data || {};
         const call = data?.callId ? this.calls.get(data.callId) : undefined;
-        if (!userId || !tenantId || !call || call.tenantId !== tenantId) return { ok: false, error: 'not_found' };
+        if (!userId || !tenantId || isGuest || !call || call.tenantId !== tenantId) return { ok: false, error: 'not_found' };
         if (call.startedBy !== String(userId)) return { ok: false, error: 'not_host' };
-        this.emitCall(tenantId, [...call.members], 'call:lobby_decision', {
+        let admitted = !!data.admit;
+        if (admitted) {
+            const res = this.calls.admitGuest(call.id, tenantId, String(data.guestId));
+            if ('error' in res) return { ok: false, error: res.error };
+        }
+        const targets = [...new Set([...call.members, String(data.guestId)])];
+        this.emitCall(tenantId, targets, 'call:lobby_decision', {
             callId: call.id,
             guestId: data.guestId,
-            admitted: !!data.admit,
+            admitted,
+            members: [...call.members],
         });
+        if (admitted) {
+            this.emitCall(tenantId, [...call.members], 'call:joined', {
+                callId: call.id,
+                userId: String(data.guestId),
+                members: [...call.members],
+                isGuest: true,
+            });
+        }
         return { ok: true };
     }
 

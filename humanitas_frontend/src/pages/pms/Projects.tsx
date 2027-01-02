@@ -27,6 +27,7 @@ import { ProjectModal, type ProjectFormData } from "@/components/pms/ProjectModa
 import { ProjectMembersModal } from "@/components/pms/ProjectMembersModal";
 import { DeleteModal } from "@/components/pms/DeleteModal";
 import { usePMS, ProjectStatus, ProjectPriority, type Project } from "@/hooks/usePMS";
+import { RecordActionSlot } from "@/components/platform/RecordActionSlot";
 
 const getStatusColor = (status: ProjectStatus | string) => {
   switch (status) {
@@ -255,6 +256,7 @@ export default function PMSProjects() {
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <CardTitle className="text-lg">{project.name}</CardTitle>
+                      <RecordActionSlot sourceModel="pms_project" sourceId={project.id} label={project.name} />
                       {project.visibility === 'private' ? (
                         <Badge variant="warning-surface" className="text-xs flex items-center gap-1">
                           <Lock className="h-3 w-3" /> Private
